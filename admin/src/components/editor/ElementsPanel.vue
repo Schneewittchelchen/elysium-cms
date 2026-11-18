@@ -1,0 +1,231 @@
+<script setup lang="ts">
+import { computed, reactive, ref, type ComponentPublicInstance } from 'vue';
+import { PhPlus, PhStack } from '@phosphor-icons/vue';
+import ElementCard from './ElementCard.vue';
+import TypePicker from './TypePicker.vue';
+import EmptyState from '../EmptyState.vue';
+import { errorMessage, http } from '../../lib/api';
+import { typeByKey } from '../../lib/stores';
+import { can } from '../../lib/session';
+import { confirmDialog, toast } from '../../lib/ui';
+import type { ContentType, Element, ElementSettings } from '../../lib/types';
+
+export type ElementDraft = { id: number; data: Record<string, unknown>; settings: ElementSettings; hidden: boolean };
+
+const props = defineProps<{
+  pageId: number;
+  elements: Element[];
+  /** Übersetzungsmodus */
+  lang?: string | null;
+  langName?: string;
+  translations?: Record<number, Record<string, unknown>>;
+  /** Element, das in der Live-Vorschau angeklickt wurde */
+  focusId?: number | null;
+}>();
+const emit = defineEmits<{
+  'update:elements': [elements: Element[]];
+  'update:translations': [value: Record<number, Record<string, unknown>>];
+  dirty: [count: number];
+  drafts: [drafts: ElementDraft[]];
+}>();
+
+const editable = can('pages.edit');
+/** Struktur (anlegen, sortieren, löschen) wird nur in der Standardsprache bearbeitet */
+const structural = computed(() => editable && !props.lang);
+
+// Entwürfe aller Karten sammeln → Live-Vorschau
+const drafts = reactive(new Map<number, ElementDraft>());
+function onDraft(id: number, d: ElementDraft | null) {
+  if (d) drafts.set(id, d);
+  else drafts.delete(id);
+  emit('drafts', [...drafts.values()]);
+}
+
+function onTranslated(id: number, data: Record<string, unknown> | null) {
+  const next = { ...(props.translations ?? {}) };
+  if (data) next[id] = data;
+  else delete next[id];
+  emit('update:translations', next);
+}
+const picker = ref<{ open: boolean; index: number }>({ open: false, index: 0 });
+const justCreated = ref<number | null>(null);
+
+// Ungespeicherte Änderungen zählen (für den Hinweis beim Verlassen)
+const dirtySet = reactive(new Set<number>());
+function onDirty(id: number, dirty: boolean) {
+  if (dirty) dirtySet.add(id);
+  else dirtySet.delete(id);
+  emit('dirty', dirtySet.size);
+}
+
+// Karten-Instanzen – für Inline-Bearbeitung aus der Vorschau und „alles speichern“
+type CardApi = { applyEdit(path: string, value: string): boolean; save(quiet?: boolean): Promise<boolean>; discard(): void; dirty: boolean };
+const cards = new Map<number, CardApi>();
+function setCard(id: number, c: Element | ComponentPublicInstance | null) {
+  if (c) cards.set(id, c as unknown as CardApi);
+  else cards.delete(id);
+}
+
+defineExpose({
+  /** Text aus der Vorschau übernehmen; false = Feld nicht inline bearbeitbar */
+  applyEdit(id: number, path: string, value: string): boolean {
+    return editable && !!cards.get(id)?.applyEdit(path, value);
+  },
+  /** Alle geänderten Elemente speichern; gibt die Anzahl fehlgeschlagener zurück */
+  async saveAll(): Promise<number> {
+    let failed = 0;
+    for (const id of [...dirtySet]) if (!(await cards.get(id)?.save(true))) failed++;
+    return failed;
+  },
+  discardAll() {
+    for (const id of [...dirtySet]) cards.get(id)?.discard();
+  },
+});
+
+function replace(el: Element) {
+  emit('update:elements', props.elements.map((e) => (e.id === el.id ? el : e)));
+}
+
+async function add(type: ContentType) {
+  const index = picker.value.index;
+  picker.value.open = false;
+  try {
+    const el = await http.post<Element>(`/api/admin/pages/${props.pageId}/elements`, { type: type.key, index });
+    const next = [...props.elements];
+    next.splice(index, 0, el);
+    justCreated.value = el.id;
+    emit('update:elements', next);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+async function remove(el: Element) {
+  const ok = await confirmDialog({
+    title: 'Element löschen?',
+    message: `„${typeByKey(el.type)?.name ?? el.type}“ wird von dieser Seite entfernt.`,
+    confirmLabel: 'Löschen',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await http.del(`/api/admin/elements/${el.id}`);
+    onDirty(el.id, false);
+    emit('update:elements', props.elements.filter((e) => e.id !== el.id));
+    toast.success('Element gelöscht');
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+async function moveTo(el: Element, index: number) {
+  const before = props.elements;
+  const next = before.filter((e) => e.id !== el.id);
+  next.splice(index, 0, el);
+  emit('update:elements', next); // optimistisch
+  try {
+    await http.post(`/api/admin/elements/${el.id}/move`, { index });
+  } catch (err) {
+    emit('update:elements', before);
+    toast.error(errorMessage(err));
+  }
+}
+
+// Drag & Drop zum Sortieren
+const drag = reactive({ id: null as number | null, over: null as number | null, after: false });
+
+function onDragStart(el: Element, e: DragEvent) {
+  drag.id = el.id;
+  e.dataTransfer!.effectAllowed = 'move';
+  e.dataTransfer!.setData('text/plain', String(el.id));
+  const card = (e.target as HTMLElement).closest('article');
+  if (card) e.dataTransfer!.setDragImage(card, 24, 24);
+}
+
+function onDragOver(el: Element, e: DragEvent) {
+  if (drag.id === null) return;
+  e.preventDefault();
+  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  drag.over = el.id;
+  drag.after = e.clientY > rect.top + rect.height / 2;
+}
+
+function onDrop() {
+  const dragged = props.elements.find((e) => e.id === drag.id);
+  if (dragged && drag.over !== null && drag.over !== dragged.id) {
+    const rest = props.elements.filter((e) => e.id !== dragged.id);
+    const target = rest.findIndex((e) => e.id === drag.over);
+    moveTo(dragged, target + (drag.after ? 1 : 0));
+  }
+  drag.id = drag.over = null;
+}
+</script>
+
+<template>
+  <div>
+    <EmptyState
+      v-if="elements.length === 0"
+      :icon="PhStack"
+      title="Diese Seite hat noch keine Inhalte"
+      text="Content-Elemente sind die Bausteine einer Seite – z. B. Hero, Text oder FAQ. Die Typen definierst du unter „Typen“."
+    >
+      <button v-if="structural" class="btn btn-primary" @click="picker = { open: true, index: 0 }">
+        <PhPlus :size="15" weight="bold" /> Erstes Element hinzufügen
+      </button>
+    </EmptyState>
+
+    <ol v-else class="flex flex-col" @dragend="drag.id = drag.over = null">
+      <li v-for="(el, i) in elements" :key="el.id" class="relative" @dragover="onDragOver(el, $event)" @drop.prevent="onDrop">
+        <!-- Einfügen zwischen Elementen -->
+        <div v-if="structural" class="group/insert relative flex h-7 items-center justify-center">
+          <span class="absolute inset-x-6 h-px bg-transparent transition-colors group-hover/insert:bg-brand/40" />
+          <button
+            class="relative z-10 grid size-5 scale-75 place-items-center rounded-full bg-brand text-on-brand opacity-0 transition group-hover/insert:scale-100 group-hover/insert:opacity-100"
+            title="Hier einfügen"
+            @click="picker = { open: true, index: i }"
+          >
+            <PhPlus :size="11" weight="bold" />
+          </button>
+        </div>
+        <div v-else class="h-4" />
+
+        <span
+          v-if="drag.over === el.id && drag.id !== el.id"
+          class="pointer-events-none absolute inset-x-0 z-10 h-[3px] rounded-full bg-brand"
+          :class="drag.after ? '-bottom-2' : 'top-[25px]'"
+        />
+        <ElementCard
+          :ref="(c) => setCard(el.id, c as ComponentPublicInstance | null)"
+          :element="el"
+          :type="typeByKey(el.type)"
+          :editable="editable"
+          :lang="lang"
+          :lang-name="langName"
+          :translation="lang ? (translations?.[el.id] ?? null) : null"
+          :focused="focusId === el.id"
+          :first="i === 0"
+          :last="i === elements.length - 1"
+          :start-open="el.id === justCreated"
+          :class="drag.id === el.id && 'opacity-40'"
+          @saved="replace"
+          @remove="remove(el)"
+          @move="moveTo(el, i + $event)"
+          @dirty="onDirty(el.id, $event)"
+          @draft="onDraft(el.id, $event)"
+          @translated="onTranslated(el.id, $event)"
+          @dragstart="onDragStart(el, $event)"
+        />
+      </li>
+    </ol>
+
+    <button
+      v-if="structural && elements.length"
+      class="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-[14.5px] font-semibold text-ink-2 transition-colors hover:border-brand hover:bg-brand-softer hover:text-brand"
+      @click="picker = { open: true, index: elements.length }"
+    >
+      <PhPlus :size="15" weight="bold" /> Element hinzufügen
+    </button>
+
+    <TypePicker :open="picker.open" @close="picker.open = false" @pick="add" />
+  </div>
+</template>

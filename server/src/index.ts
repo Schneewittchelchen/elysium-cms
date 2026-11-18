@@ -1,0 +1,32 @@
+import { loadConfig } from './config';
+import { buildApp } from './app';
+
+const config = loadConfig();
+const { app, ctx } = await buildApp(config);
+
+try {
+  await app.listen({ host: config.host, port: config.port });
+} catch (err) {
+  app.log.error(err);
+  process.exit(1);
+}
+
+const base = `http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`;
+const adminUrl = config.production ? `${base}/admin/` : 'http://localhost:5173/admin/';
+
+if (config.production && !config.publicUrl) {
+  app.log.warn('MEDIEND_PUBLIC_URL ist nicht gesetzt – Medien-URLs werden aus dem Host-Header abgeleitet. Für Produktion bitte setzen.');
+}
+
+if (ctx.install.token) {
+  const line = '─'.repeat(64);
+  console.log(`\n${line}\n  Mediend ist noch nicht installiert.\n\n  Öffne den Installations-Wizard:\n  ${adminUrl}install?token=${ctx.install.token}\n\n  Der Token schützt die Installation vor Fremden und gilt nur\n  bis zum Abschluss des Wizards.\n${line}\n`);
+} else {
+  console.log(`\n  Mediend läuft.  Backend: ${adminUrl}   Delivery: ${base}/page\n`);
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    app.close().then(() => process.exit(0));
+  });
+}

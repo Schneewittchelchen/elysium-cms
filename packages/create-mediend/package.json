@@ -1,0 +1,28 @@
+{
+  "name": "create-mediend",
+  "version": "0.1.0",
+  "description": "Neues Mediend-Projekt (Headless CMS) im Terminal einrichten",
+  "type": "module",
+  "bin": {
+    "create-mediend": "index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "template"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "node scripts/prepare-template.mjs"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
+  },
+  "keywords": [
+    "cms",
+    "headless",
+    "mediend",
+    "create"
+  ]
+}

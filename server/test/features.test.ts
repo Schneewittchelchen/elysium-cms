@@ -1,0 +1,226 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import sharp from 'sharp';
+import { createTestApp, type TestApp } from './helpers';
+
+let t: TestApp;
+afterEach(async () => t?.close());
+
+const api = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: unknown, cookie = t.token) =>
+  t.req({ method, url, payload: payload as object, cookie });
+
+const pageByTitle = async (title: string) =>
+  ((await api('GET', '/api/admin/pages')).json() as { id: number; title: string; path: string }[]).find((p) => p.title === title)!;
+
+async function enableEnglish(fallback = true) {
+  const s = (await api('GET', '/api/admin/settings')).json();
+  const res = await api('PUT', '/api/admin/settings', { ...s, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }], languageFallback: fallback });
+  expect(res.statusCode, res.body).toBe(200);
+}
+
+const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+
+describe('Verschachtelte Elemente', () => {
+  it('validiert und liefert Elemente in Elementen aus', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const ok = await api('POST', `/api/admin/pages/${produkte.id}/elements`, {
+      type: 'columns',
+      data: {
+        left: [{ type: 'text', data: { headline: 'Links', body: doc('A') } }],
+        right: [{ type: 'columns', data: { left: [{ type: 'text', data: { headline: 'Tief', body: doc('B') } }] } }],
+      },
+    });
+    expect(ok.statusCode, ok.body).toBe(200);
+    const json = (await t.req({ method: 'GET', url: '/page/produkte' })).json();
+    const cols = json.page.elements.find((e: { type: string }) => e.type === 'columns');
+    expect(cols.data.left[0]).toMatchObject({ type: 'text', data: { headline: 'Links' } });
+    expect(cols.data.right[0].data.left[0].data.headline).toBe('Tief');
+
+    const bad = await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'columns', data: { left: [{ type: 'gibtsnicht', data: {} }] } });
+    expect(bad.statusCode).toBe(422);
+  });
+});
+
+describe('Mehrsprachigkeit', () => {
+  it('liefert Übersetzungen unter /page/en/… und fällt sonst auf Deutsch zurück', async () => {
+    t = await createTestApp({ demo: true });
+    await enableEnglish();
+    const produkte = await pageByTitle('Produkte');
+
+    // Ohne Übersetzung: Fallback auf Deutsch, aber unter englischem Pfad-Präfix
+    const fb = await t.req({ method: 'GET', url: '/page/en/produkte' });
+    expect(fb.statusCode).toBe(200);
+    expect(fb.json().page).toMatchObject({ lang: 'en', title: 'Produkte' });
+
+    const tr = await api('PUT', `/api/admin/pages/${produkte.id}/translations/en`, { title: 'Products', slug: 'products', status: 'published' });
+    expect(tr.statusCode, tr.body).toBe(200);
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'Our products', body: doc('Everything we offer.') } })).statusCode).toBe(200);
+
+    const en = (await t.req({ method: 'GET', url: '/page/en/products' })).json();
+    expect(en.page).toMatchObject({ title: 'Products', path: '/en/products', lang: 'en' });
+    expect(en.page.elements[0].data.headline).toBe('Our products');
+    expect(en.page.alternates.map((a: { path: string }) => a.path)).toEqual(['/produkte', '/en/products']);
+    expect(en.navigation.find((n: { id: number }) => n.id === produkte.id).title).toBe('Products');
+    // Deutsch bleibt unverändert
+    expect((await t.req({ method: 'GET', url: '/page/produkte' })).json().page.elements[0].data.headline).toBe('Unsere Produkte');
+  });
+
+  it('versteckt unübersetzte Seiten ohne Fallback', async () => {
+    t = await createTestApp({ demo: true });
+    await enableEnglish(false);
+    expect((await t.req({ method: 'GET', url: '/page/en/produkte' })).statusCode).toBe(404);
+  });
+});
+
+describe('Seiten planen', () => {
+  it('zeigt Seiten erst ab dem geplanten Zeitpunkt', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    expect((await api('PATCH', `/api/admin/pages/${produkte.id}`, { publishAt: future })).statusCode).toBe(200);
+    expect((await t.req({ method: 'GET', url: '/page/produkte' })).statusCode).toBe(404);
+    expect((await t.req({ method: 'GET', url: '/page/produkte?preview=1', cookie: undefined, headers: {} })).statusCode).toBe(403);
+    await api('PATCH', `/api/admin/pages/${produkte.id}`, { publishAt: null, unpublishAt: new Date(Date.now() - 1000).toISOString() });
+    expect((await t.req({ method: 'GET', url: '/page/produkte' })).statusCode).toBe(404);
+  });
+});
+
+describe('Weiterleitungen', () => {
+  it('legt beim Umbenennen und Verschieben automatisch 301er an', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    await api('PATCH', `/api/admin/pages/${produkte.id}`, { slug: 'angebot' });
+    const res = await t.req({ method: 'GET', url: '/page/produkte/produkt-alpha' });
+    expect(res.statusCode).toBe(301);
+    expect(res.headers.location).toBe('/page/angebot/produkt-alpha');
+
+    // Erneut verschieben: alte URL zeigt weiter direkt aufs aktuelle Ziel (keine Ketten)
+    const alpha = await pageByTitle('Produkt Alpha');
+    await api('POST', `/api/admin/pages/${alpha.id}/move`, { parentId: null, index: 0 });
+    expect((await t.req({ method: 'GET', url: '/page/produkte/produkt-alpha' })).headers.location).toBe('/page/produkt-alpha');
+
+    const list = (await t.req({ method: 'GET', url: '/api/delivery/redirects' })).json() as { from: string; to: string }[];
+    expect(list).toContainEqual({ from: '/produkte/produkt-alpha', to: '/produkt-alpha', status: 301 });
+
+    const manual = await api('POST', '/api/admin/redirects', { fromPath: '/alt/kontakt', toUrl: 'https://example.com/kontakt', statusCode: 302 });
+    expect(manual.statusCode, manual.body).toBe(200);
+    const m = await t.req({ method: 'GET', url: '/page/alt/kontakt' });
+    expect(m.statusCode).toBe(302);
+    expect(m.headers.location).toBe('https://example.com/kontakt');
+  });
+});
+
+describe('Sitemap & robots.txt', () => {
+  it('nutzt die Live-Domain, Sprachvarianten und lässt noIndex weg', async () => {
+    t = await createTestApp({ demo: true });
+    const s = (await api('GET', '/api/admin/settings')).json();
+    await api('PUT', '/api/admin/settings', { ...s, frontends: [{ name: 'Live', url: 'https://www.example.com' }] });
+    const impressum = await pageByTitle('Impressum');
+    await api('PATCH', `/api/admin/pages/${impressum.id}`, { meta: { noIndex: true } });
+
+    const xml = (await t.req({ method: 'GET', url: '/sitemap.xml' })).body;
+    expect(xml).toContain('<loc>https://www.example.com/produkte</loc>');
+    expect(xml).not.toContain('impressum');
+    expect(xml).not.toContain('kontakt'); // Entwurf
+
+    const robots = (await t.req({ method: 'GET', url: '/robots.txt' })).body;
+    expect(robots).toContain('Sitemap: https://www.example.com/sitemap.xml');
+  });
+});
+
+describe('Bilder', () => {
+  it('liefert Varianten in Wunschgröße und -format', async () => {
+    t = await createTestApp();
+    const png = await sharp({ create: { width: 400, height: 200, channels: 3, background: '#336699' } }).png().toBuffer();
+    const boundary = '----mediend';
+    const up = await t.req({
+      method: 'POST',
+      url: '/api/admin/media',
+      cookie: t.token,
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="bild.png"\r\nContent-Type: image/png\r\n\r\n`),
+        png,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+    const media = up.json();
+    await api('PATCH', `/api/admin/media/${media.id}`, { focusX: 0.9, focusY: 0.5 });
+    const v = await t.req({ method: 'GET', url: `${media.url}?w=100&h=100&format=webp` });
+    expect(v.statusCode).toBe(200);
+    expect(v.headers['content-type']).toContain('image/webp');
+    const meta = await sharp(v.rawPayload).metadata();
+    expect([meta.width, meta.height]).toEqual([100, 100]);
+    expect((await t.req({ method: 'GET', url: '/uploads/../test.sqlite' })).statusCode).toBe(404);
+  });
+});
+
+describe('Seitenrechte', () => {
+  it('beschränkt Rollen auf Teilbäume', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const start = await pageByTitle('Startseite');
+    const role = (await api('POST', '/api/admin/roles', { name: 'Produkt-Team', permissions: ['pages.view', 'pages.edit', 'pages.create', 'roles.manage'], pageMounts: [produkte.id] })).json();
+    await api('POST', '/api/admin/users', { name: 'P', email: 'p@example.com', password: 'auch-geheim-456', roleIds: [role.id] });
+    const p = await t.login('p@example.com', 'auch-geheim-456');
+
+    const visible = ((await api('GET', '/api/admin/pages', undefined, p)).json() as { title: string }[]).map((x) => x.title).sort();
+    expect(visible).toEqual(['Produkt Alpha', 'Produkt Beta', 'Produkte']);
+    expect((await api('GET', `/api/admin/pages/${start.id}`, undefined, p)).statusCode).toBe(403);
+    expect((await api('PATCH', `/api/admin/pages/${start.id}`, { title: 'X' }, p)).statusCode).toBe(403);
+    expect((await api('POST', '/api/admin/pages', { title: 'Root', parentId: null }, p)).statusCode).toBe(403);
+    expect((await api('POST', '/api/admin/pages', { title: 'Neu', parentId: produkte.id }, p)).statusCode).toBe(200);
+    // Eingeschränkte Rollenverwalter können keine uneingeschränkte Rolle anlegen
+    expect((await api('POST', '/api/admin/roles', { name: 'Alles', permissions: ['pages.view'] }, p)).statusCode).toBe(403);
+  });
+});
+
+describe('Export & Import', () => {
+  it('überträgt Inhalte inkl. Übersetzungen in eine andere Installation', async () => {
+    t = await createTestApp({ demo: true });
+    await enableEnglish();
+    const produkte = await pageByTitle('Produkte');
+    await api('PUT', `/api/admin/pages/${produkte.id}/translations/en`, { title: 'Products', slug: 'products', status: 'published' });
+    const bundle = (await api('GET', '/api/admin/export')).json();
+    expect(bundle.format).toBe('mediend-export');
+    await t.close();
+
+    t = await createTestApp({ demo: false });
+    await enableEnglish();
+    const boundary = '----mediend';
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="mode"\r\n\r\nreplace\r\n`),
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="export.json"\r\nContent-Type: application/json\r\n\r\n`),
+      Buffer.from(JSON.stringify(bundle)),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const res = await t.req({ method: 'POST', url: '/api/admin/import', cookie: t.token, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` }, payload: body });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().pages).toBe(bundle.pages.length);
+    const home = (await t.req({ method: 'GET', url: '/page' })).json();
+    expect(home.page.elements[0].data.ctaLink.path).toBe('/produkte'); // Link auf neue ID umgeschrieben
+    expect((await t.req({ method: 'GET', url: '/page/en/products' })).json().page.title).toBe('Products');
+  });
+});
+
+describe('Live-Vorschau', () => {
+  it('rendert ungespeicherte Änderungen und liefert Bridge & Demo rahmbar aus', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    const res = await api('POST', `/api/admin/pages/${produkte.id}/preview`, { drafts: [{ id: el.id, data: { headline: 'Noch nicht gespeichert', body: doc('x') } }] });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().page.elements[0].data.headline).toBe('Noch nicht gespeichert');
+    // gespeichert ist weiterhin der alte Stand
+    expect((await t.req({ method: 'GET', url: '/page/produkte' })).json().page.elements[0].data.headline).toBe('Unsere Produkte');
+
+    const bridge = await t.req({ method: 'GET', url: '/bridge.js' });
+    expect(bridge.statusCode).toBe(200);
+    expect(bridge.headers['content-security-policy']).toContain('frame-ancestors *');
+    expect(bridge.headers['x-frame-options']).toBeUndefined();
+    expect((await t.req({ method: 'GET', url: '/demo/produkte' })).body).toContain('/bridge.js');
+    // Das Admin-API bleibt unrahmbar
+    expect((await t.req({ method: 'GET', url: '/api/meta' })).headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  });
+});

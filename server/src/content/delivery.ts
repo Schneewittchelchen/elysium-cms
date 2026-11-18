@@ -1,0 +1,380 @@
+import type { FieldDef, NestedBlock } from './fields';
+import type { PageService } from './pages';
+import type { ElementService } from './elements';
+import type { MediaService } from './media';
+import type { ContentTypeService } from './content-types';
+import type { TranslationService } from './translations';
+import type { ExtensionManager } from '../extensions/manager';
+import type { SettingsService } from '../core/settings';
+import type {
+  DeliveryAlternate,
+  DeliveryLink,
+  DeliveryNavItem,
+  DeliveryPage,
+  ElementSettings,
+  MediaRecord,
+  PageMeta,
+  PageRecord,
+  PageTranslation,
+} from '../core/types';
+import { isPlainObject } from '../lib/text';
+
+interface Snapshot {
+  lang: string;
+  isDefault: boolean;
+  pages: PageRecord[];
+  byId: Map<number, PageRecord>;
+  children: Map<number | null, PageRecord[]>;
+  /** Übersetzung, die in dieser Sprache gilt (sonst Standardsprache) */
+  translation: (p: PageRecord) => PageTranslation | null;
+  paths: Map<number, string>;
+  visible: Set<number>;
+}
+
+export interface ElementDraft {
+  data?: Record<string, unknown>;
+  settings?: ElementSettings;
+  hidden?: boolean;
+}
+
+export interface DeliveryOptions {
+  preview: boolean;
+  /** Frontend-Umgebung des Aufrufers (?env= oder X-Mediend-Env), z. B. „Staging“ */
+  env?: string;
+  /** z. B. https://backend.example.com – für absolute Medien-URLs */
+  baseUrl: string;
+  /** Sprache (Code); leer = Standardsprache */
+  lang?: string;
+  /** Ungespeicherte Element-Entwürfe für die Live-Vorschau im Editor */
+  drafts?: Map<number, ElementDraft>;
+}
+
+const inWindow = (from: string | null | undefined, until: string | null | undefined, now: number) =>
+  (!from || Date.parse(from) <= now) && (!until || Date.parse(until) > now);
+
+export class DeliveryService {
+  constructor(
+    private readonly pages: PageService,
+    private readonly elements: ElementService,
+    private readonly media: MediaService,
+    private readonly contentTypes: ContentTypeService,
+    private readonly extensions: ExtensionManager,
+    private readonly settings: SettingsService,
+    private readonly translations: TranslationService,
+  ) {}
+
+  languages() {
+    const langs = this.settings.site().languages;
+    return { codes: langs.map((l) => l.code), default: langs[0]?.code ?? 'de' };
+  }
+
+  private snapshot(preview: boolean, langCode?: string): Snapshot {
+    const site = this.settings.site();
+    const { codes, default: def } = this.languages();
+    const lang = langCode && codes.includes(langCode) ? langCode : def;
+    const isDefault = lang === def;
+    const pages = this.pages.all();
+    const byId = new Map(pages.map((p) => [p.id, p]));
+    const children = new Map<number | null, PageRecord[]>();
+    for (const p of pages) {
+      const list = children.get(p.parentId) ?? [];
+      list.push(p);
+      children.set(p.parentId, list);
+    }
+    for (const list of children.values()) list.sort((a, b) => a.sorting - b.sorting || a.id - b.id);
+
+    const tr = isDefault ? new Map<number, PageTranslation>() : this.translations.pagesFor(lang);
+    const usable = (t: PageTranslation) => preview || t.status === 'published';
+    const translation = (p: PageRecord) => {
+      const t = tr.get(p.id);
+      return t && usable(t) ? t : null;
+    };
+    const now = Date.now();
+    const live = (p: PageRecord) => preview || (p.status === 'published' && inWindow(p.publishAt, p.unpublishAt, now));
+    const inLanguage = (p: PageRecord) => isDefault || !!translation(p) || site.languageFallback;
+
+    // Sichtbar = selbst live (Ordner zählen nicht), in dieser Sprache vorhanden, alle Vorfahren sichtbar.
+    const visible = new Set<number>();
+    const walk = (parentId: number | null) => {
+      for (const p of children.get(parentId) ?? []) {
+        if (p.kind === 'folder' || (live(p) && inLanguage(p))) {
+          visible.add(p.id);
+          walk(p.id);
+        }
+      }
+    };
+    walk(null);
+    const paths = this.translations.paths(lang, isDefault, usable, pages);
+    return { lang, isDefault, pages, byId, children, translation, paths, visible };
+  }
+
+  /** Titel/Meta in der Sprache des Snapshots */
+  private effective(p: PageRecord, snap: Snapshot): { title: string; meta: PageMeta } {
+    const t = snap.translation(p);
+    return t ? { title: t.title, meta: { ...p.meta, ...t.meta } } : { title: p.title, meta: p.meta };
+  }
+
+  /** Pfad → Seite + Sprache. „/en/produkte“ wird der Sprache „en“ zugeordnet. */
+  findByPath(rawPath: string, preview: boolean): { page: PageRecord; lang: string } | null {
+    const path = normalizePath(rawPath);
+    const { codes, default: def } = this.languages();
+    const first = path.split('/')[1] ?? '';
+    const lang = first !== def && codes.includes(first) ? first : def;
+    const snap = this.snapshot(preview, lang);
+    for (const p of snap.pages) {
+      if (p.kind !== 'folder' && snap.visible.has(p.id) && snap.paths.get(p.id) === path) return { page: p, lang };
+    }
+    return null;
+  }
+
+  findById(id: number, preview: boolean, lang?: string): PageRecord | null {
+    const snap = this.snapshot(preview, lang);
+    const page = snap.byId.get(id);
+    return page && page.kind !== 'folder' && snap.visible.has(id) ? page : null;
+  }
+
+  /** Aktueller Pfad einer Seite in einer Sprache (für Weiterleitungen auf Seiten-IDs). */
+  currentPath(pageId: number, lang?: string): string | null {
+    const snap = this.snapshot(false, lang);
+    return snap.visible.has(pageId) ? (snap.paths.get(pageId) ?? null) : null;
+  }
+
+  async render(page: PageRecord, opts: DeliveryOptions) {
+    const snap = this.snapshot(opts.preview, opts.lang);
+    const site = this.settings.site();
+    const result: Record<string, unknown> = {
+      site: {
+        name: site.name,
+        frontends: site.frontends,
+        languages: site.languages,
+        defaultLanguage: this.languages().default,
+      },
+      page: await this.buildPage(page, snap, opts),
+    };
+    if (site.includeNavigation) result.navigation = this.buildNavigation(snap);
+    return result;
+  }
+
+  navigation(opts: DeliveryOptions) {
+    return this.buildNavigation(this.snapshot(opts.preview, opts.lang));
+  }
+
+  /** Alle auslieferbaren Pfade in allen Sprachen, z. B. für statische Generierung. */
+  routes(opts: DeliveryOptions) {
+    const out: { id: number; lang: string; path: string; title: string; updatedAt: string }[] = [];
+    for (const lang of this.languages().codes) {
+      const snap = this.snapshot(opts.preview, lang);
+      for (const p of snap.pages) {
+        if (p.kind === 'page' && snap.visible.has(p.id)) {
+          out.push({ id: p.id, lang: snap.lang, path: snap.paths.get(p.id)!, title: this.effective(p, snap).title, updatedAt: p.updatedAt });
+        }
+      }
+    }
+    return out.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  /** Alle Pfade aller Sprachen unabhängig vom Status – Grundlage für automatische Weiterleitungen. */
+  pathIndex(): Map<string, Map<number, string>> {
+    const { codes, default: def } = this.languages();
+    const pages = this.pages.all();
+    const out = new Map<string, Map<number, string>>();
+    for (const lang of codes) out.set(lang, this.translations.paths(lang, lang === def, () => true, pages));
+    return out;
+  }
+
+  /** XML-Sitemap mit Sprachvarianten (hreflang). `base` = Frontend-URL ohne Slash am Ende. */
+  sitemap(base: string): string {
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const snaps = this.languages().codes.map((lang) => this.snapshot(false, lang));
+    const entries: string[] = [];
+    for (const snap of snaps) {
+      for (const p of snap.pages) {
+        if (p.kind !== 'page' || !snap.visible.has(p.id) || this.effective(p, snap).meta.noIndex) continue;
+        const alternates = snaps
+          .filter((s) => s.visible.has(p.id))
+          .map((s) => `<xhtml:link rel="alternate" hreflang="${s.lang}" href="${esc(base + s.paths.get(p.id)!)}"/>`)
+          .join('');
+        entries.push(
+          `  <url><loc>${esc(base + snap.paths.get(p.id)!)}</loc><lastmod>${p.updatedAt.slice(0, 10)}</lastmod>${snaps.length > 1 ? alternates : ''}</url>`,
+        );
+      }
+    }
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join('\n')}\n</urlset>\n`;
+  }
+
+  private link(p: PageRecord, snap: Snapshot): DeliveryLink {
+    const eff = this.effective(p, snap);
+    return { id: p.id, title: (eff.meta.navTitle as string) || eff.title, path: snap.paths.get(p.id)! };
+  }
+
+  private alternates(page: PageRecord, preview: boolean): DeliveryAlternate[] {
+    return this.languages()
+      .codes.map((lang) => this.snapshot(preview, lang))
+      .filter((s) => s.visible.has(page.id))
+      .map((s) => ({ lang: s.lang, path: s.paths.get(page.id)! }));
+  }
+
+  private async buildPage(page: PageRecord, snap: Snapshot, opts: DeliveryOptions): Promise<DeliveryPage> {
+    const mediaCache = new Map<number, MediaRecord | null>();
+    const eff = this.effective(page, snap);
+    const breadcrumbs: DeliveryLink[] = [];
+    let cursor = page.parentId != null ? snap.byId.get(page.parentId) : undefined;
+    while (cursor) {
+      if (cursor.kind !== 'folder') breadcrumbs.unshift(this.link(cursor, snap));
+      if (cursor.isHome) break;
+      cursor = cursor.parentId != null ? snap.byId.get(cursor.parentId) : undefined;
+    }
+
+    const all = this.elements.forPage(page.id, true);
+    const translated = snap.isDefault ? new Map<number, Record<string, unknown>>() : this.translations.elementsFor(snap.lang, all.map((e) => e.id));
+    const nowMs = Date.now();
+    const env = opts.env?.toLowerCase();
+    const elements = [];
+    for (const el of all) {
+      const type = this.contentTypes.get(el.type);
+      if (!type) continue; // z. B. Typ einer deaktivierten Extension
+      const draft = opts.drafts?.get(el.id);
+      if (draft?.hidden ?? el.hidden) continue;
+      const s = draft?.settings ?? el.settings;
+      // Zeitfenster gilt live; in der Vorschau sieht man auch geplante/abgelaufene Elemente
+      if (!opts.preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
+      // Auf Umgebungen beschränkte Elemente nur ausliefern, wenn sich das Frontend passend ausweist
+      if (s.environments?.length && !(env && s.environments.some((e) => e.toLowerCase() === env))) continue;
+      const data = draft?.data ?? translated.get(el.id) ?? el.data;
+      elements.push({
+        id: el.id,
+        type: el.type,
+        ...(s.anchor ? { anchor: s.anchor } : {}),
+        data: this.resolveFields(type.fields, data, snap, opts, mediaCache),
+      });
+    }
+
+    const meta: Record<string, unknown> = {
+      seoTitle: eff.meta.seoTitle || eff.title,
+      seoDescription: eff.meta.seoDescription || '',
+      noIndex: eff.meta.noIndex === true,
+      ogImage: typeof eff.meta.ogImage === 'number' ? this.resolveMedia(eff.meta.ogImage, opts, mediaCache) : null,
+      navTitle: eff.meta.navTitle || eff.title,
+    };
+    if (page.kind === 'link') {
+      meta.url = eff.meta.linkUrl || null;
+      meta.newTab = eff.meta.linkNewTab === true;
+    }
+
+    const value: DeliveryPage = {
+      id: page.id,
+      title: eff.title,
+      slug: snap.translation(page)?.slug ?? page.slug,
+      path: snap.paths.get(page.id)!,
+      lang: snap.lang,
+      alternates: this.alternates(page, opts.preview),
+      kind: page.kind,
+      status: page.status,
+      meta,
+      publishedAt: page.publishedAt,
+      updatedAt: page.updatedAt,
+      breadcrumbs,
+      children: (snap.children.get(page.id) ?? [])
+        .filter((c) => c.kind !== 'folder' && snap.visible.has(c.id))
+        .map((c) => this.link(c, snap)),
+      elements,
+    };
+    return this.extensions.applyTransform('delivery:page', value, { preview: opts.preview });
+  }
+
+  private buildNavigation(snap: Snapshot): DeliveryNavItem[] {
+    const build = (parentId: number | null): DeliveryNavItem[] =>
+      (snap.children.get(parentId) ?? [])
+        .filter((p) => p.kind !== 'folder' && !p.hiddenInNav && snap.visible.has(p.id))
+        .map((p) => {
+          const meta = this.effective(p, snap).meta;
+          return {
+            ...this.link(p, snap),
+            kind: p.kind,
+            ...(p.kind === 'link' ? { url: meta.linkUrl || '', newTab: meta.linkNewTab === true } : {}),
+            children: build(p.id),
+          };
+        });
+    const home = snap.pages.find((p) => p.isHome && snap.visible.has(p.id));
+    const roots = build(null).filter((item) => item.id !== home?.id);
+    return home ? [...build(home.id), ...roots] : roots;
+  }
+
+  private resolveMedia(id: number, opts: DeliveryOptions, cache: Map<number, MediaRecord | null>) {
+    if (!cache.has(id)) cache.set(id, this.media.get(id));
+    const m = cache.get(id);
+    if (!m) return null;
+    return {
+      id: m.id,
+      url: `${opts.baseUrl}${m.url}`,
+      alt: m.alt,
+      mime: m.mime,
+      width: m.width,
+      height: m.height,
+      focus: { x: m.focusX ?? 0.5, y: m.focusY ?? 0.5 },
+      name: m.originalName,
+    };
+  }
+
+  private resolveFields(
+    fields: FieldDef[],
+    data: Record<string, unknown>,
+    snap: Snapshot,
+    opts: DeliveryOptions,
+    cache: Map<number, MediaRecord | null>,
+    depth = 0,
+  ): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const f of fields) {
+      const v = data[f.key];
+      switch (f.type) {
+        case 'media':
+          out[f.key] = typeof v === 'number' ? this.resolveMedia(v, opts, cache) : null;
+          break;
+        case 'link': {
+          if (!isPlainObject(v)) out[f.key] = null;
+          else if (v.type === 'page') {
+            const target = snap.byId.get(v.pageId as number);
+            out[f.key] =
+              target && target.kind !== 'folder' && snap.visible.has(target.id)
+                ? { type: 'page', pageId: target.id, path: snap.paths.get(target.id), title: this.effective(target, snap).title, newTab: !!v.newTab }
+                : null;
+          } else out[f.key] = v;
+          break;
+        }
+        case 'repeater':
+          out[f.key] = Array.isArray(v)
+            ? v.map((item) => {
+                const resolved = this.resolveFields(f.fields ?? [], isPlainObject(item) ? item : {}, snap, opts, cache, depth);
+                return isPlainObject(item) && typeof item._uid === 'string' ? { _uid: item._uid, ...resolved } : resolved;
+              })
+            : [];
+          break;
+        case 'blocks':
+          out[f.key] =
+            Array.isArray(v) && depth < 4
+              ? (v as NestedBlock[]).flatMap((b) => {
+                  const type = isPlainObject(b) ? this.contentTypes.get(b.type) : null;
+                  if (!type) return [];
+                  return [{ id: b._uid, type: b.type, data: this.resolveFields(type.fields, isPlainObject(b.data) ? b.data : {}, snap, opts, cache, depth + 1) }];
+                })
+              : [];
+          break;
+        default:
+          out[f.key] = v ?? null;
+      }
+    }
+    return out;
+  }
+}
+
+export function normalizePath(raw: string): string {
+  let path = raw.split('?')[0] ?? '/';
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    /* ungültige Kodierung → so lassen */
+  }
+  path = `/${path.split('/').filter(Boolean).join('/')}`.toLowerCase();
+  return path.replace(/\.json$/, '') || '/';
+}

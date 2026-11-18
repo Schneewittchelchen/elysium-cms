@@ -1,0 +1,109 @@
+/*
+ * Mediend – Design Tokens
+ * Neutral, ruhig, klar. Grün ist ausschließlich die Primärfarbe
+ * (Aktionen, aktiver Zustand, Fokus, „live“) – alles andere bleibt grau.
+ */
+:root {
+  --font-ui: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', monospace;
+
+  /* Flächen */
+  --frame: #ebebee;
+  --bg: #fcfcfd;
+  --bg-sunk: #efeff1;
+  --surface: #ffffff;
+  --surface-2: #fafafa;
+  --sidebar: transparent;
+  --line: #e7e7ea;
+  --line-strong: #d6d6db;
+
+  /* Text */
+  --ink: #18181b;
+  --ink-2: #52525b;
+  --ink-3: #8e8e96;
+
+  /* Primärfarbe */
+  --brand: #12a150;
+  --brand-hover: #0e8a44;
+  --brand-soft: #e6f6ec;
+  --brand-softer: #f2fbf5;
+  --on-brand: #ffffff;
+
+  /* Status */
+  --published: #12a150;
+  --draft: #d97706;
+  --draft-soft: #fef3e2;
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-soft: #fdecec;
+
+  /* Tiefe */
+  --shadow-1: 0 1px 2px rgba(16, 16, 20, 0.05);
+  --shadow-2: 0 1px 2px rgba(16, 16, 20, 0.04), 0 8px 24px -6px rgba(16, 16, 20, 0.12);
+  --shadow-pop: 0 2px 6px rgba(16, 16, 20, 0.06), 0 24px 56px -12px rgba(16, 16, 20, 0.24);
+  --shadow-raised: 0 0 0 1px rgba(16, 16, 20, 0.06), 0 1px 3px rgba(16, 16, 20, 0.08);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --frame: #08080a;
+    --bg: #111113;
+    --bg-sunk: #1a1a1d;
+    --surface: #161618;
+    --surface-2: #1b1b1e;
+    --sidebar: transparent;
+    --line: #26262a;
+    --line-strong: #34343a;
+    --ink: #f2f2f3;
+    --ink-2: #b4b4bb;
+    --ink-3: #7c7c85;
+    --brand: #22c768;
+    --brand-hover: #3bd47b;
+    --brand-soft: #0f2a1b;
+    --brand-softer: #0c1f15;
+    --on-brand: #04130a;
+    --published: #22c768;
+    --draft: #f0a43a;
+    --draft-soft: #2a1f10;
+    --danger: #f26b6b;
+    --danger-hover: #f78a8a;
+    --danger-soft: #2c1414;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 8px 24px -6px rgba(0, 0, 0, 0.6);
+    --shadow-pop: 0 24px 56px -12px rgba(0, 0, 0, 0.7);
+    --shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --frame: #08080a;
+  --bg: #111113;
+  --bg-sunk: #1a1a1d;
+  --surface: #161618;
+  --surface-2: #1b1b1e;
+  --sidebar: transparent;
+  --line: #26262a;
+  --line-strong: #34343a;
+  --ink: #f2f2f3;
+  --ink-2: #b4b4bb;
+  --ink-3: #7c7c85;
+  --brand: #22c768;
+  --brand-hover: #3bd47b;
+  --brand-soft: #0f2a1b;
+  --brand-softer: #0c1f15;
+  --on-brand: #04130a;
+  --published: #22c768;
+  --draft: #f0a43a;
+  --draft-soft: #2a1f10;
+  --danger: #f26b6b;
+  --danger-hover: #f78a8a;
+  --danger-soft: #2c1414;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 8px 24px -6px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 24px 56px -12px rgba(0, 0, 0, 0.7);
+  --shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}

@@ -19,6 +19,7 @@ export function slugify(input: string): string {
 export function isSafeUrl(value: string): boolean {
   const url = value.trim();
   if (url.length === 0 || url.length > 2000) return false;
+  if (url.includes('\\')) return false; // „/\\evil.com“ wird von Browsern wie „//evil.com“ behandelt
   return /^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:[+\d\s()/-]+|\/(?!\/)[^\s]*|#[^\s]*)$/i.test(url);
 }
 

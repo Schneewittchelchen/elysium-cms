@@ -1,0 +1,288 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AppContext } from '../core/context';
+import { now, parseJson } from '../db/connection';
+import { hashPassword } from '../lib/crypto';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
+import { ALL, grants } from '../auth/permissions';
+import { authOf, guard } from '../auth/guard';
+import { destroyUserSessions, type AuthContext } from '../auth/session';
+import { emailSchema, parseId, passwordSchema } from './helpers';
+
+interface RoleRow {
+  id: number;
+  name: string;
+  description: string;
+  permissions: string;
+  is_system: number;
+  page_mounts: string;
+  created_at: string;
+  updated_at: string;
+}
+
+const roleOut = (r: RoleRow, userCount: number) => ({
+  id: r.id,
+  name: r.name,
+  description: r.description,
+  permissions: parseJson<string[]>(r.permissions, []),
+  isSystem: !!r.is_system,
+  pageMounts: parseJson<number[]>(r.page_mounts, []),
+  userCount,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
+/** Niemand kann Rechte vergeben, die er selbst nicht hat (verhindert Rechteausweitung). */
+function assertCanGrant(auth: AuthContext, permissions: string[]) {
+  if (auth.can(ALL)) return;
+  const missing = permissions.filter((p) => !grants(auth.user.permissions, p));
+  if (missing.length) throw forbidden(`Du kannst keine Rechte vergeben, die du selbst nicht hast: ${missing.join(', ')}`);
+}
+
+export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
+  const { db } = ctx;
+
+  const rolePermissions = (roleIds: number[]) => {
+    if (roleIds.length === 0) return [];
+    const rows = db
+      .prepare(`SELECT id, permissions FROM roles WHERE id IN (${roleIds.map(() => '?').join(',')})`)
+      .all(...roleIds) as { id: number; permissions: string }[];
+    if (rows.length !== new Set(roleIds).size) throw badRequest('Mindestens eine Rolle existiert nicht.');
+    return rows.flatMap((r) => parseJson<string[]>(r.permissions, []));
+  };
+
+  const activeAdminCount = () =>
+    (
+      db
+        .prepare(
+          `SELECT COUNT(DISTINCT u.id) AS c FROM users u
+           JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
+           WHERE u.is_active = 1 AND r.permissions LIKE '%"*"%'`,
+        )
+        .get() as { c: number }
+    ).c;
+
+  /** Rechte eines Benutzers – unabhängig davon, ob er aktiv ist. */
+  const permissionsOf = (userId: number) =>
+    (
+      db
+        .prepare('SELECT r.permissions FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = ?')
+        .all(userId) as { permissions: string }[]
+    ).flatMap((r) => parseJson<string[]>(r.permissions, []));
+
+  /** Nur wer mindestens alle Rechte des Ziels hat, darf es bearbeiten, entsperren oder löschen. */
+  const assertCanManageUser = (auth: AuthContext, targetId: number) => assertCanGrant(auth, permissionsOf(targetId));
+
+  // ---------------------------------------------------------------- Benutzer
+
+  app.get('/api/admin/users', { preHandler: guard('users.manage') }, async () => {
+    const users = db
+      .prepare('SELECT id, email, name, is_active, last_login_at, locked_until, created_at FROM users ORDER BY name COLLATE NOCASE')
+      .all() as { id: number; email: string; name: string; is_active: number; last_login_at: string | null; locked_until: string | null; created_at: string }[];
+    const links = db.prepare('SELECT ur.user_id, r.id, r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id').all() as {
+      user_id: number;
+      id: number;
+      name: string;
+    }[];
+    return users.map((u) => ({
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      isActive: !!u.is_active,
+      isLocked: !!u.locked_until && Date.parse(u.locked_until) > Date.now(),
+      lastLoginAt: u.last_login_at,
+      createdAt: u.created_at,
+      roles: links.filter((l) => l.user_id === u.id).map((l) => ({ id: l.id, name: l.name })),
+    }));
+  });
+
+  const userInput = z.object({
+    name: z.string().trim().min(1, 'Name fehlt').max(120),
+    email: emailSchema,
+    password: passwordSchema,
+    roleIds: z.array(z.number().int().positive()).max(50).default([]),
+    isActive: z.boolean().default(true),
+  });
+
+  app.post('/api/admin/users', { preHandler: guard('users.manage') }, async (req) => {
+    const auth = authOf(req);
+    const input = userInput.parse(req.body);
+    assertCanGrant(auth, rolePermissions(input.roleIds));
+    if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(input.email)) {
+      throw conflict('Diese E-Mail-Adresse wird bereits verwendet.');
+    }
+    const hash = await hashPassword(input.password);
+    const id = db.transaction(() => {
+      const ts = now();
+      const res = db
+        .prepare('INSERT INTO users (email, name, password_hash, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(input.email, input.name, hash, input.isActive ? 1 : 0, ts, ts);
+      const userId = Number(res.lastInsertRowid);
+      const link = db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
+      for (const r of new Set(input.roleIds)) link.run(userId, r);
+      return userId;
+    })();
+    ctx.audit(req, 'user.create', 'user', id, `Benutzer ${input.email} angelegt`);
+    return { id };
+  });
+
+  // Ohne Defaults: fehlende Felder bleiben unverändert (statt Rollen zu leeren / zu reaktivieren)
+  const userPatch = z.object({
+    name: z.string().trim().min(1, 'Name fehlt').max(120).optional(),
+    email: emailSchema.optional(),
+    password: passwordSchema.optional(),
+    roleIds: z.array(z.number().int().positive()).max(50).optional(),
+    isActive: z.boolean().optional(),
+  });
+
+  app.patch('/api/admin/users/:id', { preHandler: guard('users.manage') }, async (req) => {
+    const auth = authOf(req);
+    const id = parseId(req);
+    const input = userPatch.parse(req.body);
+    if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) throw notFound('Benutzer nicht gefunden.');
+    assertCanManageUser(auth, id);
+    if (input.roleIds) assertCanGrant(auth, rolePermissions(input.roleIds));
+    if (id === auth.user.id && input.isActive === false) throw badRequest('Du kannst dich nicht selbst deaktivieren.');
+    if (input.email && db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(input.email, id)) {
+      throw conflict('Diese E-Mail-Adresse wird bereits verwendet.');
+    }
+    const hash = input.password ? await hashPassword(input.password) : null;
+
+    db.transaction(() => {
+      const sets: string[] = ['updated_at = ?'];
+      const params: unknown[] = [now()];
+      if (input.name !== undefined) sets.push('name = ?'), params.push(input.name);
+      if (input.email !== undefined) sets.push('email = ?'), params.push(input.email);
+      if (input.isActive !== undefined) sets.push('is_active = ?'), params.push(input.isActive ? 1 : 0);
+      if (hash) sets.push('password_hash = ?, failed_logins = 0, locked_until = NULL'), params.push(hash);
+      db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...params, id);
+      if (input.roleIds) {
+        db.prepare('DELETE FROM user_roles WHERE user_id = ?').run(id);
+        const link = db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
+        for (const r of new Set(input.roleIds)) link.run(id, r);
+      }
+      if (activeAdminCount() === 0) throw conflict('Es muss mindestens ein aktiver Administrator übrig bleiben.');
+    })();
+
+    if (hash || input.isActive === false) destroyUserSessions(db, id, id === auth.user.id ? auth.sessionId : undefined);
+    ctx.audit(req, 'user.update', 'user', id, `Benutzer #${id} geändert`);
+    return { ok: true };
+  });
+
+  app.post('/api/admin/users/:id/unlock', { preHandler: guard('users.manage') }, async (req) => {
+    const id = parseId(req);
+    if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) throw notFound('Benutzer nicht gefunden.');
+    assertCanManageUser(authOf(req), id);
+    db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(id);
+    ctx.audit(req, 'user.unlock', 'user', id, `Benutzer #${id} entsperrt`);
+    return { ok: true };
+  });
+
+  app.delete('/api/admin/users/:id', { preHandler: guard('users.manage') }, async (req) => {
+    const auth = authOf(req);
+    const id = parseId(req);
+    if (id === auth.user.id) throw badRequest('Du kannst dich nicht selbst löschen.');
+    const user = db.prepare('SELECT email FROM users WHERE id = ?').get(id) as { email: string } | undefined;
+    if (!user) throw notFound('Benutzer nicht gefunden.');
+    assertCanManageUser(auth, id);
+    db.transaction(() => {
+      db.prepare('DELETE FROM users WHERE id = ?').run(id);
+      if (activeAdminCount() === 0) throw conflict('Es muss mindestens ein aktiver Administrator übrig bleiben.');
+    })();
+    ctx.audit(req, 'user.delete', 'user', id, `Benutzer ${user.email} gelöscht`);
+    return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- Rollen
+
+  app.get('/api/admin/permissions', { preHandler: guard() }, async () => ctx.permissions.list());
+
+  app.get('/api/admin/roles', { preHandler: guard() }, async (req) => {
+    const auth = authOf(req);
+    if (!auth.can('roles.manage') && !auth.can('users.manage')) throw forbidden();
+    const counts = new Map(
+      (db.prepare('SELECT role_id, COUNT(*) AS c FROM user_roles GROUP BY role_id').all() as { role_id: number; c: number }[]).map(
+        (r) => [r.role_id, r.c],
+      ),
+    );
+    return (db.prepare('SELECT * FROM roles ORDER BY is_system DESC, name COLLATE NOCASE').all() as RoleRow[]).map((r) =>
+      roleOut(r, counts.get(r.id) ?? 0),
+    );
+  });
+
+  const roleInput = z.object({
+    name: z.string().trim().min(1, 'Name fehlt').max(60),
+    description: z.string().trim().max(300).default(''),
+    permissions: z.array(z.string().max(120)).max(200),
+    pageMounts: z.array(z.number().int().positive()).max(50).default([]),
+  });
+
+  /** Seitenbereiche prüfen: existieren, und eingeschränkte Benutzer können niemandem mehr geben als sich selbst. */
+  const validateMounts = (auth: AuthContext, mounts: number[]) => {
+    const unique = [...new Set(mounts)];
+    for (const id of unique) if (!ctx.pages.exists(id)) throw badRequest(`Seite #${id} existiert nicht.`);
+    const own = auth.user.pageMounts;
+    if (own !== null) {
+      if (unique.length === 0) throw forbidden('Du kannst keine Rolle ohne Seitenbereich vergeben – du bist selbst eingeschränkt.');
+      if (unique.some((id) => !ctx.pages.isWithin(id, own))) throw forbidden('Seitenbereiche müssen innerhalb deines eigenen Bereichs liegen.');
+    }
+    return unique;
+  };
+
+  const validatePermissions = (auth: AuthContext, permissions: string[]) => {
+    const unique = [...new Set(permissions)];
+    const unknown = unique.filter((p) => !ctx.permissions.has(p));
+    if (unknown.length) throw badRequest(`Unbekannte Berechtigung: ${unknown.join(', ')}`);
+    assertCanGrant(auth, unique);
+    return unique.sort();
+  };
+
+  app.post('/api/admin/roles', { preHandler: guard('roles.manage') }, async (req) => {
+    const auth = authOf(req);
+    const input = roleInput.parse(req.body);
+    const permissions = validatePermissions(auth, input.permissions);
+    if (db.prepare('SELECT 1 FROM roles WHERE name = ?').get(input.name)) throw conflict('Diese Rolle existiert bereits.');
+    const mounts = validateMounts(auth, input.pageMounts);
+    const ts = now();
+    const res = db
+      .prepare('INSERT INTO roles (name, description, permissions, page_mounts, is_system, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)')
+      .run(input.name, input.description, JSON.stringify(permissions), JSON.stringify(mounts), ts, ts);
+    ctx.audit(req, 'role.create', 'role', Number(res.lastInsertRowid), `Rolle ${input.name} angelegt`);
+    return { id: Number(res.lastInsertRowid) };
+  });
+
+  app.patch('/api/admin/roles/:id', { preHandler: guard('roles.manage') }, async (req) => {
+    const auth = authOf(req);
+    const id = parseId(req);
+    const role = db.prepare('SELECT * FROM roles WHERE id = ?').get(id) as RoleRow | undefined;
+    if (!role) throw notFound('Rolle nicht gefunden.');
+    const input = roleInput.parse(req.body);
+    // Die Administrator-Rolle behält immer alle Rechte.
+    const permissions = role.is_system ? [ALL] : validatePermissions(auth, input.permissions);
+    assertCanGrant(auth, parseJson<string[]>(role.permissions, []));
+    if (db.prepare('SELECT 1 FROM roles WHERE name = ? AND id != ?').get(input.name, id)) throw conflict('Diese Rolle existiert bereits.');
+    const mounts = role.is_system ? [] : validateMounts(auth, input.pageMounts);
+    db.prepare('UPDATE roles SET name = ?, description = ?, permissions = ?, page_mounts = ?, updated_at = ? WHERE id = ?').run(
+      input.name,
+      input.description,
+      JSON.stringify(permissions),
+      JSON.stringify(mounts),
+      now(),
+      id,
+    );
+    ctx.audit(req, 'role.update', 'role', id, `Rolle ${input.name} geändert`);
+    return { ok: true };
+  });
+
+  app.delete('/api/admin/roles/:id', { preHandler: guard('roles.manage') }, async (req) => {
+    const auth = authOf(req);
+    const id = parseId(req);
+    const role = db.prepare('SELECT * FROM roles WHERE id = ?').get(id) as RoleRow | undefined;
+    if (!role) throw notFound('Rolle nicht gefunden.');
+    if (role.is_system) throw conflict('Die Administrator-Rolle kann nicht gelöscht werden.');
+    assertCanGrant(auth, parseJson<string[]>(role.permissions, []));
+    db.prepare('DELETE FROM roles WHERE id = ?').run(id);
+    ctx.audit(req, 'role.delete', 'role', id, `Rolle ${role.name} gelöscht`);
+    return { ok: true };
+  });
+}

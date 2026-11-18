@@ -1,0 +1,104 @@
+import { computed, reactive } from 'vue';
+import { http } from './api';
+import type { ContentType, Media, Page } from './types';
+
+// ---------------------------------------------------------------- Seitenbaum
+
+export const pageStore = reactive({
+  pages: [] as Page[],
+  loaded: false,
+  loading: false,
+});
+
+export async function loadPages() {
+  pageStore.loading = true;
+  try {
+    pageStore.pages = await http.get<Page[]>('/api/admin/pages');
+    pageStore.loaded = true;
+  } finally {
+    pageStore.loading = false;
+  }
+}
+
+export interface TreeNode {
+  page: Page;
+  children: TreeNode[];
+  depth: number;
+}
+
+export function buildTree(pages: Page[]): TreeNode[] {
+  const byParent = new Map<number | null, Page[]>();
+  for (const p of pages) {
+    const list = byParent.get(p.parentId) ?? [];
+    list.push(p);
+    byParent.set(p.parentId, list);
+  }
+  for (const list of byParent.values()) list.sort((a, b) => a.sorting - b.sorting || a.id - b.id);
+  const build = (parentId: number | null, depth: number): TreeNode[] =>
+    (byParent.get(parentId) ?? []).map((page) => ({ page, depth, children: build(page.id, depth + 1) }));
+  // Bei Seitenrechten fehlen Eltern außerhalb des Bereichs – solche Seiten werden zu Wurzeln
+  const ids = new Set(pages.map((p) => p.id));
+  const orphans = pages.filter((p) => p.parentId !== null && !ids.has(p.parentId)).sort((a, b) => a.sorting - b.sorting);
+  return [...build(null, 0), ...orphans.map((page) => ({ page, depth: 0, children: build(page.id, 1) }))];
+}
+
+/** Flache Liste mit Einrückung – für Seitenauswahl in Selects. */
+export const pageOptions = computed(() => {
+  const out: { id: number; label: string; depth: number; page: Page }[] = [];
+  const walk = (nodes: TreeNode[]) => {
+    for (const n of nodes) {
+      out.push({ id: n.page.id, label: n.page.title, depth: n.depth, page: n.page });
+      walk(n.children);
+    }
+  };
+  walk(buildTree(pageStore.pages));
+  return out;
+});
+
+// ---------------------------------------------------------------- Inhaltstypen
+
+export const typeStore = reactive({ types: [] as ContentType[], loaded: false });
+
+export async function loadTypes(force = false) {
+  if (typeStore.loaded && !force) return;
+  typeStore.types = await http.get<ContentType[]>('/api/admin/content-types');
+  typeStore.loaded = true;
+}
+
+export const typeByKey = (key: string) => typeStore.types.find((t) => t.key === key);
+
+/** Inhaltstypen nach Gruppe – „Weitere“ (ohne Gruppe) immer zuletzt */
+export function groupTypes<T extends { group: string }>(types: T[]): { name: string; types: T[] }[] {
+  const map = new Map<string, T[]>();
+  for (const t of types) map.set(t.group || '', [...(map.get(t.group || '') ?? []), t]);
+  return [...map.entries()]
+    .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'de')))
+    .map(([name, list]) => ({ name: name || 'Weitere', types: list }));
+}
+
+// ---------------------------------------------------------------- Medien-Cache
+
+const mediaCache = new Map<number, Promise<Media | null>>();
+
+export function getMedia(id: number): Promise<Media | null> {
+  if (!mediaCache.has(id)) mediaCache.set(id, http.get<Media>(`/api/admin/media/${id}`).catch(() => null));
+  return mediaCache.get(id)!;
+}
+
+export function rememberMedia(media: Media) {
+  mediaCache.set(media.id, Promise.resolve(media));
+}
+
+export function forgetMedia(id: number) {
+  mediaCache.delete(id);
+}
+
+// ---------------------------------------------------------------- Upload
+
+export async function uploadFile(file: File): Promise<Media> {
+  const form = new FormData();
+  form.append('file', file);
+  const media = await http.post<Media>('/api/admin/media', form);
+  rememberMedia(media);
+  return media;
+}

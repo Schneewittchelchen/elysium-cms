@@ -1,0 +1,216 @@
+/**
+ * Mediend-CLI – Verwaltung ohne Browser.
+ *
+ *   npm run cli -- install              Interaktive Installation im Terminal
+ *   npm run cli -- install --json       Installation aus JSON auf stdin (für Skripte/Installer)
+ *   npm run cli -- create-user          Weiteren Benutzer anlegen
+ *   npm run cli -- reset-password       Passwort zurücksetzen & Konto entsperren
+ *   npm run cli -- status               Zustand der Installation
+ */
+import { loadConfig } from './config'; // zuerst: lädt .env
+import fs from 'node:fs';
+import { exportContent, importContent } from './content/transfer';
+import Fastify from 'fastify';
+import * as p from '@clack/prompts';
+import { openDatabase } from './db/connection';
+import { createContext, type AppContext } from './core/context';
+import { installInputSchema, performInstall, type InstallInput } from './core/install';
+import { emailSchema, passwordSchema } from './routes/helpers';
+import { hashPassword } from './lib/crypto';
+import { destroyUserSessions } from './auth/session';
+import { now } from './db/connection';
+
+const [command = 'help', ...args] = process.argv.slice(2);
+const config = loadConfig();
+
+function context(): AppContext {
+  const db = openDatabase(config.dbFile);
+  return createContext(db, config, Fastify({ logger: { level: 'warn' } }).log);
+}
+
+/** Zod-Prüfung als clack-Validator: gibt die erste Fehlermeldung zurück. */
+const check = (schema: { safeParse(v: unknown): { success: boolean; error?: { issues: { message: string }[] } } }) => (value: string | undefined) => {
+  const res = schema.safeParse(value ?? '');
+  return res.success ? undefined : res.error?.issues[0]?.message;
+};
+
+function bail<T>(value: T): Exclude<T, symbol> {
+  if (p.isCancel(value) || typeof value === 'symbol') {
+    p.cancel('Abgebrochen.');
+    process.exit(1);
+  }
+  return value as Exclude<T, symbol>;
+}
+
+async function askPassword(message: string): Promise<string> {
+  for (;;) {
+    const pw = bail(await p.password({ message, mask: '•', validate: check(passwordSchema) }));
+    const repeat = bail(await p.password({ message: 'Passwort wiederholen', mask: '•' }));
+    if (pw === repeat) return pw;
+    p.log.error('Die Passwörter stimmen nicht überein.');
+  }
+}
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+// ---------------------------------------------------------------- Befehle
+
+async function install() {
+  const ctx = context();
+  if (ctx.settings.isInstalled()) {
+    console.error('Mediend ist bereits installiert.');
+    process.exit(1);
+  }
+
+  if (args.includes('--json')) {
+    const parsed = installInputSchema.safeParse(JSON.parse(await readStdin()));
+    if (!parsed.success) {
+      console.error(JSON.stringify({ ok: false, issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) }));
+      process.exit(1);
+    }
+    await performInstall(ctx, parsed.data);
+    console.log(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  p.intro(' Mediend einrichten ');
+  const input = await p.group(
+    {
+      siteName: () => p.text({ message: 'Name der Website', placeholder: 'Meine Website', validate: (v) => (v?.trim() ? undefined : 'Bitte gib einen Namen ein') }),
+      adminName: () => p.text({ message: 'Dein Name', validate: (v) => (v?.trim() ? undefined : 'Bitte gib einen Namen ein') }),
+      email: () => p.text({ message: 'Deine E-Mail (Login)', validate: check(emailSchema) }),
+      password: () => askPassword('Passwort (mind. 10 Zeichen)'),
+      demoContent: () => p.confirm({ message: 'Beispielseiten anlegen?', initialValue: true }),
+    },
+    { onCancel: () => bail(Symbol()) },
+  );
+  const s = p.spinner();
+  s.start('Installiere …');
+  const data: InstallInput = {
+    site: { name: input.siteName, frontendUrl: '' },
+    admin: { name: input.adminName, email: input.email, password: input.password },
+    demoContent: input.demoContent,
+  };
+  await performInstall(ctx, installInputSchema.parse(data));
+  s.stop('Installiert.');
+  p.outro(`Fertig! Starte mit „npm run dev“ oder „npm start“ und melde dich als ${input.email} an.`);
+}
+
+async function createUser() {
+  const ctx = context();
+  const roles = ctx.db.prepare('SELECT id, name, description FROM roles ORDER BY is_system DESC, name').all() as {
+    id: number;
+    name: string;
+    description: string;
+  }[];
+  p.intro(' Benutzer anlegen ');
+  const name = bail(await p.text({ message: 'Name', validate: (v) => (v?.trim() ? undefined : 'Pflichtfeld') }));
+  const email = bail(await p.text({ message: 'E-Mail', validate: check(emailSchema) })).toLowerCase();
+  if (ctx.db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) {
+    p.cancel('Diese E-Mail-Adresse wird bereits verwendet.');
+    process.exit(1);
+  }
+  const roleId = bail(
+    await p.select({ message: 'Rolle', options: roles.map((r) => ({ value: r.id, label: r.name, hint: r.description })) }),
+  );
+  const password = await askPassword('Passwort');
+  const hash = await hashPassword(password);
+  const ts = now();
+  const res = ctx.db
+    .prepare('INSERT INTO users (email, name, password_hash, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)')
+    .run(email, name.trim(), hash, ts, ts);
+  ctx.db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)').run(Number(res.lastInsertRowid), roleId);
+  ctx.audit(null, 'user.create', 'user', Number(res.lastInsertRowid), `Benutzer ${email} per CLI angelegt`);
+  p.outro(`${name} kann sich jetzt anmelden.`);
+}
+
+async function resetPassword() {
+  const ctx = context();
+  p.intro(' Passwort zurücksetzen ');
+  const email = (args.find((a) => a.includes('@')) ?? bail(await p.text({ message: 'E-Mail des Kontos', validate: check(emailSchema) }))).toLowerCase();
+  const user = ctx.db.prepare('SELECT id, name FROM users WHERE email = ?').get(email) as { id: number; name: string } | undefined;
+  if (!user) {
+    p.cancel('Kein Konto mit dieser E-Mail.');
+    process.exit(1);
+  }
+  const password = await askPassword(`Neues Passwort für ${user.name}`);
+  const hash = await hashPassword(password);
+  ctx.db
+    .prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL, is_active = 1, updated_at = ? WHERE id = ?')
+    .run(hash, now(), user.id);
+  destroyUserSessions(ctx.db, user.id);
+  ctx.audit(null, 'auth.password', 'user', user.id, 'Passwort per CLI zurückgesetzt');
+  p.outro('Passwort gesetzt, Konto entsperrt und alle Sitzungen beendet.');
+}
+
+async function exportCmd() {
+  const ctx = context();
+  const file = args.find((a) => !a.startsWith('--')) ?? `mediend-export-${new Date().toISOString().slice(0, 10)}.json`;
+  const bundle = exportContent(ctx, { withFiles: args.includes('--files') });
+  fs.writeFileSync(file, JSON.stringify(bundle, null, 2));
+  console.log(`Exportiert: ${bundle.pages.length} Seiten, ${bundle.media.length} Dateien → ${file}`);
+}
+
+async function importCmd() {
+  const ctx = context();
+  const file = args.find((a) => !a.startsWith('--'));
+  if (!file) throw new Error('Datei fehlt: npm run cli -- import export.json [--replace] [--parent <id>]');
+  const parentIdx = args.indexOf('--parent');
+  const result = importContent(ctx, JSON.parse(fs.readFileSync(file, 'utf8')), {
+    mode: args.includes('--replace') ? 'replace' : 'merge',
+    parentId: parentIdx >= 0 ? Number(args[parentIdx + 1]) : null,
+    userId: null,
+    keepStatus: args.includes('--publish'),
+  });
+  console.log(`Importiert: ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien, ${result.contentTypes} Inhaltstypen`);
+}
+
+function status() {
+  const ctx = context();
+  const count = (sql: string) => (ctx.db.prepare(sql).get() as { c: number }).c;
+  const installed = ctx.settings.isInstalled();
+  console.log(`
+  Mediend
+  ───────────────────────────────
+  Installiert   ${installed ? 'ja' : 'nein'}
+  Website       ${installed ? ctx.settings.site().name : '–'}
+  Datenbank     ${config.dbFile}
+  Seiten        ${count('SELECT COUNT(*) AS c FROM pages')}
+  Benutzer      ${count('SELECT COUNT(*) AS c FROM users')}
+  Port          ${config.port}
+`);
+}
+
+function help() {
+  console.log(`
+  Mediend CLI
+
+  npm run cli -- install            Interaktive Installation im Terminal
+  npm run cli -- install --json     Installation aus JSON auf stdin
+  npm run cli -- create-user        Benutzer anlegen
+  npm run cli -- reset-password     Passwort zurücksetzen & Konto entsperren
+  npm run cli -- export [datei] [--files]            Inhalte exportieren (mit Dateien)
+  npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten)
+  npm run cli -- status             Zustand anzeigen
+`);
+}
+
+const commands: Record<string, () => unknown> = {
+  install,
+  'create-user': createUser,
+  'reset-password': resetPassword,
+  export: exportCmd,
+  import: importCmd,
+  status,
+  help,
+};
+
+const run = commands[command] ?? help;
+Promise.resolve(run()).catch((err: Error) => {
+  console.error(`Fehler: ${err.message}`);
+  process.exit(1);
+});

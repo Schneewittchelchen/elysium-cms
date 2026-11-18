@@ -1,0 +1,241 @@
+export type FieldType =
+  | 'text'
+  | 'textarea'
+  | 'richtext'
+  | 'number'
+  | 'boolean'
+  | 'select'
+  | 'date'
+  | 'link'
+  | 'media'
+  | 'repeater'
+  | 'blocks';
+
+export interface FieldOption {
+  value: string;
+  label: string;
+}
+
+export interface FieldDef {
+  key: string;
+  label: string;
+  type: FieldType;
+  required?: boolean;
+  help?: string;
+  placeholder?: string;
+  maxLength?: number;
+  min?: number;
+  max?: number;
+  options?: FieldOption[];
+  multiple?: boolean;
+  secret?: boolean;
+  fields?: FieldDef[];
+  maxItems?: number;
+  allowedTypes?: string[];
+}
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  roles: { id: number; name: string }[];
+  permissions: string[];
+  pageMounts: number[] | null;
+}
+
+export type PageKind = 'page' | 'folder' | 'link';
+export type PageStatus = 'draft' | 'published';
+
+export interface PageMeta {
+  seoTitle?: string;
+  seoDescription?: string;
+  noIndex?: boolean;
+  ogImage?: number | null;
+  navTitle?: string;
+  linkUrl?: string;
+  linkNewTab?: boolean;
+}
+
+export interface Page {
+  id: number;
+  parentId: number | null;
+  sorting: number;
+  title: string;
+  slug: string;
+  kind: PageKind;
+  status: PageStatus;
+  hiddenInNav: boolean;
+  isHome: boolean;
+  meta: PageMeta;
+  path: string;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+  publishAt: string | null;
+  unpublishAt: string | null;
+  elementCount?: number;
+  translations?: { lang: string; status: PageStatus }[];
+}
+
+export interface PageTranslation {
+  pageId: number;
+  lang: string;
+  title: string;
+  slug: string;
+  meta: PageMeta;
+  status: PageStatus;
+  updatedAt: string;
+}
+
+export interface ElementSettings {
+  visibleFrom?: string | null;
+  visibleUntil?: string | null;
+  environments?: string[];
+  anchor?: string;
+}
+
+export interface Element {
+  id: number;
+  pageId: number;
+  type: string;
+  sorting: number;
+  data: Record<string, unknown>;
+  hidden: boolean;
+  settings: ElementSettings;
+  translatedLanguages?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PageDetail extends Omit<Page, 'translations'> {
+  elements: Element[];
+  translations: PageTranslation[];
+}
+
+export interface Language {
+  code: string;
+  name: string;
+}
+
+export interface Redirect {
+  id: number;
+  fromPath: string;
+  toPageId: number | null;
+  toUrl: string | null;
+  statusCode: 301 | 302;
+  auto: boolean;
+  hits: number;
+  lastHitAt: string | null;
+  createdAt: string;
+  target: string | null;
+  targetTitle: string | null;
+}
+
+export interface ContentType {
+  key: string;
+  name: string;
+  description: string;
+  icon: string;
+  group: string;
+  fields: FieldDef[];
+  source: string;
+  readOnly: boolean;
+  usage?: number;
+}
+
+export interface Media {
+  id: number;
+  filename: string;
+  originalName: string;
+  mime: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+  alt: string;
+  url: string;
+  focusX: number | null;
+  focusY: number | null;
+  createdAt: string;
+}
+
+export interface Role {
+  id: number;
+  name: string;
+  description: string;
+  permissions: string[];
+  isSystem: boolean;
+  pageMounts: number[];
+  userCount: number;
+}
+
+export interface Permission {
+  key: string;
+  label: string;
+  group: string;
+}
+
+export interface AdminUser {
+  id: number;
+  email: string;
+  name: string;
+  isActive: boolean;
+  isLocked: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  roles: { id: number; name: string }[];
+}
+
+export interface ApiToken {
+  id: number;
+  name: string;
+  prefix: string;
+  scope: 'delivery' | 'preview';
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  creator: string | null;
+}
+
+export interface Extension {
+  name: string;
+  title: string;
+  version: string;
+  description: string;
+  author: string;
+  enabled: boolean;
+  error: string | null;
+  settingsFields: FieldDef[];
+  settings: Record<string, unknown>;
+  contentTypes: { key: string; name: string }[];
+  permissions: string[];
+  events: string[];
+  hasRoutes: boolean;
+}
+
+export interface Frontend {
+  name: string;
+  url: string;
+}
+
+export interface SiteSettings {
+  name: string;
+  frontends: Frontend[];
+  deliveryPublic: boolean;
+  corsOrigins: string[];
+  includeNavigation: boolean;
+  brandColor: string;
+  languages: Language[];
+  languageFallback: boolean;
+  robotsTxt: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  action: string;
+  entity: string;
+  entityId: string;
+  summary: string;
+  ip: string | null;
+  createdAt: string;
+  user: string | null;
+}

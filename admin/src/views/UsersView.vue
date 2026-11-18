@@ -1,0 +1,220 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { PhDotsThree, PhKey, PhLockSimpleOpen, PhPencilSimple, PhPlus, PhTrash, PhUsers } from '@phosphor-icons/vue';
+import ViewFrame from '../components/ViewFrame.vue';
+import PageHeader from '../components/PageHeader.vue';
+import Modal from '../components/Modal.vue';
+import FieldWrap from '../components/FieldWrap.vue';
+import ToggleSwitch from '../components/ToggleSwitch.vue';
+import PopMenu from '../components/PopMenu.vue';
+import EmptyState from '../components/EmptyState.vue';
+import { errorMessage, fieldErrors, http } from '../lib/api';
+import { session } from '../lib/session';
+import { confirmDialog, initials, relativeTime, toast } from '../lib/ui';
+import type { AdminUser, Role } from '../lib/types';
+
+const users = ref<AdminUser[]>([]);
+const roles = ref<Role[]>([]);
+const loading = ref(true);
+
+async function load() {
+  try {
+    [users.value, roles.value] = await Promise.all([http.get<AdminUser[]>('/api/admin/users'), http.get<Role[]>('/api/admin/roles')]);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(load);
+
+const editor = reactive({
+  open: false,
+  id: null as number | null,
+  name: '',
+  email: '',
+  password: '',
+  roleIds: [] as number[],
+  isActive: true,
+  errors: {} as Record<string, string>,
+  busy: false,
+});
+
+function openEditor(user?: AdminUser) {
+  Object.assign(editor, {
+    open: true,
+    id: user?.id ?? null,
+    name: user?.name ?? '',
+    email: user?.email ?? '',
+    password: '',
+    roleIds: user?.roles.map((r) => r.id) ?? roles.value.filter((r) => r.name === 'Redaktion').map((r) => r.id),
+    isActive: user?.isActive ?? true,
+    errors: {},
+  });
+}
+
+function generatePassword() {
+  const chars = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-_!';
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  editor.password = Array.from(bytes, (b) => chars[b % chars.length]).join('');
+  navigator.clipboard?.writeText(editor.password).then(() => toast.success('Passwort erzeugt und kopiert'));
+}
+
+async function save() {
+  editor.busy = true;
+  editor.errors = {};
+  const body: Record<string, unknown> = { name: editor.name, email: editor.email, roleIds: editor.roleIds, isActive: editor.isActive };
+  if (editor.password || !editor.id) body.password = editor.password;
+  try {
+    if (editor.id) await http.patch(`/api/admin/users/${editor.id}`, body);
+    else await http.post('/api/admin/users', body);
+    editor.open = false;
+    toast.success(editor.id ? 'Benutzer gespeichert' : 'Benutzer angelegt');
+    await load();
+  } catch (err) {
+    editor.errors = fieldErrors(err);
+    toast.error(errorMessage(err));
+  } finally {
+    editor.busy = false;
+  }
+}
+
+async function remove(u: AdminUser) {
+  const ok = await confirmDialog({
+    title: 'Benutzer löschen?',
+    message: `${u.name} (${u.email}) verliert sofort den Zugang. Inhalte bleiben erhalten.`,
+    confirmLabel: 'Löschen',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await http.del(`/api/admin/users/${u.id}`);
+    toast.success('Benutzer gelöscht');
+    await load();
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+async function unlock(u: AdminUser) {
+  try {
+    await http.post(`/api/admin/users/${u.id}/unlock`);
+    toast.success('Entsperrt');
+    await load();
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+function toggleRole(id: number) {
+  editor.roleIds = editor.roleIds.includes(id) ? editor.roleIds.filter((r) => r !== id) : [...editor.roleIds, id];
+}
+</script>
+
+<template>
+  <ViewFrame>
+    <PageHeader title="Benutzer" description="Wer Zugriff auf das Backend hat – und mit welcher Rolle.">
+      <button class="btn btn-primary" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Benutzer anlegen</button>
+    </PageHeader>
+
+    <div class="card overflow-hidden">
+      <div v-if="loading" class="h-48 animate-pulse bg-sunk" />
+      <EmptyState v-else-if="users.length === 0" :icon="PhUsers" title="Keine Benutzer" />
+      <div v-else class="overflow-x-auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Rollen</th>
+              <th>Status</th>
+              <th>Letzte Anmeldung</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="u in users" :key="u.id">
+              <td>
+                <div class="flex items-center gap-3">
+                  <span class="grid size-8 shrink-0 place-items-center rounded-full bg-sunk text-[13px] font-semibold text-ink-2">{{ initials(u.name) }}</span>
+                  <div class="min-w-0">
+                    <p class="font-medium">
+                      {{ u.name }} <span v-if="u.id === session.user?.id" class="text-[13px] font-normal text-ink-3">(du)</span>
+                    </p>
+                    <p class="truncate text-[13.5px] text-ink-3">{{ u.email }}</p>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="flex flex-wrap gap-1">
+                  <span v-for="r in u.roles" :key="r.id" class="badge" :class="r.name === 'Administrator' && 'badge-brand'">{{ r.name }}</span>
+                  <span v-if="!u.roles.length" class="text-[13.5px] text-ink-3">keine</span>
+                </div>
+              </td>
+              <td>
+                <span v-if="u.isLocked" class="badge badge-danger">Gesperrt</span>
+                <span v-else-if="!u.isActive" class="badge">Deaktiviert</span>
+                <span v-else class="inline-flex items-center gap-1.5 text-[14px]"><span class="size-1.5 rounded-full bg-published" /> Aktiv</span>
+              </td>
+              <td class="text-[14px] text-ink-2">{{ relativeTime(u.lastLoginAt) }}</td>
+              <td class="text-right">
+                <PopMenu :width="200">
+                  <template #trigger>
+                    <button class="icon-btn" aria-label="Aktionen"><PhDotsThree :size="18" weight="bold" /></button>
+                  </template>
+                  <button class="menu-item" @click="openEditor(u)"><PhPencilSimple :size="16" /> Bearbeiten</button>
+                  <button v-if="u.isLocked" class="menu-item" @click="unlock(u)"><PhLockSimpleOpen :size="16" /> Entsperren</button>
+                  <template v-if="u.id !== session.user?.id">
+                    <div class="mx-1 my-[5px] h-px bg-line" />
+                    <button class="menu-item menu-item-danger" @click="remove(u)"><PhTrash :size="16" /> Löschen</button>
+                  </template>
+                </PopMenu>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <Modal :open="editor.open" :title="editor.id ? 'Benutzer bearbeiten' : 'Neuer Benutzer'" @close="editor.open = false">
+      <form id="user-form" class="flex flex-col gap-4" @submit.prevent="save">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <FieldWrap label="Name" required :error="editor.errors.name">
+            <input v-model="editor.name" class="input" autocomplete="off" />
+          </FieldWrap>
+          <FieldWrap label="E-Mail" required :error="editor.errors.email">
+            <input v-model="editor.email" class="input" type="email" autocomplete="off" />
+          </FieldWrap>
+        </div>
+        <FieldWrap
+          :label="editor.id ? 'Neues Passwort' : 'Passwort'"
+          :required="!editor.id"
+          :error="editor.errors.password"
+          :hint="editor.id ? 'Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.' : 'Mindestens 10 Zeichen.'"
+        >
+          <template #aside>
+            <button type="button" class="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline" @click="generatePassword">
+              <PhKey :size="12" /> Erzeugen
+            </button>
+          </template>
+          <input v-model="editor.password" class="input input-mono" type="text" autocomplete="new-password" />
+        </FieldWrap>
+        <FieldWrap label="Rollen" :error="editor.errors.roleIds">
+          <div class="flex flex-col divide-y divide-line rounded-sm border border-line">
+            <label v-for="r in roles" :key="r.id" class="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-surface-2">
+              <input type="checkbox" class="mt-0.5 size-[15px] accent-brand" :checked="editor.roleIds.includes(r.id)" @change="toggleRole(r.id)" />
+              <span>
+                <span class="block text-[14.5px] font-medium">{{ r.name }}</span>
+                <span class="block text-[13.5px] text-ink-3">{{ r.description }}</span>
+              </span>
+            </label>
+          </div>
+        </FieldWrap>
+        <ToggleSwitch v-model="editor.isActive" label="Aktiv" description="Deaktivierte Benutzer können sich nicht anmelden." :disabled="editor.id === session.user?.id" />
+      </form>
+      <template #footer>
+        <button class="btn" @click="editor.open = false">Abbrechen</button>
+        <button class="btn btn-primary" form="user-form" :disabled="editor.busy">{{ editor.id ? 'Speichern' : 'Anlegen' }}</button>
+      </template>
+    </Modal>
+  </ViewFrame>
+</template>

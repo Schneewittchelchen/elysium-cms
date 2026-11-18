@@ -1,0 +1,174 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Fastify, { type FastifyInstance } from 'fastify';
+import cookie from '@fastify/cookie';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
+import { ZodError } from 'zod';
+import type { AppConfig } from './config';
+import { openDatabase } from './db/connection';
+import { createContext, type AppContext } from './core/context';
+import { HttpError } from './lib/errors';
+import { SESSION_COOKIE, resolveSession } from './auth/session';
+import { installRoutes } from './routes/install';
+import { authRoutes } from './routes/auth';
+import { userRoutes } from './routes/users';
+import { contentRoutes } from './routes/content';
+import { systemRoutes } from './routes/system';
+import { deliveryRoutes } from './routes/delivery';
+import { uploadRoutes } from './routes/uploads';
+import { previewRoutes } from './routes/preview';
+import type { ExtensionDefinition } from './extensions/sdk';
+
+export interface BuildOptions {
+  logger?: boolean;
+  /** Zusätzliche Extensions (z. B. für Tests) – werden neben dem Extension-Ordner geladen. */
+  extensions?: ExtensionDefinition[];
+}
+
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const isAdminArea = (url: string) =>
+  url.startsWith('/api/admin') || url.startsWith('/api/auth') || url.startsWith('/api/install') || url.startsWith('/admin');
+
+export async function buildApp(config: AppConfig, options: BuildOptions = {}): Promise<{ app: FastifyInstance; ctx: AppContext }> {
+  const app = Fastify({
+    logger: options.logger === false ? false : { level: config.logLevel },
+    trustProxy: config.trustProxy,
+    bodyLimit: 2 * 1024 * 1024,
+  });
+
+  const db = openDatabase(config.dbFile);
+  const ctx = createContext(db, config, app.log);
+  app.addHook('onClose', async () => db.close());
+
+  await ctx.extensions.loadFrom(config.extensionsDir);
+  for (const def of options.extensions ?? []) await ctx.extensions.register(def);
+
+  // ---------------------------------------------------------------- Sicherheit
+
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        fontSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        // Live-Vorschau: das Frontend läuft im Editor als iframe
+        frameSrc: ["'self'", 'http:', 'https:'],
+        mediaSrc: ["'self'", 'blob:'],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginEmbedderPolicy: false,
+  });
+
+  // CORS nur für die öffentliche Delivery-API & Uploads – nie für das Admin-API.
+  await app.register(cors, {
+    delegator: (req, cb) => {
+      const url = req.url ?? '/';
+      if (isAdminArea(url)) return cb(null, { origin: false });
+      const origins = ctx.settings.site().corsOrigins;
+      cb(null, {
+        origin: origins.length ? origins : '*',
+        methods: ['GET', 'HEAD', 'OPTIONS'],
+        allowedHeaders: ['Authorization', 'Content-Type'],
+        credentials: false,
+        maxAge: 86_400,
+      });
+    },
+  });
+
+  await app.register(rateLimit, { global: false });
+  await app.register(cookie);
+  await app.register(multipart);
+
+  app.decorateRequest('auth', null);
+
+  app.addHook('onRequest', async (req) => {
+    req.auth = null;
+    const url = req.url;
+    const installed = ctx.settings.isInstalled();
+
+    const token = installed ? req.cookies[SESSION_COOKIE] : undefined;
+    if (!installed) {
+      const allowed = url.startsWith('/api/install') || url.startsWith('/api/meta') || url.startsWith('/admin');
+      if (!allowed) throw new HttpError(503, 'NOT_INSTALLED', 'Mediend ist noch nicht installiert. Öffne /admin/install.');
+    } else if (token) {
+      req.auth = resolveSession(db, token);
+    }
+
+    // CSRF: Zustandsändernde Requests mit Cookie-Auth müssen den eigenen Header mitsenden.
+    // Fremde Seiten können diesen Header nicht ohne CORS-Freigabe setzen.
+    if (UNSAFE_METHODS.has(req.method) && (token || isAdminArea(url))) {
+      if (req.headers['x-requested-with'] !== 'mediend') {
+        throw new HttpError(403, 'CSRF', 'Anfrage abgelehnt (CSRF-Schutz).');
+      }
+    }
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof ZodError) {
+      const fields: Record<string, string> = {};
+      for (const issue of err.issues) {
+        const key = issue.path.map(String).join('.') || '_';
+        fields[key] ??= issue.message;
+      }
+      return reply.code(422).send({ error: 'INVALID_FIELDS', message: 'Einige Felder sind ungültig.', details: { fields } });
+    }
+    if (err instanceof HttpError) {
+      return reply.code(err.statusCode).send({ error: err.code, message: err.message, details: err.details });
+    }
+    const e = err as { statusCode?: number; code?: string; message: string };
+    if (e.statusCode && e.statusCode < 500) {
+      const message = e.statusCode === 429 ? 'Zu viele Anfragen. Bitte warte einen Moment.' : e.message;
+      return reply.code(e.statusCode).send({ error: e.code ?? 'ERROR', message });
+    }
+    req.log.error(err);
+    return reply.code(500).send({ error: 'INTERNAL', message: 'Interner Serverfehler.' });
+  });
+
+  // ---------------------------------------------------------------- Routen
+
+  await installRoutes(app, ctx);
+  await authRoutes(app, ctx);
+  await userRoutes(app, ctx);
+  await contentRoutes(app, ctx);
+  await systemRoutes(app, ctx);
+  await ctx.extensions.mountRoutes(app);
+
+  // Nur reply.sendFile bereitstellen – ausgeliefert wird über eigene Routen (Uploads mit Bild-Varianten, Demo)
+  await app.register(fastifyStatic, { root: config.uploadsDir, serve: false });
+  await uploadRoutes(app, ctx);
+  await previewRoutes(app);
+
+  const adminIndex = path.join(config.adminDistDir, 'index.html');
+  const hasAdminBuild = fs.existsSync(adminIndex);
+  if (hasAdminBuild) {
+    await app.register(fastifyStatic, { root: config.adminDistDir, prefix: '/admin/', index: ['index.html'], decorateReply: false });
+  }
+  app.get('/admin', async (_req, reply) => reply.redirect('/admin/'));
+
+  app.setNotFoundHandler((req, reply) => {
+    if (req.url.startsWith('/admin')) {
+      if (hasAdminBuild && req.method === 'GET') return reply.type('text/html').sendFile('index.html', config.adminDistDir);
+      return reply
+        .code(404)
+        .send({ error: 'NOT_FOUND', message: 'Admin-Build fehlt. Starte „npm run dev“ (Admin auf :5173) oder baue mit „npm run build“.' });
+    }
+    return reply.code(404).send({ error: 'NOT_FOUND', message: 'Nicht gefunden.' });
+  });
+
+  // Zuletzt: Pfad-basierte Delivery (fängt alle übrigen GET-Requests).
+  await deliveryRoutes(app, ctx);
+
+  return { app, ctx };
+}

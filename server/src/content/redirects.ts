@@ -1,0 +1,111 @@
+import type { DB } from '../db/connection';
+import { now } from '../db/connection';
+import { badRequest, conflict, notFound } from '../lib/errors';
+import { isSafeUrl } from '../lib/text';
+import { normalizePath } from './delivery';
+
+export interface RedirectRecord {
+  id: number;
+  fromPath: string;
+  toPageId: number | null;
+  toLang: string;
+  toUrl: string | null;
+  statusCode: 301 | 302;
+  auto: boolean;
+  hits: number;
+  lastHitAt: string | null;
+  createdAt: string;
+}
+
+interface Row {
+  id: number;
+  from_path: string;
+  to_page_id: number | null;
+  to_lang: string;
+  to_url: string | null;
+  status_code: number;
+  auto: number;
+  hits: number;
+  last_hit_at: string | null;
+  created_at: string;
+}
+
+const toRecord = (r: Row): RedirectRecord => ({
+  id: r.id,
+  fromPath: r.from_path,
+  toPageId: r.to_page_id,
+  toLang: r.to_lang,
+  toUrl: r.to_url,
+  statusCode: r.status_code === 302 ? 302 : 301,
+  auto: !!r.auto,
+  hits: r.hits,
+  lastHitAt: r.last_hit_at,
+  createdAt: r.created_at,
+});
+
+/**
+ * Weiterleitungen. Automatische zeigen auf eine Seiten-ID (nicht auf einen Pfad),
+ * damit nach mehrfachem Verschieben keine Ketten entstehen.
+ */
+export class RedirectService {
+  constructor(private readonly db: DB) {}
+
+  list(): RedirectRecord[] {
+    return (this.db.prepare('SELECT * FROM redirects ORDER BY created_at DESC, id DESC').all() as Row[]).map(toRecord);
+  }
+
+  find(path: string): RedirectRecord | null {
+    const row = this.db.prepare('SELECT * FROM redirects WHERE from_path = ?').get(normalizePath(path)) as Row | undefined;
+    return row ? toRecord(row) : null;
+  }
+
+  hit(id: number) {
+    this.db.prepare('UPDATE redirects SET hits = hits + 1, last_hit_at = ? WHERE id = ?').run(now(), id);
+  }
+
+  create(input: { fromPath: string; toPageId?: number | null; toLang?: string; toUrl?: string | null; statusCode?: number }, auto = false) {
+    const from = normalizePath(input.fromPath);
+    if (from === '/') throw badRequest('Die Startseite kann nicht weitergeleitet werden.');
+    if (!input.toPageId && !input.toUrl) throw badRequest('Ziel fehlt.');
+    if (input.toUrl && !isSafeUrl(input.toUrl)) throw badRequest('Ziel-URL muss mit http(s):// oder / beginnen.');
+    if (!auto && this.find(from)) throw conflict(`Für „${from}“ gibt es schon eine Weiterleitung.`);
+    this.db
+      .prepare(
+        `INSERT INTO redirects (from_path, to_page_id, to_lang, to_url, status_code, auto, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(from_path) DO UPDATE SET to_page_id = excluded.to_page_id, to_lang = excluded.to_lang, to_url = excluded.to_url,
+           status_code = excluded.status_code, auto = excluded.auto`,
+      )
+      .run(from, input.toPageId ?? null, input.toLang ?? '', input.toUrl ?? null, input.statusCode === 302 ? 302 : 301, auto ? 1 : 0, now());
+    return this.find(from)!;
+  }
+
+  delete(id: number) {
+    if (this.db.prepare('DELETE FROM redirects WHERE id = ?').run(id).changes === 0) throw notFound('Weiterleitung nicht gefunden.');
+  }
+
+  /**
+   * Vergleicht Pfade vor/nach einer Änderung (pro Sprache) und legt für jeden
+   * geänderten Pfad eine 301 auf die Seite an. Weiterleitungen, deren Quelle
+   * jetzt wieder eine echte Seite ist, werden entfernt.
+   */
+  recordChanges(before: Map<string, Map<number, string>>, after: Map<string, Map<number, string>>) {
+    let created = 0;
+    this.db.transaction(() => {
+      for (const [lang, oldPaths] of before) {
+        const newPaths = after.get(lang);
+        if (!newPaths) continue;
+        for (const [id, oldPath] of oldPaths) {
+          const newPath = newPaths.get(id);
+          if (!newPath || newPath === oldPath || oldPath === '/' || /^\/[a-z]{2}(-[a-z]{2})?$/.test(oldPath)) continue;
+          this.create({ fromPath: oldPath, toPageId: id, toLang: lang }, true);
+          created++;
+        }
+      }
+      const current = new Set<string>();
+      for (const paths of after.values()) for (const p of paths.values()) current.add(p);
+      const del = this.db.prepare('DELETE FROM redirects WHERE from_path = ?');
+      for (const p of current) del.run(p);
+    })();
+    return created;
+  }
+}

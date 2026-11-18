@@ -1,0 +1,294 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AppContext } from '../core/context';
+import { now } from '../db/connection';
+import { authOf, guard } from '../auth/guard';
+import { badRequest, forbidden, notFound } from '../lib/errors';
+import { randomToken, sha256 } from '../lib/crypto';
+import { siteSettingsSchema } from '../core/settings';
+import { MAX_UPLOAD_BYTES } from '../content/media';
+import { exportContent, importContent } from '../content/transfer';
+import { parseId } from './helpers';
+
+export const API_VERSION = '0.1.0';
+export const SECRET_PLACEHOLDER = '••••••••';
+
+export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
+  const { db } = ctx;
+
+  // Öffentlich: nur das Nötigste für Login-Seite & Wizard.
+  app.get('/api/meta', async () => ({
+    installed: ctx.settings.isInstalled(),
+    siteName: ctx.settings.isInstalled() ? ctx.settings.site().name : null,
+    brandColor: ctx.settings.site().brandColor,
+    version: API_VERSION,
+  }));
+
+  // Für alle Angemeldeten: Basisinfos zur Website (z. B. Frontend-Links im Editor)
+  app.get('/api/admin/site', { preHandler: guard() }, async () => {
+    const site = ctx.settings.site();
+    return { name: site.name, frontends: site.frontends, brandColor: site.brandColor, languages: site.languages };
+  });
+
+  // ---------------------------------------------------------------- Dashboard
+
+  app.get('/api/admin/dashboard', { preHandler: guard() }, async (req) => {
+    const auth = authOf(req);
+    const count = (sql: string) => (db.prepare(sql).get() as { c: number }).c;
+    const result: Record<string, unknown> = {
+      stats: {
+        pages: count("SELECT COUNT(*) AS c FROM pages WHERE kind != 'folder'"),
+        published: count("SELECT COUNT(*) AS c FROM pages WHERE kind != 'folder' AND status = 'published'"),
+        drafts: count("SELECT COUNT(*) AS c FROM pages WHERE kind != 'folder' AND status = 'draft'"),
+        elements: count('SELECT COUNT(*) AS c FROM content_elements'),
+        media: count('SELECT COUNT(*) AS c FROM media'),
+        users: count('SELECT COUNT(*) AS c FROM users WHERE is_active = 1'),
+        contentTypes: ctx.contentTypes.list().length,
+      },
+    };
+    if (auth.can('pages.view')) {
+      const paths = ctx.pages.paths();
+      result.recentPages = (
+        db
+          .prepare(
+            `SELECT p.id, p.title, p.status, p.kind, p.updated_at, u.name AS editor FROM pages p
+             LEFT JOIN users u ON u.id = p.updated_by WHERE p.kind != 'folder' ORDER BY p.updated_at DESC LIMIT 8`,
+          )
+          .all() as { id: number; title: string; status: string; kind: string; updated_at: string; editor: string | null }[]
+      ).map((p) => ({ id: p.id, title: p.title, status: p.status, kind: p.kind, updatedAt: p.updated_at, editor: p.editor, path: paths.get(p.id) }));
+    }
+    if (auth.can('audit.view')) result.activity = recentAudit(12, 0);
+    return result;
+  });
+
+  const recentAudit = (limit: number, offset: number) =>
+    (
+      db
+        .prepare(
+          `SELECT a.id, a.action, a.entity, a.entity_id, a.summary, a.ip, a.created_at, u.name AS user
+           FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT ? OFFSET ?`,
+        )
+        .all(limit, offset) as { id: number; action: string; entity: string; entity_id: string; summary: string; ip: string; created_at: string; user: string | null }[]
+    ).map((a) => ({ id: a.id, action: a.action, entity: a.entity, entityId: a.entity_id, summary: a.summary, ip: a.ip, createdAt: a.created_at, user: a.user }));
+
+  app.get('/api/admin/audit', { preHandler: guard('audit.view') }, async (req) => {
+    const q = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).default(0) }).parse(req.query);
+    return recentAudit(q.limit, q.offset);
+  });
+
+  // ---------------------------------------------------------------- Einstellungen
+
+  app.get('/api/admin/settings', { preHandler: guard('settings.manage') }, async () => ctx.settings.site());
+
+  app.put('/api/admin/settings', { preHandler: guard('settings.manage') }, async (req) => {
+    const input = siteSettingsSchema.parse(req.body);
+    input.corsOrigins = [...new Set(input.corsOrigins.map((o) => new URL(o).origin))];
+    ctx.settings.setSite(input);
+    ctx.audit(req, 'settings.update', 'settings', 'site', 'Website-Einstellungen geändert');
+    return ctx.settings.site();
+  });
+
+  // ---------------------------------------------------------------- API-Tokens
+
+  app.get('/api/admin/tokens', { preHandler: guard('tokens.manage') }, async () =>
+    (
+      db
+        .prepare(
+          `SELECT t.id, t.name, t.token_prefix, t.scope, t.last_used_at, t.expires_at, t.created_at, u.name AS creator
+           FROM api_tokens t LEFT JOIN users u ON u.id = t.created_by ORDER BY t.created_at DESC`,
+        )
+        .all() as { id: number; name: string; token_prefix: string; scope: string; last_used_at: string | null; expires_at: string | null; created_at: string; creator: string | null }[]
+    ).map((t) => ({
+      id: t.id,
+      name: t.name,
+      prefix: t.token_prefix,
+      scope: t.scope,
+      lastUsedAt: t.last_used_at,
+      expiresAt: t.expires_at,
+      createdAt: t.created_at,
+      creator: t.creator,
+    })),
+  );
+
+  app.post('/api/admin/tokens', { preHandler: guard('tokens.manage') }, async (req) => {
+    const input = z
+      .object({
+        name: z.string().trim().min(1, 'Name fehlt').max(80),
+        scope: z.enum(['delivery', 'preview']),
+        expiresInDays: z.number().int().min(1).max(3650).nullable().default(null),
+      })
+      .parse(req.body);
+    if (input.scope === 'preview' && !authOf(req).can('pages.view')) {
+      throw forbidden('Preview-Tokens zeigen Entwürfe – dafür brauchst du das Recht „Seiten ansehen“.');
+    }
+    const token = `mdt_${randomToken(32)}`;
+    const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000).toISOString() : null;
+    const res = db
+      .prepare('INSERT INTO api_tokens (name, token_hash, token_prefix, scope, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(input.name, sha256(token), token.slice(0, 10), input.scope, expiresAt, authOf(req).user.id, now());
+    ctx.audit(req, 'token.create', 'token', Number(res.lastInsertRowid), `API-Token „${input.name}“ (${input.scope}) erstellt`);
+    // Der Klartext wird genau einmal ausgegeben und nirgends gespeichert.
+    return { id: Number(res.lastInsertRowid), token };
+  });
+
+  app.delete('/api/admin/tokens/:id', { preHandler: guard('tokens.manage') }, async (req) => {
+    const id = parseId(req);
+    const res = db.prepare('DELETE FROM api_tokens WHERE id = ?').run(id);
+    if (res.changes === 0) throw notFound('Token nicht gefunden.');
+    ctx.audit(req, 'token.delete', 'token', id, `API-Token #${id} widerrufen`);
+    return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- Extensions
+
+  // Geheime Felder (z. B. Webhook-Secret) verlassen den Server nie im Klartext.
+  app.get('/api/admin/extensions', { preHandler: guard('extensions.manage') }, async () =>
+    ctx.extensions.list().map((e) => {
+      const settings = { ...ctx.extensions.getSettings(e.name) };
+      for (const f of e.settingsFields) if (f.secret) settings[f.key] = settings[f.key] ? SECRET_PLACEHOLDER : '';
+      return { ...e, settings };
+    }),
+  );
+
+  app.post('/api/admin/extensions/:name/:action', { preHandler: guard('extensions.manage') }, async (req) => {
+    const { name, action } = z.object({ name: z.string().max(60), action: z.enum(['enable', 'disable']) }).parse(req.params);
+    const ext = ctx.extensions.list().find((e) => e.name === name);
+    if (!ext) throw notFound('Extension nicht gefunden.');
+    if (ext.error && action === 'enable') throw badRequest(`Die Extension hat einen Fehler: ${ext.error}`);
+    ctx.extensions.setEnabled(name, action === 'enable');
+    ctx.audit(req, `extension.${action}`, 'extension', name, `Extension „${name}“ ${action === 'enable' ? 'aktiviert' : 'deaktiviert'}`);
+    return { ok: true };
+  });
+
+  app.put('/api/admin/extensions/:name/settings', { preHandler: guard('extensions.manage') }, async (req) => {
+    const { name } = z.object({ name: z.string().max(60) }).parse(req.params);
+    const ext = ctx.extensions.list().find((e) => e.name === name);
+    if (!ext) throw notFound('Extension nicht gefunden.');
+    const body = { ...((req.body as Record<string, unknown>) ?? {}) };
+    const current = ctx.extensions.getSettings(name);
+    // Unverändertes Platzhalter-Secret = altes Secret behalten
+    for (const f of ext.settingsFields) if (f.secret && body[f.key] === SECRET_PLACEHOLDER) body[f.key] = current[f.key];
+    const saved = { ...ctx.extensions.saveSettings(name, body, ctx.values) };
+    for (const f of ext.settingsFields) if (f.secret) saved[f.key] = saved[f.key] ? SECRET_PLACEHOLDER : '';
+    ctx.audit(req, 'extension.settings', 'extension', name, `Einstellungen von „${name}“ geändert`);
+    return saved;
+  });
+
+  // ---------------------------------------------------------------- Export / Import
+
+  app.get('/api/admin/export', { preHandler: guard('settings.manage') }, async (req, reply) => {
+    const { files } = z.object({ files: z.enum(['0', '1']).default('0') }).parse(req.query);
+    const bundle = exportContent(ctx, { withFiles: files === '1' });
+    ctx.audit(req, 'system.export', 'system', null, `Inhalte exportiert${files === '1' ? ' (mit Dateien)' : ''}`);
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    reply.header('Content-Disposition', `attachment; filename="mediend-export-${stamp}.json"`);
+    return bundle;
+  });
+
+  app.post('/api/admin/import', { preHandler: guard('settings.manage', 'pages.delete', 'pages.publish'), bodyLimit: 512 * 1024 * 1024 }, async (req) => {
+    const file = await req.file({ limits: { fileSize: 512 * 1024 * 1024, files: 1 } });
+    if (!file) throw badRequest('Keine Datei übermittelt.');
+    const fields = Object.fromEntries(
+      Object.entries(file.fields).flatMap(([k, v]) => (v && 'value' in v && typeof v.value === 'string' ? [[k, v.value]] : [])),
+    );
+    const opts = z
+      .object({ mode: z.enum(['replace', 'merge']).default('merge'), parentId: z.coerce.number().int().positive().optional() })
+      .parse(fields);
+    let raw: unknown;
+    try {
+      raw = JSON.parse((await file.toBuffer()).toString('utf8'));
+    } catch {
+      throw badRequest('Die Datei ist kein gültiges JSON.');
+    }
+    const result = importContent(ctx, raw, { mode: opts.mode, parentId: opts.parentId ?? null, userId: authOf(req).user.id });
+    ctx.audit(req, 'system.import', 'system', null, `Import (${opts.mode}): ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien`);
+    return result;
+  });
+
+  // ---------------------------------------------------------------- Weiterleitungen
+
+  app.get('/api/admin/redirects', { preHandler: guard('redirects.manage') }, async () =>
+    ctx.redirects.list().map((r) => ({
+      ...r,
+      target: r.toUrl ?? (r.toPageId ? (ctx.delivery.pathIndex().get(r.toLang || ctx.settings.defaultLanguage())?.get(r.toPageId) ?? null) : null),
+      targetTitle: r.toPageId ? (ctx.pages.get(r.toPageId)?.title ?? null) : null,
+    })),
+  );
+
+  app.post('/api/admin/redirects', { preHandler: guard('redirects.manage') }, async (req) => {
+    const input = z
+      .object({
+        fromPath: z.string().trim().min(2).max(500).startsWith('/', 'Muss mit / beginnen'),
+        toPageId: z.number().int().positive().nullable().optional(),
+        toUrl: z.string().trim().max(2000).nullable().optional(),
+        statusCode: z.union([z.literal(301), z.literal(302)]).default(301),
+      })
+      .parse(req.body);
+    if (input.toPageId && !ctx.pages.exists(input.toPageId)) throw badRequest('Zielseite existiert nicht.');
+    const r = ctx.redirects.create({ ...input, toLang: '' });
+    ctx.audit(req, 'redirect.create', 'redirect', r.id, `Weiterleitung ${r.fromPath} angelegt`);
+    return r;
+  });
+
+  app.delete('/api/admin/redirects/:id', { preHandler: guard('redirects.manage') }, async (req) => {
+    const id = parseId(req);
+    ctx.redirects.delete(id);
+    ctx.audit(req, 'redirect.delete', 'redirect', id, `Weiterleitung #${id} gelöscht`);
+    return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- Medien
+
+  app.get('/api/admin/media', { preHandler: guard('media.view') }, async (req) => {
+    const q = z
+      .object({
+        q: z.string().trim().max(100).optional(),
+        kind: z.enum(['image', 'document', 'video']).optional(),
+        limit: z.coerce.number().int().min(1).max(200).default(60),
+        offset: z.coerce.number().int().min(0).default(0),
+      })
+      .parse(req.query);
+    return ctx.media.list(q);
+  });
+
+  app.get('/api/admin/media/:id', { preHandler: guard('media.view') }, async (req) => {
+    const media = ctx.media.get(parseId(req));
+    if (!media) throw notFound('Datei nicht gefunden.');
+    return media;
+  });
+
+  app.post('/api/admin/media', { preHandler: guard('media.manage'), bodyLimit: MAX_UPLOAD_BYTES + 1024 * 1024 }, async (req) => {
+    const file = await req.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+    if (!file) throw badRequest('Keine Datei übermittelt.');
+    const buf = await file.toBuffer();
+    if (file.file.truncated) throw badRequest('Die Datei ist zu groß (max. 25 MB).');
+    const media = ctx.media.store(buf, file.filename, authOf(req).user.id);
+    ctx.audit(req, 'media.upload', 'media', media.id, `Datei „${media.originalName}“ hochgeladen`);
+    void ctx.extensions.emit('media:afterUpload', { media, userId: authOf(req).user.id });
+    return media;
+  });
+
+  app.patch('/api/admin/media/:id', { preHandler: guard('media.manage') }, async (req) => {
+    const input = z
+      .object({
+        alt: z.string().trim().max(500).optional(),
+        focusX: z.number().min(0).max(1).nullable().optional(),
+        focusY: z.number().min(0).max(1).nullable().optional(),
+        originalName: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .transform((v) => v.replace(/[\u0000-\u001f\\/]/g, '_'))
+          .optional(),
+      })
+      .parse(req.body);
+    return ctx.media.update(parseId(req), input);
+  });
+
+  app.delete('/api/admin/media/:id', { preHandler: guard('media.manage') }, async (req) => {
+    const media = ctx.media.delete(parseId(req));
+    ctx.audit(req, 'media.delete', 'media', media.id, `Datei „${media.originalName}“ gelöscht`);
+    return { ok: true };
+  });
+}
