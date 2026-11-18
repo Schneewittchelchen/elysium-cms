@@ -1,0 +1,27 @@
+const UMLAUTS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss', Ä: 'ae', Ö: 'oe', Ü: 'ue' };
+
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function slugify(input: string): string {
+  const slug = input
+    .replace(/[äöüßÄÖÜ]/g, (c) => UMLAUTS[c] ?? c)
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '');
+  return slug || 'seite';
+}
+
+/** Erlaubt nur unkritische URL-Schemata (kein javascript:, data: …). */
+export function isSafeUrl(value: string): boolean {
+  const url = value.trim();
+  if (url.length === 0 || url.length > 2000) return false;
+  return /^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:[+\d\s()/-]+|\/(?!\/)[^\s]*|#[^\s]*)$/i.test(url);
+}
+
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

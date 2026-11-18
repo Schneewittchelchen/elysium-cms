@@ -1,0 +1,273 @@
+import { z } from 'zod';
+import { isPlainObject, isSafeUrl } from '../lib/text';
+import { invalidFields } from '../lib/errors';
+import { sanitizeRichText, richTextIsEmpty } from './richtext';
+
+export const FIELD_TYPES = [
+  'text',
+  'textarea',
+  'richtext',
+  'number',
+  'boolean',
+  'select',
+  'date',
+  'link',
+  'media',
+  'repeater',
+] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+export interface FieldOption {
+  value: string;
+  label: string;
+}
+
+export interface FieldDef {
+  key: string;
+  label: string;
+  type: FieldType;
+  required?: boolean;
+  help?: string;
+  placeholder?: string;
+  maxLength?: number;
+  min?: number;
+  max?: number;
+  options?: FieldOption[];
+  multiple?: boolean;
+  /** Für Text-Felder in Extension-Einstellungen: als Passwortfeld anzeigen. */
+  secret?: boolean;
+  /** Unterfelder eines Repeaters (eine Ebene, keine verschachtelten Repeater). */
+  fields?: FieldDef[];
+  maxItems?: number;
+}
+
+const keySchema = z
+  .string()
+  .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,49}$/, 'Schlüssel: Buchstabe am Anfang, danach Buchstaben, Ziffern oder _');
+
+const baseFieldSchema = z.object({
+  key: keySchema,
+  label: z.string().trim().min(1, 'Bezeichnung fehlt').max(100),
+  type: z.enum(FIELD_TYPES),
+  required: z.boolean().optional(),
+  help: z.string().max(300).optional(),
+  placeholder: z.string().max(200).optional(),
+  maxLength: z.number().int().positive().max(100_000).optional(),
+  min: z.number().finite().optional(),
+  max: z.number().finite().optional(),
+  options: z
+    .array(z.object({ value: z.string().trim().min(1).max(100), label: z.string().trim().min(1).max(100) }))
+    .max(200)
+    .optional(),
+  multiple: z.boolean().optional(),
+  secret: z.boolean().optional(),
+  maxItems: z.number().int().positive().max(500).optional(),
+});
+
+export const fieldDefSchema = baseFieldSchema.extend({
+  fields: z.array(baseFieldSchema).max(50).optional(),
+});
+
+export const fieldListSchema = z.array(fieldDefSchema).max(100);
+
+/** Prüft die Struktur einer Feldliste über das reine Schema hinaus. */
+export function assertValidFieldDefs(fields: FieldDef[], nested = false): void {
+  const errors: Record<string, string> = {};
+  const seen = new Set<string>();
+  fields.forEach((f, i) => {
+    const at = `${i}`;
+    if (seen.has(f.key)) errors[`${at}.key`] = `Schlüssel „${f.key}“ ist doppelt vergeben`;
+    seen.add(f.key);
+    if (f.type === 'select' && (!f.options || f.options.length === 0)) {
+      errors[`${at}.options`] = 'Auswahlfelder brauchen mindestens eine Option';
+    }
+    if (f.options) {
+      const values = new Set<string>();
+      for (const o of f.options) {
+        if (values.has(o.value)) errors[`${at}.options`] = `Option „${o.value}“ ist doppelt`;
+        values.add(o.value);
+      }
+    }
+    if (f.min !== undefined && f.max !== undefined && f.min > f.max) {
+      errors[`${at}.min`] = 'Minimum ist größer als Maximum';
+    }
+    if (f.type === 'repeater') {
+      if (nested) errors[`${at}.type`] = 'Repeater können nicht verschachtelt werden';
+      else if (!f.fields || f.fields.length === 0) errors[`${at}.fields`] = 'Repeater brauchen mindestens ein Unterfeld';
+      else {
+        try {
+          assertValidFieldDefs(f.fields, true);
+        } catch (err) {
+          const sub = (err as { details?: { fields?: Record<string, string> } }).details?.fields ?? {};
+          for (const [k, v] of Object.entries(sub)) errors[`${at}.fields.${k}`] = v;
+        }
+      }
+    } else if (f.fields && f.fields.length > 0) {
+      errors[`${at}.fields`] = 'Nur Repeater haben Unterfelder';
+    }
+  });
+  if (Object.keys(errors).length > 0) throw invalidFields(errors);
+}
+
+// ---------------------------------------------------------------------------
+// Werte normalisieren & validieren
+// ---------------------------------------------------------------------------
+
+export interface ValueContext {
+  mediaExists(id: number): boolean;
+  pageExists(id: number): boolean;
+}
+
+export type LinkValue =
+  | { type: 'page'; pageId: number; newTab?: boolean }
+  | { type: 'url'; url: string; newTab?: boolean };
+
+const DEFAULT_MAX_LENGTH: Partial<Record<FieldType, number>> = { text: 1_000, textarea: 20_000 };
+const REQUIRED = 'Pflichtfeld';
+
+/**
+ * Normalisiert Eingabedaten anhand der Felddefinitionen.
+ * Unbekannte Schlüssel werden verworfen, Fehler pro Feldpfad gesammelt.
+ */
+export function normalizeData(
+  fields: FieldDef[],
+  input: unknown,
+  ctx: ValueContext,
+): Record<string, unknown> {
+  const errors: Record<string, string> = {};
+  const out = normalizeObject(fields, input, ctx, errors, '');
+  if (Object.keys(errors).length > 0) throw invalidFields(errors);
+  return out;
+}
+
+function normalizeObject(
+  fields: FieldDef[],
+  input: unknown,
+  ctx: ValueContext,
+  errors: Record<string, string>,
+  prefix: string,
+): Record<string, unknown> {
+  const src = isPlainObject(input) ? input : {};
+  const out: Record<string, unknown> = {};
+  for (const field of fields) {
+    out[field.key] = normalizeValue(field, src[field.key], ctx, errors, prefix + field.key);
+  }
+  return out;
+}
+
+const isBlank = (v: unknown) => v === undefined || v === null || v === '';
+
+function normalizeValue(
+  f: FieldDef,
+  v: unknown,
+  ctx: ValueContext,
+  errors: Record<string, string>,
+  path: string,
+): unknown {
+  const fail = (msg: string, fallback: unknown) => {
+    errors[path] = msg;
+    return fallback;
+  };
+
+  switch (f.type) {
+    case 'text':
+    case 'textarea': {
+      if (isBlank(v)) return f.required ? fail(REQUIRED, '') : '';
+      if (typeof v !== 'string') return fail('Text erwartet', '');
+      const max = f.maxLength ?? DEFAULT_MAX_LENGTH[f.type] ?? 1_000;
+      if (v.length > max) return fail(`Höchstens ${max} Zeichen`, v);
+      if (f.required && v.trim() === '') return fail(REQUIRED, v);
+      return v;
+    }
+    case 'richtext': {
+      if (isBlank(v)) return f.required ? fail(REQUIRED, null) : null;
+      const doc = sanitizeRichText(v);
+      if (!doc) return fail('Ungültiger Richtext', null);
+      if (JSON.stringify(doc).length > 500_000) return fail('Inhalt ist zu groß', null);
+      if (f.required && richTextIsEmpty(doc)) return fail(REQUIRED, doc);
+      return doc;
+    }
+    case 'number': {
+      if (isBlank(v)) return f.required ? fail(REQUIRED, null) : null;
+      const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(',', '.')) : NaN;
+      if (!Number.isFinite(n)) return fail('Zahl erwartet', null);
+      if (f.min !== undefined && n < f.min) return fail(`Mindestens ${f.min}`, n);
+      if (f.max !== undefined && n > f.max) return fail(`Höchstens ${f.max}`, n);
+      return n;
+    }
+    case 'boolean':
+      return v === true || v === 'true' || v === 1;
+    case 'select': {
+      const allowed = new Set((f.options ?? []).map((o) => o.value));
+      if (f.multiple) {
+        const list = Array.isArray(v) ? v : isBlank(v) ? [] : [v];
+        const clean = [...new Set(list.filter((x): x is string => typeof x === 'string'))];
+        if (clean.some((x) => !allowed.has(x))) return fail('Ungültige Auswahl', []);
+        if (f.required && clean.length === 0) return fail(REQUIRED, []);
+        return clean;
+      }
+      if (isBlank(v)) return f.required ? fail(REQUIRED, null) : null;
+      if (typeof v !== 'string' || !allowed.has(v)) return fail('Ungültige Auswahl', null);
+      return v;
+    }
+    case 'date': {
+      if (isBlank(v)) return f.required ? fail(REQUIRED, null) : null;
+      if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) {
+        return fail('Datum im Format JJJJ-MM-TT erwartet', null);
+      }
+      return v;
+    }
+    case 'link': {
+      if (isBlank(v)) return f.required ? fail(REQUIRED, null) : null;
+      if (!isPlainObject(v)) return fail('Ungültiger Link', null);
+      const newTab = v.newTab === true;
+      if (v.type === 'page') {
+        const id = Number(v.pageId);
+        if (!Number.isInteger(id) || !ctx.pageExists(id)) return fail('Seite existiert nicht', null);
+        return { type: 'page', pageId: id, newTab } satisfies LinkValue;
+      }
+      if (v.type === 'url') {
+        if (typeof v.url !== 'string' || v.url.trim() === '') return f.required ? fail(REQUIRED, null) : null;
+        if (!isSafeUrl(v.url)) return fail('URL muss mit http(s)://, mailto:, tel: oder / beginnen', null);
+        return { type: 'url', url: v.url.trim(), newTab } satisfies LinkValue;
+      }
+      return fail('Ungültiger Link', null);
+    }
+    case 'media': {
+      if (isBlank(v)) return f.required ? fail(REQUIRED, null) : null;
+      const id = Number(v);
+      if (!Number.isInteger(id) || !ctx.mediaExists(id)) return fail('Datei existiert nicht', null);
+      return id;
+    }
+    case 'repeater': {
+      const list = Array.isArray(v) ? v : [];
+      if (f.required && list.length === 0) return fail('Mindestens ein Eintrag', []);
+      if (f.maxItems && list.length > f.maxItems) return fail(`Höchstens ${f.maxItems} Einträge`, []);
+      if (list.length > 500) return fail('Zu viele Einträge', []);
+      return list.map((item, i) => {
+        const normalized = normalizeObject(f.fields ?? [], item, ctx, errors, `${path}.${i}.`);
+        const uid =
+          isPlainObject(item) && typeof item._uid === 'string' && /^[a-zA-Z0-9]{1,24}$/.test(item._uid)
+            ? item._uid
+            : Math.random().toString(36).slice(2, 12);
+        return { _uid: uid, ...normalized };
+      });
+    }
+  }
+}
+
+/** Erzeugt die Default-Werte für ein neues Element. */
+export function emptyData(fields: FieldDef[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of fields) {
+    out[f.key] =
+      f.type === 'text' || f.type === 'textarea'
+        ? ''
+        : f.type === 'boolean'
+          ? false
+          : f.type === 'repeater' || (f.type === 'select' && f.multiple)
+            ? []
+            : null;
+  }
+  return out;
+}
