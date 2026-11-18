@@ -1,0 +1,24 @@
+{
+  "name": "mediend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless CMS mit Seitenbaum, Content-Elementen, Rollen und Extensions",
+  "workspaces": [
+    "server",
+    "admin"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,admin -c auto \"npm:dev -w @mediend/server\" \"npm:dev -w @mediend/admin\"",
+    "build": "npm run build -w @mediend/admin",
+    "start": "npm run start -w @mediend/server",
+    "test": "npm test -w @mediend/server",
+    "typecheck": "npm run typecheck -w @mediend/server && npm run typecheck -w @mediend/admin"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}
