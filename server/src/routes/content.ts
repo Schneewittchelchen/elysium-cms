@@ -1,0 +1,412 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AppContext } from '../core/context';
+import { authOf, guard } from '../auth/guard';
+import { forbidden, badRequest } from '../lib/errors';
+import { SLUG_PATTERN, isSafeUrl } from '../lib/text';
+import { emptyData, normalizeData, normalizeDataLoose, type FieldDef } from '../content/fields';
+import type { FastifyRequest } from 'fastify';
+import { contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
+import { parseId } from './helpers';
+
+const slugSchema = z.string().trim().max(80).regex(SLUG_PATTERN, 'Nur Kleinbuchstaben, Ziffern und Bindestriche');
+const kindSchema = z.enum(['page', 'folder', 'link']);
+
+const metaSchema = z.object({
+  seoTitle: z.string().trim().max(200).optional(),
+  seoDescription: z.string().trim().max(500).optional(),
+  noIndex: z.boolean().optional(),
+  ogImage: z.number().int().positive().nullable().optional(),
+  navTitle: z.string().trim().max(200).optional(),
+  linkUrl: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((v) => v === '' || isSafeUrl(v), 'URL muss mit http(s)://, mailto:, tel: oder / beginnen')
+    .optional(),
+  linkNewTab: z.boolean().optional(),
+});
+
+const isoOrNull = z
+  .union([z.null(), z.iso.datetime({ offset: true, error: 'Ungültiger Zeitpunkt' })])
+  .optional();
+
+export const elementSettingsSchema = z
+  .object({
+    visibleFrom: isoOrNull,
+    visibleUntil: isoOrNull,
+    environments: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    anchor: z
+      .string()
+      .trim()
+      .max(60)
+      .regex(/^([a-z][a-z0-9-]*)?$/, 'Nur Kleinbuchstaben, Ziffern und Bindestriche, Buchstabe am Anfang')
+      .optional(),
+  })
+  .refine((s) => !s.visibleFrom || !s.visibleUntil || Date.parse(s.visibleFrom) < Date.parse(s.visibleUntil), {
+    message: '„Sichtbar bis“ muss nach „Sichtbar ab“ liegen',
+    path: ['visibleUntil'],
+  });
+
+export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
+  const { pages, elements, contentTypes } = ctx;
+  const uid = (req: Parameters<typeof authOf>[0]) => authOf(req).user.id;
+
+  /** Seitenrechte: Benutzer mit Mounts dürfen nur in ihren Teilbäumen arbeiten. */
+  const assertPage = (req: FastifyRequest, pageId: number) => {
+    const page = pages.require(pageId);
+    if (!pages.isWithin(page.id, authOf(req).user.pageMounts)) throw forbidden('Diese Seite liegt außerhalb deines Bereichs.');
+    return page;
+  };
+  const assertParent = (req: FastifyRequest, parentId: number | null) => {
+    const mounts = authOf(req).user.pageMounts;
+    if (mounts === null) return;
+    if (parentId === null || !pages.isWithin(parentId, mounts)) throw forbidden('Hier darfst du keine Seiten anlegen.');
+  };
+
+  /** Führt eine Änderung aus und legt für geänderte Pfade automatisch 301-Weiterleitungen an. */
+  const withRedirects = <T>(fn: () => T): T => {
+    const before = ctx.delivery.pathIndex();
+    const result = fn();
+    ctx.redirects.recordChanges(before, ctx.delivery.pathIndex());
+    return result;
+  };
+
+  const languages = () => ctx.settings.site().languages.map((l) => l.code);
+  const langParam = (req: FastifyRequest) => {
+    const { lang } = z.object({ lang: z.string() }).parse(req.params);
+    if (!languages().includes(lang)) throw badRequest(`Sprache „${lang}“ ist nicht eingerichtet.`);
+    if (lang === ctx.settings.defaultLanguage()) throw badRequest('Die Standardsprache wird direkt an der Seite gepflegt.');
+    return lang;
+  };
+
+  // ---------------------------------------------------------------- Seiten
+
+  app.get('/api/admin/pages', { preHandler: guard('pages.view') }, async (req) => {
+    const mounts = authOf(req).user.pageMounts;
+    const all = pages.all().filter((p) => pages.isWithin(p.id, mounts));
+    const trLangs = new Map<number, string[]>();
+    for (const r of ctx.db.prepare('SELECT page_id, lang, status FROM page_translations').all() as { page_id: number; lang: string; status: string }[]) {
+      trLangs.set(r.page_id, [...(trLangs.get(r.page_id) ?? []), `${r.lang}:${r.status}`]);
+    }
+    const paths = pages.paths();
+    const counts = new Map(
+      (ctx.db.prepare('SELECT page_id, COUNT(*) AS c FROM content_elements GROUP BY page_id').all() as { page_id: number; c: number }[]).map(
+        (r) => [r.page_id, r.c],
+      ),
+    );
+    return all.map((p) => ({
+      ...p,
+      path: paths.get(p.id),
+      elementCount: counts.get(p.id) ?? 0,
+      translations: (trLangs.get(p.id) ?? []).map((x) => ({ lang: x.split(':')[0], status: x.split(':')[1] })),
+    }));
+  });
+
+  app.get('/api/admin/pages/:id', { preHandler: guard('pages.view') }, async (req) => {
+    const page = assertPage(req, parseId(req));
+    const list = elements.forPage(page.id);
+    const elLangs = ctx.translations.elementLanguages(list.map((e) => e.id));
+    return {
+      ...page,
+      path: pages.pathOf(page.id),
+      translations: ctx.translations.forPage(page.id),
+      elements: list.map((e) => ({ ...e, translatedLanguages: elLangs.get(e.id) ?? [] })),
+    };
+  });
+
+  // Übersetzung einer Seite inkl. übersetzter Element-Inhalte
+  app.get('/api/admin/pages/:id/translations/:lang', { preHandler: guard('pages.view') }, async (req) => {
+    const page = assertPage(req, parseId(req));
+    const lang = langParam(req);
+    const list = elements.forPage(page.id);
+    const data = ctx.translations.elementsFor(lang, list.map((e) => e.id));
+    return {
+      translation: ctx.translations.page(page.id, lang),
+      path: ctx.delivery.pathIndex().get(lang)?.get(page.id) ?? null,
+      elements: Object.fromEntries(data),
+    };
+  });
+
+  app.put('/api/admin/pages/:id/translations/:lang', { preHandler: guard('pages.edit') }, async (req) => {
+    const auth = authOf(req);
+    const page = assertPage(req, parseId(req));
+    const lang = langParam(req);
+    const input = z
+      .object({
+        title: z.string().trim().min(1, 'Titel fehlt').max(200),
+        slug: slugSchema,
+        meta: metaSchema.default({}),
+        status: z.enum(['draft', 'published']).default('draft'),
+      })
+      .parse(req.body);
+    const existing = ctx.translations.page(page.id, lang);
+    if (input.status !== (existing?.status ?? 'draft') && !auth.can('pages.publish')) {
+      throw forbidden('Du darfst Übersetzungen nicht veröffentlichen.');
+    }
+    const t = withRedirects(() => ctx.translations.upsertPage(page.id, lang, input, auth.user.id));
+    ctx.audit(req, 'page.translate', 'page', page.id, `Übersetzung „${lang}“ von „${page.title}“ gespeichert`);
+    return t;
+  });
+
+  app.delete('/api/admin/pages/:id/translations/:lang', { preHandler: guard('pages.edit', 'pages.publish') }, async (req) => {
+    const page = assertPage(req, parseId(req));
+    const lang = langParam(req);
+    ctx.translations.deletePage(page.id, lang);
+    for (const el of elements.forPage(page.id)) ctx.translations.deleteElement(el.id, lang);
+    ctx.audit(req, 'page.translate', 'page', page.id, `Übersetzung „${lang}“ von „${page.title}“ entfernt`);
+    return { ok: true };
+  });
+
+  app.put('/api/admin/elements/:id/translations/:lang', { preHandler: guard('pages.edit') }, async (req) => {
+    const el = elements.require(parseId(req));
+    assertPage(req, el.pageId);
+    const lang = langParam(req);
+    const { data } = z.object({ data: z.unknown() }).parse(req.body);
+    const normalized = normalizeData(fieldsOf(el.type), data, ctx.values);
+    ctx.translations.upsertElement(el.id, lang, normalized, uid(req));
+    return { data: normalized };
+  });
+
+  app.delete('/api/admin/elements/:id/translations/:lang', { preHandler: guard('pages.edit') }, async (req) => {
+    const el = elements.require(parseId(req));
+    assertPage(req, el.pageId);
+    ctx.translations.deleteElement(el.id, langParam(req));
+    return { ok: true };
+  });
+
+  // Live-Vorschau: rendert die Seite wie die Delivery-API – inklusive ungespeicherter Änderungen
+  app.post('/api/admin/pages/:id/preview', { preHandler: guard('pages.view'), bodyLimit: 4 * 1024 * 1024 }, async (req) => {
+    const page = assertPage(req, parseId(req));
+    const input = z
+      .object({
+        lang: z.string().max(10).optional(),
+        env: z.string().max(40).optional(),
+        drafts: z
+          .array(z.object({ id: z.number().int(), data: z.unknown().optional(), settings: z.record(z.string(), z.unknown()).optional(), hidden: z.boolean().optional() }))
+          .max(500)
+          .default([]),
+      })
+      .parse(req.body);
+    const drafts = new Map(
+      input.drafts.flatMap((d) => {
+        const el = elements.get(d.id);
+        if (!el || el.pageId !== page.id) return [];
+        const type = contentTypes.get(el.type);
+        return [[d.id, { data: d.data !== undefined && type ? normalizeDataLoose(type.fields, d.data, ctx.values) : undefined, hidden: d.hidden, settings: d.settings as never }]] as const;
+      }),
+    );
+    return ctx.delivery.render(page, {
+      preview: true,
+      lang: input.lang,
+      env: input.env,
+      drafts,
+      baseUrl: ctx.config.publicUrl ?? `${req.protocol}://${req.host}`,
+    });
+  });
+
+  app.post('/api/admin/pages', { preHandler: guard('pages.create') }, async (req) => {
+    const input = z
+      .object({
+        parentId: z.number().int().positive().nullable().default(null),
+        title: z.string().trim().min(1, 'Titel fehlt').max(200),
+        slug: slugSchema.optional(),
+        kind: kindSchema.default('page'),
+        index: z.number().int().min(0).optional(),
+      })
+      .parse(req.body);
+    assertParent(req, input.parentId);
+    const page = pages.create(input, uid(req));
+    ctx.audit(req, 'page.create', 'page', page.id, `Seite „${page.title}“ angelegt`);
+    void ctx.extensions.emit('page:afterCreate', { page, userId: uid(req) });
+    return { ...page, path: pages.pathOf(page.id) };
+  });
+
+  app.patch('/api/admin/pages/:id', { preHandler: guard('pages.edit') }, async (req) => {
+    const auth = authOf(req);
+    const id = parseId(req);
+    const input = z
+      .object({
+        title: z.string().trim().min(1, 'Titel fehlt').max(200).optional(),
+        slug: slugSchema.optional(),
+        kind: kindSchema.optional(),
+        status: z.enum(['draft', 'published']).optional(),
+        hiddenInNav: z.boolean().optional(),
+        isHome: z.boolean().optional(),
+        meta: metaSchema.optional(),
+        publishAt: z.union([z.null(), z.iso.datetime({ offset: true })]).optional(),
+        unpublishAt: z.union([z.null(), z.iso.datetime({ offset: true })]).optional(),
+      })
+      .refine((v) => !v.publishAt || !v.unpublishAt || Date.parse(v.publishAt) < Date.parse(v.unpublishAt), {
+        message: '„Offline ab“ muss nach „Online ab“ liegen',
+        path: ['unpublishAt'],
+      })
+      .parse(req.body);
+
+    const before = assertPage(req, id);
+    const scheduleChange =
+      (input.publishAt !== undefined && input.publishAt !== before.publishAt) ||
+      (input.unpublishAt !== undefined && input.unpublishAt !== before.unpublishAt);
+    if (scheduleChange && !auth.can('pages.publish')) throw forbidden('Den Zeitplan ändern darf nur, wer veröffentlichen darf.');
+    const statusChange = input.status !== undefined && input.status !== before.status;
+    if (statusChange && !auth.can('pages.publish')) throw forbidden('Du darfst Seiten nicht veröffentlichen.');
+    // Ordner sind immer „sichtbar“ – eine Umwandlung kann versteckte Unterseiten live schalten.
+    const kindChangesVisibility = input.kind !== undefined && input.kind !== before.kind && (input.kind === 'folder' || before.kind === 'folder');
+    if (kindChangesVisibility && !auth.can('pages.publish')) {
+      throw forbidden('Seiten in Ordner umwandeln (oder zurück) darf nur, wer veröffentlichen darf.');
+    }
+    if (input.isHome !== undefined && input.isHome !== before.isHome && !auth.can('pages.publish')) {
+      throw forbidden('Nur Personen mit Veröffentlichungsrecht können die Startseite festlegen.');
+    }
+    if (input.meta?.ogImage && !ctx.media.exists(input.meta.ogImage)) throw badRequest('Das Social-Media-Bild existiert nicht.');
+
+    const pathChange = (input.slug !== undefined && input.slug !== before.slug) || input.isHome !== undefined || input.kind !== undefined;
+    const page = pathChange ? withRedirects(() => pages.update(id, input, auth.user.id)) : pages.update(id, input, auth.user.id);
+    const path = pages.pathOf(id);
+    ctx.audit(req, statusChange ? `page.${page.status === 'published' ? 'publish' : 'unpublish'}` : 'page.update', 'page', id, `Seite „${page.title}“ ${statusChange ? (page.status === 'published' ? 'veröffentlicht' : 'zurückgezogen') : 'bearbeitet'}`);
+    void ctx.extensions.emit('page:afterUpdate', { page, userId: auth.user.id });
+    if (statusChange) {
+      void ctx.extensions.emit(page.status === 'published' ? 'page:afterPublish' : 'page:afterUnpublish', {
+        page,
+        path,
+        userId: auth.user.id,
+      });
+    }
+    return { ...page, path };
+  });
+
+  app.post('/api/admin/pages/:id/move', { preHandler: guard('pages.edit') }, async (req) => {
+    const id = parseId(req);
+    const input = z
+      .object({ parentId: z.number().int().positive().nullable(), index: z.number().int().min(0) })
+      .parse(req.body);
+    const current = assertPage(req, id);
+    if (input.parentId !== current.parentId) assertParent(req, input.parentId);
+    if (current.parentId !== input.parentId && !authOf(req).can('pages.publish')) {
+      // Verschieben in einen anderen Zweig ändert, was öffentlich sichtbar ist.
+      const subtree = pages.subtreeIds(id).map((x) => pages.get(x)!);
+      if (subtree.some((p) => p.status === 'published' || p.kind === 'folder')) {
+        throw forbidden('Veröffentlichte Seiten in einen anderen Bereich verschieben darf nur, wer veröffentlichen darf.');
+      }
+    }
+    if (input.parentId !== null && pages.get(input.parentId)?.kind === 'link') {
+      throw badRequest('Unter einen Link können keine Seiten gehängt werden.');
+    }
+    const page = withRedirects(() => pages.move(id, input.parentId, input.index, uid(req)));
+    ctx.audit(req, 'page.move', 'page', id, `Seite „${page.title}“ verschoben`);
+    void ctx.extensions.emit('page:afterMove', { page, userId: uid(req) });
+    return { ...page, path: pages.pathOf(id) };
+  });
+
+  app.post('/api/admin/pages/:id/duplicate', { preHandler: guard('pages.create') }, async (req) => {
+    const src = assertPage(req, parseId(req));
+    assertParent(req, src.parentId);
+    const page = pages.duplicate(src.id, uid(req));
+    ctx.audit(req, 'page.duplicate', 'page', page.id, `Seite „${page.title}“ angelegt (Kopie)`);
+    void ctx.extensions.emit('page:afterCreate', { page, userId: uid(req) });
+    return { ...page, path: pages.pathOf(page.id) };
+  });
+
+  app.delete('/api/admin/pages/:id', { preHandler: guard('pages.delete') }, async (req) => {
+    const target = assertPage(req, parseId(req));
+    if (authOf(req).user.pageMounts?.includes(target.id)) throw forbidden('Den Einstiegspunkt deines Bereichs kannst du nicht löschen.');
+    const removed = pages.delete(target.id);
+    const [root] = removed;
+    ctx.audit(req, 'page.delete', 'page', root.id, `Seite „${root.title}“ gelöscht (${removed.length} Seite(n) insgesamt)`);
+    for (const page of removed) void ctx.extensions.emit('page:afterDelete', { page, userId: uid(req) });
+    return { deleted: removed.length };
+  });
+
+  // ---------------------------------------------------------------- Elemente
+
+  const fieldsOf = (type: string): FieldDef[] => contentTypes.require(type).fields;
+
+  app.post('/api/admin/pages/:id/elements', { preHandler: guard('pages.edit') }, async (req) => {
+    const pageId = parseId(req);
+    const page = assertPage(req, pageId);
+    if (page.kind === 'folder') throw badRequest('Ordner können keine Inhalte haben.');
+    const input = z
+      .object({ type: z.string().max(60), data: z.unknown().optional(), index: z.number().int().min(0).optional() })
+      .parse(req.body);
+    const fields = fieldsOf(input.type);
+    // Neue Elemente dürfen leer starten – Pflichtfelder werden erst beim Speichern erzwungen.
+    const data = input.data === undefined ? emptyData(fields) : normalizeData(fields, input.data, ctx.values);
+    const element = elements.create(pageId, input.type, data, input.index, uid(req));
+    void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
+    return element;
+  });
+
+  app.patch('/api/admin/elements/:id', { preHandler: guard('pages.edit') }, async (req) => {
+    const id = parseId(req);
+    const current = elements.require(id);
+    assertPage(req, current.pageId);
+    const input = z
+      .object({ data: z.unknown().optional(), hidden: z.boolean().optional(), settings: elementSettingsSchema.optional() })
+      .parse(req.body);
+    const data = input.data === undefined ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
+    if (input.settings?.environments?.length) {
+      const known = new Set(ctx.settings.site().frontends.map((f) => f.name.toLowerCase()));
+      const unknown = input.settings.environments.filter((e) => !known.has(e.toLowerCase()));
+      if (unknown.length) throw badRequest(`Unbekannte Umgebung: ${unknown.join(', ')}. Lege sie unter Einstellungen → Frontends an.`);
+    }
+    const element = elements.update(id, { data, hidden: input.hidden, settings: input.settings }, uid(req));
+    void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
+    return element;
+  });
+
+  app.post('/api/admin/elements/:id/move', { preHandler: guard('pages.edit') }, async (req) => {
+    const id = parseId(req);
+    const current = elements.require(id);
+    assertPage(req, current.pageId);
+    const input = z
+      .object({ pageId: z.number().int().positive().optional(), index: z.number().int().min(0) })
+      .parse(req.body);
+    const targetPage = assertPage(req, input.pageId ?? current.pageId);
+    if (targetPage.kind === 'folder') throw badRequest('Ordner können keine Inhalte haben.');
+    return elements.move(id, targetPage.id, input.index, uid(req));
+  });
+
+  app.delete('/api/admin/elements/:id', { preHandler: guard('pages.edit') }, async (req) => {
+    assertPage(req, elements.require(parseId(req)).pageId);
+    const element = elements.delete(parseId(req), uid(req));
+    void ctx.extensions.emit('element:afterDelete', { element, userId: uid(req) });
+    return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- Inhaltstypen
+
+  app.get('/api/admin/content-types', { preHandler: guard('pages.view') }, async () => {
+    const usage = new Map(
+      (ctx.db.prepare('SELECT type_key, COUNT(*) AS c FROM content_elements GROUP BY type_key').all() as { type_key: string; c: number }[]).map(
+        (r) => [r.type_key, r.c],
+      ),
+    );
+    return contentTypes.list().map((t) => ({ ...t, usage: usage.get(t.key) ?? 0 }));
+  });
+
+  app.get('/api/admin/content-types/:key', { preHandler: guard('pages.view') }, async (req) => {
+    const { key } = z.object({ key: z.string().max(60) }).parse(req.params);
+    return { ...contentTypes.require(key), usage: contentTypes.usage(key) };
+  });
+
+  app.post('/api/admin/content-types', { preHandler: guard('contentTypes.manage') }, async (req) => {
+    const body = contentTypeInputSchema.extend({ key: contentTypeKeySchema }).parse(req.body);
+    const type = contentTypes.create(body.key, body);
+    ctx.audit(req, 'contentType.create', 'contentType', type.key, `Inhaltstyp „${type.name}“ angelegt`);
+    return type;
+  });
+
+  app.put('/api/admin/content-types/:key', { preHandler: guard('contentTypes.manage') }, async (req) => {
+    const { key } = z.object({ key: z.string().max(60) }).parse(req.params);
+    const type = contentTypes.update(key, contentTypeInputSchema.parse(req.body));
+    ctx.audit(req, 'contentType.update', 'contentType', key, `Inhaltstyp „${type.name}“ geändert`);
+    return type;
+  });
+
+  app.delete('/api/admin/content-types/:key', { preHandler: guard('contentTypes.manage') }, async (req) => {
+    const { key } = z.object({ key: z.string().max(60) }).parse(req.params);
+    contentTypes.delete(key);
+    ctx.audit(req, 'contentType.delete', 'contentType', key, `Inhaltstyp „${key}“ gelöscht`);
+    return { ok: true };
+  });
+}

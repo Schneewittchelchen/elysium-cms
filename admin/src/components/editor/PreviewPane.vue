@@ -1,0 +1,157 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { PhArrowClockwise, PhDesktop, PhDeviceMobile, PhDeviceTablet, PhX } from '@phosphor-icons/vue';
+import { deliveryOrigin, http } from '../../lib/api';
+import { session } from '../../lib/session';
+import { storage } from '../../lib/ui';
+import type { ElementDraft } from './ElementsPanel.vue';
+
+/**
+ * Live-Vorschau: Das Frontend läuft im iframe. Über /bridge.js meldet es sich,
+ * bekommt die Seite inkl. ungespeicherter Änderungen und meldet Klicks auf Elemente zurück.
+ */
+const props = defineProps<{ pageId: number; path: string; lang: string | null; drafts: ElementDraft[]; selectedId: number | null; closable?: boolean }>();
+const emit = defineEmits<{ select: [id: number]; close: []; edit: [id: number, field: string, value: string]; save: [] }>();
+
+const frontends = computed(() => [...session.frontends, { name: 'Demo', url: `${deliveryOrigin}/demo` }]);
+// Eigene Frontends haben Vorrang vor dem eingebauten Demo-Frontend
+const frontendStore = storage<string>('preview-frontend', '');
+const stored = frontendStore.get();
+const frontend = ref(frontends.value.some((f) => f.name === stored) ? stored : (frontends.value[0]?.name ?? 'Demo'));
+watch(frontend, (v) => frontendStore.set(v));
+const current = computed(() => frontends.value.find((f) => f.name === frontend.value) ?? frontends.value[frontends.value.length - 1]!);
+
+/**
+ * Das Frontend wird in echter Gerätebreite gerendert und dann ins Panel herunterskaliert –
+ * sonst zeigt ein schmales Panel immer die Mobil-Version.
+ */
+const device = ref<'desktop' | 'tablet' | 'mobile'>('desktop');
+const DEVICE_WIDTH = { desktop: 1280, tablet: 820, mobile: 390 } as const;
+const stage = ref<HTMLElement | null>(null);
+const stageSize = ref({ w: 0, h: 0 });
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+  observer = new ResizeObserver(([entry]) => {
+    if (entry) stageSize.value = { w: entry.contentRect.width, h: entry.contentRect.height };
+  });
+  if (stage.value) observer.observe(stage.value);
+});
+onBeforeUnmount(() => observer?.disconnect());
+const deviceWidth = computed(() => DEVICE_WIDTH[device.value]);
+const scale = computed(() => (stageSize.value.w ? Math.min(1, stageSize.value.w / deviceWidth.value) : 1));
+const frameHeight = computed(() => Math.max(300, stageSize.value.h / scale.value));
+
+const frame = ref<HTMLIFrameElement | null>(null);
+const nonce = ref(0);
+const src = computed(() => {
+  const path = props.path === '/' ? '/' : props.path;
+  return `${current.value.url.replace(/\/+$/, '')}${path}?mediend-preview=1&r=${nonce.value}`;
+});
+const origin = computed(() => {
+  try {
+    return new URL(current.value.url).origin;
+  } catch {
+    return '*';
+  }
+});
+const connected = ref(false);
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+async function push() {
+  if (!connected.value || !frame.value?.contentWindow) return;
+  const payload = await http
+    .post(`/api/admin/pages/${props.pageId}/preview`, { lang: props.lang ?? undefined, env: current.value.name, drafts: props.drafts })
+    .catch(() => null);
+  if (payload) frame.value.contentWindow.postMessage({ source: 'mediend-admin', type: 'update', payload }, origin.value);
+}
+function schedulePush() {
+  clearTimeout(timer);
+  timer = setTimeout(push, 250);
+}
+watch(() => [props.drafts, props.lang], schedulePush, { deep: true });
+
+watch(
+  () => props.selectedId,
+  (id) => {
+    if (id != null) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'highlight', id }, origin.value);
+  },
+);
+
+function onMessage(e: MessageEvent) {
+  if (e.source !== frame.value?.contentWindow || e.data?.source !== 'mediend-bridge') return;
+  if (e.data.type === 'ready') {
+    connected.value = true;
+    push();
+  }
+  if (e.data.type === 'select' && typeof e.data.id === 'number') emit('select', e.data.id);
+  if (e.data.type === 'save') emit('save');
+  // Inline-Bearbeitung: Text direkt im Frontend getippt
+  if (e.data.type === 'edit' && typeof e.data.id === 'number' && typeof e.data.field === 'string' && typeof e.data.value === 'string') {
+    emit('edit', e.data.id, e.data.field, e.data.value);
+  }
+}
+
+/** Aktuellen Stand sofort senden (z. B. nach Verwerfen) */
+defineExpose({ refresh: push });
+onMounted(() => window.addEventListener('message', onMessage));
+onBeforeUnmount(() => window.removeEventListener('message', onMessage));
+watch(src, () => (connected.value = false));
+</script>
+
+<template>
+  <div class="flex h-full flex-col bg-sunk/60">
+    <header class="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-paper px-3">
+      <select v-model="frontend" class="select h-9 min-h-9 w-auto py-1 text-[14px]">
+        <option v-for="f in frontends" :key="f.name" :value="f.name">{{ f.name }}</option>
+      </select>
+      <span
+        class="inline-flex items-center gap-1.5 text-[12.5px]"
+        :class="connected ? 'text-published' : 'text-ink-3'"
+        :title="connected ? 'Live-Bearbeitung aktiv' : 'Das Frontend lädt /bridge.js nicht – nur Neuladen möglich'"
+      >
+        <span class="size-1.5 rounded-full" :class="connected ? 'bg-published' : 'bg-line-strong'" /> {{ connected ? 'live' : 'ohne Bridge' }}
+      </span>
+      <span class="flex-1" />
+      <div class="inline-flex gap-0.5 rounded-[8px] border border-line bg-sunk p-0.5">
+        <button
+          v-for="d in (['desktop', 'tablet', 'mobile'] as const)"
+          :key="d"
+          type="button"
+          class="grid size-8 place-items-center rounded-[6px] transition"
+          :class="device === d ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
+          :title="{ desktop: 'Desktop', tablet: 'Tablet', mobile: 'Smartphone' }[d]"
+          @click="device = d"
+        >
+          <PhDesktop v-if="d === 'desktop'" :size="16" />
+          <PhDeviceTablet v-else-if="d === 'tablet'" :size="16" />
+          <PhDeviceMobile v-else :size="16" />
+        </button>
+      </div>
+      <button class="icon-btn" title="Neu laden" @click="nonce++"><PhArrowClockwise :size="17" /></button>
+      <slot name="actions" />
+      <button v-if="closable" class="icon-btn" title="Vorschau schließen" @click="emit('close')"><PhX :size="17" /></button>
+    </header>
+    <div class="min-h-0 flex-1 p-4">
+      <div ref="stage" class="relative flex h-full w-full justify-center overflow-hidden">
+        <!-- Rahmen in skalierter Größe, darin das iframe in echter Gerätebreite -->
+        <div
+          class="overflow-hidden rounded-[12px] border border-line bg-white shadow-float"
+          :style="{ width: `${deviceWidth * scale}px`, height: `${frameHeight * scale}px` }"
+        >
+          <iframe
+            ref="frame"
+            :key="src"
+            :src="src"
+            class="block origin-top-left border-0"
+            :style="{ width: `${deviceWidth}px`, height: `${frameHeight}px`, transform: `scale(${scale})` }"
+            title="Live-Vorschau"
+          />
+        </div>
+        <span
+          v-if="scale < 1"
+          class="pointer-events-none absolute right-2 bottom-2 rounded-full bg-ink/70 px-2 py-0.5 font-mono text-[11px] text-white"
+        >{{ deviceWidth }} px · {{ Math.round(scale * 100) }} %</span>
+      </div>
+    </div>
+  </div>
+</template>

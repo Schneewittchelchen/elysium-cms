@@ -1,0 +1,336 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/*
+ * Tailwind-Theme von Mediend.
+ * Alle Farben zeigen auf CSS-Variablen aus tokens.css – dadurch schaltet
+ * der Dark Mode automatisch um, ohne überall `dark:`-Varianten zu brauchen.
+ */
+@theme inline {
+  --color-paper: var(--bg);
+  --color-frame: var(--frame);
+  --color-sunk: var(--bg-sunk);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-softer: var(--brand-softer);
+  --color-on-brand: var(--on-brand);
+  --color-sidebar: var(--sidebar);
+  --color-published: var(--published);
+  --color-draft: var(--draft);
+  --color-draft-soft: var(--draft-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-mono);
+
+  --shadow-card: var(--shadow-1);
+  --shadow-float: var(--shadow-2);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-raised: var(--shadow-raised);
+}
+
+@theme {
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-rise: rise 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade 0.15s ease-out;
+  --animate-flash: flash 1.4s ease-out;
+  --animate-drop-in: drop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes flash {
+    0%,
+    25% {
+      background-color: color-mix(in srgb, var(--brand) 22%, transparent);
+    }
+  }
+  @keyframes drop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+
+/* Als @utility, damit andere Bausteine sie per @apply wiederverwenden können. */
+@utility input {
+  @apply min-h-10 w-full rounded-sm border border-line-strong bg-surface px-3.5 py-2 text-[15px] text-ink shadow-[inset_0_1px_1px_rgb(16_16_20/0.03)] transition-[border-color,box-shadow] placeholder:text-ink-3 hover:border-ink-3/60 focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none aria-[invalid=true]:border-danger;
+}
+
+/* Codeblock im Rail-Grün */
+@utility code {
+  @apply block overflow-x-auto rounded-sm border border-line bg-surface-2 px-3.5 py-3 font-mono text-[13.5px] leading-[1.65] whitespace-pre text-ink-2 [&_b]:font-medium [&_b]:text-brand;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    @apply h-full;
+  }
+
+  body {
+    @apply bg-frame font-sans text-[15px] leading-[1.55] text-ink antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+    letter-spacing: -0.006em;
+  }
+
+  h1 {
+    @apply text-[36px] leading-[1.1] font-semibold tracking-[-0.035em];
+  }
+
+  h2 {
+    @apply text-[19px] font-semibold tracking-[-0.02em];
+  }
+
+  h3 {
+    @apply text-[15px] font-semibold;
+  }
+
+  a {
+    @apply text-brand hover:underline hover:underline-offset-3;
+  }
+
+  button:not(:disabled),
+  [role='button'] {
+    @apply cursor-pointer;
+  }
+
+  code,
+  kbd {
+    @apply font-mono text-[0.86em];
+  }
+
+  ::selection {
+    @apply bg-brand/20;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-3 ring-brand/25;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Wiederkehrende Bausteine – bewusst wenige, der Rest sind Utilities.
+ * ------------------------------------------------------------------ */
+@layer components {
+  /* Buttons */
+  /*
+   * Buttons: knackig statt weich – 8px-Ecken, echte 1px-Kante, flache satte Flächen,
+   * nur ein Hauch Schatten nach unten. Kein Glow, kein Ring.
+   */
+  .btn {
+    @apply relative inline-flex h-10 items-center justify-center gap-2 rounded-[8px] border border-line-strong bg-surface px-4 text-[14.5px] font-medium tracking-[-0.005em] whitespace-nowrap text-ink shadow-[0_1px_0_rgb(16_16_20/0.05)] transition-[background-color,border-color,color,transform] duration-100 select-none hover:border-ink-3/70 hover:bg-surface-2 active:translate-y-px active:shadow-none disabled:pointer-events-none disabled:opacity-45;
+  }
+  .btn:focus-visible {
+    @apply ring-0 outline-2 outline-offset-2 outline-brand;
+  }
+  .btn > svg {
+    @apply -ml-0.5 shrink-0;
+  }
+
+  .btn-primary {
+    @apply border-brand-hover bg-brand text-on-brand shadow-[0_1px_0_rgb(16_16_20/0.12)] hover:border-brand-hover hover:bg-brand-hover;
+  }
+
+  .btn-dark {
+    @apply border-ink bg-ink text-surface hover:border-ink hover:bg-ink/90;
+  }
+
+  .btn-danger {
+    @apply border-line-strong text-danger hover:border-danger/60 hover:bg-danger-soft;
+  }
+  .btn-danger-solid {
+    @apply border-danger-hover bg-danger text-white hover:border-danger-hover hover:bg-danger-hover;
+  }
+
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-ink-2 shadow-none hover:border-transparent hover:bg-ink/[0.05] hover:text-ink;
+  }
+
+  .btn-sm {
+    @apply h-8 gap-1.5 rounded-[7px] px-3 text-[13.5px];
+  }
+  .btn-lg {
+    @apply h-11 rounded-[9px] px-6 text-[15px];
+  }
+
+  .icon-btn {
+    @apply inline-grid size-9 shrink-0 place-items-center rounded-[8px] text-ink-2 transition-[background-color,color] hover:bg-ink/[0.06] hover:text-ink disabled:pointer-events-none disabled:opacity-35;
+  }
+  .icon-btn-sm {
+    @apply size-7;
+  }
+  .icon-btn-danger {
+    @apply hover:bg-danger-soft hover:text-danger;
+  }
+
+  /* Formular */
+  .input-mono {
+    @apply font-mono text-[14px];
+  }
+  .textarea {
+    @apply input min-h-[90px] resize-y leading-[1.55];
+  }
+  .select {
+    @apply input appearance-none bg-[length:12px] bg-[right_11px_center] bg-no-repeat pr-8;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23808981' d='M213.66 101.66l-80 80a8 8 0 0 1-11.32 0l-80-80a8 8 0 0 1 11.32-11.32L128 164.69l74.34-74.35a8 8 0 0 1 11.32 11.32Z'/%3E%3C/svg%3E");
+  }
+  .addon {
+    @apply flex max-w-[55%] items-center truncate rounded-l-sm border border-r-0 border-line-strong bg-surface-2 px-2.5 font-mono text-[13.5px] text-ink-3;
+  }
+
+  /* Badges & Status */
+  .badge {
+    @apply inline-flex h-6 items-center gap-[5px] rounded-full bg-sunk px-2.5 text-[12.5px] font-medium whitespace-nowrap text-ink-2;
+  }
+  .badge-brand {
+    @apply bg-brand-soft text-brand;
+  }
+  .badge-live {
+    @apply bg-published/12 text-published;
+  }
+  .badge-draft {
+    @apply bg-draft-soft text-draft;
+  }
+  .badge-danger {
+    @apply bg-danger-soft text-danger;
+  }
+  .badge-mono {
+    @apply font-mono text-[12px] font-medium;
+  }
+
+  /* Karten */
+  .card {
+    @apply rounded-md border border-line bg-surface shadow-card;
+  }
+
+  /* Monospace-Label über Überschriften */
+  .eyebrow {
+    @apply text-[13px] font-medium text-ink-3;
+  }
+
+  /* Menü-Einträge (Kontextmenüs) */
+  .menu-item {
+    @apply flex h-9 w-full items-center gap-2.5 rounded-[8px] px-3 text-left text-[14.5px] text-ink hover:bg-sunk focus-visible:bg-sunk focus-visible:ring-0 [&>svg]:text-ink-3;
+  }
+  .menu-item-danger {
+    @apply text-danger hover:bg-danger-soft [&>svg]:text-danger;
+  }
+
+  /* Tabelle */
+  .table {
+    @apply w-full border-collapse text-[14.5px];
+  }
+  .table th {
+    @apply border-b border-line px-5 py-3 text-left text-[13px] font-medium whitespace-nowrap text-ink-3;
+  }
+  .table td {
+    @apply border-b border-line px-5 py-4 align-middle;
+  }
+  .table tr:last-child td {
+    @apply border-b-0;
+  }
+  .table tbody tr {
+    @apply transition-colors hover:bg-surface-2;
+  }
+
+  /* Tabs */
+  .tab {
+    @apply relative inline-flex h-12 items-center gap-2 px-3.5 text-[15px] font-medium text-ink-3 hover:text-ink aria-selected:text-ink aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:-bottom-px aria-selected:after:h-0.5 aria-selected:after:rounded-t-sm aria-selected:after:bg-brand;
+  }
+
+
+  .kbd {
+    @apply inline-block rounded-xs border border-b-2 border-line-strong px-[5px] font-mono text-[12px] text-ink-2;
+  }
+
+  /* Richtext-Editor-Inhalt (TipTap) */
+  .prose-editor {
+    @apply min-h-[140px] px-3.5 py-3 leading-[1.65] outline-none;
+  }
+  .prose-editor > * + * {
+    @apply mt-2.5;
+  }
+  .prose-editor h2 {
+    @apply text-[20px] font-semibold tracking-[-0.02em];
+  }
+  .prose-editor h3 {
+    @apply text-[16px] font-semibold;
+  }
+  .prose-editor h4 {
+    @apply text-[15px] font-semibold;
+  }
+  .prose-editor ul {
+    @apply list-disc pl-5;
+  }
+  .prose-editor ol {
+    @apply list-decimal pl-5;
+  }
+  .prose-editor blockquote {
+    @apply border-l-[3px] border-line-strong pl-3.5 text-ink-2;
+  }
+  .prose-editor code {
+    @apply rounded-xs bg-sunk px-1 py-px;
+  }
+  .prose-editor pre {
+    @apply code;
+  }
+  .prose-editor a {
+    @apply text-brand underline underline-offset-2;
+  }
+  .prose-editor hr {
+    @apply my-4 border-line;
+  }
+  .prose-editor p.is-editor-empty:first-child::before {
+    @apply pointer-events-none float-left h-0 text-ink-3 content-[attr(data-placeholder)];
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Während ein Trenner gezogen wird: iframes ignorieren die Maus, kein Text markieren */
+.is-resizing,
+.is-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+.is-resizing iframe {
+  pointer-events: none;
+}

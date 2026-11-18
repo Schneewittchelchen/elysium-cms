@@ -14,6 +14,7 @@ export const FIELD_TYPES = [
   'link',
   'media',
   'repeater',
+  'blocks',
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
@@ -39,6 +40,8 @@ export interface FieldDef {
   /** Unterfelder eines Repeaters (eine Ebene, keine verschachtelten Repeater). */
   fields?: FieldDef[];
   maxItems?: number;
+  /** Für „blocks“: erlaubte Inhaltstypen (leer = alle) */
+  allowedTypes?: string[];
 }
 
 const keySchema = z
@@ -62,6 +65,7 @@ const baseFieldSchema = z.object({
   multiple: z.boolean().optional(),
   secret: z.boolean().optional(),
   maxItems: z.number().int().positive().max(500).optional(),
+  allowedTypes: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,49}$/)).max(100).optional(),
 });
 
 export const fieldDefSchema = baseFieldSchema.extend({
@@ -102,6 +106,8 @@ export function assertValidFieldDefs(fields: FieldDef[], nested = false): void {
           for (const [k, v] of Object.entries(sub)) errors[`${at}.fields.${k}`] = v;
         }
       }
+    } else if (f.type === 'blocks' && nested) {
+      errors[`${at}.type`] = 'Verschachtelte Elemente gehen nicht innerhalb eines Repeaters';
     } else if (f.fields && f.fields.length > 0) {
       errors[`${at}.fields`] = 'Nur Repeater haben Unterfelder';
     }
@@ -116,7 +122,18 @@ export function assertValidFieldDefs(fields: FieldDef[], nested = false): void {
 export interface ValueContext {
   mediaExists(id: number): boolean;
   pageExists(id: number): boolean;
+  /** Felder eines Inhaltstyps (für verschachtelte Elemente) */
+  typeFields?(key: string): FieldDef[] | null;
 }
+
+export interface NestedBlock {
+  _uid: string;
+  type: string;
+  data: Record<string, unknown>;
+}
+
+/** Wie tief Elemente ineinander verschachtelt werden dürfen. */
+export const MAX_BLOCK_DEPTH = 3;
 
 export type LinkValue =
   | { type: 'page'; pageId: number; newTab?: boolean }
@@ -135,7 +152,7 @@ export function normalizeData(
   ctx: ValueContext,
 ): Record<string, unknown> {
   const errors: Record<string, string> = {};
-  const out = normalizeObject(fields, input, ctx, errors, '');
+  const out = normalizeObject(fields, input, ctx, errors, '', 0);
   if (Object.keys(errors).length > 0) throw invalidFields(errors);
   return out;
 }
@@ -146,11 +163,13 @@ function normalizeObject(
   ctx: ValueContext,
   errors: Record<string, string>,
   prefix: string,
+  depth: number,
 ): Record<string, unknown> {
   const src = isPlainObject(input) ? input : {};
   const out: Record<string, unknown> = {};
   for (const field of fields) {
-    out[field.key] = normalizeValue(field, src[field.key], ctx, errors, prefix + field.key);
+    const value = Object.hasOwn(src, field.key) ? src[field.key] : undefined;
+    out[field.key] = normalizeValue(field, value, ctx, errors, prefix + field.key, depth);
   }
   return out;
 }
@@ -163,6 +182,7 @@ function normalizeValue(
   ctx: ValueContext,
   errors: Record<string, string>,
   path: string,
+  depth: number,
 ): unknown {
   const fail = (msg: string, fallback: unknown) => {
     errors[path] = msg;
@@ -239,13 +259,15 @@ function normalizeValue(
       if (!Number.isInteger(id) || !ctx.mediaExists(id)) return fail('Datei existiert nicht', null);
       return id;
     }
+    case 'blocks':
+      return normalizeBlocks(f, v, ctx, errors, path, depth);
     case 'repeater': {
       const list = Array.isArray(v) ? v : [];
       if (f.required && list.length === 0) return fail('Mindestens ein Eintrag', []);
       if (f.maxItems && list.length > f.maxItems) return fail(`Höchstens ${f.maxItems} Einträge`, []);
       if (list.length > 500) return fail('Zu viele Einträge', []);
       return list.map((item, i) => {
-        const normalized = normalizeObject(f.fields ?? [], item, ctx, errors, `${path}.${i}.`);
+        const normalized = normalizeObject(f.fields ?? [], item, ctx, errors, `${path}.${i}.`, depth);
         const uid =
           isPlainObject(item) && typeof item._uid === 'string' && /^[a-zA-Z0-9]{1,24}$/.test(item._uid)
             ? item._uid
@@ -254,6 +276,48 @@ function normalizeValue(
       });
     }
   }
+}
+
+/** Wie normalizeData, wirft aber nicht – für die Live-Vorschau mit halb ausgefüllten Formularen. */
+export function normalizeDataLoose(fields: FieldDef[], input: unknown, ctx: ValueContext): Record<string, unknown> {
+  return normalizeObject(fields, input, ctx, {}, '', 0);
+}
+
+/** Normalisiert verschachtelte Elemente: [{ _uid, type, data }] */
+function normalizeBlocks(
+  f: FieldDef,
+  v: unknown,
+  ctx: ValueContext,
+  errors: Record<string, string>,
+  path: string,
+  depth: number,
+): NestedBlock[] {
+  const list = Array.isArray(v) ? v : [];
+  if (f.required && list.length === 0) errors[path] = 'Mindestens ein Element';
+  if (f.maxItems && list.length > f.maxItems) errors[path] = `Höchstens ${f.maxItems} Elemente`;
+  if (depth >= MAX_BLOCK_DEPTH && list.length) {
+    errors[path] = `Elemente können höchstens ${MAX_BLOCK_DEPTH} Ebenen tief verschachtelt werden`;
+    return [];
+  }
+  const out: NestedBlock[] = [];
+  list.slice(0, 200).forEach((item, i) => {
+    if (!isPlainObject(item) || typeof item.type !== 'string') {
+      errors[`${path}.${i}`] = 'Ungültiges Element';
+      return;
+    }
+    if (f.allowedTypes?.length && !f.allowedTypes.includes(item.type)) {
+      errors[`${path}.${i}`] = `Inhaltstyp „${item.type}“ ist hier nicht erlaubt`;
+      return;
+    }
+    const fields = ctx.typeFields?.(item.type);
+    if (!fields) {
+      errors[`${path}.${i}`] = `Inhaltstyp „${item.type}“ existiert nicht`;
+      return;
+    }
+    const uid = typeof item._uid === 'string' && /^[a-zA-Z0-9]{1,24}$/.test(item._uid) ? item._uid : Math.random().toString(36).slice(2, 12);
+    out.push({ _uid: uid, type: item.type, data: normalizeObject(fields, item.data, ctx, errors, `${path}.${i}.data.`, depth + 1) });
+  });
+  return out;
 }
 
 /** Erzeugt die Default-Werte für ein neues Element. */
@@ -265,7 +329,7 @@ export function emptyData(fields: FieldDef[]): Record<string, unknown> {
         ? ''
         : f.type === 'boolean'
           ? false
-          : f.type === 'repeater' || (f.type === 'select' && f.multiple)
+          : f.type === 'repeater' || f.type === 'blocks' || (f.type === 'select' && f.multiple)
             ? []
             : null;
   }

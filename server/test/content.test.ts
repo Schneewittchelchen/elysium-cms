@@ -1,0 +1,383 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createTestApp, type TestApp } from './helpers';
+import { defineExtension } from '../src/extensions/sdk';
+import { SESSION_COOKIE } from '../src/auth/session';
+
+let t: TestApp;
+afterEach(async () => t?.close());
+
+const api = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
+  t.req({ method, url, payload: payload as object, cookie: t.token });
+
+async function page(title: string, parentId: number | null = null, extra: object = {}) {
+  const res = await api('POST', '/api/admin/pages', { title, parentId, ...extra });
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json() as { id: number; slug: string; path: string };
+}
+
+const tree = async () =>
+  ((await api('GET', '/api/admin/pages')).json() as { id: number; parentId: number | null; sorting: number; title: string; path: string }[]);
+
+describe('Seitenbaum', () => {
+  it('erzeugt Slugs inkl. Umlauten und verschachtelte Pfade', async () => {
+    t = await createTestApp();
+    const a = await page('Über uns');
+    const b = await page('Größe & Maße', a.id);
+    expect(a.path).toBe('/ueber-uns');
+    expect(b.path).toBe('/ueber-uns/groesse-masse');
+  });
+
+  it('verschiebt Seiten und sortiert Geschwister neu', async () => {
+    t = await createTestApp();
+    const a = await page('A');
+    const b = await page('B');
+    const c = await page('C');
+    await api('POST', `/api/admin/pages/${c.id}/move`, { parentId: null, index: 0 });
+    expect((await tree()).filter((p) => p.parentId === null).sort((x, y) => x.sorting - y.sorting).map((p) => p.title)).toEqual(['C', 'A', 'B']);
+
+    const moved = await api('POST', `/api/admin/pages/${a.id}/move`, { parentId: b.id, index: 0 });
+    expect(moved.json().path).toBe('/b/a');
+  });
+
+  it('verhindert Zyklen', async () => {
+    t = await createTestApp();
+    const a = await page('A');
+    const b = await page('B', a.id);
+    const res = await api('POST', `/api/admin/pages/${a.id}/move`, { parentId: b.id, index: 0 });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('verhindert doppelte und reservierte Pfade', async () => {
+    t = await createTestApp();
+    await page('Kontakt');
+    const dup = await api('POST', '/api/admin/pages', { title: 'Kontakt 2', slug: 'kontakt' });
+    expect(dup.statusCode).toBe(409);
+    // Keine reservierten Slugs mehr nötig – Delivery liegt unter /page/*
+    expect((await api('POST', '/api/admin/pages', { title: 'API', slug: 'api' })).statusCode).toBe(200);
+    // Automatisch erzeugte Slugs weichen aus
+    expect((await page('Kontakt')).slug).toBe('kontakt-2');
+    expect((await page('Admin')).slug).toBe('admin');
+  });
+
+  it('verhindert Pfad-Konflikte beim Verschieben', async () => {
+    t = await createTestApp();
+    const a = await page('A');
+    await page('X', a.id);
+    const x2 = await page('X');
+    const res = await api('POST', `/api/admin/pages/${x2.id}/move`, { parentId: a.id, index: 0 });
+    expect(res.statusCode).toBe(409);
+  });
+
+  it('löscht Unterseiten mit', async () => {
+    t = await createTestApp();
+    const a = await page('A');
+    await page('B', a.id);
+    const res = await api('DELETE', `/api/admin/pages/${a.id}`);
+    expect(res.json().deleted).toBe(2);
+    expect(await tree()).toHaveLength(0);
+  });
+});
+
+describe('Inhaltstypen & Elemente', () => {
+  it('validiert Felder und säubert Richtext', async () => {
+    t = await createTestApp();
+    const p = await page('Seite');
+    const el = await api('POST', `/api/admin/pages/${p.id}/elements`, { type: 'text' });
+    expect(el.statusCode).toBe(200);
+
+    const invalid = await api('PATCH', `/api/admin/elements/${el.json().id}`, { data: { headline: 'x' } });
+    expect(invalid.statusCode).toBe(422);
+    expect(invalid.json().details.fields.body).toBe('Pflichtfeld');
+
+    const res = await api('PATCH', `/api/admin/elements/${el.json().id}`, {
+      data: {
+        headline: 'Hallo',
+        evil: '<script>',
+        body: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'text', text: 'Klick', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
+                { type: 'text', text: ' ok', marks: [{ type: 'link', attrs: { href: 'https://example.com', onclick: 'x' } }] },
+              ],
+            },
+            { type: 'iframe', attrs: { src: 'https://evil' } },
+          ],
+        },
+      },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const data = res.json().data;
+    expect(data.evil).toBeUndefined();
+    expect(JSON.stringify(data.body)).not.toContain('javascript');
+    expect(JSON.stringify(data.body)).not.toContain('iframe');
+    expect(JSON.stringify(data.body)).not.toContain('onclick');
+    const sneaky = await api('PATCH', `/api/admin/elements/${el.json().id}`, {
+      data: { body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'link', attrs: { href: '/\\evil.com' } }] }] }] } },
+    });
+    expect(JSON.stringify(sneaky.json().data.body)).not.toContain('evil');
+    expect(data.body.content[0].content[1].marks[0].attrs.href).toBe('https://example.com');
+  });
+
+  it('legt eigene Inhaltstypen an und schützt benutzte Typen vor dem Löschen', async () => {
+    t = await createTestApp();
+    const created = await api('POST', '/api/admin/content-types', {
+      key: 'team',
+      name: 'Team',
+      icon: 'Users',
+      fields: [
+        { key: 'title', label: 'Titel', type: 'text', required: true },
+        {
+          key: 'members',
+          label: 'Personen',
+          type: 'repeater',
+          fields: [
+            { key: 'name', label: 'Name', type: 'text', required: true },
+            { key: 'level', label: 'Level', type: 'select', options: [{ value: 'a', label: 'A' }] },
+          ],
+        },
+      ],
+    });
+    expect(created.statusCode, created.body).toBe(200);
+
+    const p = await page('Seite');
+    const el = await api('POST', `/api/admin/pages/${p.id}/elements`, {
+      type: 'team',
+      data: { title: 'Wir', members: [{ name: 'Ada', level: 'a' }] },
+    });
+    expect(el.statusCode, el.body).toBe(200);
+    expect(el.json().data.members[0]._uid).toBeTruthy();
+
+    const badSelect = await api('PATCH', `/api/admin/elements/${el.json().id}`, {
+      data: { title: 'Wir', members: [{ name: 'Ada', level: 'zzz' }] },
+    });
+    expect(badSelect.json().details.fields['members.0.level']).toBe('Ungültige Auswahl');
+
+    expect((await api('DELETE', '/api/admin/content-types/team')).statusCode).toBe(409);
+  });
+
+  it('lehnt ungültige Felddefinitionen ab', async () => {
+    t = await createTestApp();
+    const res = await api('POST', '/api/admin/content-types', {
+      key: 'kaputt',
+      name: 'Kaputt',
+      fields: [
+        { key: 'a', label: 'A', type: 'text' },
+        { key: 'a', label: 'A2', type: 'select' },
+      ],
+    });
+    expect(res.statusCode).toBe(422);
+  });
+});
+
+describe('Delivery-API', () => {
+  it('liefert /page/produkte direkt als JSON', async () => {
+    t = await createTestApp({ demo: true });
+    const res = await t.req({ method: 'GET', url: '/page/produkte' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('application/json');
+    const body = res.json();
+    expect(body.page).toMatchObject({ title: 'Produkte', path: '/produkte' });
+    expect(body.page.breadcrumbs.map((b: { path: string }) => b.path)).toEqual(['/']);
+    expect(body.page.children.map((c: { path: string }) => c.path)).toEqual(['/produkte/produkt-alpha', '/produkte/produkt-beta']);
+    expect(body.page.elements[0].type).toBe('text');
+    expect(body.navigation.map((n: { title: string }) => n.title)).toEqual(['Produkte', 'Über uns']);
+  });
+
+  it('liefert die Startseite unter /page mit aufgelösten Links', async () => {
+    t = await createTestApp({ demo: true });
+    const body = (await t.req({ method: 'GET', url: '/page' })).json();
+    expect(body.page.title).toBe('Startseite');
+    expect(body.page.elements[0].data.ctaLink).toMatchObject({ type: 'page', path: '/produkte' });
+    // Trailing Slash & Großschreibung sind egal
+    expect((await t.req({ method: 'GET', url: '/page/Produkte/' })).statusCode).toBe(200);
+  });
+
+  it('versteckt Entwürfe – außer mit Preview-Token', async () => {
+    t = await createTestApp({ demo: true });
+    expect((await t.req({ method: 'GET', url: '/page/kontakt' })).statusCode).toBe(404);
+    expect((await t.req({ method: 'GET', url: '/page/kontakt?preview=1' })).statusCode).toBe(403);
+
+    const tok = (await api('POST', '/api/admin/tokens', { name: 'Preview', scope: 'preview' })).json().token as string;
+    const res = await t.req({ method: 'GET', url: '/page/kontakt?preview=1', headers: { authorization: `Bearer ${tok}` } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().page.status).toBe('draft');
+
+    expect((await t.req({ method: 'GET', url: '/page', headers: { authorization: 'Bearer mdt_falsch' } })).statusCode).toBe(401);
+    expect((await t.req({ method: 'GET', url: '/' })).statusCode).toBe(302);
+  });
+
+  it('verlangt einen Token, wenn die Auslieferung nicht öffentlich ist', async () => {
+    t = await createTestApp({ demo: true });
+    const settings = (await api('GET', '/api/admin/settings')).json();
+    await api('PUT', '/api/admin/settings', { ...settings, deliveryPublic: false });
+    expect((await t.req({ method: 'GET', url: '/page/produkte' })).statusCode).toBe(401);
+    const tok = (await api('POST', '/api/admin/tokens', { name: 'Frontend', scope: 'delivery' })).json().token as string;
+    expect((await t.req({ method: 'GET', url: '/page/produkte', headers: { authorization: `Bearer ${tok}` } })).statusCode).toBe(200);
+  });
+
+  it('gibt für unbekannte API-Routen kein Seiten-JSON zurück', async () => {
+    t = await createTestApp({ demo: true });
+    expect((await t.req({ method: 'GET', url: '/api/gibtsnicht' })).statusCode).toBe(404);
+  });
+
+  it('markiert Token-Antworten als privat (kein CDN-Caching)', async () => {
+    t = await createTestApp({ demo: true });
+    const pub = await t.req({ method: 'GET', url: '/page/produkte' });
+    expect(pub.headers['cache-control']).toContain('public');
+    const tok = (await api('POST', '/api/admin/tokens', { name: 'Frontend', scope: 'delivery' })).json().token as string;
+    const priv = await t.req({ method: 'GET', url: '/page/produkte', headers: { authorization: `Bearer ${tok}` } });
+    expect(priv.headers['cache-control']).toBe('private, no-store');
+    expect(String(priv.headers.vary)).toContain('Authorization');
+  });
+
+  it('setzt CORS für die Delivery, aber nicht für das Admin-API', async () => {
+    t = await createTestApp({ demo: true });
+    const pub = await t.req({ method: 'GET', url: '/page/produkte', headers: { origin: 'https://frontend.example' } });
+    expect(pub.headers['access-control-allow-origin']).toBe('*');
+    const adm = await t.req({ method: 'GET', url: '/api/admin/pages', cookie: t.token, headers: { origin: 'https://frontend.example' } });
+    expect(adm.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
+describe('Extensions', () => {
+  const sample = defineExtension({
+    name: 'sample',
+    version: '1.0.0',
+    settings: [{ key: 'suffix', label: 'Suffix', type: 'text' }],
+    setup(ctx) {
+      ctx.registerContentType({ key: 'banner', name: 'Banner', fields: [{ key: 'text', label: 'Text', type: 'text' }] });
+      ctx.transform('delivery:page', (page) => ({ ...page, title: `${page.title}${ctx.settings<{ suffix?: string }>().suffix ?? ''}` }));
+      const perm = ctx.registerPermission('ping', 'Ping');
+      ctx.routes((app, { guard }) => {
+        app.get('/ping', { preHandler: guard(perm) }, async () => ({ pong: true }));
+      });
+    },
+  });
+
+  it('wirken erst, wenn sie aktiviert sind', async () => {
+    t = await createTestApp({ demo: true, extensions: [sample] });
+    expect((await t.req({ method: 'GET', url: '/api/ext/sample/ping', cookie: t.token })).statusCode).toBe(404);
+    expect(((await api('GET', '/api/admin/content-types')).json() as { key: string }[]).some((x) => x.key === 'banner')).toBe(false);
+
+    await api('POST', '/api/admin/extensions/sample/enable');
+    await api('PUT', '/api/admin/extensions/sample/settings', { suffix: ' ✓' });
+
+    expect((await t.req({ method: 'GET', url: '/api/ext/sample/ping', cookie: t.token })).json()).toEqual({ pong: true });
+    expect((await t.req({ method: 'GET', url: '/api/ext/sample/ping' })).statusCode).toBe(401);
+    expect(((await api('GET', '/api/admin/content-types')).json() as { key: string }[]).some((x) => x.key === 'banner')).toBe(true);
+    expect((await t.req({ method: 'GET', url: '/page/produkte' })).json().page.title).toBe('Produkte ✓');
+  });
+
+  it('lädt die mitgelieferten Extensions aus dem Ordner', async () => {
+    t = await createTestApp({ demo: true, realExtensions: true });
+    const list = (await api('GET', '/api/admin/extensions')).json() as { name: string; error: string | null }[];
+    expect(list.map((e) => e.name).sort()).toEqual(['reading-time', 'webhooks']);
+    expect(list.every((e) => e.error === null)).toBe(true);
+    await api('POST', '/api/admin/extensions/reading-time/enable');
+    expect((await t.req({ method: 'GET', url: '/page/produkte' })).json().page.readingTime.minutes).toBeGreaterThan(0);
+  });
+});
+
+describe('Medien', () => {
+  it('akzeptiert nur echte Bilder/Dokumente (Magic Bytes)', async () => {
+    t = await createTestApp();
+    const boundary = '----mediend';
+    const upload = (name: string, content: Buffer) =>
+      t.req({
+        method: 'POST',
+        url: '/api/admin/media',
+        cookie: t.token,
+        headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+        payload: Buffer.concat([
+          Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: image/png\r\n\r\n`),
+          content,
+          Buffer.from(`\r\n--${boundary}--\r\n`),
+        ]),
+      });
+
+    const fake = await upload('evil.png', Buffer.from('<svg onload="alert(1)"></svg>'));
+    expect(fake.statusCode).toBe(400);
+
+    // 1×1 PNG
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const ok = await upload('pixel.png', png);
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json()).toMatchObject({ mime: 'image/png', width: 1, height: 1 });
+    const file = await t.req({ method: 'GET', url: ok.json().url });
+    expect(file.statusCode).toBe(200);
+    expect(file.headers['x-content-type-options']).toBe('nosniff');
+  });
+});
+
+describe('Einstellungen', () => {
+  it('speichert mehrere Frontends und liefert sie in der Delivery mit', async () => {
+    t = await createTestApp({ demo: true });
+    const settings = (await api('GET', '/api/admin/settings')).json();
+    const res = await api('PUT', '/api/admin/settings', {
+      ...settings,
+      frontends: [
+        { name: 'Live', url: 'https://www.example.com/' },
+        { name: 'Staging', url: 'https://staging.example.com' },
+      ],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().frontends[0].url).toBe('https://www.example.com');
+    const body = (await t.req({ method: 'GET', url: '/page/produkte' })).json();
+    expect(body.site.frontends.map((f: { name: string }) => f.name)).toEqual(['Live', 'Staging']);
+    const bad = await api('PUT', '/api/admin/settings', { ...settings, frontends: [{ name: 'X', url: 'javascript:alert(1)' }] });
+    expect(bad.statusCode).toBe(422);
+  });
+});
+
+describe('Element-Einstellungen', () => {
+  async function setup() {
+    t = await createTestApp({ demo: true });
+    const settings = (await api('GET', '/api/admin/settings')).json();
+    await api('PUT', '/api/admin/settings', {
+      ...settings,
+      frontends: [
+        { name: 'Live', url: 'https://www.example.com' },
+        { name: 'Staging', url: 'https://staging.example.com' },
+      ],
+    });
+    const pages = (await api('GET', '/api/admin/pages')).json() as { id: number; title: string }[];
+    const produkte = pages.find((p) => p.title === 'Produkte')!;
+    const el = (await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'text', data: { headline: 'Neu', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] } } })).json();
+    const ids = async (url: string, headers: Record<string, string> = {}) =>
+      ((await t.req({ method: 'GET', url, headers })).json().page.elements as { id: number; anchor?: string }[]);
+    return { el, ids };
+  }
+
+  it('blendet Elemente außerhalb des Zeitfensters aus – außer in der Vorschau', async () => {
+    const { el, ids } = await setup();
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    const res = await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { visibleFrom: future } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await ids('/page/produkte')).some((e) => e.id === el.id)).toBe(false);
+    expect((await ids('/page/produkte?preview=1', { cookie: `${SESSION_COOKIE}=${t.token}` })).some((e) => e.id === el.id)).toBe(true);
+
+    const past = new Date(Date.now() - 1000).toISOString();
+    await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { visibleUntil: past } });
+    expect((await ids('/page/produkte')).some((e) => e.id === el.id)).toBe(false);
+
+    const bad = await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { visibleFrom: future, visibleUntil: past } });
+    expect(bad.statusCode).toBe(422);
+  });
+
+  it('liefert umgebungsbeschränkte Elemente nur an die passende Umgebung', async () => {
+    const { el, ids } = await setup();
+    await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { environments: ['Staging'], anchor: 'neuigkeiten' } });
+    expect((await ids('/page/produkte')).some((e) => e.id === el.id)).toBe(false);
+    expect((await ids('/page/produkte?env=Live')).some((e) => e.id === el.id)).toBe(false);
+    const staging = await ids('/page/produkte?env=staging');
+    expect(staging.find((e) => e.id === el.id)?.anchor).toBe('neuigkeiten');
+    expect((await ids('/page/produkte', { 'x-mediend-env': 'Staging' })).some((e) => e.id === el.id)).toBe(true);
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { environments: ['Mars'] } })).statusCode).toBe(400);
+  });
+});

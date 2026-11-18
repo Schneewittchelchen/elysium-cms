@@ -1,0 +1,199 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import { PhArrowLeft, PhEye, PhLockSimple, PhTrash } from '@phosphor-icons/vue';
+import ViewFrame from '../components/ViewFrame.vue';
+import FieldWrap from '../components/FieldWrap.vue';
+import FieldBuilder from '../components/builder/FieldBuilder.vue';
+import FieldForm from '../components/fields/FieldForm.vue';
+import { TYPE_ICONS, typeIcon } from '../lib/icons';
+import { errorMessage, fieldErrors, http } from '../lib/api';
+import { loadTypes, typeStore } from '../lib/stores';
+import { can } from '../lib/session';
+import { confirmDialog, slugify, toast } from '../lib/ui';
+import type { ContentType, FieldDef } from '../lib/types';
+
+const route = useRoute();
+const router = useRouter();
+const isNew = computed(() => route.name === 'content-type-new');
+
+const form = ref({ key: '', name: '', description: '', icon: 'Square', group: '', fields: [] as FieldDef[] });
+const original = ref('');
+const meta = ref<{ readOnly: boolean; source: string; usage: number }>({ readOnly: false, source: 'user', usage: 0 });
+const keyTouched = ref(false);
+const errors = ref<Record<string, string>>({});
+const saving = ref(false);
+const loading = ref(!isNew.value);
+const preview = ref<Record<string, unknown>>({});
+
+const readOnly = computed(() => meta.value.readOnly || !can('contentTypes.manage'));
+const dirty = computed(() => JSON.stringify(form.value) !== original.value);
+
+onMounted(async () => {
+  loadTypes().catch(() => null); // für Gruppen-Vorschläge
+  if (isNew.value) {
+    original.value = JSON.stringify(form.value);
+    return;
+  }
+  try {
+    const t = await http.get<ContentType & { usage: number }>(`/api/admin/content-types/${route.params.key}`);
+    form.value = { key: t.key, name: t.name, description: t.description, icon: t.icon, group: t.group ?? '', fields: t.fields };
+    meta.value = { readOnly: t.readOnly, source: t.source, usage: t.usage };
+    original.value = JSON.stringify(form.value);
+  } catch (err) {
+    toast.error(errorMessage(err));
+    router.replace('/content-types');
+  } finally {
+    loading.value = false;
+  }
+});
+
+onBeforeRouteLeave(() =>
+  !dirty.value || saving.value
+    ? true
+    : confirmDialog({ title: 'Änderungen verwerfen?', message: 'Der Inhaltstyp hat ungespeicherte Änderungen.', confirmLabel: 'Verwerfen', danger: true }),
+);
+
+function onName(name: string) {
+  form.value.name = name;
+  if (isNew.value && !keyTouched.value) form.value.key = slugify(name).slice(0, 50);
+}
+
+async function save() {
+  saving.value = true;
+  errors.value = {};
+  try {
+    const body = { name: form.value.name, description: form.value.description, icon: form.value.icon, group: form.value.group, fields: form.value.fields };
+    if (isNew.value) await http.post('/api/admin/content-types', { ...body, key: form.value.key });
+    else await http.put(`/api/admin/content-types/${form.value.key}`, body);
+    original.value = JSON.stringify(form.value);
+    await loadTypes(true);
+    toast.success('Inhaltstyp gespeichert');
+    if (isNew.value) router.replace(`/content-types/${form.value.key}`);
+  } catch (err) {
+    errors.value = fieldErrors(err);
+    toast.error(errorMessage(err));
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function remove() {
+  const ok = await confirmDialog({
+    title: 'Inhaltstyp löschen?',
+    message: `„${form.value.name}“ wird gelöscht. Das geht nur, wenn er auf keiner Seite mehr verwendet wird.`,
+    confirmLabel: 'Löschen',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await http.del(`/api/admin/content-types/${form.value.key}`);
+    original.value = JSON.stringify(form.value);
+    await loadTypes(true);
+    toast.success('Inhaltstyp gelöscht');
+    router.push('/content-types');
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+</script>
+
+<template>
+  <ViewFrame width="wide">
+    <RouterLink to="/content-types" class="mb-4 inline-flex items-center gap-1.5 text-[14px] text-ink-3 hover:text-ink">
+      <PhArrowLeft :size="14" /> Alle Inhaltstypen
+    </RouterLink>
+
+    <div v-if="loading" class="h-40 animate-pulse rounded-md bg-sunk" />
+
+    <template v-else>
+      <header class="mb-7 flex flex-wrap items-center gap-4">
+        <span class="grid size-12 place-items-center rounded-md bg-brand-soft text-brand">
+          <component :is="typeIcon(form.icon)" :size="24" weight="duotone" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="eyebrow">{{ isNew ? 'Neuer Inhaltstyp' : `Inhaltstyp · ${form.key}` }}</p>
+          <h1 class="truncate">{{ form.name || 'Ohne Namen' }}</h1>
+        </div>
+        <template v-if="!readOnly">
+          <button v-if="!isNew" class="btn btn-danger" :disabled="meta.usage > 0" :title="meta.usage ? `Wird ${meta.usage}× verwendet` : ''" @click="remove">
+            <PhTrash :size="15" /> Löschen
+          </button>
+          <button class="btn btn-primary" :disabled="saving || !dirty || !form.name || !form.key" @click="save">Speichern</button>
+        </template>
+      </header>
+
+      <div v-if="meta.readOnly" class="mb-6 flex gap-2.5 rounded-md border border-brand-soft bg-brand-softer px-4 py-3 text-[14px] text-ink-2">
+        <PhLockSimple :size="18" class="shrink-0 text-brand" />
+        Dieser Typ kommt aus der Extension „{{ meta.source }}“ und ist im Code definiert – hier nur lesbar.
+      </div>
+
+      <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div class="flex flex-col gap-6">
+          <section class="card flex flex-col gap-5 p-6">
+            <div class="grid gap-5 sm:grid-cols-2">
+              <FieldWrap label="Name" required :error="errors.name">
+                <input class="input" :value="form.name" :disabled="readOnly" maxlength="80" @input="onName(($event.target as HTMLInputElement).value)" />
+              </FieldWrap>
+              <FieldWrap label="Schlüssel" :error="errors.key" :hint="isNew ? 'Wird im JSON als „type“ ausgegeben. Später nicht mehr änderbar.' : 'Nicht änderbar.'">
+                <input
+                  v-model="form.key"
+                  class="input input-mono"
+                  :disabled="!isNew || readOnly"
+                  maxlength="50"
+                  @input="keyTouched = true"
+                />
+              </FieldWrap>
+            </div>
+            <div class="grid gap-5 sm:grid-cols-[1fr_240px]">
+              <FieldWrap label="Beschreibung" hint="Hilft Redakteuren bei der Auswahl.">
+                <input v-model="form.description" class="input" :disabled="readOnly" maxlength="300" />
+              </FieldWrap>
+              <FieldWrap label="Gruppe" hint="Bestehende wählen oder neue eintippen.">
+                <input v-model="form.group" class="input" list="type-groups" placeholder="z. B. Text, Medien, Slider" :disabled="readOnly" maxlength="40" />
+                <datalist id="type-groups">
+                  <option v-for="g in [...new Set(typeStore.types.map((t) => t.group).filter(Boolean))]" :key="g" :value="g" />
+                </datalist>
+              </FieldWrap>
+            </div>
+            <FieldWrap label="Icon">
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="(icon, name) in TYPE_ICONS"
+                  :key="name"
+                  type="button"
+                  class="grid size-9 place-items-center rounded-sm border transition-colors"
+                  :class="form.icon === name ? 'border-brand bg-brand-soft text-brand' : 'border-line text-ink-2 hover:border-line-strong hover:text-ink'"
+                  :title="String(name)"
+                  :disabled="readOnly"
+                  @click="form.icon = String(name)"
+                >
+                  <component :is="icon" :size="18" :weight="form.icon === name ? 'duotone' : 'regular'" />
+                </button>
+              </div>
+            </FieldWrap>
+          </section>
+
+          <section>
+            <div class="mb-3 flex items-baseline gap-2">
+              <h2>Felder</h2>
+              <span class="font-mono text-[13px] text-ink-3">{{ form.fields.length }}</span>
+            </div>
+            <FieldBuilder v-model="form.fields" :read-only="readOnly" :errors="errors" />
+          </section>
+        </div>
+
+        <!-- Live-Vorschau -->
+        <aside class="card sticky top-6 overflow-hidden">
+          <header class="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-3">
+            <PhEye :size="16" class="text-ink-3" />
+            <span class="text-[14px] font-semibold">So sieht es für Redakteure aus</span>
+          </header>
+          <div class="max-h-[70vh] overflow-y-auto p-5">
+            <FieldForm v-model="preview" :fields="form.fields" />
+          </div>
+        </aside>
+      </div>
+    </template>
+  </ViewFrame>
+</template>

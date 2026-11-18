@@ -145,6 +145,63 @@ const migrations: Migration[] = [
       CREATE INDEX audit_created ON audit_log(created_at);
     `,
   },
+  {
+    version: 2,
+    name: 'element settings (schedule, environments, anchor)',
+    up: /* sql */ `ALTER TABLE content_elements ADD COLUMN settings TEXT NOT NULL DEFAULT '{}';`,
+  },
+  {
+    version: 3,
+    name: 'languages, page schedule, redirects, media focus, page mounts',
+    up: /* sql */ `
+      ALTER TABLE pages ADD COLUMN publish_at TEXT;
+      ALTER TABLE pages ADD COLUMN unpublish_at TEXT;
+
+      CREATE TABLE page_translations (
+        page_id    INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        lang       TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        slug       TEXT NOT NULL,
+        meta       TEXT NOT NULL DEFAULT '{}',
+        status     TEXT NOT NULL DEFAULT 'draft',
+        updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (page_id, lang)
+      );
+
+      CREATE TABLE element_translations (
+        element_id INTEGER NOT NULL REFERENCES content_elements(id) ON DELETE CASCADE,
+        lang       TEXT NOT NULL,
+        data       TEXT NOT NULL DEFAULT '{}',
+        updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (element_id, lang)
+      );
+
+      CREATE TABLE redirects (
+        id          INTEGER PRIMARY KEY,
+        from_path   TEXT NOT NULL UNIQUE,
+        to_page_id  INTEGER REFERENCES pages(id) ON DELETE CASCADE,
+        to_lang     TEXT NOT NULL DEFAULT '',
+        to_url      TEXT,
+        status_code INTEGER NOT NULL DEFAULT 301,
+        auto        INTEGER NOT NULL DEFAULT 0,
+        hits        INTEGER NOT NULL DEFAULT 0,
+        last_hit_at TEXT,
+        created_at  TEXT NOT NULL
+      );
+
+      ALTER TABLE media ADD COLUMN focus_x REAL;
+      ALTER TABLE media ADD COLUMN focus_y REAL;
+
+      ALTER TABLE roles ADD COLUMN page_mounts TEXT NOT NULL DEFAULT '[]';
+    `,
+  },
+  {
+    version: 4,
+    name: 'content type groups',
+    up: /* sql */ `ALTER TABLE content_types ADD COLUMN group_name TEXT NOT NULL DEFAULT '';`,
+  },
 ];
 
 export function migrate(db: Database.Database) {

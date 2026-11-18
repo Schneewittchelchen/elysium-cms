@@ -1,8 +1,13 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(here, '..', '..');
+
+// Optionale .env im Projektordner (z. B. vom Installer angelegt). Bereits gesetzte Variablen gewinnen.
+const envFile = path.join(ROOT_DIR, '.env');
+if (fs.existsSync(envFile) && process.env.MEDIEND_SKIP_ENV_FILE !== '1') process.loadEnvFile(envFile);
 
 export interface AppConfig {
   dataDir: string;
@@ -15,6 +20,8 @@ export interface AppConfig {
   trustProxy: boolean;
   production: boolean;
   logLevel: string;
+  /** Öffentliche Basis-URL des Backends (für absolute Medien-URLs). Ohne: aus dem Request abgeleitet. */
+  publicUrl?: string;
   /** Fester Installations-Token (z. B. für automatisierte Deployments). Sonst zufällig erzeugt. */
   installToken?: string;
 }
@@ -35,6 +42,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     production: env.NODE_ENV === 'production',
     logLevel: env.LOG_LEVEL ?? 'info',
     installToken: env.MEDIEND_INSTALL_TOKEN || undefined,
+    publicUrl: env.MEDIEND_PUBLIC_URL ? env.MEDIEND_PUBLIC_URL.replace(/\/+$/, '') : undefined,
     ...overrides,
   };
 }

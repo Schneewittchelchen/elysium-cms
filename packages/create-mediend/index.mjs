@@ -1,0 +1,276 @@
+#!/usr/bin/env node
+/**
+ * create-mediend – richtet ein neues Mediend-Projekt komplett im Terminal ein.
+ *
+ *   npx create-mediend meine-seite
+ *   npm create mediend@latest
+ *
+ * Unbeaufsichtigt (CI/Deployment):
+ *   npx create-mediend meine-seite --config install.json [--no-start]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import * as p from '@clack/prompts';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const argv = process.argv.slice(2);
+const flag = (name) => argv.includes(name);
+const option = (name) => {
+  const i = argv.indexOf(name);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--config');
+
+const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', 'coverage', 'packages', '.env', '.DS_Store']);
+const isWin = process.platform === 'win32';
+
+// ---------------------------------------------------------------- Hilfen
+
+function findTemplate() {
+  if (process.env.MEDIEND_TEMPLATE) return path.resolve(process.env.MEDIEND_TEMPLATE);
+  const bundled = path.join(here, 'template');
+  if (fs.existsSync(path.join(bundled, 'server', 'package.json'))) return bundled;
+  const repo = path.resolve(here, '..', '..'); // lokale Entwicklung im Mediend-Repo
+  if (fs.existsSync(path.join(repo, 'server', 'package.json'))) return repo;
+  return null;
+}
+
+function run(cmd, args, { cwd, input, env } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, shell: isWin, stdio: ['pipe', 'pipe', 'pipe'] });
+    let output = '';
+    child.stdout.on('data', (d) => (output += d));
+    child.stderr.on('data', (d) => (output += d));
+    if (input) child.stdin.end(input);
+    else child.stdin.end();
+    child.on('close', (code) => resolve({ code, output }));
+  });
+}
+
+function bail(value) {
+  if (p.isCancel(value)) {
+    p.cancel('Abgebrochen – es wurde nichts angelegt.');
+    process.exit(1);
+  }
+  return value;
+}
+
+const required = (v) => (v && v.trim() ? undefined : 'Pflichtfeld');
+const validEmail = (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v ?? '') ? undefined : 'Ungültige E-Mail-Adresse');
+const validUrl = (v) => {
+  if (!v) return undefined;
+  try {
+    const u = new URL(v);
+    return /^https?:$/.test(u.protocol) ? undefined : 'Nur http(s)-Adressen';
+  } catch {
+    return 'Ungültige URL – z. B. https://www.example.com';
+  }
+};
+const validPassword = (v) => {
+  if (!v || v.length < 10) return 'Mindestens 10 Zeichen';
+  if (new Set(v).size < 5) return 'Das Passwort ist zu einfach';
+  return undefined;
+};
+const titleCase = (s) => s.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+async function askPassword() {
+  for (;;) {
+    const pw = bail(await p.password({ message: 'Passwort (mind. 10 Zeichen)', mask: '•', validate: validPassword }));
+    const repeat = bail(await p.password({ message: 'Passwort wiederholen', mask: '•' }));
+    if (pw === repeat) return pw;
+    p.log.error('Die Passwörter stimmen nicht überein – bitte noch einmal.');
+  }
+}
+
+function openBrowser(url) {
+  const cmd = process.platform === 'darwin' ? 'open' : isWin ? 'start' : 'xdg-open';
+  spawn(cmd, [url], { shell: isWin, stdio: 'ignore', detached: true }).unref();
+}
+
+// ---------------------------------------------------------------- Ablauf
+
+const template = findTemplate();
+if (!template) {
+  console.error('Mediend-Vorlage nicht gefunden. Setze MEDIEND_TEMPLATE auf den Pfad eines Mediend-Repos.');
+  process.exit(1);
+}
+
+const configFile = option('--config');
+let answers;
+
+if (configFile) {
+  // Unbeaufsichtigt: alle Antworten aus einer JSON-Datei
+  const cfg = JSON.parse(fs.readFileSync(path.resolve(configFile), 'utf8'));
+  answers = {
+    dir: positional[0] ?? cfg.dir ?? 'mediend-site',
+    siteName: cfg.site?.name ?? 'Meine Website',
+    port: String(cfg.port ?? 4000),
+    frontends: cfg.site?.frontends ?? [],
+    adminName: cfg.admin?.name,
+    email: cfg.admin?.email,
+    password: cfg.admin?.password,
+    demoContent: cfg.demoContent ?? true,
+  };
+  for (const [key, check] of [['adminName', required], ['email', validEmail], ['password', validPassword]]) {
+    const err = check(answers[key]);
+    if (err) {
+      console.error(`Konfiguration: ${key} – ${err}`);
+      process.exit(1);
+    }
+  }
+} else {
+  console.log();
+  p.intro(' Mediend · neues Projekt ');
+
+  const dir = positional[0] ??
+    bail(
+      await p.text({
+        message: 'Wie soll der Projektordner heißen?',
+        placeholder: 'meine-seite',
+        defaultValue: 'mediend-site',
+        validate: (v) => (v && !/^[\w.-]+$/.test(v) ? 'Nur Buchstaben, Ziffern, Punkt, Binde- und Unterstrich' : undefined),
+      }),
+    );
+
+  p.log.step('Website');
+  const siteName = bail(await p.text({ message: 'Name der Website', initialValue: titleCase(path.basename(dir)), validate: required }));
+  const port = bail(
+    await p.text({
+      message: 'Port des Backends',
+      initialValue: '4000',
+      validate: (v) => (/^\d+$/.test(v) && +v >= 1024 && +v <= 65535 ? undefined : 'Port zwischen 1024 und 65535'),
+    }),
+  );
+
+  p.log.step('Frontends (optional – Enter überspringt)');
+  const frontends = [];
+  for (const name of ['Live', 'Staging', 'Dev']) {
+    const url = bail(await p.text({ message: `${name}-URL`, placeholder: name === 'Dev' ? 'http://localhost:3000' : `https://${name === 'Live' ? 'www' : 'staging'}.example.com`, validate: validUrl }));
+    if (url) frontends.push({ name, url });
+  }
+
+  p.log.step('Dein Administrator-Zugang');
+  const adminName = bail(await p.text({ message: 'Dein Name', validate: required }));
+  const email = bail(await p.text({ message: 'E-Mail (Login)', validate: validEmail }));
+  const password = await askPassword();
+
+  const demoContent = bail(await p.confirm({ message: 'Beispielseiten anlegen? (empfohlen zum Ausprobieren)', initialValue: true }));
+
+  answers = { dir, siteName, port, frontends, adminName, email, password, demoContent };
+
+  p.note(
+    [
+      `Ordner      ${path.resolve(answers.dir)}`,
+      `Website     ${siteName}`,
+      `Backend     http://localhost:${port}/admin/`,
+      `API         http://localhost:${port}/page/…`,
+      `Frontends   ${frontends.length ? frontends.map((f) => `${f.name} ${f.url}`).join(', ') : '–'}`,
+      `Login       ${email}`,
+    ].join('\n'),
+    'Zusammenfassung',
+  );
+  if (!bail(await p.confirm({ message: 'Alles richtig? Dann lege ich los.', initialValue: true }))) {
+    p.cancel('Abgebrochen – es wurde nichts angelegt.');
+    process.exit(0);
+  }
+}
+
+const target = path.resolve(answers.dir);
+if (fs.existsSync(target) && fs.readdirSync(target).length > 0) {
+  p.cancel(`Der Ordner ${target} existiert bereits und ist nicht leer.`);
+  process.exit(1);
+}
+
+const s = p.spinner();
+
+// 1. Dateien kopieren
+s.start('Projekt anlegen');
+fs.mkdirSync(target, { recursive: true });
+fs.cpSync(template, target, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) });
+if (fs.existsSync(path.join(target, '_gitignore'))) fs.renameSync(path.join(target, '_gitignore'), path.join(target, '.gitignore'));
+const rootPkgPath = path.join(target, 'package.json');
+const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, 'utf8'));
+rootPkg.name = path.basename(target).toLowerCase().replace(/[^a-z0-9._-]/g, '-');
+fs.writeFileSync(rootPkgPath, `${JSON.stringify(rootPkg, null, 2)}\n`);
+fs.writeFileSync(
+  path.join(target, '.env'),
+  [
+    '# Mediend – Konfiguration (wird beim Start automatisch geladen)',
+    `PORT=${answers.port}`,
+    'HOST=127.0.0.1',
+    `MEDIEND_PUBLIC_URL=http://localhost:${answers.port}`,
+    '# Hinter einem Reverse Proxy (Produktion):',
+    '# HOST=0.0.0.0',
+    '# MEDIEND_TRUST_PROXY=true',
+    '# MEDIEND_PUBLIC_URL=https://cms.example.com',
+    '',
+  ].join('\n'),
+  { mode: 0o600 },
+);
+s.stop('Projekt angelegt');
+
+// 2. Abhängigkeiten
+s.start('Abhängigkeiten installieren (kann eine Minute dauern)');
+let res = await run('npm', ['install', '--no-audit', '--no-fund'], { cwd: target });
+if (res.code !== 0) {
+  s.stop('npm install fehlgeschlagen', 1);
+  console.error(res.output.slice(-3000));
+  process.exit(1);
+}
+s.stop('Abhängigkeiten installiert');
+
+// 3. Admin bauen
+s.start('Backend-Oberfläche bauen');
+res = await run('npm', ['run', 'build'], { cwd: target });
+if (res.code !== 0) {
+  s.stop('Build fehlgeschlagen', 1);
+  console.error(res.output.slice(-3000));
+  process.exit(1);
+}
+s.stop('Backend-Oberfläche gebaut');
+
+// 4. Installation (Passwort geht über stdin, nie über Kommandozeile oder Datei)
+s.start('Mediend installieren');
+res = await run('npm', ['run', '--silent', 'cli', '--', 'install', '--json'], {
+  cwd: target,
+  input: JSON.stringify({
+    site: { name: answers.siteName, frontends: answers.frontends },
+    admin: { name: answers.adminName, email: answers.email, password: answers.password },
+    demoContent: answers.demoContent,
+  }),
+});
+if (res.code !== 0 || !res.output.includes('"ok":true')) {
+  s.stop('Installation fehlgeschlagen', 1);
+  console.error(res.output.slice(-3000));
+  process.exit(1);
+}
+s.stop('Mediend installiert');
+
+const adminUrl = `http://localhost:${answers.port}/admin/`;
+p.note(
+  [
+    `cd ${path.relative(process.cwd(), target) || '.'}`,
+    'npm start          # Produktion: alles auf einem Port',
+    'npm run dev        # Entwicklung mit Hot Reload (Admin auf :5173)',
+    '',
+    `Backend   ${adminUrl}`,
+    `API       http://localhost:${answers.port}/page/produkte`,
+    '',
+    'Verwaltung: npm run cli -- help',
+  ].join('\n'),
+  'So geht’s weiter',
+);
+
+const startNow = configFile ? !flag('--no-start') && flag('--start') : bail(await p.confirm({ message: 'Jetzt starten und im Browser öffnen?', initialValue: true }));
+
+if (!startNow) {
+  p.outro(`Fertig. Viel Spaß mit ${answers.siteName}!`);
+  process.exit(0);
+}
+
+p.outro(`Starte Mediend … (beenden mit Strg+C)`);
+const server = spawn('npm', ['start'], { cwd: target, stdio: 'inherit', shell: isWin });
+setTimeout(() => openBrowser(`${adminUrl}login`), 2500);
+server.on('close', (code) => process.exit(code ?? 0));
