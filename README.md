@@ -225,7 +225,7 @@ Unter **Einstellungen → Frontends** legst du per **+** beliebig viele Umgebung
 - **Menü `…`:** Unterseite / Seite danach anlegen, duplizieren, veröffentlichen, JSON ansehen, löschen.
 - Grüner Punkt = live, oranger Ring = Entwurf. Durchgestrichenes Auge = in Navigation versteckt.
 
-Pfade werden beim Speichern/Verschieben geprüft: doppelte Pfade und Zyklen (Seite in eigene Unterseite) werden abgelehnt. Da die Delivery unter `/page/*` liegt, gibt es keine reservierten Slugs.
+Pfade werden beim Speichern/Verschieben geprüft: doppelte Pfade und Zyklen (Seite in eigene Unterseite) werden abgelehnt. Gibt es am Ziel schon eine Seite mit demselben Slug, wird er beim Verschieben automatisch eindeutig gemacht (`team` → `team-2`); der alte Pfad leitet weiter. Da die Delivery unter `/page/*` liegt, gibt es keine reservierten Slugs.
 
 ### Content-Elemente
 

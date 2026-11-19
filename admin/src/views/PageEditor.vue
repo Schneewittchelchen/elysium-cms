@@ -26,7 +26,7 @@ import PublishControls from '../components/editor/PublishControls.vue';
 import VersionsPanel from '../components/editor/VersionsPanel.vue';
 import PopMenu from '../components/PopMenu.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
-import { loadPages, loadTypes, markPageChanged } from '../lib/stores';
+import { loadPages, loadTypes, markPageChanged, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
@@ -60,6 +60,9 @@ async function loadTranslation() {
   translationPath.value = res.path;
   elementTranslations.value = res.elements;
 }
+
+// Im Baum verschoben/umbenannt → Pfad & Slug hier sofort nachziehen (auch den der Übersetzung)
+syncPageWithTree(page, () => void loadTranslation().catch(() => {}));
 
 async function switchLang(code: string) {
   if (dirtyCount.value) {

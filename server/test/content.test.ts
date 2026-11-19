@@ -59,13 +59,21 @@ describe('Seitenbaum', () => {
     expect((await page('Admin')).slug).toBe('admin');
   });
 
-  it('verhindert Pfad-Konflikte beim Verschieben', async () => {
+  it('macht den Slug beim Verschieben eindeutig statt zu scheitern', async () => {
     t = await createTestApp();
     const a = await page('A');
     await page('X', a.id);
     const x2 = await page('X');
     const res = await api('POST', `/api/admin/pages/${x2.id}/move`, { parentId: a.id, index: 0 });
-    expect(res.statusCode).toBe(409);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ slug: 'x-2', path: '/a/x-2' });
+    // Innerhalb desselben Bereichs umsortieren ändert den Slug nicht
+    const again = await api('POST', `/api/admin/pages/${x2.id}/move`, { parentId: a.id, index: 1 });
+    expect(again.json()).toMatchObject({ slug: 'x-2', path: '/a/x-2' });
+    // Ohne Konflikt bleibt der Slug, nur der Pfad folgt dem neuen Ort
+    const b = await page('B');
+    const moved = await api('POST', `/api/admin/pages/${b.id}/move`, { parentId: a.id, index: 0 });
+    expect(moved.json()).toMatchObject({ slug: 'b', path: '/a/b' });
   });
 
   it('löscht Unterseiten mit', async () => {

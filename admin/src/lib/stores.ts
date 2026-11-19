@@ -1,4 +1,4 @@
-import { computed, reactive } from 'vue';
+import { computed, reactive, watch, type Ref } from 'vue';
 import { http } from './api';
 import type { ContentType, Media, Page, RecordItem } from './types';
 
@@ -20,6 +20,30 @@ export function markPageChanged(id: number) {
 export function patchPageInStore(page: Partial<Page> & { id: number }) {
   const p = pageStore.pages.find((x) => x.id === page.id);
   if (p) Object.assign(p, page, { translations: p.translations, elementCount: p.elementCount });
+}
+
+/**
+ * Hält eine geöffnete Seite mit dem Baum synchron: Wird sie (oder ein Vorfahre) verschoben oder umbenannt,
+ * stimmen Pfad, Slug und Position im Editor sofort – ohne Neuladen.
+ */
+export function syncPageWithTree(
+  page: Ref<{ id: number; path: string; slug: string; parentId: number | null; sorting: number } | null>,
+  onPathChange?: () => void,
+) {
+  watch(
+    () => {
+      const p = page.value && pageStore.pages.find((x) => x.id === page.value!.id);
+      return p ? `${p.path}|${p.slug}|${p.parentId}|${p.sorting}` : null;
+    },
+    (key) => {
+      const current = page.value;
+      const p = current && pageStore.pages.find((x) => x.id === current.id);
+      if (!key || !current || !p) return;
+      const pathChanged = current.path !== p.path;
+      Object.assign(current, { path: p.path, slug: p.slug, parentId: p.parentId, sorting: p.sorting });
+      if (pathChanged) onPathChange?.();
+    },
+  );
 }
 
 export async function loadPages() {
