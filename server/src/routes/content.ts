@@ -193,7 +193,9 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         const el = elements.get(d.id);
         if (!el || el.pageId !== page.id) return [];
         const type = contentTypes.get(el.type);
-        return [[d.id, { data: d.data !== undefined && type ? normalizeDataLoose(type.fields, d.data, ctx.values) : undefined, hidden: d.hidden, settings: d.settings as never }]] as const;
+        // Einstellungen wie beim Speichern prüfen – Ungültiges ignorieren, statt die Vorschau abstürzen zu lassen
+        const settings = d.settings === undefined ? undefined : elementSettingsSchema.safeParse(d.settings);
+        return [[d.id, { data: d.data !== undefined && type ? normalizeDataLoose(type.fields, d.data, ctx.values) : undefined, hidden: d.hidden, settings: settings?.success ? (settings.data as never) : undefined }]] as const;
       }),
     );
     return ctx.delivery.render(page, {

@@ -262,13 +262,15 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ---------------------------------------------------------------- Weiterleitungen
 
-  app.get('/api/admin/redirects', { preHandler: guard('redirects.manage') }, async () =>
-    ctx.redirects.list().map((r) => ({
+  app.get('/api/admin/redirects', { preHandler: guard('redirects.manage') }, async () => {
+    const index = ctx.delivery.pathIndex(); // einmal für alle Zeilen
+    const def = ctx.settings.defaultLanguage();
+    return ctx.redirects.list().map((r) => ({
       ...r,
-      target: r.toUrl ?? (r.toPageId ? (ctx.delivery.pathIndex().get(r.toLang || ctx.settings.defaultLanguage())?.get(r.toPageId) ?? null) : null),
+      target: r.toUrl ?? (r.toPageId ? (index.get(r.toLang || def)?.get(r.toPageId) ?? null) : null),
       targetTitle: r.toPageId ? (ctx.pages.get(r.toPageId)?.title ?? null) : null,
-    })),
-  );
+    }));
+  });
 
   app.post('/api/admin/redirects', { preHandler: guard('redirects.manage') }, async (req) => {
     const input = z

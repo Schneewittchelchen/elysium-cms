@@ -149,7 +149,7 @@ Im Seiten-Editor schaltest du oben rechts zwischen den Sprachen um. Fehlt eine �
 
 Wird eine Seite verschoben oder umbenannt, legt Mediend automatisch eine **301** von der alten URL an (auch pro Sprache). Die Weiterleitung zeigt auf die Seite, nicht auf einen Pfad – nach mehrfachem Verschieben entstehen also keine Ketten. Eigene Weiterleitungen pflegst du unter **Weiterleitungen**.
 
-Ruft das Frontend eine alte URL ab, antwortet die API mit `301` + `Location` und dem Header `X-Mediend-Redirect: /neuer-pfad`. Alle Weiterleitungen auf einmal (z. B. für `next.config.js`): `GET /api/delivery/redirects`.
+Ruft das Frontend eine alte URL ab, antwortet die API mit `301`/`302`, dem Header `X-Mediend-Redirect: <ziel>` und dem JSON `{ "redirect": { "from", "to", "status" } }`. Zeigt die Weiterleitung auf eine andere Seite, kommt zusätzlich `Location: /page/neuer-pfad` – ein Client, der Weiterleitungen folgt, bekommt also direkt das JSON der neuen Seite. Bei **externen** Zielen gibt es bewusst keinen `Location`-Header: Das Frontend liest das Ziel aus dem JSON und schickt den Browser dorthin, statt die fremde Adresse selbst abzurufen. Alle Weiterleitungen auf einmal (z. B. für `next.config.js`): `GET /api/delivery/redirects`.
 
 ### Sitemap & robots.txt
 
@@ -500,6 +500,7 @@ sqlite3 data/mediend.sqlite ".backup 'backup.sqlite'" && tar czf uploads.tgz dat
 - **Uploads:** Dateityp wird an den Bytes erkannt, nicht an der Endung. Erlaubt: JPG, PNG, GIF, WebP, AVIF, PDF, MP4. SVG ist bewusst gesperrt. Zufällige Dateinamen, `nosniff`-Header.
 - **Export & Import** betreffen alle Inhalte und brauchen deshalb alle zugehörigen Rechte und einen uneingeschränkten Seitenbereich.
 - **Admin-API nur für Angemeldete:** Anfragen ohne Sitzung werden abgewiesen, bevor ihr Inhalt überhaupt eingelesen wird.
+- **Auslieferung prüft die Feldart:** Ändert sich die Art eines Feldes, bekommen Frontends nie einen Wert der alten Art (z. B. einen rohen String, wo Richtext erwartet wird). Verweise zwischen Datensätzen werden pro Antwort begrenzt aufgelöst.
 - **HTTP-Header** via Helmet (CSP, `frame-ancestors 'none'` …). CORS nur für die Delivery-API, nie für das Admin-API.
 - **Installations-Wizard** nur mit Token aus der Server-Konsole und nur einmal ausführbar.
 - **Audit-Log** für Logins, Sperren, Änderungen an Seiten, Benutzern, Rollen, Tokens und Extensions.

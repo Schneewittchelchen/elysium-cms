@@ -109,7 +109,8 @@ describe('Weiterleitungen', () => {
     expect(manual.statusCode, manual.body).toBe(200);
     const m = await t.req({ method: 'GET', url: '/page/alt/kontakt' });
     expect(m.statusCode).toBe(302);
-    expect(m.headers.location).toBe('https://example.com/kontakt');
+    // Externe Ziele stehen im JSON, nicht im Location-Header (siehe security.test.ts)
+    expect(m.json().redirect).toEqual({ from: '/alt/kontakt', to: 'https://example.com/kontakt', status: 302 });
   });
 });
 

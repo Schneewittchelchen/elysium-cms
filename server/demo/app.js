@@ -44,9 +44,14 @@
     return h('img', { src: m.url + '?w=' + w + '&format=webp', alt: m.alt || '', loading: 'lazy' });
   }
 
+  // Zweite Verteidigungslinie: Das Backend prüft Links beim Speichern – das Frontend verlässt sich nicht darauf.
+  function safeUrl(u) {
+    return typeof u === 'string' && /^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(u) ? u : null;
+  }
+
   function href(link) {
     if (!link) return null;
-    return link.type === 'page' ? BASE + (link.path === '/' ? '/' : link.path) : link.url;
+    return link.type === 'page' ? BASE + (link.path === '/' ? '/' : link.path) : safeUrl(link.url);
   }
 
   // f(p, key): Feldpfad für die Inline-Bearbeitung im Editor (data-mediend-field), p = Präfix bei verschachtelten Elementen
@@ -105,7 +110,7 @@
     var nav = document.querySelector('.nav');
     nav.innerHTML = '';
     (json.navigation || []).forEach(function (n) {
-      nav.appendChild(h('a', { href: n.kind === 'link' ? n.url : BASE + n.path, class: page.path.indexOf(n.path) === 0 ? 'active' : null, 'data-nav': n.kind === 'link' ? null : '', text: n.title }));
+      nav.appendChild(h('a', { href: n.kind === 'link' ? safeUrl(n.url) : BASE + n.path, class: page.path.indexOf(n.path) === 0 ? 'active' : null, 'data-nav': n.kind === 'link' ? null : '', text: n.title }));
     });
     var langs = document.querySelector('.langs');
     langs.innerHTML = '';
@@ -124,6 +129,14 @@
     fetch(api, { credentials: 'same-origin' })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, json: j }; }); })
       .then(function (res) {
+        // Externe Weiterleitungen stehen im JSON (kein Location-Header) – der Browser wechselt selbst dorthin
+        var to = res.json && res.json.redirect && safeUrl(res.json.redirect.to);
+        if (to && /^https?:\/\//i.test(to)) {
+          if (!(window.mediend && window.mediend.inEditor)) location.href = to;
+          app.innerHTML = '';
+          app.appendChild(h('p', { class: 'loading', text: 'Weiterleitung nach ' + to }));
+          return;
+        }
         if (!res.ok) { app.innerHTML = ''; app.appendChild(h('p', { class: 'error', text: res.json.message || 'Seite nicht gefunden.' })); return; }
         render(res.json);
       });

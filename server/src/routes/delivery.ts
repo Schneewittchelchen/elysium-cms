@@ -19,7 +19,8 @@ import { normalizePath, type DeliveryOptions } from '../content/delivery';
  * `?preview=1` und einem Preview-Token (Authorization: Bearer mdt_…) oder als angemeldeter Redakteur.
  */
 export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
-  const touchToken = ctx.db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?');
+  // „Zuletzt verwendet“ höchstens einmal pro Minute schreiben – nicht bei jeder einzelnen Anfrage
+  const touchToken = ctx.db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)');
 
   /**
    * Prüft Zugriff und setzt passende Cache-Header: Antworten, die von Token oder Session
@@ -37,7 +38,7 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
         throw new HttpError(401, 'INVALID_TOKEN', 'Ungültiger oder abgelaufener API-Token.');
       }
       scope = row.scope;
-      touchToken.run(now(), row.id);
+      touchToken.run(now(), row.id, new Date(Date.now() - 60_000).toISOString());
     }
     const sessionPreview = !!req.auth?.can('pages.view');
     if (!scope && !sessionPreview && !ctx.settings.site().deliveryPublic) {
@@ -110,12 +111,13 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // Alle Weiterleitungen – z. B. für next.config.js oder Netlify _redirects
   app.get('/api/delivery/redirects', async (req, reply) => {
-    access(req, reply);
+    const { env } = access(req, reply);
+    const pathOf = ctx.delivery.pathResolver(env); // ein Seitenbaum pro Sprache statt einer pro Weiterleitung
     return ctx.redirects
       .list()
       .map((r) => ({
         from: r.fromPath,
-        to: r.toUrl ?? (r.toPageId ? ctx.delivery.currentPath(r.toPageId, r.toLang || undefined) : null),
+        to: r.toUrl ?? (r.toPageId ? pathOf(r.toPageId, r.toLang || undefined) : null),
         status: r.statusCode,
       }))
       .filter((r) => r.to);
@@ -137,8 +139,13 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
       const to = redirect.toUrl ?? (redirect.toPageId ? ctx.delivery.currentPath(redirect.toPageId, redirect.toLang || undefined, opts.env) : null);
       if (to) {
         ctx.redirects.hit(redirect.id);
-        const location = /^https?:/i.test(to) ? to : `/page${to === '/' ? '' : to}`;
-        reply.code(redirect.statusCode).header('Location', location).header('X-Mediend-Redirect', to);
+        // Nur interne Ziele bekommen einen Location-Header (dieselbe API, der Client landet beim neuen Seiten-JSON).
+        // Externe Ziele stehen ausschließlich im JSON/X-Mediend-Redirect: Ein Frontend, das Weiterleitungen automatisch
+        // folgt, würde sonst die Antwort eines fremden Servers als Seite rendern (und serverseitig beliebige Adressen abrufen).
+        // Header vertragen nur ASCII – alles andere wird kodiert (im JSON steht das Ziel unverändert)
+        const headerSafe = to.replace(/[^\x21-\x7e]/g, (c) => encodeURIComponent(c));
+        reply.code(redirect.statusCode).header('X-Mediend-Redirect', headerSafe);
+        if (to.startsWith('/')) reply.header('Location', `/page${headerSafe === '/' ? '' : headerSafe}`);
         return { redirect: { from: redirect.fromPath, to, status: redirect.statusCode } };
       }
     }
@@ -159,8 +166,10 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   };
   const robots = async (req: FastifyRequest, reply: FastifyReply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
-    const { base } = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined);
-    reply.type('text/plain; charset=utf-8').header('Cache-Control', 'public, max-age=3600');
+    const { base, name } = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined);
+    // Ohne Frontend und ohne öffentliche URL stammt die Adresse aus dem Host-Header der Anfrage – das darf kein Cache festhalten
+    const fromRequest = !name && !ctx.config.publicUrl;
+    reply.type('text/plain; charset=utf-8').header('Cache-Control', fromRequest ? 'no-store' : 'public, max-age=3600');
     return ctx.settings.site().robotsTxt.replaceAll('{sitemap}', `${base}/sitemap.xml`);
   };
   app.get('/sitemap.xml', sitemap);
