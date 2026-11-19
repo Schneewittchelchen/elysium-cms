@@ -369,6 +369,7 @@ Im Backend unter **Extensions** gibt es zwei Bereiche:
 
 - **Installiert** – alle gefundenen Extensions mit Schalter, Einstellungen und dem, was sie mitbringen (Inhaltstypen, Ereignisse, Routen, Rechte).
 - **Eigene erstellen** – das Grundgerüst in drei Schritten: Titel eingeben, per Schalter wählen, womit sie startet (eigener Bereich im Backend mit eigenen Datensätzen, eigenes Content-Element, auf Ereignisse reagieren, Einstellungen), **„Extension anlegen“** drücken. Ordner und `extensions/<name>/index.ts` entstehen von selbst, die Extension ist **direkt installiert und eingeschaltet**; in der Entwicklung (`npm run dev`) startet der Server daraufhin neu und ihr Bereich erscheint im Menü. Der Baukasten bleibt bewusst klein – alles Weitere geht per Code, und am Ende der erzeugten Datei steht ein Spickzettel mit allen Möglichkeiten.
+- **Deinstallieren** (Papierkorb-Symbol unter „Installiert“): Die Extension wird sofort abgeschaltet, ihr Ordner wandert nach `extensions/.papierkorb/` (zum Zurückholen einfach zurückschieben), ihre Einstellungen werden gelöscht. Inhalte, die ihre Typen verwenden, bleiben gespeichert.
 
   Weil Extensions mit vollen Rechten auf dem Server laufen, ist das Anlegen eng gefasst: nur für Administratoren, der Server erzeugt die Datei selbst aus den geprüften Angaben (Code aus dem Browser nimmt er nicht an), Vorhandenes wird nie überschrieben. In Produktion ist es ausgeschaltet, bis `MEDIEND_ALLOW_SCAFFOLD=true` gesetzt ist – dort gehört Code ins Deployment.
 

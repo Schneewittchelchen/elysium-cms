@@ -274,6 +274,44 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     return { path: `extensions/${draft.name}/index.ts`, restart: true, enabled: true };
   });
 
+  // ---- Deinstallieren
+  //
+  // Die Extension wird sofort außer Betrieb genommen und ihr Ordner in den Papierkorb verschoben
+  // (extensions/.papierkorb/…) – nicht endgültig gelöscht, damit sich ein Versehen zurückholen lässt.
+  // Wie beim Anlegen: nur Administratoren, nur wenn Dateiänderungen erlaubt sind, nie außerhalb des Extension-Ordners.
+  app.delete('/api/admin/extensions/:name', { preHandler: guard('extensions.manage') }, async (req) => {
+    if (!authOf(req).can(ALL)) throw forbidden('Extensions deinstallieren dürfen nur Administratoren.');
+    const state = scaffoldState();
+    if (!state.allowed) throw forbidden('In Produktion ausgeschaltet (MEDIEND_ALLOW_SCAFFOLD=true schaltet es ein). Entferne den Ordner über das Deployment.');
+    const { name } = z.object({ name: z.string().regex(/^[a-z][a-z0-9-]{1,40}$/) }).parse(req.params);
+    const ext = ctx.extensions.list().find((e) => e.name === name);
+    if (!ext) throw notFound('Extension nicht gefunden.');
+
+    const root = fs.realpathSync(path.resolve(ctx.config.extensionsDir));
+    const dir = ctx.extensions.dirOf(name);
+    // Nur ein echter Ordner direkt im Extension-Ordner wird angefasst – keine Verknüpfungen, nichts außerhalb
+    if (!dir || path.basename(dir) !== name || fs.realpathSync(path.dirname(dir)) !== root) {
+      throw badRequest('Diese Extension liegt nicht im Extension-Ordner und lässt sich hier nicht deinstallieren.');
+    }
+    const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (!stat || !stat.isDirectory() || stat.isSymbolicLink()) throw badRequest('Der Ordner der Extension ist kein gewöhnlicher Ordner und wird nicht angefasst.');
+
+    const trash = path.join(root, '.papierkorb');
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const target = path.join(trash, `${name}-${stamp}`);
+    const usage = ctx.extensions.usage(name);
+    try {
+      fs.mkdirSync(trash, { recursive: true });
+      fs.renameSync(dir, target);
+    } catch (err) {
+      req.log.error({ err }, 'Extension konnte nicht in den Papierkorb verschoben werden');
+      throw new HttpError(500, 'NOT_WRITABLE', 'Der Extension-Ordner ist nicht beschreibbar. Entferne den Ordner von Hand.');
+    }
+    ctx.extensions.forget(name);
+    ctx.audit(req, 'extension.uninstall', 'extension', name, `Extension „${ext.title}“ deinstalliert (Ordner im Papierkorb)`);
+    return { ok: true, trash: `extensions/.papierkorb/${name}-${stamp}`, usage };
+  });
+
   app.post('/api/admin/extensions/:name/:action', { preHandler: guard('extensions.manage') }, async (req) => {
     const { name, action } = z.object({ name: z.string().max(60), action: z.enum(['enable', 'disable']) }).parse(req.params);
     const ext = ctx.extensions.list().find((e) => e.name === name);
