@@ -1,9 +1,15 @@
+import fs from 'node:fs';
 import type Database from 'better-sqlite3';
+import { rebuildWithAutoincrement } from './autoincrement';
 
 interface Migration {
   version: number;
   name: string;
-  up: string;
+  up?: string;
+  /** Zusätzlicher Schritt in Code (läuft in derselben Transaktion wie `up`) */
+  run?: (db: Database.Database) => void;
+  /** Baut Tabellen um: vorher Sicherung anlegen, Fremdschlüssel währenddessen aus, danach prüfen */
+  rebuild?: boolean;
 }
 
 const migrations: Migration[] = [
@@ -256,7 +262,23 @@ const migrations: Migration[] = [
       ALTER TABLE pages ADD COLUMN environments TEXT NOT NULL DEFAULT '[]';
     `,
   },
+  {
+    version: 8,
+    name: 'never reuse ids (AUTOINCREMENT)',
+    rebuild: true,
+    run: (db) => void rebuildWithAutoincrement(db),
+  },
 ];
+
+/** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */
+function backupBefore(db: Database.Database, version: number) {
+  if (!db.name || db.name === ':memory:' || db.memory) return;
+  const hasData = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get() && db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  if (!hasData) return;
+  const target = db.name.replace(/\.sqlite$/, '') + `.vor-v${version}.bak.sqlite`;
+  if (fs.existsSync(target)) return;
+  db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+}
 
 export function migrate(db: Database.Database) {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -269,13 +291,23 @@ export function migrate(db: Database.Database) {
   );
   for (const m of migrations) {
     if (applied.has(m.version)) continue;
-    db.transaction(() => {
-      db.exec(m.up);
-      db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)').run(
-        m.version,
-        m.name,
-        new Date().toISOString(),
-      );
-    })();
+    if (m.rebuild) {
+      backupBefore(db, m.version);
+      // DROP TABLE würde sonst die ON-DELETE-Regeln auslösen; lässt sich nur außerhalb einer Transaktion umschalten
+      db.pragma('foreign_keys = OFF');
+    }
+    try {
+      db.transaction(() => {
+        if (m.up) db.exec(m.up);
+        m.run?.(db);
+        if (m.rebuild) {
+          const broken = db.pragma('foreign_key_check') as unknown[];
+          if (broken.length) throw new Error(`Migration ${m.version}: Fremdschlüssel verletzt (${JSON.stringify(broken.slice(0, 3))}) – nichts geändert.`);
+        }
+        db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)').run(m.version, m.name, new Date().toISOString());
+      })();
+    } finally {
+      if (m.rebuild) db.pragma('foreign_keys = ON');
+    }
   }
 }
