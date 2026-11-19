@@ -21,7 +21,9 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-export async function createTestApp(opts: { install?: boolean; demo?: boolean; realExtensions?: boolean } & BuildOptions = {}): Promise<TestApp> {
+export async function createTestApp(
+  opts: { install?: boolean; demo?: boolean; realExtensions?: boolean; config?: Partial<ReturnType<typeof loadConfig>> } & BuildOptions = {},
+): Promise<TestApp> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mediend-test-'));
   const config = loadConfig({
     dataDir,
@@ -30,6 +32,7 @@ export async function createTestApp(opts: { install?: boolean; demo?: boolean; r
     extensionsDir: opts.realExtensions ? path.join(ROOT_DIR, 'extensions') : path.join(dataDir, 'no-extensions'),
     installToken: 'test-install-token',
     logLevel: 'silent',
+    ...opts.config,
   });
   const { app, ctx } = await buildApp(config, { logger: false, extensions: opts.extensions });
   await app.ready();
