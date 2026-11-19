@@ -42,6 +42,9 @@ export const siteSettingsSchema = z.object({
   robotsTxt: z.string().max(5000).default('User-agent: *\nAllow: /\n\nSitemap: {sitemap}\n'),
   /** Primärfarbe der Backend-Oberfläche */
   brandColor: z.enum(BRAND_COLORS).default('green'),
+  /** Eigenes Logo bzw. Favicon des Projekts (Datei aus der Medienverwaltung); null = Mediend-Standard */
+  logo: z.number().int().positive().nullable().default(null),
+  favicon: z.number().int().positive().nullable().default(null),
   /** Seitennavigation in jede Seitenantwort einbetten. */
   includeNavigation: z.boolean().default(true),
 });
@@ -55,6 +58,8 @@ const DEFAULT_SITE: SiteSettings = {
   corsOrigins: [],
   includeNavigation: true,
   brandColor: 'green',
+  logo: null,
+  favicon: null,
   languages: [{ code: 'de', name: 'Deutsch' }],
   languageFallback: true,
   robotsTxt: 'User-agent: *\nAllow: /\n\nSitemap: {sitemap}\n',

@@ -540,6 +540,7 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 - Schriften: Geist (UI) und Geist Mono (Pfade, Schlüssel) – lokal eingebunden, kein Google-Fonts-Request
 - Dark Mode automatisch oder per Schalter im Benutzermenü
 - **Primärfarbe wählbar** unter Einstellungen (16 Paletten im Tailwind-Stil, gilt für alle Benutzer, auch im Dark Mode). Der Status „live“ bleibt immer grün.
+- **Eigenes Logo & Favicon** unter Einstellungen → Logo & Favicon (Bild aus der Medienverwaltung). Das Logo erscheint in der Navigation und auf der Anmeldeseite, das Favicon im Browser-Tab und in der eingeklappten Navigation. Ohne Auswahl – oder wenn die Datei gelöscht wurde – gilt das Mediend-Zeichen. SVG ist als Upload gesperrt, also PNG/WebP verwenden.
 
 ---
 

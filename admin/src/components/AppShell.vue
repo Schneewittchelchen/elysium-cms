@@ -77,6 +77,7 @@ function toggleTheme() {
 // Hauptnavigation einklappen (nur Icons) – mehr Platz z. B. für die Vorschau; wird gemerkt
 const navStore = storage<boolean>('nav-collapsed', false);
 const collapsed = ref(navStore.get());
+const logoShape = ref<'default' | 'square' | 'wide'>('default');
 watch(collapsed, (v) => navStore.set(v));
 function onKey(e: KeyboardEvent) {
   // ⌘. / Strg+. klappt die Navigation ein/aus
@@ -103,11 +104,15 @@ async function signOut() {
       aria-label="Hauptnavigation"
     >
       <div class="mb-5 flex items-center" :class="collapsed ? 'flex-col gap-3' : 'gap-1'">
-        <RouterLink to="/" class="flex min-w-0 flex-1 items-center gap-3 text-ink hover:no-underline" :class="collapsed ? 'justify-center' : 'px-2'" :title="collapsed ? 'Übersicht' : undefined">
-          <BrandMark :size="32" />
-          <span v-if="!collapsed" class="min-w-0">
-            <span class="block text-[16px] leading-tight font-semibold tracking-[-0.025em]">Mediend</span>
-            <span class="block truncate text-[13px] leading-tight text-ink-3">{{ session.siteName }}</span>
+        <RouterLink to="/" class="flex min-w-0 flex-1 items-center gap-3 text-ink hover:no-underline" :class="collapsed ? 'justify-center' : 'px-2'" :title="collapsed || logoShape === 'wide' ? session.siteName || 'Übersicht' : undefined">
+          <BrandMark :size="32" :compact="collapsed" @shape="logoShape = $event" />
+          <!-- Eigenes Schriftzug-Logo steht für sich; eine eigene Bildmarke bekommt den Projektnamen daneben -->
+          <span v-if="!collapsed && logoShape !== 'wide'" class="min-w-0">
+            <template v-if="logoShape === 'default'">
+              <span class="block text-[16px] leading-tight font-semibold tracking-[-0.025em]">Mediend</span>
+              <span class="block truncate text-[13px] leading-tight text-ink-3">{{ session.siteName }}</span>
+            </template>
+            <span v-else class="block truncate text-[15.5px] leading-tight font-semibold tracking-[-0.02em]">{{ session.siteName }}</span>
           </span>
         </RouterLink>
         <button
