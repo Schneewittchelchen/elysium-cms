@@ -259,6 +259,18 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     if (kindChangesVisibility && !auth.can('pages.publish')) {
       throw forbidden('Seiten in Ordner umwandeln (oder zurück) darf nur, wer veröffentlichen darf.');
     }
+    // Eine veröffentlichte Seite in einen Link (oder zurück) umzuwandeln ändert sofort, was Besucher bekommen –
+    // ebenso das Ziel eines veröffentlichten Links. Beides ist eine Veröffentlichung.
+    const kindChange = input.kind !== undefined && input.kind !== before.kind;
+    if (kindChange && before.status === 'published' && !auth.can('pages.publish')) {
+      throw forbidden('Eine veröffentlichte Seite umwandeln (Seite ↔ Link) darf nur, wer veröffentlichen darf.');
+    }
+    const linkTargetChange =
+      input.meta !== undefined &&
+      ((input.meta.linkUrl ?? '') !== (before.meta.linkUrl ?? '') || (input.meta.linkNewTab ?? false) !== (before.meta.linkNewTab ?? false));
+    if (linkTargetChange && before.status === 'published' && (input.kind ?? before.kind) === 'link' && !auth.can('pages.publish')) {
+      throw forbidden('Das Ziel eines veröffentlichten Links ändert nur, wer veröffentlichen darf.');
+    }
     if (input.isHome !== undefined && input.isHome !== before.isHome && !auth.can('pages.publish')) {
       throw forbidden('Nur Personen mit Veröffentlichungsrecht können die Startseite festlegen.');
     }
@@ -395,7 +407,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/admin/pages/:id/elements', { preHandler: guard('pages.edit') }, async (req) => {
     const pageId = parseId(req);
     const page = assertPage(req, pageId);
-    if (page.kind === 'folder') throw badRequest('Ordner können keine Inhalte haben.');
+    if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     const input = z
       .object({ type: z.string().max(60), data: z.unknown().optional(), index: z.number().int().min(0).optional() })
       .parse(req.body);
@@ -472,7 +484,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       .object({ pageId: z.number().int().positive().optional(), index: z.number().int().min(0) })
       .parse(req.body);
     const targetPage = assertPage(req, input.pageId ?? current.pageId);
-    if (targetPage.kind === 'folder') throw badRequest('Ordner können keine Inhalte haben.');
+    if (targetPage.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     return elements.move(id, targetPage.id, input.index, uid(req));
   });
 

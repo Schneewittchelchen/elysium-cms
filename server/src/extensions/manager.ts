@@ -80,6 +80,10 @@ export class ExtensionManager {
 
     const settingsFields = fieldListSchema.parse(def.settings ?? []) as FieldDef[];
     assertValidFieldDefs(settingsFields);
+    // Geheime Felder werden nur auf oberster Ebene maskiert – verschachtelt gingen sie im Klartext ans Backend
+    if (settingsFields.some((f) => f.fields?.some((sub) => sub.secret))) {
+      throw new Error(`Extension „${def.name}“: „secret“ ist nur für Einstellungsfelder der obersten Ebene erlaubt (nicht in Repeatern).`);
+    }
 
     const ext: LoadedExtension = {
       ...this.blank(def.name, dir, null),
