@@ -53,6 +53,7 @@ const bundleSchema = z.object({
       meta: z.record(z.string(), z.unknown()),
       publishAt: z.string().nullable().optional(),
       unpublishAt: z.string().nullable().optional(),
+      environments: z.array(z.string()).optional(),
       translations: z.array(z.object({ lang: z.string(), title: z.string(), slug: z.string(), meta: z.record(z.string(), z.unknown()), status: z.enum(['draft', 'published']) })).default([]),
       elements: z
         .array(
@@ -123,6 +124,7 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
         meta: p.meta as Record<string, unknown>,
         publishAt: p.publishAt,
         unpublishAt: p.unpublishAt,
+        environments: p.environments,
         translations: ctx.translations.forPage(p.id).map((t) => ({ lang: t.lang, title: t.title, slug: t.slug, meta: t.meta as Record<string, unknown>, status: t.status })),
         elements: els.map((e) => ({
           id: e.id,
@@ -199,8 +201,8 @@ export function importContent(
       byParent.set(parent, [...(byParent.get(parent) ?? []), p]);
     }
     const insertPage = ctx.db.prepare(
-      `INSERT INTO pages (parent_id, sorting, title, slug, kind, status, hidden_in_nav, is_home, meta, publish_at, unpublish_at,
-         created_by, updated_by, created_at, updated_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO pages (parent_id, sorting, title, slug, kind, status, hidden_in_nav, is_home, meta, publish_at, unpublish_at, environments,
+         created_by, updated_by, created_at, updated_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const ts = now();
     let rootOffset = opts.mode === 'merge' ? (ctx.db.prepare('SELECT COUNT(*) AS c FROM pages WHERE parent_id IS ?').get(opts.parentId ?? null) as { c: number }).c : 0;
@@ -223,6 +225,7 @@ export function importContent(
           JSON.stringify(p.meta),
           p.publishAt ?? null,
           p.unpublishAt ?? null,
+          JSON.stringify(p.environments ?? []),
           opts.userId,
           opts.userId,
           ts,

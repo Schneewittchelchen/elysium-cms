@@ -77,6 +77,8 @@ export interface Page {
   publishAt: string | null;
   unpublishAt: string | null;
   /** Live ausgelieferte Version (null = noch nie veröffentlicht) */
+  /** Nur in diesen Umgebungen (Frontends) ausliefern; leer = überall. Gilt auch für Unterseiten. */
+  environments: string[];
   liveVersionId: number | null;
   /** Arbeitsstand weicht von der Live-Version ab */
   contentChanged: boolean;

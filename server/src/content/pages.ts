@@ -23,6 +23,7 @@ interface Row {
   published_at: string | null;
   publish_at: string | null;
   unpublish_at: string | null;
+  environments: string | null;
   live_version_id: number | null;
   content_changed: number;
 }
@@ -45,6 +46,7 @@ export const toPage = (r: Row): PageRecord => ({
   publishedAt: r.published_at,
   publishAt: r.publish_at,
   unpublishAt: r.unpublish_at,
+  environments: parseJson<string[]>(r.environments, []),
   liveVersionId: r.live_version_id ?? null,
   // Nie veröffentlichte Seiten haben keinen Unterschied zu „live“
   contentChanged: !!r.content_changed && r.live_version_id != null,
@@ -92,6 +94,7 @@ export interface UpdatePageInput {
   meta?: PageMeta;
   publishAt?: string | null;
   unpublishAt?: string | null;
+  environments?: string[];
 }
 
 export class PageService {
@@ -225,6 +228,7 @@ export class PageService {
         meta: input.meta ?? page.meta,
         publishAt: input.publishAt === undefined ? page.publishAt : input.publishAt,
         unpublishAt: input.unpublishAt === undefined ? page.unpublishAt : input.unpublishAt,
+        environments: input.environments ?? page.environments,
       };
       if (next.isHome && next.kind !== 'page') throw badRequest('Nur normale Seiten können Startseite sein.');
       const publishedAt =
@@ -233,7 +237,7 @@ export class PageService {
       this.db
         .prepare(
           `UPDATE pages SET title = ?, slug = ?, kind = ?, status = ?, hidden_in_nav = ?, is_home = ?, meta = ?,
-             published_at = ?, publish_at = ?, unpublish_at = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+             published_at = ?, publish_at = ?, unpublish_at = ?, environments = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
         )
         .run(
           next.title,
@@ -246,6 +250,7 @@ export class PageService {
           publishedAt,
           next.publishAt,
           next.unpublishAt,
+          JSON.stringify(next.environments),
           userId,
           now(),
           id,
@@ -309,8 +314,8 @@ export class PageService {
         userId,
       );
       this.db
-        .prepare('UPDATE pages SET meta = ?, hidden_in_nav = ? WHERE id = ?')
-        .run(JSON.stringify(src.meta), src.hiddenInNav ? 1 : 0, copy.id);
+        .prepare('UPDATE pages SET meta = ?, hidden_in_nav = ?, environments = ? WHERE id = ?')
+        .run(JSON.stringify(src.meta), src.hiddenInNav ? 1 : 0, JSON.stringify(src.environments), copy.id);
       const ts = now();
       this.db
         .prepare(

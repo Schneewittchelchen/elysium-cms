@@ -10,6 +10,7 @@ import {
   PhEyeSlash,
   PhFileText,
   PhFolderSimple,
+  PhGlobeHemisphereWest,
   PhHouseLine,
   PhLinkSimple,
   PhPlus,
@@ -92,6 +93,9 @@ const descendantCount = computed(() => {
           />
           <span class="truncate" :class="selected && 'font-medium'">{{ page.title }}</span>
           <PhEyeSlash v-if="page.hiddenInNav && page.kind !== 'folder'" :size="13" class="shrink-0 text-ink-3" />
+          <span v-if="page.environments?.length" class="inline-flex shrink-0" :title="`Nur in: ${page.environments.join(', ')}`">
+            <PhGlobeHemisphereWest :size="13" class="text-ink-3" />
+          </span>
           <span
             v-if="hasChildren && !open"
             class="shrink-0 rounded-full bg-ink/[0.06] px-1.5 text-[11.5px] leading-[18px] font-medium text-ink-3 tabular-nums"
