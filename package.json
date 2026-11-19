@@ -26,6 +26,6 @@
   "allowScripts": {
     "better-sqlite3@13.2.0": true,
     "esbuild@0.28.2": true,
-    "sharp@0.34.5": true
+    "sharp@0.35.5": true
   }
 }
