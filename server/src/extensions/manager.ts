@@ -346,6 +346,31 @@ export class ExtensionManager {
     return this.items.has(name);
   }
 
+  /** Ordner einer geladenen Extension (null bei direkt registrierten, z. B. in Tests) */
+  dirOf(name: string): string | null {
+    const dir = this.items.get(name)?.dir;
+    return dir && path.isAbsolute(dir) ? dir : null;
+  }
+
+  /**
+   * Nimmt eine Extension sofort außer Betrieb: Hooks, Inhaltstypen, Bereiche und Aufgaben entfallen, ihre Routen
+   * antworten mit 404 (sie bleiben bis zum nächsten Start eingehängt, prüfen aber bei jeder Anfrage den Zustand).
+   */
+  forget(name: string) {
+    this.items.delete(name);
+    this.enabled.delete(name);
+    this.db.prepare('DELETE FROM extensions WHERE name = ?').run(name);
+  }
+
+  /** Wie viele Inhalte Typen dieser Extension verwenden (für die Rückfrage vor dem Deinstallieren) */
+  usage(name: string): { elements: number; records: number } {
+    const keys = (this.items.get(name)?.contentTypes ?? []).map((t) => t.key);
+    if (keys.length === 0) return { elements: 0, records: 0 };
+    const marks = keys.map(() => '?').join(',');
+    const count = (table: string) => (this.db.prepare(`SELECT COUNT(*) AS c FROM ${table} WHERE type_key IN (${marks})`).get(...keys) as { c: number }).c;
+    return { elements: count('content_elements'), records: count('records') };
+  }
+
   setEnabled(name: string, enabled: boolean) {
     if (!this.items.has(name)) throw notFound('Extension nicht gefunden.');
     this.db.prepare('UPDATE extensions SET enabled = ?, updated_at = ? WHERE name = ?').run(enabled ? 1 : 0, now(), name);
@@ -424,6 +449,7 @@ export class ExtensionManager {
       hasRoutes: e.routePlugins.length > 0,
       modules: e.modules.map((m) => ({ key: m.key, label: m.label })),
       tasks: e.tasks.map((t) => ({ ...t.state })),
+      usage: this.usage(e.name),
     }));
   }
 

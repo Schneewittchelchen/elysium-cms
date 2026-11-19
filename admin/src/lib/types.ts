@@ -256,6 +256,8 @@ export interface Extension {
   hasRoutes: boolean;
   /** Eigene Bereiche im Backend */
   modules: { key: string; label: string }[];
+  /** Wie viele Inhalte Typen dieser Extension verwenden */
+  usage: { elements: number; records: number };
   /** Regelmäßige Aufgaben mit letztem Lauf */
   tasks: { key: string; label: string; everyMinutes: number; lastRunAt: string | null; lastOk: boolean | null; lastError: string | null; running: boolean }[];
 }
