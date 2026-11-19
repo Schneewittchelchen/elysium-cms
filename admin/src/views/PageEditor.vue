@@ -195,7 +195,7 @@ const kindIcon = computed(() =>
 
 <template>
   <div class="flex h-full">
-    <div class="h-full min-w-0 flex-1 overflow-y-auto">
+    <div class="relative h-full min-w-0 flex-1 overflow-y-auto">
       <div v-if="loading" class="mx-auto max-w-[1000px] px-12 pt-12">
         <div class="h-4 w-40 animate-pulse rounded-xs bg-sunk" />
         <div class="mt-3 h-9 w-80 animate-pulse rounded-sm bg-sunk" />
