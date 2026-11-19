@@ -9,6 +9,12 @@
  * 3. Live-Änderungen empfangen:       mediend.onUpdate((json) => render(json))
  *
  * Außerhalb des Editors (kein iframe) tut das Skript nichts.
+ *
+ * Sicherheit: Die Bridge vertraut nur dem Backend, von dem dieses Skript geladen wurde (dort läuft der Editor).
+ * Bettet eine fremde Website dein Frontend in einen iframe ein, bleibt die Bridge stumm: keine Bearbeitung,
+ * keine untergeschobenen Inhalte. Liegt der Editor unter einer anderen Adresse als dieses Skript, gib sie an:
+ *
+ *   <script src="/bridge.js" data-admin-origin="https://cms.example.com"></script>
  */
 (function () {
   if (window.mediend) return;
@@ -18,6 +24,37 @@
   var deferred = null; // Update, das während des Tippens zurückgehalten wird (sonst springt der Cursor)
   var editing = null;
   var selectTimer = null; // Panel erst öffnen, wenn kein zweiter Klick folgt
+
+  // ---------------------------------------------------------------- Wem wird vertraut?
+  // Nur ein echtes <script>-Element zählt (ein Element mit name="currentScript" im Markup könnte es sonst überdecken)
+  var script = document.currentScript instanceof HTMLScriptElement ? document.currentScript : null;
+  var trusted = [];
+  function trust(url) {
+    try {
+      var origin = new URL(url, location.href).origin;
+      // „null“ = undurchsichtige Herkunft (file:, data:, sandbox) – der würde sonst jede solche Seite entsprechen
+      if (origin && origin !== 'null' && /^https?:\/\//.test(origin)) trusted.push(origin);
+    } catch (err) {
+      /* ungültige Angabe → wird nicht vertraut */
+    }
+  }
+  if (script && script.src) trust(script.src);
+  if (script && script.getAttribute('data-admin-origin')) trust(script.getAttribute('data-admin-origin'));
+  function isLocal(origin) {
+    try {
+      var host = new URL(origin).hostname;
+      return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+    } catch (err) {
+      return false;
+    }
+  }
+  /** Lokale Entwicklung: Backend und Editor laufen auf verschiedenen Ports desselben Rechners. */
+  var localDev = trusted.some(isLocal);
+  function isTrusted(origin) {
+    return trusted.indexOf(origin) !== -1 || (localDev && isLocal(origin));
+  }
+  /** Herkunft des Editors – steht erst fest, wenn er sich gemeldet hat. Vorher ist die Bridge passiv. */
+  var adminOrigin = null;
 
   function deliver(payload) {
     last = payload;
@@ -36,7 +73,7 @@
   };
   if (!inEditor) return;
 
-  var css = document.createElement('style');
+  var css = document.createElement('style'); // wird erst eingehängt, wenn der Editor verbunden ist
   css.textContent =
     '[data-mediend-element]{cursor:pointer;outline:2px solid transparent;outline-offset:4px;border-radius:2px;transition:outline-color .15s}' +
     '[data-mediend-element]:hover{outline-color:rgba(18,161,80,.35)}' +
@@ -44,11 +81,12 @@
     '[data-mediend-field]{cursor:text;border-radius:3px;transition:box-shadow .15s,background-color .15s}' +
     '[data-mediend-field]:hover{box-shadow:0 0 0 2px rgba(18,161,80,.45);background-color:rgba(18,161,80,.06)}' +
     '[data-mediend-field][contenteditable]{outline:none;box-shadow:0 0 0 2px #12a150;background-color:rgba(18,161,80,.08)}';
-  document.head.appendChild(css);
 
+  /** Nachrichten gehen nur an den verbundenen Editor – nie an eine beliebige einbettende Seite. */
   function post(msg) {
+    if (!adminOrigin) return;
     msg.source = 'mediend-bridge';
-    window.parent.postMessage(msg, '*');
+    window.parent.postMessage(msg, adminOrigin);
   }
 
   function elementIdOf(node) {
@@ -104,10 +142,19 @@
   document.addEventListener(
     'click',
     function (e) {
+      if (!adminOrigin) return; // nicht im Editor → Seite verhält sich ganz normal
       var target = e.target && e.target.closest ? e.target : null;
       if (!target) return;
       var el = target.closest('[data-mediend-element]');
-      if (!el) return;
+      if (!el) {
+        // Links zu fremden Adressen im Editor nicht folgen: Sonst stünde eine fremde Seite im Vorschau-Rahmen des Backends
+        var a = target.closest('a[href]');
+        if (a && a.origin !== location.origin && !a.hasAttribute('download')) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
       var field = target.closest('[data-mediend-field]');
       // Akkordeons (<details>) normal auf-/zuklappen lassen, damit man an die Inhalte kommt
       if (!field && target.closest('summary') && !fieldNear(target, e.clientX, e.clientY)) return;
@@ -150,6 +197,7 @@
   document.addEventListener(
     'keydown',
     function (e) {
+      if (!adminOrigin) return;
       // ⌘S / Strg+S im Frontend → speichert im Editor
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
@@ -176,9 +224,14 @@
   );
 
   window.addEventListener('message', function (e) {
-    if (e.source !== window.parent) return;
+    // Nur der Editor im vertrauten Backend darf Inhalte schicken – nicht irgendeine Seite, die das Frontend einbettet
+    if (e.source !== window.parent || !isTrusted(e.origin)) return;
     var d = e.data;
     if (!d || d.source !== 'mediend-admin') return;
+    if (!adminOrigin) {
+      adminOrigin = e.origin;
+      document.head.appendChild(css);
+    }
     if (d.type === 'update') {
       if (editing) deferred = d.payload;
       else deliver(d.payload);
@@ -194,5 +247,7 @@
     if (d.type === 'reload') location.reload();
   });
 
-  post({ type: 'ready', path: location.pathname });
+  // Anklopfen: enthält bewusst keine Daten und darf deshalb an jede einbettende Seite gehen.
+  // Der Editor antwortet mit „hello“ – erst danach ist die Bridge aktiv.
+  window.parent.postMessage({ source: 'mediend-bridge', type: 'ready' }, '*');
 })();
