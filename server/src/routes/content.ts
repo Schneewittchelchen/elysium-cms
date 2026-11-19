@@ -261,7 +261,14 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     if (input.meta?.ogImage && !ctx.media.exists(input.meta.ogImage)) throw badRequest('Das Social-Media-Bild existiert nicht.');
 
     const pathChange = (input.slug !== undefined && input.slug !== before.slug) || input.isHome !== undefined || input.kind !== undefined;
-    const page = pathChange ? withRedirects(() => pages.update(id, input, auth.user.id)) : pages.update(id, input, auth.user.id);
+    // Änderung und Einfrieren gehören zusammen: Eine veröffentlichte Seite darf nie ohne Live-Version dastehen –
+    // sonst wäre ihre Arbeitskopie (und jede weitere Bearbeitung) sofort öffentlich.
+    const page = ctx.db.transaction(() => {
+      const updated = pathChange ? withRedirects(() => pages.update(id, input, auth.user.id)) : pages.update(id, input, auth.user.id);
+      const needsVersion = updated.status === 'published' && updated.kind === 'page' && (statusChange || updated.liveVersionId == null);
+      if (needsVersion) ctx.versions.publish(id, auth.user.id);
+      return needsVersion ? pages.get(id)! : updated;
+    })();
     const path = pages.pathOf(id);
     ctx.audit(req, statusChange ? `page.${page.status === 'published' ? 'publish' : 'unpublish'}` : 'page.update', 'page', id, `Seite „${page.title}“ ${statusChange ? (page.status === 'published' ? 'veröffentlicht' : 'zurückgezogen') : 'bearbeitet'}`);
     void ctx.extensions.emit('page:afterUpdate', { page, userId: auth.user.id });
@@ -272,7 +279,55 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         userId: auth.user.id,
       });
     }
+    return { ...pages.get(id)!, path };
+  });
+
+  // ---------------------------------------------------------------- Veröffentlichen & Versionen
+
+  /** Inhalt veröffentlichen (bei Entwurfsseiten geht die Seite dabei online) */
+  app.post('/api/admin/pages/:id/publish', { preHandler: guard('pages.publish') }, async (req) => {
+    const auth = authOf(req);
+    const id = parseId(req);
+    const { note } = z.object({ note: z.string().trim().max(200).default('') }).parse(req.body ?? {});
+    const before = assertPage(req, id);
+    if (before.kind !== 'page') throw badRequest('Nur Seiten haben Inhalte zum Veröffentlichen.');
+    ctx.versions.publish(id, auth.user.id, note);
+    const page = before.status === 'published' ? pages.get(id)! : pages.update(id, { status: 'published' }, auth.user.id);
+    const path = pages.pathOf(id);
+    ctx.audit(req, 'page.publish', 'page', id, `Inhalt von „${page.title}“ veröffentlicht${note ? ` – ${note}` : ''}`);
+    void ctx.extensions.emit('page:afterPublish', { page, path, userId: auth.user.id });
     return { ...page, path };
+  });
+
+  /** Unveröffentlichte Änderungen verwerfen → zurück auf den Live-Stand (vorher Sicherung) */
+  app.post('/api/admin/pages/:id/discard', { preHandler: guard('pages.edit') }, async (req) => {
+    const id = parseId(req);
+    const page = assertPage(req, id);
+    ctx.versions.discard(id, uid(req));
+    ctx.audit(req, 'page.discard', 'page', id, `Änderungen an „${page.title}“ verworfen`);
+    return { ...pages.get(id)!, path: pages.pathOf(id) };
+  });
+
+  app.get('/api/admin/pages/:id/versions', { preHandler: guard('pages.view') }, async (req) => {
+    const page = assertPage(req, parseId(req));
+    return ctx.versions.list(page.id);
+  });
+
+  /** Inhalt einer Version (zum Ansehen/Vergleichen) */
+  app.get('/api/admin/versions/:id', { preHandler: guard('pages.view') }, async (req) => {
+    const { pageId, snapshot } = ctx.versions.snapshot(parseId(req));
+    assertPage(req, pageId);
+    return { pageId, elements: snapshot.elements };
+  });
+
+  /** Version in die Arbeitskopie laden – live geht sie erst mit „Veröffentlichen“ */
+  app.post('/api/admin/versions/:id/restore', { preHandler: guard('pages.edit') }, async (req) => {
+    const versionId = parseId(req);
+    const { pageId } = ctx.versions.snapshot(versionId);
+    const page = assertPage(req, pageId);
+    ctx.versions.restore(versionId, uid(req));
+    ctx.audit(req, 'page.restore', 'page', pageId, `Version von „${page.title}“ wiederhergestellt`);
+    return { ...pages.get(pageId)!, path: pages.pathOf(pageId) };
   });
 
   app.post('/api/admin/pages/:id/move', { preHandler: guard('pages.edit') }, async (req) => {

@@ -381,8 +381,9 @@ const ghostIcon = computed(() => {
     <footer class="flex items-center gap-4 border-t border-line px-5 py-3.5 text-[12.5px] text-ink-3">
       <span class="flex items-center gap-1.5"><span class="size-[7px] rounded-full bg-published" /> Live</span>
       <span class="flex items-center gap-1.5"><span class="size-[7px] rounded-full shadow-[inset_0_0_0_1.5px_var(--draft)]" /> Entwurf</span>
-      <span class="flex-1" />
-      <span title="Seiten ziehen oder mit Alt + Pfeiltasten verschieben"><kbd class="kbd">⌥</kbd> + Pfeile</span>
+      <span class="flex items-center gap-1.5" title="Live, aber mit Änderungen, die noch nicht veröffentlicht sind">
+        <span class="size-[7px] rounded-full bg-published shadow-[0_0_0_2px_var(--surface),0_0_0_3.5px_var(--draft)]" /> Geändert
+      </span>
     </footer>
 
     <!-- Schwebende Vorschau beim Ziehen -->

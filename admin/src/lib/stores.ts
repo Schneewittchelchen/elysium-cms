@@ -10,6 +10,18 @@ export const pageStore = reactive({
   loading: false,
 });
 
+/** Inhalt einer Seite wurde gespeichert → im Baum als „geändert“ markieren (nur relevant, wenn sie schon live war) */
+export function markPageChanged(id: number) {
+  const p = pageStore.pages.find((x) => x.id === id);
+  if (p) p.contentChanged = p.liveVersionId != null;
+}
+
+/** Aktualisierte Seite (z. B. nach Veröffentlichen) in den Baum übernehmen */
+export function patchPageInStore(page: Partial<Page> & { id: number }) {
+  const p = pageStore.pages.find((x) => x.id === page.id);
+  if (p) Object.assign(p, page, { translations: p.translations, elementCount: p.elementCount });
+}
+
 export async function loadPages() {
   pageStore.loading = true;
   try {

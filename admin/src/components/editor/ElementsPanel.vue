@@ -27,6 +27,8 @@ const emit = defineEmits<{
   'update:translations': [value: Record<number, Record<string, unknown>>];
   dirty: [count: number];
   drafts: [drafts: ElementDraft[]];
+  /** Inhalt wurde gespeichert (Element geändert, angelegt, gelöscht, verschoben) */
+  changed: [];
 }>();
 
 const editable = can('pages.edit');
@@ -46,6 +48,7 @@ function onTranslated(id: number, data: Record<string, unknown> | null) {
   if (data) next[id] = data;
   else delete next[id];
   emit('update:translations', next);
+  emit('changed');
 }
 const picker = ref<{ open: boolean; index: number }>({ open: false, index: 0 });
 const justCreated = ref<number | null>(null);
@@ -84,6 +87,7 @@ defineExpose({
 
 function replace(el: Element) {
   emit('update:elements', props.elements.map((e) => (e.id === el.id ? el : e)));
+  emit('changed');
 }
 
 async function add(type: ContentType) {
@@ -95,6 +99,7 @@ async function add(type: ContentType) {
     next.splice(index, 0, el);
     justCreated.value = el.id;
     emit('update:elements', next);
+    emit('changed');
   } catch (err) {
     toast.error(errorMessage(err));
   }
@@ -112,6 +117,7 @@ async function remove(el: Element) {
     await http.del(`/api/admin/elements/${el.id}`);
     onDirty(el.id, false);
     emit('update:elements', props.elements.filter((e) => e.id !== el.id));
+    emit('changed');
     toast.success('Element gelöscht');
   } catch (err) {
     toast.error(errorMessage(err));
@@ -125,6 +131,7 @@ async function moveTo(el: Element, index: number) {
   emit('update:elements', next); // optimistisch
   try {
     await http.post(`/api/admin/elements/${el.id}/move`, { index });
+    emit('changed');
   } catch (err) {
     emit('update:elements', before);
     toast.error(errorMessage(err));

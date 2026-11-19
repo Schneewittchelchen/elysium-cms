@@ -181,6 +181,15 @@ Unter **Eigenschaften → Zeitplan** legst du „Online ab“ und „Offline ab�
 | `GET /sitemap.xml`, `GET /robots.txt` | Automatisch erzeugt |
 | `GET /api/delivery/pages/:id` | Seite per ID statt per Pfad |
 
+### Arbeitsstand, Veröffentlichen & Versionen
+
+Speichern ändert immer nur den **Arbeitsstand**. Die Delivery-API liefert live den zuletzt **veröffentlichten** Stand – auch wenn an einer Live-Seite gerade gearbeitet wird:
+
+- **Veröffentlichen** friert den Inhalt der Seite (Elemente samt Übersetzungen) als neue Version ein und schaltet ihn live. Der Status-Chip oben zeigt *Entwurf*, *Live* oder *Änderungen offen*; im Seitenbaum markiert ein Ring Seiten mit offenen Änderungen.
+- **Verwerfen** setzt den Arbeitsstand auf den Live-Stand zurück.
+- Der Tab **Versionen** listet jede Veröffentlichung (wer, wann, wie viele Elemente) zum Ansehen und **Wiederherstellen**. Wiederherstellen lädt eine Version in den Arbeitsstand – live geht sie erst mit „Veröffentlichen“. Ungesicherter Arbeitsstand wird vorher automatisch als *Sicherung* abgelegt.
+- Titel, Slug, SEO und Position im Baum sind bewusst nicht versioniert – sie wirken sofort, weil sie Pfade und Navigation aller Seiten betreffen.
+
 ### Entwürfe & Vorschau
 
 Entwürfe sind nur mit `?preview=1` **und** einem Preview-Token sichtbar:

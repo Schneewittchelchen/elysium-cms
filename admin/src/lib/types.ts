@@ -73,6 +73,10 @@ export interface Page {
   publishedAt: string | null;
   publishAt: string | null;
   unpublishAt: string | null;
+  /** Live ausgelieferte Version (null = noch nie veröffentlicht) */
+  liveVersionId: number | null;
+  /** Arbeitsstand weicht von der Live-Version ab */
+  contentChanged: boolean;
   elementCount?: number;
   translations?: { lang: string; status: PageStatus }[];
 }
@@ -105,6 +109,18 @@ export interface Element {
   translatedLanguages?: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PageVersion {
+  id: number;
+  pageId: number;
+  number: number;
+  kind: 'publish' | 'backup';
+  note: string;
+  elementCount: number;
+  createdAt: string;
+  createdBy: { id: number; name: string } | null;
+  live: boolean;
 }
 
 export interface PageDetail extends Omit<Page, 'translations'> {

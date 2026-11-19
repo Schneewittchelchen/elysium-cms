@@ -202,6 +202,26 @@ const migrations: Migration[] = [
     name: 'content type groups',
     up: /* sql */ `ALTER TABLE content_types ADD COLUMN group_name TEXT NOT NULL DEFAULT '';`,
   },
+  {
+    version: 5,
+    name: 'page versions (working copy vs. live), element conflict detection',
+    up: /* sql */ `
+      CREATE TABLE page_versions (
+        id            INTEGER PRIMARY KEY,
+        page_id       INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        number        INTEGER NOT NULL,
+        kind          TEXT NOT NULL DEFAULT 'publish',
+        note          TEXT NOT NULL DEFAULT '',
+        snapshot      TEXT NOT NULL,
+        element_count INTEGER NOT NULL DEFAULT 0,
+        created_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at    TEXT NOT NULL,
+        UNIQUE (page_id, number)
+      );
+      ALTER TABLE pages ADD COLUMN live_version_id INTEGER REFERENCES page_versions(id) ON DELETE SET NULL;
+      ALTER TABLE pages ADD COLUMN content_changed INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 export function migrate(db: Database.Database) {
