@@ -53,14 +53,6 @@ const descendantCount = computed(() => {
       :style="{ paddingLeft: `${indentFor(node.depth)}px` }"
       @pointerdown="tree.startDrag($event, page)"
     >
-      <!-- Hilfslinien je Ebene -->
-      <span
-        v-for="d in node.depth"
-        :key="d"
-        class="pointer-events-none absolute -top-[3px] -bottom-[3px] w-px bg-line"
-        :style="{ left: `${indentFor(d - 1) + 11}px` }"
-      />
-
       <!-- Die Pille beginnt erst nach der Einrückung – Linien bleiben frei -->
       <div
         class="group relative flex h-full min-w-0 flex-1 items-center rounded-[10px] pr-1.5 pl-0.5 transition-[background-color,box-shadow,opacity] duration-150"
@@ -160,7 +152,9 @@ const descendantCount = computed(() => {
       </div>
     </div>
 
-    <ul v-if="hasChildren && open" role="group" class="mt-1 flex animate-drop-in flex-col gap-1">
+    <!-- Eine durchgehende Hilfslinie je Unterseiten-Gruppe – endet mit Abstand vor Eltern- und Folgezeile -->
+    <ul v-if="hasChildren && open" role="group" class="relative mt-1 flex animate-drop-in flex-col gap-1">
+      <span class="pointer-events-none absolute top-1 bottom-1 w-px bg-line" :style="{ left: `${indentFor(node.depth) + 11}px` }" aria-hidden="true" />
       <PageTreeNode v-for="child in node.children" :key="child.page.id" :node="child" />
     </ul>
   </li>
