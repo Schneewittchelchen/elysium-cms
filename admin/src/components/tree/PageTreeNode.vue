@@ -58,7 +58,7 @@ const descendantCount = computed(() => {
       <div
         class="group relative flex h-full min-w-0 flex-1 items-center rounded-[10px] pr-1.5 pl-0.5 transition-[background-color,box-shadow,opacity] duration-150"
         :class="[
-          selected ? 'bg-surface shadow-raised' : 'hover:bg-ink/[0.045]',
+          selected ? 'bg-ink/[0.07]' : 'hover:bg-ink/[0.045]',
           'has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand/45',
           dragged && 'opacity-35',
           isTarget && tree.drag.zone === 'inside' && 'bg-brand-softer shadow-[inset_0_0_0_2px_var(--brand)]',
