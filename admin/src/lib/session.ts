@@ -12,6 +12,8 @@ export const session = reactive({
   frontends: [] as Frontend[],
   brandColor: 'green',
   /** Eigenes Logo/Favicon des Projekts (fertige Bild-Adressen); null = Mediend-Standard */
+  /** Eigene Bereiche eingeschalteter Extensions (Menüpunkte unter „Erweiterungen“) */
+  modules: [] as { extension: string; extensionTitle: string; key: string; label: string; icon: string }[],
   logoUrl: null as string | null,
   faviconUrl: null as string | null,
   languages: [{ code: 'de', name: 'Deutsch' }] as Language[],
@@ -61,6 +63,12 @@ export async function loadSite() {
     applyBrand(session.brandColor);
     applyBranding(site.logoUrl, site.faviconUrl);
   }
+  await loadModules();
+}
+
+/** Menüpunkte der Extensions neu laden (nach Ein-/Ausschalten oder Anlegen) */
+export async function loadModules() {
+  session.modules = (await http.get<typeof session.modules>('/api/admin/modules').catch(() => null)) ?? [];
 }
 
 export function can(permission: string): boolean {

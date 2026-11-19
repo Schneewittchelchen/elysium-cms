@@ -8,7 +8,8 @@ import EmptyState from '../components/EmptyState.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadTypes } from '../lib/stores';
-import { clone, toast } from '../lib/ui';
+import { loadModules } from '../lib/session';
+import { clone, relativeTime, toast } from '../lib/ui';
 import type { Extension } from '../lib/types';
 
 const extensions = ref<Extension[]>([]);
@@ -33,7 +34,7 @@ async function toggle(ext: Extension, enabled: boolean) {
   try {
     await http.post(`/api/admin/extensions/${ext.name}/${enabled ? 'enable' : 'disable'}`);
     ext.enabled = enabled;
-    await loadTypes(true);
+    await Promise.all([loadTypes(true), loadModules()]); // Inhaltstypen und Menüpunkte der Extension erscheinen/verschwinden sofort
     toast.success(`${ext.title} ${enabled ? 'aktiviert' : 'deaktiviert'}`);
   } catch (err) {
     toast.error(errorMessage(err));
@@ -53,7 +54,28 @@ async function saveSettings(ext: Extension) {
   }
 }
 
+/** Regelmäßige Aufgabe sofort ausführen */
+const running = ref<string | null>(null);
+async function runTask(ext: Extension, key: string) {
+  running.value = `${ext.name}:${key}`;
+  try {
+    const state = await http.post<Extension['tasks'][number]>(`/api/admin/extensions/${ext.name}/tasks/${key}/run`);
+    ext.tasks = ext.tasks.map((t) => (t.key === key ? state : t));
+    if (state.lastOk) toast.success(`„${state.label}“ ausgeführt`);
+    else toast.error(`„${state.label}“ fehlgeschlagen: ${state.lastError ?? 'unbekannter Fehler'}`);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    running.value = null;
+  }
+}
+
 const EVENT_LABELS: Record<string, string> = {
+  'element:beforeSave': 'Prüft Elemente vor dem Speichern',
+  'record:beforeSave': 'Prüft Datensätze vor dem Speichern',
+  'page:beforePublish': 'Prüft vor dem Veröffentlichen',
+  'page:beforeDelete': 'Prüft vor dem Löschen',
+  'delivery:navigation': 'Erweitert die Navigation',
   'page:afterCreate': 'Seite angelegt',
   'page:afterUpdate': 'Seite geändert',
   'page:afterPublish': 'Veröffentlicht',
@@ -102,6 +124,16 @@ const EVENT_LABELS: Record<string, string> = {
             </div>
 
             <div class="mt-3 flex flex-wrap gap-1.5">
+              <RouterLink
+                v-for="m in ext.enabled ? ext.modules : []"
+                :key="m.key"
+                :to="`/ext/${ext.name}/${m.key}`"
+                class="badge badge-brand no-underline hover:no-underline"
+                title="Bereich öffnen"
+              >
+                Bereich: {{ m.label }}
+              </RouterLink>
+              <span v-for="m in ext.enabled ? [] : ext.modules" :key="m.key" class="badge">Bereich: {{ m.label }}</span>
               <span v-for="t in ext.contentTypes" :key="t.key" class="badge">Inhaltstyp: {{ t.name }}</span>
               <span v-for="e in ext.events" :key="e" class="badge">{{ EVENT_LABELS[e] ?? e }}</span>
               <span v-if="ext.hasRoutes" class="badge font-mono">/api/ext/{{ ext.name }}</span>
@@ -110,6 +142,28 @@ const EVENT_LABELS: Record<string, string> = {
           </div>
           <ToggleSwitch :model-value="ext.enabled" :disabled="!!ext.error" @update:model-value="toggle(ext, $event)" />
         </div>
+
+        <!-- Regelmäßige Aufgaben: wann zuletzt gelaufen, sofort starten -->
+        <ul v-if="ext.tasks.length" class="border-t border-line">
+          <li v-for="task in ext.tasks" :key="task.key" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-[14px]">
+            <span
+              class="size-2 shrink-0 rounded-full"
+              :class="task.lastOk === null ? 'bg-line-strong' : task.lastOk ? 'bg-published' : 'bg-danger'"
+              :title="task.lastOk === null ? 'Noch nicht gelaufen' : task.lastOk ? 'Letzter Lauf erfolgreich' : 'Letzter Lauf fehlgeschlagen'"
+            />
+            <span class="font-medium">{{ task.label }}</span>
+            <span class="text-ink-3">
+              alle {{ task.everyMinutes }} Min. ·
+              <template v-if="task.lastRunAt">zuletzt {{ relativeTime(task.lastRunAt) }}</template>
+              <template v-else>noch nicht gelaufen</template>
+            </span>
+            <span v-if="task.lastError" class="min-w-0 truncate text-danger" :title="task.lastError">{{ task.lastError }}</span>
+            <span class="flex-1" />
+            <button class="btn btn-sm btn-ghost" :disabled="!ext.enabled || running === `${ext.name}:${task.key}`" @click="runTask(ext, task.key)">
+              {{ running === `${ext.name}:${task.key}` ? 'Läuft …' : 'Jetzt ausführen' }}
+            </button>
+          </li>
+        </ul>
 
         <template v-if="ext.settingsFields.length">
           <button

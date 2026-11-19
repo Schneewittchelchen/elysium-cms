@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   PhCaretUpDown,
@@ -29,12 +29,21 @@ import CommandPalette from './CommandPalette.vue';
 import { can, logout, session } from '../lib/session';
 import { openPalette } from '../lib/palette';
 import { initials, storage } from '../lib/ui';
+import { TYPE_ICONS } from '../lib/icons';
 
 const router = useRouter();
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-const groups = computed(() =>
-  [
+interface NavItem {
+  to: string;
+  label: string;
+  icon: Component;
+  exact?: boolean;
+  perm?: string;
+}
+
+const groups = computed(() => {
+  const all: { label: string; items: NavItem[] }[] = [
     {
       label: 'Inhalte',
       items: [
@@ -47,6 +56,11 @@ const groups = computed(() =>
         { to: '/redirects', label: 'Weiterleitungen', icon: PhArrowsSplit, perm: 'redirects.manage' },
       ],
     },
+    // Eigene Bereiche eingeschalteter Extensions (der Server liefert nur, was der Benutzer sehen darf)
+    {
+      label: 'Erweiterungen',
+      items: session.modules.map((m) => ({ to: `/ext/${m.extension}/${m.key}`, label: m.label, icon: TYPE_ICONS[m.icon] ?? PhPuzzlePiece })),
+    },
     {
       label: 'Verwaltung',
       items: [
@@ -58,10 +72,9 @@ const groups = computed(() =>
         { to: '/settings', label: 'Einstellungen', icon: PhGearSix, perm: 'settings.manage' },
       ],
     },
-  ]
-    .map((g) => ({ ...g, items: g.items.filter((i) => !('perm' in i) || !i.perm || can(i.perm)) }))
-    .filter((g) => g.items.length),
-);
+  ];
+  return all.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) })).filter((g) => g.items.length);
+});
 
 const themeStore = storage<'light' | 'dark' | null>('theme', null);
 const theme = ref(themeStore.get());

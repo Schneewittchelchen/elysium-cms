@@ -287,6 +287,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     }
 
     const pathChange = (input.slug !== undefined && input.slug !== before.slug) || input.isHome !== undefined || input.kind !== undefined;
+    if (statusChange && input.status === 'published') await ctx.extensions.runBefore('page:beforePublish', { page: before, userId: auth.user.id });
     // Änderung und Einfrieren gehören zusammen: Eine veröffentlichte Seite darf nie ohne Live-Version dastehen –
     // sonst wäre ihre Arbeitskopie (und jede weitere Bearbeitung) sofort öffentlich.
     const page = ctx.db.transaction(() => {
@@ -317,6 +318,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const { note } = z.object({ note: z.string().trim().max(200).default('') }).parse(req.body ?? {});
     const before = assertPage(req, id);
     if (before.kind !== 'page') throw badRequest('Nur Seiten haben Inhalte zum Veröffentlichen.');
+    await ctx.extensions.runBefore('page:beforePublish', { page: before, userId: auth.user.id });
     ctx.versions.publish(id, auth.user.id, note);
     const page = before.status === 'published' ? pages.get(id)! : pages.update(id, { status: 'published' }, auth.user.id);
     const path = pages.pathOf(id);
@@ -393,6 +395,13 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.delete('/api/admin/pages/:id', { preHandler: guard('pages.delete') }, async (req) => {
     const target = assertPage(req, parseId(req));
     if (authOf(req).user.pageMounts?.includes(target.id)) throw forbidden('Den Einstiegspunkt deines Bereichs kannst du nicht löschen.');
+    // Extensions können das Löschen ablehnen – für die Seite selbst und jede Unterseite, die mit gelöscht würde
+    if (ctx.extensions.hasGuards('page:beforeDelete')) {
+      for (const pid of pages.subtreeIds(target.id)) {
+        const page = pages.get(pid);
+        if (page) await ctx.extensions.runBefore('page:beforeDelete', { page, userId: uid(req) });
+      }
+    }
     const removed = pages.delete(target.id);
     const [root] = removed;
     ctx.audit(req, 'page.delete', 'page', root.id, `Seite „${root.title}“ gelöscht (${removed.length} Seite(n) insgesamt)`);
@@ -414,7 +423,10 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     if (contentTypes.require(input.type).kind === 'record') throw badRequest(`„${input.type}“ ist ein Datensatz-Typ und kein Seitenelement.`);
     const fields = fieldsOf(input.type);
     // Neue Elemente dürfen leer starten – Pflichtfelder werden erst beim Speichern erzwungen.
-    const data = input.data === undefined ? emptyData(fields) : normalizeData(fields, input.data, ctx.values);
+    const checked = input.data === undefined ? emptyData(fields) : normalizeData(fields, input.data, ctx.values);
+    // Extensions dürfen vor dem Speichern prüfen/ablehnen/verändern – Verändertes wird erneut geprüft
+    const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId, type: input.type, data: checked, element: null, userId: uid(req) });
+    const data = guarded.data === checked ? checked : input.data === undefined ? normalizeDataLoose(fields, guarded.data, ctx.values) : normalizeData(fields, guarded.data, ctx.values);
     const element = elements.create(pageId, input.type, data, input.index, uid(req));
     void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
     return element;
@@ -465,7 +477,11 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         { element: current, editor: self ? null : who.name, self },
       );
     }
-    const data = input.data === undefined ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
+    let data = input.data === undefined ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
+    if (data !== undefined) {
+      const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId: current.pageId, type: current.type, data, element: current, userId: uid(req) });
+      if (guarded.data !== data) data = normalizeData(fieldsOf(current.type), guarded.data, ctx.values);
+    }
     if (input.settings?.environments?.length) {
       const known = new Set(ctx.settings.site().frontends.map((f) => f.name.toLowerCase()));
       const unknown = input.settings.environments.filter((e) => !known.has(e.toLowerCase()));

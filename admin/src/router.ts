@@ -53,6 +53,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'users', name: 'users', component: () => import('./views/UsersView.vue'), meta: { perm: 'users.manage', title: 'Benutzer' } },
       { path: 'roles', name: 'roles', component: () => import('./views/RolesView.vue'), meta: { perm: 'roles.manage', title: 'Rollen' } },
       { path: 'api', name: 'tokens', component: () => import('./views/TokensView.vue'), meta: { perm: 'tokens.manage', title: 'API' } },
+      // Eigene Bereiche von Extensions (Rechte prüft der Server je Modul)
+      { path: 'ext/:ext/:key', name: 'extension-module', component: () => import('./views/ExtensionModuleView.vue'), meta: { title: 'Erweiterung' } },
       { path: 'extensions', name: 'extensions', component: () => import('./views/ExtensionsView.vue'), meta: { perm: 'extensions.manage', title: 'Extensions' } },
       { path: 'settings', name: 'settings', component: () => import('./views/SettingsView.vue'), meta: { perm: 'settings.manage', title: 'Einstellungen' } },
       { path: 'activity', name: 'activity', component: () => import('./views/ActivityView.vue'), meta: { perm: 'audit.view', title: 'Aktivität' } },

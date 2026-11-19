@@ -199,12 +199,15 @@ export class DeliveryService {
       },
       page: await this.buildPage(page, snap, opts),
     };
-    if (site.includeNavigation) result.navigation = this.buildNavigation(snap);
+    if (site.includeNavigation) {
+      result.navigation = await this.extensions.applyTransform('delivery:navigation', this.buildNavigation(snap), { preview: opts.preview });
+    }
     return result;
   }
 
   navigation(opts: DeliveryOptions) {
-    return this.buildNavigation(this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts));
+    const nav = this.buildNavigation(this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts));
+    return this.extensions.applyTransform('delivery:navigation', nav, { preview: opts.preview });
   }
 
   /** Alle auslieferbaren Pfade in allen Sprachen, z. B. für statische Generierung. */
