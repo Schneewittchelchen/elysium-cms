@@ -3,6 +3,7 @@ import { computed, reactive, ref, type ComponentPublicInstance } from 'vue';
 import { PhPlus, PhStack } from '@phosphor-icons/vue';
 import ElementCard from './ElementCard.vue';
 import TypePicker from './TypePicker.vue';
+import InsertRail from './InsertRail.vue';
 import EmptyState from '../EmptyState.vue';
 import { errorMessage, http } from '../../lib/api';
 import { typeByKey } from '../../lib/stores';
@@ -183,23 +184,14 @@ function onDrop() {
 
     <ol v-else class="flex flex-col" @dragend="drag.id = drag.over = null">
       <li v-for="(el, i) in elements" :key="el.id" class="relative" @dragover="onDragOver(el, $event)" @drop.prevent="onDrop">
-        <!-- Einfügen zwischen Elementen -->
-        <div v-if="structural" class="group/insert relative flex h-7 items-center justify-center">
-          <span class="absolute inset-x-6 h-px bg-transparent transition-colors group-hover/insert:bg-brand/40" />
-          <button
-            class="relative z-10 grid size-5 scale-75 place-items-center rounded-full bg-brand text-on-brand opacity-0 transition group-hover/insert:scale-100 group-hover/insert:opacity-100"
-            title="Hier einfügen"
-            @click="picker = { open: true, index: i }"
-          >
-            <PhPlus :size="11" weight="bold" />
-          </button>
-        </div>
+        <!-- Einfügen zwischen Elementen (derselbe gestrichelte Button steht auch nach dem letzten Element) -->
+        <InsertRail v-if="structural" @add="picker = { open: true, index: i }" />
         <div v-else class="h-4" />
 
         <span
           v-if="drag.over === el.id && drag.id !== el.id"
           class="pointer-events-none absolute inset-x-0 z-10 h-[3px] rounded-full bg-brand"
-          :class="drag.after ? '-bottom-2' : 'top-[25px]'"
+          :class="drag.after ? '-bottom-2' : 'top-[61px]'"
         />
         <ElementCard
           :ref="(c) => setCard(el.id, c as ComponentPublicInstance | null)"
@@ -225,13 +217,11 @@ function onDrop() {
       </li>
     </ol>
 
-    <button
+    <!-- Am Ende: derselbe Button wie zwischen den Elementen -->
+    <InsertRail
       v-if="structural && elements.length"
-      class="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-[14.5px] font-semibold text-ink-2 transition-colors hover:border-brand hover:bg-brand-softer hover:text-brand"
-      @click="picker = { open: true, index: elements.length }"
-    >
-      <PhPlus :size="15" weight="bold" /> Element hinzufügen
-    </button>
+      @add="picker = { open: true, index: elements.length }"
+    />
 
     <TypePicker :open="picker.open" @close="picker.open = false" @pick="add" />
   </div>
