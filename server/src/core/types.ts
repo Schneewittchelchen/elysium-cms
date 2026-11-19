@@ -33,6 +33,10 @@ export interface PageRecord {
   /** Zeitplan: online ab / bis (ISO), unabhängig vom Status */
   publishAt: string | null;
   unpublishAt: string | null;
+  /** Version, die live ausgeliefert wird (null = noch nie veröffentlicht → Arbeitskopie) */
+  liveVersionId: number | null;
+  /** Arbeitskopie weicht von der Live-Version ab */
+  contentChanged: boolean;
 }
 
 export interface PageTranslation {

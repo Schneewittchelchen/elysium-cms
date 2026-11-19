@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import { PhCloudSlash, PhCursorText, PhNotePencil, PhRocketLaunch, PhStack, PhTranslate, PhX } from '@phosphor-icons/vue';
+import { PhCursorText, PhNotePencil, PhRocketLaunch, PhStack, PhTranslate, PhX } from '@phosphor-icons/vue';
 import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsPanel.vue';
 import PreviewPane from '../components/editor/PreviewPane.vue';
+import PublishControls from '../components/editor/PublishControls.vue';
 import { errorMessage, http } from '../lib/api';
-import { loadPages, loadTypes } from '../lib/stores';
+import { loadTypes, markPageChanged, patchPageInStore } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
@@ -106,9 +107,31 @@ function onInlineEdit(elementId: number, field: string, value: string) {
 }
 
 const busy = ref(false);
-const canPublish = computed(() => can('pages.publish') && !translating.value);
-/** Seite ist live → Speichern veröffentlicht die Änderungen sofort */
-const liveSave = computed(() => page.value?.status === 'published' && !translating.value);
+const canPublish = computed(() => can('pages.publish'));
+
+/** Gespeicherter Inhalt → bei Live-Seiten „Änderungen nicht live“ */
+function onContentChanged() {
+  if (!page.value) return;
+  page.value.updatedAt = new Date().toISOString();
+  page.value.contentChanged = page.value.liveVersionId != null;
+  markPageChanged(page.value.id);
+}
+
+function onPublished(updated: Page) {
+  if (!page.value) return;
+  Object.assign(page.value, { status: updated.status, contentChanged: updated.contentChanged, liveVersionId: updated.liveVersionId, publishedAt: updated.publishedAt });
+}
+
+/** Verwerfen auf Live-Stand → Elemente neu laden, Vorschau aktualisieren */
+const panelKey = ref(0);
+async function onDiscarded() {
+  const detail = await http.get<PageDetail>(`/api/admin/pages/${id.value}`);
+  elements.value = detail.elements;
+  drafts.value = [];
+  panelKey.value++;
+  await loadTranslation();
+  requestAnimationFrame(() => preview.value?.refresh());
+}
 
 async function saveAll(): Promise<boolean> {
   const failed = (await elementsPanel.value?.saveAll()) ?? 0;
@@ -119,22 +142,18 @@ async function saveAll(): Promise<boolean> {
   return true;
 }
 
-async function patchStatus(status: 'draft' | 'published') {
-  const updated = await http.patch<Page>(`/api/admin/pages/${id.value}`, { status });
-  if (page.value) page.value.status = updated.status;
-  await loadPages();
-}
-
-/** Speichern; mit publish=true geht die Seite danach gleich live */
+/** Speichern (Arbeitsstand); mit publish=true direkt veröffentlichen */
 async function save(publish = false) {
   busy.value = true;
   try {
     if (!(await saveAll())) return;
-    if (publish && page.value?.status !== 'published') {
-      await patchStatus('published');
-      toast.success('Gespeichert und veröffentlicht – die Seite ist live');
+    if (publish) {
+      const updated = await http.post<Page>(`/api/admin/pages/${id.value}/publish`, {});
+      onPublished(updated);
+      patchPageInStore(updated);
+      toast.success('Gespeichert und veröffentlicht – die Änderungen sind live');
     } else {
-      toast.success(page.value?.status === 'published' && !translating.value ? 'Gespeichert – Änderungen sind live' : 'Gespeichert');
+      toast.success(page.value?.status === 'published' ? 'Gespeichert – noch nicht live' : 'Gespeichert');
     }
   } catch (err) {
     toast.error(errorMessage(err));
@@ -148,17 +167,6 @@ function discardAll() {
   requestAnimationFrame(() => preview.value?.refresh());
 }
 
-async function setStatus(status: 'draft' | 'published') {
-  busy.value = true;
-  try {
-    await patchStatus(status);
-    toast.success(status === 'published' ? 'Seite ist live' : 'Seite zurückgezogen');
-  } catch (err) {
-    toast.error(errorMessage(err));
-  } finally {
-    busy.value = false;
-  }
-}
 
 // ⌘S / Strg+S speichert alles
 function onKey(e: KeyboardEvent) {
@@ -181,8 +189,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <p class="truncate text-[16px] leading-tight font-semibold tracking-[-0.02em]">{{ displayTitle }}</p>
         <p class="truncate font-mono text-[12px] text-ink-3">{{ displayPath }}</p>
       </div>
-      <span v-if="page.status === 'published'" class="badge badge-live shrink-0"><span class="size-1.5 rounded-full bg-published" /> Live</span>
-      <span v-else class="badge badge-draft shrink-0">Entwurf</span>
 
       <span class="flex-1" />
 
@@ -213,12 +219,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <PhNotePencil :size="16" /> Seite
       </RouterLink>
 
-      <template v-if="canPublish">
-        <button v-if="page.status === 'draft'" class="btn" :class="!dirtyCount && 'btn-primary'" :disabled="busy || dirtyCount > 0" :title="dirtyCount ? 'Erst die Änderungen speichern' : ''" @click="setStatus('published')">
-          <PhRocketLaunch :size="15" weight="fill" /> Veröffentlichen
-        </button>
-        <button v-else class="btn" :disabled="busy" @click="setStatus('draft')"><PhCloudSlash :size="15" /> Zurückziehen</button>
-      </template>
+      <PublishControls :page="page" :unsaved="dirtyCount" :translating="translating" @updated="onPublished" @discarded="onDiscarded" />
     </header>
 
     <!-- Frontend groß, Bearbeiten im Panel darüber -->
@@ -256,7 +257,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
           <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
             <ElementsPanel
               ref="elementsPanel"
-              :key="lang"
+              :key="`${lang}-${panelKey}`"
               v-model:elements="elements"
               v-model:translations="elementTranslations"
               :page-id="page.id"
@@ -265,6 +266,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
               :focus-id="focusId"
               @dirty="dirtyCount = $event"
               @drafts="drafts = $event"
+              @changed="onContentChanged"
             />
           </div>
         </aside>
@@ -286,21 +288,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
           <span class="size-2 rounded-full bg-draft" />
           <span class="mr-2 text-[14px] font-medium">{{ dirtyCount === 1 ? '1 ungespeicherte Änderung' : `${dirtyCount} ungespeicherte Änderungen` }}</span>
           <button class="btn btn-ghost" :disabled="busy" @click="discardAll">Verwerfen</button>
-          <template v-if="canPublish && page.status === 'draft'">
-            <button class="btn" :disabled="busy" title="Speichern, Seite bleibt Entwurf (⌘S)" @click="save()">Speichern</button>
-            <button class="btn btn-primary" :disabled="busy" @click="save(true)">
-              <PhRocketLaunch :size="15" weight="fill" /> Speichern & veröffentlichen
-            </button>
-          </template>
           <button
-            v-else
-            class="btn btn-primary"
+            class="btn"
+            :class="!canPublish && 'btn-primary'"
             :disabled="busy"
-            :title="liveSave ? 'Die Seite ist live – Änderungen sind nach dem Speichern sofort sichtbar (⌘S)' : 'Speichern (⌘S)'"
+            :title="page.status === 'published' ? 'Speichern – live geht es erst mit „Veröffentlichen“ (⌘S)' : 'Speichern, Seite bleibt Entwurf (⌘S)'"
             @click="save()"
           >
-            <PhRocketLaunch v-if="liveSave" :size="15" weight="fill" />
-            {{ liveSave ? 'Live speichern' : 'Speichern' }}
+            Speichern
+          </button>
+          <button v-if="canPublish" class="btn btn-primary" :disabled="busy" @click="save(true)">
+            <PhRocketLaunch :size="15" weight="fill" /> Speichern & veröffentlichen
           </button>
         </div>
       </Transition>

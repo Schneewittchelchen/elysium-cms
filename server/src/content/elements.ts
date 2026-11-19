@@ -118,7 +118,8 @@ export class ElementService {
     })();
   }
 
+  /** Seite als geändert markieren – die Arbeitskopie weicht jetzt von der Live-Version ab */
   private touchPage(pageId: number, userId: number | null) {
-    this.db.prepare('UPDATE pages SET updated_at = ?, updated_by = ? WHERE id = ?').run(now(), userId, pageId);
+    this.db.prepare('UPDATE pages SET updated_at = ?, updated_by = ?, content_changed = 1 WHERE id = ?').run(now(), userId, pageId);
   }
 }

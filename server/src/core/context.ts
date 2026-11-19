@@ -12,6 +12,7 @@ import { MediaService } from '../content/media';
 import { DeliveryService } from '../content/delivery';
 import { TranslationService } from '../content/translations';
 import { RedirectService } from '../content/redirects';
+import { VersionService } from '../content/versions';
 import type { ValueContext } from '../content/fields';
 import { randomToken } from '../lib/crypto';
 
@@ -29,6 +30,7 @@ export interface AppContext {
   delivery: DeliveryService;
   translations: TranslationService;
   redirects: RedirectService;
+  versions: VersionService;
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
   install: { token: string | null };
@@ -44,7 +46,10 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
   const elements = new ElementService(db);
   const media = new MediaService(db, config.uploadsDir);
   const translations = new TranslationService(db, pages);
-  const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations);
+  const versions = new VersionService(db);
+  // Bestand/Import: veröffentlichte Seiten ohne Live-Version einfrieren
+  if (settings.isInstalled()) versions.ensureLive();
+  const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions);
   const auditStmt = db.prepare(
     'INSERT INTO audit_log (user_id, action, entity, entity_id, summary, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
@@ -63,6 +68,7 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     delivery,
     translations,
     redirects: new RedirectService(db),
+    versions,
     values: {
       mediaExists: (id) => media.exists(id),
       pageExists: (id) => pages.exists(id),

@@ -349,8 +349,11 @@ describe('Element-Einstellungen', () => {
     const pages = (await api('GET', '/api/admin/pages')).json() as { id: number; title: string }[];
     const produkte = pages.find((p) => p.title === 'Produkte')!;
     const el = (await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'text', data: { headline: 'Neu', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] } } })).json();
-    const ids = async (url: string, headers: Record<string, string> = {}) =>
-      ((await t.req({ method: 'GET', url, headers })).json().page.elements as { id: number; anchor?: string }[]);
+    // Live liefert die veröffentlichte Version → vor jedem Abruf den Arbeitsstand veröffentlichen
+    const ids = async (url: string, headers: Record<string, string> = {}) => {
+      expect((await api('POST', `/api/admin/pages/${produkte.id}/publish`, {})).statusCode).toBe(200);
+      return (await t.req({ method: 'GET', url, headers })).json().page.elements as { id: number; anchor?: string }[];
+    };
     return { el, ids };
   }
 

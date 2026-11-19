@@ -147,8 +147,14 @@ const descendantCount = computed(() => {
         <span
           v-if="page.kind !== 'folder'"
           class="mx-1.5 size-[7px] shrink-0 rounded-full"
-          :class="page.status === 'published' ? 'bg-published' : 'shadow-[inset_0_0_0_1.5px_var(--draft)]'"
-          :title="page.status === 'published' ? 'Veröffentlicht' : 'Entwurf'"
+          :class="
+            page.status !== 'published'
+              ? 'shadow-[inset_0_0_0_1.5px_var(--draft)]'
+              : page.contentChanged
+                ? 'bg-published shadow-[0_0_0_2px_var(--surface),0_0_0_3.5px_var(--draft)]'
+                : 'bg-published'
+          "
+          :title="page.status !== 'published' ? 'Entwurf' : page.contentChanged ? 'Live – mit unveröffentlichten Änderungen' : 'Veröffentlicht'"
         />
         <span v-else class="mx-1.5 size-[7px] shrink-0" />
       </div>

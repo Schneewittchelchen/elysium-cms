@@ -4,6 +4,7 @@ import type { ElementService } from './elements';
 import type { MediaService } from './media';
 import type { ContentTypeService } from './content-types';
 import type { TranslationService } from './translations';
+import type { VersionService } from './versions';
 import type { ExtensionManager } from '../extensions/manager';
 import type { SettingsService } from '../core/settings';
 import type {
@@ -61,6 +62,7 @@ export class DeliveryService {
     private readonly extensions: ExtensionManager,
     private readonly settings: SettingsService,
     private readonly translations: TranslationService,
+    private readonly versions: VersionService,
   ) {}
 
   languages() {
@@ -225,8 +227,14 @@ export class DeliveryService {
       cursor = cursor.parentId != null ? snap.byId.get(cursor.parentId) : undefined;
     }
 
-    const all = this.elements.forPage(page.id, true);
-    const translated = snap.isDefault ? new Map<number, Record<string, unknown>>() : this.translations.elementsFor(snap.lang, all.map((e) => e.id));
+    // Live: eingefrorene Version. Vorschau: Arbeitskopie (inkl. unveröffentlichter Änderungen).
+    const live = opts.preview ? null : this.versions.live(page);
+    const all = live ? live.elements : this.elements.forPage(page.id, true);
+    const translated = snap.isDefault
+      ? new Map<number, Record<string, unknown>>()
+      : live
+        ? live.translations(snap.lang)
+        : this.translations.elementsFor(snap.lang, all.map((e) => e.id));
     const nowMs = Date.now();
     const env = opts.env?.toLowerCase();
     const elements = [];

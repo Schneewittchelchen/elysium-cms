@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import {
   PhBracketsCurly,
   PhCalendarBlank,
   PhCaretDown,
-  PhCloudSlash,
+  PhClockCounterClockwise,
   PhEye,
   PhFolderSimple,
   PhGlobeHemisphereWest,
@@ -14,7 +14,6 @@ import {
   PhMagnifyingGlass,
   PhMonitorPlay,
   PhPlus,
-  PhRocketLaunch,
   PhSliders,
   PhStack,
   PhTranslate,
@@ -23,9 +22,11 @@ import ElementsPanel from '../components/editor/ElementsPanel.vue';
 import PropertiesPanel from '../components/editor/PropertiesPanel.vue';
 import SeoPanel from '../components/editor/SeoPanel.vue';
 import TranslationPanel from '../components/editor/TranslationPanel.vue';
+import PublishControls from '../components/editor/PublishControls.vue';
+import VersionsPanel from '../components/editor/VersionsPanel.vue';
 import PopMenu from '../components/PopMenu.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
-import { loadPages, loadTypes } from '../lib/stores';
+import { loadPages, loadTypes, markPageChanged } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
@@ -37,7 +38,7 @@ const id = computed(() => Number(route.params.id));
 const page = ref<PageDetail | null>(null);
 const elements = ref<Element[]>([]);
 const loading = ref(true);
-const tab = ref<'content' | 'props' | 'seo'>('content');
+const tab = ref<'content' | 'props' | 'seo' | 'versions'>('content');
 const dirtyCount = ref(0);
 
 // ---------------------------------------------------------------- Sprachen
@@ -77,6 +78,48 @@ const langState = (code: string) => {
 };
 
 // ---------------------------------------------------------------- Laden
+
+/** Inhalte neu laden (nach Verwerfen/Wiederherstellen) – Karten werden frisch aufgebaut */
+const panelKey = ref(0);
+async function reloadContent() {
+  const detail = await http.get<PageDetail>(`/api/admin/pages/${id.value}`);
+  page.value = detail;
+  elements.value = detail.elements;
+  panelKey.value++;
+  await loadTranslation();
+}
+
+/** Gespeicherter Inhalt → bei Live-Seiten „Änderungen nicht live“ */
+function onContentChanged() {
+  if (!page.value) return;
+  page.value.updatedAt = new Date().toISOString();
+  page.value.contentChanged = page.value.liveVersionId != null;
+  markPageChanged(page.value.id);
+}
+
+// ⌘S / Strg+S speichert alle geänderten Elemente
+const elementsPanel = ref<InstanceType<typeof ElementsPanel> | null>(null);
+async function onKey(e: KeyboardEvent) {
+  if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's') return;
+  e.preventDefault();
+  if (!dirtyCount.value || !elementsPanel.value) return;
+  const failed = await elementsPanel.value.saveAll();
+  if (!failed) toast.success('Gespeichert');
+}
+onMounted(() => window.addEventListener('keydown', onKey));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+
+/** Nach Veröffentlichen: Versionsliste aktualisieren */
+const versionRevision = ref(0);
+function onPublished(updated: Page) {
+  onSaved(updated);
+  versionRevision.value++;
+}
+
+async function onRestored(updated: Page) {
+  onSaved(updated);
+  await reloadContent();
+}
 
 onMounted(async () => {
   try {
@@ -132,21 +175,6 @@ const scheduled = computed(() => {
   return null;
 });
 
-const publishing = ref(false);
-async function setStatus(status: 'draft' | 'published') {
-  publishing.value = true;
-  try {
-    const updated = await http.patch<Page>(`/api/admin/pages/${id.value}`, { status });
-    onSaved(updated);
-    await loadPages();
-    toast.success(status === 'published' ? 'Seite ist live' : 'Seite zurückgezogen');
-  } catch (err) {
-    toast.error(errorMessage(err));
-  } finally {
-    publishing.value = false;
-  }
-}
-
 function openFrontend(base: string) {
   window.open(`${base}${displayPath.value === '/' ? '/' : displayPath.value}`, '_blank', 'noopener');
 }
@@ -188,8 +216,6 @@ const kindIcon = computed(() =>
             <div class="mt-3 flex flex-wrap items-center gap-3">
               <h1 class="min-w-0 flex-1 truncate">{{ displayTitle }}</h1>
               <template v-if="page.kind !== 'folder'">
-                <span v-if="page.status === 'published'" class="badge badge-live"><span class="size-1.5 rounded-full bg-published" /> Live</span>
-                <span v-else class="badge badge-draft"><span class="size-1.5 rounded-full border border-draft" /> Entwurf</span>
                 <span v-if="scheduled" class="badge badge-draft"><PhCalendarBlank :size="12" /> {{ scheduled }}</span>
 
                 <RouterLink v-if="page.kind === 'page'" :to="`/visual/${page.id}`" class="btn hover:no-underline" title="Frontend groß anzeigen und Elemente per Klick bearbeiten">
@@ -220,19 +246,20 @@ const kindIcon = computed(() =>
                     </span>
                   </button>
                 </PopMenu>
-                <template v-if="can('pages.publish') && !translating">
-                  <button v-if="page.status === 'draft'" class="btn btn-primary" :disabled="publishing" @click="setStatus('published')">
-                    <PhRocketLaunch :size="15" weight="fill" /> Veröffentlichen
-                  </button>
-                  <button v-else class="btn" :disabled="publishing" @click="setStatus('draft')"><PhCloudSlash :size="15" /> Zurückziehen</button>
-                </template>
+                <PublishControls
+                  :page="page"
+                  :unsaved="dirtyCount"
+                  :translating="translating"
+                  @updated="onPublished"
+                  @discarded="reloadContent"
+                />
               </template>
               <span v-else class="badge">Ordner</span>
             </div>
 
             <div class="mt-2 flex flex-wrap items-center gap-3">
               <p class="text-[13.5px] text-ink-3">
-                Zuletzt geändert {{ relativeTime(page.updatedAt) }}<template v-if="page.publishedAt"> · live seit {{ relativeTime(page.publishedAt) }}</template>
+                Zuletzt geändert {{ relativeTime(page.updatedAt) }}
               </p>
               <span class="flex-1" />
               <!-- Sprachumschalter -->
@@ -267,6 +294,9 @@ const kindIcon = computed(() =>
               <button v-if="page.kind === 'page' && !translating" class="tab" role="tab" :aria-selected="tab === 'seo'" @click="tab = 'seo'">
                 <PhMagnifyingGlass :size="16" /> SEO
               </button>
+              <button v-if="page.kind === 'page'" class="tab" role="tab" :aria-selected="tab === 'versions'" @click="tab = 'versions'">
+                <PhClockCounterClockwise :size="16" /> Versionen
+              </button>
             </nav>
           </div>
         </header>
@@ -278,13 +308,15 @@ const kindIcon = computed(() =>
           </div>
           <ElementsPanel
             v-if="tab === 'content' && page.kind === 'page'"
-            :key="lang"
+            ref="elementsPanel"
+            :key="`${lang}-${panelKey}`"
             v-model:elements="elements"
             v-model:translations="elementTranslations"
             :page-id="page.id"
             :lang="translating ? lang : null"
             :lang-name="langName"
             @dirty="dirtyCount = $event"
+            @changed="onContentChanged"
           />
           <template v-else-if="tab === 'props'">
             <TranslationPanel
@@ -300,6 +332,7 @@ const kindIcon = computed(() =>
             <PropertiesPanel v-else class="pt-3" :page="page" @saved="onSaved" />
           </template>
           <SeoPanel v-else-if="tab === 'seo'" class="pt-3" :page="page" @saved="onSaved" />
+          <VersionsPanel v-else-if="tab === 'versions'" class="pt-3" :page-id="page.id" :revision="versionRevision" @restored="onRestored" />
         </div>
       </template>
     </div>
