@@ -165,7 +165,7 @@ An jede Bild-URL lassen sich Parameter hängen:
 /uploads/abc.jpg?w=400&format=avif&q=70    AVIF mit Qualität 70
 ```
 
-Zugeschnitten wird um den **Fokuspunkt**, den du in der Medienverwaltung per Klick ins Bild setzt (im JSON als `focus: { x, y }`). Varianten werden zwischengespeichert; Werte werden gerundet und begrenzt (max. 2560 px).
+Zugeschnitten wird um den **Fokuspunkt**, den du in der Medienverwaltung per Klick ins Bild setzt (im JSON als `focus: { x, y }`). Varianten werden zwischengespeichert; Werte werden gerundet und begrenzt (max. 2560 px). Pro Bild bleiben höchstens 60 Varianten gespeichert (die ältesten weichen), und das Erzeugen neuer Varianten ist pro IP gedrosselt – wer immer dieselben Größen abruft, merkt davon nichts.
 
 ### Seiten planen
 
@@ -497,7 +497,7 @@ sqlite3 data/mediend.sqlite ".backup 'backup.sqlite'" && tar czf uploads.tgz dat
 - **Caching:** Antworten mit Token oder Session sind `private, no-store` mit `Vary: Authorization, Cookie` – nichts Geschütztes landet in einem CDN.
 - **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext.
 - **Eingaben** werden mit Zod bzw. gegen die Felddefinitionen validiert; unbekannte Felder werden verworfen. Richtext wird gegen eine Whitelist neu aufgebaut, `javascript:`-Links fliegen raus.
-- **Uploads:** Dateityp wird an den Bytes erkannt, nicht an der Endung. Erlaubt: JPG, PNG, GIF, WebP, AVIF, PDF, MP4. SVG ist bewusst gesperrt. Zufällige Dateinamen, `nosniff`-Header.
+- **Uploads:** Dateityp wird an den Bytes erkannt, nicht an der Endung. Erlaubt: JPG, PNG, GIF, WebP, AVIF, PDF, MP4. SVG ist bewusst gesperrt. Zufällige Dateinamen, `nosniff`-Header. Bilder über 50 Megapixel werden abgelehnt (Dekompressionsbomben); Bild-Varianten sind in Anzahl, Tempo und Parallelität begrenzt.
 - **Import:** Importdateien werden wie Benutzereingaben geprüft und gesäubert – nichts gelangt ungeprüft in die Datenbank.
 - **Export & Import** betreffen alle Inhalte und brauchen deshalb alle zugehörigen Rechte und einen uneingeschränkten Seitenbereich.
 - **Admin-API nur für Angemeldete:** Anfragen ohne Sitzung werden abgewiesen, bevor ihr Inhalt überhaupt eingelesen wird.

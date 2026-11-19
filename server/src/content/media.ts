@@ -6,8 +6,10 @@ import { now } from '../db/connection';
 import { badRequest, notFound } from '../lib/errors';
 import { randomToken } from '../lib/crypto';
 import type { MediaRecord } from '../core/types';
+import { MAX_PIXELS } from './images';
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_IMAGE_SIDE = 16_000;
 
 interface Signature {
   mime: string;
@@ -127,6 +129,10 @@ export class MediaService {
         height = dim.height ?? null;
       } catch {
         throw badRequest('Das Bild konnte nicht gelesen werden.');
+      }
+      // Winzige Datei, riesige Abmessungen = Dekompressionsbombe: würde beim Verkleinern den Speicher sprengen
+      if (width && height && (width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE || width * height > MAX_PIXELS)) {
+        throw badRequest(`Das Bild ist zu groß (${width} × ${height} px). Erlaubt sind höchstens ${MAX_PIXELS / 1_000_000} Megapixel.`);
       }
     }
 
