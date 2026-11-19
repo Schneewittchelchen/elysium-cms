@@ -1,6 +1,6 @@
 import { computed, reactive } from 'vue';
 import { http } from './api';
-import type { ContentType, Media, Page } from './types';
+import type { ContentType, Media, Page, RecordItem } from './types';
 
 // ---------------------------------------------------------------- Seitenbaum
 
@@ -80,12 +80,38 @@ export async function loadTypes(force = false) {
 export const typeByKey = (key: string) => typeStore.types.find((t) => t.key === key);
 
 /** Inhaltstypen nach Gruppe – „Weitere“ (ohne Gruppe) immer zuletzt */
+/** Nur Bausteine für Seiten (keine Datensatz-Typen) */
+export const elementTypes = () => typeStore.types.filter((t) => t.kind !== 'record');
+export const recordTypes = () => typeStore.types.filter((t) => t.kind === 'record');
+
 export function groupTypes<T extends { group: string }>(types: T[]): { name: string; types: T[] }[] {
   const map = new Map<string, T[]>();
   for (const t of types) map.set(t.group || '', [...(map.get(t.group || '') ?? []), t]);
   return [...map.entries()]
     .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'de')))
     .map(([name, list]) => ({ name: name || 'Weitere', types: list }));
+}
+
+// ---------------------------------------------------------------- Datensatz-Cache (für Verweis-Felder)
+
+type RecordSummary = Omit<RecordItem, 'data'>;
+const recordCache = new Map<string, Promise<RecordSummary[]>>();
+
+export function getRecords(type: string, force = false): Promise<RecordSummary[]> {
+  if (force || !recordCache.has(type)) {
+    const p = http.get<RecordSummary[]>(`/api/admin/records?type=${encodeURIComponent(type)}`).catch(() => {
+      recordCache.delete(type);
+      return [] as RecordSummary[];
+    });
+    recordCache.set(type, p);
+  }
+  return recordCache.get(type)!;
+}
+
+/** Nach Änderungen an Datensätzen Listen neu laden */
+export function invalidateRecords(type?: string) {
+  if (type) recordCache.delete(type);
+  else recordCache.clear();
 }
 
 // ---------------------------------------------------------------- Medien-Cache

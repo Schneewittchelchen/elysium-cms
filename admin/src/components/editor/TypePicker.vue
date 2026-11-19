@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { PhMagnifyingGlass, PhPuzzlePiece } from '@phosphor-icons/vue';
 import Modal from '../Modal.vue';
 import { typeIcon } from '../../lib/icons';
-import { groupTypes, typeStore } from '../../lib/stores';
+import { elementTypes, groupTypes } from '../../lib/stores';
 import type { ContentType } from '../../lib/types';
 
 const props = defineProps<{ open: boolean; allowed?: string[]; title?: string }>();
@@ -19,7 +19,7 @@ watch(
   },
 );
 
-const available = computed(() => typeStore.types.filter((t) => !props.allowed?.length || props.allowed.includes(t.key)));
+const available = computed(() => elementTypes().filter((t) => !props.allowed?.length || props.allowed.includes(t.key)));
 const groups = computed(() => groupTypes(available.value));
 const list = computed(() => {
   const term = q.value.trim().toLowerCase();

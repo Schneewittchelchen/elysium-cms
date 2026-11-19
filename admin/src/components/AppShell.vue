@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import {
   PhCaretUpDown,
   PhClockCounterClockwise,
+  PhDatabase,
   PhGearSix,
   PhImages,
   PhKey,
@@ -40,6 +41,7 @@ const groups = computed(() =>
         { to: '/', label: 'Übersicht', icon: PhSquaresFour, exact: true },
         { to: '/pages', label: 'Seiten', icon: PhTreeStructure, perm: 'pages.view' },
         { to: '/visual', label: 'Vorschau', icon: PhMonitorPlay, perm: 'pages.view' },
+        { to: '/records', label: 'Datensätze', icon: PhDatabase, perm: 'pages.view' },
         { to: '/content-types', label: 'Inhaltstypen', icon: PhShapes, perm: 'pages.view' },
         { to: '/media', label: 'Medien', icon: PhImages, perm: 'media.view' },
         { to: '/redirects', label: 'Weiterleitungen', icon: PhArrowsSplit, perm: 'redirects.manage' },

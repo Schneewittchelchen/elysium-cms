@@ -222,6 +222,33 @@ const migrations: Migration[] = [
       ALTER TABLE pages ADD COLUMN content_changed INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    version: 6,
+    name: 'records (collections) + record permissions',
+    up: /* sql */ `
+      ALTER TABLE content_types ADD COLUMN kind TEXT NOT NULL DEFAULT 'element';
+
+      CREATE TABLE records (
+        id             INTEGER PRIMARY KEY,
+        type_key       TEXT NOT NULL,
+        data           TEXT NOT NULL DEFAULT '{}',
+        published_data TEXT,
+        status         TEXT NOT NULL DEFAULT 'draft',
+        published_at   TEXT,
+        created_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at     TEXT NOT NULL,
+        updated_at     TEXT NOT NULL
+      );
+      CREATE INDEX records_type ON records(type_key, created_at);
+
+      -- Wer Seiten bearbeiten/veröffentlichen darf, darf das auch mit Datensätzen
+      UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'records.edit')
+        WHERE EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE value = 'pages.edit');
+      UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'records.publish')
+        WHERE EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE value = 'pages.publish');
+    `,
+  },
 ];
 
 export function migrate(db: Database.Database) {

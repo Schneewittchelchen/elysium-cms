@@ -12,6 +12,8 @@ const CORE: PermissionDef[] = [
   { key: 'pages.edit', label: 'Seiten & Inhalte bearbeiten', group: 'Inhalte' },
   { key: 'pages.publish', label: 'Seiten veröffentlichen', group: 'Inhalte' },
   { key: 'pages.delete', label: 'Seiten löschen', group: 'Inhalte' },
+  { key: 'records.edit', label: 'Datensätze anlegen, bearbeiten & löschen', group: 'Inhalte' },
+  { key: 'records.publish', label: 'Datensätze veröffentlichen', group: 'Inhalte' },
   { key: 'contentTypes.manage', label: 'Inhaltstypen verwalten', group: 'Inhalte' },
   { key: 'redirects.manage', label: 'Weiterleitungen verwalten', group: 'Inhalte' },
   { key: 'media.view', label: 'Medien ansehen', group: 'Medien' },

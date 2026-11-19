@@ -9,7 +9,8 @@ export type FieldType =
   | 'link'
   | 'media'
   | 'repeater'
-  | 'blocks';
+  | 'blocks'
+  | 'record';
 
 export interface FieldOption {
   value: string;
@@ -32,6 +33,8 @@ export interface FieldDef {
   fields?: FieldDef[];
   maxItems?: number;
   allowedTypes?: string[];
+  /** Für „record“: Datensatz-Typ, auf den verwiesen wird */
+  recordType?: string;
 }
 
 export interface User {
@@ -153,10 +156,33 @@ export interface ContentType {
   description: string;
   icon: string;
   group: string;
+  /** 'element' = Baustein für Seiten, 'record' = eigenständige Datensätze */
+  kind: 'element' | 'record';
   fields: FieldDef[];
   source: string;
   readOnly: boolean;
   usage?: number;
+}
+
+export interface RecordType {
+  key: string;
+  name: string;
+  icon: string;
+  description: string;
+  count: number;
+}
+
+export interface RecordItem {
+  id: number;
+  type: string;
+  title: string;
+  data: Record<string, unknown>;
+  status: 'draft' | 'published';
+  contentChanged: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  updatedBy: { id: number; name: string } | null;
 }
 
 export interface Media {
