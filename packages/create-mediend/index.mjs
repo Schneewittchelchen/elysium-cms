@@ -183,6 +183,17 @@ if (fs.existsSync(target) && fs.readdirSync(target).length > 0) {
   process.exit(1);
 }
 
+// Port und Ordner landen in .env, im Dateisystem und (mit --start) in einem Befehl – deshalb immer prüfen,
+// auch wenn sie per --config oder als Argument kamen und der Dialog übersprungen wurde.
+if (!/^\d{2,5}$/.test(String(answers.port)) || Number(answers.port) < 1 || Number(answers.port) > 65535) {
+  console.error('Der Port muss eine Zahl zwischen 1 und 65535 sein.');
+  process.exit(1);
+}
+if (typeof answers.dir !== 'string' || !/^[\w.\/\\:~ -]+$/.test(answers.dir)) {
+  console.error('Der Projektordner enthält unzulässige Zeichen.');
+  process.exit(1);
+}
+
 const s = p.spinner();
 
 // 1. Dateien kopieren
