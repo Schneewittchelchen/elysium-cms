@@ -171,6 +171,12 @@ Zugeschnitten wird um den **Fokuspunkt**, den du in der Medienverwaltung per Kli
 
 Unter **Eigenschaften → Zeitplan** legst du „Online ab“ und „Offline ab“ fest. Geprüft wird bei jedem Abruf – kein Cronjob nötig.
 
+### Seiten nur in bestimmten Umgebungen
+
+Unter **Eigenschaften → Umgebungen** beschränkst du eine Seite auf einzelne Frontends – z. B. „nur Staging“, um einen neuen Bereich erst dort zu testen. Das gilt auch für alle Unterseiten. Eine beschränkte Seite bekommt nur ein Frontend, das sich ausweist (`?env=Staging` oder Header `X-Mediend-Env: Staging`); für alle anderen existiert sie nicht (404, nicht in `navigation`, `routes` und Sitemap). Ändern darf das nur, wer veröffentlichen darf. Im Seitenbaum zeigt ein kleiner Globus die Beschränkung an.
+
+> Der Umgebungsname ist kein Geheimnis: Wer ihn kennt, kann beschränkte Seiten und Elemente abrufen. Für wirklich Vertrauliches die Seite als Entwurf lassen oder die Auslieferung auf Tokens umstellen.
+
 ### Weitere Endpunkte
 
 | Endpunkt | Inhalt |

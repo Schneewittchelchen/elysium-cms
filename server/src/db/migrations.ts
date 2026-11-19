@@ -249,6 +249,13 @@ const migrations: Migration[] = [
         WHERE EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE value = 'pages.publish');
     `,
   },
+  {
+    version: 7,
+    name: 'pages: restrict to environments (frontends)',
+    up: `
+      ALTER TABLE pages ADD COLUMN environments TEXT NOT NULL DEFAULT '[]';
+    `,
+  },
 ];
 
 export function migrate(db: Database.Database) {

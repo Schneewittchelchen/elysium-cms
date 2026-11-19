@@ -236,6 +236,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         meta: metaSchema.optional(),
         publishAt: z.union([z.null(), z.iso.datetime({ offset: true })]).optional(),
         unpublishAt: z.union([z.null(), z.iso.datetime({ offset: true })]).optional(),
+        environments: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
       })
       .refine((v) => !v.publishAt || !v.unpublishAt || Date.parse(v.publishAt) < Date.parse(v.unpublishAt), {
         message: '„Offline ab“ muss nach „Online ab“ liegen',
@@ -259,6 +260,16 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       throw forbidden('Nur Personen mit Veröffentlichungsrecht können die Startseite festlegen.');
     }
     if (input.meta?.ogImage && !ctx.media.exists(input.meta.ogImage)) throw badRequest('Das Social-Media-Bild existiert nicht.');
+    // Umgebungen (z. B. „nur Staging“) bestimmen, wo die Seite öffentlich ist → wie der Zeitplan nur mit Veröffentlichungsrecht
+    if (input.environments !== undefined) {
+      const frontends = ctx.settings.site().frontends;
+      const unknown = input.environments.filter((e) => !frontends.some((f) => f.name.toLowerCase() === e.toLowerCase()));
+      if (unknown.length) throw badRequest(`Unbekannte Umgebung: ${unknown.join(', ')}. Lege sie unter Einstellungen → Frontends an.`);
+      // Schreibweise der Einstellungen übernehmen, Dopplungen entfernen
+      input.environments = [...new Set(input.environments.map((e) => frontends.find((f) => f.name.toLowerCase() === e.toLowerCase())!.name))];
+      const changed = [...input.environments].sort().join('|') !== [...before.environments].sort().join('|');
+      if (changed && !auth.can('pages.publish')) throw forbidden('In welchen Umgebungen eine Seite erscheint, ändert nur, wer veröffentlichen darf.');
+    }
 
     const pathChange = (input.slug !== undefined && input.slug !== before.slug) || input.isHome !== undefined || input.kind !== undefined;
     // Änderung und Einfrieren gehören zusammen: Eine veröffentlichte Seite darf nie ohne Live-Version dastehen –
