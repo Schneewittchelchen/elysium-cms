@@ -25,6 +25,11 @@ export interface AppConfig {
   publicUrl?: string;
   /** Fester Installations-Token (z. B. für automatisierte Deployments). Sonst zufällig erzeugt. */
   installToken?: string;
+  /**
+   * Darf das Backend das Grundgerüst einer neuen Extension im Extension-Ordner anlegen („Eigene erstellen“)?
+   * In der Entwicklung ja; in Produktion nur mit MEDIEND_ALLOW_SCAFFOLD=true (Code gehört dort ins Deployment).
+   */
+  allowScaffold: boolean;
 }
 
 /**
@@ -59,6 +64,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     production: env.NODE_ENV === 'production',
     logLevel: env.LOG_LEVEL ?? 'info',
     installToken: env.MEDIEND_INSTALL_TOKEN || undefined,
+    allowScaffold: env.MEDIEND_ALLOW_SCAFFOLD ? env.MEDIEND_ALLOW_SCAFFOLD === 'true' : env.NODE_ENV !== 'production',
     publicUrl: env.MEDIEND_PUBLIC_URL ? env.MEDIEND_PUBLIC_URL.replace(/\/+$/, '') : undefined,
     ...overrides,
   };

@@ -282,8 +282,9 @@ describe('Extensions', () => {
   it('lädt die mitgelieferten Extensions aus dem Ordner', async () => {
     t = await createTestApp({ demo: true, realExtensions: true });
     const list = (await api('GET', '/api/admin/extensions')).json() as { name: string; error: string | null }[];
-    expect(list.map((e) => e.name).sort()).toEqual(['reading-time', 'webhooks']);
-    expect(list.every((e) => e.error === null)).toBe(true);
+    // (im Ordner dürfen weitere, selbst angelegte Extensions liegen)
+    expect(list.map((e) => e.name)).toEqual(expect.arrayContaining(['reading-time', 'webhooks']));
+    expect(list.filter((e) => ['reading-time', 'webhooks'].includes(e.name)).every((e) => e.error === null)).toBe(true);
     await api('POST', '/api/admin/extensions/reading-time/enable');
     expect((await t.req({ method: 'GET', url: '/page/produkte' })).json().page.readingTime.minutes).toBeGreaterThan(0);
   });
