@@ -1,9 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { authOf, guard } from '../auth/guard';
-import { badRequest, forbidden, invalidFields, notFound } from '../lib/errors';
+import { HttpError, badRequest, conflict, forbidden, invalidFields, notFound } from '../lib/errors';
+import { ALL } from '../auth/permissions';
+import { assertValidFieldDefs, fieldListSchema, type FieldDef } from '../content/fields';
+import { EXTENSION_EVENTS, generateExtension, validateDraft, type ExtensionDraft } from '../extensions/template';
 import { randomToken, sha256 } from '../lib/crypto';
 import { siteSettingsSchema } from '../core/settings';
 import { MAX_UPLOAD_BYTES } from '../content/media';
@@ -187,6 +192,87 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       return { ...e, settings };
     }),
   );
+
+  // ---- Grundgerüst einer eigenen Extension anlegen („Eigene erstellen“)
+  //
+  // Extensions laufen mit vollen Rechten auf dem Server. Deshalb nimmt dieser Endpunkt KEINEN Code entgegen,
+  // sondern nur die Angaben aus dem Baukasten: Sie werden streng geprüft, und der Server erzeugt die Datei selbst
+  // aus der festen Vorlage (Benutzertexte landen dort nur als maskierte Zeichenketten). Vorhandenes wird nie
+  // überschrieben, geschrieben wird ausschließlich extensions/<name>/index.ts.
+  const scaffoldState = () =>
+    ctx.config.allowScaffold
+      ? { allowed: true as const }
+      : { allowed: false as const, reason: 'In Produktion ausgeschaltet (MEDIEND_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.' };
+
+  app.get('/api/admin/extensions/scaffold', { preHandler: guard('extensions.manage') }, async (req) => ({
+    ...scaffoldState(),
+    admin: authOf(req).can(ALL),
+  }));
+
+  const sectionFields = (enabled: boolean, fields: unknown) => {
+    if (!enabled) return [];
+    const parsed = fieldListSchema.parse(fields) as FieldDef[];
+    assertValidFieldDefs(parsed);
+    return parsed;
+  };
+  const scaffoldInput = z.object({
+    name: z.string().max(60),
+    title: z.string().trim().max(80),
+    description: z.string().trim().max(200).default(''),
+    author: z.string().trim().max(80).default(''),
+    version: z.string().max(20),
+    events: z.array(z.enum(EXTENSION_EVENTS.map((e) => e.key) as [ExtensionDraft['events'][number], ...ExtensionDraft['events']])).max(20).default([]),
+    transform: z.object({ enabled: z.boolean(), key: z.string().max(60) }),
+    contentType: z.object({ enabled: z.boolean(), key: z.string().max(60), name: z.string().trim().max(80), group: z.string().trim().max(40), fields: z.unknown() }),
+    settings: z.object({ enabled: z.boolean(), fields: z.unknown() }),
+    route: z.object({ enabled: z.boolean(), path: z.string().max(80), protected: z.boolean(), permissionLabel: z.string().trim().max(80) }),
+    records: z.object({ enabled: z.boolean(), key: z.string().max(60), name: z.string().trim().max(80), fields: z.unknown() }).default({ enabled: false, key: '', name: '', fields: [] }),
+    module: z.object({ enabled: z.boolean(), key: z.string().max(60), label: z.string().trim().max(80) }).default({ enabled: false, key: 'uebersicht', label: '' }),
+    guard: z.object({ enabled: z.boolean() }).default({ enabled: false }),
+    task: z.object({ enabled: z.boolean(), everyMinutes: z.number().int() }).default({ enabled: false, everyMinutes: 60 }),
+  });
+
+  app.post('/api/admin/extensions/scaffold', { preHandler: guard('extensions.manage') }, async (req) => {
+    if (!authOf(req).can(ALL)) throw forbidden('Code-Dateien auf dem Server anlegen dürfen nur Administratoren.');
+    const state = scaffoldState();
+    if (!state.allowed) throw forbidden(state.reason);
+
+    const input = scaffoldInput.parse(req.body);
+    const draft: ExtensionDraft = {
+      ...input,
+      contentType: { ...input.contentType, fields: sectionFields(input.contentType.enabled, input.contentType.fields) },
+      settings: { ...input.settings, fields: sectionFields(input.settings.enabled, input.settings.fields) },
+      records: { ...input.records, fields: sectionFields(input.records.enabled, input.records.fields) },
+    };
+    const problems = validateDraft(draft);
+    // Schlüssel eigener Typen dürfen nicht mit vorhandenen Inhaltstypen kollidieren (sonst bliebe der neue unsichtbar)
+    for (const part of [draft.records, draft.contentType]) {
+      if (part.enabled && ctx.contentTypes.get(part.key)) problems.name ??= `Es gibt schon einen Inhaltstyp „${part.key}“ – bitte einen anderen Namen wählen.`;
+    }
+    if (Object.keys(problems).length) throw invalidFields(problems);
+
+    const root = path.resolve(ctx.config.extensionsDir);
+    const dir = path.join(root, draft.name);
+    // Der Name ist per Muster geprüft – trotzdem sicherstellen, dass der Ordner direkt im Extension-Ordner liegt
+    if (path.dirname(dir) !== root || path.basename(dir) !== draft.name) throw badRequest('Ungültiger Name.');
+    const taken = conflict(`Unter extensions/${draft.name} liegt bereits etwas – wähle einen anderen Namen.`);
+    if (ctx.extensions.has(draft.name) || fs.existsSync(dir)) throw taken;
+    try {
+      fs.mkdirSync(root, { recursive: true });
+      fs.mkdirSync(dir); // ohne „recursive“: schlägt fehl, falls es den Ordner inzwischen gibt
+      fs.writeFileSync(path.join(dir, 'index.ts'), generateExtension(draft), { flag: 'wx', mode: 0o644 });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'EEXIST') throw taken;
+      req.log.error({ err }, 'Extension-Grundgerüst konnte nicht angelegt werden');
+      throw new HttpError(500, 'NOT_WRITABLE', 'Der Extension-Ordner ist nicht beschreibbar. Lade die Datei herunter und lege sie von Hand ab.');
+    }
+    // Gleich als eingeschaltet vormerken: Sobald der Server die Datei beim nächsten Start findet, ist sie aktiv –
+    // ohne weiteren Handgriff. (Ausschalten geht jederzeit unter „Installiert“.)
+    db.prepare("INSERT INTO extensions (name, enabled, settings, updated_at) VALUES (?, 1, '{}', ?) ON CONFLICT(name) DO UPDATE SET enabled = 1, updated_at = excluded.updated_at").run(draft.name, now());
+    ctx.audit(req, 'extension.scaffold', 'extension', draft.name, `Extension „${draft.name}“ angelegt und eingeschaltet`);
+    return { path: `extensions/${draft.name}/index.ts`, restart: true, enabled: true };
+  });
 
   app.post('/api/admin/extensions/:name/:action', { preHandler: guard('extensions.manage') }, async (req) => {
     const { name, action } = z.object({ name: z.string().max(60), action: z.enum(['enable', 'disable']) }).parse(req.params);
