@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { PhCaretDown, PhHammer, PhPlugs, PhPuzzlePiece, PhWarningCircle } from '@phosphor-icons/vue';
+import { PhCaretDown, PhDotsThree, PhHammer, PhPlugs, PhPuzzlePiece, PhTrash, PhWarningCircle } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
+import PopMenu from '../components/PopMenu.vue';
 import EmptyState from '../components/EmptyState.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import ExtensionBuilder from '../components/extensions/ExtensionBuilder.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadTypes } from '../lib/stores';
 import { loadModules } from '../lib/session';
-import { clone, relativeTime, toast } from '../lib/ui';
+import { clone, confirmDialog, relativeTime, toast } from '../lib/ui';
 import type { Extension } from '../lib/types';
 
 // Zwei Bereiche: installierte Extensions und der Baukasten für eine eigene (in der Adresse merkbar: ?tab=neu)
@@ -58,6 +59,35 @@ async function saveSettings(ext: Extension) {
     toast.success('Einstellungen gespeichert');
   } catch (err) {
     errors[ext.name] = fieldErrors(err);
+    toast.error(errorMessage(err));
+  }
+}
+
+// Deinstallieren (Ordner wandert in den Papierkorb) – nur, wo der Server Dateiänderungen erlaubt
+const canUninstall = ref(false);
+onMounted(async () => {
+  const s = await http.get<{ allowed: boolean; admin: boolean }>('/api/admin/extensions/scaffold').catch(() => null);
+  canUninstall.value = !!s?.allowed && !!s.admin;
+});
+async function uninstall(ext: Extension) {
+  const parts: string[] = [];
+  if (ext.usage.elements) parts.push(`${ext.usage.elements} Element${ext.usage.elements === 1 ? '' : 'e'} auf Seiten`);
+  if (ext.usage.records) parts.push(`${ext.usage.records} Datens${ext.usage.records === 1 ? 'atz' : 'ätze'}`);
+  const ok = await confirmDialog({
+    title: `„${ext.title}“ deinstallieren?`,
+    message:
+      `Die Extension wird sofort abgeschaltet, ihr Ordner wandert in den Papierkorb (extensions/.papierkorb) und ihre Einstellungen werden gelöscht.` +
+      (parts.length ? ` ${parts.join(' und ')} ${ext.usage.elements + ext.usage.records === 1 ? 'verwendet' : 'verwenden'} ihre Inhaltstypen – sie bleiben gespeichert, werden aber nicht mehr angezeigt oder ausgeliefert.` : ''),
+    confirmLabel: 'Deinstallieren',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    const res = await http.del<{ trash: string }>(`/api/admin/extensions/${ext.name}`);
+    extensions.value = extensions.value.filter((e) => e.name !== ext.name);
+    await Promise.all([loadTypes(true), loadModules()]);
+    toast.success(`Deinstalliert – der Ordner liegt unter ${res.trash}`);
+  } catch (err) {
     toast.error(errorMessage(err));
   }
 }
@@ -165,7 +195,16 @@ const EVENT_LABELS: Record<string, string> = {
               <span v-for="p in ext.permissions" :key="p" class="badge">Recht: {{ p }}</span>
             </div>
           </div>
-          <ToggleSwitch :model-value="ext.enabled" :disabled="!!ext.error" @update:model-value="toggle(ext, $event)" />
+          <!-- Schalter + „…“-Menü wie im Seitenbaum: Deinstallieren liegt eine Ebene tiefer, nicht direkt neben dem Schalter -->
+          <div class="-my-1 flex shrink-0 items-center gap-1.5" :class="canUninstall && '-mr-2'">
+            <ToggleSwitch :model-value="ext.enabled" :disabled="!!ext.error" @update:model-value="toggle(ext, $event)" />
+            <PopMenu v-if="canUninstall" :width="210">
+              <template #trigger>
+                <button class="icon-btn icon-btn-sm" :aria-label="`Weitere Aktionen für ${ext.title}`"><PhDotsThree :size="17" weight="bold" /></button>
+              </template>
+              <button class="menu-item menu-item-danger" @click="uninstall(ext)"><PhTrash :size="17" /> Deinstallieren</button>
+            </PopMenu>
+          </div>
         </div>
 
         <!-- Regelmäßige Aufgaben: wann zuletzt gelaufen, sofort starten -->

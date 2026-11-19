@@ -226,3 +226,75 @@ describe('Extension auf dem Server anlegen', () => {
     expect(fs.readdirSync(dir!)).toEqual([]);
   });
 });
+
+describe('Extension deinstallieren', () => {
+  const draft: ExtensionDraft = {
+    ...emptyDraft(),
+    name: 'weg-damit',
+    title: 'Weg damit',
+    records: { ...emptyDraft().records, enabled: true, key: 'weg-damit', name: 'Einträge' },
+    module: { enabled: true, key: 'uebersicht', label: 'Weg damit' },
+    route: { enabled: true, path: '/status', protected: true, permissionLabel: 'Status' },
+  };
+
+  it('nimmt sie sofort außer Betrieb und verschiebt den Ordner in den Papierkorb (Inhalte bleiben erhalten)', async () => {
+    const { api } = await load(draft);
+    await api('POST', '/api/admin/extensions/weg-damit/enable');
+    const added = await t!.req({ method: 'POST', url: '/api/admin/modules/weg-damit/uebersicht/actions/anlegen', cookie: t!.token, payload: { values: { titel: 'Bleibt in der Datenbank' } } });
+    expect(added.statusCode, added.body).toBe(200);
+    // Die Liste nennt vorab, wie viele Inhalte betroffen sind (für die Rückfrage)
+    const before = ((await api('GET', '/api/admin/extensions')).json() as { name: string; usage: { elements: number; records: number } }[]).find((e) => e.name === 'weg-damit')!;
+    expect(before.usage).toEqual({ elements: 0, records: 1 });
+
+    const res = await t!.req({ method: 'DELETE', url: '/api/admin/extensions/weg-damit', cookie: t!.token });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().trash).toMatch(/^extensions\/\.papierkorb\/weg-damit-\d{4}-/);
+    expect(res.json().usage).toEqual({ elements: 0, records: 1 });
+
+    // Ordner ist weg, liegt aber vollständig im Papierkorb
+    expect(fs.existsSync(path.join(dir!, 'weg-damit'))).toBe(false);
+    const trashed = fs.readdirSync(path.join(dir!, '.papierkorb'));
+    expect(trashed).toHaveLength(1);
+    expect(fs.readFileSync(path.join(dir!, '.papierkorb', trashed[0]!, 'index.ts'), 'utf8')).toBe(generateExtension(draft));
+
+    // Sofort außer Betrieb – ohne Neustart
+    expect(((await api('GET', '/api/admin/extensions')).json() as { name: string }[]).map((e) => e.name)).not.toContain('weg-damit');
+    expect((await api('GET', '/api/admin/modules')).json()).toEqual([]);
+    expect((await api('GET', '/api/admin/modules/weg-damit/uebersicht')).statusCode).toBe(404);
+    expect((await api('GET', '/api/ext/weg-damit/status')).statusCode).toBe(404);
+    expect(((await api('GET', '/api/admin/record-types')).json() as { key: string }[]).map((x) => x.key)).not.toContain('weg-damit');
+    expect((await t!.app.inject({ method: 'GET', url: '/api/delivery/records/weg-damit' })).statusCode).toBe(404);
+    // Die Daten selbst sind noch da (kommen mit der Extension zurück)
+    expect((t!.ctx.db.prepare("SELECT COUNT(*) AS c FROM records WHERE type_key = 'weg-damit'").get() as { c: number }).c).toBe(1);
+    expect(t!.ctx.db.prepare("SELECT 1 FROM extensions WHERE name = 'weg-damit'").get()).toBeUndefined();
+
+    // Nach einem Neustart wird der Papierkorb nicht als Extension geladen
+    const keep = dir!;
+    await t!.close();
+    t = await createTestApp({ config: { extensionsDir: keep } });
+    expect(((await t.req({ method: 'GET', url: '/api/admin/extensions', cookie: t.token })).json() as unknown[]).length).toBe(0);
+    // Derselbe Name lässt sich wieder neu anlegen
+    expect((await t.req({ method: 'POST', url: '/api/admin/extensions/scaffold', cookie: t.token, payload: draft })).statusCode).toBe(200);
+  });
+
+  it('ist Administratoren vorbehalten, in Produktion aus und fasst nichts außerhalb an', async () => {
+    const { api } = await load(draft);
+    const role = (await api('POST', '/api/admin/roles', { name: 'Ext', permissions: ['extensions.manage'] })).json() as { id: number };
+    await api('POST', '/api/admin/users', { name: 'E', email: 'e@example.com', password: 'auch-geheim-456', roleIds: [role.id] });
+    const cookie = await t!.login('e@example.com', 'auch-geheim-456');
+    expect((await t!.req({ method: 'DELETE', url: '/api/admin/extensions/weg-damit', cookie })).statusCode).toBe(403);
+    expect((await t!.app.inject({ method: 'DELETE', url: '/api/admin/extensions/weg-damit', headers: { 'x-requested-with': 'mediend' } })).statusCode).toBe(401);
+    for (const name of ['..', '.papierkorb', '%2e%2e', 'gibt-es-nicht']) {
+      const res = await t!.req({ method: 'DELETE', url: `/api/admin/extensions/${name}`, cookie: t!.token });
+      expect([404, 422], name).toContain(res.statusCode);
+    }
+    expect(fs.existsSync(path.join(dir!, 'weg-damit', 'index.ts'))).toBe(true);
+
+    // In Produktion (ohne ausdrückliche Freigabe) bleibt alles, wie es ist
+    const keep = dir!;
+    await t!.close();
+    t = await createTestApp({ config: { extensionsDir: keep, allowScaffold: false } });
+    expect((await t.req({ method: 'DELETE', url: '/api/admin/extensions/weg-damit', cookie: t.token })).statusCode).toBe(403);
+    expect(fs.existsSync(path.join(keep, 'weg-damit', 'index.ts'))).toBe(true);
+  });
+});
