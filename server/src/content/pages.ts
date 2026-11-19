@@ -271,7 +271,9 @@ export class PageService {
       const siblings = this.siblingIds(parentId, id);
       const at = Math.min(Math.max(index, 0), siblings.length);
       siblings.splice(at, 0, id);
-      this.db.prepare('UPDATE pages SET parent_id = ?, updated_by = ?, updated_at = ? WHERE id = ?').run(parentId, userId, now(), id);
+      // Anderer Zweig: Slug dort eindeutig machen („team“ → „team-2“), statt das Verschieben scheitern zu lassen
+      const slug = page.parentId !== parentId ? this.freeSlug(parentId, page.slug, id) : page.slug;
+      this.db.prepare('UPDATE pages SET parent_id = ?, slug = ?, updated_by = ?, updated_at = ? WHERE id = ?').run(parentId, slug, userId, now(), id);
       this.resequence(siblings);
       if (page.parentId !== parentId) {
         this.resequence(this.siblingIds(page.parentId));

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { PhArrowsClockwise, PhHouseLine, PhInfo } from '@phosphor-icons/vue';
 import FieldWrap from '../FieldWrap.vue';
 import ToggleSwitch from '../ToggleSwitch.vue';
@@ -49,6 +49,13 @@ function reset() {
   });
 }
 watch(() => props.page, reset, { immediate: true });
+// Slug wurde außerhalb geändert (z. B. beim Verschieben automatisch eindeutig gemacht) → übernehmen, wenn hier nichts getippt wurde
+watch(
+  () => props.page.slug,
+  (next, prev) => {
+    if (form.slug === prev) form.slug = next;
+  },
+);
 
 const errors = ref<Record<string, string>>({});
 const saving = ref(false);
@@ -58,6 +65,24 @@ const parentPath = computed(() => {
   const parent = pageStore.pages.find((p) => p.id === props.page.parentId);
   return parent ? (parent.path === '/' ? '/' : `${parent.path}/`) : '/';
 });
+
+// Ist das Pfad-Präfix im Slug-Feld abgeschnitten? Nur dann wird die volle Adresse zusätzlich ausgeschrieben.
+const prefixEl = ref<HTMLElement | null>(null);
+const prefixCut = ref(false);
+const measurePrefix = () => {
+  const el = prefixEl.value;
+  prefixCut.value = !!el && el.scrollWidth > el.clientWidth + 1;
+};
+let prefixObserver: ResizeObserver | undefined;
+watch(prefixEl, (el) => {
+  prefixObserver?.disconnect();
+  if (!el) return void (prefixCut.value = false);
+  prefixObserver = new ResizeObserver(measurePrefix);
+  prefixObserver.observe(el);
+  measurePrefix();
+});
+watch(parentPath, () => void nextTick(measurePrefix));
+onBeforeUnmount(() => prefixObserver?.disconnect());
 
 const dirty = computed(
   () =>
@@ -140,16 +165,25 @@ async function save() {
         <div v-if="form.isHome" class="flex h-10 items-center gap-2 rounded-sm border border-brand/40 bg-brand-softer px-3.5 font-mono text-[14px] text-brand">
           <PhHouseLine :size="16" weight="fill" /> /
         </div>
-        <div v-else class="flex">
-          <span class="addon">{{ parentPath || '/' }}</span>
-          <input
-            id="p-slug"
-            :value="form.slug"
-            class="input input-mono rounded-l-none"
-            :aria-invalid="!!errors.slug"
-            @input="onSlugInput(($event.target as HTMLInputElement))"
-          />
-        </div>
+        <template v-else>
+          <div class="flex">
+            <!-- Präfix nimmt seine volle Breite (schrumpft nicht); erst ab 60 % wird vorne gekürzt („…/eltern/“) -->
+            <span class="addon max-w-[60%] shrink-0" :title="parentPath || '/'">
+              <span ref="prefixEl" class="min-w-0 truncate [direction:rtl]"><bdi>{{ parentPath || '/' }}</bdi></span>
+            </span>
+            <input
+              id="p-slug"
+              :value="form.slug"
+              class="input input-mono min-w-[9rem] rounded-l-none"
+              :aria-invalid="!!errors.slug"
+              @input="onSlugInput(($event.target as HTMLInputElement))"
+            />
+          </div>
+          <!-- Nur wenn das Präfix oben gekürzt ist: vollständige Adresse ausgeschrieben (sonst stünde sie doppelt da) -->
+          <p v-if="prefixCut" class="font-mono text-[12.5px] leading-snug break-all text-ink-2">
+            <span class="font-sans text-ink-3">Adresse:</span> {{ parentPath || '/' }}<span class="font-medium text-ink">{{ form.slug }}</span>
+          </p>
+        </template>
       </FieldWrap>
 
       <div class="grid gap-5 sm:grid-cols-2">

@@ -6,7 +6,7 @@ import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsP
 import PreviewPane from '../components/editor/PreviewPane.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
 import { errorMessage, http } from '../lib/api';
-import { loadTypes, markPageChanged, patchPageInStore } from '../lib/stores';
+import { loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, storage, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
@@ -57,6 +57,9 @@ const langState = (code: string) => {
   if (code === defaultLang.value) return 'default';
   return page.value?.translations.find((x) => x.lang === code)?.status ?? 'missing';
 };
+
+// Im Baum verschoben/umbenannt → Pfad hier sofort nachziehen (die Vorschau lädt dann die neue Adresse)
+syncPageWithTree(page, () => void loadTranslation().catch(() => {}));
 
 // ---------------------------------------------------------------- Laden
 onMounted(async () => {
