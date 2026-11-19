@@ -131,6 +131,8 @@ export interface ValueContext {
   typeFields?(key: string): FieldDef[] | null;
   /** Existiert ein Datensatz (dieses Typs)? */
   recordExists?(id: number, type?: string): boolean;
+  /** Nur für den Import: ungültige Werte nicht behalten, sondern durch den leeren Wert ersetzen */
+  dropInvalid?: boolean;
 }
 
 export interface NestedBlock {
@@ -195,7 +197,7 @@ function normalizeValue(
 ): unknown {
   const fail = (msg: string, fallback: unknown) => {
     errors[path] = msg;
-    return fallback;
+    return ctx.dropInvalid ? emptyValue(f) : fallback;
   };
 
   switch (f.type) {
@@ -341,18 +343,20 @@ function normalizeBlocks(
   return out;
 }
 
+/** Leerer Wert eines Feldes */
+export function emptyValue(f: FieldDef): unknown {
+  return f.type === 'text' || f.type === 'textarea'
+    ? ''
+    : f.type === 'boolean'
+      ? false
+      : f.type === 'repeater' || f.type === 'blocks' || ((f.type === 'select' || f.type === 'record') && f.multiple)
+        ? []
+        : null;
+}
+
 /** Erzeugt die Default-Werte für ein neues Element. */
 export function emptyData(fields: FieldDef[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const f of fields) {
-    out[f.key] =
-      f.type === 'text' || f.type === 'textarea'
-        ? ''
-        : f.type === 'boolean'
-          ? false
-          : f.type === 'repeater' || f.type === 'blocks' || (f.type === 'select' && f.multiple)
-            ? []
-            : null;
-  }
+  for (const f of fields) out[f.key] = emptyValue(f);
   return out;
 }
