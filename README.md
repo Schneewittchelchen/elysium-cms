@@ -345,7 +345,7 @@ Mitgelieferte Rollen:
 
 Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
 
-**Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche.
+**Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche. Die Beschränkung gilt durchgängig: Sie können weder sich noch anderen eine Rolle mit größerem Bereich geben, keine Konten mit größerem Bereich verwalten, keine Preview-Tokens anlegen und fremde Entwürfe auch nicht über die Vorschau abrufen.
 
 ### Export & Import
 
@@ -498,6 +498,7 @@ sqlite3 data/mediend.sqlite ".backup 'backup.sqlite'" && tar czf uploads.tgz dat
 - **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext.
 - **Eingaben** werden mit Zod bzw. gegen die Felddefinitionen validiert; unbekannte Felder werden verworfen. Richtext wird gegen eine Whitelist neu aufgebaut, `javascript:`-Links fliegen raus.
 - **Uploads:** Dateityp wird an den Bytes erkannt, nicht an der Endung. Erlaubt: JPG, PNG, GIF, WebP, AVIF, PDF, MP4. SVG ist bewusst gesperrt. Zufällige Dateinamen, `nosniff`-Header.
+- **Export & Import** betreffen alle Inhalte und brauchen deshalb alle zugehörigen Rechte und einen uneingeschränkten Seitenbereich.
 - **Admin-API nur für Angemeldete:** Anfragen ohne Sitzung werden abgewiesen, bevor ihr Inhalt überhaupt eingelesen wird.
 - **HTTP-Header** via Helmet (CSP, `frame-ancestors 'none'` …). CORS nur für die Delivery-API, nie für das Admin-API.
 - **Installations-Wizard** nur mit Token aus der Server-Konsole und nur einmal ausführbar.

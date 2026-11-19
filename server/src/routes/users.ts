@@ -42,13 +42,39 @@ function assertCanGrant(auth: AuthContext, permissions: string[]) {
 export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db } = ctx;
 
-  const rolePermissions = (roleIds: number[]) => {
+  type RoleScope = { permissions: string; page_mounts: string };
+
+  const rolesByIds = (roleIds: number[]) => {
     if (roleIds.length === 0) return [];
     const rows = db
-      .prepare(`SELECT id, permissions FROM roles WHERE id IN (${roleIds.map(() => '?').join(',')})`)
-      .all(...roleIds) as { id: number; permissions: string }[];
+      .prepare(`SELECT id, permissions, page_mounts FROM roles WHERE id IN (${roleIds.map(() => '?').join(',')})`)
+      .all(...roleIds) as ({ id: number } & RoleScope)[];
     if (rows.length !== new Set(roleIds).size) throw badRequest('Mindestens eine Rolle existiert nicht.');
-    return rows.flatMap((r) => parseJson<string[]>(r.permissions, []));
+    return rows;
+  };
+  const permissionsIn = (roles: RoleScope[]) => roles.flatMap((r) => parseJson<string[]>(r.permissions, []));
+
+  /**
+   * Wer selbst auf Seitenbereiche eingeschränkt ist, darf keine Rolle vergeben, ändern oder verwalten, die Seitenrechte
+   * für einen größeren Bereich gibt – sonst ließe sich die Einschränkung über die Benutzerverwaltung aushebeln.
+   */
+  const assertWithinOwnArea = (auth: AuthContext, roles: RoleScope[]) => {
+    const own = auth.user.pageMounts;
+    if (own === null) return;
+    for (const r of roles) {
+      if (!parseJson<string[]>(r.permissions, []).some((p) => p === ALL || p.startsWith('pages.'))) continue;
+      const mounts = parseJson<number[]>(r.page_mounts, []);
+      if (mounts.length === 0 || mounts.some((id) => !ctx.pages.isWithin(id, own))) {
+        throw forbidden('Diese Rolle umfasst einen größeren Seitenbereich als deinen eigenen.');
+      }
+    }
+  };
+
+  /** Rollen zuweisen: weder mehr Rechte noch ein größerer Seitenbereich als der eigene. */
+  const assertCanAssign = (auth: AuthContext, roleIds: number[]) => {
+    const roles = rolesByIds(roleIds);
+    assertCanGrant(auth, permissionsIn(roles));
+    assertWithinOwnArea(auth, roles);
   };
 
   const activeAdminCount = () =>
@@ -62,16 +88,18 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
         .get() as { c: number }
     ).c;
 
-  /** Rechte eines Benutzers – unabhängig davon, ob er aktiv ist. */
-  const permissionsOf = (userId: number) =>
-    (
-      db
-        .prepare('SELECT r.permissions FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = ?')
-        .all(userId) as { permissions: string }[]
-    ).flatMap((r) => parseJson<string[]>(r.permissions, []));
+  /** Rollen eines Benutzers – unabhängig davon, ob er aktiv ist. */
+  const rolesOf = (userId: number) =>
+    db
+      .prepare('SELECT r.permissions, r.page_mounts FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = ?')
+      .all(userId) as RoleScope[];
 
-  /** Nur wer mindestens alle Rechte des Ziels hat, darf es bearbeiten, entsperren oder löschen. */
-  const assertCanManageUser = (auth: AuthContext, targetId: number) => assertCanGrant(auth, permissionsOf(targetId));
+  /** Nur wer mindestens alle Rechte (und den Seitenbereich) des Ziels hat, darf es bearbeiten, entsperren oder löschen. */
+  const assertCanManageUser = (auth: AuthContext, targetId: number) => {
+    const roles = rolesOf(targetId);
+    assertCanGrant(auth, permissionsIn(roles));
+    assertWithinOwnArea(auth, roles);
+  };
 
   // ---------------------------------------------------------------- Benutzer
 
@@ -107,7 +135,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/admin/users', { preHandler: guard('users.manage') }, async (req) => {
     const auth = authOf(req);
     const input = userInput.parse(req.body);
-    assertCanGrant(auth, rolePermissions(input.roleIds));
+    assertCanAssign(auth, input.roleIds);
     if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(input.email)) {
       throw conflict('Diese E-Mail-Adresse wird bereits verwendet.');
     }
@@ -141,7 +169,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     const input = userPatch.parse(req.body);
     if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) throw notFound('Benutzer nicht gefunden.');
     assertCanManageUser(auth, id);
-    if (input.roleIds) assertCanGrant(auth, rolePermissions(input.roleIds));
+    if (input.roleIds) assertCanAssign(auth, input.roleIds);
     if (id === auth.user.id && input.isActive === false) throw badRequest('Du kannst dich nicht selbst deaktivieren.');
     if (input.email && db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(input.email, id)) {
       throw conflict('Diese E-Mail-Adresse wird bereits verwendet.');
@@ -260,6 +288,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     // Die Administrator-Rolle behält immer alle Rechte.
     const permissions = role.is_system ? [ALL] : validatePermissions(auth, input.permissions);
     assertCanGrant(auth, parseJson<string[]>(role.permissions, []));
+    assertWithinOwnArea(auth, [role]);
     if (db.prepare('SELECT 1 FROM roles WHERE name = ? AND id != ?').get(input.name, id)) throw conflict('Diese Rolle existiert bereits.');
     const mounts = role.is_system ? [] : validateMounts(auth, input.pageMounts);
     db.prepare('UPDATE roles SET name = ?, description = ?, permissions = ?, page_mounts = ?, updated_at = ? WHERE id = ?').run(
@@ -281,6 +310,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!role) throw notFound('Rolle nicht gefunden.');
     if (role.is_system) throw conflict('Die Administrator-Rolle kann nicht gelöscht werden.');
     assertCanGrant(auth, parseJson<string[]>(role.permissions, []));
+    assertWithinOwnArea(auth, [role]);
     db.prepare('DELETE FROM roles WHERE id = ?').run(id);
     ctx.audit(req, 'role.delete', 'role', id, `Rolle ${role.name} gelöscht`);
     return { ok: true };

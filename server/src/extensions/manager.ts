@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify';
 import type { DB } from '../db/connection';
 import { now, parseJson } from '../db/connection';
 import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef, type ValueContext } from '../content/fields';
@@ -145,11 +145,17 @@ export class ExtensionManager {
           scope.addHook('onRequest', async () => {
             if (!this.isEnabled(ext.name)) throw notFound('Diese Extension ist nicht aktiv.');
           });
-          for (const plugin of ext.routePlugins) await plugin(scope, { guard });
+          for (const plugin of ext.routePlugins) await plugin(scope, { guard, pageAllowed: (req, pageId) => this.pageAccess(req, pageId) });
         },
         { prefix: `/api/ext/${ext.name}` },
       );
     }
+  }
+
+  /** Seitenbereiche prüfen – wird vom Kontext gesetzt, sobald der Seitenbaum bereitsteht. Ohne Prüfer: nichts freigeben. */
+  private pageAccess: (req: FastifyRequest, pageId: number) => boolean = () => false;
+  setPageAccess(fn: (req: FastifyRequest, pageId: number) => boolean) {
+    this.pageAccess = fn;
   }
 
   isEnabled(name: string) {

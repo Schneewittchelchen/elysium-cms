@@ -25,7 +25,7 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
    * Prüft Zugriff und setzt passende Cache-Header: Antworten, die von Token oder Session
    * abhängen, dürfen nie in geteilten Caches (CDN, Proxy) landen.
    */
-  function access(req: FastifyRequest, reply: FastifyReply): DeliveryOptions {
+  function access(req: FastifyRequest, reply: FastifyReply): DeliveryOptions & { mounts: number[] | null } {
     const header = req.headers.authorization;
     let scope: string | null = null;
     if (header?.startsWith('Bearer ')) {
@@ -54,8 +54,17 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     const envRaw = (typeof query.env === 'string' ? query.env : undefined) ?? req.headers['x-mediend-env'];
     const env = typeof envRaw === 'string' && envRaw.length <= 40 ? envRaw : undefined;
     const lang = typeof query.lang === 'string' && /^[a-z]{2}(-[a-z]{2})?$/.test(query.lang) ? query.lang : undefined;
-    return { preview: wantsPreview, env, lang, baseUrl: ctx.config.publicUrl ?? `${req.protocol}://${req.host}` };
+    // Vorschau über die Anmeldung (ohne Preview-Token): Wer auf Seitenbereiche beschränkt ist, sieht nur dort Entwürfe.
+    // (gilt für Seiteninhalte ebenso wie für Navigation, Routen und Verweise – siehe DeliveryOptions.mounts)
+    const mounts = wantsPreview && scope !== 'preview' ? (req.auth?.user.pageMounts ?? null) : null;
+    return { preview: wantsPreview, env, lang, baseUrl: ctx.config.publicUrl ?? `${req.protocol}://${req.host}`, mounts };
   }
+
+  const assertPreviewAllowed = (pageId: number, opts: { preview: boolean; mounts: number[] | null }) => {
+    if (opts.preview && !ctx.pages.isWithin(pageId, opts.mounts)) {
+      throw new HttpError(403, 'PREVIEW_FORBIDDEN', 'Diese Seite liegt außerhalb deines Bereichs.');
+    }
+  };
 
   /** Basis-URL eines Frontends (für Sitemap/robots). Ohne Frontends: das Backend selbst. */
   function frontend(req: FastifyRequest, name?: string) {
@@ -93,8 +102,9 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/delivery/pages/:id', async (req, reply) => {
     const opts = access(req, reply);
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
-    const page = ctx.delivery.findById(id, opts.preview, opts.lang, opts.env);
+    const page = ctx.delivery.findById(id, opts.preview, opts.lang, opts.env, opts.mounts);
     if (!page) throw notFound('Seite nicht gefunden.');
+    assertPreviewAllowed(page.id, opts);
     return ctx.delivery.render(page, opts);
   });
 
@@ -115,8 +125,11 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   const byPath = async (req: FastifyRequest, reply: FastifyReply) => {
     const raw = req.url.split('?')[0]!.replace(/^\/page/, '') || '/';
     const opts = access(req, reply);
-    const found = ctx.delivery.findByPath(raw, opts.preview, opts.env);
-    if (found) return ctx.delivery.render(found.page, { ...opts, lang: found.lang });
+    const found = ctx.delivery.findByPath(raw, opts.preview, opts.env, opts.mounts);
+    if (found) {
+      assertPreviewAllowed(found.page.id, opts);
+      return ctx.delivery.render(found.page, { ...opts, lang: found.lang });
+    }
 
     // Keine Seite → Weiterleitung?
     const redirect = ctx.redirects.find(raw);
