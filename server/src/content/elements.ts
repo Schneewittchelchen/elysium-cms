@@ -100,7 +100,8 @@ export class ElementService {
       if (!this.db.prepare('SELECT 1 FROM pages WHERE id = ?').get(pageId)) throw badRequest('Zielseite existiert nicht.');
       const ids = this.ids(pageId, id);
       ids.splice(Math.min(Math.max(index, 0), ids.length), 0, id);
-      this.db.prepare('UPDATE content_elements SET page_id = ?, updated_at = ? WHERE id = ?').run(pageId, now(), id);
+      // Position ist kein Inhalt: updated_at bleibt, sonst meldet die Konfliktprüfung danach fälschlich „inzwischen geändert“
+      this.db.prepare('UPDATE content_elements SET page_id = ? WHERE id = ?').run(pageId, id);
       this.resequence(ids);
       if (el.pageId !== pageId) this.resequence(this.ids(el.pageId));
       this.touchPage(pageId, userId);
@@ -121,5 +122,13 @@ export class ElementService {
   /** Seite als geändert markieren – die Arbeitskopie weicht jetzt von der Live-Version ab */
   private touchPage(pageId: number, userId: number | null) {
     this.db.prepare('UPDATE pages SET updated_at = ?, updated_by = ?, content_changed = 1 WHERE id = ?').run(now(), userId, pageId);
+  }
+
+  /** Wer hat ein Element zuletzt gespeichert? (für Konfliktmeldungen) */
+  lastEditor(id: number): { id: number | null; name: string | null } {
+    const row = this.db
+      .prepare('SELECT e.updated_by AS id, u.name FROM content_elements e LEFT JOIN users u ON u.id = e.updated_by WHERE e.id = ?')
+      .get(id) as { id: number | null; name: string | null } | undefined;
+    return { id: row?.id ?? null, name: row?.name ?? null };
   }
 }

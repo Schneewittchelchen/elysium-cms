@@ -190,6 +190,8 @@ Speichern ändert immer nur den **Arbeitsstand**. Die Delivery-API liefert live 
 - Der Tab **Versionen** listet jede Veröffentlichung (wer, wann, wie viele Elemente) zum Ansehen und **Wiederherstellen**. Wiederherstellen lädt eine Version in den Arbeitsstand – live geht sie erst mit „Veröffentlichen“. Ungesicherter Arbeitsstand wird vorher automatisch als *Sicherung* abgelegt.
 - Titel, Slug, SEO und Position im Baum sind bewusst nicht versioniert – sie wirken sofort, weil sie Pfade und Navigation aller Seiten betreffen.
 
+**Gleichzeitiges Bearbeiten:** Speichert jemand ein Element oder einen Datensatz, den du gerade offen hast, meldet Mediend das beim Speichern („… hat dieses Element gespeichert, während du es bearbeitet hast“) – du kannst dann deren Fassung laden oder deine bewusst darüberschreiben. Nichts wird mehr still überschrieben.
+
 ### Entwürfe & Vorschau
 
 Entwürfe sind nur mit `?preview=1` **und** einem Preview-Token sichtbar:
