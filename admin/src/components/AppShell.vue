@@ -169,13 +169,14 @@ async function signOut() {
           >
             <a
               :href="href"
-              class="mb-0.5 flex h-10 items-center gap-3 rounded-[10px] text-[15px] no-underline transition-colors hover:no-underline"
+              class="mb-0.5 flex h-10 items-center gap-3 rounded-[10px] border text-[15px] no-underline transition-colors hover:no-underline"
               :title="collapsed ? item.label : undefined"
               :class="[
+                // Aktiv: schlichte, flache Fläche (kein Rand, kein Schatten) – eingeklappt als Quadrat
                 (item.exact ? isExactActive : isActive)
-                  ? 'bg-surface font-medium text-ink shadow-raised'
-                  : 'text-ink-2 hover:bg-ink/[0.05] hover:text-ink',
-                collapsed ? 'justify-center' : 'px-3',
+                  ? 'border-transparent bg-ink/[0.08] font-medium text-ink'
+                  : 'border-transparent text-ink-2 hover:bg-ink/[0.05] hover:text-ink',
+                collapsed ? 'mx-auto w-10 justify-center' : 'px-3',
               ]"
               @click="navigate"
             >

@@ -345,7 +345,7 @@ const ghostIcon = computed(() => {
           <RouterLink
             :to="`${linkBase}/${p.id}`"
             class="flex flex-col rounded-[10px] px-3 py-2 text-ink no-underline hover:bg-ink/[0.045] hover:no-underline"
-            :class="selectedId === p.id && 'bg-surface shadow-raised'"
+            :class="selectedId === p.id && 'bg-ink/[0.07]'"
           >
             <span class="text-[14.5px] font-medium">{{ p.title }}</span>
             <span class="truncate font-mono text-[12px] text-ink-3">{{ p.path }}</span>
