@@ -15,6 +15,7 @@ export const FIELD_TYPES = [
   'media',
   'repeater',
   'blocks',
+  'record',
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
@@ -42,6 +43,8 @@ export interface FieldDef {
   maxItems?: number;
   /** Für „blocks“: erlaubte Inhaltstypen (leer = alle) */
   allowedTypes?: string[];
+  /** Für „record“: Datensatz-Typ, auf den verwiesen wird */
+  recordType?: string;
 }
 
 const keySchema = z
@@ -66,6 +69,7 @@ const baseFieldSchema = z.object({
   secret: z.boolean().optional(),
   maxItems: z.number().int().positive().max(500).optional(),
   allowedTypes: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,49}$/)).max(100).optional(),
+  recordType: z.string().regex(/^[a-z][a-z0-9-]{1,49}$/).optional(),
 });
 
 export const fieldDefSchema = baseFieldSchema.extend({
@@ -92,6 +96,7 @@ export function assertValidFieldDefs(fields: FieldDef[], nested = false): void {
         values.add(o.value);
       }
     }
+    if (f.type === 'record' && !f.recordType) errors[`${at}.recordType`] = 'Wähle, auf welche Datensätze verwiesen wird';
     if (f.min !== undefined && f.max !== undefined && f.min > f.max) {
       errors[`${at}.min`] = 'Minimum ist größer als Maximum';
     }
@@ -124,6 +129,8 @@ export interface ValueContext {
   pageExists(id: number): boolean;
   /** Felder eines Inhaltstyps (für verschachtelte Elemente) */
   typeFields?(key: string): FieldDef[] | null;
+  /** Existiert ein Datensatz (dieses Typs)? */
+  recordExists?(id: number, type?: string): boolean;
 }
 
 export interface NestedBlock {
@@ -134,6 +141,8 @@ export interface NestedBlock {
 
 /** Wie tief Elemente ineinander verschachtelt werden dürfen. */
 export const MAX_BLOCK_DEPTH = 3;
+/** Verweise auf Datensätze pro Feld (ohne eigenes „maxItems“) – jede Auslieferung löst sie auf */
+export const MAX_RECORD_REFS = 100;
 
 export type LinkValue =
   | { type: 'page'; pageId: number; newTab?: boolean }
@@ -261,6 +270,18 @@ function normalizeValue(
     }
     case 'blocks':
       return normalizeBlocks(f, v, ctx, errors, path, depth);
+    case 'record': {
+      // Verweis(e) auf Datensätze: eine ID bzw. Liste von IDs
+      const raw = f.multiple ? (Array.isArray(v) ? v : isBlank(v) ? [] : [v]) : isBlank(v) ? [] : [v];
+      const ids = [...new Set(raw.map((x) => Number(x)))];
+      if (ids.some((id) => !Number.isInteger(id) || id <= 0 || !ctx.recordExists?.(id, f.recordType))) {
+        return fail('Datensatz existiert nicht', f.multiple ? [] : null);
+      }
+      const maxItems = f.maxItems ?? MAX_RECORD_REFS;
+      if (ids.length > maxItems) return fail(`Höchstens ${maxItems} Einträge`, f.multiple ? [] : null);
+      if (f.required && ids.length === 0) return fail(REQUIRED, f.multiple ? [] : null);
+      return f.multiple ? ids : (ids[0] ?? null);
+    }
     case 'repeater': {
       const list = Array.isArray(v) ? v : [];
       if (f.required && list.length === 0) return fail('Mindestens ein Eintrag', []);

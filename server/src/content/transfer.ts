@@ -22,7 +22,10 @@ const bundleSchema = z.object({
   exportedAt: z.string(),
   source: z.string().optional(),
   languages: z.array(z.object({ code: z.string(), name: z.string() })).optional(),
-  contentTypes: z.array(z.object({ key: z.string(), name: z.string(), description: z.string().default(''), icon: z.string().default('Square'), group: z.string().default(''), fields: z.array(z.any()) })).default([]),
+  contentTypes: z.array(z.object({ key: z.string(), name: z.string(), description: z.string().default(''), icon: z.string().default('Square'), group: z.string().default(''), kind: z.enum(['element', 'record']).default('element'), fields: z.array(z.any()) })).default([]),
+  records: z
+    .array(z.object({ id: z.number(), type: z.string(), data: z.record(z.string(), z.unknown()), publishedData: z.record(z.string(), z.unknown()).nullable().default(null), status: z.enum(['draft', 'published']) }))
+    .default([]),
   media: z
     .array(
       z.object({
@@ -86,7 +89,16 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
     contentTypes: ctx.contentTypes
       .list()
       .filter((t) => !t.readOnly)
-      .map((t) => ({ key: t.key, name: t.name, description: t.description, icon: t.icon, group: t.group, fields: t.fields })),
+      .map((t) => ({ key: t.key, name: t.name, description: t.description, icon: t.icon, group: t.group, kind: t.kind, fields: t.fields })),
+    records: (ctx.db.prepare('SELECT id, type_key, data, published_data, status FROM records ORDER BY id').all() as { id: number; type_key: string; data: string; published_data: string | null; status: string }[]).map(
+      (r) => ({
+        id: r.id,
+        type: r.type_key,
+        data: JSON.parse(r.data) as Record<string, unknown>,
+        publishedData: r.published_data ? (JSON.parse(r.published_data) as Record<string, unknown>) : null,
+        status: r.status === 'published' ? ('published' as const) : ('draft' as const),
+      }),
+    ),
     media: usedMedia.map((m) => ({
       id: m.id,
       originalName: m.originalName,
@@ -134,6 +146,7 @@ export interface ImportResult {
   elements: number;
   media: number;
   contentTypes: number;
+  records: number;
   redirects: number;
 }
 
@@ -145,7 +158,7 @@ export function importContent(
   const parsed = bundleSchema.safeParse(raw);
   if (!parsed.success) throw badRequest('Das ist keine gültige Mediend-Exportdatei.', { issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`) });
   const bundle = parsed.data;
-  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, redirects: 0 };
+  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, records: 0, redirects: 0 };
   if (opts.mode === 'merge' && opts.parentId != null && !ctx.pages.exists(opts.parentId)) throw badRequest('Zielseite existiert nicht.');
 
   // 1. Medien (Dateien werden wie beim Upload geprüft – Magic Bytes)
@@ -174,6 +187,7 @@ export function importContent(
     if (opts.mode === 'replace') {
       ctx.db.prepare('DELETE FROM pages').run();
       ctx.db.prepare('DELETE FROM redirects').run();
+      ctx.db.prepare('DELETE FROM records').run();
     }
 
     // 3. Seiten – Eltern vor Kindern einfügen
@@ -222,12 +236,26 @@ export function importContent(
     };
     insertLevel(null, opts.mode === 'merge' ? (opts.parentId ?? null) : null);
 
-    // 4. Inhalte mit umgeschriebenen IDs
+    // 4. Datensätze: erst anlegen (IDs vergeben), Inhalte werden unten mit umgeschriebenen IDs gesetzt
+    const recordMap = new Map<number, number>();
+    const insertRecord = ctx.db.prepare(
+      "INSERT INTO records (type_key, data, status, created_by, updated_by, created_at, updated_at) VALUES (?, '{}', 'draft', ?, ?, ?, ?)",
+    );
+    for (const r of bundle.records) {
+      if (ctx.contentTypes.get(r.type)?.kind !== 'record') continue;
+      recordMap.set(r.id, Number(insertRecord.run(r.type, opts.userId, opts.userId, ts, ts).lastInsertRowid));
+    }
+
+    // 5. Inhalte mit umgeschriebenen IDs
     const remap = (fields: FieldDef[], data: Record<string, unknown>, depth = 0): Record<string, unknown> => {
       const out: Record<string, unknown> = { ...data };
       for (const f of fields) {
         const v = data[f.key];
         if (f.type === 'media') out[f.key] = typeof v === 'number' ? (mediaMap.get(v) ?? null) : null;
+        else if (f.type === 'record') {
+          const ids = (Array.isArray(v) ? v : v == null ? [] : [v]).map((x) => recordMap.get(Number(x))).filter((x): x is number => !!x);
+          out[f.key] = f.multiple ? ids : (ids[0] ?? null);
+        }
         else if (f.type === 'link' && isPlainObject(v) && v.type === 'page') {
           const id = pageMap.get(Number(v.pageId));
           out[f.key] = id ? { ...v, pageId: id } : null;
@@ -256,6 +284,22 @@ export function importContent(
     const updMeta = ctx.db.prepare('UPDATE pages SET meta = ? WHERE id = ?');
     const langs = new Set(ctx.settings.site().languages.map((l) => l.code));
 
+    const updRecord = ctx.db.prepare('UPDATE records SET data = ?, published_data = ?, status = ?, published_at = ? WHERE id = ?');
+    for (const r of bundle.records) {
+      const newId = recordMap.get(r.id);
+      if (!newId) continue;
+      const fields = ctx.contentTypes.get(r.type)?.fields ?? [];
+      const live = r.status === 'published' && (opts.mode === 'replace' || opts.keepStatus);
+      updRecord.run(
+        JSON.stringify(remap(fields, r.data)),
+        r.publishedData && live ? JSON.stringify(remap(fields, r.publishedData)) : null,
+        live ? 'published' : 'draft',
+        live ? ts : null,
+        newId,
+      );
+      result.records++;
+    }
+
     for (const p of bundle.pages) {
       const newId = pageMap.get(p.id)!;
       updMeta.run(JSON.stringify(remapMeta(p.meta)), newId);
@@ -271,7 +315,7 @@ export function importContent(
       }
     }
 
-    // 5. Weiterleitungen (nur beim Ersetzen – sonst kollidieren Pfade)
+    // 6. Weiterleitungen (nur beim Ersetzen – sonst kollidieren Pfade)
     if (opts.mode === 'replace') {
       for (const r of bundle.redirects) {
         const toPageId = r.toPageId ? (pageMap.get(r.toPageId) ?? null) : null;

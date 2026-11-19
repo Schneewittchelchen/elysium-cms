@@ -13,6 +13,7 @@ import { DeliveryService } from '../content/delivery';
 import { TranslationService } from '../content/translations';
 import { RedirectService } from '../content/redirects';
 import { VersionService } from '../content/versions';
+import { RecordService } from '../content/records';
 import type { ValueContext } from '../content/fields';
 import { randomToken } from '../lib/crypto';
 
@@ -31,6 +32,7 @@ export interface AppContext {
   translations: TranslationService;
   redirects: RedirectService;
   versions: VersionService;
+  records: RecordService;
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
   install: { token: string | null };
@@ -47,9 +49,16 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
   const media = new MediaService(db, config.uploadsDir);
   const translations = new TranslationService(db, pages);
   const versions = new VersionService(db);
+  const records = new RecordService(db, (key) => contentTypes.get(key)?.fields ?? null);
   // Bestand/Import: veröffentlichte Seiten ohne Live-Version einfrieren
   if (settings.isInstalled()) versions.ensureLive();
-  const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions);
+  const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions, records);
+  const values: ValueContext = {
+    mediaExists: (id) => media.exists(id),
+    pageExists: (id) => pages.exists(id),
+    typeFields: (key) => contentTypes.get(key)?.fields ?? null,
+    recordExists: (id, type) => records.exists(id, type),
+  };
   const auditStmt = db.prepare(
     'INSERT INTO audit_log (user_id, action, entity, entity_id, summary, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
@@ -69,11 +78,8 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     translations,
     redirects: new RedirectService(db),
     versions,
-    values: {
-      mediaExists: (id) => media.exists(id),
-      pageExists: (id) => pages.exists(id),
-      typeFields: (key) => contentTypes.get(key)?.fields ?? null,
-    },
+    records,
+    values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {
       auditStmt.run(req?.auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), summary.slice(0, 500), req?.ip ?? null, now());

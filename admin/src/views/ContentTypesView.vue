@@ -59,6 +59,7 @@ onMounted(async () => {
               <p class="truncate text-[16px] font-semibold">{{ t.name }}</p>
               <code class="text-[12.5px] text-ink-3">{{ t.key }}</code>
             </div>
+            <span v-if="t.kind === 'record'" class="badge badge-brand" title="Eigenständige Einträge unter „Datensätze“">Sammlung</span>
             <span v-if="t.readOnly" class="badge" :title="`Aus Extension ${t.source}`"><PhPuzzlePiece :size="12" /> {{ t.source }}</span>
           </div>
           <p class="mt-3 line-clamp-2 min-h-[2.6em] text-[14px] text-ink-3">{{ t.description || 'Keine Beschreibung' }}</p>

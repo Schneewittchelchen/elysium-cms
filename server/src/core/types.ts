@@ -97,6 +97,8 @@ export interface ContentTypeDef {
   /** Gruppe für die Auswahl im Editor, z. B. „Text“, „Medien“ (leer = ohne Gruppe) */
   group: string;
   fields: FieldDef[];
+  /** 'element' = Baustein für Seiten, 'record' = eigenständige Datensätze (News, Produkte …) */
+  kind: 'element' | 'record';
   /** 'user' = im Backend angelegt, sonst Name der Extension */
   source: string;
   readOnly: boolean;

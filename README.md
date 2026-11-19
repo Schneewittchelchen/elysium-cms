@@ -180,6 +180,8 @@ Unter **Eigenschaften → Zeitplan** legst du „Online ab“ und „Offline ab�
 | `GET /api/delivery/redirects` | Alle Weiterleitungen |
 | `GET /sitemap.xml`, `GET /robots.txt` | Automatisch erzeugt |
 | `GET /api/delivery/pages/:id` | Seite per ID statt per Pfad |
+| `GET /api/delivery/records/:typ` | Veröffentlichte Datensätze einer Sammlung, neueste zuerst (`?limit=50&offset=0`) |
+| `GET /api/delivery/records/:typ/:id` | Ein Datensatz |
 
 ### Arbeitsstand, Veröffentlichen & Versionen
 
@@ -282,9 +284,24 @@ Außerhalb des Editors tut das Skript nichts. Ohne Bridge funktioniert die Vorsc
 
 Platz sparen: Die Hauptnavigation lässt sich auf Icons einklappen (Knopf neben dem Logo oder ⌘.). Die Breite des Seitenbaums ziehst du am Trenner zur Vorschau; Doppelklick setzt sie zurück.
 
+### Datensätze (Sammlungen)
+
+Für Inhalte ohne eigene Seite – News, Produkte, Teammitglieder, Kategorien, Footer-Texte – gibt es **Datensätze**. Eine Sammlung ist ein Inhaltstyp mit der Art *Datensatz*; angelegt wird sie unter **Datensätze → Sammlung anlegen** (oder unter Inhaltstypen).
+
+- Einträge haben wie Seiten Arbeitsstand und Live-Stand (Speichern / Veröffentlichen / Verwerfen) und eine Konfliktwarnung.
+- Per Feldtyp **Verweis** bindest du Einträge in Seiten-Elemente ein (z. B. Element „News-Liste“ mit Verweis auf mehrere News). In der Delivery kommen sie aufgelöst an, nur veröffentlichte:
+
+```json
+{ "type": "news-list", "data": { "items": [{ "id": 1, "type": "news", "title": "…", "publishedAt": "…", "data": { "title": "…", "teaser": "…" } }] } }
+```
+
+- Oder direkt abrufen: `GET /api/delivery/records/news` bzw. `/api/delivery/records/news/1`.
+- Rechte: `records.edit` und `records.publish` (bestehende Rollen mit Seiten-Rechten haben sie automatisch bekommen).
+- Datensätze sind (noch) einsprachig.
+
 ### Inhaltstypen
 
-Inhaltstypen (= Bauplan eines Content-Elements) legst du unter **Typen** an. Verfügbare Feldtypen:
+Inhaltstypen (= Bauplan eines Content-Elements oder Datensatzes) legst du unter **Typen** an. Verfügbare Feldtypen:
 
 | Feld | Gespeichert als |
 |------|-----------------|
@@ -298,6 +315,7 @@ Inhaltstypen (= Bauplan eines Content-Elements) legst du unter **Typen** an. Ver
 | Datei | Medien-ID (in der Delivery: Objekt mit URL) |
 | Repeater | Liste von Einträgen mit eigenen Unterfeldern |
 | Elemente | Andere Content-Elemente verschachteln (z. B. Spalten); erlaubte Typen einstellbar, max. 3 Ebenen |
+| Verweis | ID bzw. Liste von IDs eines Datensatz-Typs (in der Delivery: aufgelöste Einträge) |
 
 Beim Installieren werden Starter-Typen angelegt: Hero, Text, Text & Bild, FAQ, Galerie, Zwei Spalten, Call to Action. Ein Typ, der noch auf Seiten verwendet wird, lässt sich nicht löschen.
 
@@ -523,5 +541,6 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 | Admin-Ansichten: Übersicht, Inhaltstypen-Baukasten, Medien, Benutzer, Rollen, API-Zugriff, Extensions, Verlauf, Einstellungen, Konto | ✅ |
 | ⌘K-Spotlight-Suche, Inhaltsvorschau der Elemente, mehrere Frontends | ✅ |
 | Mehrsprachigkeit, Live-Vorschau, verschachtelte Elemente, Weiterleitungen, Sitemap/robots, Bild-Varianten, Seiten planen, Seitenrechte, Export/Import, Typ-Gruppen | ✅ |
+| Arbeitsstand vs. Live, Versionen & Wiederherstellen, Konflikterkennung, Datensätze mit Verweis-Feld | ✅ |
 
-Bewusst noch nicht drin (gute nächste Schritte): Entwürfe/Versionen für bereits veröffentlichte Seiten, Datensätze/Collections, Freigabe-Workflow, mehrere Sites pro Installation, Admin-UI-Erweiterungen durch Extensions.
+Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail und 2FA, Docker-Image & automatische Backups, TypeScript-Typen fürs Frontend aus den Inhaltstypen, mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
