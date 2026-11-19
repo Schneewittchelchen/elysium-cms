@@ -200,6 +200,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       preview: true,
       lang: input.lang,
       env: input.env,
+      mounts: authOf(req).user.pageMounts,
       drafts,
       baseUrl: ctx.config.publicUrl ?? `${req.protocol}://${req.host}`,
     });
@@ -347,7 +348,9 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       .object({ parentId: z.number().int().positive().nullable(), index: z.number().int().min(0) })
       .parse(req.body);
     const current = assertPage(req, id);
-    if (input.parentId !== current.parentId) assertParent(req, input.parentId);
+    // Auch beim reinen Umsortieren: Das Ziel muss im eigenen Bereich liegen (sonst ließe sich der Einstiegspunkt
+    // zwischen fremden Seiten verschieben und deren Reihenfolge ändern). Ohne Seitenbereich ist das immer erlaubt.
+    assertParent(req, input.parentId);
     if (current.parentId !== input.parentId && !authOf(req).can('pages.publish')) {
       // Verschieben in einen anderen Zweig ändert, was öffentlich sichtbar ist.
       const subtree = pages.subtreeIds(id).map((x) => pages.get(x)!);

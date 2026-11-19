@@ -45,14 +45,15 @@ export default defineExtension({
 
     const statsPermission = ctx.registerPermission('stats', 'Lesezeit-Statistik ansehen');
 
-    ctx.routes((app, { guard }) => {
-      // GET /api/ext/reading-time/stats
-      app.get('/stats', { preHandler: guard(statsPermission) }, async () => {
+    ctx.routes((app, { guard, pageAllowed }) => {
+      // GET /api/ext/reading-time/stats – nur Seiten, die der Benutzer sehen darf (Seitenbereiche)
+      app.get('/stats', { preHandler: guard(statsPermission) }, async (req) => {
         const rows = ctx.db
           .prepare("SELECT p.id, p.title, e.data FROM pages p JOIN content_elements e ON e.page_id = p.id WHERE p.kind = 'page'")
           .all() as { id: number; title: string; data: string }[];
         const perPage = new Map<number, { id: number; title: string; words: number }>();
         for (const r of rows) {
+          if (!pageAllowed(req, r.id)) continue;
           const entry = perPage.get(r.id) ?? { id: r.id, title: r.title, words: 0 };
           entry.words += countWords(JSON.parse(r.data));
           perPage.set(r.id, entry);

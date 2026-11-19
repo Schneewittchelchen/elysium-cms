@@ -45,6 +45,7 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
   const extensions = new ExtensionManager(db, log, permissions);
   const contentTypes = new ContentTypeService(db, extensions);
   const pages = new PageService(db);
+  extensions.setPageAccess((req, pageId) => !!req.auth && pages.exists(pageId) && pages.isWithin(pageId, req.auth.user.pageMounts));
   const elements = new ElementService(db);
   const media = new MediaService(db, config.uploadsDir);
   const translations = new TranslationService(db, pages);
