@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
@@ -11,8 +11,9 @@ import { ZodError } from 'zod';
 import type { AppConfig } from './config';
 import { openDatabase } from './db/connection';
 import { createContext, type AppContext } from './core/context';
-import { HttpError } from './lib/errors';
-import { SESSION_COOKIE, resolveSession } from './auth/session';
+import { HttpError, unauthorized } from './lib/errors';
+import { resolveSession } from './auth/session';
+import { sessionToken } from './routes/helpers';
 import { installRoutes } from './routes/install';
 import { authRoutes } from './routes/auth';
 import { userRoutes } from './routes/users';
@@ -31,15 +32,28 @@ export interface BuildOptions {
 }
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const isAdminArea = (url: string) =>
-  url.startsWith('/api/admin') || url.startsWith('/api/auth') || url.startsWith('/api/install') || url.startsWith('/admin');
+/** Pfad so, wie ihn der Router sieht (einmal dekodiert) – sonst ließen sich die Präfix-Prüfungen mit „/api/%61dmin“ umgehen */
+const pathOf = (url: string) => {
+  const path = url.split('?')[0] ?? '/';
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+};
+const isAdminApi = (path: string) => path.startsWith('/api/admin') || path.startsWith('/api/auth') || path.startsWith('/api/install');
+const isAdminArea = (url: string) => {
+  const path = pathOf(url);
+  return isAdminApi(path) || path.startsWith('/admin');
+};
 
 export async function buildApp(config: AppConfig, options: BuildOptions = {}): Promise<{ app: FastifyInstance; ctx: AppContext }> {
-  const app = Fastify({
+  const serverOptions: FastifyServerOptions = {
     logger: options.logger === false ? false : { level: config.logLevel },
     trustProxy: config.trustProxy,
     bodyLimit: 2 * 1024 * 1024,
-  });
+  };
+  const app: FastifyInstance = Fastify(serverOptions);
 
   const db = openDatabase(config.dbFile);
   const ctx = createContext(db, config, app.log);
@@ -99,7 +113,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     const url = req.url;
     const installed = ctx.settings.isInstalled();
 
-    const token = installed ? req.cookies[SESSION_COOKIE] : undefined;
+    const token = installed ? sessionToken(req) : undefined;
     if (!installed) {
       const allowed = url.startsWith('/api/install') || url.startsWith('/api/meta') || url.startsWith('/admin');
       if (!allowed) throw new HttpError(503, 'NOT_INSTALLED', 'Mediend ist noch nicht installiert. Öffne /admin/install.');
@@ -107,12 +121,24 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
       req.auth = resolveSession(db, token);
     }
 
+    // Das Admin-API ist nur für Angemeldete: schon hier abweisen, bevor Fastify den Body einliest und parst
+    // (sonst könnte jeder ohne Anmeldung große Bodys in den Speicher laden lassen).
+    if (installed && !req.auth && pathOf(url).startsWith('/api/admin')) throw unauthorized();
+
     // CSRF: Zustandsändernde Requests mit Cookie-Auth müssen den eigenen Header mitsenden.
     // Fremde Seiten können diesen Header nicht ohne CORS-Freigabe setzen.
     if (UNSAFE_METHODS.has(req.method) && (token || isAdminArea(url))) {
       if (req.headers['x-requested-with'] !== 'mediend') {
         throw new HttpError(403, 'CSRF', 'Anfrage abgelehnt (CSRF-Schutz).');
       }
+    }
+  });
+
+  // Antworten des Admin-APIs enthalten persönliche bzw. interne Daten – sie dürfen weder im Browser-Cache
+  // noch in einem Proxy landen (z. B. nach dem Abmelden über „Zurück“ wieder sichtbar werden).
+  app.addHook('onSend', async (req, reply) => {
+    if (isAdminApi(pathOf(req.url)) && !reply.hasHeader('Cache-Control')) {
+      reply.header('Cache-Control', 'no-store');
     }
   });
 
