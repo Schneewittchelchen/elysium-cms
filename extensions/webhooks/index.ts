@@ -45,7 +45,9 @@ export default defineExtension({
         headers['x-mediend-signature'] = `sha256=${createHmac('sha256', settings.secret).update(body).digest('hex')}`;
       }
       try {
-        const res = await fetch(settings.url, { method: 'POST', headers, body, signal: AbortSignal.timeout(8000) });
+        // Weiterleitungen nicht folgen: Ein Hook-Ziel soll die Anfrage nicht auf interne Adressen umlenken können
+        const res = await fetch(settings.url, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(8000) });
+        await res.body?.cancel().catch(() => {});
         ctx.log.info({ event, status: res.status }, 'Webhook gesendet');
       } catch (err) {
         ctx.log.warn({ err, event }, 'Webhook fehlgeschlagen');

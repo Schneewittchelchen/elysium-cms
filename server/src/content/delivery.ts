@@ -20,7 +20,7 @@ import type {
   PageRecord,
   PageTranslation,
 } from '../core/types';
-import { isPlainObject } from '../lib/text';
+import { isPlainObject, isSafeUrl } from '../lib/text';
 
 /** Vollständig aufgelöste verknüpfte Datensätze pro Antwort (siehe resolveRecord) */
 const RECORD_BUDGET = 300;
@@ -176,6 +176,17 @@ export class DeliveryService {
     return snap.visible.has(pageId) ? (snap.paths.get(pageId) ?? null) : null;
   }
 
+  /** Für Listen (z. B. alle Weiterleitungen): Pfade vieler Seiten auflösen, mit nur einem Seitenbaum pro Sprache. */
+  pathResolver(env?: string): (pageId: number, lang?: string) => string | null {
+    const snaps = new Map<string, Snapshot>();
+    return (pageId, lang) => {
+      const key = lang ?? '';
+      let snap = snaps.get(key);
+      if (!snap) snaps.set(key, (snap = this.snapshot(false, lang, env)));
+      return snap.visible.has(pageId) ? (snap.paths.get(pageId) ?? null) : null;
+    };
+  }
+
   async render(page: PageRecord, opts: DeliveryOptions) {
     const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);
     const site = this.settings.site();
@@ -276,7 +287,7 @@ export class DeliveryService {
     for (const el of all) {
       const type = this.contentTypes.get(el.type);
       if (!type) continue; // z. B. Typ einer deaktivierten Extension
-      const draft = opts.drafts?.get(el.id);
+      const draft = opts.preview ? opts.drafts?.get(el.id) : undefined;
       if (draft?.hidden ?? el.hidden) continue;
       const s = draft?.settings ?? el.settings;
       // Zeitfenster gilt live; in der Vorschau sieht man auch geplante/abgelaufene Elemente
@@ -448,7 +459,9 @@ export class DeliveryService {
               target && target.kind !== 'folder' && snap.visible.has(target.id)
                 ? { type: 'page', pageId: target.id, path: snap.paths.get(target.id), title: this.effective(target, snap).title, newTab: !!v.newTab }
                 : null;
-          } else out[f.key] = v;
+          } else if (v.type === 'url' && typeof v.url === 'string' && isSafeUrl(v.url)) {
+            out[f.key] = { type: 'url', url: v.url, newTab: !!v.newTab };
+          } else out[f.key] = null;
           break;
         }
         case 'repeater':
@@ -468,6 +481,34 @@ export class DeliveryService {
                   return [{ id: b._uid, type: b.type, data: this.resolveFields(type.fields, isPlainObject(b.data) ? b.data : {}, snap, opts, cache, depth + 1) }];
                 })
               : [];
+          break;
+        // Gespeicherte Werte können aus einer Zeit stammen, als das Feld eine andere Art hatte (Typ geändert,
+        // eingefrorene Version, wiederhergestellter Stand). Ausgeliefert wird nur, was zur heutigen Feldart passt –
+        // ein Frontend, das Richtext erwartet, bekommt nie einen rohen String (und umgekehrt).
+        case 'text':
+        case 'textarea':
+        case 'date':
+          out[f.key] = typeof v === 'string' ? v : null;
+          break;
+        case 'richtext':
+          out[f.key] = isPlainObject(v) && v.type === 'doc' ? v : null;
+          break;
+        case 'number':
+          out[f.key] = typeof v === 'number' && Number.isFinite(v) ? v : null;
+          break;
+        case 'boolean':
+          out[f.key] = typeof v === 'boolean' ? v : null;
+          break;
+        case 'select':
+          out[f.key] = f.multiple
+            ? Array.isArray(v)
+              ? v.filter((x): x is string => typeof x === 'string')
+              : v == null
+                ? null
+                : []
+            : typeof v === 'string'
+              ? v
+              : null;
           break;
         default:
           out[f.key] = v ?? null;
