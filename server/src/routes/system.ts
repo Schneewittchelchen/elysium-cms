@@ -286,7 +286,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     return media;
   });
 
-  app.post('/api/admin/media', { preHandler: guard('media.manage'), bodyLimit: MAX_UPLOAD_BYTES + 1024 * 1024 }, async (req) => {
+  app.post('/api/admin/media', { preHandler: guard('media.manage') }, async (req) => {
+    if (!req.isMultipart()) throw badRequest('Bitte die Datei als Datei-Upload senden.');
     const file = await req.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
     if (!file) throw badRequest('Keine Datei übermittelt.');
     const buf = await file.toBuffer();
