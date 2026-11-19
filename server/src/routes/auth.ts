@@ -4,9 +4,9 @@ import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { getDummyHash, hashPassword, verifyPassword } from '../lib/crypto';
 import { HttpError, badRequest, conflict } from '../lib/errors';
-import { SESSION_COOKIE, createSession, destroySession, destroyUserSessions } from '../auth/session';
+import { createSession, destroySession, destroyUserSessions } from '../auth/session';
 import { authOf, guard } from '../auth/guard';
-import { clearSessionCookie, emailSchema, passwordSchema, setSessionCookie } from './helpers';
+import { clearSessionCookie, emailSchema, passwordSchema, sessionToken, setSessionCookie } from './helpers';
 
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
@@ -53,6 +53,10 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       throw invalid();
     }
     if (!user.is_active) throw invalid();
+    // Parallele Versuche: Wurde das Konto gesperrt, während hier gerechnet wurde, zählt auch ein Treffer nicht mehr –
+    // sonst ließe sich die Begrenzung auf 5 Versuche mit einem Schwung gleichzeitiger Anfragen umgehen.
+    const fresh = ctx.db.prepare('SELECT locked_until FROM users WHERE id = ?').get(user.id) as { locked_until: string | null };
+    if (fresh.locked_until && Date.parse(fresh.locked_until) > Date.now()) throw invalid();
 
     ctx.db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = ? WHERE id = ?').run(now(), user.id);
     const token = createSession(ctx.db, user.id, req.ip, req.headers['user-agent'] ?? null);
@@ -61,9 +65,9 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post('/api/auth/logout', async (req, reply) => {
-    const token = req.cookies[SESSION_COOKIE];
+    const token = sessionToken(req);
     if (token) destroySession(ctx.db, token);
-    clearSessionCookie(reply);
+    clearSessionCookie(req, reply);
     return { ok: true };
   });
 
