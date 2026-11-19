@@ -383,6 +383,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const input = z
       .object({ type: z.string().max(60), data: z.unknown().optional(), index: z.number().int().min(0).optional() })
       .parse(req.body);
+    if (contentTypes.require(input.type).kind === 'record') throw badRequest(`„${input.type}“ ist ein Datensatz-Typ und kein Seitenelement.`);
     const fields = fieldsOf(input.type);
     // Neue Elemente dürfen leer starten – Pflichtfelder werden erst beim Speichern erzwungen.
     const data = input.data === undefined ? emptyData(fields) : normalizeData(fields, input.data, ctx.values);

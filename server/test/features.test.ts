@@ -319,3 +319,82 @@ describe('Arbeitskopie, Versionen & Konflikte', () => {
     expect((await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'B' } })).statusCode).toBe(200);
   });
 });
+
+describe('Datensätze', () => {
+  async function newsType() {
+    const res = await api('POST', '/api/admin/content-types', {
+      key: 'news',
+      name: 'News',
+      kind: 'record',
+      fields: [
+        { key: 'title', label: 'Titel', type: 'text', required: true },
+        { key: 'teaser', label: 'Teaser', type: 'textarea' },
+      ],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  }
+
+  it('legt Datensätze an, veröffentlicht sie und liefert sie aus', async () => {
+    t = await createTestApp({ demo: true });
+    await newsType();
+    expect((await api('GET', '/api/admin/record-types')).json()).toMatchObject([{ key: 'news', count: 0 }]);
+
+    const rec = (await api('POST', '/api/admin/records', { type: 'news' })).json();
+    // Pflichtfeld fehlt → Veröffentlichen scheitert
+    expect((await api('POST', `/api/admin/records/${rec.id}/publish`, {})).statusCode).toBe(422);
+    const saved = await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'Erste News', teaser: 'Hallo' } });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json().title).toBe('Erste News');
+
+    // Entwurf: nicht in der Delivery
+    expect((await t.req({ method: 'GET', url: '/api/delivery/records/news' })).json().items).toHaveLength(0);
+    expect((await api('POST', `/api/admin/records/${rec.id}/publish`, {})).statusCode).toBe(200);
+    const list = (await t.req({ method: 'GET', url: '/api/delivery/records/news' })).json();
+    expect(list).toMatchObject({ total: 1, items: [{ id: rec.id, title: 'Erste News', data: { teaser: 'Hallo' } }] });
+
+    // Änderung bleibt bis zum Veröffentlichen unsichtbar, Verwerfen setzt zurück
+    const changed = (await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'Geändert', teaser: '' } })).json();
+    expect(changed.contentChanged).toBe(true);
+    expect((await t.req({ method: 'GET', url: `/api/delivery/records/news/${rec.id}` })).json().title).toBe('Erste News');
+    expect((await api('POST', `/api/admin/records/${rec.id}/discard`, {})).json()).toMatchObject({ title: 'Erste News', contentChanged: false });
+
+    // Konflikt
+    const conflictRes = await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'X' }, baseUpdatedAt: '2000-01-01T00:00:00.000Z' });
+    expect(conflictRes.statusCode).toBe(409);
+
+    // Typ mit Datensätzen lässt sich nicht löschen; Datensatz-Typen sind keine Seiten-Elemente
+    expect((await api('DELETE', '/api/admin/content-types/news')).statusCode).toBe(409);
+  });
+
+  it('verweist aus Elementen auf Datensätze und löst sie in der Delivery auf', async () => {
+    t = await createTestApp({ demo: true });
+    await newsType();
+    const a = (await api('POST', '/api/admin/records', { type: 'news', data: { title: 'A' } })).json();
+    const b = (await api('POST', '/api/admin/records', { type: 'news', data: { title: 'B' } })).json();
+    await api('POST', `/api/admin/records/${a.id}/publish`, {});
+    expect(
+      (await api('POST', '/api/admin/content-types', {
+        key: 'news-list',
+        name: 'News-Liste',
+        fields: [{ key: 'items', label: 'News', type: 'record', recordType: 'news', multiple: true }],
+      })).statusCode,
+    ).toBe(200);
+    // Fehlender Ziel-Typ wird abgelehnt
+    expect((await api('POST', '/api/admin/content-types', { key: 'kaputt', name: 'X', fields: [{ key: 'r', label: 'R', type: 'record' }] })).statusCode).toBe(422);
+
+    const produkte = await pageByTitle('Produkte');
+    const el = await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'news-list', data: { items: [a.id, b.id] } });
+    expect(el.statusCode, el.body).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'news-list', data: { items: [99999] } })).statusCode).toBe(422);
+    await api('POST', `/api/admin/pages/${produkte.id}/publish`, {});
+
+    const page = (await t.req({ method: 'GET', url: '/page/produkte' })).json().page;
+    const list = page.elements.find((e: { type: string }) => e.type === 'news-list');
+    // Nur veröffentlichte Datensätze werden ausgeliefert
+    expect(list.data.items).toEqual([expect.objectContaining({ id: a.id, title: 'A', data: { title: 'A', teaser: '' } })]);
+
+    // Export/Import nimmt Datensätze mit und schreibt Verweise um
+    const bundle = (await api('GET', '/api/admin/export')).json();
+    expect(bundle.records).toHaveLength(2);
+  });
+});

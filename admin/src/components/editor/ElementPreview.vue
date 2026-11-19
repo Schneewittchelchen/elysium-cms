@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue';
 import { PhArrowRight, PhCheck, PhFilePdf, PhImage, PhLinkSimple, PhVideoCamera, PhX } from '@phosphor-icons/vue';
-import { getMedia, pageStore, typeStore } from '../../lib/stores';
+import { getMedia, getRecords, pageStore, typeStore } from '../../lib/stores';
 import type { FieldDef, Media } from '../../lib/types';
 
 /**
@@ -102,9 +102,20 @@ const nested = computed(() =>
     .filter((n) => n.count > 0),
 );
 
+// Titel verknüpfter Datensätze (aus dem Cache, nachgeladen)
+const recordTitles = ref<Record<string, Map<number, string>>>({});
+watchEffect(() => {
+  for (const f of props.fields) {
+    if (f.type !== 'record' || !f.recordType || recordTitles.value[f.recordType]) continue;
+    const type = f.recordType;
+    recordTitles.value[type] = new Map();
+    getRecords(type).then((list) => (recordTitles.value[type] = new Map(list.map((r) => [r.id, r.title]))));
+  }
+});
+
 const facts = computed(() =>
   props.fields
-    .filter((f) => ['select', 'boolean', 'number', 'date'].includes(f.type) && filled(props.data[f.key]))
+    .filter((f) => ['select', 'boolean', 'number', 'date', 'record'].includes(f.type) && filled(props.data[f.key]))
     .map((f) => {
       const v = props.data[f.key];
       let value: string;
@@ -113,6 +124,11 @@ const facts = computed(() =>
         value = list.map((x) => f.options?.find((o) => o.value === x)?.label ?? String(x)).join(', ');
       } else if (f.type === 'boolean') value = v ? 'Ja' : 'Nein';
       else if (f.type === 'date') value = new Date(String(v)).toLocaleDateString('de-DE');
+      else if (f.type === 'record') {
+        const ids = (Array.isArray(v) ? v : [v]) as number[];
+        const titles = recordTitles.value[f.recordType ?? ''];
+        value = ids.map((id) => titles?.get(id) ?? `#${id}`).join(', ');
+      }
       else value = String(v);
       return { key: f.key, label: f.label, value, bool: f.type === 'boolean' ? !!v : null };
     }),

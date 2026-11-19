@@ -5,9 +5,11 @@ import type { MediaService } from './media';
 import type { ContentTypeService } from './content-types';
 import type { TranslationService } from './translations';
 import type { VersionService } from './versions';
+import { recordTitle, type RecordService } from './records';
 import type { ExtensionManager } from '../extensions/manager';
 import type { SettingsService } from '../core/settings';
 import type {
+  ContentTypeDef,
   DeliveryAlternate,
   DeliveryLink,
   DeliveryNavItem,
@@ -19,6 +21,9 @@ import type {
   PageTranslation,
 } from '../core/types';
 import { isPlainObject } from '../lib/text';
+
+/** Vollständig aufgelöste verknüpfte Datensätze pro Antwort (siehe resolveRecord) */
+const RECORD_BUDGET = 300;
 
 interface Snapshot {
   lang: string;
@@ -63,6 +68,7 @@ export class DeliveryService {
     private readonly settings: SettingsService,
     private readonly translations: TranslationService,
     private readonly versions: VersionService,
+    private readonly records: RecordService,
   ) {}
 
   languages() {
@@ -308,6 +314,65 @@ export class DeliveryService {
     return home ? [...build(home.id), ...roots] : roots;
   }
 
+  /**
+   * Verweise zwischen Datensätzen können sich vervielfachen (jeder verweist auf jeden → n³). Pro Antwort werden
+   * deshalb höchstens RECORD_BUDGET verknüpfte Datensätze vollständig aufgelöst; darüber hinaus gibt es nur noch
+   * die Kurzform (id, Typ, Titel) mit `partial: true`. Inhaltstypen werden pro Antwort nur einmal nachgeschlagen.
+   */
+  private readonly resolveState = new WeakMap<object, { left: number; types: Map<string, ContentTypeDef | null> }>();
+  private stateFor(opts: DeliveryOptions) {
+    let state = this.resolveState.get(opts);
+    if (!state) this.resolveState.set(opts, (state = { left: RECORD_BUDGET, types: new Map() }));
+    return state;
+  }
+
+  private resolveRecord(id: number, snap: Snapshot, opts: DeliveryOptions, cache: Map<number, MediaRecord | null>, depth: number) {
+    const state = this.stateFor(opts);
+    const rec = this.records.deliverable(id, opts.preview);
+    if (!rec) return null;
+    if (!state.types.has(rec.type)) state.types.set(rec.type, this.contentTypes.get(rec.type));
+    const type = state.types.get(rec.type);
+    if (!type) return null;
+    const head = { id: rec.id, type: rec.type, title: recordTitle(type.fields, rec.data, rec.id), publishedAt: rec.publishedAt };
+    if (state.left <= 0) return { ...head, data: {}, partial: true };
+    state.left--;
+    return { ...head, data: this.resolveFields(type.fields, rec.data, snap, opts, cache, depth) };
+  }
+
+  /** Datensätze eines Typs für die Delivery-API (neueste zuerst) */
+  recordList(typeKey: string, opts: DeliveryOptions, page: { limit: number; offset: number }) {
+    const type = this.contentTypes.get(typeKey);
+    if (!type || type.kind !== 'record') return null;
+    const snap = this.snapshot(opts.preview, opts.lang);
+    const cache = new Map<number, MediaRecord | null>();
+    const list = this.records.deliverableList(typeKey, opts.preview, page);
+    const items = list.items.map((rec) => ({
+      id: rec.id,
+      type: rec.type,
+      title: recordTitle(type.fields, rec.data, rec.id),
+      publishedAt: rec.publishedAt,
+      updatedAt: rec.updatedAt,
+      data: this.resolveFields(type.fields, rec.data, snap, opts, cache, 1),
+    }));
+    return { type: { key: type.key, name: type.name }, total: list.total, limit: page.limit, offset: page.offset, items };
+  }
+
+  record(typeKey: string, id: number, opts: DeliveryOptions) {
+    const type = this.contentTypes.get(typeKey);
+    if (!type || type.kind !== 'record') return null;
+    const rec = this.records.deliverable(id, opts.preview);
+    if (!rec || rec.type !== typeKey) return null;
+    const snap = this.snapshot(opts.preview, opts.lang);
+    return {
+      id: rec.id,
+      type: rec.type,
+      title: recordTitle(type.fields, rec.data, rec.id),
+      publishedAt: rec.publishedAt,
+      updatedAt: rec.updatedAt,
+      data: this.resolveFields(type.fields, rec.data, snap, opts, new Map(), 1),
+    };
+  }
+
   private resolveMedia(id: number, opts: DeliveryOptions, cache: Map<number, MediaRecord | null>) {
     if (!cache.has(id)) cache.set(id, this.media.get(id));
     const m = cache.get(id);
@@ -339,6 +404,13 @@ export class DeliveryService {
         case 'media':
           out[f.key] = typeof v === 'number' ? this.resolveMedia(v, opts, cache) : null;
           break;
+        case 'record': {
+          // Verweise auf Datensätze: nur veröffentlichte (Vorschau: alle); Tiefe begrenzt gegen Zirkelbezüge
+          const ids = (Array.isArray(v) ? v : v == null ? [] : [v]).filter((x): x is number => typeof x === 'number');
+          const resolved = depth < 3 ? ids.map((id) => this.resolveRecord(id, snap, opts, cache, depth + 1)).filter((x) => x !== null) : [];
+          out[f.key] = f.multiple ? resolved : (resolved[0] ?? null);
+          break;
+        }
         case 'link': {
           if (!isPlainObject(v)) out[f.key] = null;
           else if (v.type === 'page') {

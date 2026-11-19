@@ -112,6 +112,7 @@ export class ExtensionManager {
           icon: type.icon ?? 'PuzzlePiece',
           group: type.group ?? 'Extensions',
           fields,
+          kind: 'element',
           source: def.name,
           readOnly: true,
         });

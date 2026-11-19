@@ -11,6 +11,7 @@ export const contentTypeInputSchema = z.object({
   description: z.string().trim().max(300).default(''),
   icon: z.string().regex(/^[A-Za-z]{1,40}$/).default('Square'),
   group: z.string().trim().max(40).default(''),
+  kind: z.enum(['element', 'record']).default('element'),
   fields: fieldListSchema,
 });
 
@@ -24,6 +25,7 @@ interface Row {
   description: string;
   icon: string;
   group_name: string;
+  kind: string;
   fields: string;
   created_at: string;
   updated_at: string;
@@ -35,6 +37,7 @@ const toDef = (r: Row): ContentTypeDef => ({
   description: r.description,
   icon: r.icon,
   group: r.group_name ?? '',
+  kind: r.kind === 'record' ? 'record' : 'element',
   fields: parseJson<FieldDef[]>(r.fields, []),
   source: 'user',
   readOnly: false,
@@ -67,38 +70,45 @@ export class ContentTypeService {
     return type;
   }
 
-  create(key: string, input: z.infer<typeof contentTypeInputSchema>): ContentTypeDef {
+  create(key: string, input: z.input<typeof contentTypeInputSchema>): ContentTypeDef {
     contentTypeKeySchema.parse(key);
     assertValidFieldDefs(input.fields as FieldDef[]);
     if (this.get(key)) throw conflict(`Ein Inhaltstyp mit dem Schlüssel „${key}“ existiert bereits.`);
     const ts = now();
     this.db
       .prepare(
-        'INSERT INTO content_types (key, name, description, icon, group_name, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO content_types (key, name, description, icon, group_name, kind, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .run(key, input.name, input.description, input.icon, input.group ?? '', JSON.stringify(input.fields), ts, ts);
+      .run(key, input.name, input.description, input.icon, input.group ?? '', input.kind ?? 'element', JSON.stringify(input.fields), ts, ts);
     return this.get(key)!;
   }
 
-  update(key: string, input: z.infer<typeof contentTypeInputSchema>): ContentTypeDef {
+  update(key: string, input: z.input<typeof contentTypeInputSchema>): ContentTypeDef {
     const existing = this.require(key);
     if (existing.readOnly) throw conflict('Inhaltstypen aus Extensions können nicht bearbeitet werden.');
     assertValidFieldDefs(input.fields as FieldDef[]);
+    const kind = input.kind ?? existing.kind;
+    if (kind !== existing.kind && this.usage(key) > 0) {
+      throw conflict('Die Art (Element/Datensatz) lässt sich nur ändern, solange der Typ nirgends verwendet wird.');
+    }
     this.db
-      .prepare('UPDATE content_types SET name = ?, description = ?, icon = ?, group_name = ?, fields = ?, updated_at = ? WHERE key = ?')
-      .run(input.name, input.description, input.icon, input.group ?? '', JSON.stringify(input.fields), now(), key);
+      .prepare('UPDATE content_types SET name = ?, description = ?, icon = ?, group_name = ?, kind = ?, fields = ?, updated_at = ? WHERE key = ?')
+      .run(input.name, input.description, input.icon, input.group ?? '', kind, JSON.stringify(input.fields), now(), key);
     return this.get(key)!;
   }
 
+  /** Verwendung: Elemente auf Seiten + Datensätze dieses Typs */
   usage(key: string): number {
-    return (this.db.prepare('SELECT COUNT(*) AS c FROM content_elements WHERE type_key = ?').get(key) as { c: number }).c;
+    const els = (this.db.prepare('SELECT COUNT(*) AS c FROM content_elements WHERE type_key = ?').get(key) as { c: number }).c;
+    const recs = (this.db.prepare('SELECT COUNT(*) AS c FROM records WHERE type_key = ?').get(key) as { c: number }).c;
+    return els + recs;
   }
 
   delete(key: string) {
     const existing = this.require(key);
     if (existing.readOnly) throw conflict('Inhaltstypen aus Extensions können nicht gelöscht werden.');
     const used = this.usage(key);
-    if (used > 0) throw conflict(`Der Inhaltstyp wird noch von ${used} Element(en) verwendet.`, { usage: used });
+    if (used > 0) throw conflict(`Der Inhaltstyp wird noch ${used}× verwendet (Elemente oder Datensätze).`, { usage: used });
     this.db.prepare('DELETE FROM content_types WHERE key = ?').run(key);
   }
 }

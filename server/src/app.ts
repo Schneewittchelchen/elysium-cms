@@ -17,6 +17,7 @@ import { installRoutes } from './routes/install';
 import { authRoutes } from './routes/auth';
 import { userRoutes } from './routes/users';
 import { contentRoutes } from './routes/content';
+import { recordRoutes } from './routes/records';
 import { systemRoutes } from './routes/system';
 import { deliveryRoutes } from './routes/delivery';
 import { uploadRoutes } from './routes/uploads';
@@ -142,6 +143,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await authRoutes(app, ctx);
   await userRoutes(app, ctx);
   await contentRoutes(app, ctx);
+  await recordRoutes(app, ctx);
   await systemRoutes(app, ctx);
   await ctx.extensions.mountRoutes(app);
 

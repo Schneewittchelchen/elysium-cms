@@ -1,0 +1,84 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AppContext } from '../core/context';
+import { authOf, guard } from '../auth/guard';
+import { notFound } from '../lib/errors';
+import { emptyData, normalizeData } from '../content/fields';
+import { parseId } from './helpers';
+
+/** Admin-API für Datensätze (News, Produkte …) – Aufbau kommt aus Inhaltstypen mit `kind = 'record'`. */
+export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
+  const uid = (req: Parameters<typeof authOf>[0]) => authOf(req).user.id;
+
+  const recordType = (key: string) => {
+    const type = ctx.contentTypes.get(key);
+    if (!type || type.kind !== 'record') throw notFound(`Datensatz-Typ „${key}“ gibt es nicht.`);
+    return type;
+  };
+
+  /** Datensatz-Typen mit Anzahl – für die Seitenleiste */
+  app.get('/api/admin/record-types', { preHandler: guard('pages.view') }, async () => {
+    const counts = ctx.records.counts();
+    return ctx.contentTypes
+      .list()
+      .filter((t) => t.kind === 'record')
+      .map((t) => ({ key: t.key, name: t.name, icon: t.icon, description: t.description, count: counts.get(t.key) ?? 0 }));
+  });
+
+  app.get('/api/admin/records', { preHandler: guard('pages.view') }, async (req) => {
+    const q = z.object({ type: z.string().max(60), search: z.string().max(200).optional() }).parse(req.query);
+    recordType(q.type);
+    return ctx.records.list(q.type, { search: q.search }).map(({ data: _data, ...rest }) => rest);
+  });
+
+  app.get('/api/admin/records/:id', { preHandler: guard('pages.view') }, async (req) => ctx.records.require(parseId(req)));
+
+  app.post('/api/admin/records', { preHandler: guard('records.edit') }, async (req) => {
+    const input = z.object({ type: z.string().max(60), data: z.unknown().optional() }).parse(req.body);
+    const type = recordType(input.type);
+    // Neue Datensätze dürfen leer starten – Pflichtfelder greifen beim Speichern
+    const data = input.data === undefined ? emptyData(type.fields) : normalizeData(type.fields, input.data, ctx.values);
+    const item = ctx.records.create(type.key, data, uid(req));
+    ctx.audit(req, 'record.create', 'record', item.id, `${type.name} „${item.title}“ angelegt`);
+    return item;
+  });
+
+  app.patch('/api/admin/records/:id', { preHandler: guard('records.edit') }, async (req) => {
+    const id = parseId(req);
+    const current = ctx.records.require(id);
+    const type = recordType(current.type);
+    const input = z.object({ data: z.unknown(), baseUpdatedAt: z.string().max(40).optional() }).parse(req.body);
+    const data = normalizeData(type.fields, input.data, ctx.values);
+    const item = ctx.records.update(id, data, uid(req), input.baseUpdatedAt);
+    ctx.audit(req, 'record.update', 'record', id, `${type.name} „${item.title}“ bearbeitet`);
+    return item;
+  });
+
+  app.post('/api/admin/records/:id/publish', { preHandler: guard('records.publish') }, async (req) => {
+    const id = parseId(req);
+    const current = ctx.records.require(id);
+    const type = recordType(current.type);
+    // Nur vollständige Datensätze veröffentlichen (Pflichtfelder)
+    const item = ctx.records.publish(id, uid(req), normalizeData(type.fields, current.data, ctx.values));
+    ctx.audit(req, 'record.publish', 'record', id, `${type.name} „${item.title}“ veröffentlicht`);
+    return item;
+  });
+
+  app.post('/api/admin/records/:id/unpublish', { preHandler: guard('records.publish') }, async (req) => {
+    const item = ctx.records.unpublish(parseId(req));
+    ctx.audit(req, 'record.unpublish', 'record', item.id, `„${item.title}“ zurückgezogen`);
+    return item;
+  });
+
+  app.post('/api/admin/records/:id/discard', { preHandler: guard('records.edit') }, async (req) => {
+    const item = ctx.records.discard(parseId(req), uid(req));
+    ctx.audit(req, 'record.discard', 'record', item.id, `Änderungen an „${item.title}“ verworfen`);
+    return item;
+  });
+
+  app.delete('/api/admin/records/:id', { preHandler: guard('records.edit') }, async (req) => {
+    const item = ctx.records.delete(parseId(req));
+    ctx.audit(req, 'record.delete', 'record', item.id, `„${item.title}“ gelöscht`);
+    return { ok: true };
+  });
+}

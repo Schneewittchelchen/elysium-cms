@@ -70,6 +70,26 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/delivery/navigation', async (req, reply) => ctx.delivery.navigation(access(req, reply)));
   app.get('/api/delivery/routes', async (req, reply) => ctx.delivery.routes(access(req, reply)));
 
+  // Datensätze (News, Produkte …): Liste (neueste zuerst, ?limit=&offset=) und einzeln
+  app.get('/api/delivery/records/:type', async (req, reply) => {
+    const opts = access(req, reply);
+    const { type } = z.object({ type: z.string().max(60) }).parse(req.params);
+    const q = z
+      .object({ limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).default(0) })
+      .parse(req.query ?? {});
+    const list = ctx.delivery.recordList(type, opts, q);
+    if (!list) throw notFound(`Datensatz-Typ „${type}“ gibt es nicht.`);
+    return list;
+  });
+
+  app.get('/api/delivery/records/:type/:id', async (req, reply) => {
+    const opts = access(req, reply);
+    const { type, id } = z.object({ type: z.string().max(60), id: z.coerce.number().int().positive() }).parse(req.params);
+    const rec = ctx.delivery.record(type, id, opts);
+    if (!rec) throw notFound('Datensatz nicht gefunden.');
+    return rec;
+  });
+
   app.get('/api/delivery/pages/:id', async (req, reply) => {
     const opts = access(req, reply);
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);

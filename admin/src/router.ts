@@ -36,6 +36,15 @@ const routes: RouteRecordRaw[] = [
           { path: ':id(\\d+)', name: 'visual-page', component: () => import('./views/VisualEditor.vue'), meta: { perm: 'pages.view', title: 'Vorschau', treeBase: '/visual' } },
         ],
       },
+      {
+        path: 'records',
+        component: () => import('./views/records/RecordsLayout.vue'),
+        meta: { perm: 'pages.view', title: 'Datensätze' },
+        children: [
+          { path: ':type', name: 'records', component: () => import('./views/records/RecordList.vue'), meta: { perm: 'pages.view', title: 'Datensätze' } },
+          { path: ':type/:id(\\d+)', name: 'record', component: () => import('./views/records/RecordEditor.vue'), meta: { perm: 'pages.view', title: 'Datensatz' } },
+        ],
+      },
       { path: 'content-types', name: 'content-types', component: () => import('./views/ContentTypesView.vue'), meta: { perm: 'pages.view', title: 'Inhaltstypen' } },
       { path: 'content-types/new', name: 'content-type-new', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'contentTypes.manage', title: 'Neuer Inhaltstyp' } },
       { path: 'content-types/:key', name: 'content-type', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'pages.view', title: 'Inhaltstyp' } },
