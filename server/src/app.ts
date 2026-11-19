@@ -19,6 +19,7 @@ import { authRoutes } from './routes/auth';
 import { userRoutes } from './routes/users';
 import { contentRoutes } from './routes/content';
 import { recordRoutes } from './routes/records';
+import { moduleRoutes } from './routes/modules';
 import { systemRoutes } from './routes/system';
 import { deliveryRoutes } from './routes/delivery';
 import { uploadRoutes } from './routes/uploads';
@@ -57,10 +58,14 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
   const db = openDatabase(config.dbFile);
   const ctx = createContext(db, config, app.log);
-  app.addHook('onClose', async () => db.close());
+  app.addHook('onClose', async () => {
+    ctx.extensions.stopScheduler();
+    db.close();
+  });
 
   await ctx.extensions.loadFrom(config.extensionsDir);
   for (const def of options.extensions ?? []) await ctx.extensions.register(def);
+  ctx.extensions.startScheduler(); // regelmäßige Aufgaben (laufen nur für eingeschaltete Extensions)
 
   // ---------------------------------------------------------------- Sicherheit
 
@@ -170,6 +175,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await userRoutes(app, ctx);
   await contentRoutes(app, ctx);
   await recordRoutes(app, ctx);
+  await moduleRoutes(app, ctx);
   await systemRoutes(app, ctx);
   await ctx.extensions.mountRoutes(app);
 
