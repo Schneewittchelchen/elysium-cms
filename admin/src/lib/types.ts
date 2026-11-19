@@ -268,6 +268,9 @@ export interface SiteSettings {
   corsOrigins: string[];
   includeNavigation: boolean;
   brandColor: string;
+  /** Eigenes Logo/Favicon (Medien-ID); null = Mediend-Standard */
+  logo: number | null;
+  favicon: number | null;
   languages: Language[];
   languageFallback: boolean;
   robotsTxt: string;

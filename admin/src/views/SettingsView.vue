@@ -5,6 +5,7 @@ import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import FieldWrap from '../components/FieldWrap.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
+import MediaInput from '../components/fields/MediaInput.vue';
 import { deliveryOrigin, errorMessage, fieldErrors, http } from '../lib/api';
 import { loadPages, pageOptions, pageStore } from '../lib/stores';
 import { loadSite, session } from '../lib/session';
@@ -196,6 +197,24 @@ async function save() {
             </span>
             <a class="text-[14px]">Ein Link</a>
           </div>
+        </div>
+      </section>
+
+      <!-- Logo & Favicon -->
+      <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+        <div>
+          <h2>Logo & Favicon</h2>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">
+            Eigenes Logo für Navigation und Anmeldeseite, eigenes Symbol für den Browser-Tab. Ohne Auswahl gilt das Mediend-Zeichen.
+          </p>
+        </div>
+        <div class="flex flex-col gap-6">
+          <FieldWrap label="Logo" :error="errors.logo" hint="Am besten PNG oder WebP mit transparentem Hintergrund.">
+            <MediaInput v-model="form.logo" :invalid="!!errors.logo" contain />
+          </FieldWrap>
+          <FieldWrap label="Favicon" :error="errors.favicon" hint="Quadratisches Bild, mindestens 180 × 180 px. Erscheint im Browser-Tab und in der eingeklappten Navigation.">
+            <MediaInput v-model="form.favicon" :invalid="!!errors.favicon" contain />
+          </FieldWrap>
         </div>
       </section>
 

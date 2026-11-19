@@ -430,3 +430,64 @@ describe('Elemente kopieren & einfügen', () => {
     expect((await api('POST', `/api/admin/pages/${kontakt.id}/elements/copy`, { elementIds: [src.id] })).statusCode).toBe(400);
   });
 });
+
+describe('Eigenes Logo & Favicon', () => {
+  async function upload(name: string, data: Buffer, type: string) {
+    const boundary = '----mediendlogo';
+    const res = await t.req({
+      method: 'POST',
+      url: '/api/admin/media',
+      cookie: t.token,
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n`),
+        data,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json() as { id: number; filename: string };
+  }
+
+  it('ist ohne Einstellung leer (Standard-Logo) und liefert nach dem Setzen öffentliche Bild-Adressen', async () => {
+    t = await createTestApp();
+    const meta = async () => (await t.app.inject({ method: 'GET', url: '/api/meta' })).json() as { logoUrl: string | null; faviconUrl: string | null };
+    expect(await meta()).toMatchObject({ logoUrl: null, faviconUrl: null });
+
+    const png = await sharp({ create: { width: 300, height: 120, channels: 4, background: { r: 20, g: 120, b: 80, alpha: 1 } } }).png().toBuffer();
+    const logo = await upload('logo.png', png, 'image/png');
+    const icon = await upload('icon.png', png, 'image/png');
+    const settings = (await api('GET', '/api/admin/settings')).json();
+    expect(settings).toMatchObject({ logo: null, favicon: null });
+    const saved = await api('PUT', '/api/admin/settings', { ...settings, logo: logo.id, favicon: icon.id });
+    expect(saved.statusCode, saved.body).toBe(200);
+
+    // Login-Seite (ohne Anmeldung) und Backend bekommen dieselben Adressen
+    const m = await meta();
+    expect(m.logoUrl).toContain(`/uploads/${logo.filename}`);
+    expect(m.faviconUrl).toContain(`/uploads/${icon.filename}`);
+    expect((await api('GET', '/api/admin/site')).json()).toMatchObject({ logoUrl: m.logoUrl, faviconUrl: m.faviconUrl });
+    // … und die Adressen funktionieren ohne Anmeldung; das Favicon kommt als PNG
+    expect((await t.app.inject({ method: 'GET', url: m.logoUrl! })).statusCode).toBe(200);
+    const fav = await t.app.inject({ method: 'GET', url: m.faviconUrl! });
+    expect(fav.statusCode).toBe(200);
+    expect(fav.headers['content-type']).toBe('image/png');
+
+    // Wird die Datei gelöscht, gilt wieder der Standard
+    await api('DELETE', `/api/admin/media/${logo.id}`);
+    expect((await meta()).logoUrl).toBeNull();
+    // Zurücksetzen
+    await api('PUT', '/api/admin/settings', { ...settings, logo: null, favicon: null });
+    expect(await meta()).toMatchObject({ logoUrl: null, faviconUrl: null });
+  });
+
+  it('nimmt nur vorhandene Bilder an', async () => {
+    t = await createTestApp();
+    const settings = (await api('GET', '/api/admin/settings')).json();
+    expect((await api('PUT', '/api/admin/settings', { ...settings, logo: 999 })).statusCode).toBe(422);
+    const pdf = await upload('doc.pdf', Buffer.from('%PDF-1.4\n%%EOF\n'), 'application/pdf');
+    const res = await api('PUT', '/api/admin/settings', { ...settings, favicon: pdf.id });
+    expect(res.statusCode, res.body).toBe(422);
+    expect(res.json().details.fields.favicon).toBeTruthy();
+  });
+});

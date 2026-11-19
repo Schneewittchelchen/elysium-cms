@@ -6,7 +6,7 @@ import { getMedia } from '../../lib/stores';
 import { formatBytes } from '../../lib/ui';
 import type { Media } from '../../lib/types';
 
-const props = defineProps<{ modelValue: unknown; invalid?: boolean }>();
+const props = defineProps<{ modelValue: unknown; invalid?: boolean; /** Vorschau nicht beschneiden (z. B. Logos) */ contain?: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [value: number | null] }>();
 
 const media = ref<Media | null>(null);
@@ -34,7 +34,7 @@ function select(m: Media) {
       class="flex max-w-[520px] items-center gap-3 rounded-sm border border-line bg-surface-2 p-2"
     >
       <span class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xs bg-sunk text-ink-3">
-        <img v-if="media.mime.startsWith('image/')" :src="media.url" :alt="media.alt" class="size-full object-cover" />
+        <img v-if="media.mime.startsWith('image/')" :src="media.url" :alt="media.alt" class="size-full" :class="contain ? 'object-contain p-1' : 'object-cover'" />
         <PhFilePdf v-else-if="media.mime === 'application/pdf'" :size="26" />
         <PhVideoCamera v-else :size="26" />
       </span>
