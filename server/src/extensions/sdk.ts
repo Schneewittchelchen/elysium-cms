@@ -42,6 +42,11 @@ export interface ExtensionTransforms {
 export interface ExtensionRouteHelpers {
   /** preHandler, der Anmeldung und Berechtigungen verlangt. */
   guard(...permissions: string[]): (req: FastifyRequest) => Promise<void>;
+  /**
+   * Darf der angemeldete Benutzer diese Seite sehen? Berücksichtigt Seitenbereiche (Rollen, die auf Teilbäume
+   * beschränkt sind). Eigene Routen, die Seiten auflisten, sollten damit filtern.
+   */
+  pageAllowed(req: FastifyRequest, pageId: number): boolean;
 }
 
 export interface ExtensionContentType {

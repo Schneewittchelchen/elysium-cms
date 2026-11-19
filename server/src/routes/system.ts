@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
@@ -67,14 +67,19 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     };
     if (auth.can('pages.view')) {
       const paths = ctx.pages.paths();
+      // Eingeschränkte Benutzer sehen nur Seiten aus ihrem Bereich (wie im Seitenbaum)
+      const mounts = auth.user.pageMounts;
       result.recentPages = (
         db
           .prepare(
             `SELECT p.id, p.title, p.status, p.kind, p.updated_at, u.name AS editor FROM pages p
-             LEFT JOIN users u ON u.id = p.updated_by WHERE p.kind != 'folder' ORDER BY p.updated_at DESC LIMIT 8`,
+             LEFT JOIN users u ON u.id = p.updated_by WHERE p.kind != 'folder' ORDER BY p.updated_at DESC${mounts === null ? ' LIMIT 8' : ''}`,
           )
           .all() as { id: number; title: string; status: string; kind: string; updated_at: string; editor: string | null }[]
-      ).map((p) => ({ id: p.id, title: p.title, status: p.status, kind: p.kind, updatedAt: p.updated_at, editor: p.editor, path: paths.get(p.id) }));
+      )
+        .filter((p) => ctx.pages.isWithin(p.id, mounts))
+        .slice(0, 8)
+        .map((p) => ({ id: p.id, title: p.title, status: p.status, kind: p.kind, updatedAt: p.updated_at, editor: p.editor, path: paths.get(p.id) }));
     }
     if (auth.can('audit.view')) result.activity = recentAudit(12, 0);
     return result;
@@ -150,6 +155,10 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     if (input.scope === 'preview' && !authOf(req).can('pages.view')) {
       throw forbidden('Preview-Tokens zeigen Entwürfe – dafür brauchst du das Recht „Seiten ansehen“.');
     }
+    // Ein Preview-Token gilt für alle Seiten – wer nur einen Teilbereich sehen darf, käme damit an fremde Entwürfe.
+    if (input.scope === 'preview' && authOf(req).user.pageMounts !== null) {
+      throw forbidden('Preview-Tokens zeigen Entwürfe aller Seiten – dein Zugriff ist auf einen Seitenbereich beschränkt.');
+    }
     const token = `mdt_${randomToken(32)}`;
     const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000).toISOString() : null;
     const res = db
@@ -205,7 +214,20 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ---------------------------------------------------------------- Export / Import
 
-  app.get('/api/admin/export', { preHandler: guard('settings.manage') }, async (req, reply) => {
+  /**
+   * Export und Import betreffen ALLE Inhalte (Seiten, Entwürfe, Datensätze, Inhaltstypen, Weiterleitungen, Dateien).
+   * Wer nur einen Seitenbereich bearbeiten darf, käme damit an alles heran bzw. könnte alles ersetzen – deshalb gesperrt.
+   */
+  const assertWholeSite = (req: FastifyRequest) => {
+    if (authOf(req).user.pageMounts !== null) throw forbidden('Export und Import umfassen alle Inhalte – dein Zugriff ist auf einen Seitenbereich beschränkt.');
+  };
+  const IMPORT_PERMISSIONS = [
+    'settings.manage', 'pages.create', 'pages.edit', 'pages.publish', 'pages.delete',
+    'records.edit', 'records.publish', 'contentTypes.manage', 'redirects.manage', 'media.manage',
+  ];
+
+  app.get('/api/admin/export', { preHandler: guard('settings.manage', 'pages.view') }, async (req, reply) => {
+    assertWholeSite(req);
     const { files } = z.object({ files: z.enum(['0', '1']).default('0') }).parse(req.query);
     const bundle = exportContent(ctx, { withFiles: files === '1' });
     ctx.audit(req, 'system.export', 'system', null, `Inhalte exportiert${files === '1' ? ' (mit Dateien)' : ''}`);
@@ -214,7 +236,11 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     return bundle;
   });
 
-  app.post('/api/admin/import', { preHandler: guard('settings.manage', 'pages.delete', 'pages.publish'), bodyLimit: 512 * 1024 * 1024 }, async (req) => {
+  // Der Import schreibt alles, was er mitbringt – also braucht er auch alle dazugehörigen Rechte.
+  // Kein erhöhtes bodyLimit: Die Datei kommt als Multipart-Upload (eigene Grenze unten), nie als JSON-Body.
+  app.post('/api/admin/import', { preHandler: guard(...IMPORT_PERMISSIONS) }, async (req) => {
+    assertWholeSite(req);
+    if (!req.isMultipart()) throw badRequest('Bitte die Exportdatei als Datei-Upload senden.');
     const file = await req.file({ limits: { fileSize: 512 * 1024 * 1024, files: 1 } });
     if (!file) throw badRequest('Keine Datei übermittelt.');
     const fields = Object.fromEntries(
