@@ -31,6 +31,7 @@ export async function previewRoutes(app: FastifyInstance) {
   app.get('/demo', async (_req, reply) => reply.redirect('/demo/'));
   app.get('/demo/*', async (req, reply) => {
     const name = (req.params as { '*': string })['*'];
-    return send(reply, FILES[name] && name !== 'index.html' ? name : 'index.html');
+    // Object.hasOwn: „constructor“ & Co. sind keine Dateien
+    return send(reply, Object.hasOwn(FILES, name) && name !== 'index.html' ? name : 'index.html');
   });
 }
