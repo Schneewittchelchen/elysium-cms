@@ -365,6 +365,13 @@ npm run cli -- import sicherung.json --replace
 
 ## Extensions
 
+Im Backend unter **Extensions** gibt es zwei Bereiche:
+
+- **Installiert** – alle gefundenen Extensions mit Schalter, Einstellungen und dem, was sie mitbringen (Inhaltstypen, Ereignisse, Routen, Rechte).
+- **Eigene erstellen** – das Grundgerüst in drei Schritten: Titel eingeben, per Schalter wählen, womit sie startet (eigener Bereich im Backend mit eigenen Datensätzen, eigenes Content-Element, auf Ereignisse reagieren, Einstellungen), **„Extension anlegen“** drücken. Ordner und `extensions/<name>/index.ts` entstehen von selbst, die Extension ist **direkt installiert und eingeschaltet**; in der Entwicklung (`npm run dev`) startet der Server daraufhin neu und ihr Bereich erscheint im Menü. Der Baukasten bleibt bewusst klein – alles Weitere geht per Code, und am Ende der erzeugten Datei steht ein Spickzettel mit allen Möglichkeiten.
+
+  Weil Extensions mit vollen Rechten auf dem Server laufen, ist das Anlegen eng gefasst: nur für Administratoren, der Server erzeugt die Datei selbst aus den geprüften Angaben (Code aus dem Browser nimmt er nicht an), Vorhandenes wird nie überschrieben. In Produktion ist es ausgeschaltet, bis `MEDIEND_ALLOW_SCAFFOLD=true` gesetzt ist – dort gehört Code ins Deployment.
+
 Eine Extension ist ein Ordner in `extensions/` mit einer `index.ts`:
 
 ```ts
@@ -403,7 +410,7 @@ export default defineExtension({
 });
 ```
 
-Neue Extensions sind nach dem Serverstart **deaktiviert** und werden unter **Module** im Backend eingeschaltet. Das wirkt sofort, ohne Neustart. `setup()` läuft beim Start für jede gefundene Extension; registriere dort nur Hooks, Routen und Typen.
+Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werden unter **Extensions → Installiert** eingeschaltet (über den Baukasten angelegte sind es sofort). Ein- und Ausschalten wirkt ohne Neustart. `setup()` läuft beim Start für jede gefundene Extension; registriere dort nur Hooks, Routen, Typen, Bereiche und Aufgaben.
 
 ### Was Extensions können
 
@@ -532,6 +539,7 @@ Betreibe Mediend hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) un
 | `MEDIEND_EXTENSIONS_DIR` | `./extensions` | Extension-Ordner |
 | `MEDIEND_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
 | `MEDIEND_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
+| `MEDIEND_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
 | `MEDIEND_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs – in Produktion setzen |
 | `MEDIEND_COOKIE_NAME` | `mediend_session_<PORT>` | Name des Session-Cookies |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |

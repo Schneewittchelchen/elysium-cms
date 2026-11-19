@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { PhCaretDown, PhPlugs, PhPuzzlePiece, PhWarningCircle } from '@phosphor-icons/vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { PhCaretDown, PhHammer, PhPlugs, PhPuzzlePiece, PhWarningCircle } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
 import EmptyState from '../components/EmptyState.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
+import ExtensionBuilder from '../components/extensions/ExtensionBuilder.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadTypes } from '../lib/stores';
 import { loadModules } from '../lib/session';
 import { clone, relativeTime, toast } from '../lib/ui';
 import type { Extension } from '../lib/types';
+
+// Zwei Bereiche: installierte Extensions und der Baukasten für eine eigene (in der Adresse merkbar: ?tab=neu)
+const route = useRoute();
+const router = useRouter();
+const tab = computed<'installed' | 'new'>(() => (route.query.tab === 'neu' ? 'new' : 'installed'));
+const show = (t: 'installed' | 'new') => router.replace({ query: t === 'new' ? { tab: 'neu' } : {} });
 
 const extensions = ref<Extension[]>([]);
 const loading = ref(true);
@@ -70,6 +78,11 @@ async function runTask(ext: Extension, key: string) {
   }
 }
 
+/** Nach dem Anlegen im Baukasten: Liste und Menü neu laden */
+async function onCreated() {
+  await Promise.all([load(), loadTypes(true), loadModules()]);
+}
+
 const EVENT_LABELS: Record<string, string> = {
   'element:beforeSave': 'Prüft Elemente vor dem Speichern',
   'record:beforeSave': 'Prüft Datensätze vor dem Speichern',
@@ -96,14 +109,26 @@ const EVENT_LABELS: Record<string, string> = {
       description="Erweiterungen liegen als TypeScript-Module im Ordner extensions/ und werden beim Serverstart gefunden. Ein- und Ausschalten wirkt sofort."
     />
 
-    <div v-if="loading" class="flex flex-col gap-3"><div v-for="i in 2" :key="i" class="h-24 animate-pulse rounded-md bg-sunk" /></div>
+    <nav class="-mt-6 mb-8 flex gap-2 border-b border-line" role="tablist">
+      <button class="tab" role="tab" :aria-selected="tab === 'installed'" @click="show('installed')">
+        <PhPlugs :size="17" /> Installiert
+        <span v-if="!loading" class="rounded-full bg-ink/[0.06] px-1.5 text-[12px] leading-[18px] font-medium text-ink-3 tabular-nums">{{ extensions.length }}</span>
+      </button>
+      <button class="tab" role="tab" :aria-selected="tab === 'new'" @click="show('new')"><PhHammer :size="17" /> Eigene erstellen</button>
+    </nav>
+
+    <ExtensionBuilder v-if="tab === 'new'" :existing="extensions.map((e) => e.name)" @created="onCreated" @show-installed="show('installed')" />
+
+    <div v-else-if="loading" class="flex flex-col gap-3"><div v-for="i in 2" :key="i" class="h-24 animate-pulse rounded-md bg-sunk" /></div>
 
     <EmptyState
       v-else-if="extensions.length === 0"
       :icon="PhPuzzlePiece"
       title="Keine Extensions gefunden"
-      text="Lege einen Ordner unter extensions/ mit einer index.ts an und starte den Server neu. Ein Beispiel steht in der README."
-    />
+      text="Unter „Eigene erstellen“ legst du in wenigen Klicks eine an – sie ist danach direkt installiert."
+    >
+      <button class="btn btn-primary" @click="show('new')"><PhHammer :size="15" /> Eigene Extension erstellen</button>
+    </EmptyState>
 
     <ul v-else class="flex flex-col gap-3">
       <li v-for="ext in extensions" :key="ext.name" class="card overflow-hidden">
