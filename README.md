@@ -248,6 +248,12 @@ Jedes Element hat neben **Inhalt** einen Tab **Einstellungen**:
 
 Im eingeklappten Element zeigen kleine Hinweise, ob es geplant, abgelaufen oder auf Umgebungen beschränkt ist.
 
+### Elemente kopieren, einfügen & duplizieren
+
+Jedes Element hat beim Hovern **Kopieren** und **Duplizieren**. Kopierte Elemente lassen sich auf derselben oder jeder anderen Seite einfügen – zwischen zwei Elementen (neben dem „+“) oder unten neben „Element hinzufügen“. Die Zwischenablage gilt auch über Browser-Tabs hinweg und bleibt erhalten, bis du sie leerst (×) – so kannst du ein Element mehrfach einfügen.
+
+Kopiert wird der gespeicherte Stand inklusive Einstellungen, Sichtbarkeit, Übersetzungen und verschachtelter Elemente. Auf Live-Seiten landet die Kopie wie jede Änderung im Arbeitsstand und geht erst mit „Veröffentlichen“ live.
+
 ### Live-Vorschau & Inline-Bearbeitung
 
 Unter **Vorschau** in der Navigation läuft dein Frontend groß in der Mitte (Live, Staging, Dev – oder das mitgelieferte Demo-Frontend unter `/demo`), links der Seitenbaum. Texte klickst du direkt an und tippst los, ganz ohne Popup. Ein Klick auf Bilder oder andere Bereiche öffnet das Element mit allen Feldern im Panel. Änderungen sammeln sich unten in einer Leiste:

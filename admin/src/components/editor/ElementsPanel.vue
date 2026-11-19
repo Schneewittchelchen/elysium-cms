@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, type ComponentPublicInstance } from 'vue';
-import { PhPlus, PhStack } from '@phosphor-icons/vue';
+import { PhClipboardText, PhPlus, PhStack } from '@phosphor-icons/vue';
 import ElementCard from './ElementCard.vue';
 import TypePicker from './TypePicker.vue';
 import InsertRail from './InsertRail.vue';
@@ -9,6 +9,7 @@ import { errorMessage, http } from '../../lib/api';
 import { typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
 import { confirmDialog, toast } from '../../lib/ui';
+import { clearClipboard, clipboard, copyElements, forgetElements } from '../../lib/clipboard';
 import type { ContentType, Element, ElementSettings } from '../../lib/types';
 
 export type ElementDraft = { id: number; data: Record<string, unknown>; settings: ElementSettings; hidden: boolean };
@@ -106,6 +107,53 @@ async function add(type: ContentType) {
   }
 }
 
+// ---------------------------------------------------------------- Kopieren & Einfügen
+
+/** Kurzer Name für die Zwischenablage: Typ + erster Text */
+function labelOf(el: Element) {
+  const type = typeByKey(el.type);
+  const text = type?.fields.map((f) => (f.type === 'text' ? el.data[f.key] : null)).find((v) => typeof v === 'string' && v.trim()) as string | undefined;
+  return text ? `${type?.name ?? el.type} · ${text.trim().slice(0, 60)}` : (type?.name ?? el.type);
+}
+
+function copy(el: Element) {
+  copyElements([{ id: el.id, type: el.type, label: labelOf(el), pageId: props.pageId }]);
+  toast.success(
+    dirtySet.has(el.id)
+      ? 'Kopiert (gespeicherter Stand) – über „Einfügen“ auf jeder Seite einfügbar'
+      : 'Kopiert – über „Einfügen“ auf dieser oder jeder anderen Seite einfügbar',
+  );
+}
+
+const pasting = ref(false);
+async function insertCopies(ids: number[], index: number) {
+  pasting.value = true;
+  try {
+    const created = await http.post<Element[]>(`/api/admin/pages/${props.pageId}/elements/copy`, { elementIds: ids, index });
+    const next = [...props.elements];
+    next.splice(index, 0, ...created);
+    emit('update:elements', next);
+    emit('changed');
+    return created;
+  } catch (err) {
+    toast.error(errorMessage(err));
+    return null;
+  } finally {
+    pasting.value = false;
+  }
+}
+
+async function duplicate(el: Element, i: number) {
+  if (await insertCopies([el.id], i + 1)) toast.success('Dupliziert');
+}
+
+async function paste(index: number) {
+  const created = await insertCopies(clipboard.items.map((c) => c.id), index);
+  if (created) toast.success(created.length === 1 ? 'Eingefügt' : `${created.length} Elemente eingefügt`);
+}
+
+const clipLabel = computed(() => (clipboard.items.length === 1 ? clipboard.items[0]!.label : `${clipboard.items.length} Elemente`));
+
 async function remove(el: Element) {
   const ok = await confirmDialog({
     title: 'Element löschen?',
@@ -117,6 +165,7 @@ async function remove(el: Element) {
   try {
     await http.del(`/api/admin/elements/${el.id}`);
     onDirty(el.id, false);
+    forgetElements([el.id]);
     emit('update:elements', props.elements.filter((e) => e.id !== el.id));
     emit('changed');
     toast.success('Element gelöscht');
@@ -177,15 +226,26 @@ function onDrop() {
       title="Diese Seite hat noch keine Inhalte"
       text="Content-Elemente sind die Bausteine einer Seite – z. B. Hero, Text oder FAQ. Die Typen definierst du unter „Typen“."
     >
-      <button v-if="structural" class="btn btn-primary" @click="picker = { open: true, index: 0 }">
-        <PhPlus :size="15" weight="bold" /> Erstes Element hinzufügen
-      </button>
+      <div v-if="structural" class="flex flex-wrap justify-center gap-2">
+        <button class="btn btn-primary" @click="picker = { open: true, index: 0 }">
+          <PhPlus :size="15" weight="bold" /> Erstes Element hinzufügen
+        </button>
+        <button v-if="clipboard.items.length" class="btn" :disabled="pasting" :title="clipLabel" @click="paste(0)">
+          <PhClipboardText :size="15" /> Einfügen
+        </button>
+      </div>
     </EmptyState>
 
     <ol v-else class="flex flex-col" @dragend="drag.id = drag.over = null">
       <li v-for="(el, i) in elements" :key="el.id" class="relative" @dragover="onDragOver(el, $event)" @drop.prevent="onDrop">
         <!-- Einfügen zwischen Elementen (derselbe gestrichelte Button steht auch nach dem letzten Element) -->
-        <InsertRail v-if="structural" @add="picker = { open: true, index: i }" />
+        <InsertRail
+          v-if="structural"
+          :clip-label="clipboard.items.length ? clipLabel : null"
+          :pasting="pasting"
+          @add="picker = { open: true, index: i }"
+          @paste="paste(i)"
+        />
         <div v-else class="h-4" />
 
         <span
@@ -209,6 +269,8 @@ function onDrop() {
           @saved="replace"
           @remove="remove(el)"
           @move="moveTo(el, i + $event)"
+          @copy="copy(el)"
+          @duplicate="duplicate(el, i)"
           @dirty="onDirty(el.id, $event)"
           @draft="onDraft(el.id, $event)"
           @translated="onTranslated(el.id, $event)"
@@ -217,10 +279,15 @@ function onDrop() {
       </li>
     </ol>
 
-    <!-- Am Ende: derselbe Button wie zwischen den Elementen -->
+    <!-- Am Ende: derselbe Button wie zwischen den Elementen (hier lässt sich auch die Zwischenablage leeren) -->
     <InsertRail
       v-if="structural && elements.length"
+      :clip-label="clipboard.items.length ? clipLabel : null"
+      :pasting="pasting"
+      clearable
       @add="picker = { open: true, index: elements.length }"
+      @paste="paste(elements.length)"
+      @clear="clearClipboard"
     />
 
     <TypePicker :open="picker.open" @close="picker.open = false" @pick="add" />
