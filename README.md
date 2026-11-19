@@ -405,8 +405,66 @@ export default defineExtension({
 
 Neue Extensions sind nach dem Serverstart **deaktiviert** und werden unter **Module** im Backend eingeschaltet. Das wirkt sofort, ohne Neustart. `setup()` läuft beim Start für jede gefundene Extension; registriere dort nur Hooks, Routen und Typen.
 
-**Ereignisse:** `page:afterCreate`, `page:afterUpdate`, `page:afterPublish`, `page:afterUnpublish`, `page:afterMove`, `page:afterDelete`, `element:afterSave`, `element:afterDelete`, `media:afterUpload`
-**Transforms:** `delivery:page`
+### Was Extensions können
+
+| Im Code | Wofür |
+|---------|-------|
+| `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | **Eigener Bereich im Backend**: Menüpunkt unter „Erweiterungen“. `view()` liefert Bausteine, die das Backend im eigenen Design darstellt – ganz ohne Frontend-Code |
+| `ctx.registerBackendModule({ key, label, page: '/ui/index.html' })` + `ctx.serveFiles('ui')` | **Komplett eigene Backend-Seite** (eigenes HTML/JS aus `extensions/<name>/ui/`), im Backend eingebettet |
+| `ctx.registerRecordType({ key, name, fields })` | **Eigene Datensätze** als Datenablage – erscheinen unter „Datensätze“ und in der Delivery-API |
+| `ctx.registerContentType({ key, name, fields })` | Eigenes Content-Element |
+| `ctx.content.pages / .elements / .records / .media` | Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend |
+| `ctx.on('page:afterPublish', …)` | Auf Ereignisse reagieren (nachher) |
+| `ctx.before('element:beforeSave', …)` | **Vorher eingreifen**: prüfen, mit `throw ctx.reject('Grund')` ablehnen oder Daten verändert zurückgeben |
+| `ctx.transform('delivery:page', …)` | Ausgeliefertes JSON erweitern |
+| `ctx.routes((app, { guard, pageAllowed }) => …)` | Eigene API unter `/api/ext/<name>/…` |
+| `ctx.schedule({ key, label, everyMinutes, run })` | **Regelmäßige Aufgabe** – letzter Lauf und „Jetzt ausführen“ stehen unter „Installiert“ |
+| `settings: [...]` + `ctx.settings()` | Einstellungsformular im Backend |
+| `ctx.registerPermission(key, label)` | Eigenes Recht für Rollen |
+| `ctx.db`, `ctx.log` | Datenbank (better-sqlite3) und Protokoll |
+
+**Bausteine einer Modul-Ansicht** (`view()` gibt `{ title, description, blocks }` zurück):
+
+```ts
+ctx.registerBackendModule({
+  key: 'abonnenten',
+  label: 'Abonnenten',
+  icon: 'Envelope',
+  view: () => {
+    const list = ctx.content.records.list('abonnent');
+    return {
+      title: 'Abonnenten',
+      blocks: [
+        { type: 'stats', items: [{ label: 'Gesamt', value: list.length }] },
+        { type: 'text', text: 'Hinweis für die Redaktion', tone: 'info' },          // info | success | warning
+        {
+          type: 'table',
+          columns: [{ key: 'email', label: 'E-Mail' }],
+          rows: list.map((r) => ({ id: r.id, email: String(r.data.email) })),
+          rowActions: [{ action: 'entfernen', label: 'Entfernen', danger: true, confirm: 'Wirklich entfernen?' }],
+        },
+        { type: 'form', title: 'Neu', action: 'anlegen', fields: [{ key: 'email', label: 'E-Mail', type: 'text', required: true }] },
+        { type: 'actions', items: [{ action: 'export', label: 'Exportieren', primary: true }] },
+      ],
+    };
+  },
+  // Formulare und Knöpfe: Werte sind bereits gegen die Felder geprüft; die Rückgabe wird als Meldung gezeigt
+  actions: {
+    anlegen: ({ values, user }) => {
+      if (!String(values.email).includes('@')) throw ctx.reject('Das ist keine E-Mail-Adresse.');
+      ctx.content.records.create('abonnent', values, { publish: true, userId: user.id });
+      return { message: 'Hinzugefügt' };
+    },
+    entfernen: ({ row }) => void ctx.content.records.delete(Number(row)),
+  },
+});
+```
+
+Formularfelder sind dieselben wie bei Inhaltstypen (Text, Richtext, Zahl, Auswahl, Datum, Link, Medien, Datensatz-Verweis, Repeater …).
+
+**Ereignisse (nachher):** `page:afterCreate`, `page:afterUpdate`, `page:afterPublish`, `page:afterUnpublish`, `page:afterMove`, `page:afterDelete`, `element:afterSave`, `element:afterDelete`, `media:afterUpload`
+**Vorher-Ereignisse:** `element:beforeSave`, `record:beforeSave` (dürfen Daten verändern), `page:beforePublish`, `page:beforeDelete` (dürfen ablehnen). Programmierfehler in einem Handler werden protokolliert und blockieren die Redaktion nicht – nur `ctx.reject(…)` lehnt ab.
+**Transforms:** `delivery:page`, `delivery:navigation`
 
 Mitgeliefert:
 
