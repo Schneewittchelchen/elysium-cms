@@ -94,6 +94,35 @@ export class ElementService {
     return this.get(id)!;
   }
 
+  /**
+   * Elemente (auch von anderen Seiten) als Kopie einfügen – inkl. Einstellungen, Sichtbarkeit und Übersetzungen.
+   * Reihenfolge wie übergeben, ab Position `index` (Standard: ans Ende).
+   */
+  copy(sourceIds: number[], pageId: number, index: number | undefined, userId: number | null): ElementRecord[] {
+    return this.db.transaction(() => {
+      const ts = now();
+      const insert = this.db.prepare(
+        `INSERT INTO content_elements (page_id, type_key, sorting, data, hidden, settings, created_by, updated_by, created_at, updated_at)
+         VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      const copyTr = this.db.prepare(
+        'INSERT INTO element_translations (element_id, lang, data, updated_by, updated_at) SELECT ?, lang, data, ?, ? FROM element_translations WHERE element_id = ?',
+      );
+      const created: number[] = [];
+      for (const srcId of sourceIds) {
+        const src = this.require(srcId);
+        const id = Number(insert.run(pageId, src.type, JSON.stringify(src.data), src.hidden ? 1 : 0, JSON.stringify(src.settings), userId, userId, ts, ts).lastInsertRowid);
+        copyTr.run(id, userId, ts, srcId);
+        created.push(id);
+      }
+      const ids = this.ids(pageId).filter((x) => !created.includes(x));
+      ids.splice(Math.min(Math.max(index ?? ids.length, 0), ids.length), 0, ...created);
+      this.resequence(ids);
+      this.touchPage(pageId, userId);
+      return created.map((id) => this.get(id)!);
+    })();
+  }
+
   move(id: number, pageId: number, index: number, userId: number | null) {
     return this.db.transaction(() => {
       const el = this.require(id);
