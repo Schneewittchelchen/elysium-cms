@@ -1,7 +1,9 @@
 import fs from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import sharp from 'sharp';
 import type { MediaRecord } from '../core/types';
+import { HttpError } from '../lib/errors';
 
 /**
  * Bild-Varianten on the fly: /uploads/datei.jpg?w=800&h=450&fit=cover&format=webp&q=80
@@ -17,6 +19,36 @@ export interface ImageParams {
 }
 
 const MAX = 2560;
+/**
+ * Schutz vor Missbrauch der öffentlichen Varianten-URL (jede neue Variante kostet CPU und Speicherplatz):
+ *  - pro Bild höchstens MAX_VARIANTS Varianten bzw. MAX_VARIANT_BYTES – die am längsten nicht abgerufenen weichen
+ *  - nie größer als das Original und nie größer als MAX Pixel Kantenlänge (auch bei reiner Formatumwandlung)
+ *  - höchstens MAX_PARALLEL gleichzeitige Umrechnungen, der Rest wartet (begrenzt)
+ *  - Bilder über MAX_PIXELS werden nicht dekodiert (Dekompressionsbomben)
+ */
+export const MAX_VARIANTS = 60;
+export const MAX_VARIANT_BYTES = 48 * 1024 * 1024;
+export const MAX_PIXELS = 50_000_000;
+// sharp rechnet im Threadpool von Node (4 Threads), den auch Dateizugriffe und das Passwort-Hashing brauchen.
+// Zwei gleichzeitige Umrechnungen lassen dem Rest des Servers immer Luft.
+const MAX_PARALLEL = 2;
+const MAX_WAITING = 100;
+
+let active = 0;
+const waiting: (() => void)[] = [];
+async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (active >= MAX_PARALLEL) {
+    if (waiting.length >= MAX_WAITING) throw new HttpError(503, 'BUSY', 'Zu viele Bild-Umrechnungen gleichzeitig. Bitte gleich noch einmal versuchen.');
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  }
+  active++;
+  try {
+    return await fn();
+  } finally {
+    active--;
+    waiting.shift()?.();
+  }
+}
 const round = (n: number) => Math.min(MAX, Math.max(16, Math.round(n / 10) * 10));
 
 export function parseImageParams(query: Record<string, unknown>): ImageParams | null {
@@ -40,39 +72,133 @@ export const RESIZABLE = new Set(['image/jpeg', 'image/png', 'image/webp', 'imag
 
 const MIME: Record<string, string> = { webp: 'image/webp', avif: 'image/avif', jpeg: 'image/jpeg', png: 'image/png' };
 
+interface Plan {
+  /** Zielmaße – bereits auf das Original begrenzt */
+  w?: number;
+  h?: number;
+  fit: ImageParams['fit'];
+  format?: ImageParams['format'];
+  /** Qualität, nur bei verlustbehafteten Formaten von Bedeutung (sonst 0) */
+  q: number;
+}
+
+/**
+ * Anfrage auf das reduzieren, was das Ergebnis wirklich bestimmt. So entstehen für dasselbe Bild nicht viele
+ * Dateien unter verschiedenen Namen (z. B. „q“ bei PNG, „fit“ bei nur einer Kante, Größen über dem Original).
+ */
+function plan(media: MediaRecord, p: ImageParams): Plan {
+  const lossy = p.format === 'webp' || p.format === 'avif' || p.format === 'jpeg';
+  const q = lossy ? p.q : 0;
+  const ow = media.width ?? undefined;
+  const oh = media.height ?? undefined;
+  let { w, h } = p;
+  let fit: Plan['fit'] = w && h ? p.fit : 'cover';
+  if (w && h && fit === 'cover' && ow && oh) {
+    // Zuschnitt nie größer als das Original: Seitenverhältnis behalten, nur kleiner werden
+    const s = Math.min(1, ow / w, oh / h);
+    w = Math.max(1, Math.round(w * s));
+    h = Math.max(1, Math.round(h * s));
+  } else if (w && !h && ow) w = Math.min(w, ow);
+  else if (h && !w && oh) h = Math.min(h, oh);
+  else if (!w && !h) {
+    // Nur Formatumwandlung: trotzdem nie größer als MAX
+    w = MAX;
+    h = MAX;
+    fit = 'inside';
+  }
+  return { w, h, fit, format: p.format, q };
+}
+
+const inflight = new Map<string, Promise<{ file: string; mime: string }>>();
+
 /** Liefert Pfad + MIME einer (ggf. neu erzeugten) Variante. */
-export async function variant(media: MediaRecord, source: string, cacheDir: string, p: ImageParams) {
+export async function variant(media: MediaRecord, source: string, cacheDir: string, params: ImageParams, onCreate?: () => void) {
+  const p = plan(media, params);
   const ext = p.format ?? media.filename.split('.').pop()!;
   const stem = media.filename.replace(/\.[^.]+$/, '');
   const key = `${stem}_${p.w ?? 0}x${p.h ?? 0}_${p.fit}_q${p.q}.${ext === 'jpeg' ? 'jpg' : ext}`;
   const target = path.join(cacheDir, key);
   const mime = p.format ? MIME[p.format]! : media.mime;
-  if (fs.existsSync(target)) return { file: target, mime };
+
+  const hit = fs.statSync(target, { throwIfNoEntry: false });
+  if (hit) {
+    // Abruf merken (höchstens alle 10 s): Verdrängt wird, was am längsten niemand abgerufen hat
+    if (Date.now() - hit.mtimeMs > 10_000) {
+      try {
+        const now = new Date();
+        fs.utimesSync(target, now, now);
+      } catch {
+        /* nur eine Optimierung */
+      }
+    }
+    return { file: target, mime };
+  }
+
+  // Dieselbe Variante wird gerade schon erzeugt → mitwarten statt doppelt rechnen
+  const running = inflight.get(target);
+  if (running) return running;
 
   fs.mkdirSync(cacheDir, { recursive: true });
-  let img = sharp(source, { animated: false }).rotate();
+  onCreate?.(); // z. B. Limit pro IP – darf werfen
+  const job = (async () => {
+    evict(cacheDir, stem);
+    return withSlot(() => render(media, source, target, mime, p));
+  })().finally(() => inflight.delete(target));
+  inflight.set(target, job);
+  return job;
+}
+
+/**
+ * Platz schaffen: pro Bild höchstens MAX_VARIANTS Dateien und MAX_VARIANT_BYTES. (Ein hartes „voll“ könnten Fremde
+ * ausnutzen, um mit Unsinnsgrößen das Kontingent zu füllen – dann bekämen die echten Größen der Website Fehler.)
+ */
+function evict(cacheDir: string, stem: string) {
+  const files = fs
+    .readdirSync(cacheDir)
+    .filter((f) => f.startsWith(`${stem}_`) && !f.endsWith('.tmp'))
+    .map((f) => {
+      const st = fs.statSync(path.join(cacheDir, f), { throwIfNoEntry: false });
+      return { f, t: st?.mtimeMs ?? 0, size: st?.size ?? 0 };
+    })
+    .sort((a, b) => a.t - b.t);
+  let bytes = files.reduce((n, x) => n + x.size, 0);
+  while (files.length && (files.length >= MAX_VARIANTS || bytes > MAX_VARIANT_BYTES)) {
+    const oldest = files.shift()!;
+    bytes -= oldest.size;
+    fs.rmSync(path.join(cacheDir, oldest.f), { force: true });
+  }
+}
+
+async function render(media: MediaRecord, source: string, target: string, mime: string, p: Plan) {
+  if (fs.existsSync(target)) return { file: target, mime };
+  let img = sharp(source, { animated: false, limitInputPixels: MAX_PIXELS }).rotate();
 
   if (p.w && p.h && p.fit === 'cover' && media.width && media.height) {
     // Zuschnitt um den Fokuspunkt statt stur in der Mitte
     const scale = Math.max(p.w / media.width, p.h / media.height);
-    const rw = Math.ceil(media.width * scale);
-    const rh = Math.ceil(media.height * scale);
+    const rw = Math.max(p.w, Math.ceil(media.width * scale));
+    const rh = Math.max(p.h, Math.ceil(media.height * scale));
     const fx = media.focusX ?? 0.5;
     const fy = media.focusY ?? 0.5;
     const left = Math.min(Math.max(0, Math.round(fx * rw - p.w / 2)), rw - p.w);
     const top = Math.min(Math.max(0, Math.round(fy * rh - p.h / 2)), rh - p.h);
     img = img.resize(rw, rh).extract({ left, top, width: p.w, height: p.h });
-  } else if (p.w || p.h) {
+  } else {
     img = img.resize({ width: p.w, height: p.h, fit: p.fit === 'contain' ? 'contain' : p.fit === 'inside' ? 'inside' : 'cover', withoutEnlargement: true });
   }
 
   if (p.format === 'webp') img = img.webp({ quality: p.q });
-  else if (p.format === 'avif') img = img.avif({ quality: p.q });
+  // effort 2: AVIF ist sonst um ein Vielfaches langsamer als alle anderen Formate – bei kaum kleineren Dateien
+  else if (p.format === 'avif') img = img.avif({ quality: p.q, effort: 2 });
   else if (p.format === 'jpeg') img = img.jpeg({ quality: p.q, mozjpeg: true });
   else if (p.format === 'png') img = img.png();
 
-  const tmp = `${target}.${process.pid}.tmp`;
-  await img.toFile(tmp);
-  fs.renameSync(tmp, target);
+  const tmp = `${target}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  try {
+    await img.toFile(tmp);
+    fs.renameSync(tmp, target);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
   return { file: target, mime };
 }
