@@ -104,12 +104,13 @@ watch(src, () => (connected.value = false));
       <select v-model="frontend" class="select h-9 min-h-9 w-auto py-1 text-[14px]">
         <option v-for="f in frontends" :key="f.name" :value="f.name">{{ f.name }}</option>
       </select>
+      <!-- Nur melden, wenn etwas fehlt – „verbunden“ ist der Normalfall -->
       <span
-        class="inline-flex items-center gap-1.5 text-[12.5px]"
-        :class="connected ? 'text-published' : 'text-ink-3'"
-        :title="connected ? 'Live-Bearbeitung aktiv' : 'Das Frontend lädt /bridge.js nicht – nur Neuladen möglich'"
+        v-if="!connected"
+        class="inline-flex items-center gap-1.5 text-[12.5px] text-ink-3"
+        title="Das Frontend lädt /bridge.js nicht – Klicken & Live-Änderungen gehen erst nach dem Einbinden"
       >
-        <span class="size-1.5 rounded-full" :class="connected ? 'bg-published' : 'bg-line-strong'" /> {{ connected ? 'live' : 'ohne Bridge' }}
+        <span class="size-1.5 rounded-full bg-line-strong" /> ohne Bridge
       </span>
       <span class="flex-1" />
       <div class="inline-flex gap-0.5 rounded-[8px] border border-line bg-sunk p-0.5">

@@ -8,7 +8,7 @@ import PublishControls from '../components/editor/PublishControls.vue';
 import { errorMessage, http } from '../lib/api';
 import { loadTypes, markPageChanged, patchPageInStore } from '../lib/stores';
 import { can, session } from '../lib/session';
-import { confirmDialog, toast } from '../lib/ui';
+import { confirmDialog, storage, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
 
 /**
@@ -98,12 +98,21 @@ const preview = ref<InstanceType<typeof PreviewPane> | null>(null);
 /** Text wurde direkt im Frontend getippt → als Entwurf ins Element übernehmen, ohne Popup */
 let warnedField = '';
 function onInlineEdit(elementId: number, field: string, value: string) {
+  if (!hintSeen.value) dismissHint();
   if (elementsPanel.value?.applyEdit(elementId, field, value)) return;
   // Nicht inline bearbeitbar (falscher Pfad, Feldtyp, keine Rechte) → einmal Hinweis, kein Popup
   const key = `${elementId}:${field}`;
   if (warnedField === key) return;
   warnedField = key;
   toast.error(`„${field}“ lässt sich hier nicht direkt bearbeiten – Klick neben den Text öffnet das Element.`);
+}
+
+// Bedienhinweis nur, bis man ihn einmal gesehen/genutzt hat
+const hintStore = storage<boolean>('visual-hint-seen', false);
+const hintSeen = ref(hintStore.get());
+function dismissHint() {
+  hintSeen.value = true;
+  hintStore.set(true);
 }
 
 const busy = ref(false);
@@ -304,10 +313,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       </Transition>
 
       <p
-        v-if="!panel && !dirtyCount"
-        class="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-ink/80 px-4 py-2 text-[13px] whitespace-nowrap text-white shadow-pop"
+        v-if="!panel && !dirtyCount && !hintSeen"
+        class="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink/85 py-1.5 pr-1.5 pl-4 text-[13px] whitespace-nowrap text-white shadow-pop"
       >
-        <PhCursorText :size="15" class="-mt-0.5 mr-1 inline" /> Texte anklicken und direkt tippen · Klick aufs Element öffnet alle Felder
+        <PhCursorText :size="15" /> Texte anklicken und direkt tippen · Klick aufs Element öffnet alle Felder
+        <button type="button" class="grid size-6 place-items-center rounded-full hover:bg-white/15" aria-label="Hinweis ausblenden" @click="dismissHint">
+          <PhX :size="13" />
+        </button>
       </p>
     </div>
   </div>
