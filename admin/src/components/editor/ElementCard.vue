@@ -4,6 +4,8 @@ import {
   PhArrowDown,
   PhArrowUp,
   PhCaretUp,
+  PhCopy,
+  PhCopySimple,
   PhCalendarBlank,
   PhGlobeHemisphereWest,
   PhSliders,
@@ -44,6 +46,10 @@ const emit = defineEmits<{
   saved: [element: Element];
   remove: [];
   move: [dir: -1 | 1];
+  /** In die Zwischenablage */
+  copy: [];
+  /** Direkt dahinter verdoppeln */
+  duplicate: [];
   dirty: [dirty: boolean];
   dragstart: [e: DragEvent];
   /** Aktueller Entwurf für die Live-Vorschau */
@@ -295,6 +301,8 @@ defineExpose({ applyEdit, save, discard, dirty });
       >
         <button class="icon-btn icon-btn-sm" :disabled="first" title="Nach oben" @click="emit('move', -1)"><PhArrowUp :size="15" /></button>
         <button class="icon-btn icon-btn-sm" :disabled="last" title="Nach unten" @click="emit('move', 1)"><PhArrowDown :size="15" /></button>
+        <button class="icon-btn icon-btn-sm" title="Kopieren – auf dieser oder einer anderen Seite einfügen" @click="emit('copy')"><PhCopy :size="15" /></button>
+        <button class="icon-btn icon-btn-sm" title="Duplizieren" @click="emit('duplicate')"><PhCopySimple :size="15" /></button>
         <button class="icon-btn icon-btn-sm" :title="element.hidden ? 'Einblenden' : 'Ausblenden'" @click="toggleHidden">
           <PhEyeSlash v-if="!element.hidden" :size="15" />
           <PhEye v-else :size="15" />

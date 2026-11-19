@@ -398,3 +398,35 @@ describe('Datensätze', () => {
     expect(bundle.records).toHaveLength(2);
   });
 });
+
+describe('Elemente kopieren & einfügen', () => {
+  it('kopiert Elemente samt Übersetzung auf eine andere Seite an die gewünschte Stelle', async () => {
+    t = await createTestApp({ demo: true });
+    await enableEnglish();
+    const produkte = await pageByTitle('Produkte');
+    const kontakt = await pageByTitle('Kontakt');
+    const src = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    await api('PUT', `/api/admin/elements/${src.id}/translations/en`, { data: { ...src.data, headline: 'Our products' } });
+    await api('PATCH', `/api/admin/elements/${src.id}`, { settings: { anchor: 'produkte' } });
+
+    const before = (await api('GET', `/api/admin/pages/${kontakt.id}`)).json().elements.length;
+    const res = await api('POST', `/api/admin/pages/${kontakt.id}/elements/copy`, { elementIds: [src.id], index: 0 });
+    expect(res.statusCode, res.body).toBe(200);
+    const [copy] = res.json();
+    expect(copy).toMatchObject({ pageId: kontakt.id, type: src.type, data: { headline: src.data.headline }, settings: { anchor: 'produkte' }, translatedLanguages: ['en'] });
+    expect(copy.id).not.toBe(src.id);
+
+    const after = (await api('GET', `/api/admin/pages/${kontakt.id}`)).json().elements;
+    expect(after).toHaveLength(before + 1);
+    expect(after[0].id).toBe(copy.id);
+
+    // Duplizieren auf derselben Seite direkt dahinter
+    const dup = (await api('POST', `/api/admin/pages/${produkte.id}/elements/copy`, { elementIds: [src.id], index: 1 })).json();
+    const list = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements;
+    expect(list.map((e: { id: number }) => e.id).slice(0, 2)).toEqual([src.id, dup[0].id]);
+
+    // Gelöschte Quelle → verständlicher Fehler
+    await api('DELETE', `/api/admin/elements/${src.id}`);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/elements/copy`, { elementIds: [src.id] })).statusCode).toBe(400);
+  });
+});

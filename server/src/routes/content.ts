@@ -392,6 +392,28 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     return element;
   });
 
+  /** Elemente kopieren/einfügen bzw. duplizieren – Quelle darf eine andere Seite sein */
+  app.post('/api/admin/pages/:id/elements/copy', { preHandler: guard('pages.edit') }, async (req) => {
+    const pageId = parseId(req);
+    const page = assertPage(req, pageId);
+    if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben.');
+    const input = z
+      .object({ elementIds: z.array(z.number().int().positive()).min(1).max(100), index: z.number().int().min(0).optional() })
+      .parse(req.body);
+    for (const id of input.elementIds) {
+      const src = elements.get(id);
+      if (!src) throw badRequest('Ein kopiertes Element gibt es nicht mehr – vielleicht wurde es inzwischen gelöscht.');
+      assertPage(req, src.pageId); // Quelle muss im eigenen Bereich liegen
+      const type = contentTypes.get(src.type);
+      if (!type || type.kind === 'record') throw badRequest(`Inhaltstyp „${src.type}“ ist nicht verfügbar.`);
+    }
+    const created = elements.copy([...new Set(input.elementIds)], pageId, input.index, uid(req));
+    for (const element of created) void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
+    ctx.audit(req, 'element.copy', 'page', pageId, `${created.length} Element(e) auf „${page.title}“ eingefügt`);
+    const langs = ctx.translations.elementLanguages(created.map((e) => e.id));
+    return created.map((e) => ({ ...e, translatedLanguages: langs.get(e.id) ?? [] }));
+  });
+
   app.patch('/api/admin/elements/:id', { preHandler: guard('pages.edit') }, async (req) => {
     const id = parseId(req);
     const current = elements.require(id);
