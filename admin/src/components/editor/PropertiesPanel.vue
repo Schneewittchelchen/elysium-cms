@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { PhArrowsClockwise, PhHouseLine, PhInfo } from '@phosphor-icons/vue';
+import { PhArrowsClockwise, PhGlobeHemisphereWest, PhHouseLine, PhInfo } from '@phosphor-icons/vue';
 import FieldWrap from '../FieldWrap.vue';
 import ToggleSwitch from '../ToggleSwitch.vue';
 import { errorMessage, fieldErrors, http } from '../../lib/api';
 import { loadPages, pageStore } from '../../lib/stores';
-import { can } from '../../lib/session';
+import { can, session } from '../../lib/session';
 import { formatDate, slugify, toast } from '../../lib/ui';
 import type { Page, PageKind } from '../../lib/types';
 
@@ -23,6 +23,8 @@ const form = reactive({
   linkNewTab: false,
   publishAt: '',
   unpublishAt: '',
+  /** Nur in diesen Umgebungen ausliefern (leer = überall) */
+  environments: [] as string[],
 });
 
 /** ISO ⇄ datetime-local */
@@ -46,6 +48,7 @@ function reset() {
     linkNewTab: props.page.meta.linkNewTab ?? false,
     publishAt: toLocal(props.page.publishAt),
     unpublishAt: toLocal(props.page.unpublishAt),
+    environments: [...(props.page.environments ?? [])],
   });
 }
 watch(() => props.page, reset, { immediate: true });
@@ -65,6 +68,12 @@ const parentPath = computed(() => {
   const parent = pageStore.pages.find((p) => p.id === props.page.parentId);
   return parent ? (parent.path === '/' ? '/' : `${parent.path}/`) : '/';
 });
+
+// Umgebungen: wie bei Elementen – „Überall“ oder eine Auswahl der hinterlegten Frontends
+const environmentsChanged = computed(() => [...form.environments].sort().join('|') !== [...(props.page.environments ?? [])].sort().join('|'));
+function toggleEnvironment(name: string) {
+  form.environments = form.environments.includes(name) ? form.environments.filter((e) => e !== name) : [...form.environments, name];
+}
 
 // Ist das Pfad-Präfix im Slug-Feld abgeschnitten? Nur dann wird die volle Adresse zusätzlich ausgeschrieben.
 const prefixEl = ref<HTMLElement | null>(null);
@@ -95,7 +104,8 @@ const dirty = computed(
     form.linkUrl !== (props.page.meta.linkUrl ?? '') ||
     form.linkNewTab !== (props.page.meta.linkNewTab ?? false) ||
     form.publishAt !== toLocal(props.page.publishAt) ||
-    form.unpublishAt !== toLocal(props.page.unpublishAt),
+    form.unpublishAt !== toLocal(props.page.unpublishAt) ||
+    environmentsChanged.value,
 );
 
 const scheduleChanged = computed(() => form.publishAt !== toLocal(props.page.publishAt) || form.unpublishAt !== toLocal(props.page.unpublishAt));
@@ -122,6 +132,7 @@ async function save() {
       hiddenInNav: form.hiddenInNav,
       ...(form.isHome !== props.page.isHome ? { isHome: form.isHome } : {}),
       ...(scheduleChanged.value ? { publishAt: toIso(form.publishAt), unpublishAt: toIso(form.unpublishAt) } : {}),
+      ...(environmentsChanged.value ? { environments: form.environments } : {}),
       meta: { ...props.page.meta, navTitle: form.navTitle, linkUrl: form.linkUrl, linkNewTab: form.linkNewTab },
     });
     emit('saved', page);
@@ -220,6 +231,52 @@ async function save() {
           <input v-model="form.unpublishAt" type="datetime-local" class="input" :disabled="!can('pages.publish')" />
         </FieldWrap>
       </div>
+    </section>
+
+    <section class="card flex flex-col gap-4 p-6">
+      <div>
+        <h3 class="flex items-center gap-1.5"><PhGlobeHemisphereWest :size="16" class="text-ink-3" /> Umgebungen</h3>
+        <p class="mt-1 text-[13.5px] text-ink-3">
+          Nur in bestimmten Frontends ausliefern – z. B. erst auf Staging testen. Gilt auch für alle Unterseiten.
+        </p>
+      </div>
+      <template v-if="session.frontends.length">
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="inline-flex h-9 items-center gap-2 rounded-[8px] border px-3.5 text-[14px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            :class="form.environments.length === 0 ? 'border-brand bg-brand-soft text-brand' : 'border-line-strong text-ink-2 hover:border-ink-3'"
+            :aria-pressed="form.environments.length === 0"
+            :disabled="!can('pages.publish')"
+            @click="form.environments = []"
+          >
+            Überall
+          </button>
+          <button
+            v-for="f in session.frontends"
+            :key="f.name"
+            type="button"
+            class="inline-flex h-9 items-center gap-2 rounded-[8px] border px-3.5 text-[14px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            :class="form.environments.includes(f.name) ? 'border-brand bg-brand-soft text-brand' : 'border-line-strong text-ink-2 hover:border-ink-3'"
+            :aria-pressed="form.environments.includes(f.name)"
+            :disabled="!can('pages.publish')"
+            @click="toggleEnvironment(f.name)"
+          >
+            <span class="size-2 rounded-full" :class="form.environments.includes(f.name) ? 'bg-brand' : 'bg-line-strong'" />
+            {{ f.name }}
+          </button>
+        </div>
+        <p v-if="form.environments.length" class="text-[13px] leading-relaxed text-ink-3">
+          Beschränkte Seiten bekommt nur ein Frontend, das sich ausweist:
+          <code class="rounded-xs bg-sunk px-1">?env={{ form.environments[0] }}</code> oder Header
+          <code class="rounded-xs bg-sunk px-1">X-Mediend-Env: {{ form.environments[0] }}</code>.
+        </p>
+        <p v-if="errors.environments || errors._" class="text-xs text-danger">{{ errors.environments || errors._ }}</p>
+      </template>
+      <p v-else class="text-[14px] text-ink-3">
+        Noch keine Frontends hinterlegt.
+        <RouterLink v-if="can('settings.manage')" to="/settings">Unter Einstellungen → Frontends anlegen</RouterLink>
+      </p>
     </section>
 
     <section class="card flex flex-col gap-4 p-6">

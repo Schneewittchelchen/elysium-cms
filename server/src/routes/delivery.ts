@@ -58,13 +58,13 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   }
 
   /** Basis-URL eines Frontends (für Sitemap/robots). Ohne Frontends: das Backend selbst. */
-  function frontendBase(req: FastifyRequest, name?: string) {
+  function frontend(req: FastifyRequest, name?: string) {
     const fronts = ctx.settings.site().frontends;
     const chosen =
       (name && fronts.find((f) => f.name.toLowerCase() === name.toLowerCase())) ||
       fronts.find((f) => f.name.toLowerCase() === 'live') ||
       fronts[0];
-    return (chosen?.url ?? ctx.config.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/+$/, '');
+    return { name: chosen?.name, base: (chosen?.url ?? ctx.config.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/+$/, '') };
   }
 
   app.get('/api/delivery/navigation', async (req, reply) => ctx.delivery.navigation(access(req, reply)));
@@ -93,7 +93,7 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/delivery/pages/:id', async (req, reply) => {
     const opts = access(req, reply);
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
-    const page = ctx.delivery.findById(id, opts.preview, opts.lang);
+    const page = ctx.delivery.findById(id, opts.preview, opts.lang, opts.env);
     if (!page) throw notFound('Seite nicht gefunden.');
     return ctx.delivery.render(page, opts);
   });
@@ -115,13 +115,13 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   const byPath = async (req: FastifyRequest, reply: FastifyReply) => {
     const raw = req.url.split('?')[0]!.replace(/^\/page/, '') || '/';
     const opts = access(req, reply);
-    const found = ctx.delivery.findByPath(raw, opts.preview);
+    const found = ctx.delivery.findByPath(raw, opts.preview, opts.env);
     if (found) return ctx.delivery.render(found.page, { ...opts, lang: found.lang });
 
     // Keine Seite → Weiterleitung?
     const redirect = ctx.redirects.find(raw);
     if (redirect) {
-      const to = redirect.toUrl ?? (redirect.toPageId ? ctx.delivery.currentPath(redirect.toPageId, redirect.toLang || undefined) : null);
+      const to = redirect.toUrl ?? (redirect.toPageId ? ctx.delivery.currentPath(redirect.toPageId, redirect.toLang || undefined, opts.env) : null);
       if (to) {
         ctx.redirects.hit(redirect.id);
         const location = /^https?:/i.test(to) ? to : `/page${to === '/' ? '' : to}`;
@@ -140,11 +140,13 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     access(req, reply);
     const q = (req.query ?? {}) as Record<string, unknown>;
     reply.type('application/xml; charset=utf-8');
-    return ctx.delivery.sitemap(frontendBase(req, typeof q.frontend === 'string' ? q.frontend : undefined));
+    // Die Sitemap gilt für genau ein Frontend → nur Seiten, die es in dieser Umgebung gibt
+    const target = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined);
+    return ctx.delivery.sitemap(target.base, target.name);
   };
   const robots = async (req: FastifyRequest, reply: FastifyReply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
-    const base = frontendBase(req, typeof q.frontend === 'string' ? q.frontend : undefined);
+    const { base } = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined);
     reply.type('text/plain; charset=utf-8').header('Cache-Control', 'public, max-age=3600');
     return ctx.settings.site().robotsTxt.replaceAll('{sitemap}', `${base}/sitemap.xml`);
   };

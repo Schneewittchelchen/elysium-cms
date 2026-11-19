@@ -264,6 +264,9 @@ const kindIcon = computed(() =>
               <p class="text-[13.5px] text-ink-3">
                 Zuletzt geändert {{ relativeTime(page.updatedAt) }}
               </p>
+              <span v-if="page.environments?.length" class="badge badge-brand" title="Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften">
+                <PhGlobeHemisphereWest :size="13" /> nur {{ page.environments.join(', ') }}
+              </span>
               <span class="flex-1" />
               <!-- Sprachumschalter -->
               <div v-if="multilingual && page.kind !== 'folder'" class="inline-flex items-center gap-0.5 rounded-[9px] border border-line bg-sunk p-0.5" role="tablist" aria-label="Sprache">

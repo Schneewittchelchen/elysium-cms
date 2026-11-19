@@ -76,7 +76,7 @@ export class DeliveryService {
     return { codes: langs.map((l) => l.code), default: langs[0]?.code ?? 'de' };
   }
 
-  private snapshot(preview: boolean, langCode?: string): Snapshot {
+  private snapshot(preview: boolean, langCode?: string, envName?: string): Snapshot {
     const site = this.settings.site();
     const { codes, default: def } = this.languages();
     const lang = langCode && codes.includes(langCode) ? langCode : def;
@@ -100,12 +100,15 @@ export class DeliveryService {
     const now = Date.now();
     const live = (p: PageRecord) => preview || (p.status === 'published' && inWindow(p.publishAt, p.unpublishAt, now));
     const inLanguage = (p: PageRecord) => isDefault || !!translation(p) || site.languageFallback;
+    // Auf Umgebungen beschränkte Seiten (z. B. „nur Staging“) gibt es nur, wenn sich das Frontend passend ausweist
+    const env = envName?.toLowerCase();
+    const inEnvironment = (p: PageRecord) => !p.environments.length || (!!env && p.environments.some((e) => e.toLowerCase() === env));
 
-    // Sichtbar = selbst live (Ordner zählen nicht), in dieser Sprache vorhanden, alle Vorfahren sichtbar.
+    // Sichtbar = selbst live (Ordner zählen nicht), in dieser Sprache und Umgebung vorhanden, alle Vorfahren sichtbar.
     const visible = new Set<number>();
     const walk = (parentId: number | null) => {
       for (const p of children.get(parentId) ?? []) {
-        if (p.kind === 'folder' || (live(p) && inLanguage(p))) {
+        if (inEnvironment(p) && (p.kind === 'folder' || (live(p) && inLanguage(p)))) {
           visible.add(p.id);
           walk(p.id);
         }
@@ -123,32 +126,32 @@ export class DeliveryService {
   }
 
   /** Pfad → Seite + Sprache. „/en/produkte“ wird der Sprache „en“ zugeordnet. */
-  findByPath(rawPath: string, preview: boolean): { page: PageRecord; lang: string } | null {
+  findByPath(rawPath: string, preview: boolean, env?: string): { page: PageRecord; lang: string } | null {
     const path = normalizePath(rawPath);
     const { codes, default: def } = this.languages();
     const first = path.split('/')[1] ?? '';
     const lang = first !== def && codes.includes(first) ? first : def;
-    const snap = this.snapshot(preview, lang);
+    const snap = this.snapshot(preview, lang, env);
     for (const p of snap.pages) {
       if (p.kind !== 'folder' && snap.visible.has(p.id) && snap.paths.get(p.id) === path) return { page: p, lang };
     }
     return null;
   }
 
-  findById(id: number, preview: boolean, lang?: string): PageRecord | null {
-    const snap = this.snapshot(preview, lang);
+  findById(id: number, preview: boolean, lang?: string, env?: string): PageRecord | null {
+    const snap = this.snapshot(preview, lang, env);
     const page = snap.byId.get(id);
     return page && page.kind !== 'folder' && snap.visible.has(id) ? page : null;
   }
 
   /** Aktueller Pfad einer Seite in einer Sprache (für Weiterleitungen auf Seiten-IDs). */
-  currentPath(pageId: number, lang?: string): string | null {
-    const snap = this.snapshot(false, lang);
+  currentPath(pageId: number, lang?: string, env?: string): string | null {
+    const snap = this.snapshot(false, lang, env);
     return snap.visible.has(pageId) ? (snap.paths.get(pageId) ?? null) : null;
   }
 
   async render(page: PageRecord, opts: DeliveryOptions) {
-    const snap = this.snapshot(opts.preview, opts.lang);
+    const snap = this.snapshot(opts.preview, opts.lang, opts.env);
     const site = this.settings.site();
     const result: Record<string, unknown> = {
       site: {
@@ -164,14 +167,14 @@ export class DeliveryService {
   }
 
   navigation(opts: DeliveryOptions) {
-    return this.buildNavigation(this.snapshot(opts.preview, opts.lang));
+    return this.buildNavigation(this.snapshot(opts.preview, opts.lang, opts.env));
   }
 
   /** Alle auslieferbaren Pfade in allen Sprachen, z. B. für statische Generierung. */
   routes(opts: DeliveryOptions) {
     const out: { id: number; lang: string; path: string; title: string; updatedAt: string }[] = [];
     for (const lang of this.languages().codes) {
-      const snap = this.snapshot(opts.preview, lang);
+      const snap = this.snapshot(opts.preview, lang, opts.env);
       for (const p of snap.pages) {
         if (p.kind === 'page' && snap.visible.has(p.id)) {
           out.push({ id: p.id, lang: snap.lang, path: snap.paths.get(p.id)!, title: this.effective(p, snap).title, updatedAt: p.updatedAt });
@@ -191,9 +194,9 @@ export class DeliveryService {
   }
 
   /** XML-Sitemap mit Sprachvarianten (hreflang). `base` = Frontend-URL ohne Slash am Ende. */
-  sitemap(base: string): string {
+  sitemap(base: string, env?: string): string {
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const snaps = this.languages().codes.map((lang) => this.snapshot(false, lang));
+    const snaps = this.languages().codes.map((lang) => this.snapshot(false, lang, env));
     const entries: string[] = [];
     for (const snap of snaps) {
       for (const p of snap.pages) {
@@ -215,9 +218,9 @@ export class DeliveryService {
     return { id: p.id, title: (eff.meta.navTitle as string) || eff.title, path: snap.paths.get(p.id)! };
   }
 
-  private alternates(page: PageRecord, preview: boolean): DeliveryAlternate[] {
+  private alternates(page: PageRecord, preview: boolean, env?: string): DeliveryAlternate[] {
     return this.languages()
-      .codes.map((lang) => this.snapshot(preview, lang))
+      .codes.map((lang) => this.snapshot(preview, lang, env))
       .filter((s) => s.visible.has(page.id))
       .map((s) => ({ lang: s.lang, path: s.paths.get(page.id)! }));
   }
@@ -281,7 +284,7 @@ export class DeliveryService {
       slug: snap.translation(page)?.slug ?? page.slug,
       path: snap.paths.get(page.id)!,
       lang: snap.lang,
-      alternates: this.alternates(page, opts.preview),
+      alternates: this.alternates(page, opts.preview, opts.env),
       kind: page.kind,
       status: page.status,
       meta,
@@ -343,7 +346,7 @@ export class DeliveryService {
   recordList(typeKey: string, opts: DeliveryOptions, page: { limit: number; offset: number }) {
     const type = this.contentTypes.get(typeKey);
     if (!type || type.kind !== 'record') return null;
-    const snap = this.snapshot(opts.preview, opts.lang);
+    const snap = this.snapshot(opts.preview, opts.lang, opts.env);
     const cache = new Map<number, MediaRecord | null>();
     const list = this.records.deliverableList(typeKey, opts.preview, page);
     const items = list.items.map((rec) => ({
@@ -362,7 +365,7 @@ export class DeliveryService {
     if (!type || type.kind !== 'record') return null;
     const rec = this.records.deliverable(id, opts.preview);
     if (!rec || rec.type !== typeKey) return null;
-    const snap = this.snapshot(opts.preview, opts.lang);
+    const snap = this.snapshot(opts.preview, opts.lang, opts.env);
     return {
       id: rec.id,
       type: rec.type,
