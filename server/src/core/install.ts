@@ -49,6 +49,7 @@ export async function performInstall(ctx: AppContext, input: InstallInput): Prom
     seedContentTypes(ctx);
     if (input.demoContent) seedDemoPages(ctx, id);
     ctx.settings.set('installed_at', ts);
+    ctx.versions.ensureLive(); // veröffentlichte Demo-Seiten bekommen ihre erste Version
     return id;
   })();
 

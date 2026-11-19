@@ -23,6 +23,8 @@ interface Row {
   published_at: string | null;
   publish_at: string | null;
   unpublish_at: string | null;
+  live_version_id: number | null;
+  content_changed: number;
 }
 
 export const toPage = (r: Row): PageRecord => ({
@@ -43,6 +45,9 @@ export const toPage = (r: Row): PageRecord => ({
   publishedAt: r.published_at,
   publishAt: r.publish_at,
   unpublishAt: r.unpublish_at,
+  liveVersionId: r.live_version_id ?? null,
+  // Nie veröffentlichte Seiten haben keinen Unterschied zu „live“
+  contentChanged: !!r.content_changed && r.live_version_id != null,
 });
 
 /**

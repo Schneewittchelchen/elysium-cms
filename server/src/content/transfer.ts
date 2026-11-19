@@ -282,6 +282,8 @@ export function importContent(
     }
 
     ctx.pages.assertPathsValid([...pageMap.values()]);
+    // Veröffentlicht importierte Seiten: Stand als Live-Version einfrieren
+    ctx.versions.ensureLive();
   })();
 
   return result;

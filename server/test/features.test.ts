@@ -31,6 +31,7 @@ describe('Verschachtelte Elemente', () => {
       },
     });
     expect(ok.statusCode, ok.body).toBe(200);
+    await api('POST', `/api/admin/pages/${produkte.id}/publish`, {});
     const json = (await t.req({ method: 'GET', url: '/page/produkte' })).json();
     const cols = json.page.elements.find((e: { type: string }) => e.type === 'columns');
     expect(cols.data.left[0]).toMatchObject({ type: 'text', data: { headline: 'Links' } });
@@ -56,6 +57,7 @@ describe('Mehrsprachigkeit', () => {
     expect(tr.statusCode, tr.body).toBe(200);
     const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
     expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'Our products', body: doc('Everything we offer.') } })).statusCode).toBe(200);
+    await api('POST', `/api/admin/pages/${produkte.id}/publish`, {});
 
     const en = (await t.req({ method: 'GET', url: '/page/en/products' })).json();
     expect(en.page).toMatchObject({ title: 'Products', path: '/en/products', lang: 'en' });
