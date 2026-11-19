@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
-import { forbidden, badRequest } from '../lib/errors';
+import { forbidden, badRequest, conflict } from '../lib/errors';
 import { SLUG_PATTERN, isSafeUrl } from '../lib/text';
 import { emptyData, normalizeData, normalizeDataLoose, type FieldDef } from '../content/fields';
 import type { FastifyRequest } from 'fastify';
@@ -396,8 +396,24 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const current = elements.require(id);
     assertPage(req, current.pageId);
     const input = z
-      .object({ data: z.unknown().optional(), hidden: z.boolean().optional(), settings: elementSettingsSchema.optional() })
+      .object({
+        data: z.unknown().optional(),
+        hidden: z.boolean().optional(),
+        settings: elementSettingsSchema.optional(),
+        /** Stand, auf dem die Bearbeitung beruht – weicht er ab, hat inzwischen jemand anderes gespeichert */
+        baseUpdatedAt: z.string().max(40).optional(),
+      })
       .parse(req.body);
+    if (input.baseUpdatedAt && input.baseUpdatedAt !== current.updatedAt) {
+      const who = elements.lastEditor(id);
+      const self = who.id === uid(req);
+      throw conflict(
+        self
+          ? 'Du hast dieses Element inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.'
+          : `Dieses Element wurde inzwischen${who.name ? ` von ${who.name}` : ''} geändert. Lade die neue Fassung oder überschreibe sie bewusst.`,
+        { element: current, editor: self ? null : who.name, self },
+      );
+    }
     const data = input.data === undefined ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
     if (input.settings?.environments?.length) {
       const known = new Set(ctx.settings.site().frontends.map((f) => f.name.toLowerCase()));

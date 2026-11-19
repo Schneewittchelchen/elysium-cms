@@ -226,3 +226,96 @@ describe('Live-Vorschau', () => {
     expect((await t.req({ method: 'GET', url: '/api/meta' })).headers['content-security-policy']).toContain("frame-ancestors 'none'");
   });
 });
+
+describe('Arbeitskopie, Versionen & Konflikte', () => {
+  const headline = async (preview = false) =>
+    (await t.req({ method: 'GET', url: `/page/produkte${preview ? '?preview=1' : ''}`, cookie: t.token })).json().page.elements[0].data.headline;
+
+  it('hält Änderungen an Live-Seiten zurück, bis veröffentlicht wird', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    expect((await api('GET', `/api/admin/pages/${produkte.id}/versions`)).json()).toHaveLength(1); // Ausgangsstand
+
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'Entwurf' } })).statusCode).toBe(200);
+    expect(await headline()).toBe('Unsere Produkte'); // live unverändert
+    expect(await headline(true)).toBe('Entwurf'); // Vorschau zeigt Arbeitsstand
+    expect((await pageByTitle('Produkte') as unknown as { contentChanged: boolean }).contentChanged).toBe(true);
+
+    const pub = await api('POST', `/api/admin/pages/${produkte.id}/publish`, { note: 'Neue Headline' });
+    expect(pub.statusCode, pub.body).toBe(200);
+    expect(pub.json().contentChanged).toBe(false);
+    expect(await headline()).toBe('Entwurf');
+
+    // Neues Element + gelöschtes Element erscheinen erst nach Veröffentlichung
+    await api('DELETE', `/api/admin/elements/${el.id}`);
+    expect((await t.req({ method: 'GET', url: '/page/produkte' })).json().page.elements).toHaveLength(1);
+  });
+
+  it('verwirft Änderungen und stellt alte Versionen wieder her (mit Sicherung)', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+
+    await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'V2' } });
+    await api('POST', `/api/admin/pages/${produkte.id}/publish`, {});
+    await api('DELETE', `/api/admin/elements/${el.id}`);
+
+    // Verwerfen → Element ist mit derselben ID zurück
+    const discard = await api('POST', `/api/admin/pages/${produkte.id}/discard`, {});
+    expect(discard.statusCode, discard.body).toBe(200);
+    const restoredEl = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    expect(restoredEl).toMatchObject({ id: el.id, data: { headline: 'V2' } });
+
+    // Version 1 (Ausgangsstand) wiederherstellen → Arbeitskopie, live bleibt V2
+    const versions = (await api('GET', `/api/admin/pages/${produkte.id}/versions`)).json() as { id: number; number: number; kind: string; live: boolean }[];
+    const first = versions.find((v) => v.number === 1)!;
+    expect(versions.find((v) => v.live)?.number).toBe(2);
+    expect((await api('POST', `/api/admin/versions/${first.id}/restore`, {})).statusCode).toBe(200);
+    expect(await headline(true)).toBe('Unsere Produkte');
+    expect(await headline()).toBe('V2');
+    const after = (await api('GET', `/api/admin/pages/${produkte.id}/versions`)).json() as { kind: string }[];
+    // Genau eine Sicherung: vom Verwerfen (gelöschtes Element). Beim Wiederherstellen war der Arbeitsstand = live → keine weitere
+    expect(after.filter((v) => v.kind === 'backup')).toHaveLength(1);
+
+    // Ohne Recht zum Veröffentlichen kein Publish
+    expect((await api('POST', `/api/admin/pages/${produkte.id}/publish`, {}, '')).statusCode).toBe(401);
+  });
+
+  it('meldet keinen Konflikt, nachdem man das Element selbst verschoben hat', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const second = (await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'text', data: { headline: 'Zwei', body: doc('x') } })).json();
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    expect((await api('POST', `/api/admin/elements/${el.id}/move`, { index: 1 })).statusCode).toBe(200);
+    // Admin kennt nur den Stand von vor dem Verschieben
+    const res = await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'Nach dem Verschieben' }, baseUpdatedAt: el.updatedAt });
+    expect(res.statusCode, res.body).toBe(200);
+    void second;
+  });
+
+  it('sagt bei eigenem Speichern in einem anderen Tab nicht „von <eigener Name>“', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'Tab 1' }, baseUpdatedAt: el.updatedAt });
+    const res = await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'Tab 2' }, baseUpdatedAt: el.updatedAt });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().message).toContain('anderen Tab');
+    expect(res.json().details.self).toBe(true);
+  });
+
+  it('erkennt gleichzeitiges Bearbeiten', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    const first = await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'A' }, baseUpdatedAt: el.updatedAt });
+    expect(first.statusCode).toBe(200);
+    // Zweite Person bearbeitet noch den alten Stand
+    const second = await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'B' }, baseUpdatedAt: el.updatedAt });
+    expect(second.statusCode).toBe(409);
+    expect(second.json().details.element.data.headline).toBe('A');
+    // Bewusst überschreiben (ohne baseUpdatedAt) geht
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'B' } })).statusCode).toBe(200);
+  });
+});
