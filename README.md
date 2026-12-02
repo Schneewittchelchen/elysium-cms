@@ -384,6 +384,12 @@ Außerhalb des Editors tut das Skript nichts. Ohne Bridge funktioniert die Vorsc
 
 Platz sparen: Die Hauptnavigation lässt sich auf Icons einklappen (Knopf neben dem Logo oder ⌘.). Die Breite des Seitenbaums ziehst du am Trenner zur Vorschau; Doppelklick setzt sie zurück.
 
+### Gemeinsam arbeiten: Anwesenheit & Kommentare
+
+Im Kopf beider Editoren siehst du, **wer die Seite gerade auch offen hat** (Kürzel der Personen, Name beim Darüberfahren). Speichert jemand ein Element, das du gerade bearbeitest, fragt Mediend beim Speichern nach, statt still zu überschreiben.
+
+Über **Kommentare** hinterlässt du dem Team Notizen – zur ganzen Seite oder zu einem einzelnen Element (ein Klick auf das Element im Kommentar springt dorthin). Kommentare lassen sich abhaken und wieder öffnen; löschen kann sie, wer sie geschrieben hat (oder ein Administrator). Sehen und schreiben darf, wer die Seite sehen darf – Seitenbereiche gelten auch hier. Kommentare sind rein intern und erscheinen nie in der Delivery-API. Landet eine Seite im Papierkorb, gehen ihre Kommentare mit ihr verloren.
+
 ### Medien & Ordner
 
 Unter **Medien** liegen alle Dateien (JPG, PNG, GIF, WebP, AVIF, PDF, MP4). Sortieren lassen sie sich in **Ordner**, auch verschachtelt (bis sechs Ebenen):

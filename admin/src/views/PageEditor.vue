@@ -23,6 +23,7 @@ import PropertiesPanel from '../components/editor/PropertiesPanel.vue';
 import SeoPanel from '../components/editor/SeoPanel.vue';
 import TranslationPanel from '../components/editor/TranslationPanel.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
+import CollabBar from '../components/editor/CollabBar.vue';
 import VersionsPanel from '../components/editor/VersionsPanel.vue';
 import PopMenu from '../components/PopMenu.vue';
 import EditorActions from '../components/editor/EditorActions.vue';
@@ -224,6 +225,7 @@ const kindIcon = computed(() =>
               <h1 class="min-w-[min(100%,260px)] flex-1 truncate">{{ displayTitle }}</h1>
               <template v-if="page.kind !== 'folder'">
                 <span v-if="scheduled" class="badge badge-draft"><PhCalendarBlank :size="12" /> {{ scheduled }}</span>
+                <CollabBar :page-id="page.id" :elements="elements" />
                 <PublishControls
                   :page="page"
                   :unsaved="dirtyCount"

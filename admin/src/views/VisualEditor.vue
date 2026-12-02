@@ -5,6 +5,7 @@ import { PhCursorText, PhNotePencil, PhPlus, PhRocketLaunch, PhStack, PhTranslat
 import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsPanel.vue';
 import PreviewPane, { type StructureAction } from '../components/editor/PreviewPane.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
+import CollabBar from '../components/editor/CollabBar.vue';
 import { errorMessage, http } from '../lib/api';
 import { EDITOR_RELOAD, loadEditorActions, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
@@ -249,6 +250,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         </button>
       </div>
 
+      <CollabBar :page-id="page.id" :elements="elements" @focus="onSelect" />
       <button class="btn" :class="panel && 'border-brand text-brand'" @click="panel = !panel">
         <PhStack :size="16" /> Elemente <span class="text-ink-3">{{ elements.length }}</span>
       </button>
