@@ -13,10 +13,12 @@ import { openDatabase } from './db/connection';
 import { createContext, type AppContext } from './core/context';
 import { HttpError, unauthorized } from './lib/errors';
 import { resolveSession } from './auth/session';
+import { AGENT_CALL_HEADER, agentCall } from './auth/agent';
 import { sessionToken } from './routes/helpers';
 import { installRoutes } from './routes/install';
 import { authRoutes } from './routes/auth';
 import { securityRoutes } from './routes/security';
+import { mcpRoutes } from './routes/mcp';
 import { userRoutes } from './routes/users';
 import { contentRoutes } from './routes/content';
 import { recordRoutes } from './routes/records';
@@ -135,8 +137,11 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
       const path = pathOf(url);
       const allowed = path.startsWith('/api/install') || path.startsWith('/api/meta') || path.startsWith('/admin');
       if (!allowed) throw new HttpError(503, 'NOT_INSTALLED', 'Mediend ist noch nicht installiert. Öffne /admin/install.');
-    } else if (token) {
-      req.auth = resolveSession(db, token);
+    } else {
+      // Interner Aufruf eines Agenten (MCP): Wer handelt, hat die MCP-Route bereits geprüft und für diesen einen Aufruf hinterlegt
+      const agent = agentCall(req.headers[AGENT_CALL_HEADER]);
+      if (agent) req.auth = agent;
+      else if (token) req.auth = resolveSession(db, token);
     }
 
     // Das Admin-API ist nur für Angemeldete: schon hier abweisen, bevor Fastify den Body einliest und parst
@@ -157,7 +162,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   app.addHook('onSend', async (req, reply) => {
     // (Extension-Routen ebenso: Was sie liefern, kann angemeldeten Personen gehören – wer dort Zwischenspeichern will, setzt den Header selbst)
     const path = pathOf(req.url);
-    if ((isAdminApi(path) || path.startsWith('/api/ext/')) && !reply.hasHeader('Cache-Control')) {
+    if ((isAdminApi(path) || path.startsWith('/api/ext/') || path.startsWith('/api/mcp')) && !reply.hasHeader('Cache-Control')) {
       reply.header('Cache-Control', 'no-store');
     }
   });
@@ -194,6 +199,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await moduleRoutes(app, ctx);
   await trashRoutes(app, ctx);
   await systemRoutes(app, ctx);
+  await mcpRoutes(app, ctx);
   await ctx.extensions.mountRoutes(app);
 
   // Nur reply.sendFile bereitstellen – ausgeliefert wird über eigene Routen (Uploads mit Bild-Varianten, Demo)

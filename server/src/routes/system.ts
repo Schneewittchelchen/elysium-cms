@@ -471,7 +471,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     const input = z
       .object({
         name: z.string().trim().min(1, 'Name fehlt').max(80),
-        scope: z.enum(['delivery', 'preview']),
+        scope: z.enum(['delivery', 'preview', 'mcp', 'mcp-read']),
         expiresInDays: z.number().int().min(1).max(3650).nullable().default(null),
       })
       .parse(req.body);

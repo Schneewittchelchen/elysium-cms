@@ -26,7 +26,7 @@ async function load() {
 }
 onMounted(load);
 
-const form = reactive({ open: false, name: '', scope: 'delivery' as 'delivery' | 'preview', expires: '' as '' | '30' | '90' | '365', errors: {} as Record<string, string> });
+const form = reactive({ open: false, name: '', scope: 'delivery' as ApiToken['scope'], expires: '' as '' | '30' | '90' | '365', errors: {} as Record<string, string> });
 const created = ref<string | null>(null);
 
 function openForm() {
@@ -71,9 +71,23 @@ function copy(text: string) {
   navigator.clipboard.writeText(text).then(() => toast.success('Kopiert'));
 }
 
-const example = computed(
-  () => `curl ${deliveryOrigin}/page/produkte \\\n  -H "Authorization: Bearer ${created.value ?? 'mdt_…'}"${form.scope === 'preview' ? '\n\n# Entwürfe: ?preview=1 anhängen' : ''}`,
-);
+const SCOPES = [
+  { v: 'delivery', t: 'Delivery', d: 'Nur veröffentlichte Seiten' },
+  { v: 'preview', t: 'Preview', d: 'Zusätzlich Entwürfe mit ?preview=1' },
+  { v: 'mcp', t: 'Agent', d: 'KI-Agenten pflegen Inhalte über MCP – mit deinen Rechten' },
+  { v: 'mcp-read', t: 'Agent · nur lesen', d: 'KI-Agenten lesen Inhalte über MCP, ändern aber nichts' },
+] as const;
+const scopeLabel = (scope: ApiToken['scope']) => SCOPES.find((s) => s.v === scope)?.t ?? scope;
+const isAgent = computed(() => form.scope === 'mcp' || form.scope === 'mcp-read');
+
+const example = computed(() => {
+  const token = created.value ?? 'mdt_…';
+  if (isAgent.value) {
+    // MCP-Adresse des Backends – in Claude Code mit einem Befehl eingebunden, überall sonst als „HTTP“-Server mit diesem Header
+    return `claude mcp add --transport http mediend ${deliveryOrigin}/api/mcp \\\n  --header "Authorization: Bearer ${token}"`;
+  }
+  return `curl ${deliveryOrigin}/page/produkte \\\n  -H "Authorization: Bearer ${token}"${form.scope === 'preview' ? '\n\n# Entwürfe: ?preview=1 anhängen' : ''}`;
+});
 </script>
 
 <template>
@@ -118,7 +132,7 @@ const example = computed(
               <p class="text-[13px] text-ink-3">von {{ t.creator ?? '–' }}, {{ relativeTime(t.createdAt) }}</p>
             </td>
             <td>
-              <span class="badge" :class="t.scope === 'preview' && 'badge-draft'">{{ t.scope === 'preview' ? 'Preview' : 'Delivery' }}</span>
+              <span class="badge" :class="{ 'badge-draft': t.scope === 'preview', 'badge-brand': t.scope === 'mcp' || t.scope === 'mcp-read' }">{{ scopeLabel(t.scope) }}</span>
             </td>
             <td><code class="text-ink-3">{{ t.prefix }}…</code></td>
             <td class="text-[14px] text-ink-2">{{ relativeTime(t.lastUsedAt) }}</td>
@@ -144,8 +158,11 @@ const example = computed(
           <button class="btn btn-sm" @click="copy(created)"><PhCopy :size="14" /> Kopieren</button>
         </div>
         <div>
-          <p class="mb-1.5 text-[13.5px] font-medium text-ink-2">So verwendest du ihn</p>
+          <p class="mb-1.5 text-[13.5px] font-medium text-ink-2">{{ isAgent ? 'So bindest du ihn ein (hier: Claude Code)' : 'So verwendest du ihn' }}</p>
           <code class="code">{{ example }}</code>
+          <p v-if="isAgent" class="mt-2 text-[13.5px] text-ink-3">
+            Andere Programme: als MCP-Server vom Typ „HTTP“ mit dieser Adresse und dem Header eintragen. Der Agent darf, was du darfst – und nicht mehr.
+          </p>
         </div>
       </div>
       <form v-else id="token-form" class="flex flex-col gap-4" @submit.prevent="create">
@@ -155,17 +172,14 @@ const example = computed(
         <FieldWrap label="Typ">
           <div class="grid gap-2 sm:grid-cols-2">
             <button
-              v-for="s in [
-                { v: 'delivery', t: 'Delivery', d: 'Nur veröffentlichte Seiten' },
-                { v: 'preview', t: 'Preview', d: 'Zusätzlich Entwürfe mit ?preview=1' },
-              ] as const"
+              v-for="s in SCOPES"
               :key="s.v"
               type="button"
               class="flex items-start gap-2.5 rounded-sm border p-3 text-left transition-colors"
               :class="form.scope === s.v ? 'border-brand bg-brand-softer ring-1 ring-brand' : 'border-line hover:border-line-strong'"
               @click="form.scope = s.v"
             >
-              <PhCheckCircle :size="18" :weight="form.scope === s.v ? 'fill' : 'regular'" :class="form.scope === s.v ? 'text-brand' : 'text-ink-3'" />
+              <PhCheckCircle :size="18" class="shrink-0" :weight="form.scope === s.v ? 'fill' : 'regular'" :class="form.scope === s.v ? 'text-brand' : 'text-ink-3'" />
               <span>
                 <span class="block text-[14.5px] font-medium">{{ s.t }}</span>
                 <span class="block text-[13px] text-ink-3">{{ s.d }}</span>
