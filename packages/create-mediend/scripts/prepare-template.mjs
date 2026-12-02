@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.resolve(here, '..');
 const repo = path.resolve(pkg, '..', '..');
 const target = path.join(pkg, 'template');
-const SKIP = new Set(['node_modules', 'data', 'uploads', '.papierkorb', 'dist', '.git', '.idea', '.vscode', 'coverage', 'packages', '.DS_Store']);
+const SKIP = new Set(['node_modules', 'data', 'uploads', 'backups', '.papierkorb', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', 'coverage', 'packages', '.DS_Store']);
 /**
  * Nichts Vertrauliches veröffentlichen: neben den festen Namen auch jede .env-Variante (.env.production …),
  * SQLite-Dateien (Benutzer, Passwort-Hashes – egal in welchem Ordner), Archive und Logs.

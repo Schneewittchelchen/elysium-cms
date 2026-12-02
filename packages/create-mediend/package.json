@@ -1,6 +1,6 @@
 {
   "name": "create-mediend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Neues Mediend-Projekt (Headless CMS) im Terminal einrichten",
   "type": "module",
   "bin": {
