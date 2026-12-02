@@ -36,7 +36,8 @@ const STATUS: Record<RunStatus, string> = {
   undone: 'zurückgenommen',
 };
 /** So lange wartet ein Auftrag auf die Bestätigung, bevor er verfällt */
-const CONFIRM_TIMEOUT_MS = 30 * 60_000;
+// Ein Auftrag, der auf die Bestätigung wartet, hält alle anderen auf – deshalb nicht zu lange
+const CONFIRM_TIMEOUT_MS = 10 * 60_000;
 
 export default defineExtension({
   name: 'ai-pages',
@@ -140,9 +141,9 @@ export default defineExtension({
       label: 'KI-Seiten',
       icon: 'Sparkle',
       permission,
-      view: () => {
+      view: ({ user }) => {
         const via = access();
-        const [latest, ...older] = store.list();
+        const [latest, ...older] = visibleRuns(user, 12);
         const running = latest?.status === 'running';
         const waiting = latest?.status === 'waiting' && pending?.runId === latest.id ? pending : null;
 
@@ -249,10 +250,23 @@ export default defineExtension({
 
         zuruecknehmen: ({ row, user }) => {
           if (!user.can('pages.edit')) throw ctx.reject('Dafür brauchst du das Recht, Seiten zu bearbeiten.');
-          const run = row ? store.get(Number(row)) : (store.list(1)[0] ?? null);
+          const run = row ? store.get(Number(row)) : (visibleRuns(user, 1)[0] ?? null);
           if (!run) throw ctx.reject('Diesen Auftrag gibt es nicht mehr.');
           if (!undoable(run)) throw ctx.reject(run.status === 'undone' ? 'Dieser Auftrag ist schon zurückgenommen.' : 'An diesem Auftrag gibt es nichts zurückzunehmen.');
           own(run, user);
+          // Zurücknehmen löscht und stellt wieder her (Seiten, Bilder, Inhaltstypen, Datensätze). Dafür braucht man
+          // dieselben Rechte wie für diese Schritte von Hand – auch beim eigenen Auftrag (Rechte können inzwischen fehlen).
+          {
+            const needed: Record<string, string> = {
+              'page.create': 'pages.delete',
+              'page.delete': 'pages.create',
+              'image.create': 'media.manage',
+              'type.create': 'contentTypes.manage',
+              'record.create': 'records.edit',
+            };
+            const missing = [...new Set(run.journal.map((e) => needed[e.t]).filter((p): p is string => !!p))].filter((p) => !user.can(p));
+            if (missing.length) throw ctx.reject('Zum Zurücknehmen fehlen dir Rechte, die dabei gebraucht werden (z. B. Seiten löschen, Medien oder Inhaltstypen verwalten).');
+          }
           const { undone, kept } = undoRun(ctx, run.journal, user.id);
           run.status = 'undone';
           run.result = shorten([`Zurückgenommen (${undone} ${undone === 1 ? 'Schritt' : 'Schritte'}).`, ...kept].join(' '), 1800);
@@ -269,12 +283,12 @@ export default defineExtension({
       title: 'KI-Assistent',
       description: 'Die letzten Aufträge an den Assistenten und was daraus geworden ist.',
       permission,
-      view: () => ({
+      view: ({ user }) => ({
         blocks: [
           {
             type: 'table',
             columns: [{ key: 'prompt', label: 'Auftrag' }, { key: 'status', label: 'Stand' }],
-            rows: store.list(4).map((r) => ({ id: r.id, prompt: shorten(r.prompt, 140), status: STATUS[r.status] })),
+            rows: visibleRuns(user, 4).map((r) => ({ id: r.id, prompt: shorten(r.prompt, 140), status: STATUS[r.status] })),
             empty: 'Noch keine Aufträge. Beschreibe unter „KI-Seiten“, was du brauchst.',
           },
         ],
@@ -301,6 +315,15 @@ export default defineExtension({
       },
     });
 
+    /**
+     * Aufträge, die diese Person sehen darf: die eigenen – und alle, wenn sie im ganzen Seitenbaum arbeiten darf.
+     * (Aufträge und ihre Ergebnisse nennen Seiten, die außerhalb des eigenen Bereichs liegen können.)
+     */
+    function visibleRuns(user: { id: number; pageAllowed(pageId: number | null): boolean }, limit: number): Run[] {
+      const all = user.pageAllowed(null);
+      return store.list(all ? limit : 200).filter((r) => all || r.userId === user.id).slice(0, limit);
+    }
+
     /** Fremde Aufträge fasst nur an, wer im ganzen Seitenbaum arbeiten darf (sie können außerhalb des eigenen Bereichs liegen) */
     function own(run: Run, user: { id: number; pageAllowed(pageId: number | null): boolean }) {
       if (run.userId !== user.id && !user.pageAllowed(null)) throw ctx.reject('Diesen Auftrag hat jemand anderes gestartet.');
@@ -310,6 +333,8 @@ export default defineExtension({
       const run = pending ? store.get(pending.runId) : null;
       if (!pending || !run) throw ctx.reject('Es wartet kein Auftrag auf eine Bestätigung.');
       own(run, user);
+      // Ausgeführt wird mit den Rechten dessen, der den Auftrag gestartet hat – bestätigen kann ihn deshalb nur er selbst.
+      if (ok && run.userId !== user.id) throw ctx.reject('Bestätigen kann nur, wer den Auftrag gestartet hat. Du kannst ihn verwerfen.');
       pending.answer(ok);
       return { message: ok ? 'Wird ausgeführt …' : 'Verworfen.' };
     }

@@ -39,7 +39,8 @@ interface ModuleResponse {
 }
 
 const route = useRoute();
-const base = computed(() => `/api/admin/modules/${route.params.ext as string}/${route.params.key as string}`);
+// kodiert: Ein präparierter Link mit „..%2F“ in der Adresse darf nicht zu einem anderen API-Pfad führen
+const base = computed(() => `/api/admin/modules/${encodeURIComponent(route.params.ext as string)}/${encodeURIComponent(route.params.key as string)}`);
 
 const data = ref<ModuleResponse | null>(null);
 const loading = ref(true);

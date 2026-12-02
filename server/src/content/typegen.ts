@@ -18,6 +18,8 @@ export function pascal(key: string): string {
 }
 const prop = (key: string) => (/^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key));
 const literal = (v: string) => JSON.stringify(v);
+// Text für Kommentare im erzeugten Code: ohne Zeilenumbrüche und ohne Zeichen, die einen Kommentar beenden (JS und HTML)
+const commentText = (v: string) => v.replace(/[\r\n\u2028\u2029]+/g, ' ').replace(/\*\//g, '* /').replace(/--/g, '–').replace(/</g, '‹').replace(/>/g, '›');
 
 function fieldType(f: FieldDef, types: Map<string, ContentTypeDef>, indent: string): string {
   switch (f.type) {
@@ -57,7 +59,7 @@ function fieldType(f: FieldDef, types: Map<string, ContentTypeDef>, indent: stri
 function fieldLines(fields: FieldDef[], types: Map<string, ContentTypeDef>, indent: string): string {
   return fields
     .map((f) => {
-      const doc = [f.label, f.help].filter(Boolean).join(' – ').replace(/\*\//g, '* /');
+      const doc = commentText([f.label, f.help].filter(Boolean).join(' – '));
       return `${doc ? `${indent}/** ${doc} */\n` : ''}${indent}${prop(f.key)}: ${fieldType(f, types, indent)};\n`;
     })
     .join('');
@@ -105,7 +107,7 @@ export interface MediendRichText {
 
 // ---------------------------------------------------------------- Content-Elemente
 
-${elements.map((t) => `/** ${[t.name, t.description].filter(Boolean).join(' – ').replace(/\*\//g, '* /')} */\nexport interface ${dataName(t)} {\n${fieldLines(t.fields, types, '  ')}}\n`).join('\n')}
+${elements.map((t) => `/** ${commentText([t.name, t.description].filter(Boolean).join(' – '))} */\nexport interface ${dataName(t)} {\n${fieldLines(t.fields, types, '  ')}}\n`).join('\n')}
 /** Schlüssel des Inhaltstyps → Form seiner Daten */
 export interface MediendElementMap {${map(elements)}}
 export type MediendElementType = keyof MediendElementMap;
@@ -122,7 +124,7 @@ export type MediendBlock<K extends MediendElementType = MediendElementType> = {
 
 // ---------------------------------------------------------------- Datensätze (Sammlungen)
 
-${records.map((t) => `/** ${[t.name, t.description].filter(Boolean).join(' – ').replace(/\*\//g, '* /')} */\nexport interface ${dataName(t)} {\n${fieldLines(t.fields, types, '  ')}}\n`).join('\n')}
+${records.map((t) => `/** ${commentText([t.name, t.description].filter(Boolean).join(' – '))} */\nexport interface ${dataName(t)} {\n${fieldLines(t.fields, types, '  ')}}\n`).join('\n')}
 export interface MediendRecordMap {${map(records)}}
 export type MediendRecordType = keyof MediendRecordMap;
 
@@ -212,11 +214,11 @@ function fieldMarkup(f: FieldDef, source: string, path: string, indent: string):
     case 'date':
       return `${indent}<span v-if="${value} != null">{{ ${value} }}</span>\n`;
     case 'boolean':
-      return `${indent}<!-- ${f.label}: ${value} (true/false) -->\n`;
+      return `${indent}<!-- ${commentText(f.label)}: ${value} (true/false) -->\n`;
     case 'select':
-      return `${indent}<!-- ${f.label}: ${value}${f.options?.length ? ` (${f.options.map((o) => o.value).join(' | ')})` : ''} – z. B. als Klasse verwenden -->\n`;
+      return `${indent}<!-- ${commentText(f.label)}: ${value}${f.options?.length ? ` (${commentText(f.options.map((o) => o.value).join(' | '))})` : ''} – z. B. als Klasse verwenden -->\n`;
     case 'link':
-      return `${indent}<MediendLink v-if="${value}" :link="${value}">${f.label}</MediendLink>\n`;
+      return `${indent}<MediendLink v-if="${value}" :link="${value}">${commentText(f.label).replace(/[{}&]/g, ' ')}</MediendLink>\n`;
     case 'media':
       return `${indent}<MediendImage v-if="${value}" :image="${value}" :width="1200" />\n`;
     case 'repeater': {
@@ -245,7 +247,7 @@ export function generateVueComponent(type: ContentTypeDef): string {
   const rest = type.fields.filter((f) => f !== first);
   const heading = first ? `    <h2 v-if="data.${first.key}" :data-mediend-field="\`\${fp ?? ''}${first.key}\`">{{ data.${first.key} }}</h2>\n` : '';
   return `<script setup lang="ts">
-// Inhaltstyp „${type.name}“ (${type.key}) – Gerüst aus Mediend. In der Zuordnung eintragen: '${type.key}': ${name}
+// Inhaltstyp „${commentText(type.name)}“ (${type.key}) – Gerüst aus Mediend. In der Zuordnung eintragen: '${type.key}': ${name}
 import type { ${dataName(type)} } from '~/types/mediend';
 
 /** fp: Feldpfad-Präfix – nur gesetzt, wenn das Element verschachtelt ist (für die Inline-Bearbeitung) */
