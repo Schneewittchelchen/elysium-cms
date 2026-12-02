@@ -874,3 +874,7 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 | Arbeitsstand vs. Live, Versionen & Wiederherstellen, Konflikterkennung, Datensätze mit Verweis-Feld | ✅ |
 
 Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail und 2FA, Docker-Image & automatische Backups, TypeScript-Typen fürs Frontend aus den Inhaltstypen, mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
+
+## Lizenz
+
+Mediend steht unter der [MIT-Lizenz](LICENSE): benutzen, ändern und weitergeben ist erlaubt, solange der Lizenztext erhalten bleibt. Eine Gewähr gibt es nicht.
