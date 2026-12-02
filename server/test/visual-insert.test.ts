@@ -28,7 +28,7 @@ describe('Platzhalter für neue Elemente', () => {
     expect(data.intro).toMatch(/^Hier steht dein Text/);
     expect(data.body.content[0].content[0].text).toMatch(/^Hier steht dein Text/);
     expect(data.image).toBeNull();
-    expect(data.link).toBeNull();
+    expect(data.link).toEqual({ type: 'url', url: '/', newTab: false });
     expect(data.dark).toBe(false);
     expect(data.items).toHaveLength(2);
     expect(data.items[0].question).toBe('Frage');

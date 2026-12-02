@@ -279,7 +279,30 @@ function discard() {
   errors.value = {};
 }
 
-defineExpose({ applyEdit, save, discard, dirty });
+defineExpose({
+  applyEdit,
+  save,
+  discard,
+  dirty,
+  /** Für das kleine Fenster im visuellen Editor: Felder des Typs und der Entwurf, an dem gerade gearbeitet wird */
+  fields: () => props.type?.fields ?? [],
+  typeName: () => props.type?.name ?? props.element.type,
+  getDraft: () => draft.value,
+  setDraft: (next: Record<string, unknown>) => {
+    draft.value = next;
+  },
+  getSettings: () => draftSettings.value,
+  setSettings: (next: ElementSettings) => {
+    draftSettings.value = next;
+  },
+  isHidden: () => props.element.hidden,
+  toggleHidden,
+  getErrors: () => errors.value,
+  /** Jemand anderes hat inzwischen gespeichert: wer, und die beiden Auswege */
+  getConflict: () => (conflict.value ? { editor: conflict.value.editor, self: conflict.value.self } : null),
+  takeTheirs,
+  saveAnyway: () => save(false, true),
+});
 </script>
 
 <template>
