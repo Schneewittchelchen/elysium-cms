@@ -6,6 +6,7 @@ import {
   PhClockCounterClockwise,
   PhDatabase,
   PhBookOpen,
+  PhChatCircleDots,
   PhScales,
   PhGearSix,
   PhImages,
@@ -87,6 +88,7 @@ const groups = computed(() => {
       label: 'Infos',
       items: [
         { to: '/docs', label: 'Dokumentation', icon: PhBookOpen },
+        { to: '/assistant', label: 'Hilfe-Assistent', icon: PhChatCircleDots, ai: true },
         { to: '/license', label: 'Lizenz', icon: PhScales },
       ],
     },

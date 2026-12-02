@@ -1,5 +1,6 @@
 import { defineExtension, type ModuleBlock } from '@mediend/server/extension';
 import { GenerateError, MODELS, anthropicRequest, claudeCodeRequest, findClaudeCode, type ModelRequest } from './access';
+import { registerHelp } from './help';
 import { runAgent, type Capabilities } from './agent';
 import { createExecutor } from './execute';
 import { registerEditorActions } from './editor';
@@ -294,6 +295,15 @@ export default defineExtension({
         ],
         link: { label: 'KI-Seiten', to: '/ext/ai-pages/assistent' },
       }),
+    });
+
+    // Hilfe-Assistent (Menü „Infos“): beantwortet Fragen zum Backend – über denselben Zugang, für alle Angemeldeten
+    registerHelp(ctx, {
+      access,
+      model: () => {
+        const { model } = settings();
+        return MODELS.some((m) => m.value === model) ? model! : '';
+      },
     });
 
     // Derselbe Assistent direkt im Seiten-Editor (Menü „Assistent“ an der Seite und an jedem Element)

@@ -297,6 +297,12 @@ Unter **Einstellungen → Frontends** legst du per **+** beliebig viele Umgebung
 
 ## Das Backend benutzen
 
+Unter **Infos** im Menü (oder über ⌘K) steht, was man zum Arbeiten wissen muss:
+
+- **Dokumentation** – 14 kurze Kapitel für Redaktion, Entwicklung und Betrieb, mit Suche, Schaubildern und Beispielen, die schon die Adresse deiner Installation tragen. Die Texte stehen in `admin/src/lib/docs.ts`.
+- **Hilfe-Assistent** – Fragen in eigenen Worten stellen („Wie veröffentliche ich eine Seite?“). Er antwortet auf Grundlage dieser README, kennt die Rechte der fragenden Person und verweist auf das passende Kapitel. Er sieht keine Inhalte und ändert nichts. Er gehört zur Extension „KI-Seiten“ und nutzt deren Zugang (Claude Code auf dem Server oder ein API-Schlüssel); ist sie aus, sagt die Seite, was zu tun ist.
+- **Lizenz** – die MIT-Lizenz in einem Satz und im Wortlaut, dazu die mitgelieferte freie Software.
+
 ### Übersicht (Dashboard)
 
 Die Übersicht besteht aus **Widgets**, und jeder Benutzer stellt sich seine eigene zusammen (**Übersicht anpassen**):
