@@ -29,6 +29,12 @@ const toElement = (r: Row): ElementRecord => ({
 
 const MAX_ELEMENTS_PER_PAGE = 1000;
 
+/** Rohzeilen eines Elements und seiner Übersetzungen (siehe ElementService.snapshot) */
+export interface ElementSnapshot {
+  row: Record<string, unknown>;
+  translations: Record<string, unknown>[];
+}
+
 export class ElementService {
   constructor(private readonly db: DB) {}
 
@@ -86,6 +92,7 @@ export class ElementService {
       const ids = this.ids(pageId, id);
       ids.splice(Math.min(Math.max(index ?? ids.length, 0), ids.length), 0, id);
       this.resequence(ids);
+      this.touchPage(pageId, userId); // ein neues Element ist eine Änderung am Arbeitsstand
       return this.get(id)!;
     })();
   }
@@ -159,6 +166,39 @@ export class ElementService {
       this.resequence(this.ids(el.pageId));
       this.touchPage(el.pageId, userId);
       return el;
+    })();
+  }
+
+  /** Vollständiger Stand eines Elements samt Übersetzungen – zum späteren Wiederherstellen mit derselben ID */
+  snapshot(id: number): ElementSnapshot {
+    const row = this.db.prepare('SELECT * FROM content_elements WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!row) throw notFound('Element nicht gefunden.');
+    return { row, translations: this.db.prepare('SELECT * FROM element_translations WHERE element_id = ?').all(id) as Record<string, unknown>[] };
+  }
+
+  /** Holt ein gelöschtes Element aus seinem Stand zurück – mit der früheren ID und an der früheren Stelle der Seite */
+  restore(snap: ElementSnapshot, userId: number | null): ElementRecord {
+    return this.db.transaction(() => {
+      const id = Number(snap.row.id);
+      const pageId = Number(snap.row.page_id);
+      if (this.get(id)) throw conflict('Dieses Element existiert bereits wieder.');
+      if (!this.db.prepare('SELECT 1 FROM pages WHERE id = ?').get(pageId)) throw badRequest('Die Seite dieses Elements gibt es nicht mehr.');
+      this.assertRoom(pageId, 1);
+      const insert = (table: string, row: Record<string, unknown>) => {
+        const known = new Set((this.db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all() as { name: string }[]).map((c) => c.name));
+        const keys = Object.keys(row).filter((k) => known.has(k));
+        // Benutzer, die es nicht mehr gibt, hinterlassen eine leere Angabe statt eines Fehlers
+        const value = (k: string) => ((k === 'created_by' || k === 'updated_by') && row[k] != null && !this.db.prepare('SELECT 1 FROM users WHERE id = ?').get(row[k]) ? null : row[k]);
+        this.db.prepare(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...keys.map(value));
+      };
+      insert('content_elements', snap.row);
+      for (const t of snap.translations) insert('element_translations', t);
+      // Bei gleicher Position steht das zurückgeholte Element vor dem, das inzwischen nachgerückt ist
+      this.resequence(
+        (this.db.prepare('SELECT id FROM content_elements WHERE page_id = ? ORDER BY sorting, id = ? DESC, id').all(pageId, id) as { id: number }[]).map((r) => r.id),
+      );
+      this.touchPage(pageId, userId);
+      return this.get(id)!;
     })();
   }
 

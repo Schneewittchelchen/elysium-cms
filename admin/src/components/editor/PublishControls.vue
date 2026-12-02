@@ -88,7 +88,7 @@ async function unpublish() {
       <template #trigger>
         <button
           type="button"
-          class="inline-flex h-9 items-center gap-2 rounded-[9px] border px-3 text-[13.5px] font-medium whitespace-nowrap transition-colors"
+          class="status-chip"
           :class="
             !live
               ? 'border-line text-ink-2 hover:border-line-strong'

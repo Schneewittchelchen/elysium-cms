@@ -4,6 +4,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { PhArrowCounterClockwise, PhArrowLeft, PhCaretDown, PhCloudSlash, PhRocketLaunch, PhTrash, PhWarning } from '@phosphor-icons/vue';
 import FieldForm from '../../components/fields/FieldForm.vue';
 import PopMenu from '../../components/PopMenu.vue';
+import RecordVersions from '../../components/RecordVersions.vue';
 import { ApiError, errorMessage, fieldErrors, http } from '../../lib/api';
 import { invalidateRecords, loadTypes, typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
@@ -103,7 +104,7 @@ async function remove() {
   if (!record.value) return;
   const ok = await confirmDialog({
     title: 'Eintrag löschen?',
-    message: `„${record.value.title}“ wird endgültig gelöscht. Verweise darauf zeigen danach ins Leere.`,
+    message: `„${record.value.title}“ wandert in den Papierkorb und lässt sich dort 30 Tage lang wiederherstellen. Verweise darauf zeigen so lange ins Leere.`,
     confirmLabel: 'Löschen',
     danger: true,
   });
@@ -161,7 +162,7 @@ const status = computed(() => (!live.value ? 'draft' : record.value?.contentChan
             <template #trigger>
               <button
                 type="button"
-                class="inline-flex h-9 items-center gap-2 rounded-[9px] border px-3 text-[13.5px] font-medium whitespace-nowrap transition-colors"
+                class="status-chip"
                 :class="{
                   'border-line text-ink-2 hover:border-line-strong': status === 'draft',
                   'border-draft/40 bg-draft-soft hover:border-draft/70': status === 'changed',
@@ -217,6 +218,7 @@ const status = computed(() => (!live.value ? 'draft' : record.value?.contentChan
         <p class="mt-4 font-mono text-[12px] text-ink-3">
           #{{ record.id }} · GET /api/delivery/records/{{ record.type }}/{{ record.id }}
         </p>
+        <RecordVersions :record-id="record.id" :fields="type.fields" :revision="`${record.updatedAt}|${record.publishedAt}|${record.status}`" :unsaved="dirty" @restored="apply" />
       </div>
     </template>
   </div>

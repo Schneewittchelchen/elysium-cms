@@ -7,7 +7,8 @@ import Modal from '../components/Modal.vue';
 import FieldWrap from '../components/FieldWrap.vue';
 import EmptyState from '../components/EmptyState.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
-import { loadPages, pageOptions, pageStore } from '../lib/stores';
+import { loadPages, pageStore } from '../lib/stores';
+import PageSelect from '../components/PageSelect.vue';
 import { confirmDialog, relativeTime, toast } from '../lib/ui';
 import type { Redirect } from '../lib/types';
 
@@ -89,7 +90,7 @@ const visible = () => list.value.filter((r) => filter.value === 'all' || (filter
       <button class="btn btn-primary" @click="openForm"><PhPlus :size="15" weight="bold" /> Weiterleitung</button>
     </PageHeader>
 
-    <div class="mb-5 inline-flex gap-0.5 rounded-[9px] border border-line bg-sunk p-0.5">
+    <div class="seg mb-5">
       <button
         v-for="f in [
           { v: 'all', l: 'Alle' },
@@ -97,8 +98,8 @@ const visible = () => list.value.filter((r) => filter.value === 'all' || (filter
           { v: 'manual', l: 'Manuell' },
         ] as const"
         :key="f.v"
-        class="h-8 rounded-[7px] px-3.5 text-[14px] font-medium transition"
-        :class="filter === f.v ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink'"
+        class="seg-item"
+        :aria-pressed="filter === f.v"
         @click="filter = f.v"
       >
         {{ f.l }}
@@ -154,16 +155,11 @@ const visible = () => list.value.filter((r) => filter.value === 'all' || (filter
           <input v-model="form.fromPath" class="input input-mono" placeholder="/alte-seite" autofocus />
         </FieldWrap>
         <FieldWrap label="Ziel">
-          <div class="mb-2 inline-flex w-fit gap-0.5 rounded-[9px] border border-line bg-sunk p-0.5">
-            <button type="button" class="h-8 rounded-[7px] px-3.5 text-[14px] font-medium" :class="form.target === 'page' ? 'bg-surface shadow-card' : 'text-ink-2'" @click="form.target = 'page'">Seite</button>
-            <button type="button" class="h-8 rounded-[7px] px-3.5 text-[14px] font-medium" :class="form.target === 'url' ? 'bg-surface shadow-card' : 'text-ink-2'" @click="form.target = 'url'">URL</button>
+          <div class="seg mb-2">
+            <button type="button" class="seg-item" :aria-pressed="form.target === 'page'" @click="form.target = 'page'">Seite</button>
+            <button type="button" class="seg-item" :aria-pressed="form.target === 'url'" @click="form.target = 'url'">URL</button>
           </div>
-          <select v-if="form.target === 'page'" v-model="form.toPageId" class="select">
-            <option :value="null">– Seite wählen –</option>
-            <option v-for="o in pageOptions" :key="o.id" :value="o.id" :disabled="o.page.kind === 'folder'">
-              {{ ' '.repeat(o.depth) }}{{ o.label }} · {{ o.page.path }}
-            </option>
-          </select>
+          <PageSelect v-if="form.target === 'page'" v-model="form.toPageId" title="Ziel der Weiterleitung" />
           <input v-else v-model="form.toUrl" class="input input-mono" placeholder="https://… oder /neuer-pfad" />
         </FieldWrap>
         <FieldWrap label="Art">

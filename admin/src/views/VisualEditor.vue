@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { PhCursorText, PhNotePencil, PhRocketLaunch, PhStack, PhTranslate, PhX } from '@phosphor-icons/vue';
 import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsPanel.vue';
 import PreviewPane from '../components/editor/PreviewPane.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
 import { errorMessage, http } from '../lib/api';
-import { loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
+import { EDITOR_RELOAD, loadEditorActions, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, storage, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
@@ -145,6 +145,9 @@ async function onDiscarded() {
   requestAnimationFrame(() => preview.value?.refresh());
 }
 
+provide(EDITOR_RELOAD, onDiscarded);
+void loadEditorActions();
+
 async function saveAll(): Promise<boolean> {
   const failed = (await elementsPanel.value?.saveAll()) ?? 0;
   if (failed) {
@@ -204,14 +207,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
       <span class="flex-1" />
 
-      <div v-if="session.languages.length > 1" class="inline-flex items-center gap-0.5 rounded-[9px] border border-line bg-sunk p-0.5">
+      <div v-if="session.languages.length > 1" class="seg seg-sm">
         <PhTranslate :size="15" class="mx-1.5 text-ink-3" />
         <button
           v-for="l in session.languages"
           :key="l.code"
           type="button"
-          class="inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-semibold uppercase transition"
-          :class="lang === l.code ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
+          class="seg-item px-2.5 text-[13px] font-semibold uppercase"
+          :aria-pressed="lang === l.code"
           :title="l.name"
           @click="switchLang(l.code)"
         >

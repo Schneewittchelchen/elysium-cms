@@ -47,6 +47,11 @@ export const siteSettingsSchema = z.object({
   favicon: z.number().int().positive().nullable().default(null),
   /** Seitennavigation in jede Seitenantwort einbetten. */
   includeNavigation: z.boolean().default(true),
+  /**
+   * So viele Sekunden dürfen CDNs und Proxys öffentliche Antworten der Delivery-API zwischenspeichern, ohne
+   * nachzufragen (0 = immer nachfragen). Browser fragen immer nach – per ETag kostet das fast nichts.
+   */
+  deliveryCacheSeconds: z.number().int().min(0).max(86_400).default(0),
 });
 
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
@@ -57,6 +62,7 @@ const DEFAULT_SITE: SiteSettings = {
   deliveryPublic: true,
   corsOrigins: [],
   includeNavigation: true,
+  deliveryCacheSeconds: 0,
   brandColor: 'green',
   logo: null,
   favicon: null,

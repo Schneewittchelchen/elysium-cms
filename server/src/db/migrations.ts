@@ -268,6 +268,83 @@ const migrations: Migration[] = [
     rebuild: true,
     run: (db) => void rebuildWithAutoincrement(db),
   },
+  {
+    version: 9,
+    name: 'trash for pages and records',
+    up: /* sql */ `
+      CREATE TABLE trash (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind       TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        info       TEXT NOT NULL DEFAULT '',
+        parent_id  INTEGER,
+        published  INTEGER NOT NULL DEFAULT 0,
+        payload    TEXT NOT NULL,
+        deleted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        deleted_at TEXT NOT NULL
+      );
+      CREATE INDEX trash_deleted ON trash(deleted_at);
+    `,
+  },
+  {
+    version: 10,
+    name: 'media folders',
+    up: /* sql */ `
+      CREATE TABLE media_folders (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        parent_id  INTEGER REFERENCES media_folders(id) ON DELETE CASCADE,
+        name       TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX media_folders_parent ON media_folders(parent_id);
+      ALTER TABLE media ADD COLUMN folder_id INTEGER REFERENCES media_folders(id) ON DELETE SET NULL;
+      CREATE INDEX media_folder ON media(folder_id);
+    `,
+  },
+  {
+    version: 11,
+    name: 'webhooks with delivery log',
+    up: /* sql */ `
+      CREATE TABLE webhooks (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        name       TEXT NOT NULL,
+        url        TEXT NOT NULL,
+        events     TEXT NOT NULL DEFAULT '[]',
+        secret     TEXT NOT NULL,
+        active     INTEGER NOT NULL DEFAULT 1,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE webhook_deliveries (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        webhook_id  INTEGER NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+        event       TEXT NOT NULL,
+        ok          INTEGER NOT NULL DEFAULT 0,
+        status      INTEGER,
+        attempts    INTEGER NOT NULL DEFAULT 1,
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        error       TEXT NOT NULL DEFAULT '',
+        created_at  TEXT NOT NULL
+      );
+      CREATE INDEX webhook_deliveries_hook ON webhook_deliveries(webhook_id, id);
+    `,
+  },
+  {
+    version: 12,
+    name: 'record versions',
+    up: /* sql */ `
+      CREATE TABLE record_versions (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_id  INTEGER NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+        number     INTEGER NOT NULL,
+        kind       TEXT NOT NULL DEFAULT 'publish',
+        data       TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (record_id, number)
+      );
+    `,
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */

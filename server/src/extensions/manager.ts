@@ -11,6 +11,8 @@ import { HttpError, notFound } from '../lib/errors';
 import type { ContentTypeDef } from '../core/types';
 import type {
   BackendModule,
+  DashboardWidget,
+  EditorAction,
   ContentApi,
   ExtensionContentType,
   ExtensionContext,
@@ -68,6 +70,8 @@ interface LoadedExtension {
   routePlugins: RoutePlugin[];
   guards: Map<string, AnyHandler[]>;
   modules: BackendModule[];
+  editorActions: EditorAction[];
+  widgets: DashboardWidget[];
   tasks: (ScheduledTask & { state: TaskState })[];
   fileFolders: string[];
 }
@@ -154,6 +158,21 @@ export class ExtensionManager {
         if (!module.view && !module.page) throw new Error(`Modul „${module.key}“ braucht eine Ansicht (view) oder eine eigene Seite (page).`);
         if (module.page && !/^\/[A-Za-z0-9._\/-]{1,200}$/.test(module.page)) throw new Error(`Modul „${module.key}“: page muss ein Pfad wie „/ui/index.html“ sein.`);
         ext.modules.push(module);
+      },
+      registerDashboardWidget: (widget) => {
+        if (!widget || !MODULE_KEY.test(widget.key ?? '')) throw new Error(`Ungültiger Widget-Schlüssel „${widget?.key}“ (Kleinbuchstaben, Ziffern, Bindestriche).`);
+        if (typeof widget.title !== 'string' || !widget.title.trim()) throw new Error(`Widget „${widget.key}“ braucht einen Titel.`);
+        if (typeof widget.view !== 'function') throw new Error(`Widget „${widget.key}“ braucht eine view()-Funktion.`);
+        if (ext.widgets.some((w) => w.key === widget.key)) throw new Error(`Widget „${widget.key}“ ist doppelt registriert.`);
+        ext.widgets.push(widget);
+      },
+      registerEditorAction: (action) => {
+        if (!action || !MODULE_KEY.test(action.key ?? '')) throw new Error(`Ungültiger Aktions-Schlüssel „${action?.key}“ (Kleinbuchstaben, Ziffern, Bindestriche).`);
+        if (action.target !== 'page' && action.target !== 'element') throw new Error(`Aktion „${action.key}“: target muss „page“ oder „element“ sein.`);
+        if (typeof action.label !== 'string' || !action.label.trim()) throw new Error(`Aktion „${action.key}“ braucht eine Bezeichnung.`);
+        if (typeof action.run !== 'function') throw new Error(`Aktion „${action.key}“ braucht eine run()-Funktion.`);
+        if (ext.editorActions.some((a) => a.key === action.key)) throw new Error(`Aktion „${action.key}“ ist doppelt registriert.`);
+        ext.editorActions.push(action);
       },
       schedule: (task) => {
         if (!task || !MODULE_KEY.test(task.key ?? '')) throw new Error(`Ungültiger Aufgaben-Schlüssel „${task?.key}“.`);
@@ -294,6 +313,14 @@ export class ExtensionManager {
       .filter((e) => this.isEnabled(e.name))
       .flatMap((e) => e.modules.map((module) => ({ extension: e.name, extensionTitle: e.title, module })));
   }
+  /** Widgets für die Übersicht (nur eingeschaltete Extensions) */
+  dashboardWidgets(): { extension: string; extensionTitle: string; widget: DashboardWidget }[] {
+    return [...this.items.values()].filter((e) => this.isEnabled(e.name)).flatMap((e) => e.widgets.map((widget) => ({ extension: e.name, extensionTitle: e.title, widget })));
+  }
+  /** Aktionen im Seiten-Editor (nur eingeschaltete Extensions) */
+  editorActions(): { extension: string; action: EditorAction }[] {
+    return [...this.items.values()].filter((e) => this.isEnabled(e.name)).flatMap((e) => e.editorActions.map((action) => ({ extension: e.name, action })));
+  }
   module(extension: string, key: string): BackendModule | null {
     return this.modules().find((m) => m.extension === extension && m.module.key === key)?.module ?? null;
   }
@@ -396,7 +423,20 @@ export class ExtensionManager {
   }
 
   /** Feuert ein Ereignis an alle aktiven Extensions. Fehler werden geloggt, nie geworfen. */
+  private readonly listeners: ((event: string, payload: unknown) => void)[] = [];
+  /** Alle Ereignisse mithören – unabhängig von Extensions (z. B. für Webhooks) */
+  onAny(listener: (event: string, payload: unknown) => void) {
+    this.listeners.push(listener);
+  }
+
   async emit<K extends keyof ExtensionEvents>(event: K, payload: ExtensionEvents[K]): Promise<void> {
+    for (const listener of this.listeners) {
+      try {
+        listener(event, payload);
+      } catch (err) {
+        this.log.error({ err, event }, 'Ereignis konnte nicht weitergegeben werden');
+      }
+    }
     for (const ext of this.items.values()) {
       if (!this.isEnabled(ext.name)) continue;
       for (const handler of ext.events.get(event) ?? []) {
@@ -470,6 +510,8 @@ export class ExtensionManager {
       routePlugins: [],
       guards: new Map(),
       modules: [],
+      editorActions: [],
+      widgets: [],
       tasks: [],
       fileFolders: [],
     };

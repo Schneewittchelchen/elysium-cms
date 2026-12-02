@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { PhPlus, PhPuzzlePiece, PhShapes } from '@phosphor-icons/vue';
+import { PhBracketsCurly, PhPlus, PhPuzzlePiece, PhShapes } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import EmptyState from '../components/EmptyState.vue';
 import { typeIcon, FIELD_TYPE_META } from '../lib/icons';
-import { errorMessage } from '../lib/api';
+import { deliveryOrigin, errorMessage } from '../lib/api';
 import { groupTypes, loadTypes, typeStore } from '../lib/stores';
 import { can } from '../lib/session';
 import { toast } from '../lib/ui';
@@ -29,6 +29,9 @@ onMounted(async () => {
       eyebrow="Baukasten"
       description="Inhaltstypen legen fest, welche Felder ein Content-Element hat. Redakteure setzen daraus ihre Seiten zusammen."
     >
+      <a :href="`${deliveryOrigin}/api/delivery/types.ts`" target="_blank" rel="noopener" class="btn hover:no-underline" title="Typen für alles, was die Delivery-API liefert – als types/mediend.ts ins Frontend legen">
+        <PhBracketsCurly :size="16" /> TypeScript-Typen
+      </a>
       <RouterLink v-if="can('contentTypes.manage')" to="/content-types/new" class="btn btn-primary hover:no-underline">
         <PhPlus :size="15" weight="bold" /> Neuer Typ
       </RouterLink>

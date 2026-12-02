@@ -1,6 +1,6 @@
-import { computed, reactive, watch, type Ref } from 'vue';
+import { computed, reactive, ref, watch, type Ref } from 'vue';
 import { http } from './api';
-import type { ContentType, Media, Page, RecordItem } from './types';
+import type { ContentType, EditorAction, Media, MediaFolder, Page, RecordItem } from './types';
 
 // ---------------------------------------------------------------- Seitenbaum
 
@@ -157,10 +157,39 @@ export function forgetMedia(id: number) {
 
 // ---------------------------------------------------------------- Upload
 
-export async function uploadFile(file: File): Promise<Media> {
+export async function uploadFile(file: File, folderId: number | null = null): Promise<Media> {
   const form = new FormData();
   form.append('file', file);
-  const media = await http.post<Media>('/api/admin/media', form);
+  const media = await http.post<Media>(`/api/admin/media${folderId ? `?folder=${folderId}` : ''}`, form);
   rememberMedia(media);
   return media;
 }
+
+// ---------------------------------------------------------------- Aktionen von Extensions im Seiten-Editor
+
+export const editorActions = ref<EditorAction[]>([]);
+/** Läuft gerade eine Aktion? (Schlüssel „extension/key“) – solange sind die anderen gesperrt */
+export const editorActionBusy = ref<string | null>(null);
+
+export async function loadEditorActions() {
+  // Ohne das Recht „Seiten bearbeiten“ gibt es keine Aktionen – das ist kein Fehler
+  editorActions.value = await http.get<EditorAction[]>('/api/admin/editor-actions').catch(() => []);
+}
+
+/** Der Editor stellt hierüber bereit, wie er seine Inhalte nach einer Aktion neu lädt */
+export const EDITOR_RELOAD = Symbol('editor-reload');
+
+// ---------------------------------------------------------------- Medienordner
+
+export const mediaFolders = ref<MediaFolder[]>([]);
+
+export async function loadMediaFolders() {
+  mediaFolders.value = (await http.get<{ folders: MediaFolder[] }>('/api/admin/media/folders')).folders;
+}
+
+/** Der Auswahldialog öffnet sich wieder in dem Ordner, in dem zuletzt gewählt wurde */
+export const pickerFolder = ref<number | null>(null);
+
+/** Kennungen fürs Ziehen von Dateien und Ordnern innerhalb der Medienverwaltung */
+export const MEDIA_DRAG = 'application/x-mediend-media';
+export const FOLDER_DRAG = 'application/x-mediend-folder';

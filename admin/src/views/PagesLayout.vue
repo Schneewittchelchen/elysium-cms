@@ -146,15 +146,15 @@ async function onAction(action: TreeAction, page: Page) {
         const ok = await confirmDialog({
           title: 'Seite löschen?',
           message: children
-            ? `„${page.title}“ und alle Unterseiten samt Inhalten werden endgültig gelöscht.`
-            : `„${page.title}“ und alle Inhalte werden endgültig gelöscht.`,
-          confirmLabel: 'Endgültig löschen',
+            ? `„${page.title}“ und alle Unterseiten samt Inhalten wandern in den Papierkorb. Dort lassen sie sich 30 Tage lang wiederherstellen.`
+            : `„${page.title}“ wandert samt Inhalten in den Papierkorb. Dort lässt sie sich 30 Tage lang wiederherstellen.`,
+          confirmLabel: 'In den Papierkorb',
           danger: true,
         });
         if (!ok) return;
         const res = await http.del<{ deleted: number }>(`/api/admin/pages/${page.id}`);
         await loadPages();
-        toast.success(res.deleted > 1 ? `${res.deleted} Seiten gelöscht` : 'Seite gelöscht');
+        toast.success(res.deleted > 1 ? `${res.deleted} Seiten in den Papierkorb gelegt` : 'Seite in den Papierkorb gelegt');
         if (selectedId.value && !pageStore.pages.some((p) => p.id === selectedId.value)) router.push(base.value);
         break;
       }

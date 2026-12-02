@@ -20,6 +20,7 @@ import { userRoutes } from './routes/users';
 import { contentRoutes } from './routes/content';
 import { recordRoutes } from './routes/records';
 import { moduleRoutes } from './routes/modules';
+import { trashRoutes } from './routes/trash';
 import { systemRoutes } from './routes/system';
 import { deliveryRoutes } from './routes/delivery';
 import { uploadRoutes } from './routes/uploads';
@@ -59,6 +60,8 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   const db = openDatabase(config.dbFile);
   const ctx = createContext(db, config, app.log);
   app.addHook('onClose', async () => {
+    ctx.webhooks.close();
+    ctx.backups.stop();
     ctx.extensions.stopScheduler();
     db.close();
   });
@@ -66,6 +69,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await ctx.extensions.loadFrom(config.extensionsDir);
   for (const def of options.extensions ?? []) await ctx.extensions.register(def);
   ctx.extensions.startScheduler(); // regelmäßige Aufgaben (laufen nur für eingeschaltete Extensions)
+  ctx.backups.start(); // tägliche Sicherung (abschaltbar unter Einstellungen)
 
   // ---------------------------------------------------------------- Sicherheit
 
@@ -99,7 +103,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
       const origins = ctx.settings.site().corsOrigins;
       cb(null, {
         origin: origins.length ? origins : '*',
-        methods: ['GET', 'HEAD', 'OPTIONS'],
+        // Schreiben dürfen fremde Ursprünge nur an öffentliche Routen von Extensions (z. B. ein Formular absenden).
+        // Ohne Cookies (credentials: false) und ohne den Header des Backends – der CSRF-Schutz bleibt, wie er ist.
+        methods: pathOf(url).startsWith('/api/ext/') ? ['GET', 'HEAD', 'OPTIONS', 'POST'] : ['GET', 'HEAD', 'OPTIONS'],
         allowedHeaders: ['Authorization', 'Content-Type'],
         credentials: false,
         maxAge: 86_400,
@@ -176,6 +182,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await contentRoutes(app, ctx);
   await recordRoutes(app, ctx);
   await moduleRoutes(app, ctx);
+  await trashRoutes(app, ctx);
   await systemRoutes(app, ctx);
   await ctx.extensions.mountRoutes(app);
 

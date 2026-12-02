@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import { PhArrowLeft, PhEye, PhLockSimple, PhTrash } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhCode, PhCopy, PhEye, PhLockSimple, PhTrash } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import FieldWrap from '../components/FieldWrap.vue';
+import Modal from '../components/Modal.vue';
 import FieldBuilder from '../components/builder/FieldBuilder.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import { TYPE_ICONS, typeIcon } from '../lib/icons';
@@ -27,6 +28,17 @@ const form = ref({
   fields: [] as FieldDef[],
 });
 const original = ref('');
+
+// Vue-Gerüst für die Frontend-Komponente dieses Typs
+const scaffold = ref<{ file: string; code: string } | null>(null);
+async function openScaffold() {
+  try {
+    scaffold.value = await http.get<{ file: string; code: string }>(`/api/admin/content-types/${form.value.key}/component`);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+const copyScaffold = () => scaffold.value && navigator.clipboard.writeText(scaffold.value.code).then(() => toast.success('Kopiert'));
 const meta = ref<{ readOnly: boolean; source: string; usage: number }>({ readOnly: false, source: 'user', usage: 0 });
 const keyTouched = ref(false);
 const errors = ref<Record<string, string>>({});
@@ -124,6 +136,15 @@ async function remove() {
           <p class="eyebrow">{{ isNew ? 'Neuer Inhaltstyp' : `Inhaltstyp · ${form.key}` }}</p>
           <h1 class="truncate">{{ form.name || 'Ohne Namen' }}</h1>
         </div>
+        <button
+          v-if="!isNew && form.kind === 'element'"
+          class="btn"
+          :disabled="dirty"
+          :title="dirty ? 'Bitte erst speichern' : 'Startpunkt für die Komponente im Frontend – alle Felder sind schon angebunden'"
+          @click="openScaffold"
+        >
+          <PhCode :size="16" /> Vue-Gerüst
+        </button>
         <template v-if="!readOnly">
           <button v-if="!isNew" class="btn btn-danger" :disabled="meta.usage > 0" :title="meta.usage ? `Wird ${meta.usage}× verwendet` : ''" @click="remove">
             <PhTrash :size="15" /> Löschen
@@ -221,5 +242,13 @@ async function remove() {
         </aside>
       </div>
     </template>
+
+    <Modal :open="!!scaffold" :title="scaffold?.file ?? ''" subtitle="Gerüst für die Frontend-Komponente: alle Felder sind angebunden, Aufbau und Gestaltung machst du selbst." :width="820" @close="scaffold = null">
+      <pre class="max-h-[58vh] overflow-auto rounded-sm border border-line bg-surface-2 p-4 font-mono text-[12.5px] leading-relaxed">{{ scaffold?.code }}</pre>
+      <template #footer>
+        <button class="btn" @click="scaffold = null">Schließen</button>
+        <button class="btn btn-primary" @click="copyScaffold"><PhCopy :size="15" /> Kopieren</button>
+      </template>
+    </Modal>
   </ViewFrame>
 </template>

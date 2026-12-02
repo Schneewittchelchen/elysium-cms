@@ -7,7 +7,9 @@ import FieldWrap from '../components/FieldWrap.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
 import MediaInput from '../components/fields/MediaInput.vue';
 import { deliveryOrigin, errorMessage, fieldErrors, http } from '../lib/api';
-import { loadPages, pageOptions, pageStore } from '../lib/stores';
+import { loadPages, pageStore } from '../lib/stores';
+import PageSelect from '../components/PageSelect.vue';
+import BackupsPanel from '../components/BackupsPanel.vue';
 import { loadSite, session } from '../lib/session';
 import { BRAND_COLORS, applyBrand } from '../lib/theme';
 import { clone, confirmDialog, toast } from '../lib/ui';
@@ -335,6 +337,15 @@ async function save() {
             label="Navigation mitliefern"
             description="Jede Seitenantwort enthält den Navigationsbaum – spart dem Frontend einen zweiten Request."
           />
+          <FieldWrap label="Zwischenspeichern in CDNs" hint="So lange dürfen CDNs und Proxys veröffentlichte Seiten ausliefern, ohne nachzufragen – Änderungen kommen dort entsprechend später an. Browser fragen immer nach (per ETag, ohne die Seite neu zu laden).">
+            <select v-model.number="form.deliveryCacheSeconds" class="select max-w-[280px]">
+              <option :value="0">Aus – immer nachfragen</option>
+              <option :value="60">1 Minute</option>
+              <option :value="300">5 Minuten</option>
+              <option :value="900">15 Minuten</option>
+              <option :value="3600">1 Stunde</option>
+            </select>
+          </FieldWrap>
           <FieldWrap
             label="Erlaubte Origins (CORS)"
             hint="Eine Adresse pro Zeile. Leer = alle Origins dürfen lesen."
@@ -369,10 +380,14 @@ async function save() {
               <option value="merge">Hinzufügen (als Entwürfe)</option>
               <option value="replace">Alles ersetzen</option>
             </select>
-            <select v-if="importMode === 'merge'" v-model="importParent" class="select h-9 min-h-9 w-auto max-w-[280px] py-1 text-[14px]">
-              <option :value="null">auf oberster Ebene</option>
-              <option v-for="o in pageOptions" :key="o.id" :value="o.id">{{ '\u2003'.repeat(o.depth) }}unter „{{ o.label }}“</option>
-            </select>
+            <PageSelect
+              v-if="importMode === 'merge'"
+              v-model="importParent"
+              class="w-[300px] [&>button]:h-9 [&>button]:min-h-9 [&>button]:py-1 [&>button]:text-[14px]"
+              title="Wohin importieren?"
+              root-label="auf oberster Ebene"
+              allow-folders
+            />
             <span class="flex-1" />
             <button type="button" class="btn" :class="importMode === 'replace' ? 'btn-danger' : 'btn-primary'" :disabled="!importFile || importing" @click="runImport">
               <PhUploadSimple :size="16" /> Importieren
@@ -381,5 +396,7 @@ async function save() {
         </div>
       </div>
     </section>
+
+    <BackupsPanel v-if="form" />
   </ViewFrame>
 </template>

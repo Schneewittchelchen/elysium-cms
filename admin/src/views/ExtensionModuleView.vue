@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { PhCheckCircle, PhInfo, PhPuzzlePiece, PhWarning } from '@phosphor-icons/vue';
+import { PhCheckCircle, PhInfo, PhPuzzlePiece, PhSparkle, PhWarning } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import EmptyState from '../components/EmptyState.vue';
@@ -32,8 +32,10 @@ interface ModuleResponse {
   extension: string;
   key: string;
   label: string;
+  /** KI-Funktion – Eingabe und Knopf tragen den KI-Farbverlauf */
+  ai?: boolean;
   page?: string;
-  view?: { title?: string; description?: string; blocks: Block[] };
+  view?: { title?: string; description?: string; blocks: Block[]; refresh?: number };
 }
 
 const route = useRoute();
@@ -52,9 +54,31 @@ function apply(view: ModuleResponse['view']) {
   data.value.view = view;
   // Formulare behalten Getipptes; neue bekommen die Startwerte der Extension
   for (const b of view?.blocks ?? []) if (b.type === 'form' && !forms[b.action]) forms[b.action] = { ...(b.values ?? {}) };
+  scheduleRefresh(view?.refresh);
 }
 
+// Ansichten, die sich selbst aktualisieren (z. B. während im Hintergrund etwas läuft): still nachladen,
+// ohne Ladeanzeige und ohne Getipptes zu verlieren
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleRefresh(seconds?: number) {
+  clearTimeout(refreshTimer);
+  if (!seconds) return;
+  const url = base.value;
+  refreshTimer = setTimeout(async () => {
+    if (url !== base.value || !data.value) return;
+    if (busy.value) return scheduleRefresh(seconds); // eine Aktion läuft – ihr Ergebnis bringt die neue Ansicht mit
+    try {
+      const res = await http.get<ModuleResponse>(url);
+      if (url === base.value && data.value && !busy.value) apply(res.view);
+    } catch {
+      scheduleRefresh(seconds); // kurzer Aussetzer (z. B. Server startet neu) – später erneut versuchen
+    }
+  }, Math.min(Math.max(seconds, 2), 60) * 1000);
+}
+onBeforeUnmount(() => clearTimeout(refreshTimer));
+
 async function load() {
+  clearTimeout(refreshTimer);
   loading.value = true;
   failed.value = null;
   data.value = null;
@@ -138,10 +162,11 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
           <p
             v-else-if="block.type === 'text'"
             class="flex gap-2.5 rounded-[12px] px-4 py-3.5 text-[14.5px] leading-relaxed whitespace-pre-line"
-            :class="{ 'bg-sunk text-ink-2': !block.tone || block.tone === 'info', 'bg-published/[0.08] text-ink': block.tone === 'success', 'bg-draft-soft text-ink': block.tone === 'warning' }"
+            :class="[data.ai && data.view.refresh && i === 0 && 'ai-working', { 'bg-sunk text-ink-2': !block.tone || block.tone === 'info', 'bg-published/[0.08] text-ink': block.tone === 'success', 'bg-draft-soft text-ink': block.tone === 'warning' }]"
           >
             <PhCheckCircle v-if="block.tone === 'success'" :size="18" class="mt-0.5 shrink-0 text-published" />
             <PhWarning v-else-if="block.tone === 'warning'" :size="18" class="mt-0.5 shrink-0 text-draft" />
+            <PhSparkle v-else-if="data.ai && data.view.refresh && i === 0" :size="18" weight="fill" class="ai-icon mt-0.5 shrink-0" />
             <PhInfo v-else :size="18" class="mt-0.5 shrink-0 text-ink-3" />
             <span>{{ block.text }}</span>
           </p>
@@ -160,7 +185,11 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
                 </thead>
                 <tbody>
                   <tr v-for="row in block.rows" :key="row.id" class="border-b border-line last:border-0">
-                    <td v-for="c in block.columns" :key="c.key" class="max-w-[420px] truncate px-5 py-3" :title="cell(row[c.key])">{{ cell(row[c.key]) }}</td>
+                    <td v-for="(c, ci) in block.columns" :key="c.key" class="max-w-[420px] truncate px-5 py-3" :title="cell(row[c.key])">
+                      <!-- „_to“ macht die erste Spalte zum Link in einen anderen Bereich des Backends -->
+                      <RouterLink v-if="ci === 0 && typeof row._to === 'string' && row._to.startsWith('/')" :to="row._to" class="font-medium">{{ cell(row[c.key]) }}</RouterLink>
+                      <template v-else>{{ cell(row[c.key]) }}</template>
+                    </td>
                     <td v-if="block.rowActions?.length" class="px-3 py-2 whitespace-nowrap">
                       <div class="flex justify-end gap-1.5">
                         <button
@@ -183,11 +212,13 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
           </section>
 
           <!-- Formular -->
-          <form v-else-if="block.type === 'form'" class="card flex max-w-[720px] flex-col gap-5 p-6" @submit.prevent="run({ action: block.action, label: block.submitLabel || 'Speichern' }, { form: block })">
+          <form v-else-if="block.type === 'form'" class="card flex max-w-[720px] flex-col gap-5 p-6" :class="data.ai && 'ai-form'" @submit.prevent="run({ action: block.action, label: block.submitLabel || 'Speichern' }, { form: block })">
             <h2 v-if="block.title" class="text-[16px]">{{ block.title }}</h2>
             <FieldForm v-model="forms[block.action]!" :fields="block.fields" :errors="formErrors[block.action] ?? {}" />
             <div class="flex justify-end">
-              <button class="btn btn-primary" :disabled="busy === `${block.action}:`">{{ block.submitLabel || 'Speichern' }}</button>
+              <button class="btn" :class="data.ai ? 'btn-ai' : 'btn-primary'" :disabled="busy === `${block.action}:`">
+                <PhSparkle v-if="data.ai" :size="15" weight="fill" class="ai-icon" /> {{ busy === `${block.action}:` ? 'Bitte warten …' : block.submitLabel || 'Speichern' }}
+              </button>
             </div>
           </form>
 

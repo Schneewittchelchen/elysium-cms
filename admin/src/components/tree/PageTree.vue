@@ -378,12 +378,10 @@ const ghostIcon = computed(() => {
       </template>
     </div>
 
-    <footer class="flex items-center gap-4 border-t border-line px-5 py-3.5 text-[12.5px] text-ink-3">
-      <span class="flex items-center gap-1.5"><span class="size-[7px] rounded-full bg-published" /> Live</span>
-      <span class="flex items-center gap-1.5"><span class="size-[7px] rounded-full shadow-[inset_0_0_0_1.5px_var(--draft)]" /> Entwurf</span>
-      <span class="flex items-center gap-1.5" title="Live, aber mit Änderungen, die noch nicht veröffentlicht sind">
-        <span class="size-[7px] rounded-full bg-published shadow-[0_0_0_2px_var(--surface),0_0_0_3.5px_var(--draft)]" /> Geändert
-      </span>
+    <footer class="flex items-center gap-3.5 border-t border-line px-5 py-3.5 text-[12.5px] whitespace-nowrap text-ink-3">
+      <span class="flex items-center gap-1.5"><PhFileText :size="15" class="text-published" /> Live</span>
+      <span class="flex items-center gap-1.5" title="Live, aber mit Änderungen, die noch nicht veröffentlicht sind"><PhFileText :size="15" class="text-draft" /> Geändert</span>
+      <span class="flex items-center gap-1.5"><PhFileText :size="15" class="text-ink-3" /> Entwurf</span>
     </footer>
 
     <!-- Schwebende Vorschau beim Ziehen -->

@@ -199,7 +199,43 @@ export interface Media {
   url: string;
   focusX: number | null;
   focusY: number | null;
+  /** Ordner in der Medienverwaltung, null = oberste Ebene */
+  folderId: number | null;
   createdAt: string;
+}
+
+/** Aktion einer Extension im Seiten-Editor (an der Seite oder am Element) */
+export interface EditorAction {
+  extension: string;
+  key: string;
+  target: 'page' | 'element';
+  label: string;
+  hint: string | null;
+  icon: string;
+  /** KI-Funktion – wird mit dem KI-Farbverlauf hervorgehoben */
+  ai: boolean;
+  input: { label: string; placeholder: string | null; required: boolean; options: { value: string; label: string }[] | null } | null;
+}
+
+/** Eine Stelle, an der eine Datei eingesetzt ist */
+export interface MediaUse {
+  kind: 'page' | 'record' | 'setting';
+  id: number | null;
+  title: string;
+  info: string;
+  where: string[];
+  liveOnly: boolean;
+  to: string | null;
+}
+
+export interface MediaFolder {
+  id: number;
+  parentId: number | null;
+  name: string;
+  /** Namen von der obersten Ebene bis zu diesem Ordner */
+  path: string[];
+  /** Dateien direkt in diesem Ordner */
+  files: number;
 }
 
 export interface Role {
@@ -273,6 +309,7 @@ export interface SiteSettings {
   deliveryPublic: boolean;
   corsOrigins: string[];
   includeNavigation: boolean;
+  deliveryCacheSeconds: number;
   brandColor: string;
   /** Eigenes Logo/Favicon (Medien-ID); null = Mediend-Standard */
   logo: number | null;
