@@ -262,6 +262,10 @@ export interface AdminUser {
   isLocked: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  /** Authenticator-App eingeschaltet */
+  twoFactor: boolean;
+  /** Anzahl hinterlegter Passkeys */
+  passkeys: number;
   roles: { id: number; name: string }[];
 }
 

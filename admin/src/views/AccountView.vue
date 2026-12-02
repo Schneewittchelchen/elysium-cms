@@ -3,6 +3,7 @@ import { computed, reactive } from 'vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import FieldWrap from '../components/FieldWrap.vue';
+import SecurityPanel from '../components/SecurityPanel.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadSession, session } from '../lib/session';
 import { toast } from '../lib/ui';
@@ -85,6 +86,8 @@ async function changePassword() {
           <button class="btn btn-primary" :disabled="pw.busy || !pw.current || !pw.next">Passwort ändern</button>
         </footer>
       </form>
+
+      <SecurityPanel />
     </div>
   </ViewFrame>
 </template>
