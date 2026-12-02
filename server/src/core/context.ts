@@ -10,6 +10,7 @@ import { PageService } from '../content/pages';
 import { ElementService } from '../content/elements';
 import { MediaService } from '../content/media';
 import { WebhookService } from './webhooks';
+import { LoginGuard } from '../auth/login-guard';
 import { BackupService } from './backups';
 import { mediaUsage } from '../content/usage';
 import { DeliveryService } from '../content/delivery';
@@ -41,6 +42,7 @@ export interface AppContext {
   records: RecordService;
   trash: TrashService;
   webhooks: WebhookService;
+  loginGuard: LoginGuard;
   backups: BackupService;
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
@@ -285,6 +287,7 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     records,
     trash,
     webhooks,
+    loginGuard: new LoginGuard(),
     backups: new BackupService(db, settings, config, log),
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },

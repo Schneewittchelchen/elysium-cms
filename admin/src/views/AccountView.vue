@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive } from 'vue';
+import { computed, reactive } from 'vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import FieldWrap from '../components/FieldWrap.vue';
@@ -7,14 +7,17 @@ import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadSession, session } from '../lib/session';
 import { toast } from '../lib/ui';
 
-const profile = reactive({ name: session.user?.name ?? '', email: session.user?.email ?? '', errors: {} as Record<string, string>, busy: false });
+const profile = reactive({ name: session.user?.name ?? '', email: session.user?.email ?? '', password: '', errors: {} as Record<string, string>, busy: false });
+/** Die E-Mail-Adresse ist der Anmeldename – sie zu ändern braucht das aktuelle Passwort */
+const emailChanged = computed(() => profile.email.trim().toLowerCase() !== (session.user?.email ?? '').toLowerCase());
 const pw = reactive({ current: '', next: '', confirm: '', errors: {} as Record<string, string>, busy: false });
 
 async function saveProfile() {
   profile.busy = true;
   profile.errors = {};
   try {
-    await http.patch('/api/auth/me', { name: profile.name, email: profile.email });
+    await http.patch('/api/auth/me', { name: profile.name, email: profile.email, currentPassword: emailChanged.value ? profile.password : undefined });
+    profile.password = '';
     await loadSession(true);
     toast.success('Profil gespeichert');
   } catch (err) {
@@ -56,6 +59,9 @@ async function changePassword() {
         <div class="grid gap-5 p-6 sm:grid-cols-2">
           <FieldWrap label="Name" :error="profile.errors.name"><input v-model="profile.name" class="input" autocomplete="name" /></FieldWrap>
           <FieldWrap label="E-Mail" :error="profile.errors.email"><input v-model="profile.email" class="input" type="email" autocomplete="email" /></FieldWrap>
+          <FieldWrap v-if="emailChanged" label="Aktuelles Passwort" hint="Mit der E-Mail-Adresse meldest du dich an – deshalb zur Sicherheit dein Passwort.">
+            <input v-model="profile.password" class="input" type="password" autocomplete="current-password" required />
+          </FieldWrap>
         </div>
         <footer class="flex justify-end border-t border-line px-6 py-3"><button class="btn btn-primary" :disabled="profile.busy">Speichern</button></footer>
       </form>
