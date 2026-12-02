@@ -75,6 +75,16 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     const roles = rolesByIds(roleIds);
     assertCanGrant(auth, permissionsIn(roles));
     assertWithinOwnArea(auth, roles);
+    // Auch ohne Seitenrechte zählt der Bereich (Extensions richten sich danach, z. B. Einsendungen von Formularen):
+    // Ergibt die Kombination „unbeschränkt“ – etwa nur Rollen ohne Bereich –, wäre das mehr als der eigene Bereich.
+    const own = auth.user.pageMounts;
+    if (own !== null && roles.length) {
+      const hasMounts = (r: RoleScope) => parseJson<number[]>(r.page_mounts, []).length > 0;
+      const pageRoles = roles.filter((r) => parseJson<string[]>(r.permissions, []).some((p) => p === ALL || p.startsWith('pages.')));
+      const scoped = pageRoles.length > 0 ? pageRoles : roles.filter(hasMounts);
+      const within = scoped.length > 0 && scoped.every((r) => hasMounts(r) && parseJson<number[]>(r.page_mounts, []).every((id) => ctx.pages.isWithin(id, own)));
+      if (!within) throw forbidden('Diese Rollen ergeben zusammen einen größeren Seitenbereich als deinen eigenen.');
+    }
   };
 
   const activeAdminCount = () =>
@@ -101,6 +111,12 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     assertWithinOwnArea(auth, roles);
   };
 
+  /** Eine Rolle zu ändern ändert die Rechte aller, die sie haben – das darf nur, wer diese Personen auch direkt bearbeiten dürfte. */
+  const assertCanManageHolders = (auth: AuthContext, roleId: number) => {
+    const holders = db.prepare('SELECT user_id FROM user_roles WHERE role_id = ?').all(roleId) as { user_id: number }[];
+    for (const h of holders) if (h.user_id !== auth.user.id) assertCanManageUser(auth, h.user_id);
+  };
+
   // ---------------------------------------------------------------- Benutzer
 
   app.get('/api/admin/users', { preHandler: guard('users.manage') }, async () => {
@@ -112,12 +128,13 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       id: number;
       name: string;
     }[];
+    const paused = ctx.loginGuard.blockedUsers();
     return users.map((u) => ({
       id: u.id,
       email: u.email,
       name: u.name,
       isActive: !!u.is_active,
-      isLocked: !!u.locked_until && Date.parse(u.locked_until) > Date.now(),
+      isLocked: (!!u.locked_until && Date.parse(u.locked_until) > Date.now()) || paused.has(u.id),
       lastLoginAt: u.last_login_at,
       createdAt: u.created_at,
       roles: links.filter((l) => l.user_id === u.id).map((l) => ({ id: l.id, name: l.name })),
@@ -171,6 +188,11 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     assertCanManageUser(auth, id);
     if (input.roleIds) assertCanAssign(auth, input.roleIds);
     if (id === auth.user.id && input.isActive === false) throw badRequest('Du kannst dich nicht selbst deaktivieren.');
+    // Sonst ließe sich die Abfrage des aktuellen Passworts umgehen (z. B. mit einer gekaperten Sitzung)
+    if (id === auth.user.id && input.password) throw badRequest('Dein eigenes Passwort änderst du im Profil – mit deinem aktuellen Passwort.');
+    if (id === auth.user.id && input.email && input.email.toLowerCase() !== auth.user.email.toLowerCase()) {
+      throw badRequest('Deine eigene E-Mail-Adresse änderst du im Profil – mit deinem aktuellen Passwort.');
+    }
     if (input.email && db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(input.email, id)) {
       throw conflict('Diese E-Mail-Adresse wird bereits verwendet.');
     }
@@ -192,6 +214,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       if (activeAdminCount() === 0) throw conflict('Es muss mindestens ein aktiver Administrator übrig bleiben.');
     })();
 
+    if (hash) ctx.loginGuard.clear(id);
     if (hash || input.isActive === false) destroyUserSessions(db, id, id === auth.user.id ? auth.sessionId : undefined);
     ctx.audit(req, 'user.update', 'user', id, `Benutzer #${id} geändert`);
     return { ok: true };
@@ -202,6 +225,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) throw notFound('Benutzer nicht gefunden.');
     assertCanManageUser(authOf(req), id);
     db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(id);
+    ctx.loginGuard.clear(id);
     ctx.audit(req, 'user.unlock', 'user', id, `Benutzer #${id} entsperrt`);
     return { ok: true };
   });
@@ -289,6 +313,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     const permissions = role.is_system ? [ALL] : validatePermissions(auth, input.permissions);
     assertCanGrant(auth, parseJson<string[]>(role.permissions, []));
     assertWithinOwnArea(auth, [role]);
+    assertCanManageHolders(auth, id);
     if (db.prepare('SELECT 1 FROM roles WHERE name = ? AND id != ?').get(input.name, id)) throw conflict('Diese Rolle existiert bereits.');
     const mounts = role.is_system ? [] : validateMounts(auth, input.pageMounts);
     db.prepare('UPDATE roles SET name = ?, description = ?, permissions = ?, page_mounts = ?, updated_at = ? WHERE id = ?').run(
@@ -311,6 +336,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     if (role.is_system) throw conflict('Die Administrator-Rolle kann nicht gelöscht werden.');
     assertCanGrant(auth, parseJson<string[]>(role.permissions, []));
     assertWithinOwnArea(auth, [role]);
+    assertCanManageHolders(auth, id);
     db.prepare('DELETE FROM roles WHERE id = ?').run(id);
     ctx.audit(req, 'role.delete', 'role', id, `Rolle ${role.name} gelöscht`);
     return { ok: true };
