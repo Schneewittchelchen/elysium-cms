@@ -121,8 +121,12 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/admin/users', { preHandler: guard('users.manage') }, async () => {
     const users = db
-      .prepare('SELECT id, email, name, is_active, last_login_at, locked_until, created_at FROM users ORDER BY name COLLATE NOCASE')
-      .all() as { id: number; email: string; name: string; is_active: number; last_login_at: string | null; locked_until: string | null; created_at: string }[];
+      .prepare(
+        `SELECT id, email, name, is_active, last_login_at, locked_until, created_at, totp_enabled_at,
+                (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = users.id) AS passkeys
+           FROM users ORDER BY name COLLATE NOCASE`,
+      )
+      .all() as { id: number; email: string; name: string; is_active: number; last_login_at: string | null; locked_until: string | null; created_at: string; totp_enabled_at: string | null; passkeys: number }[];
     const links = db.prepare('SELECT ur.user_id, r.id, r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id').all() as {
       user_id: number;
       id: number;
@@ -137,6 +141,8 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       isLocked: (!!u.locked_until && Date.parse(u.locked_until) > Date.now()) || paused.has(u.id),
       lastLoginAt: u.last_login_at,
       createdAt: u.created_at,
+      twoFactor: !!u.totp_enabled_at,
+      passkeys: u.passkeys,
       roles: links.filter((l) => l.user_id === u.id).map((l) => ({ id: l.id, name: l.name })),
     }));
   });
@@ -227,6 +233,22 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(id);
     ctx.loginGuard.clear(id);
     ctx.audit(req, 'user.unlock', 'user', id, `Benutzer #${id} entsperrt`);
+    return { ok: true };
+  });
+
+  /** Gerät verloren: Authenticator-App und Passkeys eines Kontos entfernen – danach gilt wieder nur das Passwort */
+  app.post('/api/admin/users/:id/reset-security', { preHandler: guard('users.manage') }, async (req) => {
+    const auth = authOf(req);
+    const id = parseId(req);
+    if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) throw notFound('Benutzer nicht gefunden.');
+    if (id === auth.user.id) throw badRequest('Deinen eigenen Anmeldeschutz änderst du im Profil – mit deinem aktuellen Passwort.');
+    assertCanManageUser(auth, id);
+    db.transaction(() => {
+      db.prepare("UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, recovery_codes = '[]', updated_at = ? WHERE id = ?").run(now(), id);
+      db.prepare('DELETE FROM passkeys WHERE user_id = ?').run(id);
+    })();
+    destroyUserSessions(db, id);
+    ctx.audit(req, 'user.reset-security', 'user', id, `Anmeldeschutz von Benutzer #${id} zurückgesetzt (Authenticator-App und Passkeys entfernt)`);
     return { ok: true };
   });
 
