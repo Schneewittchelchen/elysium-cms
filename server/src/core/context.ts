@@ -51,7 +51,9 @@ export interface AppContext {
 export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger): AppContext {
   const settings = new SettingsService(db);
   const permissions = new PermissionRegistry();
-  const extensions = new ExtensionManager(db, log, permissions);
+  // Im Produktivbetrieb erreichen Webhooks und Extensions keine internen Adressen (außer ausdrücklich freigegeben)
+  const allowPrivateTargets = !config.production || process.env.MEDIEND_WEBHOOKS_ALLOW_PRIVATE === 'true';
+  const extensions = new ExtensionManager(db, log, permissions, allowPrivateTargets);
   const contentTypes = new ContentTypeService(db, extensions);
   const pages = new PageService(db);
   extensions.setPageAccess((req, pageId) => !!req.auth && pages.exists(pageId) && pages.isWithin(pageId, req.auth.user.pageMounts));
@@ -63,7 +65,7 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
   // Bestand/Import: veröffentlichte Seiten ohne Live-Version einfrieren
   if (settings.isInstalled()) versions.ensureLive();
   const trash = new TrashService(db, pages, records);
-  const webhooks = new WebhookService(db, log);
+  const webhooks = new WebhookService(db, log, allowPrivateTargets);
   extensions.onAny((event, payload) => webhooks.dispatch(event, payload));
   const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions, records);
   const values: ValueContext = {
@@ -138,6 +140,12 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     elements: {
       forPage: (pageId) => elements.forPage(pageId),
       snapshot: (id) => elements.snapshot(id),
+      isPublic: (pageId) => !!delivery.findById(pageId, false),
+      published: (pageId) => {
+        const page = pages.get(pageId);
+        if (!page) return [];
+        return versions.live(page)?.elements ?? elements.forPage(pageId, true);
+      },
       restore: (snapshot, opts) => elements.restore(snapshot, opts?.userId ?? null),
       move: (id, index, opts) => {
         const el = elements.get(id);
