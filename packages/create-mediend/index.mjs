@@ -109,7 +109,14 @@ let answers;
 
 if (configFile) {
   // Unbeaufsichtigt: alle Antworten aus einer JSON-Datei
-  const cfg = JSON.parse(fs.readFileSync(path.resolve(configFile), 'utf8'));
+  let cfg;
+  try {
+    cfg = JSON.parse(fs.readFileSync(path.resolve(configFile), 'utf8'));
+  } catch (err) {
+    // Tippfehler im Pfad oder kaputtes JSON: sagen, was los ist, statt mit einer Fehlerspur abzubrechen
+    console.error(err.code === 'ENOENT' ? `Die Konfigurationsdatei „${configFile}“ gibt es nicht.` : `Die Konfigurationsdatei „${configFile}“ ist kein gültiges JSON: ${err.message}`);
+    process.exit(1);
+  }
   answers = {
     dir: positional[0] ?? cfg.dir ?? 'mediend-site',
     siteName: cfg.site?.name ?? 'Meine Website',
@@ -299,7 +306,7 @@ p.note(
     `Doku      ${adminUrl}docs   (im Backend unter „Infos“)`,
     `API       http://localhost:${answers.port}/page/produkte`,
     `Typen     http://localhost:${answers.port}/api/delivery/types.ts`,
-    `KI (MCP)  http://localhost:${answers.port}/api/mcp   (Agent-Token unter „API-Zugriff“)`,
+    `KI (MCP)  http://localhost:${answers.port}/api/mcp   (braucht einen Agent-Token)`,
     '',
     'Gesichert wird täglich von selbst nach data/backups (Einstellungen → Sicherungen).',
     'Verwaltung: npm run cli -- help   (u. a. backup, restore, create-user)',

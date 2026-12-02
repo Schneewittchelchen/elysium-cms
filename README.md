@@ -54,7 +54,7 @@ Du hast eine Datei `create-mediend-<version>.tgz` bekommen (oder mit `npm run pa
    npx ./create-mediend-0.4.0.tgz meine-seite
    ```
 
-   Liegt die Datei woanders, den ganzen Pfad angeben, z. B. `npx ~/Downloads/create-mediend-0.4.0.tgz meine-seite`. Wichtig ist das `./` bzw. der Pfad davor – ohne ihn sucht `npx` ein Paket dieses Namens auf npm.
+   Wichtig ist das `./` davor – ohne es sucht `npx` ein Paket dieses Namens auf npm. Am einfachsten legst du die Datei also in den Ordner, in dem du gerade bist. Liegt sie woanders, schreib `file:` und den vollständigen Pfad: `npx file:/Users/du/Downloads/create-mediend-0.4.0.tgz meine-seite` (ein bloßer absoluter Pfad oder `~/…` funktioniert bei `npx` nicht).
 3. **Fragen beantworten** – dieselben wie oben: Website-Name, Port, Frontend-Adressen, dein Admin-Zugang, Beispielseiten, Extensions.
 4. Der Installer legt den Ordner `meine-seite` an, lädt die Abhängigkeiten, richtet die Datenbank ein und startet auf Wunsch gleich das Backend im Browser.
 
