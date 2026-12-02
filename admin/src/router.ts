@@ -61,6 +61,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'activity', name: 'activity', component: () => import('./views/ActivityView.vue'), meta: { perm: 'audit.view', title: 'Aktivität' } },
       { path: 'account', name: 'account', component: () => import('./views/AccountView.vue'), meta: { title: 'Mein Konto' } },
       { path: 'docs/:chapter?', name: 'docs', component: () => import('./views/DocsView.vue'), meta: { title: 'Dokumentation' } },
+      { path: 'license', name: 'license', component: () => import('./views/LicenseView.vue'), meta: { title: 'Lizenz' } },
     ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },

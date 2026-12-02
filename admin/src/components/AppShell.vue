@@ -6,6 +6,7 @@ import {
   PhClockCounterClockwise,
   PhDatabase,
   PhBookOpen,
+  PhScales,
   PhGearSix,
   PhImages,
   PhKey,
@@ -86,6 +87,7 @@ const groups = computed(() => {
       label: 'Infos',
       items: [
         { to: '/docs', label: 'Dokumentation', icon: PhBookOpen },
+        { to: '/license', label: 'Lizenz', icon: PhScales },
       ],
     },
   ];
