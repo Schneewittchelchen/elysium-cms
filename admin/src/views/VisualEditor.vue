@@ -1,20 +1,24 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import { PhCursorText, PhNotePencil, PhPlus, PhRocketLaunch, PhStack, PhTranslate, PhX } from '@phosphor-icons/vue';
+import { PhCursorText, PhEyeSlash, PhNotePencil, PhPlus, PhRocketLaunch, PhSliders, PhTranslate, PhWarning, PhX } from '@phosphor-icons/vue';
 import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsPanel.vue';
-import PreviewPane, { type StructureAction } from '../components/editor/PreviewPane.vue';
+import PreviewPane, { type Anchor, type Hit, type StructureAction } from '../components/editor/PreviewPane.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
 import CollabBar from '../components/editor/CollabBar.vue';
+import FieldForm from '../components/fields/FieldForm.vue';
+import ElementSettingsPanel from '../components/editor/ElementSettingsPanel.vue';
 import { errorMessage, http } from '../lib/api';
 import { EDITOR_RELOAD, loadEditorActions, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, storage, toast } from '../lib/ui';
-import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
+import { containerOf, linkFieldFor, mediaFieldFor, partAt, withPart, type Path } from '../lib/fieldPaths';
+import type { Element, FieldDef, Page, PageDetail, PageTranslation } from '../lib/types';
 
 /**
- * Visueller Editor: das Frontend groß in der Mitte, Bearbeiten in einem Panel darüber.
- * Klick auf ein Element im Frontend → Panel öffnet sich mit genau diesem Element.
+ * Visueller Editor: das Frontend füllt die Fläche – gearbeitet wird direkt darin. Texte tippt man im Bild, alles andere
+ * (Links, Bilder, Auswahlen, Listen, Einstellungen) steht in einem kleinen Fenster gleich neben dem angeklickten Element.
+ * Eine Seitenleiste gibt es hier bewusst nicht; die Liste aller Elemente ist die Seitenansicht.
  */
 const route = useRoute();
 const router = useRouter();
@@ -23,8 +27,6 @@ const id = computed(() => Number(route.params.id));
 const page = ref<PageDetail | null>(null);
 const elements = ref<Element[]>([]);
 const loading = ref(true);
-const panel = ref(false);
-const focusId = ref<number | null>(null);
 const drafts = ref<ElementDraft[]>([]);
 const dirtyCount = ref(0);
 
@@ -89,10 +91,27 @@ onBeforeRouteLeave(async () =>
 const displayTitle = computed(() => (translating.value ? (translation.value?.title ?? page.value?.title) : page.value?.title) ?? '');
 const displayPath = computed(() => (translating.value ? (translationPath.value ?? `/${lang.value}${page.value?.path ?? ''}`) : (page.value?.path ?? '/')));
 
-function onSelect(elementId: number) {
-  panel.value = true;
-  focusId.value = null;
-  requestAnimationFrame(() => (focusId.value = elementId));
+/**
+ * Klick in der Vorschau → kleines Fenster gleich daneben, mit genau dem, was angeklickt wurde:
+ * Button → nur sein Link (der Text wird direkt im Button getippt), Bild → nur dieses Bild.
+ * Lässt sich das Feld nicht zuordnen (oder wurde das Element an sich angeklickt), kommen die übrigen Felder.
+ */
+async function onSelect(elementId: number, anchor: Anchor | null, hit: Hit) {
+  const api = elementsPanel.value?.quick(elementId);
+  if (!api) return;
+  if (hit.kind === 'link') {
+    const part = containerOf(api.fields(), api.getDraft(), hit.field);
+    // Ohne eigenes Textfeld am Link zeigt der Pfad nur auf die Umgebung – dann zählt die Nähe, nicht der Name
+    const field = linkFieldFor(hit.exact ? part : { ...part, key: null }, hit.key);
+    if (field) return openQuick(elementId, anchor, { only: { path: part.path, field: field.key } });
+  }
+  if (hit.kind === 'image') {
+    const spot = await mediaFieldFor(api.fields(), api.getDraft(), containerOf(api.fields(), api.getDraft(), hit.field), hit.src);
+    if (spot) return openQuick(elementId, anchor, { only: { path: spot.path, field: spot.field.key } });
+  }
+  // Wer gerade im Button tippt und dessen Link nicht zuordenbar ist, soll nicht vom großen Fenster überrascht werden
+  if (hit.kind === 'link' && hit.exact) return;
+  openQuick(elementId, anchor);
 }
 
 // ---------------------------------------------------------------- Inline-Bearbeitung
@@ -145,11 +164,82 @@ function onStructure(e: StructureAction) {
     elementsPanel.value?.act(e.id, e.action);
   }
 }
+// ---------------------------------------------------------------- Kleines Fenster am Element: Link, Bild & Co.
+/**
+ * Was sich nicht im Bild tippen lässt, pflegt man hier – direkt neben dem Element, ohne das große Panel:
+ * Links, Bilder, Auswahlen, Schalter … und Texte, die noch leer sind (leere Texte zeigt ein Frontend meist nicht an,
+ * z. B. den Text eines Buttons).
+ */
+const QUICK_WIDTH = 400;
+const quick = reactive({
+  open: false,
+  id: 0,
+  keys: [] as string[],
+  all: false,
+  tab: 'fields' as 'fields' | 'settings',
+  /** Nur ein einzelnes Feld (der Link des angeklickten Buttons, das angeklickte Bild) – samt Weg dorthin */
+  only: null as { path: Path; field: string } | null,
+  style: {} as Record<string, string>,
+});
+const quickApi = computed(() => (quick.open ? (elementsPanel.value?.quick(quick.id) ?? null) : null));
+/** Der Teil des Elements, den das Fenster bearbeitet: das Element selbst oder z. B. ein Eintrag eines Wiederholfeldes */
+const quickPart = computed(() => {
+  const api = quickApi.value;
+  if (!api) return null;
+  if (!quick.only) return { fields: api.fields().filter((f) => quick.all || quick.keys.includes(f.key)), data: api.getDraft(), path: [] as Path };
+  const data = partAt(api.getDraft(), quick.only.path);
+  const part = data ? containerOf(api.fields(), api.getDraft(), [...quick.only.path, quick.only.field].join('.')) : null;
+  const field = part?.fields.find((f) => f.key === quick.only!.field);
+  return data && field ? { fields: [field], data, path: quick.only.path } : null;
+});
+const quickFields = computed<FieldDef[]>(() => quickPart.value?.fields ?? []);
+function setQuick(next: Record<string, unknown>) {
+  const api = quickApi.value;
+  if (api && quickPart.value) api.setDraft(withPart(api.getDraft(), quickPart.value.path, next));
+}
+/** Gibt es außer dem Gezeigten noch Felder? (dann lohnt „Alle Felder“) */
+const quickHasMore = computed(() => (quickApi.value?.fields().length ?? 0) > quick.keys.length);
+function openQuick(elementId: number, where: Anchor | null, opts: { only?: { path: Path; field: string }; all?: boolean } = {}) {
+  const api = elementsPanel.value?.quick(elementId);
+  if (!api) return;
+  const draft = api.getDraft();
+  const empty = (v: unknown) => v === null || v === undefined || v === '';
+  // Ausgefüllte Texte bearbeitet man im Bild – hier steht der Rest
+  quick.keys = api
+    .fields()
+    .filter((f) => !['text', 'textarea', 'richtext'].includes(f.type) || empty(draft[f.key]))
+    .map((f) => f.key);
+  quick.only = opts.only ?? null;
+  quick.all = !!opts.all;
+  quick.tab = 'fields';
+  quick.id = elementId;
+  // Ohne Angabe (z. B. nach einem Fehler beim Speichern): mittig über der Vorschau
+  const anchor = where ?? { left: window.innerWidth / 2 - QUICK_WIDTH / 2, right: window.innerWidth / 2 + QUICK_WIDTH / 2, top: 96, bottom: 96 };
+  // Neben das Element, nicht darüber: Was man hier einstellt (z. B. der Button), soll dabei zu sehen sein.
+  // Unter dem Element, wenn dort Platz ist – sonst darüber; nur bei sehr hohen Elementen liegt es notgedrungen darauf.
+  const gap = 10;
+  // Ein einzelnes Feld gehört zu dem, was angeklickt wurde: bündig mit dessen linker Kante. Die Sammlung hängt rechts am Element.
+  const wanted = quick.only ? anchor.left : anchor.right - QUICK_WIDTH;
+  const left = `${Math.round(Math.min(Math.max(8, wanted), window.innerWidth - QUICK_WIDTH - 8))}px`;
+  const below = window.innerHeight - anchor.bottom - gap;
+  const above = anchor.top - gap - 72; // unter der Kopfleiste des Editors bleiben
+  const need = quick.only ? 150 : 280;
+  if (below >= need) quick.style = { left, top: `${Math.round(anchor.bottom + gap)}px`, maxHeight: `${Math.round(below - 12)}px` };
+  else if (above >= need) quick.style = { left, bottom: `${Math.round(window.innerHeight - anchor.top + gap)}px`, maxHeight: `${Math.round(above)}px` };
+  else quick.style = { left, bottom: '88px', maxHeight: `${Math.round(window.innerHeight - 180)}px` };
+  quick.open = true;
+  if (!hintSeen.value) dismissHint();
+}
+/** Aus einem Kommentar zum Element springen: in der Vorschau zeigen */
+function showElement(elementId: number) {
+  preview.value?.focusElement(elementId);
+}
+
 /** Neues Element: in der Vorschau zeigen – und, wenn das Panel zu ist, gleich in den ersten Text springen */
 async function onCreated(elementId: number) {
   if (!hintSeen.value) dismissHint();
   await preview.value?.refresh();
-  preview.value?.focusElement(elementId, !panel.value);
+  preview.value?.focusElement(elementId, true);
 }
 
 function onPublished(updated: Page) {
@@ -172,12 +262,10 @@ provide(EDITOR_RELOAD, onDiscarded);
 void loadEditorActions();
 
 async function saveAll(): Promise<boolean> {
-  const failed = (await elementsPanel.value?.saveAll()) ?? 0;
-  if (failed) {
-    panel.value = true;
-    return false;
-  }
-  return true;
+  const failed = (await elementsPanel.value?.saveAllDetailed()) ?? [];
+  // Etwas fehlt oder kollidiert: das betroffene Element mit allen Feldern zeigen – dort steht, was los ist
+  if (failed.length) openQuick(failed[0]!, null, { all: true });
+  return failed.length === 0;
 }
 
 /** Speichern (Arbeitsstand); mit publish=true direkt veröffentlichen */
@@ -207,14 +295,27 @@ function discardAll() {
 
 
 // ⌘S / Strg+S speichert alles
+/** Klick neben das kleine Fenster schließt es – Dialoge, die aus ihm heraus aufgehen (Bild wählen, Seite verlinken), zählen dazu */
+function onPointerDown(e: MouseEvent) {
+  const target = e.target as HTMLElement | null;
+  if (quick.open && !target?.closest?.('[data-quick-popup], [class*="z-[1"]')) quick.open = false;
+}
 function onKey(e: KeyboardEvent) {
+  // Escape schließt das kleine Fenster – außer es liegt gerade ein Dialog darüber (Bild wählen, Seite verlinken)
+  if (e.key === 'Escape' && quick.open && !document.querySelector('[class*="z-[100]"]')) quick.open = false;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();
     if (dirtyCount.value && !busy.value) save();
   }
 }
-onMounted(() => window.addEventListener('keydown', onKey));
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+onMounted(() => {
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('mousedown', onPointerDown, true);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey);
+  window.removeEventListener('mousedown', onPointerDown, true);
+});
 </script>
 
 <template>
@@ -250,10 +351,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         </button>
       </div>
 
-      <CollabBar :page-id="page.id" :elements="elements" @focus="onSelect" />
-      <button class="btn" :class="panel && 'border-brand text-brand'" @click="panel = !panel">
-        <PhStack :size="16" /> Elemente <span class="text-ink-3">{{ elements.length }}</span>
-      </button>
+      <CollabBar :page-id="page.id" :elements="elements" @focus="showElement" />
       <RouterLink :to="`/pages/${page.id}`" class="btn hover:no-underline" title="Eigenschaften, SEO und Formular-Ansicht">
         <PhNotePencil :size="16" /> Seite
       </RouterLink>
@@ -270,58 +368,100 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         :path="displayPath"
         :lang="translating ? lang : null"
         :drafts="drafts"
-        :selected-id="focusId"
+        :selected-id="null"
         :structure="structural"
         @select="onSelect"
+        @pointer="quick.open = false"
         @edit="onInlineEdit"
         @structure="onStructure"
         @save="dirtyCount && !busy && save()"
       />
+      <!-- Kleines Fenster am Angeklickten: ein einzelnes Feld (Link des Buttons, das Bild) oder – über „Felder“ am Element –
+           alles Übrige. Ein Klick daneben schließt es; die Vorschau zeigt jede Änderung sofort, gespeichert wird unten. -->
+      <section
+        v-if="quick.open && quickApi && quickPart"
+        data-quick-popup
+        class="fixed z-50 flex flex-col overflow-hidden rounded-[16px] border border-line bg-paper shadow-pop"
+        :style="{ ...quick.style, width: `${QUICK_WIDTH}px` }"
+        role="dialog"
+        :aria-label="`${quickApi.typeName()} bearbeiten`"
+      >
+        <!-- Ein einzelnes Feld braucht keinen Kopf: Es trägt seine Beschriftung selbst -->
+        <header v-if="!quick.only" class="flex h-12 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
+          <p class="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{{ quickApi.typeName() }}</p>
+          <span v-if="quickApi.isHidden()" class="badge h-[22px]"><PhEyeSlash :size="12" /> versteckt</span>
+          <button
+            v-if="!translating"
+            class="icon-btn icon-btn-sm"
+            :class="quick.tab === 'settings' && 'bg-sunk text-ink'"
+            :aria-pressed="quick.tab === 'settings'"
+            title="Einstellungen: ausblenden, Zeitraum, Umgebungen, Sprungmarke"
+            @click="quick.tab = quick.tab === 'settings' ? 'fields' : 'settings'"
+          >
+            <PhSliders :size="15" />
+          </button>
+          <button class="icon-btn icon-btn-sm" title="Schließen" @click="quick.open = false"><PhX :size="15" /></button>
+        </header>
+        <div v-if="quickApi.getConflict()" class="flex shrink-0 flex-col gap-2 border-b border-line bg-draft-soft px-4 py-3 text-[13.5px]">
+          <p class="flex gap-2"><PhWarning :size="17" class="shrink-0 text-draft" />
+            <span v-if="quickApi.getConflict()!.self">Du hast dieses Element an anderer Stelle gespeichert, während es hier offen war.</span>
+            <span v-else><strong>{{ quickApi.getConflict()!.editor ?? 'Jemand anderes' }}</strong> hat dieses Element gespeichert, während du es bearbeitet hast.</span>
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn btn-sm" @click="quickApi.takeTheirs()">{{ quickApi.getConflict()!.self ? 'Gespeicherte Fassung laden' : 'Deren Fassung laden' }}</button>
+            <button class="btn btn-sm btn-danger" @click="quickApi.saveAnyway()">Meine trotzdem speichern</button>
+          </div>
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto" :class="(quick.only || quick.tab === 'fields') && 'px-4 py-4'">
+          <template v-if="quick.only || quick.tab === 'fields'">
+            <FieldForm
+              v-if="quickFields.length"
+              :model-value="quickPart.data"
+              :fields="quickFields"
+              :errors="quickApi.getErrors()"
+              :prefix="quickPart.path.length ? `${quickPart.path.filter((seg) => seg !== 'data').join('.')}.` : ''"
+              @update:model-value="setQuick"
+            />
+            <p v-else class="text-[14px] text-ink-3">Hier gibt es nichts weiter einzustellen – Texte, Buttons und Bilder klickst du direkt in der Vorschau an.</p>
+          </template>
+          <ElementSettingsPanel
+            v-else
+            :model-value="quickApi.getSettings()"
+            :hidden="quickApi.isHidden()"
+            :errors="quickApi.getErrors()"
+            @update:model-value="quickApi.setSettings($event)"
+            @toggle-hidden="quickApi.toggleHidden()"
+          />
+        </div>
+        <footer v-if="!quick.only && quick.tab === 'fields' && quickHasMore" class="flex shrink-0 items-center gap-2 border-t border-line bg-surface-2 px-4 py-2.5">
+          <button class="btn btn-sm" @click="quick.all = !quick.all">{{ quick.all ? 'Nur das Nötige' : 'Alle Felder' }}</button>
+        </footer>
+      </section>
       <!-- Leere Seite: In der Vorschau gibt es noch nichts zum Anklicken -->
-      <div v-if="structural && elements.length === 0 && !panel" class="pointer-events-none absolute inset-0 z-10 grid place-items-center">
+      <div v-if="structural && elements.length === 0" class="pointer-events-none absolute inset-0 z-10 grid place-items-center">
         <div class="pointer-events-auto flex flex-col items-center gap-3 rounded-[18px] border border-line bg-paper px-8 py-7 text-center shadow-pop">
           <p class="text-[15px] font-semibold">Diese Seite hat noch keine Inhalte</p>
           <button class="btn btn-primary" @click="elementsPanel?.insertAt(0)"><PhPlus :size="15" weight="bold" /> Erstes Element hinzufügen</button>
         </div>
       </div>
 
-      <Transition
-        enter-from-class="translate-x-6 opacity-0"
-        leave-to-class="translate-x-6 opacity-0"
-        enter-active-class="transition duration-200 ease-snap"
-        leave-active-class="transition duration-150"
-      >
-        <!-- v-show statt v-if: Entwürfe bleiben erhalten, wenn das Panel zugeht -->
-        <aside
-          v-show="panel"
-          class="absolute top-[72px] right-4 bottom-4 z-20 flex w-[540px] max-w-[calc(100%-32px)] flex-col overflow-hidden rounded-[18px] border border-line bg-paper shadow-pop"
-        >
-          <header class="flex h-14 shrink-0 items-center gap-2 border-b border-line px-5">
-            <p class="text-[15px] font-semibold">{{ translating ? `Inhalte · ${langName}` : 'Inhalte' }}</p>
-            <span class="text-[13px] text-ink-3">{{ elements.length }}</span>
-            <span class="flex-1" />
-            <button class="icon-btn" title="Schließen" @click="panel = false"><PhX :size="17" /></button>
-          </header>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-            <ElementsPanel
-              ref="elementsPanel"
-              :key="`${lang}-${panelKey}`"
-              v-model:elements="elements"
-              v-model:translations="elementTranslations"
-              :page-id="page.id"
-              :lang="translating ? lang : null"
-              :lang-name="langName"
-              :focus-id="focusId"
-              placeholders
-              @created="onCreated"
-              @dirty="dirtyCount = $event"
-              @drafts="drafts = $event"
-              @changed="onContentChanged"
-            />
-          </div>
-        </aside>
-      </Transition>
-
+      <!-- Unsichtbar: hält die Entwürfe aller Elemente, speichert sie und führt Anlegen/Verschieben/Löschen aus -->
+      <div class="hidden">
+        <ElementsPanel
+          ref="elementsPanel"
+          :key="`${lang}-${panelKey}`"
+          v-model:elements="elements"
+          v-model:translations="elementTranslations"
+          :page-id="page.id"
+          :lang="translating ? lang : null"
+          :lang-name="langName"
+          placeholders
+          @created="onCreated"
+          @dirty="dirtyCount = $event"
+          @drafts="drafts = $event"
+          @changed="onContentChanged"
+        />
+      </div>
 
       <!-- Ungespeicherte Änderungen: speichern bzw. direkt veröffentlichen -->
       <Transition
@@ -333,7 +473,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         <div
           v-if="dirtyCount"
           class="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-[14px] border border-line bg-paper py-1.5 pr-1.5 pl-4 whitespace-nowrap shadow-pop"
-          :class="panel && 'lg:-ml-[278px]'"
         >
           <span class="size-2 rounded-full bg-draft" />
           <span class="mr-2 text-[14px] font-medium">{{ dirtyCount === 1 ? '1 ungespeicherte Änderung' : `${dirtyCount} ungespeicherte Änderungen` }}</span>
@@ -354,10 +493,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       </Transition>
 
       <p
-        v-if="!panel && !dirtyCount && !hintSeen"
+        v-if="!quick.open && !dirtyCount && !hintSeen"
         class="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#18181b]/90 py-1.5 pr-1.5 pl-4 text-[13px] whitespace-nowrap text-white shadow-pop ring-1 ring-white/10"
       >
-        <PhCursorText :size="15" /> Texte anklicken und direkt tippen · Klick aufs Element öffnet alle Felder · „+“ fügt Elemente ein
+        <PhCursorText :size="15" /> Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · „+“ fügt Elemente ein
         <button type="button" class="grid size-6 place-items-center rounded-full hover:bg-white/15" aria-label="Hinweis ausblenden" @click="dismissHint">
           <PhX :size="13" />
         </button>

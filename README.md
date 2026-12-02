@@ -352,14 +352,14 @@ Kopiert wird der gespeicherte Stand inklusive Einstellungen, Sichtbarkeit, Über
 
 ### Live-Vorschau & Inline-Bearbeitung
 
-Unter **Visuell bearbeiten** in der Navigation läuft dein Frontend groß in der Mitte (Live, Staging, Dev – oder das mitgelieferte Demo-Frontend unter `/demo`), links der Seitenbaum. Texte klickst du direkt an und tippst los, ganz ohne Popup. Ein Klick auf Bilder oder andere Bereiche öffnet das Element mit allen Feldern im Panel. Änderungen sammeln sich unten in einer Leiste:
+Unter **Visuell bearbeiten** in der Navigation läuft dein Frontend groß in der Mitte (Live, Staging, Dev – oder das mitgelieferte Demo-Frontend unter `/demo`), links der Seitenbaum. Texte klickst du direkt an und tippst los. Alles andere erscheint in einem kleinen Fenster genau dort, wo du klickst – eine Seitenleiste gibt es hier bewusst nicht: Ein Klick auf einen **Button** lässt dich in ihm schreiben und zeigt daneben nur sein Link-Ziel, ein Klick auf ein **Bild** zeigt nur dieses Bild zum Tauschen. Was sich nicht anklicken lässt (Auswahlen, Listen-Einträge, noch leere Felder, Einstellungen wie Ausblenden oder Zeitraum), liegt hinter **Felder** am Element. Welches Link-Feld zu einem Button gehört, erkennt Mediend am Namen (`ctaLabel` → `ctaLink`); wer es genau festlegen will, schreibt `data-mediend-link="ctaLink"` an den Link. Änderungen sammeln sich unten in einer Leiste:
 
 - **Verwerfen**: setzt alle Änderungen zurück.
 - **Speichern** (⌘S): bei einer Entwurfsseite bleibt die Seite Entwurf.
 - **Speichern & veröffentlichen**: speichert alles und schaltet die Seite in einem Schritt live.
 - **Live speichern**: ist die Seite schon live, sind die Änderungen damit sofort sichtbar.
 
-**Seite direkt in der Vorschau aufbauen:** Fährst du über ein Element, erscheinen an seiner Ober- und Unterkante zwei „+“ (neues Element davor bzw. danach) und oben rechts Knöpfe zum Verschieben, Duplizieren und Löschen. Ein neues Element kommt mit Platzhaltertexten („Überschrift“, „Hier steht dein Text …“), damit es sofort zu sehen ist; der erste Text ist gleich markiert – einfach lostippen. Bilder und Links bleiben leer und werden wie gewohnt im Panel gesetzt. Auf einer leeren Seite steht stattdessen „Erstes Element hinzufügen“ in der Mitte. Die Knöpfe gibt es nur mit Bearbeitungsrecht und in der Standardsprache.
+**Seite direkt in der Vorschau aufbauen:** Fährst du über ein Element, erscheinen an seiner Ober- und Unterkante zwei „+“ (neues Element davor bzw. danach) und oben rechts Knöpfe für die übrigen Felder, zum Verschieben, Duplizieren und Löschen. Ein neues Element kommt mit Platzhaltern („Überschrift“, „Hier steht dein Text …“, Links zeigen vorläufig auf die Startseite), damit es samt Buttons sofort zu sehen ist; der erste Text ist gleich markiert – einfach lostippen. Bilder bleiben leer und werden über **Felder** gesetzt. Auf einer leeren Seite steht stattdessen „Erstes Element hinzufügen“ in der Mitte. Die Knöpfe gibt es nur mit Bearbeitungsrecht und in der Standardsprache.
 
 Damit das klappt, bindet das Frontend ein kleines Skript ein und markiert seine Elemente und Textfelder:
 

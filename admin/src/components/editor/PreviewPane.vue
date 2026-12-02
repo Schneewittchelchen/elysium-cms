@@ -20,8 +20,14 @@ const props = defineProps<{
   /** Elemente direkt in der Vorschau anlegen, verschieben, duplizieren, löschen */
   structure?: boolean;
 }>();
-export type StructureAction = { action: 'insert'; beforeId?: number; afterId?: number } | { action: 'up' | 'down' | 'duplicate' | 'remove'; id: number };
-const emit = defineEmits<{ select: [id: number]; close: []; edit: [id: number, field: string, value: string]; save: []; structure: [action: StructureAction] }>();
+export type StructureAction =
+  | { action: 'insert'; beforeId?: number; afterId?: number }
+  | { action: 'up' | 'down' | 'duplicate' | 'remove'; id: number };
+/** Fläche im Browserfenster, neben der das kleine Fenster eines Elements aufgeht (das Element oder der angeklickte Button) */
+export type Anchor = { left: number; top: number; right: number; bottom: number };
+/** Was im Element angeklickt wurde: ein Button/Link, ein Bild – oder das Element an sich */
+export type Hit = { kind: 'element' | 'link' | 'image'; field: string | null; exact: boolean; key: string | null; src: string | null };
+const emit = defineEmits<{ select: [id: number, anchor: Anchor | null, hit: Hit]; pointer: []; close: []; edit: [id: number, field: string, value: string]; save: []; structure: [action: StructureAction] }>();
 
 const frontends = computed(() => [...session.frontends, { name: 'Demo', url: `${deliveryOrigin}/demo` }]);
 // Eigene Frontends haben Vorrang vor dem eingebauten Demo-Frontend
@@ -89,6 +95,18 @@ watch(
   },
 );
 
+/** Die Vorschau ist verkleinert dargestellt: Koordinaten aus dem Frontend auf das Browserfenster umrechnen */
+function anchorOf(rect: unknown): Anchor | null {
+  if (!frame.value || !rect || typeof rect !== 'object') return null;
+  const r = rect as Record<string, unknown>;
+  const box = frame.value.getBoundingClientRect();
+  const px = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+  // … und auf den sichtbaren Rahmen begrenzen (ein hohes Element ragt oben oder unten hinaus)
+  const x = (v: number) => box.left + Math.min(Math.max(v, 0), deviceWidth.value) * scale.value;
+  const y = (v: number) => Math.min(Math.max(box.top + v * scale.value, box.top), box.bottom);
+  return { left: x(px(r.left, 0)), top: y(px(r.top, 0)), right: x(px(r.right, deviceWidth.value)), bottom: y(px(r.bottom, 0)) };
+}
+
 function onMessage(e: MessageEvent) {
   if (e.source !== frame.value?.contentWindow || e.data?.source !== 'mediend-bridge') return;
   // Nur das eingestellte Frontend darf steuern – nicht eine fremde Seite, zu der im iframe navigiert wurde
@@ -104,8 +122,14 @@ function onMessage(e: MessageEvent) {
     const { action } = e.data;
     if (action === 'insert') emit('structure', { action, beforeId: num(e.data.beforeId), afterId: num(e.data.afterId) });
     else if (['up', 'down', 'duplicate', 'remove'].includes(action) && num(e.data.id)) emit('structure', { action, id: e.data.id });
+
   }
-  if (e.data.type === 'select' && typeof e.data.id === 'number') emit('select', e.data.id);
+  if (e.data.type === 'select' && Number.isInteger(e.data.id) && e.data.id > 0) {
+    const text = (v: unknown, max: number) => (typeof v === 'string' && v ? v.slice(0, max) : null);
+    const kind = e.data.kind === 'link' || e.data.kind === 'image' ? e.data.kind : 'element';
+    emit('select', e.data.id, anchorOf(e.data.rect), { kind, field: text(e.data.field, 200), exact: e.data.exact === true, key: text(e.data.key, 60), src: text(e.data.src, 2000) });
+  }
+  if (e.data.type === 'pointer') emit('pointer');
   if (e.data.type === 'save') emit('save');
   // Inline-Bearbeitung: Text direkt im Frontend getippt
   if (e.data.type === 'edit' && typeof e.data.id === 'number' && typeof e.data.field === 'string' && typeof e.data.value === 'string') {

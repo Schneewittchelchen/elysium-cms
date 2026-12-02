@@ -12,7 +12,7 @@ import { confirmDialog, toast } from '../../lib/ui';
 import { clearClipboard, clipboard, copyElements, forgetElements } from '../../lib/clipboard';
 import { setThumbnails, thumbFrontend, thumbs } from '../../lib/elementThumbs';
 import ToggleSwitch from '../ToggleSwitch.vue';
-import type { ContentType, Element, ElementSettings } from '../../lib/types';
+import type { ContentType, Element, ElementSettings, FieldDef } from '../../lib/types';
 
 export type ElementDraft = { id: number; data: Record<string, unknown>; settings: ElementSettings; hidden: boolean };
 
@@ -72,7 +72,25 @@ function onDirty(id: number, dirty: boolean) {
 }
 
 // Karten-Instanzen – für Inline-Bearbeitung aus der Vorschau und „alles speichern“
-type CardApi = { applyEdit(path: string, value: string): boolean; save(quiet?: boolean): Promise<boolean>; discard(): void; dirty: boolean };
+type CardApi = {
+  applyEdit(path: string, value: string): boolean;
+  save(quiet?: boolean): Promise<boolean>;
+  discard(): void;
+  dirty: boolean;
+  fields(): FieldDef[];
+  typeName(): string;
+  getDraft(): Record<string, unknown>;
+  setDraft(next: Record<string, unknown>): void;
+  getSettings(): ElementSettings;
+  setSettings(next: ElementSettings): void;
+  isHidden(): boolean;
+  toggleHidden(): Promise<void>;
+  getErrors(): Record<string, string>;
+  getConflict(): { editor: string | null; self: boolean } | null;
+  takeTheirs(): void;
+  saveAnyway(): Promise<boolean>;
+};
+export type ElementQuickApi = CardApi;
 const cards = new Map<number, CardApi>();
 function setCard(id: number, c: Element | ComponentPublicInstance | null) {
   if (c) cards.set(id, c as unknown as CardApi);
@@ -92,6 +110,16 @@ defineExpose({
   },
   discardAll() {
     for (const id of [...dirtySet]) cards.get(id)?.discard();
+  },
+  /** Für das kleine Fenster im visuellen Editor: Zugriff auf den Entwurf eines Elements (null = nicht bearbeitbar) */
+  quick(id: number): CardApi | null {
+    return (editable && cards.get(id)) || null;
+  },
+  /** Wie saveAll, nennt aber die Elemente, bei denen es nicht geklappt hat */
+  async saveAllDetailed(): Promise<number[]> {
+    const failed: number[] = [];
+    for (const id of [...dirtySet]) if (!(await cards.get(id)?.save(true))) failed.push(id);
+    return failed;
   },
   /** Aus der Vorschau: Auswahl der Typen öffnen, das neue Element kommt an diese Stelle */
   insertAt(index: number) {
@@ -268,7 +296,7 @@ function onDrop() {
     <!-- Seitenansicht: Miniaturen aus dem Frontend ein- und ausschalten -->
     <div v-if="previewPath && elements.length" class="flex items-center justify-end gap-3 pt-1 pb-2 text-[13.5px] text-ink-3">
       <span v-if="thumbs.enabled && thumbs.unavailable">„{{ thumbFrontend.name }}“ antwortet nicht – ohne Vorschau.</span>
-      <ToggleSwitch v-model="thumbsOn" label="Vorschau aus dem Frontend" />
+      <ToggleSwitch v-model="thumbsOn" :label="`Vorschau aus dem Frontend „${thumbFrontend.name}“`" />
     </div>
     <ol v-if="elements.length" class="flex flex-col" @dragend="drag.id = drag.over = null">
       <li v-for="(el, i) in elements" :key="el.id" class="relative" @dragover="onDragOver(el, $event)" @drop.prevent="onDrop">
