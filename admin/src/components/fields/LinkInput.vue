@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import { PhFileText, PhGlobeSimple, PhProhibit } from '@phosphor-icons/vue';
-import { loadPages, pageOptions, pageStore } from '../../lib/stores';
+import PageSelect from '../PageSelect.vue';
 
 type LinkValue = { type: 'page'; pageId: number | null; newTab?: boolean } | { type: 'url'; url: string; newTab?: boolean } | null;
 
 const props = defineProps<{ modelValue: unknown }>();
 const emit = defineEmits<{ 'update:modelValue': [value: LinkValue] }>();
-
-onMounted(() => {
-  if (!pageStore.loaded) loadPages();
-});
 
 const link = computed(() => (props.modelValue && typeof props.modelValue === 'object' ? (props.modelValue as LinkValue) : null));
 const mode = computed(() => link.value?.type ?? 'none');
@@ -34,13 +30,12 @@ const modes = [
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="inline-flex w-fit gap-0.5 rounded-sm border border-line bg-sunk p-[3px]">
+    <div class="seg">
       <button
         v-for="m in modes"
         :key="m.value"
         type="button"
-        class="inline-flex h-7 items-center gap-1.5 rounded-xs px-3 text-[14px] font-medium transition"
-        :class="mode === m.value ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink'"
+        class="seg-item"
         :aria-pressed="mode === m.value"
         @click="setMode(m.value)"
       >
@@ -49,17 +44,7 @@ const modes = [
     </div>
 
     <div v-if="link" class="flex flex-wrap items-center gap-3">
-      <select
-        v-if="link.type === 'page'"
-        class="select max-w-[420px] flex-1"
-        :value="link.pageId ?? ''"
-        @change="patch({ pageId: Number(($event.target as HTMLSelectElement).value) || null })"
-      >
-        <option value="">– Seite wählen –</option>
-        <option v-for="o in pageOptions" :key="o.id" :value="o.id" :disabled="o.page.kind === 'folder'">
-          {{ ' '.repeat(o.depth) }}{{ o.label }} · {{ o.page.path }}
-        </option>
-      </select>
+      <PageSelect v-if="link.type === 'page'" class="max-w-[420px] flex-1" :model-value="link.pageId ?? null" title="Seite verlinken" @update:model-value="patch({ pageId: $event })" />
       <input
         v-else
         class="input input-mono max-w-[420px] flex-1"

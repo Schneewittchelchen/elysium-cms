@@ -88,7 +88,20 @@ export interface MediaRecord {
   /** Fokuspunkt für Zuschnitte (0–1), null = Mitte */
   focusX: number | null;
   focusY: number | null;
+  /** Ordner in der Medienverwaltung, null = oberste Ebene */
+  folderId: number | null;
   createdAt: string;
+}
+
+export interface MediaFolder {
+  id: number;
+  /** null = oberste Ebene */
+  parentId: number | null;
+  name: string;
+  /** Namen von der obersten Ebene bis zu diesem Ordner */
+  path: string[];
+  /** Dateien direkt in diesem Ordner */
+  files: number;
 }
 
 export interface ContentTypeDef {

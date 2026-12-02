@@ -149,7 +149,7 @@
    * nur ein Hauch Schatten nach unten. Kein Glow, kein Ring.
    */
   .btn {
-    @apply relative inline-flex h-10 items-center justify-center gap-2 rounded-[8px] border border-line-strong bg-surface px-4 text-[14.5px] font-medium tracking-[-0.005em] whitespace-nowrap text-ink shadow-[0_1px_0_rgb(16_16_20/0.05)] transition-[background-color,border-color,color,transform] duration-100 select-none hover:border-ink-3/70 hover:bg-surface-2 active:translate-y-px active:shadow-none disabled:pointer-events-none disabled:opacity-45;
+    @apply relative inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-line-strong bg-surface px-4 text-[14.5px] font-medium tracking-[-0.005em] whitespace-nowrap text-ink shadow-[0_1px_0_rgb(16_16_20/0.05)] transition-[background-color,border-color,color,transform] duration-100 select-none hover:border-ink-3/70 hover:bg-surface-2 active:translate-y-px active:shadow-none disabled:pointer-events-none disabled:opacity-45;
   }
   .btn:focus-visible {
     @apply ring-0 outline-2 outline-offset-2 outline-brand;
@@ -178,10 +178,10 @@
   }
 
   .btn-sm {
-    @apply h-8 gap-1.5 rounded-[7px] px-3 text-[13.5px];
+    @apply h-8 gap-1.5 rounded-[8px] px-3 text-[13.5px];
   }
   .btn-lg {
-    @apply h-11 rounded-[9px] px-6 text-[15px];
+    @apply h-11 rounded-sm px-6 text-[15px];
   }
 
   .icon-btn {
@@ -207,6 +207,22 @@
   }
   .addon {
     @apply flex max-w-[55%] items-center truncate rounded-l-sm border border-r-0 border-line-strong bg-surface-2 px-2.5 font-mono text-[13.5px] text-ink-3;
+  }
+
+  /* Umschalter aus Segmenten – so hoch wie Knöpfe und Eingabefelder, damit in einer Zeile alles fluchtet */
+  .seg {
+    @apply inline-flex h-10 w-fit shrink-0 items-center gap-0.5 rounded-sm border border-line bg-sunk p-[3px];
+  }
+  .seg-sm {
+    @apply h-9;
+  }
+  .seg-item {
+    @apply inline-flex h-full items-center justify-center gap-1.5 rounded-[7px] px-3 text-[14px] font-medium whitespace-nowrap text-ink-2 transition-colors hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card;
+  }
+
+  /* Status mit Menü (Entwurf / Änderungen offen / Live) – gleiche Maße wie ein Knopf, nur eingefärbt */
+  .status-chip {
+    @apply inline-flex h-10 items-center gap-2 rounded-sm border px-3.5 text-[14.5px] font-medium whitespace-nowrap transition-colors;
   }
 
   /* Badges & Status */
@@ -271,7 +287,7 @@
 
 
   .kbd {
-    @apply inline-block rounded-xs border border-b-2 border-line-strong px-[5px] font-mono text-[12px] text-ink-2;
+    @apply inline-block rounded-[5px] border border-line-strong bg-surface px-[5px] font-mono text-[11.5px] leading-[18px] text-ink-3;
   }
 
   /* Richtext-Editor-Inhalt (TipTap) */
@@ -333,4 +349,128 @@
 }
 .is-resizing iframe {
   pointer-events: none;
+}
+
+/* ----------------------------------------------------------------------------------------------------------------
+   KI-Funktionen: Erkennungszeichen sind das Funken-Symbol im Farbverlauf und ein 1px feiner Verlaufsrand um
+   Eingabefeld und Auslöser. Gefüllte Verlaufsflächen gibt es bewusst nicht. Solange die KI arbeitet, wandert der
+   Verlauf im Rand.
+   ---------------------------------------------------------------------------------------------------------------- */
+:root {
+  --ai-1: #f08a4b;
+  --ai-2: #e0679a;
+  --ai-3: #9a6fe0;
+  --ai-4: #5b8fe8;
+  --ai-gradient: linear-gradient(100deg, var(--ai-1), var(--ai-2) 34%, var(--ai-3) 67%, var(--ai-4));
+  /* Für die Bewegung: endet, wie er beginnt, damit er nahtlos durchläuft */
+  --ai-loop: linear-gradient(100deg, var(--ai-1), var(--ai-2), var(--ai-3), var(--ai-4), var(--ai-3), var(--ai-2), var(--ai-1));
+}
+
+/* Symbol im Verlauf (der Verlauf selbst steht als SVG-Definition in App.vue) */
+svg.ai-icon {
+  fill: url(#ai-gradient);
+  color: var(--ai-3);
+}
+
+/*
+ * Verlaufsrand, überall genau 1px. Er liegt dort, wo sonst der Rand der Fläche wäre: Bei Flächen mit eigenem Rand
+ * (Karte, Knopf) wird dieser durchsichtig und der Verlauf rückt um 1px nach außen.
+ */
+.ai-ring,
+.ai-working {
+  position: relative;
+}
+.ai-ring::before,
+.ai-working::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--ai-ring-out, 0px));
+  z-index: 1;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--ai-gradient);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.card.ai-ring,
+.btn.ai-ring,
+.btn.ai-working,
+.btn.btn-ai {
+  --ai-ring-out: 1px;
+  border-color: transparent;
+}
+.btn.ai-ring:hover,
+.btn.btn-ai:hover {
+  border-color: transparent;
+}
+
+/* Der Knopf, der die KI losschickt: wie alle KI-Auslöser – Funken im Verlauf, 1px-Verlaufsrand, keine gefüllte Fläche */
+.btn.btn-ai {
+  position: relative;
+  font-weight: 600;
+  transition: background-color 0.12s, box-shadow 0.12s, transform 0.1s;
+}
+/* Beim Überfahren: eine zarte, einfarbige Tönung und ein weicher Schein in der Verlaufsfarbe – deutlich, aber keine Verlaufsfläche */
+.btn.btn-ai:hover {
+  background-color: color-mix(in srgb, var(--ai-3) 11%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ai-3) 16%, transparent);
+}
+.btn.btn-ai:active {
+  background-color: color-mix(in srgb, var(--ai-3) 17%, var(--surface));
+}
+.btn.btn-ai::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--ai-gradient);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Eingabefeld im Verlaufsrand: der eigene Rand tritt zurück, der Fokus bleibt als zarter Schein erkennbar */
+.ai-ring > .textarea,
+.ai-ring > .input {
+  position: relative;
+  display: block;
+  border-color: transparent;
+  box-shadow: none;
+}
+.ai-ring > .textarea:focus,
+.ai-ring > .input:focus {
+  border-color: transparent;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ai-3) 14%, transparent);
+}
+
+/* Formular eines KI-Bereichs: Die mehrzeilige Eingabe bekommt denselben Verlaufsrand (als Hintergrund im Randbereich) */
+.ai-form .textarea {
+  border-color: transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--ai-gradient) border-box;
+  box-shadow: none;
+}
+.ai-form .textarea:focus {
+  border-color: transparent;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ai-3) 14%, transparent);
+}
+
+/* Die KI arbeitet: der Verlauf wandert im Rand */
+.ai-working::before {
+  background: var(--ai-loop);
+  background-size: 300% 100%;
+  animation: ai-flow 2.8s linear infinite;
+}
+@keyframes ai-flow {
+  to {
+    background-position: -300% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-working::before {
+    animation: none;
+  }
 }

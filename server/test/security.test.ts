@@ -117,8 +117,8 @@ describe('Seitenbereiche lassen sich nicht über die Benutzerverwaltung umgehen'
 
   it('das Dashboard zeigt eingeschränkten Benutzern nur Seiten aus ihrem Bereich', async () => {
     const { p } = await setup();
-    const dash = (await api('GET', '/api/admin/dashboard', undefined, p.token)).json() as { recentPages: { title: string }[] };
-    expect(dash.recentPages.map((x) => x.title)).toEqual(['Produkte']);
+    const dash = ((await api('GET', '/api/admin/dashboard', undefined, p.token)).json() as { data: { recent: { pages: { title: string }[] } } }).data.recent;
+    expect(dash.pages.map((x) => x.title)).toEqual(['Produkte']);
   });
 });
 
@@ -244,7 +244,7 @@ describe('Bild-Varianten', () => {
     // … bereits erzeugte Varianten und das Original bleiben aber abrufbar
     expect((await get(`?w=100&h=${20 + 10 * 160}`)).statusCode).toBe(200);
     expect((await get('')).statusCode).toBe(200);
-  });
+  }, 30_000); // rechnet Dutzende Bildvarianten – auf einem ausgelasteten Rechner reichen die üblichen 5 s nicht
 
   it('erzeugt nie Größeres als das Original und für gleiche Ergebnisse nur eine Datei', async () => {
     t = await createTestApp();

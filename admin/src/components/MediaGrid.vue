@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { PhCheck, PhFilePdf, PhVideoCamera } from '@phosphor-icons/vue';
+import { MEDIA_DRAG } from '../lib/stores';
 import type { Media } from '../lib/types';
 
-defineProps<{ items: Media[]; selectedId?: number | null; compact?: boolean }>();
+defineProps<{ items: Media[]; selectedId?: number | null; compact?: boolean; /** Dateien lassen sich auf Ordner ziehen */ draggable?: boolean }>();
 const emit = defineEmits<{ pick: [media: Media] }>();
+
+function onDragStart(e: DragEvent, m: Media) {
+  e.dataTransfer?.setData(MEDIA_DRAG, String(m.id));
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+}
 </script>
 
 <template>
@@ -13,6 +19,8 @@ const emit = defineEmits<{ pick: [media: Media] }>();
         type="button"
         class="group flex w-full flex-col overflow-hidden rounded-md border bg-surface text-left transition hover:-translate-y-px hover:shadow-float"
         :class="selectedId === m.id ? 'border-brand ring-2 ring-brand' : 'border-line'"
+        :draggable="draggable"
+        @dragstart="onDragStart($event, m)"
         @click="emit('pick', m)"
       >
         <span

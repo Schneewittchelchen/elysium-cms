@@ -1,0 +1,317 @@
+import { defineExtension, type ModuleBlock } from '@mediend/server/extension';
+import { GenerateError, MODELS, anthropicRequest, claudeCodeRequest, findClaudeCode, type ModelRequest } from './access';
+import { runAgent, type Capabilities } from './agent';
+import { createExecutor } from './execute';
+import { registerEditorActions } from './editor';
+import { createStore, type Run, type RunStatus } from './store';
+import { undoRun } from './undo';
+
+/**
+ * KI-Assistent für Seiten: Im eigenen Bereich „KI-Seiten“ gibt man einen frei formulierten Auftrag ein – Claude legt
+ * dazu Seiten an, überarbeitet vorhandene, zeichnet Beispielbilder, legt neue Elementtypen oder Datensätze an und
+ * räumt unveröffentlichte Seiten wieder auf. Alles landet im Arbeitsstand: Neue Seiten sind Entwürfe, Änderungen an
+ * veröffentlichten Seiten gehen erst mit „Veröffentlichen“ live. Von selbst wird nichts öffentlich.
+ *
+ * Sicherheitsnetz: Vor dem Ausführen zeigt der Assistent, was er vorhat (abschaltbar), jeder Auftrag steht im Verlauf
+ * und lässt sich dort vollständig zurücknehmen.
+ *
+ * Zugang: Standard ist das auf diesem Rechner installierte und angemeldete Claude Code (kein Schlüssel nötig).
+ * Steht in den Einstellungen ein API-Schlüssel (oder hat der Server ANTHROPIC_API_KEY), läuft es über die Anthropic-API.
+ */
+
+/** Für Tests: die Anfrage an die KI ersetzen */
+let requestOverride: ModelRequest | null = null;
+export function setModelRequestForTests(request: ModelRequest | null) {
+  requestOverride = request;
+}
+
+const shorten = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+const STATUS: Record<RunStatus, string> = {
+  running: 'läuft',
+  waiting: 'wartet auf Bestätigung',
+  done: 'ausgeführt',
+  nothing: 'nichts geändert',
+  failed: 'fehlgeschlagen',
+  cancelled: 'verworfen',
+  undone: 'zurückgenommen',
+};
+/** So lange wartet ein Auftrag auf die Bestätigung, bevor er verfällt */
+const CONFIRM_TIMEOUT_MS = 30 * 60_000;
+
+export default defineExtension({
+  name: 'ai-pages',
+  title: 'KI-Seiten',
+  version: '1.4.0',
+  description: 'KI-Assistent für Seiten: legt auf Zuruf Seiten, Bilder und Elementtypen an, überarbeitet vorhandene Seiten und räumt Entwürfe auf – mit Vorschau, Verlauf und Rückgängig. Nutzt das lokal angemeldete Claude Code, wahlweise die Anthropic-API.',
+  author: 'Mediend',
+  settings: [
+    { key: 'confirm', label: 'Vor dem Ausführen zeigen, was geplant ist', type: 'boolean', help: 'Der Assistent führt erst aus, wenn du seinen Plan bestätigt hast. Ohne Einstellung: an.' },
+    {
+      key: 'apiKey',
+      label: 'API-Schlüssel (Anthropic)',
+      type: 'text',
+      secret: true,
+      help: 'Nur nötig, wenn auf dem Server kein Claude Code installiert ist. Mit Schlüssel läuft es über die Anthropic-API und wird dort nach Verbrauch abgerechnet.',
+    },
+    { key: 'model', label: 'Modell', type: 'select', options: MODELS, help: 'Ohne Auswahl: bei Claude Code dessen Standardmodell, über die API Claude Opus 5.5.' },
+  ],
+  setup(ctx) {
+    const permission = ctx.registerPermission('generate', 'Seiten per KI anlegen und überarbeiten');
+    const settings = () => ctx.settings<{ apiKey?: string; model?: string; confirm?: boolean | null }>();
+    const store = createStore(ctx.db);
+    /** Der Auftrag, der gerade auf „Ausführen“ wartet (nur im Arbeitsspeicher – ein Neustart beendet ihn) */
+    let pending: { runId: number; plan: string[]; answer: (ok: boolean) => void } | null = null;
+
+    /** Worüber gefragt wird: ein eingetragener Schlüssel wählt die API, sonst das lokale Claude Code */
+    const access = (): { label: string; request: ModelRequest } | null => {
+      if (requestOverride) return { label: 'Test', request: requestOverride };
+      const apiKey = settings().apiKey?.trim();
+      if (apiKey || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return { label: 'Anthropic-API', request: anthropicRequest(apiKey || undefined) };
+      const bin = findClaudeCode();
+      return bin ? { label: 'Claude Code auf diesem Rechner', request: claudeCodeRequest(bin) } : null;
+    };
+
+    async function produce(run: Run, job: { userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean }) {
+      const executor = createExecutor(ctx, job);
+      /** Hält fest, was bisher geschehen ist – auch wenn der Auftrag später scheitert, bleibt er so zurücknehmbar */
+      const keep = (status: RunStatus, result: string) => {
+        run.status = status;
+        run.result = shorten(result, 1800);
+        run.changes = executor.changes();
+        run.journal = executor.journal;
+        store.save(run);
+      };
+      try {
+        const { model } = settings();
+        const outcome = await runAgent(
+          {
+            prompt: run.prompt,
+            model: MODELS.some((m) => m.value === model) ? model! : '',
+            caps: job.caps,
+            state: executor.state,
+            loadElements: executor.loadElements,
+            execute: executor.execute,
+            confirm: job.confirm
+              ? (plan) =>
+                  new Promise<boolean>((resolve) => {
+                    const timer = setTimeout(() => answer(false), CONFIRM_TIMEOUT_MS);
+                    timer.unref();
+                    const answer = (ok: boolean) => {
+                      clearTimeout(timer);
+                      if (pending?.runId === run.id) pending = null;
+                      keep('running', '');
+                      resolve(ok);
+                    };
+                    pending = { runId: run.id, plan, answer };
+                    keep('waiting', '');
+                  })
+              : undefined,
+          },
+          job.request,
+        );
+        const report = executor.report();
+        if (outcome.cancelled) {
+          return keep(report.changed ? 'done' : 'cancelled', report.changed ? `Nach dem ersten Teil verworfen. ${report.text}` : 'Verworfen – es wurde nichts geändert.');
+        }
+        keep(
+          report.changed ? 'done' : 'nothing',
+          [outcome.summary || (report.changed ? '' : 'Es wurde nichts geändert.'), report.text, outcome.exhausted ? 'Nach der Höchstzahl an Schritten beendet – der Auftrag ist womöglich nicht ganz erledigt.' : '']
+            .filter(Boolean)
+            .join(' '),
+        );
+      } catch (err) {
+        // Was in früheren Schritten schon ausgeführt wurde, bleibt – deshalb gehört es mit in die Meldung
+        const report = executor.report();
+        const already = report.changed ? ` Bis dahin ausgeführt: ${report.text}` : ' Es wurde nichts geändert.';
+        if (err instanceof GenerateError) keep('failed', err.message + already);
+        else {
+          ctx.log.error({ err }, 'KI-Seiten: Lauf fehlgeschlagen');
+          keep('failed', `Unerwarteter Fehler – Details stehen im Server-Protokoll.${already}`);
+        }
+      }
+    }
+
+    const time = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const undoable = (run: Run) => (run.status === 'done' || run.status === 'failed') && run.journal.length > 0;
+
+    ctx.registerBackendModule({
+      key: 'assistent',
+      ai: true,
+      label: 'KI-Seiten',
+      icon: 'Sparkle',
+      permission,
+      view: () => {
+        const via = access();
+        const [latest, ...older] = store.list();
+        const running = latest?.status === 'running';
+        const waiting = latest?.status === 'waiting' && pending?.runId === latest.id ? pending : null;
+
+        const blocks: ModuleBlock[] = [];
+        if (!via) {
+          blocks.push({
+            type: 'text',
+            tone: 'warning',
+            text: 'Auf diesem Rechner wurde kein Claude Code gefunden. Installiere es und melde dich an (im Terminal „claude“ starten) – oder trage unter Extensions → Installiert → „KI-Seiten“ → Einstellungen einen API-Schlüssel ein.',
+          });
+        }
+        if (latest && running) {
+          blocks.push({
+            type: 'text',
+            tone: 'info',
+            text: `Claude arbeitet gerade an: „${shorten(latest.prompt, 200)}“. Das dauert meist ein bis zwei Minuten, mit Bildern länger – diese Ansicht aktualisiert sich von selbst.`,
+          });
+        } else if (latest && waiting) {
+          blocks.push({ type: 'text', tone: 'info', text: `Zu „${shorten(latest.prompt, 200)}“ schlägt Claude Folgendes vor. Ausgeführt wird erst, wenn du bestätigst – und auch dann landet alles nur im Arbeitsstand.` });
+          blocks.push({ type: 'table', title: 'Geplant', columns: [{ key: 'step', label: 'Schritt' }], rows: waiting.plan.map((step, i) => ({ id: i, step })) });
+          blocks.push({ type: 'actions', items: [{ action: 'bestaetigen', label: 'Ausführen', primary: true }, { action: 'verwerfen', label: 'Verwerfen' }] });
+        } else if (latest) {
+          // Ergebnis des letzten Auftrags: ausgeschrieben, damit nichts abgeschnitten wird
+          blocks.push({
+            type: 'text',
+            tone: latest.status === 'done' ? 'success' : latest.status === 'failed' ? 'warning' : 'info',
+            text: `${time(latest.startedAt)} Uhr · „${shorten(latest.prompt, 120)}“ – ${latest.result}`,
+          });
+          if (latest.changes.length && undoable(latest)) {
+            blocks.push({
+              type: 'table',
+              title: 'Geändert in diesem Auftrag',
+              columns: [{ key: 'label', label: 'Was' }, { key: 'note', label: 'Änderung' }],
+              rows: latest.changes.map((c, i) => ({ id: i, label: c.label, note: c.note, ...(c.to ? { _to: c.to } : {}) })),
+            });
+            blocks.push({
+              type: 'actions',
+              items: [{ action: 'zuruecknehmen', label: 'Diesen Auftrag zurücknehmen', confirm: 'Alles, was dieser Auftrag angelegt, geändert oder gelöscht hat, wird wieder so wie vorher.' }],
+            });
+          }
+        }
+        // Ohne Zugang kann kein Auftrag gelingen – dann steht nur der Hinweis da
+        if (!running && !waiting && via) {
+          blocks.push({
+            type: 'form',
+            action: 'ausfuehren',
+            submitLabel: settings().confirm === false ? 'Ausführen' : 'Plan zeigen',
+            fields: [
+              {
+                key: 'prompt',
+                label: 'Was soll passieren?',
+                type: 'textarea',
+                required: true,
+                maxLength: 4000,
+                placeholder: 'z. B. Lege drei Seiten für eine Tischlerei in Köln an, mit passenden Beispielbildern – oder: Überarbeite „Über uns“, kürzer und persönlicher, und ergänze eine FAQ.',
+              },
+            ],
+          });
+        }
+        if (older.length) {
+          blocks.push({
+            type: 'table',
+            title: 'Frühere Aufträge',
+            columns: [{ key: 'time', label: 'Zeit' }, { key: 'prompt', label: 'Auftrag' }, { key: 'by', label: 'Von' }, { key: 'status', label: 'Stand' }, { key: 'result', label: 'Ergebnis' }],
+            rows: older.map((r) => ({ id: r.id, time: time(r.startedAt), prompt: shorten(r.prompt, 120), by: r.userName, status: STATUS[r.status], result: shorten(r.result, 300) })),
+            rowActions: older.some(undoable) ? [{ action: 'zuruecknehmen', label: 'Zurücknehmen', confirm: 'Alles, was dieser Auftrag angelegt, geändert oder gelöscht hat, wird wieder so wie vorher.' }] : undefined,
+          });
+        }
+
+        return {
+          title: 'KI-Assistent für Seiten',
+          description: `Beschreibe, was du brauchst: Seiten anlegen oder überarbeiten, Beispielbilder, neue Elementtypen, Entwürfe aufräumen. Alles landet im Arbeitsstand – neue Seiten sind Entwürfe, Änderungen an veröffentlichten Seiten gehen erst mit „Veröffentlichen“ live.${via ? ` Zugang: ${via.label}.` : ''}`,
+          blocks,
+          refresh: running ? 3 : undefined,
+        };
+      },
+      actions: {
+        ausfuehren: ({ values, user }) => {
+          if (!user.can('pages.edit')) throw ctx.reject('Dafür brauchst du das Recht, Seiten zu bearbeiten.');
+          const via = access();
+          if (!via) throw ctx.reject('Weder Claude Code noch ein API-Schlüssel gefunden.');
+          const [latest] = store.list(1);
+          if (latest?.status === 'running' || latest?.status === 'waiting') throw ctx.reject('Es läuft bereits ein Auftrag – bitte erst abschließen.');
+
+          // Was der Benutzer darf, wird jetzt festgehalten – die KI sieht und ändert nur, was er selbst dürfte
+          const allowedIds = new Set(ctx.content.pages.list().filter((p) => user.pageAllowed(p.id)).map((p) => p.id));
+          const caps: Capabilities = {
+            createPages: user.can('pages.create'),
+            rootAllowed: user.pageAllowed(null),
+            deletePages: user.can('pages.delete'),
+            images: user.can('media.manage'),
+            types: user.can('contentTypes.manage'),
+            records: user.can('records.edit'),
+          };
+          const confirm = settings().confirm !== false;
+          const run = store.create(user.id, user.name, String(values.prompt ?? '').trim());
+          // Im Hintergrund: Die Antwort braucht länger, als eine Anfrage ans Backend offen bleiben sollte
+          void produce(run, { userId: user.id, caps, allowedIds, request: via.request, confirm });
+          return { message: confirm ? 'Gestartet – gleich siehst du hier, was geplant ist.' : 'Gestartet – das Ergebnis erscheint gleich hier.' };
+        },
+
+        bestaetigen: ({ user }) => answer(user, true),
+        verwerfen: ({ user }) => answer(user, false),
+
+        zuruecknehmen: ({ row, user }) => {
+          if (!user.can('pages.edit')) throw ctx.reject('Dafür brauchst du das Recht, Seiten zu bearbeiten.');
+          const run = row ? store.get(Number(row)) : (store.list(1)[0] ?? null);
+          if (!run) throw ctx.reject('Diesen Auftrag gibt es nicht mehr.');
+          if (!undoable(run)) throw ctx.reject(run.status === 'undone' ? 'Dieser Auftrag ist schon zurückgenommen.' : 'An diesem Auftrag gibt es nichts zurückzunehmen.');
+          own(run, user);
+          const { undone, kept } = undoRun(ctx, run.journal, user.id);
+          run.status = 'undone';
+          run.result = shorten([`Zurückgenommen (${undone} ${undone === 1 ? 'Schritt' : 'Schritte'}).`, ...kept].join(' '), 1800);
+          run.journal = [];
+          store.save(run);
+          return { message: kept.length ? 'Zurückgenommen – nicht alles ließ sich zurücknehmen, siehe Meldung.' : 'Der Auftrag ist zurückgenommen.' };
+        },
+      },
+    });
+
+    // Widget für die Übersicht: die letzten Aufträge
+    ctx.registerDashboardWidget({
+      key: 'auftraege',
+      title: 'KI-Assistent',
+      description: 'Die letzten Aufträge an den Assistenten und was daraus geworden ist.',
+      permission,
+      view: () => ({
+        blocks: [
+          {
+            type: 'table',
+            columns: [{ key: 'prompt', label: 'Auftrag' }, { key: 'status', label: 'Stand' }],
+            rows: store.list(4).map((r) => ({ id: r.id, prompt: shorten(r.prompt, 140), status: STATUS[r.status] })),
+            empty: 'Noch keine Aufträge. Beschreibe unter „KI-Seiten“, was du brauchst.',
+          },
+        ],
+        link: { label: 'KI-Seiten', to: '/ext/ai-pages/assistent' },
+      }),
+    });
+
+    // Derselbe Assistent direkt im Seiten-Editor (Menü „Assistent“ an der Seite und an jedem Element)
+    registerEditorActions(ctx, {
+      permission,
+      access,
+      model: () => {
+        const { model } = settings();
+        return MODELS.some((m) => m.value === model) ? model! : '';
+      },
+      busy: () => {
+        const [latest] = store.list(1);
+        return latest?.status === 'running' || latest?.status === 'waiting';
+      },
+      record: (user, prompt, result, changes, journal) => {
+        const run = store.create(user.id, user.name, shorten(prompt, 400));
+        Object.assign(run, { status: 'done', result, changes, journal });
+        store.save(run);
+      },
+    });
+
+    /** Fremde Aufträge fasst nur an, wer im ganzen Seitenbaum arbeiten darf (sie können außerhalb des eigenen Bereichs liegen) */
+    function own(run: Run, user: { id: number; pageAllowed(pageId: number | null): boolean }) {
+      if (run.userId !== user.id && !user.pageAllowed(null)) throw ctx.reject('Diesen Auftrag hat jemand anderes gestartet.');
+    }
+    function answer(user: { id: number; can(p: string): boolean; pageAllowed(pageId: number | null): boolean }, ok: boolean) {
+      if (!user.can('pages.edit')) throw ctx.reject('Dafür brauchst du das Recht, Seiten zu bearbeiten.');
+      const run = pending ? store.get(pending.runId) : null;
+      if (!pending || !run) throw ctx.reject('Es wartet kein Auftrag auf eine Bestätigung.');
+      own(run, user);
+      pending.answer(ok);
+      return { message: ok ? 'Wird ausgeführt …' : 'Verworfen.' };
+    }
+  },
+});

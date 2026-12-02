@@ -48,6 +48,21 @@ export function recordTitle(fields: FieldDef[], data: Record<string, unknown>, i
 
 const SELECT = 'SELECT r.*, u.name AS updated_by_name FROM records r LEFT JOIN users u ON u.id = r.updated_by';
 
+/** So viele Versionen bleiben je Datensatz erhalten (die ältesten weichen) */
+const KEEP_VERSIONS = 30;
+
+export interface RecordVersion {
+  id: number;
+  recordId: number;
+  number: number;
+  /** publish = veröffentlichter Stand, backup = Arbeitsstand, der vor dem Verwerfen/Wiederherstellen gesichert wurde */
+  kind: 'publish' | 'backup';
+  createdAt: string;
+  createdBy: { id: number; name: string } | null;
+  /** Das ist der Stand, der gerade live ist */
+  live: boolean;
+}
+
 export class RecordService {
   constructor(
     private readonly db: DB,
@@ -152,14 +167,74 @@ export class RecordService {
     return this.get(id)!;
   }
 
+  // ---------------------------------------------------------------- Versionen
+
+  private latestVersion(id: number): { kind: string; data: string } | undefined {
+    return this.db.prepare('SELECT kind, data FROM record_versions WHERE record_id = ? ORDER BY number DESC LIMIT 1').get(id) as { kind: string; data: string } | undefined;
+  }
+
+  /** Hält einen Stand fest – außer er ist derselbe wie der zuletzt festgehaltene */
+  private addVersion(id: number, kind: 'publish' | 'backup', json: string, userId: number | null) {
+    const latest = this.latestVersion(id);
+    if (latest && latest.data === json && (latest.kind === kind || kind === 'backup')) return;
+    const next = ((this.db.prepare('SELECT MAX(number) AS n FROM record_versions WHERE record_id = ?').get(id) as { n: number | null }).n ?? 0) + 1;
+    this.db.prepare('INSERT INTO record_versions (record_id, number, kind, data, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, next, kind, json, userId, now());
+    this.db
+      .prepare('DELETE FROM record_versions WHERE record_id = ? AND id NOT IN (SELECT id FROM record_versions WHERE record_id = ? ORDER BY number DESC LIMIT ?)')
+      .run(id, id, KEEP_VERSIONS);
+  }
+
+  /** Neueste zuerst */
+  versions(id: number): RecordVersion[] {
+    const row = this.db.prepare('SELECT status, published_data FROM records WHERE id = ?').get(id) as { status: string; published_data: string | null } | undefined;
+    if (!row) throw notFound('Datensatz nicht gefunden.');
+    const rows = this.db
+      .prepare('SELECT v.*, u.name AS created_by_name FROM record_versions v LEFT JOIN users u ON u.id = v.created_by WHERE v.record_id = ? ORDER BY v.number DESC')
+      .all(id) as { id: number; number: number; kind: string; data: string; created_by: number | null; created_by_name: string | null; created_at: string }[];
+    // Live ist die neueste Veröffentlichung mit genau dem Stand, der ausgeliefert wird
+    const liveId = row.status === 'published' ? rows.find((v) => v.kind === 'publish' && v.data === row.published_data)?.id : undefined;
+    return rows.map((v) => ({
+      id: v.id,
+      recordId: id,
+      number: v.number,
+      kind: v.kind === 'backup' ? 'backup' : 'publish',
+      createdAt: v.created_at,
+      createdBy: v.created_by && v.created_by_name ? { id: v.created_by, name: v.created_by_name } : null,
+      live: v.id === liveId,
+    }));
+  }
+
+  versionData(id: number, versionId: number): Record<string, unknown> {
+    const row = this.db.prepare('SELECT data FROM record_versions WHERE id = ? AND record_id = ?').get(versionId, id) as { data: string } | undefined;
+    if (!row) throw notFound('Diese Version gibt es nicht (mehr).');
+    return parseJson<Record<string, unknown>>(row.data, {});
+  }
+
+  /**
+   * Eine Version wird zum Arbeitsstand (`data`: ihr Inhalt, an die heutigen Felder angepasst). Live ändert sich
+   * erst mit „Veröffentlichen“. Der bisherige Arbeitsstand wird vorher als Sicherung festgehalten.
+   */
+  restoreVersion(id: number, data: Record<string, unknown>, userId: number | null): RecordItem {
+    return this.db.transaction(() => {
+      const row = this.db.prepare('SELECT data, published_data FROM records WHERE id = ?').get(id) as { data: string; published_data: string | null } | undefined;
+      if (!row) throw notFound('Datensatz nicht gefunden.');
+      if (row.data !== row.published_data) this.addVersion(id, 'backup', row.data, userId);
+      this.db.prepare('UPDATE records SET data = ?, updated_by = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(data), userId, now(), id);
+      return this.get(id)!;
+    })();
+  }
+
   /** `data`: der gegen die aktuellen Felder geprüfte Stand – genau der geht live (nicht ungeprüft der gespeicherte). */
   publish(id: number, userId: number | null, data?: Record<string, unknown>): RecordItem {
-    const current = this.require(id);
-    const json = JSON.stringify(data ?? current.data);
-    this.db
-      .prepare("UPDATE records SET data = ?, published_data = ?, status = 'published', published_at = ?, updated_by = ? WHERE id = ?")
-      .run(json, json, now(), userId, id);
-    return this.get(id)!;
+    return this.db.transaction(() => {
+      const current = this.require(id);
+      const json = JSON.stringify(data ?? current.data);
+      this.db
+        .prepare("UPDATE records SET data = ?, published_data = ?, status = 'published', published_at = ?, updated_by = ? WHERE id = ?")
+        .run(json, json, now(), userId, id);
+      this.addVersion(id, 'publish', json, userId);
+      return this.get(id)!;
+    })();
   }
 
   unpublish(id: number): RecordItem {
@@ -173,6 +248,9 @@ export class RecordService {
     const row = this.db.prepare('SELECT published_data FROM records WHERE id = ?').get(id) as { published_data: string | null } | undefined;
     if (!row) throw notFound('Datensatz nicht gefunden.');
     if (row.published_data == null) throw conflict('Dieser Datensatz wurde noch nie veröffentlicht.');
+    // Was verworfen wird, bleibt als Sicherung unter „Versionen“
+    const working = (this.db.prepare('SELECT data FROM records WHERE id = ?').get(id) as { data: string }).data;
+    if (working !== row.published_data) this.addVersion(id, 'backup', working, userId);
     this.db.prepare('UPDATE records SET data = published_data, updated_by = ?, updated_at = ? WHERE id = ?').run(userId, now(), id);
     return this.get(id)!;
   }

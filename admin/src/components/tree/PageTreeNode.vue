@@ -40,6 +40,17 @@ const icon = computed(() => {
   return PhFileText;
 });
 
+/**
+ * Der Stand steckt in der Farbe des Symbols – ein Zeichen je Zeile statt Symbol plus Punkt:
+ * grün = live, orange = live mit offenen Änderungen, grau = Entwurf (Ordner haben keinen Stand).
+ */
+const state = computed(() => {
+  if (page.value.kind === 'folder') return { color: 'text-ink-3', label: 'Ordner' };
+  if (page.value.status !== 'published') return { color: 'text-ink-3', label: 'Entwurf – noch nicht veröffentlicht' };
+  if (page.value.contentChanged) return { color: 'text-draft', label: 'Live – mit Änderungen, die noch nicht veröffentlicht sind' };
+  return { color: 'text-published', label: 'Veröffentlicht' };
+});
+
 const descendantCount = computed(() => {
   const count = (n: TreeNode): number => n.children.reduce((sum, c) => sum + 1 + count(c), 0);
   return count(props.node);
@@ -84,17 +95,15 @@ const descendantCount = computed(() => {
           draggable="false"
           @keydown="tree.keyMove($event, page)"
         >
-          <component
-            :is="icon"
-            :size="17"
-            :weight="selected ? 'fill' : 'regular'"
-            class="shrink-0 transition-colors"
-            :class="selected ? 'text-brand' : 'text-ink-3'"
-          />
+          <span class="inline-flex shrink-0" :title="state.label">
+            <component :is="icon" :size="17" :weight="selected ? 'fill' : 'regular'" class="transition-colors" :class="state.color" />
+          </span>
           <span class="truncate" :class="selected && 'font-medium'">{{ page.title }}</span>
-          <PhEyeSlash v-if="page.hiddenInNav && page.kind !== 'folder'" :size="13" class="shrink-0 text-ink-3" />
+          <span v-if="page.hiddenInNav && page.kind !== 'folder'" class="inline-flex shrink-0" title="In der Navigation versteckt">
+            <PhEyeSlash :size="13" class="text-ink-3/70" />
+          </span>
           <span v-if="page.environments?.length" class="inline-flex shrink-0" :title="`Nur in: ${page.environments.join(', ')}`">
-            <PhGlobeHemisphereWest :size="13" class="text-ink-3" />
+            <PhGlobeHemisphereWest :size="13" class="text-ink-3/70" />
           </span>
           <span
             v-if="hasChildren && !open"
@@ -140,19 +149,7 @@ const descendantCount = computed(() => {
           </PopMenu>
         </span>
 
-        <span
-          v-if="page.kind !== 'folder'"
-          class="mx-1.5 size-[7px] shrink-0 rounded-full"
-          :class="
-            page.status !== 'published'
-              ? 'shadow-[inset_0_0_0_1.5px_var(--draft)]'
-              : page.contentChanged
-                ? 'bg-published shadow-[0_0_0_2px_var(--surface),0_0_0_3.5px_var(--draft)]'
-                : 'bg-published'
-          "
-          :title="page.status !== 'published' ? 'Entwurf' : page.contentChanged ? 'Live – mit unveröffentlichten Änderungen' : 'Veröffentlicht'"
-        />
-        <span v-else class="mx-1.5 size-[7px] shrink-0" />
+
       </div>
     </div>
 

@@ -6,6 +6,8 @@ import PageHeader from '../components/PageHeader.vue';
 import Modal from '../components/Modal.vue';
 import FieldWrap from '../components/FieldWrap.vue';
 import EmptyState from '../components/EmptyState.vue';
+import WebhooksPanel from '../components/WebhooksPanel.vue';
+import { can } from '../lib/session';
 import { deliveryOrigin, errorMessage, fieldErrors, http } from '../lib/api';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
 import type { ApiToken } from '../lib/types';
@@ -128,6 +130,8 @@ const example = computed(
         </tbody>
       </table>
     </div>
+
+    <WebhooksPanel v-if="can('settings.manage')" />
 
     <Modal :open="form.open" :title="created ? 'Token erstellt' : 'Neuer Token'" :width="560" @close="form.open = false">
       <div v-if="created" class="flex flex-col gap-4">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import {
   PhBracketsCurly,
@@ -25,8 +25,9 @@ import TranslationPanel from '../components/editor/TranslationPanel.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
 import VersionsPanel from '../components/editor/VersionsPanel.vue';
 import PopMenu from '../components/PopMenu.vue';
+import EditorActions from '../components/editor/EditorActions.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
-import { loadPages, loadTypes, markPageChanged, syncPageWithTree } from '../lib/stores';
+import { EDITOR_RELOAD, loadEditorActions, loadPages, loadTypes, markPageChanged, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
@@ -91,6 +92,9 @@ async function reloadContent() {
   panelKey.value++;
   await loadTranslation();
 }
+
+provide(EDITOR_RELOAD, reloadContent);
+void loadEditorActions();
 
 /** Gespeicherter Inhalt → bei Live-Seiten „Änderungen nicht live“ */
 function onContentChanged() {
@@ -216,17 +220,37 @@ const kindIcon = computed(() =>
               </template>
             </div>
 
-            <div class="mt-3 flex flex-wrap items-center gap-3">
-              <h1 class="min-w-0 flex-1 truncate">{{ displayTitle }}</h1>
+            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+              <h1 class="min-w-[min(100%,260px)] flex-1 truncate">{{ displayTitle }}</h1>
               <template v-if="page.kind !== 'folder'">
                 <span v-if="scheduled" class="badge badge-draft"><PhCalendarBlank :size="12" /> {{ scheduled }}</span>
+                <PublishControls
+                  :page="page"
+                  :unsaved="dirtyCount"
+                  :translating="translating"
+                  @updated="onPublished"
+                  @discarded="reloadContent"
+                />
+              </template>
+              <span v-else class="badge">Ordner</span>
+            </div>
 
-                <RouterLink v-if="page.kind === 'page'" :to="`/visual/${page.id}`" class="btn hover:no-underline" title="Frontend groß anzeigen und Elemente per Klick bearbeiten">
-                  <PhMonitorPlay :size="16" /> Visuell bearbeiten
+            <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2">
+              <p class="mr-1 text-[13.5px] text-ink-3">
+                Zuletzt geändert {{ relativeTime(page.updatedAt) }}
+              </p>
+              <span v-if="page.environments?.length" class="badge badge-brand" title="Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften">
+                <PhGlobeHemisphereWest :size="13" /> nur {{ page.environments.join(', ') }}
+              </span>
+              <span class="flex-1" />
+              <template v-if="page.kind !== 'folder'">
+                <RouterLink v-if="page.kind === 'page'" :to="`/visual/${page.id}`" class="btn btn-ghost btn-sm hover:no-underline" title="Frontend groß anzeigen und Elemente per Klick bearbeiten">
+                  <PhMonitorPlay :size="15" /> Visuell bearbeiten
                 </RouterLink>
+                <EditorActions v-if="page.kind === 'page' && can('pages.edit') && !translating" target="page" :page-id="page.id" :unsaved="dirtyCount > 0" />
                 <PopMenu :width="280">
                   <template #trigger>
-                    <button class="btn"><PhEye :size="16" /> Ansehen <PhCaretDown :size="12" /></button>
+                    <button class="btn btn-ghost btn-sm"><PhEye :size="15" /> Ansehen <PhCaretDown :size="11" /></button>
                   </template>
                   <button v-for="f in session.frontends" :key="f.name" class="menu-item h-auto py-2" @click="openFrontend(f.url)">
                     <PhGlobeHemisphereWest :size="17" />
@@ -249,34 +273,16 @@ const kindIcon = computed(() =>
                     </span>
                   </button>
                 </PopMenu>
-                <PublishControls
-                  :page="page"
-                  :unsaved="dirtyCount"
-                  :translating="translating"
-                  @updated="onPublished"
-                  @discarded="reloadContent"
-                />
               </template>
-              <span v-else class="badge">Ordner</span>
-            </div>
-
-            <div class="mt-2 flex flex-wrap items-center gap-3">
-              <p class="text-[13.5px] text-ink-3">
-                Zuletzt geändert {{ relativeTime(page.updatedAt) }}
-              </p>
-              <span v-if="page.environments?.length" class="badge badge-brand" title="Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften">
-                <PhGlobeHemisphereWest :size="13" /> nur {{ page.environments.join(', ') }}
-              </span>
-              <span class="flex-1" />
               <!-- Sprachumschalter -->
-              <div v-if="multilingual && page.kind !== 'folder'" class="inline-flex items-center gap-0.5 rounded-[9px] border border-line bg-sunk p-0.5" role="tablist" aria-label="Sprache">
+              <div v-if="multilingual && page.kind !== 'folder'" class="seg seg-sm" role="tablist" aria-label="Sprache">
                 <PhTranslate :size="15" class="mx-1.5 text-ink-3" />
                 <button
                   v-for="l in session.languages"
                   :key="l.code"
                   type="button"
-                  class="inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-semibold uppercase transition"
-                  :class="lang === l.code ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
+                  class="seg-item px-2.5 text-[13px] font-semibold uppercase"
+                  :aria-pressed="lang === l.code"
                   :title="l.name"
                   @click="switchLang(l.code)"
                 >
