@@ -36,11 +36,16 @@ export interface BuildOptions {
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** Pfad so, wie ihn der Router sieht (einmal dekodiert) – sonst ließen sich die Präfix-Prüfungen mit „/api/%61dmin“ umgehen */
 const pathOf = (url: string) => {
-  const path = url.split('?')[0] ?? '/';
+  // Der Router schneidet auch bei „#“ ab – hier genauso, sonst sähen Prüfung und Router verschiedene Pfade
+  // … und Schema + Host, falls die Anfrage die vollständige Adresse nennt („POST http://host/api/auth/login“)
+  const path = (url.split(/[?#]/)[0] ?? '/').replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '') || '/';
+  // Alles, was danach nicht wie ein Pfad aussieht, gilt im Zweifel als Admin-Bereich
+  if (!path.startsWith('/')) return '/api/admin/';
   try {
     return decodeURIComponent(path);
   } catch {
-    return path;
+    // Kaputte Kodierung: im Zweifel wie das Admin-API behandeln (Anmeldung, CSRF-Schutz, kein CORS, kein Cache)
+    return '/api/admin/';
   }
 };
 const isAdminApi = (path: string) => path.startsWith('/api/admin') || path.startsWith('/api/auth') || path.startsWith('/api/install');
@@ -126,7 +131,8 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
     const token = installed ? sessionToken(req) : undefined;
     if (!installed) {
-      const allowed = url.startsWith('/api/install') || url.startsWith('/api/meta') || url.startsWith('/admin');
+      const path = pathOf(url);
+      const allowed = path.startsWith('/api/install') || path.startsWith('/api/meta') || path.startsWith('/admin');
       if (!allowed) throw new HttpError(503, 'NOT_INSTALLED', 'Mediend ist noch nicht installiert. Öffne /admin/install.');
     } else if (token) {
       req.auth = resolveSession(db, token);
@@ -148,7 +154,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   // Antworten des Admin-APIs enthalten persönliche bzw. interne Daten – sie dürfen weder im Browser-Cache
   // noch in einem Proxy landen (z. B. nach dem Abmelden über „Zurück“ wieder sichtbar werden).
   app.addHook('onSend', async (req, reply) => {
-    if (isAdminApi(pathOf(req.url)) && !reply.hasHeader('Cache-Control')) {
+    // (Extension-Routen ebenso: Was sie liefern, kann angemeldeten Personen gehören – wer dort Zwischenspeichern will, setzt den Header selbst)
+    const path = pathOf(req.url);
+    if ((isAdminApi(path) || path.startsWith('/api/ext/')) && !reply.hasHeader('Cache-Control')) {
       reply.header('Cache-Control', 'no-store');
     }
   });
