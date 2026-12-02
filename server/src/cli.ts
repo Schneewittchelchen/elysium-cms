@@ -95,6 +95,7 @@ async function install() {
     site: { name: input.siteName, frontendUrl: '' },
     admin: { name: input.adminName, email: input.email, password: input.password },
     demoContent: input.demoContent,
+    extensions: [],
   };
   await performInstall(ctx, installInputSchema.parse(data));
   s.stop('Installiert.');

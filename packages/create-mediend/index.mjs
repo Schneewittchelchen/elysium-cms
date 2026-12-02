@@ -23,7 +23,7 @@ const option = (name) => {
 };
 const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--config');
 
-const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', 'coverage', 'packages', '.env', '.DS_Store']);
+const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', '.papierkorb', 'coverage', 'packages', '.env', '.DS_Store']);
 const isWin = process.platform === 'win32';
 
 // ---------------------------------------------------------------- Hilfen
@@ -75,6 +75,13 @@ const validPassword = (v) => {
 };
 const titleCase = (s) => s.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
+/** Mitgelieferte Extensions, die der Installer zum Einschalten anbietet (sofern die Vorlage sie enthält) */
+const EXTENSIONS = [
+  { value: 'forms', label: 'Formulare', hint: 'Element „Formular“ (Kontakt, Anfrage …) – Einsendungen landen im Backend' },
+  { value: 'ai-pages', label: 'KI-Assistent', hint: 'Seiten und Inhalte per Auftrag – braucht Claude Code auf diesem Rechner oder einen Anthropic-API-Schlüssel' },
+];
+const validName = (v) => typeof v === 'string' && /^[a-z][a-z0-9-]{1,40}$/.test(v);
+
 async function askPassword() {
   for (;;) {
     const pw = bail(await p.password({ message: 'Passwort (mind. 10 Zeichen)', mask: '•', validate: validPassword }));
@@ -112,6 +119,7 @@ if (configFile) {
     email: cfg.admin?.email,
     password: cfg.admin?.password,
     demoContent: cfg.demoContent ?? true,
+    extensions: Array.isArray(cfg.extensions) ? cfg.extensions.filter(validName) : [],
   };
   for (const [key, check] of [['adminName', required], ['email', validEmail], ['password', validPassword]]) {
     const err = check(answers[key]);
@@ -158,7 +166,20 @@ if (configFile) {
 
   const demoContent = bail(await p.confirm({ message: 'Beispielseiten anlegen? (empfohlen zum Ausprobieren)', initialValue: true }));
 
-  answers = { dir, siteName, port, frontends, adminName, email, password, demoContent };
+  // Nur anbieten, was die Vorlage wirklich mitbringt
+  const offered = EXTENSIONS.filter((e) => fs.existsSync(path.join(template, 'extensions', e.value)));
+  const extensions = offered.length
+    ? bail(
+        await p.multiselect({
+          message: 'Welche Erweiterungen sollen gleich eingeschaltet sein? (Leertaste wählt, Enter bestätigt – später jederzeit unter „Extensions“ änderbar)',
+          options: offered,
+          initialValues: offered.filter((e) => e.value === 'forms').map((e) => e.value),
+          required: false,
+        }),
+      )
+    : [];
+
+  answers = { dir, siteName, port, frontends, adminName, email, password, demoContent, extensions };
 
   p.note(
     [
@@ -167,6 +188,7 @@ if (configFile) {
       `Backend     http://localhost:${port}/admin/`,
       `API         http://localhost:${port}/page/…`,
       `Frontends   ${frontends.length ? frontends.map((f) => `${f.name} ${f.url}`).join(', ') : '–'}`,
+      `Extensions  ${extensions.length ? extensions.map((name) => EXTENSIONS.find((e) => e.value === name)?.label ?? name).join(', ') : '–'}`,
       `Login       ${email}`,
     ].join('\n'),
     'Zusammenfassung',
@@ -199,7 +221,8 @@ const s = p.spinner();
 // 1. Dateien kopieren
 s.start('Projekt anlegen');
 fs.mkdirSync(target, { recursive: true });
-fs.cpSync(template, target, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) });
+// Ohne lokale Reste: Abhängigkeiten, Daten, gepackte Installer, Datenbanken
+fs.cpSync(template, target, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) && !/\.(tgz|log|sqlite|sqlite3)(-shm|-wal)?$/i.test(path.basename(src)) });
 if (fs.existsSync(path.join(target, '_gitignore'))) fs.renameSync(path.join(target, '_gitignore'), path.join(target, '.gitignore'));
 const rootPkgPath = path.join(target, 'package.json');
 const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, 'utf8'));
@@ -216,6 +239,11 @@ fs.writeFileSync(
     '# HOST=0.0.0.0',
     '# MEDIEND_TRUST_PROXY=true',
     '# MEDIEND_PUBLIC_URL=https://cms.example.com',
+    '',
+    '# KI-Assistent (Extension „KI-Seiten“): nutzt das angemeldete Claude Code dieses Rechners.',
+    '# Liegt das Programm an einem ungewöhnlichen Ort, oder soll es über die Anthropic-API laufen:',
+    '# MEDIEND_CLAUDE_BIN=/pfad/zu/claude',
+    '# ANTHROPIC_API_KEY=sk-ant-…',
     '',
   ].join('\n'),
   { mode: 0o600 },
@@ -250,6 +278,7 @@ res = await run('npm', ['run', '--silent', 'cli', '--', 'install', '--json'], {
     site: { name: answers.siteName, frontends: answers.frontends },
     admin: { name: answers.adminName, email: answers.email, password: answers.password },
     demoContent: answers.demoContent,
+    extensions: answers.extensions,
   }),
 });
 if (res.code !== 0 || !res.output.includes('"ok":true')) {
@@ -268,8 +297,10 @@ p.note(
     '',
     `Backend   ${adminUrl}`,
     `API       http://localhost:${answers.port}/page/produkte`,
+    `Typen     http://localhost:${answers.port}/api/delivery/types.ts`,
     '',
-    'Verwaltung: npm run cli -- help',
+    'Gesichert wird täglich von selbst nach data/backups (Einstellungen → Sicherungen).',
+    'Verwaltung: npm run cli -- help   (u. a. backup, restore, create-user)',
   ].join('\n'),
   'So geht’s weiter',
 );
