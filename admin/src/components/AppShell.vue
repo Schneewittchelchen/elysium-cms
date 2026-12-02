@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import {
   PhCaretUpDown,
   PhClockCounterClockwise,
   PhDatabase,
+  PhBookOpen,
   PhGearSix,
   PhImages,
   PhKey,
@@ -33,6 +34,7 @@ import { initials, storage } from '../lib/ui';
 import { TYPE_ICONS } from '../lib/icons';
 
 const router = useRouter();
+const route = useRoute();
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 interface NavItem {
@@ -41,7 +43,12 @@ interface NavItem {
   icon: Component;
   exact?: boolean;
   perm?: string;
+  /** Funktion mit KI: das Symbol bekommt deren Farbe */
+  ai?: boolean;
 }
+
+/** Ist dieser Menüpunkt gerade offen? Zählt auch, was darunter liegt – etwa ein Kapitel der Dokumentation. */
+const on = (item: NavItem, isActive: boolean, isExactActive: boolean) => (item.exact ? isExactActive : isActive || route.path.startsWith(`${item.to}/`));
 
 const groups = computed(() => {
   const all: { label: string; items: NavItem[] }[] = [
@@ -72,6 +79,13 @@ const groups = computed(() => {
         { to: '/extensions', label: 'Extensions', icon: PhPuzzlePiece, perm: 'extensions.manage' },
         { to: '/activity', label: 'Verlauf', icon: PhClockCounterClockwise, perm: 'audit.view' },
         { to: '/settings', label: 'Einstellungen', icon: PhGearSix, perm: 'settings.manage' },
+      ],
+    },
+    // Für alle sichtbar: nachlesen, wie etwas geht – und unter welcher Lizenz Mediend steht
+    {
+      label: 'Infos',
+      items: [
+        { to: '/docs', label: 'Dokumentation', icon: PhBookOpen },
       ],
     },
   ];
@@ -176,7 +190,7 @@ async function signOut() {
               :title="collapsed ? item.label : undefined"
               :class="[
                 // Aktiv: dieselbe Bubble wie das geöffnete Profil und seine Menüs – Fläche, Rand, leichter Schatten
-                (item.exact ? isExactActive : isActive)
+                on(item, isActive, isExactActive)
                   ? 'border-line bg-surface font-medium text-ink shadow-card'
                   : 'border-transparent text-ink-2 hover:bg-ink/[0.05] hover:text-ink',
                 collapsed ? 'mx-auto w-10 justify-center' : 'px-3',
@@ -186,8 +200,8 @@ async function signOut() {
               <component
                 :is="item.icon"
                 :size="19"
-                :weight="(item.exact ? isExactActive : isActive) ? 'fill' : 'regular'"
-                :class="[(item.exact ? isExactActive : isActive) ? 'text-brand' : 'text-ink-3', 'ai' in item && item.ai && 'ai-icon']"
+                :weight="on(item, isActive, isExactActive) ? 'fill' : 'regular'"
+                :class="[on(item, isActive, isExactActive) ? 'text-brand' : 'text-ink-3', 'ai' in item && item.ai && 'ai-icon']"
               />
               <template v-if="!collapsed">{{ item.label }}</template>
             </a>
