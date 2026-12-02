@@ -21,6 +21,7 @@ import {
 } from '@phosphor-icons/vue';
 import FieldForm from '../fields/FieldForm.vue';
 import ElementPreview from './ElementPreview.vue';
+import EditorActions from './EditorActions.vue';
 import ElementSettingsPanel from './ElementSettingsPanel.vue';
 import { typeIcon } from '../../lib/icons';
 import { ApiError, errorMessage, fieldErrors, http } from '../../lib/api';
@@ -345,6 +346,8 @@ defineExpose({ applyEdit, save, discard, dirty });
             <PhSliders :size="16" /> Einstellungen
             <span v-if="hints.length" class="size-1.5 rounded-full bg-brand" />
           </button>
+          <!-- Aktionen von Extensions für dieses Element (z. B. „Mit KI füllen“) – beschriftet, direkt neben den Reitern -->
+          <EditorActions v-if="editable" target="element" labeled :page-id="element.pageId" :element-id="element.id" :unsaved="dirty" />
         </nav>
         <div v-if="translating" class="flex items-center gap-2 border-b border-line bg-brand-softer px-7 py-2.5 text-[13.5px] text-ink-2">
           <PhTranslate :size="15" class="text-brand" />

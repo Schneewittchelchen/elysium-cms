@@ -81,9 +81,29 @@ export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
     return item;
   });
 
+  // Versionen: jede Veröffentlichung, dazu Sicherungen des Arbeitsstands vor dem Verwerfen/Wiederherstellen
+  const versionParams = z.object({ id: z.coerce.number().int().positive(), versionId: z.coerce.number().int().positive() });
+
+  app.get('/api/admin/records/:id/versions', { preHandler: guard('pages.view') }, async (req) => ({ versions: ctx.records.versions(parseId(req)) }));
+
+  app.get('/api/admin/records/:id/versions/:versionId', { preHandler: guard('pages.view') }, async (req) => {
+    const { id, versionId } = versionParams.parse(req.params);
+    return { data: ctx.records.versionData(id, versionId) };
+  });
+
+  app.post('/api/admin/records/:id/versions/:versionId/restore', { preHandler: guard('records.edit') }, async (req) => {
+    const { id, versionId } = versionParams.parse(req.params);
+    const type = recordType(ctx.records.require(id).type);
+    // Der alte Stand wird an die heutigen Felder angepasst (Felder können seitdem dazugekommen oder weggefallen sein)
+    const item = ctx.records.restoreVersion(id, normalizeDataLoose(type.fields, ctx.records.versionData(id, versionId), ctx.values), uid(req));
+    ctx.audit(req, 'record.restore', 'record', id, `Frühere Version von „${item.title}“ wiederhergestellt`);
+    return item;
+  });
+
   app.delete('/api/admin/records/:id', { preHandler: guard('records.edit') }, async (req) => {
-    const item = ctx.records.delete(parseId(req));
-    ctx.audit(req, 'record.delete', 'record', item.id, `„${item.title}“ gelöscht`);
+    const id = parseId(req);
+    const { item } = ctx.trash.deleteRecord(id, authOf(req).user.id, ctx.contentTypes.get(ctx.records.require(id).type)?.name);
+    ctx.audit(req, 'record.delete', 'record', item.id, `„${item.title}“ in den Papierkorb gelegt`);
     return { ok: true };
   });
 }

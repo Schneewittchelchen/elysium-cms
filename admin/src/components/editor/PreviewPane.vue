@@ -119,13 +119,13 @@ watch(src, () => (connected.value = false));
         <span class="size-1.5 rounded-full bg-line-strong" /> ohne Bridge
       </span>
       <span class="flex-1" />
-      <div class="inline-flex gap-0.5 rounded-[8px] border border-line bg-sunk p-0.5">
+      <div class="seg seg-sm">
         <button
           v-for="d in (['desktop', 'tablet', 'mobile'] as const)"
           :key="d"
           type="button"
-          class="grid size-8 place-items-center rounded-[6px] transition"
-          :class="device === d ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
+          class="seg-item w-9 px-0"
+          :aria-pressed="device === d"
           :title="{ desktop: 'Desktop', tablet: 'Tablet', mobile: 'Smartphone' }[d]"
           @click="device = d"
         >

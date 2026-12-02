@@ -1,0 +1,217 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import type { FastifyBaseLogger } from 'fastify';
+import type { DB } from '../db/connection';
+import { badRequest, conflict, notFound } from '../lib/errors';
+import type { SettingsService } from './settings';
+
+/**
+ * Sicherungen der ganzen Installation: Datenbank und hochgeladene Dateien, als Ordner unter <Datenordner>/backups.
+ *
+ * - Die Datenbank wird im laufenden Betrieb konsistent kopiert (Online-Backup von SQLite).
+ * - Hochgeladene Dateien ändern sich nie mehr, deshalb werden sie verknüpft statt kopiert (Hardlinks) – jede weitere
+ *   Sicherung kostet so nur den Platz der Datenbank. Geht das nicht (anderes Laufwerk), wird kopiert.
+ * - Jede Sicherung wird direkt geprüft: Die kopierte Datenbank muss sich öffnen lassen und vollständig sein, und jede
+ *   darin verzeichnete Datei muss in der Sicherung liegen. Erst dann zählt sie.
+ * - Zurückgespielt wird bei gestopptem Server über die CLI (`npm run cli -- restore <name>`).
+ */
+const NAME = /^mediend-\d{8}-\d{6}$/;
+const HOUR = 60 * 60_000;
+
+export interface BackupInfo {
+  name: string;
+  createdAt: string;
+  kind: 'auto' | 'manual';
+  dbBytes: number;
+  /** Hochgeladene Dateien in der Sicherung */
+  files: number;
+  fileBytes: number;
+  pages: number;
+}
+export interface BackupSettings {
+  /** Täglich von selbst sichern */
+  auto: boolean;
+  /** So viele Sicherungen bleiben erhalten (die ältesten weichen) */
+  keep: number;
+}
+
+interface Paths {
+  dataDir: string;
+  dbFile: string;
+  uploadsDir: string;
+}
+
+const backupsDir = (p: Paths) => path.join(p.dataDir, 'backups');
+const stamp = (d: Date) => {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `mediend-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+};
+
+/** Öffnet eine gesicherte Datenbank nur lesend und prüft sie. Gibt Kennzahlen zurück oder wirft mit dem Grund. */
+function verify(dbFile: string, uploads: string): { pages: number } {
+  const copy = new Database(dbFile, { readonly: true, fileMustExist: true });
+  try {
+    const check = copy.pragma('integrity_check', { simple: true });
+    if (check !== 'ok') throw new Error(`Die gesicherte Datenbank ist beschädigt (${String(check).slice(0, 120)}).`);
+    for (const m of copy.prepare('SELECT filename FROM media').all() as { filename: string }[]) {
+      if (!fs.existsSync(path.join(uploads, m.filename))) throw new Error(`Die Datei ${m.filename} fehlt in der Sicherung.`);
+    }
+    return { pages: (copy.prepare('SELECT COUNT(*) AS c FROM pages').get() as { c: number }).c };
+  } finally {
+    copy.close();
+  }
+}
+
+export function listBackups(p: Paths): BackupInfo[] {
+  const dir = backupsDir(p);
+  if (!fs.existsSync(dir)) return [];
+  const out: BackupInfo[] = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (!NAME.test(name)) continue;
+    try {
+      const info = JSON.parse(fs.readFileSync(path.join(dir, name, 'backup.json'), 'utf8')) as Omit<BackupInfo, 'name'>;
+      out.push({ ...info, name });
+    } catch {
+      /* unvollständiger Ordner – zählt nicht als Sicherung */
+    }
+  }
+  return out.sort((a, b) => b.name.localeCompare(a.name));
+}
+
+/**
+ * Sicherung zurückspielen – nur bei gestopptem Server (CLI). Der bisherige Stand der Datenbank bleibt als Datei
+ * daneben erhalten; fehlende Dateien kommen zurück, neuere bleiben liegen.
+ */
+export function restoreBackup(p: Paths, name: string): { pages: number; filesRestored: number; previous: string | null } {
+  if (!NAME.test(name)) throw new Error('Unbekannte Sicherung. `npm run cli -- backups` zeigt, welche es gibt.');
+  const dir = path.join(backupsDir(p), name);
+  const source = path.join(dir, 'mediend.sqlite');
+  if (!fs.existsSync(source)) throw new Error(`Die Sicherung ${name} gibt es nicht.`);
+  const { pages } = verify(source, path.join(dir, 'uploads'));
+
+  let previous: string | null = null;
+  if (fs.existsSync(p.dbFile)) {
+    previous = `${p.dbFile.replace(/\.sqlite$/, '')}.vor-${name}.bak.sqlite`;
+    fs.copyFileSync(p.dbFile, previous);
+  }
+  // Reste des laufenden Betriebs gehören zur alten Datenbank
+  for (const suffix of ['-wal', '-shm']) fs.rmSync(p.dbFile + suffix, { force: true });
+  fs.mkdirSync(path.dirname(p.dbFile), { recursive: true });
+  fs.copyFileSync(source, p.dbFile);
+
+  fs.mkdirSync(p.uploadsDir, { recursive: true });
+  let filesRestored = 0;
+  const from = path.join(dir, 'uploads');
+  for (const file of fs.existsSync(from) ? fs.readdirSync(from) : []) {
+    const target = path.join(p.uploadsDir, file);
+    if (fs.existsSync(target)) continue;
+    fs.copyFileSync(path.join(from, file), target);
+    filesRestored++;
+  }
+  return { pages, filesRestored, previous };
+}
+
+export class BackupService {
+  private running = false;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private first: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private readonly db: DB,
+    private readonly store: SettingsService,
+    private readonly paths: Paths,
+    private readonly log: FastifyBaseLogger,
+  ) {}
+
+  get dir() {
+    return backupsDir(this.paths);
+  }
+
+  settings(): BackupSettings {
+    const s = this.store.get<Partial<BackupSettings>>('backups', {});
+    return { auto: s.auto !== false, keep: Math.min(Math.max(Math.round(Number(s.keep) || 7), 1), 60) };
+  }
+  setSettings(next: BackupSettings) {
+    this.store.set('backups', { auto: !!next.auto, keep: next.keep });
+    this.prune();
+  }
+
+  list(): BackupInfo[] {
+    return listBackups(this.paths);
+  }
+
+  async create(kind: 'auto' | 'manual'): Promise<BackupInfo> {
+    if (this.running) throw conflict('Es läuft gerade schon eine Sicherung.');
+    this.running = true;
+    const createdAt = new Date();
+    let name = stamp(createdAt);
+    // Zwei Sicherungen in derselben Sekunde bekommen verschiedene Namen
+    for (let i = 1; fs.existsSync(path.join(this.dir, name)); i++) name = stamp(new Date(createdAt.getTime() + i * 1000));
+    const tmp = path.join(this.dir, `${name}.tmp`);
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      fs.mkdirSync(path.join(tmp, 'uploads'), { recursive: true });
+      await this.db.backup(path.join(tmp, 'mediend.sqlite'));
+
+      let files = 0;
+      let fileBytes = 0;
+      const uploads = this.paths.uploadsDir;
+      for (const entry of fs.existsSync(uploads) ? fs.readdirSync(uploads, { withFileTypes: true }) : []) {
+        if (!entry.isFile() || entry.name.startsWith('.')) continue; // ohne erzeugte Bildvarianten (.variants)
+        const from = path.join(uploads, entry.name);
+        const to = path.join(tmp, 'uploads', entry.name);
+        try {
+          fs.linkSync(from, to);
+        } catch {
+          fs.copyFileSync(from, to);
+        }
+        files++;
+        fileBytes += fs.statSync(to).size;
+      }
+
+      const { pages } = verify(path.join(tmp, 'mediend.sqlite'), path.join(tmp, 'uploads'));
+      const info: Omit<BackupInfo, 'name'> = { createdAt: createdAt.toISOString(), kind, dbBytes: fs.statSync(path.join(tmp, 'mediend.sqlite')).size, files, fileBytes, pages };
+      fs.writeFileSync(path.join(tmp, 'backup.json'), JSON.stringify(info, null, 2));
+      // Erst jetzt bekommt der Ordner seinen Namen – eine abgebrochene Sicherung taucht nie in der Liste auf
+      fs.renameSync(tmp, path.join(this.dir, name));
+      this.prune();
+      return { ...info, name };
+    } catch (err) {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      throw err;
+    } finally {
+      this.running = false;
+    }
+  }
+
+  delete(name: string) {
+    if (!NAME.test(name)) throw badRequest('Unbekannte Sicherung.');
+    const dir = path.join(this.dir, name);
+    if (!fs.existsSync(dir)) throw notFound('Diese Sicherung gibt es nicht (mehr).');
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  /** Über die eingestellte Anzahl hinaus weichen die ältesten */
+  private prune() {
+    for (const old of this.list().slice(this.settings().keep)) fs.rmSync(path.join(this.dir, old.name), { recursive: true, force: true });
+  }
+
+  /** Stündlich nachsehen: Ist die neueste Sicherung älter als einen Tag, wird eine neue angelegt */
+  start() {
+    const check = () => {
+      if (!this.db.open || !this.store.isInstalled() || !this.settings().auto || this.running) return;
+      const newest = this.list()[0];
+      if (newest && Date.now() - Date.parse(newest.createdAt) < 24 * HOUR) return;
+      this.create('auto').catch((err) => this.log.error({ err }, 'Automatische Sicherung fehlgeschlagen'));
+    };
+    this.first = setTimeout(check, 2 * 60_000);
+    this.first.unref();
+    this.timer = setInterval(check, HOUR);
+    this.timer.unref();
+  }
+  stop() {
+    if (this.first) clearTimeout(this.first);
+    if (this.timer) clearInterval(this.timer);
+  }
+}

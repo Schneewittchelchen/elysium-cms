@@ -461,7 +461,7 @@ export function generateExtension(d: ExtensionDraft): string {
   more.push("ctx.registerBackendModule({ key, label, page: '/ui/index.html' }) + ctx.serveFiles('ui')   komplett eigene Backend-Seite");
   if (!hasRecords) more.push('ctx.registerRecordType({ key, name, fields })   eigene Datensätze als Datenablage');
   if (!d.contentType.enabled) more.push('ctx.registerContentType({ key, name, fields })   eigenes Content-Element');
-  more.push('ctx.content.pages / .elements / .records / .media   Inhalte lesen und schreiben (mit denselben Prüfungen wie das Backend)');
+  more.push('ctx.content.pages / .elements / .records / .media   Inhalte lesen, anlegen und schreiben (mit denselben Prüfungen wie das Backend)');
   if (d.events.length === 0) more.push("ctx.on('page:afterPublish', ({ page, path }) => …)   auf Ereignisse reagieren (auch …afterCreate/Update/Move/Delete, element:afterSave, media:afterUpload)");
   if (!d.guard.enabled) more.push("ctx.before('element:beforeSave', ({ data }) => …)   vor dem Speichern prüfen, ablehnen (throw ctx.reject('…')) oder verändern; auch record:beforeSave, page:beforePublish, page:beforeDelete");
   if (!d.transform.enabled) more.push("ctx.transform('delivery:page', (page) => ({ ...page, … }))   ausgeliefertes JSON erweitern; auch 'delivery:navigation'");

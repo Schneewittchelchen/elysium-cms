@@ -3,13 +3,22 @@ import path from 'node:path';
 import { imageSize } from 'image-size';
 import type { DB } from '../db/connection';
 import { now } from '../db/connection';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, conflict, notFound } from '../lib/errors';
 import { randomToken } from '../lib/crypto';
-import type { MediaRecord } from '../core/types';
+import type { MediaFolder, MediaRecord } from '../core/types';
 import { MAX_PIXELS } from './images';
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_IMAGE_SIDE = 16_000;
+const MAX_FOLDERS = 500;
+const MAX_FOLDER_DEPTH = 6;
+
+/** Ordnernamen: eine Zeile, ohne Schrägstriche (die trennen Pfade wie „Team/Portraits“) */
+export function cleanFolderName(raw: string): string {
+  const name = raw.replace(/[\u0000-\u001f\\/]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!name) throw badRequest('Bitte gib dem Ordner einen Namen.');
+  return name;
+}
 
 interface Signature {
   mime: string;
@@ -49,7 +58,15 @@ interface Row {
   alt: string;
   focus_x: number | null;
   focus_y: number | null;
+  folder_id: number | null;
   created_at: string;
+}
+
+interface FolderRow {
+  id: number;
+  parent_id: number | null;
+  name: string;
+  files: number;
 }
 
 const toMedia = (r: Row): MediaRecord => ({
@@ -64,6 +81,7 @@ const toMedia = (r: Row): MediaRecord => ({
   url: `/uploads/${r.filename}`,
   focusX: r.focus_x,
   focusY: r.focus_y,
+  folderId: r.folder_id,
   createdAt: r.created_at,
 });
 
@@ -75,9 +93,14 @@ export class MediaService {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
 
-  list(opts: { q?: string; kind?: 'image' | 'document' | 'video'; limit: number; offset: number }) {
+  /** `folder`: nur dieser Ordner (null = oberste Ebene); ohne Angabe alle Dateien */
+  list(opts: { q?: string; kind?: 'image' | 'document' | 'video'; folder?: number | null; limit: number; offset: number }) {
     const where: string[] = [];
     const params: unknown[] = [];
+    if (opts.folder !== undefined) {
+      where.push('folder_id IS ?');
+      params.push(opts.folder);
+    }
     if (opts.q) {
       where.push('(original_name LIKE ? ESCAPE \'\\\' OR alt LIKE ? ESCAPE \'\\\')');
       const like = `%${opts.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -114,7 +137,8 @@ export class MediaService {
     return !!this.db.prepare('SELECT 1 FROM media WHERE id = ?').get(id);
   }
 
-  store(buf: Buffer, originalName: string, userId: number | null): MediaRecord {
+  store(buf: Buffer, originalName: string, userId: number | null, folderId: number | null = null): MediaRecord {
+    if (folderId !== null) this.requireFolder(folderId);
     if (buf.length === 0) throw badRequest('Die Datei ist leer.');
     if (buf.length > MAX_UPLOAD_BYTES) throw badRequest('Die Datei ist zu groß (max. 25 MB).');
     const type = detectType(buf);
@@ -142,22 +166,24 @@ export class MediaService {
     const cleanName = path.basename(originalName).replace(/[\u0000-\u001f]/g, '').slice(0, 200) || `datei.${type.ext}`;
     const res = this.db
       .prepare(
-        'INSERT INTO media (filename, original_name, mime, size, width, height, alt, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO media (filename, original_name, mime, size, width, height, alt, folder_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .run(filename, cleanName, type.mime, buf.length, width, height, '', userId, now());
+      .run(filename, cleanName, type.mime, buf.length, width, height, '', folderId, userId, now());
     return this.get(Number(res.lastInsertRowid))!;
   }
 
-  update(id: number, patch: { alt?: string; originalName?: string; focusX?: number | null; focusY?: number | null }) {
+  update(id: number, patch: { alt?: string; originalName?: string; focusX?: number | null; focusY?: number | null; folderId?: number | null }) {
     const media = this.get(id);
     if (!media) throw notFound('Datei nicht gefunden.');
+    if (patch.folderId != null) this.requireFolder(patch.folderId);
     this.db
-      .prepare('UPDATE media SET alt = ?, original_name = ?, focus_x = ?, focus_y = ? WHERE id = ?')
+      .prepare('UPDATE media SET alt = ?, original_name = ?, focus_x = ?, focus_y = ?, folder_id = ? WHERE id = ?')
       .run(
         patch.alt ?? media.alt,
         patch.originalName ?? media.originalName,
         patch.focusX === undefined ? media.focusX : patch.focusX,
         patch.focusY === undefined ? media.focusY : patch.focusY,
+        patch.folderId === undefined ? media.folderId : patch.folderId,
         id,
       );
     if (patch.focusX !== undefined || patch.focusY !== undefined) this.clearVariants(media.filename);
@@ -172,6 +198,125 @@ export class MediaService {
     if (path.dirname(file) === path.resolve(this.uploadsDir)) fs.rmSync(file, { force: true });
     this.clearVariants(media.filename);
     return media;
+  }
+
+  // ---------------------------------------------------------------- Ordner
+
+  private folderRows(): FolderRow[] {
+    return this.db
+      .prepare('SELECT f.id, f.parent_id, f.name, (SELECT COUNT(*) FROM media m WHERE m.folder_id = f.id) AS files FROM media_folders f')
+      .all() as FolderRow[];
+  }
+
+  /** Alle Ordner, nach Pfad sortiert */
+  folders(): MediaFolder[] {
+    const rows = this.folderRows();
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const pathOf = (row: FolderRow) => {
+      const names: string[] = [];
+      for (let cur: FolderRow | undefined = row, i = 0; cur && i <= MAX_FOLDER_DEPTH; i++) {
+        names.unshift(cur.name);
+        cur = cur.parent_id === null ? undefined : byId.get(cur.parent_id);
+      }
+      return names;
+    };
+    return rows
+      .map((r) => ({ id: r.id, parentId: r.parent_id, name: r.name, path: pathOf(r), files: r.files }))
+      .sort((a, b) => a.path.join('/').localeCompare(b.path.join('/'), 'de', { numeric: true }));
+  }
+
+  requireFolder(id: number): MediaFolder {
+    const folder = this.folders().find((f) => f.id === id);
+    if (!folder) throw notFound('Diesen Ordner gibt es nicht (mehr).');
+    return folder;
+  }
+
+  private assertFreeName(parentId: number | null, name: string, exceptId: number | null = null) {
+    const taken = this.db.prepare('SELECT 1 FROM media_folders WHERE parent_id IS ? AND lower(name) = lower(?) AND id IS NOT ?').get(parentId, name, exceptId);
+    if (taken) throw conflict(`Hier gibt es schon einen Ordner „${name}“.`);
+  }
+
+  /** Ordner samt allen Unterordnern */
+  private folderSubtree(id: number): number[] {
+    const rows = this.folderRows();
+    const ids = [id];
+    for (let i = 0; i < ids.length; i++) for (const r of rows) if (r.parent_id === ids[i]) ids.push(r.id);
+    return ids;
+  }
+
+  createFolder(rawName: string, parentId: number | null): MediaFolder {
+    const name = cleanFolderName(rawName);
+    const all = this.folders();
+    if (all.length >= MAX_FOLDERS) throw badRequest(`Mehr als ${MAX_FOLDERS} Ordner sind nicht möglich.`);
+    if (parentId !== null) {
+      const parent = all.find((f) => f.id === parentId);
+      if (!parent) throw notFound('Den übergeordneten Ordner gibt es nicht (mehr).');
+      if (parent.path.length >= MAX_FOLDER_DEPTH) throw badRequest(`Ordner lassen sich höchstens ${MAX_FOLDER_DEPTH} Ebenen tief verschachteln.`);
+    }
+    this.assertFreeName(parentId, name);
+    const res = this.db.prepare('INSERT INTO media_folders (parent_id, name, created_at) VALUES (?, ?, ?)').run(parentId, name, now());
+    return this.requireFolder(Number(res.lastInsertRowid));
+  }
+
+  /** Umbenennen und/oder in einen anderen Ordner verschieben */
+  updateFolder(id: number, patch: { name?: string; parentId?: number | null }): MediaFolder {
+    const folder = this.requireFolder(id);
+    const name = patch.name === undefined ? folder.name : cleanFolderName(patch.name);
+    const parentId = patch.parentId === undefined ? folder.parentId : patch.parentId;
+    if (parentId !== folder.parentId) {
+      const subtree = this.folderSubtree(id);
+      if (parentId !== null) {
+        if (subtree.includes(parentId)) throw badRequest('Ein Ordner kann nicht in sich selbst verschoben werden.');
+        const all = this.folders();
+        const parent = all.find((f) => f.id === parentId);
+        if (!parent) throw notFound('Den Zielordner gibt es nicht (mehr).');
+        const height = Math.max(...all.filter((f) => subtree.includes(f.id)).map((f) => f.path.length)) - folder.path.length + 1;
+        if (parent.path.length + height > MAX_FOLDER_DEPTH) throw badRequest(`Ordner lassen sich höchstens ${MAX_FOLDER_DEPTH} Ebenen tief verschachteln.`);
+      }
+    }
+    this.assertFreeName(parentId, name, id);
+    this.db.prepare('UPDATE media_folders SET name = ?, parent_id = ? WHERE id = ?').run(name, parentId, id);
+    return this.requireFolder(id);
+  }
+
+  /**
+   * Ordner auflösen: Er und seine Unterordner verschwinden, die Dateien darin bleiben erhalten und liegen danach
+   * eine Ebene höher.
+   */
+  deleteFolder(id: number): { folder: MediaFolder; moved: number } {
+    return this.db.transaction(() => {
+      const folder = this.requireFolder(id);
+      const ids = this.folderSubtree(id);
+      const marks = ids.map(() => '?').join(',');
+      const moved = this.db.prepare(`UPDATE media SET folder_id = ? WHERE folder_id IN (${marks})`).run(folder.parentId, ...ids).changes;
+      this.db.prepare(`DELETE FROM media_folders WHERE id IN (${marks})`).run(...ids);
+      return { folder, moved };
+    })();
+  }
+
+  /** Dateien in einen Ordner legen (null = oberste Ebene). Gibt zurück, wie viele es gab. */
+  move(ids: number[], folderId: number | null): number {
+    if (folderId !== null) this.requireFolder(folderId);
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return 0;
+    return this.db.prepare(`UPDATE media SET folder_id = ? WHERE id IN (${unique.map(() => '?').join(',')})`).run(folderId, ...unique).changes;
+  }
+
+  /**
+   * Ordner über seinen Pfad finden („Team/Portraits“). Mit `create` werden fehlende Ebenen angelegt.
+   * null = oberste Ebene (leerer Pfad) oder nicht gefunden.
+   */
+  folderByPath(path: string | string[], create = false): number | null {
+    const names = (Array.isArray(path) ? path : path.split('/')).map((n) => n.trim()).filter(Boolean);
+    let parentId: number | null = null;
+    for (const raw of names.slice(0, MAX_FOLDER_DEPTH)) {
+      const name = cleanFolderName(raw);
+      const found = this.db.prepare('SELECT id FROM media_folders WHERE parent_id IS ? AND lower(name) = lower(?)').get(parentId, name) as { id: number } | undefined;
+      if (found) parentId = found.id;
+      else if (create) parentId = this.createFolder(name, parentId).id;
+      else return null;
+    }
+    return parentId;
   }
 
   getByFilename(filename: string): MediaRecord | null {

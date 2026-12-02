@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import {
   PhArrowElbowDownLeft,
   PhClockCounterClockwise,
+  PhDatabase,
   PhFileText,
   PhFolderSimple,
   PhGearSix,
@@ -24,6 +25,7 @@ import {
   PhUsers,
 } from '@phosphor-icons/vue';
 import { palette } from '../lib/palette';
+import { http } from '../lib/api';
 import { loadPages, pageStore } from '../lib/stores';
 import { can } from '../lib/session';
 
@@ -32,6 +34,8 @@ interface Item {
   group: string;
   label: string;
   hint?: string;
+  /** Textausschnitt um die Fundstelle (Suche im Inhalt) */
+  snippet?: string;
   icon: Component;
   run: () => void;
 }
@@ -49,7 +53,7 @@ const staticItems = computed<Item[]>(() =>
     { id: 'upload', group: 'Aktionen', label: 'Dateien hochladen', icon: PhImages, run: go('/media'), perm: 'media.manage' },
     { id: 'nav-home', group: 'Bereiche', label: 'Übersicht', icon: PhSquaresFour, run: go('/') },
     { id: 'nav-pages', group: 'Bereiche', label: 'Seiten', icon: PhTreeStructure, run: go('/pages'), perm: 'pages.view' },
-    { id: 'nav-visual', group: 'Bereiche', label: 'Vorschau (visuell bearbeiten)', icon: PhMonitorPlay, run: go('/visual'), perm: 'pages.view' },
+    { id: 'nav-visual', group: 'Bereiche', label: 'Visuell bearbeiten', icon: PhMonitorPlay, run: go('/visual'), perm: 'pages.view' },
     { id: 'nav-types', group: 'Bereiche', label: 'Inhaltstypen', icon: PhShapes, run: go('/content-types'), perm: 'pages.view' },
     { id: 'nav-media', group: 'Bereiche', label: 'Medien', icon: PhImages, run: go('/media'), perm: 'media.view' },
     { id: 'nav-redirects', group: 'Bereiche', label: 'Weiterleitungen', icon: PhArrowsSplit, run: go('/redirects'), perm: 'redirects.manage' },
@@ -76,9 +80,51 @@ const pageItems = computed<Item[]>(() =>
     : [],
 );
 
+// Suche im Inhalt: Texte der Seiten, Datensätze, Dateien (vom Server, leicht verzögert)
+interface Hit {
+  kind: 'page' | 'record' | 'media';
+  id: number;
+  title: string;
+  info: string;
+  snippet: string;
+  to: string;
+}
+const hits = ref<Hit[]>([]);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let searchRun = 0;
+watch(
+  () => palette.query,
+  (query) => {
+    clearTimeout(searchTimer);
+    const q = query.trim();
+    const run = ++searchRun;
+    if (q.length < 2) return void (hits.value = []);
+    searchTimer = setTimeout(async () => {
+      const res = await http.get<{ hits: Hit[] }>(`/api/admin/search?q=${encodeURIComponent(q)}`).catch(() => ({ hits: [] as Hit[] }));
+      if (run === searchRun) hits.value = res.hits;
+    }, 160);
+  },
+);
+const HIT_GROUP = { page: 'Im Inhalt gefunden', record: 'Datensätze', media: 'Dateien' } as const;
+const HIT_ICON = { page: PhFileText, record: PhDatabase, media: PhImages } as const;
+
 const results = computed(() => {
   const q = palette.query.trim().toLowerCase();
   if (!q) return [...staticItems.value.slice(0, 3), ...pageItems.value.slice(0, 6), ...staticItems.value.slice(3)];
+  return [...localResults.value, ...contentResults.value];
+});
+
+/** Treffer aus dem Inhalt – ohne Seiten, die schon über ihren Titel gefunden wurden */
+const contentResults = computed<Item[]>(() => {
+  const known = new Set(localResults.value.map((i) => i.id));
+  return hits.value
+    .filter((h) => h.kind !== 'page' || !known.has(`page-${h.id}`))
+    .sort((a, b) => Object.keys(HIT_GROUP).indexOf(a.kind) - Object.keys(HIT_GROUP).indexOf(b.kind))
+    .map((h) => ({ id: `hit-${h.kind}-${h.id}`, group: HIT_GROUP[h.kind], label: h.title, hint: h.info, snippet: h.snippet, icon: HIT_ICON[h.kind], run: go(h.to) }));
+});
+
+const localResults = computed(() => {
+  const q = palette.query.trim().toLowerCase();
   const score = (i: Item) => {
     const label = i.label.toLowerCase();
     if (label.startsWith(q)) return 3;
@@ -175,7 +221,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             ref="input"
             v-model="palette.query"
             class="h-16 w-full bg-transparent text-[18px] tracking-[-0.01em] outline-none placeholder:text-ink-3 focus-visible:ring-0"
-            placeholder="Seite finden oder Aktion ausführen …"
+            placeholder="Seite, Text oder Aktion suchen …"
             aria-label="Suche"
           />
           <kbd class="kbd shrink-0">esc</kbd>
@@ -194,9 +240,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
               @click="run(item)"
             >
               <component :is="item.icon" :size="18" :class="index === active ? '' : 'text-ink-3'" />
-              <span class="truncate text-[15px] font-medium">{{ item.label }}</span>
-              <span v-if="item.hint" class="truncate font-mono text-[12.5px]" :class="index === active ? 'opacity-75' : 'text-ink-3'">{{ item.hint }}</span>
-              <span class="flex-1" />
+              <span class="shrink-0 truncate text-[15px] font-medium" :class="item.snippet ? 'max-w-[45%]' : 'max-w-full shrink'">{{ item.label }}</span>
+              <span v-if="item.hint" class="shrink-0 truncate font-mono text-[12.5px]" :class="index === active ? 'opacity-75' : 'text-ink-3'">{{ item.hint }}</span>
+              <span v-if="item.snippet" class="min-w-0 flex-1 truncate text-[13px]" :class="index === active ? 'opacity-80' : 'text-ink-3'">{{ item.snippet }}</span>
+              <span v-else class="flex-1" />
               <PhArrowElbowDownLeft v-if="index === active" :size="15" />
             </button>
           </div>

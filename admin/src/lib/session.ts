@@ -13,7 +13,7 @@ export const session = reactive({
   brandColor: 'green',
   /** Eigenes Logo/Favicon des Projekts (fertige Bild-Adressen); null = Mediend-Standard */
   /** Eigene Bereiche eingeschalteter Extensions (Menüpunkte unter „Erweiterungen“) */
-  modules: [] as { extension: string; extensionTitle: string; key: string; label: string; icon: string }[],
+  modules: [] as { extension: string; extensionTitle: string; key: string; label: string; icon: string; ai?: boolean }[],
   logoUrl: null as string | null,
   faviconUrl: null as string | null,
   languages: [{ code: 'de', name: 'Deutsch' }] as Language[],

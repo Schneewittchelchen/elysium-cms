@@ -7,6 +7,7 @@ import { SLUG_PATTERN, isSafeUrl } from '../lib/text';
 import { emptyData, normalizeData, normalizeDataLoose, type FieldDef } from '../content/fields';
 import type { FastifyRequest } from 'fastify';
 import { contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
+import { generateVueComponent, pascal } from '../content/typegen';
 import { parseId } from './helpers';
 
 const slugSchema = z.string().trim().max(80).regex(SLUG_PATTERN, 'Nur Kleinbuchstaben, Ziffern und Bindestriche');
@@ -402,9 +403,9 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         if (page) await ctx.extensions.runBefore('page:beforeDelete', { page, userId: uid(req) });
       }
     }
-    const removed = pages.delete(target.id);
+    const { removed } = ctx.trash.deletePage(target.id, uid(req));
     const [root] = removed;
-    ctx.audit(req, 'page.delete', 'page', root.id, `Seite „${root.title}“ gelöscht (${removed.length} Seite(n) insgesamt)`);
+    ctx.audit(req, 'page.delete', 'page', root.id, `Seite „${root.title}“ in den Papierkorb gelegt (${removed.length} Seite(n) insgesamt)`);
     for (const page of removed) void ctx.extensions.emit('page:afterDelete', { page, userId: uid(req) });
     return { deleted: removed.length };
   });
@@ -525,6 +526,14 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/admin/content-types/:key', { preHandler: guard('pages.view') }, async (req) => {
     const { key } = z.object({ key: z.string().max(60) }).parse(req.params);
     return { ...contentTypes.require(key), usage: contentTypes.usage(key) };
+  });
+
+  // Vue-Gerüst für die Frontend-Komponente eines Elementtyps
+  app.get('/api/admin/content-types/:key/component', { preHandler: guard('pages.view') }, async (req) => {
+    const { key } = z.object({ key: z.string().max(60) }).parse(req.params);
+    const type = contentTypes.require(key);
+    if (type.kind !== 'element') throw badRequest('Ein Gerüst gibt es nur für Elementtypen – Datensätze stellt das Frontend in eigenen Listen und Detailseiten dar.');
+    return { file: `${pascal(type.key)}.vue`, code: generateVueComponent(type) };
   });
 
   app.post('/api/admin/content-types', { preHandler: guard('contentTypes.manage') }, async (req) => {

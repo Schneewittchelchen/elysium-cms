@@ -76,6 +76,7 @@ const bundleSchema = z.object({
         alt: z.string().default(''),
         focusX: z.number().nullable().optional(),
         focusY: z.number().nullable().optional(),
+        folder: z.string().max(400).optional(),
         file: z.string().optional(),
       }),
     )
@@ -122,6 +123,7 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
   const site = ctx.settings.site();
   const pages = ctx.pages.all();
   const usedMedia = ctx.media.list({ limit: 100_000, offset: 0 }).items;
+  const folderPaths = new Map(ctx.media.folders().map((f) => [f.id, f.path.join('/')]));
   return {
     format: EXPORT_FORMAT,
     version: 1,
@@ -148,6 +150,7 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
       alt: m.alt,
       focusX: m.focusX,
       focusY: m.focusY,
+      ...(m.folderId !== null && folderPaths.has(m.folderId) ? { folder: folderPaths.get(m.folderId) } : {}),
       ...(opts.withFiles && fs.existsSync(ctx.media.filePath(m)) ? { file: fs.readFileSync(ctx.media.filePath(m)).toString('base64') } : {}),
     })),
     pages: pages.map((p) => {
@@ -232,7 +235,7 @@ export function importContent(
   const mediaMap = new Map<number, number>();
   for (const m of bundle.media) {
     if (!m.file) continue;
-    const stored = ctx.media.store(Buffer.from(m.file, 'base64'), m.originalName, opts.userId);
+    const stored = ctx.media.store(Buffer.from(m.file, 'base64'), m.originalName, opts.userId, m.folder ? ctx.media.folderByPath(m.folder, true) : null);
     ctx.media.update(stored.id, { alt: m.alt, focusX: m.focusX ?? null, focusY: m.focusY ?? null });
     mediaMap.set(m.id, stored.id);
     result.media++;

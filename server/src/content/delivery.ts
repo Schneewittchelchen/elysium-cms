@@ -9,6 +9,7 @@ import { recordTitle, type RecordService } from './records';
 import type { ExtensionManager } from '../extensions/manager';
 import type { SettingsService } from '../core/settings';
 import type {
+  ElementRecord,
   ContentTypeDef,
   DeliveryAlternate,
   DeliveryLink,
@@ -21,6 +22,7 @@ import type {
   PageTranslation,
 } from '../core/types';
 import { isPlainObject, isSafeUrl } from '../lib/text';
+import { fieldTexts, match, tokenize } from './search';
 
 /** Vollständig aufgelöste verknüpfte Datensätze pro Antwort (siehe resolveRecord) */
 const RECORD_BUDGET = 300;
@@ -276,35 +278,12 @@ export class DeliveryService {
       cursor = cursor.parentId != null ? snap.byId.get(cursor.parentId) : undefined;
     }
 
-    // Live: eingefrorene Version. Vorschau: Arbeitskopie (inkl. unveröffentlichter Änderungen).
-    const live = opts.preview ? null : this.versions.live(page);
-    const all = live ? live.elements : this.elements.forPage(page.id, true);
-    const translated = snap.isDefault
-      ? new Map<number, Record<string, unknown>>()
-      : live
-        ? live.translations(snap.lang)
-        : this.translations.elementsFor(snap.lang, all.map((e) => e.id));
-    const nowMs = Date.now();
-    const env = opts.env?.toLowerCase();
-    const elements = [];
-    for (const el of all) {
-      const type = this.contentTypes.get(el.type);
-      if (!type) continue; // z. B. Typ einer deaktivierten Extension
-      const draft = opts.preview ? opts.drafts?.get(el.id) : undefined;
-      if (draft?.hidden ?? el.hidden) continue;
-      const s = draft?.settings ?? el.settings;
-      // Zeitfenster gilt live; in der Vorschau sieht man auch geplante/abgelaufene Elemente
-      if (!opts.preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
-      // Auf Umgebungen beschränkte Elemente nur ausliefern, wenn sich das Frontend passend ausweist
-      if (s.environments?.length && !(env && s.environments.some((e) => e.toLowerCase() === env))) continue;
-      const data = draft?.data ?? translated.get(el.id) ?? el.data;
-      elements.push({
-        id: el.id,
-        type: el.type,
-        ...(s.anchor ? { anchor: s.anchor } : {}),
-        data: this.resolveFields(type.fields, data, snap, opts, mediaCache),
-      });
-    }
+    const elements = this.deliveredElements(page, snap, opts).map(({ el, type, data, settings }) => ({
+      id: el.id,
+      type: el.type,
+      ...(settings.anchor ? { anchor: settings.anchor } : {}),
+      data: this.resolveFields(type.fields, data, snap, opts, mediaCache),
+    }));
 
     const meta: Record<string, unknown> = {
       seoTitle: eff.meta.seoTitle || eff.title,
@@ -337,6 +316,66 @@ export class DeliveryService {
       elements,
     };
     return this.extensions.applyTransform('delivery:page', value, { preview: opts.preview });
+  }
+
+  /**
+   * Die Elemente einer Seite, wie sie ausgeliefert werden – in der richtigen Sprache und ohne alles, was Besucher
+   * nicht sehen (ausgeblendet, außerhalb des Zeitfensters, andere Umgebung, unbekannter Typ).
+   */
+  private deliveredElements(page: PageRecord, snap: Snapshot, opts: DeliveryOptions) {
+    // Live: eingefrorene Version. Vorschau: Arbeitskopie (inkl. unveröffentlichter Änderungen).
+    const live = opts.preview ? null : this.versions.live(page);
+    const all = live ? live.elements : this.elements.forPage(page.id, true);
+    const translated = snap.isDefault
+      ? new Map<number, Record<string, unknown>>()
+      : live
+        ? live.translations(snap.lang)
+        : this.translations.elementsFor(snap.lang, all.map((e) => e.id));
+    const nowMs = Date.now();
+    const env = opts.env?.toLowerCase();
+    const out: { el: ElementRecord; type: ContentTypeDef; data: Record<string, unknown>; settings: ElementSettings }[] = [];
+    for (const el of all) {
+      const type = this.contentTypes.get(el.type);
+      if (!type) continue; // z. B. Typ einer deaktivierten Extension
+      const draft = opts.preview ? opts.drafts?.get(el.id) : undefined;
+      if (draft?.hidden ?? el.hidden) continue;
+      const s = draft?.settings ?? el.settings;
+      // Zeitfenster gilt live; in der Vorschau sieht man auch geplante/abgelaufene Elemente
+      if (!opts.preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
+      // Auf Umgebungen beschränkte Elemente nur ausliefern, wenn sich das Frontend passend ausweist
+      if (s.environments?.length && !(env && s.environments.some((e) => e.toLowerCase() === env))) continue;
+      out.push({ el, type, data: draft?.data ?? translated.get(el.id) ?? el.data, settings: s });
+    }
+    return out;
+  }
+
+  /**
+   * Volltextsuche für Frontends: durchsucht Titel und Texte aller Seiten und Datensätze, die in dieser Sprache
+   * und Umgebung ausgeliefert werden. Jeder Suchbegriff muss vorkommen; Treffer im Titel stehen oben.
+   */
+  search(query: string, opts: DeliveryOptions, limit: number) {
+    const terms = tokenize(query);
+    if (!terms.length) return [];
+    const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);
+    const typeFields = (key: string) => this.contentTypes.get(key)?.fields ?? null;
+    const hits: ({ score: number; title: string; snippet: string } & ({ kind: 'page'; id: number; path: string; lang: string } | { kind: 'record'; id: number; type: string }))[] = [];
+
+    for (const p of snap.pages) {
+      if (p.kind !== 'page' || !snap.visible.has(p.id)) continue;
+      const eff = this.effective(p, snap);
+      const parts = [eff.meta.seoDescription ?? '', ...this.deliveredElements(p, snap, opts).flatMap(({ type, data }) => fieldTexts(type.fields, data, typeFields))];
+      const m = match(terms, eff.title, parts.filter(Boolean));
+      if (m) hits.push({ kind: 'page', id: p.id, title: eff.title, path: snap.paths.get(p.id)!, lang: snap.lang, snippet: m.snippet, score: m.score });
+    }
+    for (const type of this.contentTypes.list()) {
+      if (type.kind !== 'record') continue;
+      for (const rec of this.records.deliverableList(type.key, opts.preview, { limit: 1000, offset: 0 }).items) {
+        const title = recordTitle(type.fields, rec.data, rec.id);
+        const m = match(terms, title, fieldTexts(type.fields, rec.data, typeFields));
+        if (m) hits.push({ kind: 'record', id: rec.id, type: type.key, title, snippet: m.snippet, score: m.score });
+      }
+    }
+    return hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'de')).slice(0, limit);
   }
 
   private buildNavigation(snap: Snapshot): DeliveryNavItem[] {

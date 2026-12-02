@@ -5,17 +5,22 @@ import { now } from '../db/connection';
 import { SettingsService } from './settings';
 import { PermissionRegistry } from '../auth/permissions';
 import { ExtensionManager } from '../extensions/manager';
-import { ContentTypeService } from '../content/content-types';
+import { ContentTypeService, contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
 import { PageService } from '../content/pages';
 import { ElementService } from '../content/elements';
 import { MediaService } from '../content/media';
+import { WebhookService } from './webhooks';
+import { BackupService } from './backups';
+import { mediaUsage } from '../content/usage';
 import { DeliveryService } from '../content/delivery';
 import { TranslationService } from '../content/translations';
 import { RedirectService } from '../content/redirects';
 import { VersionService } from '../content/versions';
 import { RecordService } from '../content/records';
+import { TrashService } from '../content/trash';
 import { normalizeData, type ValueContext } from '../content/fields';
-import { notFound } from '../lib/errors';
+import { HttpError, badRequest, notFound } from '../lib/errors';
+import { slugify } from '../lib/text';
 import { randomToken } from '../lib/crypto';
 
 export interface AppContext {
@@ -34,6 +39,9 @@ export interface AppContext {
   redirects: RedirectService;
   versions: VersionService;
   records: RecordService;
+  trash: TrashService;
+  webhooks: WebhookService;
+  backups: BackupService;
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
   install: { token: string | null };
@@ -54,6 +62,9 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
   const records = new RecordService(db, (key) => contentTypes.get(key)?.fields ?? null);
   // Bestand/Import: veröffentlichte Seiten ohne Live-Version einfrieren
   if (settings.isInstalled()) versions.ensureLive();
+  const trash = new TrashService(db, pages, records);
+  const webhooks = new WebhookService(db, log);
+  extensions.onAny((event, payload) => webhooks.dispatch(event, payload));
   const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions, records);
   const values: ValueContext = {
     mediaExists: (id) => media.exists(id),
@@ -73,8 +84,105 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
       list: () => pages.all(),
       get: (id) => pages.get(id),
       path: (id) => (pages.exists(id) ? pages.pathOf(id) : null),
+      create: (input, opts) => {
+        const title = String(input.title ?? '').trim().slice(0, 200);
+        if (!title) throw badRequest('Titel fehlt.');
+        const parentId = input.parentId ?? null;
+        const kind = input.kind ?? 'page';
+        if (!['page', 'folder', 'link'].includes(kind)) throw badRequest('Unbekannte Seitenart.');
+        const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+        const meta = {
+          ...(text(input.meta?.seoTitle, 200) ? { seoTitle: text(input.meta?.seoTitle, 200) } : {}),
+          ...(text(input.meta?.seoDescription, 500) ? { seoDescription: text(input.meta?.seoDescription, 500) } : {}),
+          ...(text(input.meta?.navTitle, 200) ? { navTitle: text(input.meta?.navTitle, 200) } : {}),
+        };
+        return db.transaction(() => {
+          if (parentId !== null && !pages.exists(parentId)) throw badRequest('Übergeordnete Seite existiert nicht.');
+          // Slug immer säubern und eindeutig machen – eine Extension soll daran nicht scheitern. Eindeutig heißt:
+          // in der Ebene (freeSlug) und als Pfad (Unterseiten der Startseite teilen sich die Pfade mit der obersten Ebene).
+          const base = slugify(input.slug || title).slice(0, 70) || 'seite';
+          for (let n = 1; ; n++) {
+            const slug = n === 1 ? pages.freeSlug(parentId, base) : `${base}-${n}`;
+            try {
+              const page = pages.create({ parentId, title, slug, kind }, opts?.userId ?? null);
+              return Object.keys(meta).length ? pages.update(page.id, { meta: { ...page.meta, ...meta } }, opts?.userId ?? null) : page;
+            } catch (err) {
+              if (!(err instanceof HttpError) || err.statusCode !== 409 || n >= 30) throw err;
+            }
+          }
+        })();
+      },
+      update: (id, input, opts) => {
+        const page = pages.get(id);
+        if (!page) throw notFound('Seite nicht gefunden.');
+        const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+        const title = text(input.title, 200);
+        // Text setzt die Angabe, null leert sie, alles andere (auch ein leerer Text) lässt sie, wie sie ist
+        const meta = { ...page.meta };
+        let changed = false;
+        for (const [key, max] of [['seoTitle', 200], ['seoDescription', 500], ['navTitle', 200]] as const) {
+          const value = input.meta?.[key];
+          if (value === null && key in meta) {
+            delete meta[key];
+            changed = true;
+          } else if (text(value, max)) {
+            meta[key] = text(value, max);
+            changed = true;
+          }
+        }
+        if (!title && !changed) return page;
+        return pages.update(id, { ...(title ? { title } : {}), ...(changed ? { meta } : {}) }, opts?.userId ?? null);
+      },
+      delete: (id, opts) => trash.deletePage(id, opts?.userId ?? null),
     },
-    elements: { forPage: (pageId) => elements.forPage(pageId) },
+    elements: {
+      forPage: (pageId) => elements.forPage(pageId),
+      snapshot: (id) => elements.snapshot(id),
+      restore: (snapshot, opts) => elements.restore(snapshot, opts?.userId ?? null),
+      move: (id, index, opts) => {
+        const el = elements.get(id);
+        if (!el) throw notFound('Element nicht gefunden.');
+        return elements.move(id, el.pageId, Math.max(0, Math.round(index)), opts?.userId ?? null);
+      },
+      update: (id, data, opts) => {
+        const el = elements.get(id);
+        if (!el) throw notFound('Element nicht gefunden.');
+        const type = contentTypes.get(el.type);
+        if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
+        return elements.update(id, { data: normalizeData(type.fields, data, values) }, opts?.userId ?? null);
+      },
+      delete: (id, opts) => {
+        if (!elements.get(id)) throw notFound('Element nicht gefunden.');
+        elements.delete(id, opts?.userId ?? null);
+      },
+      create: (pageId, typeKey, data, opts) => {
+        const page = pages.get(pageId);
+        if (!page) throw notFound('Seite nicht gefunden.');
+        if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
+        const type = contentTypes.get(typeKey);
+        if (!type || type.kind !== 'element') throw notFound(`Inhaltstyp „${typeKey}“ gibt es nicht.`);
+        return elements.create(pageId, type.key, normalizeData(type.fields, data, values), opts?.index, opts?.userId ?? null);
+      },
+    },
+    contentTypes: {
+      list: () => contentTypes.list(),
+      create: (input) => {
+        const key = contentTypeKeySchema.safeParse(input.key);
+        const def = contentTypeInputSchema.safeParse({ name: input.name, description: input.description, icon: input.icon, group: input.group, kind: input.kind ?? 'element', fields: input.fields });
+        if (!key.success || !def.success) {
+          const issue = (key.success ? def.error : key.error)?.issues[0];
+          throw badRequest(`Ungültiger Inhaltstyp${issue ? `: ${[...issue.path, issue.message].join(' ')}` : ''}.`);
+        }
+        return contentTypes.create(key.data, def.data);
+      },
+      delete: (key) => contentTypes.delete(key),
+    },
+    trash: {
+      restore: (trashId, opts) => {
+        const { kind, id } = trash.restore(trashId, { publish: opts?.publish ?? false });
+        return { kind, id };
+      },
+    },
     records: {
       list: (type) => records.list(recordType(type).key),
       get: (id) => records.get(id),
@@ -93,9 +201,58 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
         return records.publish(id, userId, normalizeData(recordType(rec.type).fields, rec.data, values));
       },
       unpublish: (id) => records.unpublish(id),
-      delete: (id) => void records.delete(id),
+      delete: (id, opts) => void trash.deleteRecord(id, opts?.userId ?? null, contentTypes.get(records.require(id).type)?.name),
     },
-    media: { get: (id) => media.get(id) },
+    media: {
+      get: (id) => media.get(id),
+      list: (opts) => {
+        const folder = opts?.folder ? media.folderByPath(opts.folder) : undefined;
+        if (folder === null) return [];
+        return media.list({ kind: opts?.kind, folder, limit: Math.min(Math.max(Math.round(opts?.limit ?? 50), 1), 200), offset: 0 }).items;
+      },
+      folders: () => media.folders(),
+      usage: (id) => mediaUsage({ db, contentTypes, pages, records, settings }, id),
+      upload: (data, name, opts) => {
+        const file = media.store(data, name, opts?.userId ?? null, opts?.folder ? media.folderByPath(opts.folder, true) : null);
+        const alt = (opts?.alt ?? '').trim().slice(0, 300);
+        return alt ? (media.update(file.id, { alt }) ?? file) : file;
+      },
+      delete: (id) => void media.delete(id),
+    },
+    translations: (() => {
+      const lang = (code: string) => {
+        const all = settings.site().languages.map((l) => l.code);
+        if (!all.includes(code)) throw badRequest(`Sprache „${code}“ ist nicht eingerichtet.`);
+        if (code === all[0]) throw badRequest('Die Standardsprache wird direkt an der Seite gepflegt.');
+        return code;
+      };
+      return {
+        languages: () => settings.site().languages.map((l) => ({ code: l.code, name: l.name })),
+        page: (pageId, code) => translations.page(pageId, code),
+        elements: (pageId, code) => Object.fromEntries(translations.elementsFor(code, elements.forPage(pageId).map((e) => e.id))),
+        setPage: (pageId, code, input, opts) => {
+          const page = pages.get(pageId);
+          if (!page) throw notFound('Seite nicht gefunden.');
+          const title = input.title.trim().slice(0, 200);
+          if (!title) throw badRequest('Titel fehlt.');
+          const existing = translations.page(pageId, lang(code));
+          const meta = { ...(existing?.meta ?? {}) };
+          if (input.seoTitle?.trim()) meta.seoTitle = input.seoTitle.trim().slice(0, 120);
+          if (input.seoDescription?.trim()) meta.seoDescription = input.seoDescription.trim().slice(0, 320);
+          const slug = input.slug?.trim() || existing?.slug || page.slug;
+          return translations.upsertPage(pageId, code, { title, slug, meta, status: existing?.status ?? 'draft' }, opts?.userId ?? null);
+        },
+        setElement: (elementId, code, data, opts) => {
+          const el = elements.get(elementId);
+          if (!el) throw notFound('Element nicht gefunden.');
+          const type = contentTypes.get(el.type);
+          if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
+          const normalized = normalizeData(type.fields, data, values);
+          translations.upsertElement(elementId, lang(code), normalized, opts?.userId ?? null);
+          return normalized;
+        },
+      };
+    })(),
   }));
 
   const auditStmt = db.prepare(
@@ -118,6 +275,9 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     redirects: new RedirectService(db),
     versions,
     records,
+    trash,
+    webhooks,
+    backups: new BackupService(db, settings, config, log),
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {

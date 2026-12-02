@@ -13,6 +13,7 @@ import {
   PhPuzzlePiece,
   PhMonitorPlay,
   PhArrowsSplit,
+  PhTrash,
   PhShapes,
   PhSidebarSimple,
   PhShieldCheck,
@@ -49,17 +50,18 @@ const groups = computed(() => {
       items: [
         { to: '/', label: 'Übersicht', icon: PhSquaresFour, exact: true },
         { to: '/pages', label: 'Seiten', icon: PhTreeStructure, perm: 'pages.view' },
-        { to: '/visual', label: 'Vorschau', icon: PhMonitorPlay, perm: 'pages.view' },
+        { to: '/visual', label: 'Visuell bearbeiten', icon: PhMonitorPlay, perm: 'pages.view' },
         { to: '/records', label: 'Datensätze', icon: PhDatabase, perm: 'pages.view' },
         { to: '/content-types', label: 'Inhaltstypen', icon: PhShapes, perm: 'pages.view' },
         { to: '/media', label: 'Medien', icon: PhImages, perm: 'media.view' },
         { to: '/redirects', label: 'Weiterleitungen', icon: PhArrowsSplit, perm: 'redirects.manage' },
+        { to: '/trash', label: 'Papierkorb', icon: PhTrash, perm: 'pages.view' },
       ],
     },
     // Eigene Bereiche eingeschalteter Extensions (der Server liefert nur, was der Benutzer sehen darf)
     {
       label: 'Erweiterungen',
-      items: session.modules.map((m) => ({ to: `/ext/${m.extension}/${m.key}`, label: m.label, icon: TYPE_ICONS[m.icon] ?? PhPuzzlePiece })),
+      items: session.modules.map((m) => ({ to: `/ext/${m.extension}/${m.key}`, label: m.label, icon: TYPE_ICONS[m.icon] ?? PhPuzzlePiece, ai: !!m.ai })),
     },
     {
       label: 'Verwaltung',
@@ -140,7 +142,7 @@ async function signOut() {
 
       <button
         v-if="collapsed"
-        class="mx-auto mb-6 grid size-10 place-items-center rounded-[10px] border border-line bg-surface/70 text-ink-3 shadow-card transition hover:bg-surface hover:text-ink-2"
+        class="mx-auto mb-6 grid size-10 place-items-center rounded-sm border border-line-strong bg-surface text-ink-2 transition-colors hover:border-ink-3/60 hover:text-ink"
         :title="`Suchen (${isMac ? '⌘' : 'Strg+'}K)`"
         @click="openPalette()"
       >
@@ -148,12 +150,12 @@ async function signOut() {
       </button>
       <button
         v-else
-        class="mb-6 flex h-10 items-center gap-2.5 rounded-[10px] border border-line bg-surface/70 px-3 text-[14.5px] text-ink-3 shadow-card transition hover:bg-surface hover:text-ink-2"
+        class="mb-6 flex h-10 items-center gap-3 rounded-sm border border-line-strong bg-surface px-3 text-[14.5px] text-ink-3 transition-colors hover:border-ink-3/60 hover:text-ink-2"
         @click="openPalette()"
       >
-        <PhMagnifyingGlass :size="17" />
+        <PhMagnifyingGlass :size="17" class="text-ink-2" />
         <span class="flex-1 text-left">Suchen …</span>
-        <span class="flex gap-1"><kbd class="kbd">{{ isMac ? '⌘' : 'Strg' }}</kbd><kbd class="kbd">K</kbd></span>
+        <span class="font-mono text-[12px] tracking-wide text-ink-3">{{ isMac ? '⌘K' : 'Strg K' }}</span>
       </button>
 
       <div class="-mx-1 flex-1 overflow-y-auto px-1">
@@ -184,7 +186,7 @@ async function signOut() {
                 :is="item.icon"
                 :size="19"
                 :weight="(item.exact ? isExactActive : isActive) ? 'fill' : 'regular'"
-                :class="(item.exact ? isExactActive : isActive) ? 'text-brand' : 'text-ink-3'"
+                :class="[(item.exact ? isExactActive : isActive) ? 'text-brand' : 'text-ink-3', 'ai' in item && item.ai && 'ai-icon']"
               />
               <template v-if="!collapsed">{{ item.label }}</template>
             </a>

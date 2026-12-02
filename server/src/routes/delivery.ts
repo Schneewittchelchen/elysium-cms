@@ -5,6 +5,7 @@ import { now } from '../db/connection';
 import { sha256 } from '../lib/crypto';
 import { HttpError, notFound } from '../lib/errors';
 import { normalizePath, type DeliveryOptions } from '../content/delivery';
+import { generateTypes } from '../content/typegen';
 
 /**
  * Delivery-API – bewusst simpel:
@@ -19,6 +20,26 @@ import { normalizePath, type DeliveryOptions } from '../content/delivery';
  * `?preview=1` und einem Preview-Token (Authorization: Bearer mdt_…) oder als angemeldeter Redakteur.
  */
 export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
+  /**
+   * ETag für öffentliche Antworten: Wer die aktuelle Fassung schon hat (Browser, CDN, Build-Werkzeug), bekommt auf
+   * die Nachfrage nur „304 Not Modified“ statt noch einmal das ganze JSON. Persönliche Antworten (Vorschau, Token,
+   * Anmeldung) bleiben außen vor – sie werden ohnehin nie zwischengespeichert.
+   */
+  app.addHook('onSend', async (req, reply, payload) => {
+    if (req.method !== 'GET' || reply.statusCode !== 200 || typeof payload !== 'string') return payload;
+    const url = req.url.split('?')[0]!;
+    if (url !== '/page' && !url.startsWith('/page/') && !url.startsWith('/api/delivery/')) return payload;
+    if (!String(reply.getHeader('cache-control') ?? '').startsWith('public')) return payload;
+    const etag = `"${sha256(payload).slice(0, 32)}"`;
+    reply.header('ETag', etag);
+    const known = req.headers['if-none-match'];
+    if (known && known.split(',').some((v) => v.trim().replace(/^W\//, '') === etag)) {
+      reply.code(304);
+      return '';
+    }
+    return payload;
+  });
+
   // „Zuletzt verwendet“ höchstens einmal pro Minute schreiben – nicht bei jeder einzelnen Anfrage
   const touchToken = ctx.db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)');
 
@@ -51,7 +72,16 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     const personalized = !!scope || !!req.auth || !ctx.settings.site().deliveryPublic;
     reply.header('Vary', 'Authorization, Cookie, X-Mediend-Env');
-    reply.header('Cache-Control', personalized || wantsPreview ? 'private, no-store' : 'public, max-age=0, must-revalidate');
+    const shared = ctx.settings.site().deliveryCacheSeconds;
+    reply.header(
+      'Cache-Control',
+      personalized || wantsPreview
+        ? 'private, no-store'
+        : shared > 0
+          ? // CDNs dürfen eine Weile aus dem Zwischenspeicher antworten und im Hintergrund auffrischen; Browser fragen immer nach
+            `public, max-age=0, s-maxage=${shared}, stale-while-revalidate=${shared}`
+          : 'public, max-age=0, must-revalidate',
+    );
     const envRaw = (typeof query.env === 'string' ? query.env : undefined) ?? req.headers['x-mediend-env'];
     const env = typeof envRaw === 'string' && envRaw.length <= 40 ? envRaw : undefined;
     const lang = typeof query.lang === 'string' && /^[a-z]{2}(-[a-z]{2})?$/.test(query.lang) ? query.lang : undefined;
@@ -79,6 +109,20 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/delivery/navigation', async (req, reply) => ctx.delivery.navigation(access(req, reply)));
   app.get('/api/delivery/routes', async (req, reply) => ctx.delivery.routes(access(req, reply)));
+
+  // TypeScript-Typen für alles, was diese API liefert – erzeugt aus den Inhaltstypen
+  app.get('/api/delivery/types.ts', async (req, reply) => {
+    access(req, reply);
+    return reply.type('text/plain; charset=utf-8').send(generateTypes(ctx.contentTypes.list()));
+  });
+
+  // Volltextsuche über alles Ausgelieferte: ?q=begriff (&lang=, &limit=)
+  app.get('/api/delivery/search', async (req, reply) => {
+    const opts = access(req, reply);
+    const q = z.object({ q: z.string().trim().max(100).default(''), limit: z.coerce.number().int().min(1).max(50).default(20) }).parse(req.query ?? {});
+    const results = ctx.delivery.search(q.q, opts, q.limit);
+    return { query: q.q, total: results.length, results };
+  });
 
   // Datensätze (News, Produkte …): Liste (neueste zuerst, ?limit=&offset=) und einzeln
   app.get('/api/delivery/records/:type', async (req, reply) => {
