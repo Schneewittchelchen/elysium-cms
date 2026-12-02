@@ -247,6 +247,10 @@ export interface ContentApi {
     delete(id: number, opts?: { userId?: number | null }): void;
     /** Vollständiger Stand eines Elements samt Übersetzungen – vor dem Löschen merken, um es später zurückzuholen */
     snapshot(id: number): ElementSnapshot;
+    /** Ist die Seite gerade öffentlich erreichbar? (veröffentlicht, im Zeitfenster, alle übergeordneten Seiten ebenso) */
+    isPublic(pageId: number): boolean;
+    /** Die Elemente einer Seite, wie sie veröffentlicht sind – ohne Änderungen, die noch niemand veröffentlicht hat */
+    published(pageId: number): ElementRecord[];
     /** Gelöschtes Element aus seinem Stand zurückholen (frühere ID, frühere Stelle) */
     restore(snapshot: ElementSnapshot, opts?: { userId?: number | null }): ElementRecord;
     /** Element innerhalb seiner Seite an eine Position setzen (0 = ganz oben) */
@@ -354,6 +358,13 @@ export interface ExtensionContext {
   ): void;
   /** Erzeugt den Fehler, mit dem ein Vorher-Ereignis oder eine Modul-Aktion ablehnt: `throw ctx.reject('Grund')`. */
   reject(message: string): Error;
+  /**
+   * Daten per POST an eine im Backend einstellbare Adresse schicken (Benachrichtigung, Webhook). Im Unterschied zu
+   * `fetch` erreicht das im Produktivbetrieb keine internen Adressen des Servers und folgt keinen Weiterleitungen –
+   * für Adressen, die jemand im Backend einträgt, immer das hier verwenden. Objekte werden als JSON gesendet.
+   * Lehnt ab (Fehler), wenn die Adresse gesperrt oder nicht erreichbar ist.
+   */
+  post(url: string, body: unknown, options?: { headers?: Record<string, string>; timeoutMs?: number }): Promise<{ status: number }>;
   /** Inhaltstyp aus Code registrieren (im Backend schreibgeschützt). */
   registerContentType(def: ExtensionContentType): void;
   /** Datensatz-Typ (Sammlung) aus Code registrieren – z. B. als eigene Datenablage. Erscheint unter „Datensätze“. */

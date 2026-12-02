@@ -8,6 +8,7 @@ import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef, ty
 import type { PermissionRegistry } from '../auth/permissions';
 import { guard } from '../auth/guard';
 import { HttpError, notFound } from '../lib/errors';
+import { guardedPost } from '../lib/net';
 import type { ContentTypeDef } from '../core/types';
 import type {
   BackendModule,
@@ -87,6 +88,8 @@ export class ExtensionManager {
     private readonly db: DB,
     private readonly log: FastifyBaseLogger,
     private readonly permissions: PermissionRegistry,
+    /** Dürfen Extensions Adressen im internen Netz ansprechen? (wie bei den Webhooks: nur außerhalb des Produktivbetriebs) */
+    private readonly allowPrivateTargets = true,
   ) {
     const rows = db.prepare('SELECT name FROM extensions WHERE enabled = 1').all() as { name: string }[];
     for (const r of rows) this.enabled.add(r.name);
@@ -149,6 +152,13 @@ export class ExtensionManager {
       transform: (event, handler) => push(ext.transforms, event, handler),
       before: (event, handler) => push(ext.guards, event, handler),
       reject: (message) => new HttpError(422, 'REJECTED', String(message).slice(0, 500)),
+      post: (url, body, options) =>
+        guardedPost(url, {
+          body: typeof body === 'string' ? body : JSON.stringify(body),
+          headers: { ...(typeof body === 'string' ? {} : { 'content-type': 'application/json' }), ...options?.headers },
+          timeoutMs: Math.min(Math.max(options?.timeoutMs ?? 8000, 500), 30_000),
+          allowPrivate: this.allowPrivateTargets,
+        }),
       registerContentType: (type) => ext.contentTypes.push(this.typeFrom(type, 'element', def.name)),
       registerRecordType: (type) => ext.contentTypes.push(this.typeFrom(type, 'record', def.name)),
       registerBackendModule: (module) => {
