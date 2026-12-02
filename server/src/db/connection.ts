@@ -8,6 +8,17 @@ export type DB = Database.Database;
 export function openDatabase(file: string): DB {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file);
+  // In der Datenbank stehen Passwort-Hashes, Webhook-Schlüssel und Entwürfe: nur der eigene Benutzer darf sie lesen
+  // (sonst könnte das auf einem geteilten Server jedes andere Konto). SQLite legt -wal/-shm mit denselben Rechten an.
+  if (file !== ':memory:') {
+    for (const f of [file, `${file}-wal`, `${file}-shm`]) {
+      try {
+        if (fs.existsSync(f)) fs.chmodSync(f, 0o600);
+      } catch {
+        /* z. B. Windows oder fremder Besitzer – dann bleibt es beim Stand des Systems */
+      }
+    }
+  }
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
