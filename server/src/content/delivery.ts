@@ -4,9 +4,13 @@ import type { ElementService } from './elements';
 import type { MediaService } from './media';
 import type { ContentTypeService } from './content-types';
 import type { TranslationService } from './translations';
+import type { VersionService } from './versions';
+import { recordTitle, type RecordService } from './records';
 import type { ExtensionManager } from '../extensions/manager';
 import type { SettingsService } from '../core/settings';
 import type {
+  ElementRecord,
+  ContentTypeDef,
   DeliveryAlternate,
   DeliveryLink,
   DeliveryNavItem,
@@ -17,7 +21,11 @@ import type {
   PageRecord,
   PageTranslation,
 } from '../core/types';
-import { isPlainObject } from '../lib/text';
+import { isPlainObject, isSafeUrl } from '../lib/text';
+import { fieldTexts, match, tokenize } from './search';
+
+/** Vollständig aufgelöste verknüpfte Datensätze pro Antwort (siehe resolveRecord) */
+const RECORD_BUDGET = 300;
 
 interface Snapshot {
   lang: string;
@@ -47,6 +55,11 @@ export interface DeliveryOptions {
   lang?: string;
   /** Ungespeicherte Element-Entwürfe für die Live-Vorschau im Editor */
   drafts?: Map<number, ElementDraft>;
+  /**
+   * Vorschau eines angemeldeten Benutzers mit Seitenbereichen: Entwürfe gibt es nur innerhalb dieser Teilbäume,
+   * alles andere erscheint wie für Besucher (nur Veröffentlichtes). null/leer = keine Einschränkung.
+   */
+  mounts?: number[] | null;
 }
 
 const inWindow = (from: string | null | undefined, until: string | null | undefined, now: number) =>
@@ -61,6 +74,8 @@ export class DeliveryService {
     private readonly extensions: ExtensionManager,
     private readonly settings: SettingsService,
     private readonly translations: TranslationService,
+    private readonly versions: VersionService,
+    private readonly records: RecordService,
   ) {}
 
   languages() {
@@ -68,7 +83,7 @@ export class DeliveryService {
     return { codes: langs.map((l) => l.code), default: langs[0]?.code ?? 'de' };
   }
 
-  private snapshot(preview: boolean, langCode?: string): Snapshot {
+  private snapshot(preview: boolean, langCode?: string, envName?: string, mounts?: number[] | null): Snapshot {
     const site = this.settings.site();
     const { codes, default: def } = this.languages();
     const lang = langCode && codes.includes(langCode) ? langCode : def;
@@ -83,21 +98,45 @@ export class DeliveryService {
     }
     for (const list of children.values()) list.sort((a, b) => a.sorting - b.sorting || a.id - b.id);
 
+    // Vorschau gilt pro Seite: mit Seitenbereichen nur innerhalb der eigenen Teilbäume
+    const allowed = mounts?.length ? new Set(mounts) : null;
+    const previewCache = new Map<number, boolean>();
+    const previewFor = (id: number): boolean => {
+      if (!preview) return false;
+      if (!allowed) return true;
+      const hit = previewCache.get(id);
+      if (hit !== undefined) return hit;
+      let result = false;
+      let cursor = byId.get(id);
+      for (let guard = 0; cursor && guard < 200; guard++) {
+        if (allowed.has(cursor.id)) {
+          result = true;
+          break;
+        }
+        cursor = cursor.parentId != null ? byId.get(cursor.parentId) : undefined;
+      }
+      previewCache.set(id, result);
+      return result;
+    };
+
     const tr = isDefault ? new Map<number, PageTranslation>() : this.translations.pagesFor(lang);
-    const usable = (t: PageTranslation) => preview || t.status === 'published';
+    const usable = (t: PageTranslation) => previewFor(t.pageId) || t.status === 'published';
     const translation = (p: PageRecord) => {
       const t = tr.get(p.id);
       return t && usable(t) ? t : null;
     };
     const now = Date.now();
-    const live = (p: PageRecord) => preview || (p.status === 'published' && inWindow(p.publishAt, p.unpublishAt, now));
+    const live = (p: PageRecord) => previewFor(p.id) || (p.status === 'published' && inWindow(p.publishAt, p.unpublishAt, now));
     const inLanguage = (p: PageRecord) => isDefault || !!translation(p) || site.languageFallback;
+    // Auf Umgebungen beschränkte Seiten (z. B. „nur Staging“) gibt es nur, wenn sich das Frontend passend ausweist
+    const env = envName?.toLowerCase();
+    const inEnvironment = (p: PageRecord) => !p.environments.length || (!!env && p.environments.some((e) => e.toLowerCase() === env));
 
-    // Sichtbar = selbst live (Ordner zählen nicht), in dieser Sprache vorhanden, alle Vorfahren sichtbar.
+    // Sichtbar = selbst live (Ordner zählen nicht), in dieser Sprache und Umgebung vorhanden, alle Vorfahren sichtbar.
     const visible = new Set<number>();
     const walk = (parentId: number | null) => {
       for (const p of children.get(parentId) ?? []) {
-        if (p.kind === 'folder' || (live(p) && inLanguage(p))) {
+        if (inEnvironment(p) && (p.kind === 'folder' || (live(p) && inLanguage(p)))) {
           visible.add(p.id);
           walk(p.id);
         }
@@ -115,32 +154,43 @@ export class DeliveryService {
   }
 
   /** Pfad → Seite + Sprache. „/en/produkte“ wird der Sprache „en“ zugeordnet. */
-  findByPath(rawPath: string, preview: boolean): { page: PageRecord; lang: string } | null {
+  findByPath(rawPath: string, preview: boolean, env?: string, mounts?: number[] | null): { page: PageRecord; lang: string } | null {
     const path = normalizePath(rawPath);
     const { codes, default: def } = this.languages();
     const first = path.split('/')[1] ?? '';
     const lang = first !== def && codes.includes(first) ? first : def;
-    const snap = this.snapshot(preview, lang);
+    const snap = this.snapshot(preview, lang, env, mounts);
     for (const p of snap.pages) {
       if (p.kind !== 'folder' && snap.visible.has(p.id) && snap.paths.get(p.id) === path) return { page: p, lang };
     }
     return null;
   }
 
-  findById(id: number, preview: boolean, lang?: string): PageRecord | null {
-    const snap = this.snapshot(preview, lang);
+  findById(id: number, preview: boolean, lang?: string, env?: string, mounts?: number[] | null): PageRecord | null {
+    const snap = this.snapshot(preview, lang, env, mounts);
     const page = snap.byId.get(id);
     return page && page.kind !== 'folder' && snap.visible.has(id) ? page : null;
   }
 
   /** Aktueller Pfad einer Seite in einer Sprache (für Weiterleitungen auf Seiten-IDs). */
-  currentPath(pageId: number, lang?: string): string | null {
-    const snap = this.snapshot(false, lang);
+  currentPath(pageId: number, lang?: string, env?: string): string | null {
+    const snap = this.snapshot(false, lang, env);
     return snap.visible.has(pageId) ? (snap.paths.get(pageId) ?? null) : null;
   }
 
+  /** Für Listen (z. B. alle Weiterleitungen): Pfade vieler Seiten auflösen, mit nur einem Seitenbaum pro Sprache. */
+  pathResolver(env?: string): (pageId: number, lang?: string) => string | null {
+    const snaps = new Map<string, Snapshot>();
+    return (pageId, lang) => {
+      const key = lang ?? '';
+      let snap = snaps.get(key);
+      if (!snap) snaps.set(key, (snap = this.snapshot(false, lang, env)));
+      return snap.visible.has(pageId) ? (snap.paths.get(pageId) ?? null) : null;
+    };
+  }
+
   async render(page: PageRecord, opts: DeliveryOptions) {
-    const snap = this.snapshot(opts.preview, opts.lang);
+    const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);
     const site = this.settings.site();
     const result: Record<string, unknown> = {
       site: {
@@ -151,19 +201,22 @@ export class DeliveryService {
       },
       page: await this.buildPage(page, snap, opts),
     };
-    if (site.includeNavigation) result.navigation = this.buildNavigation(snap);
+    if (site.includeNavigation) {
+      result.navigation = await this.extensions.applyTransform('delivery:navigation', this.buildNavigation(snap), { preview: opts.preview });
+    }
     return result;
   }
 
   navigation(opts: DeliveryOptions) {
-    return this.buildNavigation(this.snapshot(opts.preview, opts.lang));
+    const nav = this.buildNavigation(this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts));
+    return this.extensions.applyTransform('delivery:navigation', nav, { preview: opts.preview });
   }
 
   /** Alle auslieferbaren Pfade in allen Sprachen, z. B. für statische Generierung. */
   routes(opts: DeliveryOptions) {
     const out: { id: number; lang: string; path: string; title: string; updatedAt: string }[] = [];
     for (const lang of this.languages().codes) {
-      const snap = this.snapshot(opts.preview, lang);
+      const snap = this.snapshot(opts.preview, lang, opts.env, opts.mounts);
       for (const p of snap.pages) {
         if (p.kind === 'page' && snap.visible.has(p.id)) {
           out.push({ id: p.id, lang: snap.lang, path: snap.paths.get(p.id)!, title: this.effective(p, snap).title, updatedAt: p.updatedAt });
@@ -183,9 +236,9 @@ export class DeliveryService {
   }
 
   /** XML-Sitemap mit Sprachvarianten (hreflang). `base` = Frontend-URL ohne Slash am Ende. */
-  sitemap(base: string): string {
+  sitemap(base: string, env?: string): string {
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const snaps = this.languages().codes.map((lang) => this.snapshot(false, lang));
+    const snaps = this.languages().codes.map((lang) => this.snapshot(false, lang, env));
     const entries: string[] = [];
     for (const snap of snaps) {
       for (const p of snap.pages) {
@@ -207,9 +260,9 @@ export class DeliveryService {
     return { id: p.id, title: (eff.meta.navTitle as string) || eff.title, path: snap.paths.get(p.id)! };
   }
 
-  private alternates(page: PageRecord, preview: boolean): DeliveryAlternate[] {
+  private alternates(page: PageRecord, preview: boolean, env?: string, mounts?: number[] | null): DeliveryAlternate[] {
     return this.languages()
-      .codes.map((lang) => this.snapshot(preview, lang))
+      .codes.map((lang) => this.snapshot(preview, lang, env, mounts))
       .filter((s) => s.visible.has(page.id))
       .map((s) => ({ lang: s.lang, path: s.paths.get(page.id)! }));
   }
@@ -225,29 +278,12 @@ export class DeliveryService {
       cursor = cursor.parentId != null ? snap.byId.get(cursor.parentId) : undefined;
     }
 
-    const all = this.elements.forPage(page.id, true);
-    const translated = snap.isDefault ? new Map<number, Record<string, unknown>>() : this.translations.elementsFor(snap.lang, all.map((e) => e.id));
-    const nowMs = Date.now();
-    const env = opts.env?.toLowerCase();
-    const elements = [];
-    for (const el of all) {
-      const type = this.contentTypes.get(el.type);
-      if (!type) continue; // z. B. Typ einer deaktivierten Extension
-      const draft = opts.drafts?.get(el.id);
-      if (draft?.hidden ?? el.hidden) continue;
-      const s = draft?.settings ?? el.settings;
-      // Zeitfenster gilt live; in der Vorschau sieht man auch geplante/abgelaufene Elemente
-      if (!opts.preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
-      // Auf Umgebungen beschränkte Elemente nur ausliefern, wenn sich das Frontend passend ausweist
-      if (s.environments?.length && !(env && s.environments.some((e) => e.toLowerCase() === env))) continue;
-      const data = draft?.data ?? translated.get(el.id) ?? el.data;
-      elements.push({
-        id: el.id,
-        type: el.type,
-        ...(s.anchor ? { anchor: s.anchor } : {}),
-        data: this.resolveFields(type.fields, data, snap, opts, mediaCache),
-      });
-    }
+    const elements = this.deliveredElements(page, snap, opts).map(({ el, type, data, settings }) => ({
+      id: el.id,
+      type: el.type,
+      ...(settings.anchor ? { anchor: settings.anchor } : {}),
+      data: this.resolveFields(type.fields, data, snap, opts, mediaCache),
+    }));
 
     const meta: Record<string, unknown> = {
       seoTitle: eff.meta.seoTitle || eff.title,
@@ -267,7 +303,7 @@ export class DeliveryService {
       slug: snap.translation(page)?.slug ?? page.slug,
       path: snap.paths.get(page.id)!,
       lang: snap.lang,
-      alternates: this.alternates(page, opts.preview),
+      alternates: this.alternates(page, opts.preview, opts.env, opts.mounts),
       kind: page.kind,
       status: page.status,
       meta,
@@ -280,6 +316,66 @@ export class DeliveryService {
       elements,
     };
     return this.extensions.applyTransform('delivery:page', value, { preview: opts.preview });
+  }
+
+  /**
+   * Die Elemente einer Seite, wie sie ausgeliefert werden – in der richtigen Sprache und ohne alles, was Besucher
+   * nicht sehen (ausgeblendet, außerhalb des Zeitfensters, andere Umgebung, unbekannter Typ).
+   */
+  private deliveredElements(page: PageRecord, snap: Snapshot, opts: DeliveryOptions) {
+    // Live: eingefrorene Version. Vorschau: Arbeitskopie (inkl. unveröffentlichter Änderungen).
+    const live = opts.preview ? null : this.versions.live(page);
+    const all = live ? live.elements : this.elements.forPage(page.id, true);
+    const translated = snap.isDefault
+      ? new Map<number, Record<string, unknown>>()
+      : live
+        ? live.translations(snap.lang)
+        : this.translations.elementsFor(snap.lang, all.map((e) => e.id));
+    const nowMs = Date.now();
+    const env = opts.env?.toLowerCase();
+    const out: { el: ElementRecord; type: ContentTypeDef; data: Record<string, unknown>; settings: ElementSettings }[] = [];
+    for (const el of all) {
+      const type = this.contentTypes.get(el.type);
+      if (!type) continue; // z. B. Typ einer deaktivierten Extension
+      const draft = opts.preview ? opts.drafts?.get(el.id) : undefined;
+      if (draft?.hidden ?? el.hidden) continue;
+      const s = draft?.settings ?? el.settings;
+      // Zeitfenster gilt live; in der Vorschau sieht man auch geplante/abgelaufene Elemente
+      if (!opts.preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
+      // Auf Umgebungen beschränkte Elemente nur ausliefern, wenn sich das Frontend passend ausweist
+      if (s.environments?.length && !(env && s.environments.some((e) => e.toLowerCase() === env))) continue;
+      out.push({ el, type, data: draft?.data ?? translated.get(el.id) ?? el.data, settings: s });
+    }
+    return out;
+  }
+
+  /**
+   * Volltextsuche für Frontends: durchsucht Titel und Texte aller Seiten und Datensätze, die in dieser Sprache
+   * und Umgebung ausgeliefert werden. Jeder Suchbegriff muss vorkommen; Treffer im Titel stehen oben.
+   */
+  search(query: string, opts: DeliveryOptions, limit: number) {
+    const terms = tokenize(query);
+    if (!terms.length) return [];
+    const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);
+    const typeFields = (key: string) => this.contentTypes.get(key)?.fields ?? null;
+    const hits: ({ score: number; title: string; snippet: string } & ({ kind: 'page'; id: number; path: string; lang: string } | { kind: 'record'; id: number; type: string }))[] = [];
+
+    for (const p of snap.pages) {
+      if (p.kind !== 'page' || !snap.visible.has(p.id)) continue;
+      const eff = this.effective(p, snap);
+      const parts = [eff.meta.seoDescription ?? '', ...this.deliveredElements(p, snap, opts).flatMap(({ type, data }) => fieldTexts(type.fields, data, typeFields))];
+      const m = match(terms, eff.title, parts.filter(Boolean));
+      if (m) hits.push({ kind: 'page', id: p.id, title: eff.title, path: snap.paths.get(p.id)!, lang: snap.lang, snippet: m.snippet, score: m.score });
+    }
+    for (const type of this.contentTypes.list()) {
+      if (type.kind !== 'record') continue;
+      for (const rec of this.records.deliverableList(type.key, opts.preview, { limit: 1000, offset: 0 }).items) {
+        const title = recordTitle(type.fields, rec.data, rec.id);
+        const m = match(terms, title, fieldTexts(type.fields, rec.data, typeFields));
+        if (m) hits.push({ kind: 'record', id: rec.id, type: type.key, title, snippet: m.snippet, score: m.score });
+      }
+    }
+    return hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'de')).slice(0, limit);
   }
 
   private buildNavigation(snap: Snapshot): DeliveryNavItem[] {
@@ -298,6 +394,65 @@ export class DeliveryService {
     const home = snap.pages.find((p) => p.isHome && snap.visible.has(p.id));
     const roots = build(null).filter((item) => item.id !== home?.id);
     return home ? [...build(home.id), ...roots] : roots;
+  }
+
+  /**
+   * Verweise zwischen Datensätzen können sich vervielfachen (jeder verweist auf jeden → n³). Pro Antwort werden
+   * deshalb höchstens RECORD_BUDGET verknüpfte Datensätze vollständig aufgelöst; darüber hinaus gibt es nur noch
+   * die Kurzform (id, Typ, Titel) mit `partial: true`. Inhaltstypen werden pro Antwort nur einmal nachgeschlagen.
+   */
+  private readonly resolveState = new WeakMap<object, { left: number; types: Map<string, ContentTypeDef | null> }>();
+  private stateFor(opts: DeliveryOptions) {
+    let state = this.resolveState.get(opts);
+    if (!state) this.resolveState.set(opts, (state = { left: RECORD_BUDGET, types: new Map() }));
+    return state;
+  }
+
+  private resolveRecord(id: number, snap: Snapshot, opts: DeliveryOptions, cache: Map<number, MediaRecord | null>, depth: number) {
+    const state = this.stateFor(opts);
+    const rec = this.records.deliverable(id, opts.preview);
+    if (!rec) return null;
+    if (!state.types.has(rec.type)) state.types.set(rec.type, this.contentTypes.get(rec.type));
+    const type = state.types.get(rec.type);
+    if (!type) return null;
+    const head = { id: rec.id, type: rec.type, title: recordTitle(type.fields, rec.data, rec.id), publishedAt: rec.publishedAt };
+    if (state.left <= 0) return { ...head, data: {}, partial: true };
+    state.left--;
+    return { ...head, data: this.resolveFields(type.fields, rec.data, snap, opts, cache, depth) };
+  }
+
+  /** Datensätze eines Typs für die Delivery-API (neueste zuerst) */
+  recordList(typeKey: string, opts: DeliveryOptions, page: { limit: number; offset: number }) {
+    const type = this.contentTypes.get(typeKey);
+    if (!type || type.kind !== 'record') return null;
+    const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);
+    const cache = new Map<number, MediaRecord | null>();
+    const list = this.records.deliverableList(typeKey, opts.preview, page);
+    const items = list.items.map((rec) => ({
+      id: rec.id,
+      type: rec.type,
+      title: recordTitle(type.fields, rec.data, rec.id),
+      publishedAt: rec.publishedAt,
+      updatedAt: rec.updatedAt,
+      data: this.resolveFields(type.fields, rec.data, snap, opts, cache, 1),
+    }));
+    return { type: { key: type.key, name: type.name }, total: list.total, limit: page.limit, offset: page.offset, items };
+  }
+
+  record(typeKey: string, id: number, opts: DeliveryOptions) {
+    const type = this.contentTypes.get(typeKey);
+    if (!type || type.kind !== 'record') return null;
+    const rec = this.records.deliverable(id, opts.preview);
+    if (!rec || rec.type !== typeKey) return null;
+    const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);
+    return {
+      id: rec.id,
+      type: rec.type,
+      title: recordTitle(type.fields, rec.data, rec.id),
+      publishedAt: rec.publishedAt,
+      updatedAt: rec.updatedAt,
+      data: this.resolveFields(type.fields, rec.data, snap, opts, new Map(), 1),
+    };
   }
 
   private resolveMedia(id: number, opts: DeliveryOptions, cache: Map<number, MediaRecord | null>) {
@@ -331,6 +486,13 @@ export class DeliveryService {
         case 'media':
           out[f.key] = typeof v === 'number' ? this.resolveMedia(v, opts, cache) : null;
           break;
+        case 'record': {
+          // Verweise auf Datensätze: nur veröffentlichte (Vorschau: alle); Tiefe begrenzt gegen Zirkelbezüge
+          const ids = (Array.isArray(v) ? v : v == null ? [] : [v]).filter((x): x is number => typeof x === 'number');
+          const resolved = depth < 3 ? ids.map((id) => this.resolveRecord(id, snap, opts, cache, depth + 1)).filter((x) => x !== null) : [];
+          out[f.key] = f.multiple ? resolved : (resolved[0] ?? null);
+          break;
+        }
         case 'link': {
           if (!isPlainObject(v)) out[f.key] = null;
           else if (v.type === 'page') {
@@ -339,7 +501,9 @@ export class DeliveryService {
               target && target.kind !== 'folder' && snap.visible.has(target.id)
                 ? { type: 'page', pageId: target.id, path: snap.paths.get(target.id), title: this.effective(target, snap).title, newTab: !!v.newTab }
                 : null;
-          } else out[f.key] = v;
+          } else if (v.type === 'url' && typeof v.url === 'string' && isSafeUrl(v.url)) {
+            out[f.key] = { type: 'url', url: v.url, newTab: !!v.newTab };
+          } else out[f.key] = null;
           break;
         }
         case 'repeater':
@@ -359,6 +523,34 @@ export class DeliveryService {
                   return [{ id: b._uid, type: b.type, data: this.resolveFields(type.fields, isPlainObject(b.data) ? b.data : {}, snap, opts, cache, depth + 1) }];
                 })
               : [];
+          break;
+        // Gespeicherte Werte können aus einer Zeit stammen, als das Feld eine andere Art hatte (Typ geändert,
+        // eingefrorene Version, wiederhergestellter Stand). Ausgeliefert wird nur, was zur heutigen Feldart passt –
+        // ein Frontend, das Richtext erwartet, bekommt nie einen rohen String (und umgekehrt).
+        case 'text':
+        case 'textarea':
+        case 'date':
+          out[f.key] = typeof v === 'string' ? v : null;
+          break;
+        case 'richtext':
+          out[f.key] = isPlainObject(v) && v.type === 'doc' ? v : null;
+          break;
+        case 'number':
+          out[f.key] = typeof v === 'number' && Number.isFinite(v) ? v : null;
+          break;
+        case 'boolean':
+          out[f.key] = typeof v === 'boolean' ? v : null;
+          break;
+        case 'select':
+          out[f.key] = f.multiple
+            ? Array.isArray(v)
+              ? v.filter((x): x is string => typeof x === 'string')
+              : v == null
+                ? null
+                : []
+            : typeof v === 'string'
+              ? v
+              : null;
           break;
         default:
           out[f.key] = v ?? null;

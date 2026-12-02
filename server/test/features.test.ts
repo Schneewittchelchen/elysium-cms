@@ -31,6 +31,7 @@ describe('Verschachtelte Elemente', () => {
       },
     });
     expect(ok.statusCode, ok.body).toBe(200);
+    await api('POST', `/api/admin/pages/${produkte.id}/publish`, {});
     const json = (await t.req({ method: 'GET', url: '/page/produkte' })).json();
     const cols = json.page.elements.find((e: { type: string }) => e.type === 'columns');
     expect(cols.data.left[0]).toMatchObject({ type: 'text', data: { headline: 'Links' } });
@@ -56,6 +57,7 @@ describe('Mehrsprachigkeit', () => {
     expect(tr.statusCode, tr.body).toBe(200);
     const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
     expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'Our products', body: doc('Everything we offer.') } })).statusCode).toBe(200);
+    await api('POST', `/api/admin/pages/${produkte.id}/publish`, {});
 
     const en = (await t.req({ method: 'GET', url: '/page/en/products' })).json();
     expect(en.page).toMatchObject({ title: 'Products', path: '/en/products', lang: 'en' });
@@ -107,7 +109,8 @@ describe('Weiterleitungen', () => {
     expect(manual.statusCode, manual.body).toBe(200);
     const m = await t.req({ method: 'GET', url: '/page/alt/kontakt' });
     expect(m.statusCode).toBe(302);
-    expect(m.headers.location).toBe('https://example.com/kontakt');
+    // Externe Ziele stehen im JSON, nicht im Location-Header (siehe security.test.ts)
+    expect(m.json().redirect).toEqual({ from: '/alt/kontakt', to: 'https://example.com/kontakt', status: 302 });
   });
 });
 
@@ -222,5 +225,270 @@ describe('Live-Vorschau', () => {
     expect((await t.req({ method: 'GET', url: '/demo/produkte' })).body).toContain('/bridge.js');
     // Das Admin-API bleibt unrahmbar
     expect((await t.req({ method: 'GET', url: '/api/meta' })).headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  });
+});
+
+describe('Arbeitskopie, Versionen & Konflikte', () => {
+  const headline = async (preview = false) =>
+    (await t.req({ method: 'GET', url: `/page/produkte${preview ? '?preview=1' : ''}`, cookie: t.token })).json().page.elements[0].data.headline;
+
+  it('hält Änderungen an Live-Seiten zurück, bis veröffentlicht wird', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    expect((await api('GET', `/api/admin/pages/${produkte.id}/versions`)).json()).toHaveLength(1); // Ausgangsstand
+
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'Entwurf' } })).statusCode).toBe(200);
+    expect(await headline()).toBe('Unsere Produkte'); // live unverändert
+    expect(await headline(true)).toBe('Entwurf'); // Vorschau zeigt Arbeitsstand
+    expect((await pageByTitle('Produkte') as unknown as { contentChanged: boolean }).contentChanged).toBe(true);
+
+    const pub = await api('POST', `/api/admin/pages/${produkte.id}/publish`, { note: 'Neue Headline' });
+    expect(pub.statusCode, pub.body).toBe(200);
+    expect(pub.json().contentChanged).toBe(false);
+    expect(await headline()).toBe('Entwurf');
+
+    // Neues Element + gelöschtes Element erscheinen erst nach Veröffentlichung
+    await api('DELETE', `/api/admin/elements/${el.id}`);
+    expect((await t.req({ method: 'GET', url: '/page/produkte' })).json().page.elements).toHaveLength(1);
+  });
+
+  it('verwirft Änderungen und stellt alte Versionen wieder her (mit Sicherung)', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+
+    await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'V2' } });
+    await api('POST', `/api/admin/pages/${produkte.id}/publish`, {});
+    await api('DELETE', `/api/admin/elements/${el.id}`);
+
+    // Verwerfen → Element ist mit derselben ID zurück
+    const discard = await api('POST', `/api/admin/pages/${produkte.id}/discard`, {});
+    expect(discard.statusCode, discard.body).toBe(200);
+    const restoredEl = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    expect(restoredEl).toMatchObject({ id: el.id, data: { headline: 'V2' } });
+
+    // Version 1 (Ausgangsstand) wiederherstellen → Arbeitskopie, live bleibt V2
+    const versions = (await api('GET', `/api/admin/pages/${produkte.id}/versions`)).json() as { id: number; number: number; kind: string; live: boolean }[];
+    const first = versions.find((v) => v.number === 1)!;
+    expect(versions.find((v) => v.live)?.number).toBe(2);
+    expect((await api('POST', `/api/admin/versions/${first.id}/restore`, {})).statusCode).toBe(200);
+    expect(await headline(true)).toBe('Unsere Produkte');
+    expect(await headline()).toBe('V2');
+    const after = (await api('GET', `/api/admin/pages/${produkte.id}/versions`)).json() as { kind: string }[];
+    // Genau eine Sicherung: vom Verwerfen (gelöschtes Element). Beim Wiederherstellen war der Arbeitsstand = live → keine weitere
+    expect(after.filter((v) => v.kind === 'backup')).toHaveLength(1);
+
+    // Ohne Recht zum Veröffentlichen kein Publish
+    expect((await api('POST', `/api/admin/pages/${produkte.id}/publish`, {}, '')).statusCode).toBe(401);
+  });
+
+  it('meldet keinen Konflikt, nachdem man das Element selbst verschoben hat', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const second = (await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'text', data: { headline: 'Zwei', body: doc('x') } })).json();
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    expect((await api('POST', `/api/admin/elements/${el.id}/move`, { index: 1 })).statusCode).toBe(200);
+    // Admin kennt nur den Stand von vor dem Verschieben
+    const res = await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'Nach dem Verschieben' }, baseUpdatedAt: el.updatedAt });
+    expect(res.statusCode, res.body).toBe(200);
+    void second;
+  });
+
+  it('sagt bei eigenem Speichern in einem anderen Tab nicht „von <eigener Name>“', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'Tab 1' }, baseUpdatedAt: el.updatedAt });
+    const res = await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'Tab 2' }, baseUpdatedAt: el.updatedAt });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().message).toContain('anderen Tab');
+    expect(res.json().details.self).toBe(true);
+  });
+
+  it('erkennt gleichzeitiges Bearbeiten', async () => {
+    t = await createTestApp({ demo: true });
+    const produkte = await pageByTitle('Produkte');
+    const el = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    const first = await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'A' }, baseUpdatedAt: el.updatedAt });
+    expect(first.statusCode).toBe(200);
+    // Zweite Person bearbeitet noch den alten Stand
+    const second = await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'B' }, baseUpdatedAt: el.updatedAt });
+    expect(second.statusCode).toBe(409);
+    expect(second.json().details.element.data.headline).toBe('A');
+    // Bewusst überschreiben (ohne baseUpdatedAt) geht
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { data: { ...el.data, headline: 'B' } })).statusCode).toBe(200);
+  });
+});
+
+describe('Datensätze', () => {
+  async function newsType() {
+    const res = await api('POST', '/api/admin/content-types', {
+      key: 'news',
+      name: 'News',
+      kind: 'record',
+      fields: [
+        { key: 'title', label: 'Titel', type: 'text', required: true },
+        { key: 'teaser', label: 'Teaser', type: 'textarea' },
+      ],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  }
+
+  it('legt Datensätze an, veröffentlicht sie und liefert sie aus', async () => {
+    t = await createTestApp({ demo: true });
+    await newsType();
+    expect((await api('GET', '/api/admin/record-types')).json()).toMatchObject([{ key: 'news', count: 0 }]);
+
+    const rec = (await api('POST', '/api/admin/records', { type: 'news' })).json();
+    // Pflichtfeld fehlt → Veröffentlichen scheitert
+    expect((await api('POST', `/api/admin/records/${rec.id}/publish`, {})).statusCode).toBe(422);
+    const saved = await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'Erste News', teaser: 'Hallo' } });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json().title).toBe('Erste News');
+
+    // Entwurf: nicht in der Delivery
+    expect((await t.req({ method: 'GET', url: '/api/delivery/records/news' })).json().items).toHaveLength(0);
+    expect((await api('POST', `/api/admin/records/${rec.id}/publish`, {})).statusCode).toBe(200);
+    const list = (await t.req({ method: 'GET', url: '/api/delivery/records/news' })).json();
+    expect(list).toMatchObject({ total: 1, items: [{ id: rec.id, title: 'Erste News', data: { teaser: 'Hallo' } }] });
+
+    // Änderung bleibt bis zum Veröffentlichen unsichtbar, Verwerfen setzt zurück
+    const changed = (await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'Geändert', teaser: '' } })).json();
+    expect(changed.contentChanged).toBe(true);
+    expect((await t.req({ method: 'GET', url: `/api/delivery/records/news/${rec.id}` })).json().title).toBe('Erste News');
+    expect((await api('POST', `/api/admin/records/${rec.id}/discard`, {})).json()).toMatchObject({ title: 'Erste News', contentChanged: false });
+
+    // Konflikt
+    const conflictRes = await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'X' }, baseUpdatedAt: '2000-01-01T00:00:00.000Z' });
+    expect(conflictRes.statusCode).toBe(409);
+
+    // Typ mit Datensätzen lässt sich nicht löschen; Datensatz-Typen sind keine Seiten-Elemente
+    expect((await api('DELETE', '/api/admin/content-types/news')).statusCode).toBe(409);
+  });
+
+  it('verweist aus Elementen auf Datensätze und löst sie in der Delivery auf', async () => {
+    t = await createTestApp({ demo: true });
+    await newsType();
+    const a = (await api('POST', '/api/admin/records', { type: 'news', data: { title: 'A' } })).json();
+    const b = (await api('POST', '/api/admin/records', { type: 'news', data: { title: 'B' } })).json();
+    await api('POST', `/api/admin/records/${a.id}/publish`, {});
+    expect(
+      (await api('POST', '/api/admin/content-types', {
+        key: 'news-list',
+        name: 'News-Liste',
+        fields: [{ key: 'items', label: 'News', type: 'record', recordType: 'news', multiple: true }],
+      })).statusCode,
+    ).toBe(200);
+    // Fehlender Ziel-Typ wird abgelehnt
+    expect((await api('POST', '/api/admin/content-types', { key: 'kaputt', name: 'X', fields: [{ key: 'r', label: 'R', type: 'record' }] })).statusCode).toBe(422);
+
+    const produkte = await pageByTitle('Produkte');
+    const el = await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'news-list', data: { items: [a.id, b.id] } });
+    expect(el.statusCode, el.body).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'news-list', data: { items: [99999] } })).statusCode).toBe(422);
+    await api('POST', `/api/admin/pages/${produkte.id}/publish`, {});
+
+    const page = (await t.req({ method: 'GET', url: '/page/produkte' })).json().page;
+    const list = page.elements.find((e: { type: string }) => e.type === 'news-list');
+    // Nur veröffentlichte Datensätze werden ausgeliefert
+    expect(list.data.items).toEqual([expect.objectContaining({ id: a.id, title: 'A', data: { title: 'A', teaser: '' } })]);
+
+    // Export/Import nimmt Datensätze mit und schreibt Verweise um
+    const bundle = (await api('GET', '/api/admin/export')).json();
+    expect(bundle.records).toHaveLength(2);
+  });
+});
+
+describe('Elemente kopieren & einfügen', () => {
+  it('kopiert Elemente samt Übersetzung auf eine andere Seite an die gewünschte Stelle', async () => {
+    t = await createTestApp({ demo: true });
+    await enableEnglish();
+    const produkte = await pageByTitle('Produkte');
+    const kontakt = await pageByTitle('Kontakt');
+    const src = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements[0];
+    await api('PUT', `/api/admin/elements/${src.id}/translations/en`, { data: { ...src.data, headline: 'Our products' } });
+    await api('PATCH', `/api/admin/elements/${src.id}`, { settings: { anchor: 'produkte' } });
+
+    const before = (await api('GET', `/api/admin/pages/${kontakt.id}`)).json().elements.length;
+    const res = await api('POST', `/api/admin/pages/${kontakt.id}/elements/copy`, { elementIds: [src.id], index: 0 });
+    expect(res.statusCode, res.body).toBe(200);
+    const [copy] = res.json();
+    expect(copy).toMatchObject({ pageId: kontakt.id, type: src.type, data: { headline: src.data.headline }, settings: { anchor: 'produkte' }, translatedLanguages: ['en'] });
+    expect(copy.id).not.toBe(src.id);
+
+    const after = (await api('GET', `/api/admin/pages/${kontakt.id}`)).json().elements;
+    expect(after).toHaveLength(before + 1);
+    expect(after[0].id).toBe(copy.id);
+
+    // Duplizieren auf derselben Seite direkt dahinter
+    const dup = (await api('POST', `/api/admin/pages/${produkte.id}/elements/copy`, { elementIds: [src.id], index: 1 })).json();
+    const list = (await api('GET', `/api/admin/pages/${produkte.id}`)).json().elements;
+    expect(list.map((e: { id: number }) => e.id).slice(0, 2)).toEqual([src.id, dup[0].id]);
+
+    // Gelöschte Quelle → verständlicher Fehler
+    await api('DELETE', `/api/admin/elements/${src.id}`);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/elements/copy`, { elementIds: [src.id] })).statusCode).toBe(400);
+  });
+});
+
+describe('Eigenes Logo & Favicon', () => {
+  async function upload(name: string, data: Buffer, type: string) {
+    const boundary = '----mediendlogo';
+    const res = await t.req({
+      method: 'POST',
+      url: '/api/admin/media',
+      cookie: t.token,
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n`),
+        data,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json() as { id: number; filename: string };
+  }
+
+  it('ist ohne Einstellung leer (Standard-Logo) und liefert nach dem Setzen öffentliche Bild-Adressen', async () => {
+    t = await createTestApp();
+    const meta = async () => (await t.app.inject({ method: 'GET', url: '/api/meta' })).json() as { logoUrl: string | null; faviconUrl: string | null };
+    expect(await meta()).toMatchObject({ logoUrl: null, faviconUrl: null });
+
+    const png = await sharp({ create: { width: 300, height: 120, channels: 4, background: { r: 20, g: 120, b: 80, alpha: 1 } } }).png().toBuffer();
+    const logo = await upload('logo.png', png, 'image/png');
+    const icon = await upload('icon.png', png, 'image/png');
+    const settings = (await api('GET', '/api/admin/settings')).json();
+    expect(settings).toMatchObject({ logo: null, favicon: null });
+    const saved = await api('PUT', '/api/admin/settings', { ...settings, logo: logo.id, favicon: icon.id });
+    expect(saved.statusCode, saved.body).toBe(200);
+
+    // Login-Seite (ohne Anmeldung) und Backend bekommen dieselben Adressen
+    const m = await meta();
+    expect(m.logoUrl).toContain(`/uploads/${logo.filename}`);
+    expect(m.faviconUrl).toContain(`/uploads/${icon.filename}`);
+    expect((await api('GET', '/api/admin/site')).json()).toMatchObject({ logoUrl: m.logoUrl, faviconUrl: m.faviconUrl });
+    // … und die Adressen funktionieren ohne Anmeldung; das Favicon kommt als PNG
+    expect((await t.app.inject({ method: 'GET', url: m.logoUrl! })).statusCode).toBe(200);
+    const fav = await t.app.inject({ method: 'GET', url: m.faviconUrl! });
+    expect(fav.statusCode).toBe(200);
+    expect(fav.headers['content-type']).toBe('image/png');
+
+    // Wird die Datei gelöscht, gilt wieder der Standard
+    await api('DELETE', `/api/admin/media/${logo.id}`);
+    expect((await meta()).logoUrl).toBeNull();
+    // Zurücksetzen
+    await api('PUT', '/api/admin/settings', { ...settings, logo: null, favicon: null });
+    expect(await meta()).toMatchObject({ logoUrl: null, faviconUrl: null });
+  });
+
+  it('nimmt nur vorhandene Bilder an', async () => {
+    t = await createTestApp();
+    const settings = (await api('GET', '/api/admin/settings')).json();
+    expect((await api('PUT', '/api/admin/settings', { ...settings, logo: 999 })).statusCode).toBe(422);
+    const pdf = await upload('doc.pdf', Buffer.from('%PDF-1.4\n%%EOF\n'), 'application/pdf');
+    const res = await api('PUT', '/api/admin/settings', { ...settings, favicon: pdf.id });
+    expect(res.statusCode, res.body).toBe(422);
+    expect(res.json().details.fields.favicon).toBeTruthy();
   });
 });

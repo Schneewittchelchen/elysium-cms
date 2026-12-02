@@ -19,6 +19,7 @@ import { emailSchema, passwordSchema } from './routes/helpers';
 import { hashPassword } from './lib/crypto';
 import { destroyUserSessions } from './auth/session';
 import { now } from './db/connection';
+import { listBackups, restoreBackup } from './core/backups';
 
 const [command = 'help', ...args] = process.argv.slice(2);
 const config = loadConfig();
@@ -94,6 +95,7 @@ async function install() {
     site: { name: input.siteName, frontendUrl: '' },
     admin: { name: input.adminName, email: input.email, password: input.password },
     demoContent: input.demoContent,
+    extensions: [],
   };
   await performInstall(ctx, installInputSchema.parse(data));
   s.stop('Installiert.');
@@ -185,6 +187,35 @@ function status() {
 `);
 }
 
+const size = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+async function backupCmd() {
+  const ctx = context();
+  const b = await ctx.backups.create('manual');
+  console.log(`Sicherung ${b.name} angelegt und geprüft: ${b.pages} Seiten, ${b.files} Dateien, Datenbank ${size(b.dbBytes)}.\nOrdner: ${ctx.backups.dir}`);
+  ctx.db.close();
+}
+
+function backupsCmd() {
+  const list = listBackups(config);
+  if (!list.length) return console.log('Noch keine Sicherungen. Anlegen: npm run cli -- backup');
+  for (const b of list) {
+    console.log(`  ${b.name}   ${new Date(b.createdAt).toLocaleString('de-DE')}   ${b.kind === 'auto' ? 'automatisch' : 'von Hand   '}   ${b.pages} Seiten, ${b.files} Dateien, ${size(b.dbBytes + b.fileBytes)}`);
+  }
+  console.log('\n  Zurückspielen (Server vorher stoppen): npm run cli -- restore <name>');
+}
+
+async function restoreCmd() {
+  const name = args.find((a) => !a.startsWith('--'));
+  if (!name) throw new Error('Name fehlt: npm run cli -- restore <name>  (Liste: npm run cli -- backups)');
+  if (!args.includes('--yes')) {
+    const ok = bail(await p.confirm({ message: `Sicherung ${name} zurückspielen? Der Server muss gestoppt sein. Der jetzige Stand der Datenbank bleibt als Datei daneben erhalten.`, initialValue: false }));
+    if (!ok) return console.log('Abgebrochen.');
+  }
+  const res = restoreBackup(config, name);
+  console.log(`Zurückgespielt: ${res.pages} Seiten, ${res.filesRestored} fehlende Dateien wiederhergestellt.${res.previous ? `\nBisheriger Stand: ${res.previous}` : ''}\nJetzt den Server wieder starten.`);
+}
+
 function help() {
   console.log(`
   Mediend CLI
@@ -195,6 +226,9 @@ function help() {
   npm run cli -- reset-password     Passwort zurücksetzen & Konto entsperren
   npm run cli -- export [datei] [--files]            Inhalte exportieren (mit Dateien)
   npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten)
+  npm run cli -- backup             Sicherung anlegen (Datenbank + Dateien, geprüft)
+  npm run cli -- backups            Vorhandene Sicherungen anzeigen
+  npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (Server vorher stoppen)
   npm run cli -- status             Zustand anzeigen
 `);
 }
@@ -205,6 +239,9 @@ const commands: Record<string, () => unknown> = {
   'reset-password': resetPassword,
   export: exportCmd,
   import: importCmd,
+  backup: backupCmd,
+  backups: backupsCmd,
+  restore: restoreCmd,
   status,
   help,
 };

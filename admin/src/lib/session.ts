@@ -11,14 +11,34 @@ export const session = reactive({
   user: null as User | null,
   frontends: [] as Frontend[],
   brandColor: 'green',
+  /** Eigenes Logo/Favicon des Projekts (fertige Bild-Adressen); null = Mediend-Standard */
+  /** Eigene Bereiche eingeschalteter Extensions (Menüpunkte unter „Erweiterungen“) */
+  modules: [] as { extension: string; extensionTitle: string; key: string; label: string; icon: string; ai?: boolean }[],
+  logoUrl: null as string | null,
+  faviconUrl: null as string | null,
   languages: [{ code: 'de', name: 'Deutsch' }] as Language[],
 });
 
+const DEFAULT_FAVICON = { href: '/admin/favicon.svg', type: 'image/svg+xml' };
+
+/** Logo & Favicon übernehmen; das Favicon wird direkt im Dokument getauscht (ohne Einstellung: Mediend-Standard). */
+function applyBranding(logoUrl?: string | null, faviconUrl?: string | null) {
+  session.logoUrl = logoUrl ?? null;
+  session.faviconUrl = faviconUrl ?? null;
+  const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!link) return;
+  link.type = faviconUrl ? 'image/png' : DEFAULT_FAVICON.type;
+  link.href = faviconUrl ?? DEFAULT_FAVICON.href;
+}
+
 export async function loadSession(force = false) {
   if (session.ready && !force) return;
-  const meta = await http.get<{ installed: boolean; siteName: string | null; version: string; brandColor?: string }>('/api/meta').catch(() => null);
+  const meta = await http
+    .get<{ installed: boolean; siteName: string | null; version: string; brandColor?: string; logoUrl?: string | null; faviconUrl?: string | null }>('/api/meta')
+    .catch(() => null);
   session.brandColor = meta?.brandColor ?? 'green';
   applyBrand(session.brandColor);
+  applyBranding(meta?.logoUrl, meta?.faviconUrl);
   session.installed = meta?.installed ?? true;
   session.siteName = meta?.siteName ?? '';
   session.version = meta?.version ?? '';
@@ -32,14 +52,23 @@ export async function loadSession(force = false) {
 }
 
 export async function loadSite() {
-  const site = await http.get<{ name: string; frontends: Frontend[]; brandColor?: string; languages?: Language[] }>('/api/admin/site').catch(() => null);
+  const site = await http
+    .get<{ name: string; frontends: Frontend[]; brandColor?: string; languages?: Language[]; logoUrl?: string | null; faviconUrl?: string | null }>('/api/admin/site')
+    .catch(() => null);
   if (site) {
     session.siteName = site.name;
     session.frontends = site.frontends;
     session.brandColor = site.brandColor ?? 'green';
     if (site.languages?.length) session.languages = site.languages;
     applyBrand(session.brandColor);
+    applyBranding(site.logoUrl, site.faviconUrl);
   }
+  await loadModules();
+}
+
+/** Menüpunkte der Extensions neu laden (nach Ein-/Ausschalten oder Anlegen) */
+export async function loadModules() {
+  session.modules = (await http.get<typeof session.modules>('/api/admin/modules').catch(() => null)) ?? [];
 }
 
 export function can(permission: string): boolean {

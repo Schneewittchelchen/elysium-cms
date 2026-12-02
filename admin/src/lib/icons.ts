@@ -1,5 +1,6 @@
 import type { Component } from 'vue';
 import {
+  PhDatabase,
   PhArticle,
   PhBriefcase,
   PhCalendarBlank,
@@ -17,6 +18,7 @@ import {
   PhImage,
   PhImages,
   PhLightning,
+  PhSparkle,
   PhLinkSimple,
   PhListBullets,
   PhMapPin,
@@ -70,6 +72,7 @@ export const TYPE_ICONS: Record<string, Component> = {
   ChartBar: PhChartBar,
   Code: PhCode,
   Lightning: PhLightning,
+  Sparkle: PhSparkle,
   Tag: PhTag,
   Calendar: PhCalendarBlank,
   ShoppingCart: PhShoppingCart,
@@ -95,4 +98,5 @@ export const FIELD_TYPE_META: Record<FieldType, { label: string; description: st
   media: { label: 'Datei', description: 'Bild, PDF oder Video', icon: PhImage },
   repeater: { label: 'Repeater', description: 'Liste wiederholbarer Einträge', icon: PhRepeat },
   blocks: { label: 'Elemente', description: 'Andere Content-Elemente verschachteln', icon: PhStack },
+  record: { label: 'Verweis', description: 'Auf Datensätze verweisen, z. B. News', icon: PhDatabase },
 };

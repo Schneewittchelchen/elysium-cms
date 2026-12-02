@@ -1,21 +1,55 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify';
 import type { DB } from '../db/connection';
 import { now, parseJson } from '../db/connection';
 import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef, type ValueContext } from '../content/fields';
 import type { PermissionRegistry } from '../auth/permissions';
 import { guard } from '../auth/guard';
-import { notFound } from '../lib/errors';
+import { HttpError, notFound } from '../lib/errors';
 import type { ContentTypeDef } from '../core/types';
 import type {
+  BackendModule,
+  DashboardWidget,
+  EditorAction,
+  ContentApi,
+  ExtensionContentType,
   ExtensionContext,
   ExtensionDefinition,
   ExtensionEvents,
+  ExtensionGuards,
   ExtensionRouteHelpers,
   ExtensionTransforms,
+  ScheduledTask,
 } from './sdk';
+
+/** Stand einer regelmäßigen Aufgabe (für die Anzeige unter „Installiert“) */
+export interface TaskState {
+  key: string;
+  label: string;
+  everyMinutes: number;
+  lastRunAt: string | null;
+  lastOk: boolean | null;
+  lastError: string | null;
+  running: boolean;
+}
+
+const MODULE_KEY = /^[a-z][a-z0-9-]{0,39}$/;
+const FILE_TYPES: Record<string, string> = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  mjs: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  json: 'application/json; charset=utf-8',
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  woff2: 'font/woff2',
+  txt: 'text/plain; charset=utf-8',
+};
 
 type AnyHandler = (...args: any[]) => unknown;
 type RoutePlugin = (app: FastifyInstance, helpers: ExtensionRouteHelpers) => void | Promise<void>;
@@ -34,6 +68,12 @@ interface LoadedExtension {
   contentTypes: ContentTypeDef[];
   permissions: string[];
   routePlugins: RoutePlugin[];
+  guards: Map<string, AnyHandler[]>;
+  modules: BackendModule[];
+  editorActions: EditorAction[];
+  widgets: DashboardWidget[];
+  tasks: (ScheduledTask & { state: TaskState })[];
+  fileFolders: string[];
 }
 
 const NAME_PATTERN = /^[a-z][a-z0-9-]{1,40}$/;
@@ -80,6 +120,10 @@ export class ExtensionManager {
 
     const settingsFields = fieldListSchema.parse(def.settings ?? []) as FieldDef[];
     assertValidFieldDefs(settingsFields);
+    // Geheime Felder werden nur auf oberster Ebene maskiert – verschachtelt gingen sie im Klartext ans Backend
+    if (settingsFields.some((f) => f.fields?.some((sub) => sub.secret))) {
+      throw new Error(`Extension „${def.name}“: „secret“ ist nur für Einstellungsfelder der obersten Ebene erlaubt (nicht in Repeatern).`);
+    }
 
     const ext: LoadedExtension = {
       ...this.blank(def.name, dir, null),
@@ -95,26 +139,58 @@ export class ExtensionManager {
       .run(def.name, now());
 
     const log = this.log.child({ extension: def.name });
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const manager = this;
     const ctx: ExtensionContext = {
       name: def.name,
       db: this.db,
       log,
       on: (event, handler) => push(ext.events, event, handler),
       transform: (event, handler) => push(ext.transforms, event, handler),
-      registerContentType: (type) => {
-        if (!TYPE_KEY_PATTERN.test(type.key)) throw new Error(`Ungültiger Inhaltstyp-Schlüssel „${type.key}“.`);
-        const fields = fieldListSchema.parse(type.fields) as FieldDef[];
-        assertValidFieldDefs(fields);
-        ext.contentTypes.push({
-          key: type.key,
-          name: type.name,
-          description: type.description ?? '',
-          icon: type.icon ?? 'PuzzlePiece',
-          group: type.group ?? 'Extensions',
-          fields,
-          source: def.name,
-          readOnly: true,
+      before: (event, handler) => push(ext.guards, event, handler),
+      reject: (message) => new HttpError(422, 'REJECTED', String(message).slice(0, 500)),
+      registerContentType: (type) => ext.contentTypes.push(this.typeFrom(type, 'element', def.name)),
+      registerRecordType: (type) => ext.contentTypes.push(this.typeFrom(type, 'record', def.name)),
+      registerBackendModule: (module) => {
+        if (!module || !MODULE_KEY.test(module.key ?? '')) throw new Error(`Ungültiger Modul-Schlüssel „${module?.key}“ (Kleinbuchstaben, Ziffern, Bindestriche).`);
+        if (typeof module.label !== 'string' || !module.label.trim()) throw new Error(`Modul „${module.key}“ braucht eine Bezeichnung.`);
+        if (ext.modules.some((m) => m.key === module.key)) throw new Error(`Modul „${module.key}“ ist doppelt registriert.`);
+        if (!module.view && !module.page) throw new Error(`Modul „${module.key}“ braucht eine Ansicht (view) oder eine eigene Seite (page).`);
+        if (module.page && !/^\/[A-Za-z0-9._\/-]{1,200}$/.test(module.page)) throw new Error(`Modul „${module.key}“: page muss ein Pfad wie „/ui/index.html“ sein.`);
+        ext.modules.push(module);
+      },
+      registerDashboardWidget: (widget) => {
+        if (!widget || !MODULE_KEY.test(widget.key ?? '')) throw new Error(`Ungültiger Widget-Schlüssel „${widget?.key}“ (Kleinbuchstaben, Ziffern, Bindestriche).`);
+        if (typeof widget.title !== 'string' || !widget.title.trim()) throw new Error(`Widget „${widget.key}“ braucht einen Titel.`);
+        if (typeof widget.view !== 'function') throw new Error(`Widget „${widget.key}“ braucht eine view()-Funktion.`);
+        if (ext.widgets.some((w) => w.key === widget.key)) throw new Error(`Widget „${widget.key}“ ist doppelt registriert.`);
+        ext.widgets.push(widget);
+      },
+      registerEditorAction: (action) => {
+        if (!action || !MODULE_KEY.test(action.key ?? '')) throw new Error(`Ungültiger Aktions-Schlüssel „${action?.key}“ (Kleinbuchstaben, Ziffern, Bindestriche).`);
+        if (action.target !== 'page' && action.target !== 'element') throw new Error(`Aktion „${action.key}“: target muss „page“ oder „element“ sein.`);
+        if (typeof action.label !== 'string' || !action.label.trim()) throw new Error(`Aktion „${action.key}“ braucht eine Bezeichnung.`);
+        if (typeof action.run !== 'function') throw new Error(`Aktion „${action.key}“ braucht eine run()-Funktion.`);
+        if (ext.editorActions.some((a) => a.key === action.key)) throw new Error(`Aktion „${action.key}“ ist doppelt registriert.`);
+        ext.editorActions.push(action);
+      },
+      schedule: (task) => {
+        if (!task || !MODULE_KEY.test(task.key ?? '')) throw new Error(`Ungültiger Aufgaben-Schlüssel „${task?.key}“.`);
+        if (typeof task.run !== 'function') throw new Error(`Aufgabe „${task.key}“ braucht eine run()-Funktion.`);
+        if (ext.tasks.some((t) => t.key === task.key)) throw new Error(`Aufgabe „${task.key}“ ist doppelt registriert.`);
+        const everyMinutes = Math.max(1, Math.min(60 * 24 * 7, Math.round(Number(task.everyMinutes) || 60)));
+        ext.tasks.push({
+          ...task,
+          everyMinutes,
+          state: { key: task.key, label: String(task.label || task.key), everyMinutes, lastRunAt: null, lastOk: null, lastError: null, running: false },
         });
+      },
+      serveFiles: (folder) => {
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(folder)) throw new Error(`serveFiles: Ordnername „${folder}“ ist ungültig (ein einzelner Ordner direkt in der Extension).`);
+        if (!ext.fileFolders.includes(folder)) ext.fileFolders.push(folder);
+      },
+      get content(): ContentApi {
+        return manager.contentApi();
       },
       registerPermission: (key, label) => {
         const full = `ext.${def.name}.${key}`;
@@ -138,17 +214,154 @@ export class ExtensionManager {
 
   async mountRoutes(app: FastifyInstance) {
     for (const ext of this.items.values()) {
-      if (ext.error || ext.routePlugins.length === 0) continue;
+      if (ext.error || (ext.routePlugins.length === 0 && ext.fileFolders.length === 0)) continue;
       await app.register(
         async (scope) => {
           scope.addHook('onRequest', async () => {
             if (!this.isEnabled(ext.name)) throw notFound('Diese Extension ist nicht aktiv.');
           });
-          for (const plugin of ext.routePlugins) await plugin(scope, { guard });
+          // Eigene Backend-Seiten werden im Backend eingebettet → dafür (und nur hier) Einbetten vom selben Ursprung erlauben
+          scope.addHook('onSend', async (_req, reply) => {
+            const csp = reply.getHeader('content-security-policy');
+            if (typeof csp === 'string') reply.header('content-security-policy', csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
+          });
+          for (const plugin of ext.routePlugins) await plugin(scope, { guard, pageAllowed: (req, pageId) => this.pageAccess(req, pageId) });
+          for (const folder of ext.fileFolders) this.mountFiles(scope, ext, folder);
         },
         { prefix: `/api/ext/${ext.name}` },
       );
     }
+  }
+
+  /** Seitenbereiche prüfen – wird vom Kontext gesetzt, sobald der Seitenbaum bereitsteht. Ohne Prüfer: nichts freigeben. */
+  private pageAccess: (req: FastifyRequest, pageId: number) => boolean = () => false;
+  setPageAccess(fn: (req: FastifyRequest, pageId: number) => boolean) {
+    this.pageAccess = fn;
+  }
+
+  /** Liefert Dateien aus extensions/<name>/<folder>/ – nur für Angemeldete, nie außerhalb dieses Ordners. */
+  private mountFiles(scope: FastifyInstance, ext: LoadedExtension, folder: string) {
+    const root = path.resolve(ext.dir, folder);
+    scope.get(`/${folder}/*`, { preHandler: guard() }, async (req, reply) => {
+      const rel = (req.params as { '*': string })['*'] || 'index.html';
+      const file = path.resolve(root, rel);
+      const type = FILE_TYPES[path.extname(file).slice(1).toLowerCase()];
+      if (!file.startsWith(root + path.sep) || !type || !fs.existsSync(file) || !fs.statSync(file).isFile()) throw notFound('Datei nicht gefunden.');
+      return reply.type(type).header('Cache-Control', 'no-cache').send(fs.readFileSync(file));
+    });
+  }
+
+  private typeFrom(type: ExtensionContentType, kind: 'element' | 'record', source: string): ContentTypeDef {
+    if (!TYPE_KEY_PATTERN.test(type?.key ?? '')) throw new Error(`Ungültiger Inhaltstyp-Schlüssel „${type?.key}“.`);
+    const fields = fieldListSchema.parse(type.fields) as FieldDef[];
+    assertValidFieldDefs(fields);
+    return {
+      key: type.key,
+      name: type.name,
+      description: type.description ?? '',
+      icon: type.icon ?? (kind === 'record' ? 'Database' : 'PuzzlePiece'),
+      group: type.group ?? 'Extensions',
+      fields,
+      kind,
+      source,
+      readOnly: true,
+    };
+  }
+
+  // ---------------------------------------------------------------- Inhalte-Schnittstelle
+  private contentFactory: (() => ContentApi) | null = null;
+  /** Wird vom Kontext gesetzt, sobald die Dienste bereitstehen. */
+  setContentApi(factory: () => ContentApi) {
+    this.contentFactory = factory;
+  }
+  contentApi(): ContentApi {
+    if (!this.contentFactory) throw new Error('ctx.content steht erst zur Laufzeit bereit (in Hooks, Routen, Modulen) – nicht direkt in setup().');
+    return this.contentFactory();
+  }
+
+  // ---------------------------------------------------------------- Vorher-Ereignisse
+  /**
+   * Ruft die Vorher-Handler aktiver Extensions der Reihe nach auf. Ein `ctx.reject(…)` bricht ab (der Fehler geht
+   * an den Benutzer). Andere Fehler – also Programmierfehler in einer Extension – werden protokolliert und
+   * blockieren die Redaktion nicht. Geben Handler Daten zurück, ersetzen diese `payload.data`.
+   */
+  async runBefore<K extends keyof ExtensionGuards>(event: K, payload: ExtensionGuards[K]['payload']): Promise<ExtensionGuards[K]['payload']> {
+    let current = payload;
+    for (const ext of this.items.values()) {
+      if (!this.isEnabled(ext.name)) continue;
+      for (const handler of ext.guards.get(event) ?? []) {
+        try {
+          const result = await handler(current);
+          if (result && typeof result === 'object' && !Array.isArray(result) && 'data' in (current as object)) {
+            current = { ...current, data: result as Record<string, unknown> };
+          }
+        } catch (err) {
+          if (err instanceof HttpError) throw err;
+          this.log.error({ err, extension: ext.name, event }, 'Vorher-Ereignis der Extension fehlgeschlagen');
+        }
+      }
+    }
+    return current;
+  }
+  hasGuards(event: keyof ExtensionGuards): boolean {
+    return [...this.items.values()].some((e) => this.isEnabled(e.name) && (e.guards.get(event)?.length ?? 0) > 0);
+  }
+
+  // ---------------------------------------------------------------- Backend-Module
+  modules(): { extension: string; extensionTitle: string; module: BackendModule }[] {
+    return [...this.items.values()]
+      .filter((e) => this.isEnabled(e.name))
+      .flatMap((e) => e.modules.map((module) => ({ extension: e.name, extensionTitle: e.title, module })));
+  }
+  /** Widgets für die Übersicht (nur eingeschaltete Extensions) */
+  dashboardWidgets(): { extension: string; extensionTitle: string; widget: DashboardWidget }[] {
+    return [...this.items.values()].filter((e) => this.isEnabled(e.name)).flatMap((e) => e.widgets.map((widget) => ({ extension: e.name, extensionTitle: e.title, widget })));
+  }
+  /** Aktionen im Seiten-Editor (nur eingeschaltete Extensions) */
+  editorActions(): { extension: string; action: EditorAction }[] {
+    return [...this.items.values()].filter((e) => this.isEnabled(e.name)).flatMap((e) => e.editorActions.map((action) => ({ extension: e.name, action })));
+  }
+  module(extension: string, key: string): BackendModule | null {
+    return this.modules().find((m) => m.extension === extension && m.module.key === key)?.module ?? null;
+  }
+
+  // ---------------------------------------------------------------- Regelmäßige Aufgaben
+  private timers: NodeJS.Timeout[] = [];
+  /** Startet die Zeitgeber (einmal, nach dem Laden aller Extensions). Aufgaben ausgeschalteter Extensions werden übersprungen. */
+  startScheduler() {
+    this.stopScheduler();
+    for (const ext of this.items.values()) {
+      for (const task of ext.tasks) {
+        const timer = setInterval(() => void this.runTask(ext.name, task.key, true), task.everyMinutes * 60_000);
+        timer.unref(); // hält den Prozess nicht am Leben
+        this.timers.push(timer);
+      }
+    }
+  }
+  stopScheduler() {
+    for (const t of this.timers) clearInterval(t);
+    this.timers = [];
+  }
+  /** Führt eine Aufgabe aus (zeitgesteuert oder per Knopf). Fehler werden festgehalten, nie geworfen. */
+  async runTask(extension: string, key: string, scheduled = false): Promise<TaskState | null> {
+    const ext = this.items.get(extension);
+    const task = ext?.tasks.find((t) => t.key === key);
+    if (!ext || !task) return null;
+    if (!this.isEnabled(extension) || task.state.running) return scheduled ? task.state : { ...task.state };
+    task.state.running = true;
+    try {
+      await task.run();
+      task.state.lastOk = true;
+      task.state.lastError = null;
+    } catch (err) {
+      task.state.lastOk = false;
+      task.state.lastError = String((err as Error)?.message ?? err).slice(0, 300);
+      this.log.error({ err, extension, task: key }, 'Aufgabe der Extension fehlgeschlagen');
+    } finally {
+      task.state.running = false;
+      task.state.lastRunAt = now();
+    }
+    return { ...task.state };
   }
 
   isEnabled(name: string) {
@@ -158,6 +371,31 @@ export class ExtensionManager {
 
   has(name: string) {
     return this.items.has(name);
+  }
+
+  /** Ordner einer geladenen Extension (null bei direkt registrierten, z. B. in Tests) */
+  dirOf(name: string): string | null {
+    const dir = this.items.get(name)?.dir;
+    return dir && path.isAbsolute(dir) ? dir : null;
+  }
+
+  /**
+   * Nimmt eine Extension sofort außer Betrieb: Hooks, Inhaltstypen, Bereiche und Aufgaben entfallen, ihre Routen
+   * antworten mit 404 (sie bleiben bis zum nächsten Start eingehängt, prüfen aber bei jeder Anfrage den Zustand).
+   */
+  forget(name: string) {
+    this.items.delete(name);
+    this.enabled.delete(name);
+    this.db.prepare('DELETE FROM extensions WHERE name = ?').run(name);
+  }
+
+  /** Wie viele Inhalte Typen dieser Extension verwenden (für die Rückfrage vor dem Deinstallieren) */
+  usage(name: string): { elements: number; records: number } {
+    const keys = (this.items.get(name)?.contentTypes ?? []).map((t) => t.key);
+    if (keys.length === 0) return { elements: 0, records: 0 };
+    const marks = keys.map(() => '?').join(',');
+    const count = (table: string) => (this.db.prepare(`SELECT COUNT(*) AS c FROM ${table} WHERE type_key IN (${marks})`).get(...keys) as { c: number }).c;
+    return { elements: count('content_elements'), records: count('records') };
   }
 
   setEnabled(name: string, enabled: boolean) {
@@ -185,7 +423,20 @@ export class ExtensionManager {
   }
 
   /** Feuert ein Ereignis an alle aktiven Extensions. Fehler werden geloggt, nie geworfen. */
+  private readonly listeners: ((event: string, payload: unknown) => void)[] = [];
+  /** Alle Ereignisse mithören – unabhängig von Extensions (z. B. für Webhooks) */
+  onAny(listener: (event: string, payload: unknown) => void) {
+    this.listeners.push(listener);
+  }
+
   async emit<K extends keyof ExtensionEvents>(event: K, payload: ExtensionEvents[K]): Promise<void> {
+    for (const listener of this.listeners) {
+      try {
+        listener(event, payload);
+      } catch (err) {
+        this.log.error({ err, event }, 'Ereignis konnte nicht weitergegeben werden');
+      }
+    }
     for (const ext of this.items.values()) {
       if (!this.isEnabled(ext.name)) continue;
       for (const handler of ext.events.get(event) ?? []) {
@@ -234,8 +485,11 @@ export class ExtensionManager {
       settingsFields: e.settingsFields,
       contentTypes: e.contentTypes.map((t) => ({ key: t.key, name: t.name })),
       permissions: e.permissions,
-      events: [...e.events.keys(), ...e.transforms.keys()],
+      events: [...e.events.keys(), ...e.transforms.keys(), ...e.guards.keys()],
       hasRoutes: e.routePlugins.length > 0,
+      modules: e.modules.map((m) => ({ key: m.key, label: m.label })),
+      tasks: e.tasks.map((t) => ({ ...t.state })),
+      usage: this.usage(e.name),
     }));
   }
 
@@ -254,6 +508,12 @@ export class ExtensionManager {
       contentTypes: [],
       permissions: [],
       routePlugins: [],
+      guards: new Map(),
+      modules: [],
+      editorActions: [],
+      widgets: [],
+      tasks: [],
+      fileFolders: [],
     };
   }
 }

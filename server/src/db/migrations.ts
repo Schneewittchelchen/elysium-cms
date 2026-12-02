@@ -1,9 +1,15 @@
+import fs from 'node:fs';
 import type Database from 'better-sqlite3';
+import { rebuildWithAutoincrement } from './autoincrement';
 
 interface Migration {
   version: number;
   name: string;
-  up: string;
+  up?: string;
+  /** Zusätzlicher Schritt in Code (läuft in derselben Transaktion wie `up`) */
+  run?: (db: Database.Database) => void;
+  /** Baut Tabellen um: vorher Sicherung anlegen, Fremdschlüssel währenddessen aus, danach prüfen */
+  rebuild?: boolean;
 }
 
 const migrations: Migration[] = [
@@ -202,7 +208,154 @@ const migrations: Migration[] = [
     name: 'content type groups',
     up: /* sql */ `ALTER TABLE content_types ADD COLUMN group_name TEXT NOT NULL DEFAULT '';`,
   },
+  {
+    version: 5,
+    name: 'page versions (working copy vs. live), element conflict detection',
+    up: /* sql */ `
+      CREATE TABLE page_versions (
+        id            INTEGER PRIMARY KEY,
+        page_id       INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        number        INTEGER NOT NULL,
+        kind          TEXT NOT NULL DEFAULT 'publish',
+        note          TEXT NOT NULL DEFAULT '',
+        snapshot      TEXT NOT NULL,
+        element_count INTEGER NOT NULL DEFAULT 0,
+        created_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at    TEXT NOT NULL,
+        UNIQUE (page_id, number)
+      );
+      ALTER TABLE pages ADD COLUMN live_version_id INTEGER REFERENCES page_versions(id) ON DELETE SET NULL;
+      ALTER TABLE pages ADD COLUMN content_changed INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
+  {
+    version: 6,
+    name: 'records (collections) + record permissions',
+    up: /* sql */ `
+      ALTER TABLE content_types ADD COLUMN kind TEXT NOT NULL DEFAULT 'element';
+
+      CREATE TABLE records (
+        id             INTEGER PRIMARY KEY,
+        type_key       TEXT NOT NULL,
+        data           TEXT NOT NULL DEFAULT '{}',
+        published_data TEXT,
+        status         TEXT NOT NULL DEFAULT 'draft',
+        published_at   TEXT,
+        created_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at     TEXT NOT NULL,
+        updated_at     TEXT NOT NULL
+      );
+      CREATE INDEX records_type ON records(type_key, created_at);
+
+      -- Wer Seiten bearbeiten/veröffentlichen darf, darf das auch mit Datensätzen
+      UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'records.edit')
+        WHERE EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE value = 'pages.edit');
+      UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'records.publish')
+        WHERE EXISTS (SELECT 1 FROM json_each(roles.permissions) WHERE value = 'pages.publish');
+    `,
+  },
+  {
+    version: 7,
+    name: 'pages: restrict to environments (frontends)',
+    up: `
+      ALTER TABLE pages ADD COLUMN environments TEXT NOT NULL DEFAULT '[]';
+    `,
+  },
+  {
+    version: 8,
+    name: 'never reuse ids (AUTOINCREMENT)',
+    rebuild: true,
+    run: (db) => void rebuildWithAutoincrement(db),
+  },
+  {
+    version: 9,
+    name: 'trash for pages and records',
+    up: /* sql */ `
+      CREATE TABLE trash (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind       TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        info       TEXT NOT NULL DEFAULT '',
+        parent_id  INTEGER,
+        published  INTEGER NOT NULL DEFAULT 0,
+        payload    TEXT NOT NULL,
+        deleted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        deleted_at TEXT NOT NULL
+      );
+      CREATE INDEX trash_deleted ON trash(deleted_at);
+    `,
+  },
+  {
+    version: 10,
+    name: 'media folders',
+    up: /* sql */ `
+      CREATE TABLE media_folders (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        parent_id  INTEGER REFERENCES media_folders(id) ON DELETE CASCADE,
+        name       TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX media_folders_parent ON media_folders(parent_id);
+      ALTER TABLE media ADD COLUMN folder_id INTEGER REFERENCES media_folders(id) ON DELETE SET NULL;
+      CREATE INDEX media_folder ON media(folder_id);
+    `,
+  },
+  {
+    version: 11,
+    name: 'webhooks with delivery log',
+    up: /* sql */ `
+      CREATE TABLE webhooks (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        name       TEXT NOT NULL,
+        url        TEXT NOT NULL,
+        events     TEXT NOT NULL DEFAULT '[]',
+        secret     TEXT NOT NULL,
+        active     INTEGER NOT NULL DEFAULT 1,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE webhook_deliveries (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        webhook_id  INTEGER NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+        event       TEXT NOT NULL,
+        ok          INTEGER NOT NULL DEFAULT 0,
+        status      INTEGER,
+        attempts    INTEGER NOT NULL DEFAULT 1,
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        error       TEXT NOT NULL DEFAULT '',
+        created_at  TEXT NOT NULL
+      );
+      CREATE INDEX webhook_deliveries_hook ON webhook_deliveries(webhook_id, id);
+    `,
+  },
+  {
+    version: 12,
+    name: 'record versions',
+    up: /* sql */ `
+      CREATE TABLE record_versions (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_id  INTEGER NOT NULL REFERENCES records(id) ON DELETE CASCADE,
+        number     INTEGER NOT NULL,
+        kind       TEXT NOT NULL DEFAULT 'publish',
+        data       TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (record_id, number)
+      );
+    `,
+  },
 ];
+
+/** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */
+function backupBefore(db: Database.Database, version: number) {
+  if (!db.name || db.name === ':memory:' || db.memory) return;
+  const hasData = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get() && db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  if (!hasData) return;
+  const target = db.name.replace(/\.sqlite$/, '') + `.vor-v${version}.bak.sqlite`;
+  if (fs.existsSync(target)) return;
+  db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+}
 
 export function migrate(db: Database.Database) {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -215,13 +368,23 @@ export function migrate(db: Database.Database) {
   );
   for (const m of migrations) {
     if (applied.has(m.version)) continue;
-    db.transaction(() => {
-      db.exec(m.up);
-      db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)').run(
-        m.version,
-        m.name,
-        new Date().toISOString(),
-      );
-    })();
+    if (m.rebuild) {
+      backupBefore(db, m.version);
+      // DROP TABLE würde sonst die ON-DELETE-Regeln auslösen; lässt sich nur außerhalb einer Transaktion umschalten
+      db.pragma('foreign_keys = OFF');
+    }
+    try {
+      db.transaction(() => {
+        if (m.up) db.exec(m.up);
+        m.run?.(db);
+        if (m.rebuild) {
+          const broken = db.pragma('foreign_key_check') as unknown[];
+          if (broken.length) throw new Error(`Migration ${m.version}: Fremdschlüssel verletzt (${JSON.stringify(broken.slice(0, 3))}) – nichts geändert.`);
+        }
+        db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)').run(m.version, m.name, new Date().toISOString());
+      })();
+    } finally {
+      if (m.rebuild) db.pragma('foreign_keys = ON');
+    }
   }
 }

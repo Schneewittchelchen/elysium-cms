@@ -7,7 +7,7 @@ import PopMenu from '../PopMenu.vue';
 import { FIELD_TYPE_META } from '../../lib/icons';
 import { keyify } from '../../lib/ui';
 import type { FieldDef, FieldType } from '../../lib/types';
-import { typeStore } from '../../lib/stores';
+import { elementTypes, recordTypes } from '../../lib/stores';
 
 // Rekursiv für Repeater-Unterfelder
 const SubBuilder = defineAsyncComponent(() => import('./FieldBuilder.vue'));
@@ -188,6 +188,23 @@ const fieldErrorsAt = (i: number) => Object.entries(props.errors).filter(([k]) =
           </div>
         </div>
 
+        <div v-if="f.type === 'record'" class="flex flex-col gap-3 rounded-md border border-dashed border-line-strong bg-surface-2 p-3">
+          <FieldWrap label="Verweist auf" :error="errors[`${prefix}${i}.recordType`]">
+            <select class="select max-w-[320px]" :value="f.recordType ?? ''" :disabled="readOnly" @change="set(i, { recordType: ($event.target as HTMLSelectElement).value || undefined })">
+              <option value="">Datensatz-Typ wählen …</option>
+              <option v-for="t in recordTypes()" :key="t.key" :value="t.key">{{ t.name }}</option>
+            </select>
+          </FieldWrap>
+          <p v-if="!recordTypes().length" class="text-[13px] text-ink-3">Noch keine Datensatz-Typen – lege einen Inhaltstyp mit der Art „Datensatz“ an (z. B. News).</p>
+          <div class="flex items-center gap-4">
+            <ToggleSwitch :model-value="!!f.multiple" label="Mehrere erlauben" @update:model-value="set(i, { multiple: $event || undefined })" />
+            <label v-if="f.multiple" class="flex items-center gap-2 text-[13.5px] text-ink-2">
+              max.
+              <input class="input min-h-8 w-20 py-1" type="number" min="1" :value="f.maxItems ?? ''" @input="set(i, { maxItems: numOrUndef(($event.target as HTMLInputElement).value) })" />
+            </label>
+          </div>
+        </div>
+
         <div v-if="f.type === 'repeater'" class="flex flex-col gap-3 rounded-md border border-dashed border-line-strong bg-surface-2 p-3">
           <div class="flex items-center gap-3">
             <p class="flex-1 text-[13.5px] font-semibold text-ink-2">Unterfelder je Eintrag</p>
@@ -210,7 +227,7 @@ const fieldErrorsAt = (i: number) => Object.entries(props.errors).filter(([k]) =
           <p class="text-[13.5px] font-semibold text-ink-2">Erlaubte Inhaltstypen <span class="font-normal text-ink-3">– keiner gewählt = alle</span></p>
           <div class="flex flex-wrap gap-1.5">
             <button
-              v-for="t in typeStore.types"
+              v-for="t in elementTypes()"
               :key="t.key"
               type="button"
               class="h-8 rounded-[8px] border px-3 text-[13.5px] font-medium transition-colors"

@@ -20,7 +20,8 @@ export function isSafeUrl(value: string): boolean {
   const url = value.trim();
   if (url.length === 0 || url.length > 2000) return false;
   if (url.includes('\\')) return false; // „/\\evil.com“ wird von Browsern wie „//evil.com“ behandelt
-  return /^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:[+\d\s()/-]+|\/(?!\/)[^\s]*|#[^\s]*)$/i.test(url);
+  if (/[\u0000-\u001f\u007f]/.test(url)) return false; // Steuerzeichen (auch Zeilenumbrüche) haben in URLs nichts verloren
+  return /^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:[+\d ()/-]+|\/(?!\/)[^\s]*|#[^\s]*)$/i.test(url);
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {

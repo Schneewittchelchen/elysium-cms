@@ -22,7 +22,7 @@ GET https://backend.example.com/page/produkte   →  JSON der Seite „Produkte�
 npx create-mediend meine-seite
 ```
 
-Der Installer fragt nacheinander nach Projektordner, Website-Name, Port, Frontend-Domains (Live/Staging/Dev, optional), deinem Admin-Zugang (Passwort verdeckt) und ob Beispielseiten angelegt werden sollen. Danach erledigt er alles selbst: Projekt kopieren, Abhängigkeiten installieren, Backend bauen, Mediend installieren – und startet es auf Wunsch direkt im Browser.
+Der Installer fragt nacheinander nach Projektordner, Website-Name, Port, Frontend-Domains (Live/Staging/Dev, optional), deinem Admin-Zugang (Passwort verdeckt), ob Beispielseiten angelegt werden sollen und welche mitgelieferten Erweiterungen (Formulare, KI-Assistent) gleich eingeschaltet sein sollen. Danach erledigt er alles selbst: Projekt kopieren, Abhängigkeiten installieren, Backend bauen, Mediend installieren – und startet es auf Wunsch direkt im Browser.
 
 Unbeaufsichtigt (z. B. für Deployments oder CI):
 
@@ -35,7 +35,8 @@ npx create-mediend meine-seite --config install.json --no-start
   "site": { "name": "Meine Website", "frontends": [{ "name": "Live", "url": "https://www.example.com" }] },
   "port": 4000,
   "admin": { "name": "Ada Admin", "email": "ada@example.com", "password": "mindestens-10-zeichen" },
-  "demoContent": true
+  "demoContent": true,
+  "extensions": ["forms"]
 }
 ```
 
@@ -149,7 +150,7 @@ Im Seiten-Editor schaltest du oben rechts zwischen den Sprachen um. Fehlt eine �
 
 Wird eine Seite verschoben oder umbenannt, legt Mediend automatisch eine **301** von der alten URL an (auch pro Sprache). Die Weiterleitung zeigt auf die Seite, nicht auf einen Pfad – nach mehrfachem Verschieben entstehen also keine Ketten. Eigene Weiterleitungen pflegst du unter **Weiterleitungen**.
 
-Ruft das Frontend eine alte URL ab, antwortet die API mit `301` + `Location` und dem Header `X-Mediend-Redirect: /neuer-pfad`. Alle Weiterleitungen auf einmal (z. B. für `next.config.js`): `GET /api/delivery/redirects`.
+Ruft das Frontend eine alte URL ab, antwortet die API mit `301`/`302`, dem Header `X-Mediend-Redirect: <ziel>` und dem JSON `{ "redirect": { "from", "to", "status" } }`. Zeigt die Weiterleitung auf eine andere Seite, kommt zusätzlich `Location: /page/neuer-pfad` – ein Client, der Weiterleitungen folgt, bekommt also direkt das JSON der neuen Seite. Bei **externen** Zielen gibt es bewusst keinen `Location`-Header: Das Frontend liest das Ziel aus dem JSON und schickt den Browser dorthin, statt die fremde Adresse selbst abzurufen. Alle Weiterleitungen auf einmal (z. B. für `next.config.js`): `GET /api/delivery/redirects`.
 
 ### Sitemap & robots.txt
 
@@ -165,11 +166,73 @@ An jede Bild-URL lassen sich Parameter hängen:
 /uploads/abc.jpg?w=400&format=avif&q=70    AVIF mit Qualität 70
 ```
 
-Zugeschnitten wird um den **Fokuspunkt**, den du in der Medienverwaltung per Klick ins Bild setzt (im JSON als `focus: { x, y }`). Varianten werden zwischengespeichert; Werte werden gerundet und begrenzt (max. 2560 px).
+Zugeschnitten wird um den **Fokuspunkt**, den du in der Medienverwaltung per Klick ins Bild setzt (im JSON als `focus: { x, y }`). Varianten werden zwischengespeichert; Werte werden gerundet und begrenzt (max. 2560 px). Pro Bild bleiben höchstens 60 Varianten gespeichert (die ältesten weichen), und das Erzeugen neuer Varianten ist pro IP gedrosselt – wer immer dieselben Größen abruft, merkt davon nichts.
 
 ### Seiten planen
 
 Unter **Eigenschaften → Zeitplan** legst du „Online ab“ und „Offline ab“ fest. Geprüft wird bei jedem Abruf – kein Cronjob nötig.
+
+### Seiten nur in bestimmten Umgebungen
+
+Unter **Eigenschaften → Umgebungen** beschränkst du eine Seite auf einzelne Frontends – z. B. „nur Staging“, um einen neuen Bereich erst dort zu testen. Das gilt auch für alle Unterseiten. Eine beschränkte Seite bekommt nur ein Frontend, das sich ausweist (`?env=Staging` oder Header `X-Mediend-Env: Staging`); für alle anderen existiert sie nicht (404, nicht in `navigation`, `routes` und Sitemap). Ändern darf das nur, wer veröffentlichen darf. Im Seitenbaum zeigt ein kleiner Globus die Beschränkung an.
+
+> Der Umgebungsname ist kein Geheimnis: Wer ihn kennt, kann beschränkte Seiten und Elemente abrufen. Für wirklich Vertrauliches die Seite als Entwurf lassen oder die Auslieferung auf Tokens umstellen.
+
+### Suche
+
+`GET /api/delivery/search?q=werkstatt leihwagen` durchsucht Titel und Texte aller Seiten und Datensätze, die gerade ausgeliefert werden – also nur Veröffentlichtes, in der gewünschten Sprache (`&lang=en`) und Umgebung. Jeder Begriff muss vorkommen, Groß-/Kleinschreibung ist egal, Treffer im Titel stehen oben (`&limit=` bis 50).
+
+```json
+{ "query": "werkstatt", "total": 1, "results": [
+  { "kind": "page", "id": 6, "title": "Kontakt", "path": "/kontakt", "lang": "de", "snippet": "… Unser Werkstatt-Service: schnell, fair, mit Leihwagen …", "score": 3 }
+] }
+```
+
+Datensätze kommen als `{ "kind": "record", "type": "news", "id": 12, … }`. Einen eigenen Suchindex gibt es nicht – die Suche liest direkt den ausgelieferten Stand und ist damit immer aktuell.
+
+Im Backend sucht die Befehlspalette (**⌘K**) genauso: neben Seitentiteln auch in den Texten der Seiten (Arbeitsstand), in Datensätzen und Dateien – mit Textausschnitt um die Fundstelle.
+
+### Zwischenspeichern (ETag & CDN)
+
+Öffentliche Antworten der Delivery-API tragen ein **ETag**. Wer die aktuelle Fassung schon hat – Browser, CDN, Build-Werkzeug –, bekommt auf die Nachfrage (`If-None-Match`) nur `304 Not Modified` statt noch einmal das ganze JSON. Das passiert von selbst; Browser machen es ohne Zutun.
+
+Steht ein CDN oder Proxy vor Mediend, lässt sich unter **Einstellungen → Auslieferung → Zwischenspeichern in CDNs** eine Dauer wählen (1 Minute bis 1 Stunde). Dann antworten CDNs so lange aus ihrem Speicher und frischen im Hintergrund auf (`s-maxage` + `stale-while-revalidate`) – Änderungen kommen dort entsprechend später an. Antworten, die von einem Token, der Anmeldung oder `?preview=1` abhängen, werden nie zwischengespeichert.
+
+### TypeScript-Typen & Vue-Gerüst
+
+`GET /api/delivery/types.ts` liefert eine fertige Typ-Datei für alles, was die Delivery-API ausgibt – erzeugt aus deinen Inhaltstypen (im Backend: **Inhaltstypen → TypeScript-Typen**):
+
+```bash
+curl http://localhost:4000/api/delivery/types.ts > types/mediend.ts
+```
+
+```ts
+import type { MediendPageResponse, MediendElement } from '~/types/mediend';
+
+const { page } = await $fetch<MediendPageResponse>('/page/produkte');
+function render(el: MediendElement) {
+  if (el.type === 'text-image') el.data.image?.url; // data hat genau die Felder dieses Typs
+}
+```
+
+Jeder Inhaltstyp bekommt ein Interface (`TextImageData`), Auswahlfelder werden zu ihren erlaubten Werten (`"left" | "right" | null`), Datensätze zu `MediendRecord<'news'>`. Nach Änderungen an den Inhaltstypen einfach neu abrufen.
+
+Für einen neuen Elementtyp gibt es im Backend außerdem **Inhaltstyp → Vue-Gerüst**: eine Vue-Komponente als Startpunkt, in der schon alle Felder angebunden sind – samt der Pfade für die Inline-Bearbeitung in der Vorschau. Aufbau und Gestaltung machst du danach selbst.
+
+### Webhooks
+
+Unter **API-Zugriff → Webhooks** trägst du Adressen ein, bei denen sich Mediend meldet, sobald etwas passiert – typisch: der Build-Hook des Hosters bei „Seite veröffentlicht“. Auswählbar sind dieselben Ereignisse, auf die auch Extensions reagieren können (Seite veröffentlicht/zurückgezogen/angelegt/geändert/verschoben/gelöscht, Element gespeichert/gelöscht, Datei hochgeladen).
+
+```http
+POST https://api.example.com/build-hook
+X-Mediend-Event: page:afterPublish
+X-Mediend-Signature: sha256=<HMAC-SHA256 des Nachrichtentexts mit dem Geheimnis des Webhooks>
+
+{ "event": "page:afterPublish", "sentAt": "2026-12-02T06:48:56.000Z",
+  "data": { "page": { "id": 6, "title": "Kontakt", "slug": "kontakt", "kind": "page", "status": "published" }, "path": "/kontakt" } }
+```
+
+Zugestellt wird im Hintergrund – das Speichern im Backend wartet nicht darauf. Antwortet der Empfänger nicht oder mit einem Serverfehler, versucht Mediend es noch zweimal (nach 2 und 15 Sekunden); Weiterleitungen werden nicht verfolgt. **Testnachricht senden** schickt sofort ein `ping`, das **Zustellprotokoll** zeigt die letzten 50 Nachrichten je Webhook mit Ergebnis und Dauer. Anlegen dürfen Webhooks nur Benutzer mit dem Recht „Einstellungen verwalten“.
 
 ### Weitere Endpunkte
 
@@ -180,6 +243,19 @@ Unter **Eigenschaften → Zeitplan** legst du „Online ab“ und „Offline ab�
 | `GET /api/delivery/redirects` | Alle Weiterleitungen |
 | `GET /sitemap.xml`, `GET /robots.txt` | Automatisch erzeugt |
 | `GET /api/delivery/pages/:id` | Seite per ID statt per Pfad |
+| `GET /api/delivery/records/:typ` | Veröffentlichte Datensätze einer Sammlung, neueste zuerst (`?limit=50&offset=0`) |
+| `GET /api/delivery/records/:typ/:id` | Ein Datensatz |
+
+### Arbeitsstand, Veröffentlichen & Versionen
+
+Speichern ändert immer nur den **Arbeitsstand**. Die Delivery-API liefert live den zuletzt **veröffentlichten** Stand – auch wenn an einer Live-Seite gerade gearbeitet wird:
+
+- **Veröffentlichen** friert den Inhalt der Seite (Elemente samt Übersetzungen) als neue Version ein und schaltet ihn live. Der Status-Chip oben zeigt *Entwurf*, *Live* oder *Änderungen offen*; im Seitenbaum markiert ein Ring Seiten mit offenen Änderungen.
+- **Verwerfen** setzt den Arbeitsstand auf den Live-Stand zurück.
+- Der Tab **Versionen** listet jede Veröffentlichung (wer, wann, wie viele Elemente) zum Ansehen und **Wiederherstellen**. Wiederherstellen lädt eine Version in den Arbeitsstand – live geht sie erst mit „Veröffentlichen“. Ungesicherter Arbeitsstand wird vorher automatisch als *Sicherung* abgelegt.
+- Titel, Slug, SEO und Position im Baum sind bewusst nicht versioniert – sie wirken sofort, weil sie Pfade und Navigation aller Seiten betreffen.
+
+**Gleichzeitiges Bearbeiten:** Speichert jemand ein Element oder einen Datensatz, den du gerade offen hast, meldet Mediend das beim Speichern („… hat dieses Element gespeichert, während du es bearbeitet hast“) – du kannst dann deren Fassung laden oder deine bewusst darüberschreiben. Nichts wird mehr still überschrieben.
 
 ### Entwürfe & Vorschau
 
@@ -205,6 +281,17 @@ Unter **Einstellungen → Frontends** legst du per **+** beliebig viele Umgebung
 
 ## Das Backend benutzen
 
+### Übersicht (Dashboard)
+
+Die Übersicht besteht aus **Widgets**, und jeder Benutzer stellt sich seine eigene zusammen (**Übersicht anpassen**):
+
+- **Formate wie bei Widgets auf dem Handy:** klein, mittel, groß – in einem festen Raster, damit alles lückenlos sitzt. Jedes Format zeigt anders viel: „Zuletzt bearbeitet“ zeigt klein drei Seiten, mittel sechs, groß zwölf mit Pfad.
+- **Platzieren:** Widget am Kopf greifen und an die gewünschte Stelle ziehen – auch in eine andere Spalte. Die anderen rücken nach, Lücken nach oben schließen sich von selbst.
+- **Größe ändern:** an der Ecke unten rechts ziehen. Welche Formate es gibt, hängt vom Widget ab.
+- **Hinzufügen und entfernen:** unten unter „Widget hinzufügen“ bzw. mit × am Widget. „Standard wiederherstellen“ setzt alles zurück.
+
+Mitgeliefert werden: Kennzahlen, Schnellzugriff, Zuletzt bearbeitet, Noch nicht veröffentlicht, Geplant, Ohne SEO-Angaben, Aktivität, Neueste Dateien, Bilder ohne Alt-Text, Sammlungen, Papierkorb, Sicherung, Webhooks, Team, Notiz (ein Zettel nur für dich) und Inhalte abrufen. Angeboten wird jeweils nur, wofür der Benutzer die Rechte hat; Listen zeigen nur Seiten aus dem eigenen Seitenbereich. Extensions können eigene Widgets beisteuern (siehe `registerDashboardWidget`).
+
 ### Seitenbaum
 
 - **Verschieben:** Seite ziehen und auf eine andere fallen lassen. Oberes Drittel = davor, Mitte = hinein, unteres Drittel = dahinter. Ganz unten erscheint beim Ziehen eine Zone „Auf oberste Ebene“.
@@ -212,7 +299,9 @@ Unter **Einstellungen → Frontends** legst du per **+** beliebig viele Umgebung
 - **Menü `…`:** Unterseite / Seite danach anlegen, duplizieren, veröffentlichen, JSON ansehen, löschen.
 - Grüner Punkt = live, oranger Ring = Entwurf. Durchgestrichenes Auge = in Navigation versteckt.
 
-Pfade werden beim Speichern/Verschieben geprüft: doppelte Pfade und Zyklen (Seite in eigene Unterseite) werden abgelehnt. Da die Delivery unter `/page/*` liegt, gibt es keine reservierten Slugs.
+**Seite auswählen:** Überall, wo eine Seite gewählt wird (Link-Felder, Ziel einer Weiterleitung, Ziel beim Import), öffnet sich der Seitenbaum als Dialog – aufklappbar, mit Suche nach Titel oder Pfad – statt eines langen Dropdowns.
+
+Pfade werden beim Speichern/Verschieben geprüft: doppelte Pfade und Zyklen (Seite in eigene Unterseite) werden abgelehnt. Gibt es am Ziel schon eine Seite mit demselben Slug, wird er beim Verschieben automatisch eindeutig gemacht (`team` → `team-2`); der alte Pfad leitet weiter. Da die Delivery unter `/page/*` liegt, gibt es keine reservierten Slugs.
 
 ### Content-Elemente
 
@@ -235,9 +324,15 @@ Jedes Element hat neben **Inhalt** einen Tab **Einstellungen**:
 
 Im eingeklappten Element zeigen kleine Hinweise, ob es geplant, abgelaufen oder auf Umgebungen beschränkt ist.
 
+### Elemente kopieren, einfügen & duplizieren
+
+Jedes Element hat beim Hovern **Kopieren** und **Duplizieren**. Kopierte Elemente lassen sich auf derselben oder jeder anderen Seite einfügen – zwischen zwei Elementen (neben dem „+“) oder unten neben „Element hinzufügen“. Die Zwischenablage gilt auch über Browser-Tabs hinweg und bleibt erhalten, bis du sie leerst (×) – so kannst du ein Element mehrfach einfügen.
+
+Kopiert wird der gespeicherte Stand inklusive Einstellungen, Sichtbarkeit, Übersetzungen und verschachtelter Elemente. Auf Live-Seiten landet die Kopie wie jede Änderung im Arbeitsstand und geht erst mit „Veröffentlichen“ live.
+
 ### Live-Vorschau & Inline-Bearbeitung
 
-Unter **Vorschau** in der Navigation läuft dein Frontend groß in der Mitte (Live, Staging, Dev – oder das mitgelieferte Demo-Frontend unter `/demo`), links der Seitenbaum. Texte klickst du direkt an und tippst los, ganz ohne Popup. Ein Klick auf Bilder oder andere Bereiche öffnet das Element mit allen Feldern im Panel. Änderungen sammeln sich unten in einer Leiste:
+Unter **Visuell bearbeiten** in der Navigation läuft dein Frontend groß in der Mitte (Live, Staging, Dev – oder das mitgelieferte Demo-Frontend unter `/demo`), links der Seitenbaum. Texte klickst du direkt an und tippst los, ganz ohne Popup. Ein Klick auf Bilder oder andere Bereiche öffnet das Element mit allen Feldern im Panel. Änderungen sammeln sich unten in einer Leiste:
 
 - **Verwerfen**: setzt alle Änderungen zurück.
 - **Speichern** (⌘S): bei einer Entwurfsseite bleibt die Seite Entwurf.
@@ -271,9 +366,48 @@ Außerhalb des Editors tut das Skript nichts. Ohne Bridge funktioniert die Vorsc
 
 Platz sparen: Die Hauptnavigation lässt sich auf Icons einklappen (Knopf neben dem Logo oder ⌘.). Die Breite des Seitenbaums ziehst du am Trenner zur Vorschau; Doppelklick setzt sie zurück.
 
+### Medien & Ordner
+
+Unter **Medien** liegen alle Dateien (JPG, PNG, GIF, WebP, AVIF, PDF, MP4). Sortieren lassen sie sich in **Ordner**, auch verschachtelt (bis sechs Ebenen):
+
+- **Neuer Ordner** legt im gerade geöffneten Ordner an; über „…“ an der Kachel benennst du um oder löschst.
+- **Einsortieren:** Datei auf einen Ordner ziehen (oder auf eine Stelle im Pfad oben, um sie wieder hinauszulegen) – oder im Detaildialog unter „Ordner“ wählen. Ordner lassen sich genauso ineinander ziehen. Hochgeladenes landet im geöffneten Ordner.
+- **Ordner löschen** löscht nie Dateien: Was darin lag, liegt danach eine Ebene höher.
+- Die **Suche** geht immer über alle Ordner. Der Dialog „Datei wählen“ im Editor zeigt dieselben Ordner und merkt sich, wo du zuletzt gewählt hast.
+
+**Verwendet in:** Der Detaildialog einer Datei zeigt, wo sie eingesetzt ist – Seiten (mit Link, auch wenn sie nur noch im veröffentlichten Stand steckt), Datensätze, Social-Media-Bild, Logo/Favicon. Beim Löschen warnt Mediend, wenn die Datei noch verwendet wird.
+
+Ordner sind reine Ordnung fürs Backend: Adressen der Dateien und die Delivery-API ändern sich dadurch nicht. Beim Export mit Dateien wandern die Ordner mit.
+
+### Papierkorb
+
+Gelöschte **Seiten** (samt Unterseiten, Elementen, Übersetzungen, Versionen und Weiterleitungen) und **Datensätze** landen 30 Tage im **Papierkorb** und lassen sich von dort vollständig wiederherstellen – mit ihren alten IDs, sodass Links aus anderen Seiten und Seitenbereiche von Rollen wieder stimmen.
+
+- War etwas veröffentlicht, kommt es nur dann wieder öffentlich zurück, wenn du veröffentlichen darfst – sonst als Entwurf.
+- Gibt es die frühere übergeordnete Seite nicht mehr, landet die Seite auf der obersten Ebene; ist ihr Pfad inzwischen belegt, bekommt sie einen neuen Slug. Beides steht in der Meldung.
+- „Endgültig löschen“ und „Papierkorb leeren“ gibt es für alle, die löschen dürfen; nach 30 Tagen räumt der Papierkorb sich selbst auf.
+
+Dateien aus der Medienverwaltung wandern nicht in den Papierkorb – sie werden direkt gelöscht.
+
+### Datensätze (Sammlungen)
+
+Für Inhalte ohne eigene Seite – News, Produkte, Teammitglieder, Kategorien, Footer-Texte – gibt es **Datensätze**. Eine Sammlung ist ein Inhaltstyp mit der Art *Datensatz*; angelegt wird sie unter **Datensätze → Sammlung anlegen** (oder unter Inhaltstypen).
+
+- Einträge haben wie Seiten Arbeitsstand und Live-Stand (Speichern / Veröffentlichen / Verwerfen) und eine Konfliktwarnung.
+- **Versionen:** Jede Veröffentlichung wird festgehalten (unten im Eintrag, die letzten 30). „Wiederherstellen“ macht eine frühere Fassung zum Arbeitsstand – live geht sie erst mit „Veröffentlichen“. Was du verwirfst oder beim Wiederherstellen überschreibst, wird vorher als Sicherung abgelegt. Hat sich der Inhaltstyp seitdem geändert, wird der alte Stand an die heutigen Felder angepasst.
+- Per Feldtyp **Verweis** bindest du Einträge in Seiten-Elemente ein (z. B. Element „News-Liste“ mit Verweis auf mehrere News). In der Delivery kommen sie aufgelöst an, nur veröffentlichte:
+
+```json
+{ "type": "news-list", "data": { "items": [{ "id": 1, "type": "news", "title": "…", "publishedAt": "…", "data": { "title": "…", "teaser": "…" } }] } }
+```
+
+- Oder direkt abrufen: `GET /api/delivery/records/news` bzw. `/api/delivery/records/news/1`.
+- Rechte: `records.edit` und `records.publish` (bestehende Rollen mit Seiten-Rechten haben sie automatisch bekommen).
+- Datensätze sind (noch) einsprachig.
+
 ### Inhaltstypen
 
-Inhaltstypen (= Bauplan eines Content-Elements) legst du unter **Typen** an. Verfügbare Feldtypen:
+Inhaltstypen (= Bauplan eines Content-Elements oder Datensatzes) legst du unter **Typen** an. Verfügbare Feldtypen:
 
 | Feld | Gespeichert als |
 |------|-----------------|
@@ -287,6 +421,7 @@ Inhaltstypen (= Bauplan eines Content-Elements) legst du unter **Typen** an. Ver
 | Datei | Medien-ID (in der Delivery: Objekt mit URL) |
 | Repeater | Liste von Einträgen mit eigenen Unterfeldern |
 | Elemente | Andere Content-Elemente verschachteln (z. B. Spalten); erlaubte Typen einstellbar, max. 3 Ebenen |
+| Verweis | ID bzw. Liste von IDs eines Datensatz-Typs (in der Delivery: aufgelöste Einträge) |
 
 Beim Installieren werden Starter-Typen angelegt: Hero, Text, Text & Bild, FAQ, Galerie, Zwei Spalten, Call to Action. Ein Typ, der noch auf Seiten verwendet wird, lässt sich nicht löschen.
 
@@ -304,7 +439,7 @@ Mitgelieferte Rollen:
 
 Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
 
-**Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche.
+**Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche. Die Beschränkung gilt durchgängig: Sie können weder sich noch anderen eine Rolle mit größerem Bereich geben, keine Konten mit größerem Bereich verwalten, keine Preview-Tokens anlegen und fremde Entwürfe auch nicht über die Vorschau abrufen.
 
 ### Export & Import
 
@@ -313,7 +448,7 @@ Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seit
 - **Hinzufügen:** hängt die importierten Seiten als Entwürfe unter eine Zielseite
 - **Alles ersetzen:** z. B. um Staging nach Live zu übertragen
 
-IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben.
+IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben. Eine Importdatei gilt als nicht vertrauenswürdig: Alles darin läuft durch dieselben Prüfungen wie beim normalen Speichern (Felddefinitionen, Richtext-Whitelist, erlaubte Link-Schemata, Slugs).
 
 ```bash
 npm run cli -- export sicherung.json --files
@@ -323,6 +458,14 @@ npm run cli -- import sicherung.json --replace
 ---
 
 ## Extensions
+
+Im Backend unter **Extensions** gibt es zwei Bereiche:
+
+- **Installiert** – alle gefundenen Extensions mit Schalter, Einstellungen und dem, was sie mitbringen (Inhaltstypen, Ereignisse, Routen, Rechte).
+- **Eigene erstellen** – das Grundgerüst in drei Schritten: Titel eingeben, per Schalter wählen, womit sie startet (eigener Bereich im Backend mit eigenen Datensätzen, eigenes Content-Element, auf Ereignisse reagieren, Einstellungen), **„Extension anlegen“** drücken. Ordner und `extensions/<name>/index.ts` entstehen von selbst, die Extension ist **direkt installiert und eingeschaltet**; in der Entwicklung (`npm run dev`) startet der Server daraufhin neu und ihr Bereich erscheint im Menü. Der Baukasten bleibt bewusst klein – alles Weitere geht per Code, und am Ende der erzeugten Datei steht ein Spickzettel mit allen Möglichkeiten.
+- **Deinstallieren** (Papierkorb-Symbol unter „Installiert“): Die Extension wird sofort abgeschaltet, ihr Ordner wandert nach `extensions/.papierkorb/` (zum Zurückholen einfach zurückschieben), ihre Einstellungen werden gelöscht. Inhalte, die ihre Typen verwenden, bleiben gespeichert.
+
+  Weil Extensions mit vollen Rechten auf dem Server laufen, ist das Anlegen eng gefasst: nur für Administratoren, der Server erzeugt die Datei selbst aus den geprüften Angaben (Code aus dem Browser nimmt er nicht an), Vorhandenes wird nie überschrieben. In Produktion ist es ausgeschaltet, bis `MEDIEND_ALLOW_SCAFFOLD=true` gesetzt ist – dort gehört Code ins Deployment.
 
 Eine Extension ist ein Ordner in `extensions/` mit einer `index.ts`:
 
@@ -362,15 +505,157 @@ export default defineExtension({
 });
 ```
 
-Neue Extensions sind nach dem Serverstart **deaktiviert** und werden unter **Module** im Backend eingeschaltet. Das wirkt sofort, ohne Neustart. `setup()` läuft beim Start für jede gefundene Extension; registriere dort nur Hooks, Routen und Typen.
+Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werden unter **Extensions → Installiert** eingeschaltet (über den Baukasten angelegte sind es sofort). Ein- und Ausschalten wirkt ohne Neustart. `setup()` läuft beim Start für jede gefundene Extension; registriere dort nur Hooks, Routen, Typen, Bereiche und Aufgaben.
 
-**Ereignisse:** `page:afterCreate`, `page:afterUpdate`, `page:afterPublish`, `page:afterUnpublish`, `page:afterMove`, `page:afterDelete`, `element:afterSave`, `element:afterDelete`, `media:afterUpload`
-**Transforms:** `delivery:page`
+### Was Extensions können
+
+| Im Code | Wofür |
+|---------|-------|
+| `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | **Eigener Bereich im Backend**: Menüpunkt unter „Erweiterungen“. `view()` liefert Bausteine, die das Backend im eigenen Design darstellt – ganz ohne Frontend-Code |
+| `ctx.registerDashboardWidget({ key, title, description, size, permission, view })` | **Widget für die Übersicht**: `view()` liefert Bausteine (Kennzahlen, Text, Tabelle) und optional einen Link in den eigenen Bereich. Ob und wo es auf der Übersicht steht, entscheidet jeder Benutzer selbst |
+| `ctx.registerEditorAction({ key, target, label, hint, input, run })` | **Aktion im Seiten-Editor**: Eintrag im Menü „Assistent“ der Seite (`target: 'page'`) oder Knopf an jedem Element (`target: 'element'`). Optional mit Eingabe (Freitext oder Auswahl). `run({ user, pageId, elementId, input })` gibt eine Meldung zurück; danach lädt der Editor die Seite neu. Geprüft werden immer „Seiten bearbeiten“ und der Seitenbereich |
+| `ctx.registerBackendModule({ key, label, page: '/ui/index.html' })` + `ctx.serveFiles('ui')` | **Komplett eigene Backend-Seite** (eigenes HTML/JS aus `extensions/<name>/ui/`), im Backend eingebettet |
+| `ctx.registerRecordType({ key, name, fields })` | **Eigene Datensätze** als Datenablage – erscheinen unter „Datensätze“ und in der Delivery-API |
+| `ctx.registerContentType({ key, name, fields })` | Eigenes Content-Element |
+| `ctx.content.pages / .elements / .records / .media / .contentTypes` | Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend. Auch anlegen, ändern und löschen: `pages.create / .update / .delete`, `elements.create / .update / .move / .delete`, `contentTypes.create / .delete`, `media.upload / .delete / .folders / .usage` (Upload auf Wunsch in einen Ordner: `{ folder: 'Team/Portraits' }`). Gelöschte Seiten und Datensätze landen im Papierkorb (`trash.restore(id)` holt sie zurück); ein gelöschtes Element lässt sich mit `elements.snapshot(id)` vorher festhalten und mit `elements.restore(snapshot)` wieder einsetzen. Übersetzungen: `translations.languages() / .page / .elements / .setPage / .setElement` |
+| `ctx.on('page:afterPublish', …)` | Auf Ereignisse reagieren (nachher) |
+| `ctx.before('element:beforeSave', …)` | **Vorher eingreifen**: prüfen, mit `throw ctx.reject('Grund')` ablehnen oder Daten verändert zurückgeben |
+| `ctx.transform('delivery:page', …)` | Ausgeliefertes JSON erweitern |
+| `ctx.routes((app, { guard, pageAllowed }) => …)` | Eigene API unter `/api/ext/<name>/…` |
+| `ctx.schedule({ key, label, everyMinutes, run })` | **Regelmäßige Aufgabe** – letzter Lauf und „Jetzt ausführen“ stehen unter „Installiert“ |
+| `settings: [...]` + `ctx.settings()` | Einstellungsformular im Backend |
+| `ctx.registerPermission(key, label)` | Eigenes Recht für Rollen |
+| `ctx.db`, `ctx.log` | Datenbank (better-sqlite3) und Protokoll |
+
+**Bausteine einer Modul-Ansicht** (`view()` gibt `{ title, description, blocks }` zurück):
+
+```ts
+ctx.registerBackendModule({
+  key: 'abonnenten',
+  label: 'Abonnenten',
+  icon: 'Envelope',
+  view: () => {
+    const list = ctx.content.records.list('abonnent');
+    return {
+      title: 'Abonnenten',
+      blocks: [
+        { type: 'stats', items: [{ label: 'Gesamt', value: list.length }] },
+        { type: 'text', text: 'Hinweis für die Redaktion', tone: 'info' },          // info | success | warning
+        {
+          type: 'table',
+          columns: [{ key: 'email', label: 'E-Mail' }],
+          rows: list.map((r) => ({ id: r.id, email: String(r.data.email) })),
+          rowActions: [{ action: 'entfernen', label: 'Entfernen', danger: true, confirm: 'Wirklich entfernen?' }],
+        },
+        { type: 'form', title: 'Neu', action: 'anlegen', fields: [{ key: 'email', label: 'E-Mail', type: 'text', required: true }] },
+        { type: 'actions', items: [{ action: 'export', label: 'Exportieren', primary: true }] },
+      ],
+    };
+  },
+  // Formulare und Knöpfe: Werte sind bereits gegen die Felder geprüft; die Rückgabe wird als Meldung gezeigt
+  actions: {
+    anlegen: ({ values, user }) => {
+      if (!String(values.email).includes('@')) throw ctx.reject('Das ist keine E-Mail-Adresse.');
+      ctx.content.records.create('abonnent', values, { publish: true, userId: user.id });
+      return { message: 'Hinzugefügt' };
+    },
+    entfernen: ({ row }) => void ctx.content.records.delete(Number(row)),
+  },
+});
+```
+
+Formularfelder sind dieselben wie bei Inhaltstypen (Text, Richtext, Zahl, Auswahl, Datum, Link, Medien, Datensatz-Verweis, Repeater …).
+
+Dauert etwas länger (ein Abruf bei einem fremden Dienst, ein großer Import), startet die Aktion die Arbeit im Hintergrund und kehrt sofort zurück. Gibt `view()` zusätzlich `refresh: 3` zurück, lädt das Backend die Ansicht alle drei Sekunden still nach – so sieht man den Fortschritt, ohne dass eine Anfrage minutenlang offen bleibt. Mit `user.pageAllowed(seitenId)` prüft ein Modul, ob der Benutzer in diesem Teil des Seitenbaums arbeiten darf (Seitenbereiche).
+
+**Ereignisse (nachher):** `page:afterCreate`, `page:afterUpdate`, `page:afterPublish`, `page:afterUnpublish`, `page:afterMove`, `page:afterDelete`, `element:afterSave`, `element:afterDelete`, `media:afterUpload`
+**Vorher-Ereignisse:** `element:beforeSave`, `record:beforeSave` (dürfen Daten verändern), `page:beforePublish`, `page:beforeDelete` (dürfen ablehnen). Programmierfehler in einem Handler werden protokolliert und blockieren die Redaktion nicht – nur `ctx.reject(…)` lehnt ab.
+**Transforms:** `delivery:page`, `delivery:navigation`
 
 Mitgeliefert:
 
 - **`webhooks`** – schickt bei Veröffentlichung/Änderung einen HMAC-signierten POST an eine URL, z. B. einen Deploy-Hook von Vercel oder Netlify.
 - **`reading-time`** – ergänzt jede Seite um `readingTime`, bringt den Inhaltstyp „Zitat“ und die Route `/api/ext/reading-time/stats` mit.
+- **`ai-pages`** („KI-Seiten“) – KI-Assistent, der auf Zuruf Seiten, Beispielbilder und Elementtypen anlegt, vorhandene Seiten überarbeitet und Entwürfe aufräumt. Siehe unten.
+
+### Formulare (`forms`)
+
+Einschalten unter **Extensions → Installiert**. Danach gibt es das Element **Formular** (Kontakt, Anfrage, Rückruf …): Die Redaktion stellt die Felder direkt im Element zusammen – einzeilig, E-Mail, Telefon, mehrzeilig, Kästchen zum Ankreuzen, jeweils wahlweise als Pflichtfeld – und legt Knopftext und Dankesmeldung fest. Was Besucher abschicken, steht im Backend unter **Formulare** (neu/gelesen, löschen).
+
+Das Frontend schickt die Eingaben in der Reihenfolge der Felder an Mediend:
+
+```http
+POST /api/ext/forms/submit/42          ← ID des Formular-Elements
+Content-Type: application/json
+
+{ "values": ["Max Muster", "max@example.com", "Bitte um Rückruf.", true], "website": "", "elapsedMs": 8200 }
+```
+
+Antwort: `{ "ok": true, "message": "<Dankesmeldung>" }` – oder `422` mit `fields: { "1": "Das ist keine gültige E-Mail-Adresse." }` (Schlüssel = Position des Felds).
+
+- **Geprüft wird auf dem Server:** Pflichtfelder, Form der E-Mail-Adresse, Längen. Angenommen wird nur für Formulare auf veröffentlichten Seiten.
+- **Spam-Schutz ohne Captcha:** `website` ist ein Feld, das Menschen nicht sehen und leer lassen – ist es ausgefüllt, oder kommt die Einsendung schneller als nach 1,5 Sekunden (`elapsedMs`), antwortet Mediend freundlich und speichert nichts. Dazu höchstens 6 Einsendungen pro Minute je Absender.
+- **Datenschutz:** Gespeichert werden nur die Eingaben und die Seite – keine IP-Adresse. Einsendungen werden nach 180 Tagen von selbst gelöscht (einstellbar).
+- **Benachrichtigung:** In den Einstellungen der Extension lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine E-Mail oder Chat-Nachricht macht. (E-Mails verschickt Mediend selbst nicht.)
+- Eine fertige Vue-Komponente steckt im Nuxt-Beispiel (`components/mediend/elements/Formular.vue`). Das Formular gehört direkt auf die Seite, nicht in Spalten.
+
+### KI-Assistent für Seiten (`ai-pages`)
+
+Ein Eingabefeld, ein Auftrag in eigenen Worten – Claude erledigt ihn im CMS:
+
+- „Lege drei Seiten für eine Tischlerei in Köln an, mit passenden Beispielbildern.“
+- „Überarbeite ‚Über uns‘: kürzer, persönlicher, und ergänze am Ende eine FAQ.“
+- „Leg einen neuen Elementtyp Team-Karte an (Name, Rolle, Foto, Text) und eine Seite Team mit drei Karten.“
+- „Mach fünf Sample-Bilder zum Thema Handwerk.“
+- „Lösch die Beispielseiten unter /test wieder.“
+
+Einschalten unter **Extensions → Installiert**, danach steht im Menü **KI-Seiten**.
+
+**Was der Assistent kann**
+
+| Aktion | Hinweis |
+|--------|---------|
+| Seiten anlegen | als Entwurf, dort, wo sie inhaltlich hingehören; mit SEO-Titel und -Beschreibung |
+| Seiten überarbeiten | Elemente umschreiben, ergänzen, löschen, umsortieren |
+| Beispielbilder zeichnen | flächige Illustrationen; landen als WebP in der Medienverwaltung und lassen sich in Bildfelder einsetzen |
+| Vorhandene Bilder einsetzen | aus der Medienverwaltung |
+| Elementtypen anlegen | wie unter „Inhaltstypen“ – dort später bearbeitbar; im selben Auftrag gleich benutzbar |
+| Datensätze anlegen | in vorhandenen Sammlungen, als Entwurf |
+| Seiten löschen | nur unveröffentlichte (samt Unterseiten) – zum Aufräumen von Beispielen |
+
+**Nichts wird von selbst öffentlich.** Neue Seiten und Datensätze sind Entwürfe. Änderungen an veröffentlichten Seiten landen im Arbeitsstand: Besucher sehen weiter den bisherigen Stand, bis du „Veröffentlichen“ drückst – oder du machst sie dort mit „Verwerfen“ rückgängig. Deshalb gibt es bewusst Grenzen: Der Assistent veröffentlicht und verschiebt nichts, löscht keine veröffentlichten Seiten und ändert Titel und SEO-Angaben nur bei Entwürfen (bei veröffentlichten Seiten wirken sie sofort).
+
+**Erst der Plan, dann die Ausführung.** Nach „Plan zeigen“ liest Claude, was es braucht, und zeigt dann Schritt für Schritt, was es vorhat („Seite ‚Referenzen‘ unter /produkte anlegen – Text, Call to Action“). Erst mit **Ausführen** passiert etwas; **Verwerfen** bricht ohne Änderung ab. Wer lieber ohne Rückfrage arbeitet, schaltet das in den Einstellungen der Extension ab.
+
+**Jeder Auftrag lässt sich zurücknehmen.** Nach dem Auftrag steht da, was geändert wurde (mit Links zu den Seiten) – und **Diesen Auftrag zurücknehmen** stellt alles wieder her: angelegte Seiten, Bilder, Elementtypen und Datensätze verschwinden, umgeschriebene und gelöschte Elemente sind wieder wie vorher, gelöschte Seiten kommen aus dem Papierkorb zurück. Was inzwischen veröffentlicht wurde, bleibt stehen und wird genannt. Unter **Frühere Aufträge** steht der Verlauf aller Aufträge (auch nach einem Neustart), jeder davon lässt sich dort ebenfalls zurücknehmen.
+
+Gezeichnete Bilder legt der Assistent in der Medienverwaltung im Ordner „KI-Assistent“ ab.
+
+**Direkt im Seiten-Editor** steckt derselbe Assistent für einzelne Handgriffe:
+
+| Wo | Aktion | Was passiert |
+|----|--------|--------------|
+| Funken-Knopf an jedem Element | **Mit KI füllen** | Du beschreibst, worum es in dem Block gehen soll („Unser Werkstatt-Service: schnell, fair, mit Leihwagen – dazu ein passendes Bild“). Claude schreibt die Texte und zeichnet auf Wunsch ein Bild dazu. Bei vorhandenem Inhalt sagst du, was anders werden soll; ohne Eingabe wird der Text sprachlich geglättet |
+| „Assistent“ an der Seite | **SEO-Angaben ergänzen** | SEO-Titel und -Beschreibung aus dem Inhalt der Seite – ergänzt nur, was fehlt |
+| „Assistent“ an der Seite | **Seite übersetzen** | Titel, SEO-Angaben und alle Elemente in eine der eingerichteten Sprachen; die Übersetzung ist ein Entwurf. Erscheint nur, wenn mehr als eine Sprache eingerichtet ist |
+
+Füllen und SEO-Angaben stehen im Verlauf unter **KI-Seiten** und lassen sich dort zurücknehmen. Die Aktionen arbeiten mit dem gespeicherten Stand – ungespeicherte Änderungen bitte vorher speichern.
+
+**Zugang – zwei Wege:**
+
+- **Claude Code (Standard, kein Schlüssel nötig):** Die Extension nutzt das auf dem Rechner des Servers installierte und angemeldete [Claude Code](https://claude.com/claude-code) – also dein vorhandenes Konto (z. B. ein Team- oder Enterprise-Konto). Voraussetzung: `claude` ist installiert und du hast dich einmal im Terminal angemeldet. Gedacht für die lokale Entwicklung; auf einem Produktivserver ist in der Regel kein Claude Code angemeldet. Liegt das Programm an einem ungewöhnlichen Ort, nennt `MEDIEND_CLAUDE_BIN` den Pfad.
+- **Anthropic-API:** Trägst du in den Einstellungen der Extension einen API-Schlüssel ein (oder hat der Server `ANTHROPIC_API_KEY`), läuft es stattdessen über die API und wird dort nach Verbrauch abgerechnet. Der Schlüssel wird wie alle geheimen Einstellungen nie im Klartext ans Backend zurückgegeben.
+
+**Wie es arbeitet:** Die KI führt selbst nichts aus. Sie arbeitet in bis zu sechs Schritten: In jedem bekommt sie den Auftrag, den aktuellen Stand (Seitenbaum, Bilder, Inhaltstypen, die Seiten, die sie lesen wollte) und das Protokoll ihrer bisherigen Schritte – und antwortet mit Aktionen in festem Format. Die Extension prüft jede Aktion, führt sie aus und meldet zurück, was geklappt hat; so kann die KI erst lesen, dann handeln, einen neuen Elementtyp im nächsten Schritt benutzen und Fehler selbst korrigieren.
+
+- Jeder Inhalt läuft durch dieselben Prüfungen wie eine Eingabe im Backend; was die Regeln seines Typs verletzt, wird ausgelassen und der KI mit Grund gemeldet.
+- Beim Überarbeiten bleibt erhalten, was die KI nicht ändert oder nicht sieht (verschachtelte Elemente, Verweise auf Datensätze). Formatierungen innerhalb eines umgeschriebenen Fließtexts (fett, Links im Text) gehen dabei verloren – Elemente, die sie nicht anfasst, bleiben unberührt.
+- Bilder zeichnet die KI als SVG. Gespeichert wird nie das SVG selbst, sondern eine daraus gerechnete Bilddatei; Zeichnungen mit Skripten, eingebetteten Bildern oder Verweisen nach außen werden abgelehnt.
+- Claude Code wird nur als Textlieferant aufgerufen: ohne Werkzeuge, ohne deine persönlichen Anpassungen (CLAUDE.md, Plugins, Hooks, angebundene Dienste) und in einem leeren Ordner – es kann nichts lesen, schreiben oder ausführen.
+- An Claude gehen der Auftrag, der Seitenbaum, die Inhalte der gelesenen Seiten, Dateinamen und Beschreibungen der Bilder und die Beschreibung deiner Inhaltstypen – keine Benutzerdaten, keine Datensätze, keine Dateien.
+
+- **Rechte:** Die KI kann nur, was der angemeldete Benutzer selbst dürfte. Nötig sind das eigene Recht „Seiten per KI anlegen und überarbeiten“ und „Seiten bearbeiten“; dazu je nach Aktion Seiten anlegen, Seiten löschen, Medien verwalten, Inhaltstypen verwalten, Datensätze bearbeiten. Seitenbereiche gelten: Sie sieht und ändert nur Seiten aus dem Bereich des Benutzers.
+- **Kosten:** Über Claude Code zählt ein Auftrag zum Kontingent deines Kontos, über die API ist er ein Abruf je Schritt auf deinem API-Konto. Das Modell wählst du in den Einstellungen (ohne Auswahl: bei Claude Code dessen Standardmodell, über die API Claude Opus 5.5). Es läuft immer nur ein Auftrag gleichzeitig.
 
 ---
 
@@ -394,7 +679,7 @@ npm run pack:installer        # erzeugt create-mediend-<version>.tgz im Projekto
 Diese eine Datei verschicken. Der Empfänger braucht nur Node.js 22+ und Internet für die Abhängigkeiten:
 
 ```bash
-npx ./create-mediend-0.1.0.tgz meine-seite
+npx ./create-mediend-0.2.0.tgz meine-seite
 ```
 
 ## create-mediend auf npm veröffentlichen
@@ -419,7 +704,9 @@ NODE_ENV=production HOST=0.0.0.0 PORT=4000 npm start
 
 Dann liefert ein einziger Prozess alles aus: Admin unter `/admin/`, Seiten-JSON unter `/page/…`, API unter `/api/`, Dateien unter `/uploads/`.
 
-Betreibe Mediend hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) und setze `MEDIEND_TRUST_PROXY=true`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden.
+Betreibe Mediend hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) und setze `MEDIEND_TRUST_PROXY=true`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden. Läuft der Proxy auf demselben Rechner, lass `HOST=127.0.0.1` – dann ist der Port von außen gar nicht erreichbar.
+
+`MEDIEND_TRUST_PROXY=true` glaubt den `X-Forwarded-*`-Headern nur von Proxys auf demselben Rechner oder im privaten Netz (Loopback, 10.x, 172.16–31.x, 192.168.x). Steht dein Proxy woanders, trag seine Adresse(n) ein, z. B. `MEDIEND_TRUST_PROXY=203.0.113.10`. Clients aus dem Internet können ihre IP oder den Hostnamen so nicht fälschen.
 
 ### Umgebungsvariablen
 
@@ -429,32 +716,50 @@ Betreibe Mediend hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) un
 | `HOST` | `127.0.0.1` | Bind-Adresse (bewusst nur lokal; für Server `0.0.0.0`) |
 | `MEDIEND_DATA_DIR` | `./data` | SQLite-Datei + Uploads |
 | `MEDIEND_EXTENSIONS_DIR` | `./extensions` | Extension-Ordner |
-| `MEDIEND_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` |
+| `MEDIEND_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
 | `MEDIEND_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
+| `MEDIEND_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
 | `MEDIEND_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs – in Produktion setzen |
 | `MEDIEND_COOKIE_NAME` | `mediend_session_<PORT>` | Name des Session-Cookies |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 ### Backup
 
-Alles Relevante liegt in `MEDIEND_DATA_DIR`. Für ein konsistentes Backup im laufenden Betrieb:
+Mediend sichert sich selbst: **täglich** eine Sicherung der ganzen Installation (Datenbank und hochgeladene Dateien) nach `MEDIEND_DATA_DIR/backups/`, die letzten 7 bleiben erhalten. Einstellen, abschalten oder sofort sichern unter **Einstellungen → Sicherungen**.
+
+- Die Datenbank wird im laufenden Betrieb konsistent kopiert. Hochgeladene Dateien werden verknüpft statt kopiert (Hardlinks) – eine weitere Sicherung kostet so nur den Platz der Datenbank.
+- **Jede Sicherung wird geprüft**, bevor sie zählt: Die kopierte Datenbank muss vollständig sein, und jede darin verzeichnete Datei muss in der Sicherung liegen. Abgebrochene Sicherungen tauchen nie in der Liste auf.
+- Zurückspielen (bei gestopptem Server):
 
 ```bash
-sqlite3 data/mediend.sqlite ".backup 'backup.sqlite'" && tar czf uploads.tgz data/uploads
+npm run cli -- backups                          # was gibt es?
+npm run cli -- restore mediend-20261202-031500  # zurückspielen
+npm run cli -- backup                           # sofort eine anlegen, z. B. vor einem Update
 ```
+
+Beim Zurückspielen bleibt der bisherige Stand der Datenbank als Datei daneben liegen; fehlende Dateien kommen zurück.
+
+Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung und missglückten Updates, nicht vor einem Ausfall des Servers. Dafür den Ordner `backups/` (oder gleich ganz `MEDIEND_DATA_DIR`) regelmäßig woanders hin kopieren.
 
 ---
 
 ## Sicherheit – was eingebaut ist
 
 - **Passwörter** mit scrypt gehasht; mind. 10 Zeichen. Konto wird nach 5 Fehlversuchen 15 Minuten gesperrt (Zähler atomar, auch bei parallelen Anfragen); Login ist zusätzlich rate-limitiert. Unbekannte E-Mails, falsche Passwörter und gesperrte Konten bekommen dieselbe Antwort in derselben Zeit – man kann nicht herausfinden, welche Konten existieren.
-- **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie; in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions.
+- **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: mediend`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
 - **Rechte** werden serverseitig bei jedem Request geprüft; Schutz gegen Rechteausweitung (siehe Rollen). Was öffentlich sichtbar wird, entscheidet nur, wer veröffentlichen darf – auch Umwandeln in Ordner oder Verschieben veröffentlichter Seiten in andere Bereiche. Preview-Tokens (zeigen Entwürfe) gibt es nur mit Leserecht auf Seiten.
 - **Caching:** Antworten mit Token oder Session sind `private, no-store` mit `Vary: Authorization, Cookie` – nichts Geschütztes landet in einem CDN.
-- **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext.
+- **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext („secret“ gibt es nur für Felder der obersten Ebene). In eigenen Routen filtert `pageAllowed(req, pageId)` nach den Seitenbereichen des Benutzers.
 - **Eingaben** werden mit Zod bzw. gegen die Felddefinitionen validiert; unbekannte Felder werden verworfen. Richtext wird gegen eine Whitelist neu aufgebaut, `javascript:`-Links fliegen raus.
-- **Uploads:** Dateityp wird an den Bytes erkannt, nicht an der Endung. Erlaubt: JPG, PNG, GIF, WebP, AVIF, PDF, MP4. SVG ist bewusst gesperrt. Zufällige Dateinamen, `nosniff`-Header.
+- **Uploads:** Dateityp wird an den Bytes erkannt, nicht an der Endung. Erlaubt: JPG, PNG, GIF, WebP, AVIF, PDF, MP4. SVG ist bewusst gesperrt. Zufällige Dateinamen, `nosniff`-Header. Bilder über 50 Megapixel werden abgelehnt (Dekompressionsbomben); Bild-Varianten sind in Anzahl, Tempo und Parallelität begrenzt.
+- **Live-Vorschau:** Der Vorschau-Rahmen läuft in einer Sandbox und kann das Backend-Fenster nicht umleiten; Links zu fremden Adressen werden im Editor nicht geöffnet. Wichtig zu wissen: Das eingestellte Frontend ist für die Vorschau vertrauenswürdig – Skripte dort sehen die Entwürfe der geöffneten Seite und können Texte ändern (nicht veröffentlichen). Trag also nur Frontends ein, die du kontrollierst. Die Bridge im Frontend nimmt Inhalte nur vom Editor des Backends an, von dem `bridge.js` geladen wurde, und schickt Eingaben nur dorthin. Bettet eine fremde Website dein Frontend ein, bleibt die Bridge passiv. Liegt der Editor unter einer anderen Adresse als das Skript: `<script src="/bridge.js" data-admin-origin="https://cms.example.com">`.
+- **Import:** Importdateien werden wie Benutzereingaben geprüft und gesäubert – nichts gelangt ungeprüft in die Datenbank.
+- **Export & Import** betreffen alle Inhalte und brauchen deshalb alle zugehörigen Rechte und einen uneingeschränkten Seitenbereich.
+- **IDs werden nie neu vergeben** (auch nicht nach dem Löschen). Alte Verweise – in veröffentlichten Versionen, auf Bilder, in Seitenbereichen von Rollen – können so nie auf ein fremdes, neueres Objekt zeigen.
+- **Admin-API nur für Angemeldete:** Anfragen ohne Sitzung werden abgewiesen, bevor ihr Inhalt überhaupt eingelesen wird.
+- **Live heißt live:** Eine veröffentlichte Seite in einen Link umwandeln (oder zurück) und das Ziel eines veröffentlichten Links ändern darf nur, wer veröffentlichen darf. Eine veröffentlichte Seite hat immer eine eingefrorene Version – ihre Arbeitskopie ist nie versehentlich öffentlich.
+- **Auslieferung prüft die Feldart:** Ändert sich die Art eines Feldes, bekommen Frontends nie einen Wert der alten Art (z. B. einen rohen String, wo Richtext erwartet wird). Verweise zwischen Datensätzen werden pro Antwort begrenzt aufgelöst.
 - **HTTP-Header** via Helmet (CSP, `frame-ancestors 'none'` …). CORS nur für die Delivery-API, nie für das Admin-API.
 - **Installations-Wizard** nur mit Token aus der Server-Konsole und nur einmal ausführbar.
 - **Audit-Log** für Logins, Sperren, Änderungen an Seiten, Benutzern, Rollen, Tokens und Extensions.
@@ -486,7 +791,7 @@ admin/
     views/              Seiten des Backends
     components/         Seitenbaum, Editor, Feld-Eingaben, UI-Bausteine
     styles/             Tailwind-Theme + Design-Tokens
-extensions/             webhooks, reading-time
+extensions/             webhooks, reading-time, ai-pages
 data/                   SQLite + Uploads (nicht im Git)
 ```
 
@@ -499,6 +804,7 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 - Schriften: Geist (UI) und Geist Mono (Pfade, Schlüssel) – lokal eingebunden, kein Google-Fonts-Request
 - Dark Mode automatisch oder per Schalter im Benutzermenü
 - **Primärfarbe wählbar** unter Einstellungen (16 Paletten im Tailwind-Stil, gilt für alle Benutzer, auch im Dark Mode). Der Status „live“ bleibt immer grün.
+- **Eigenes Logo & Favicon** unter Einstellungen → Logo & Favicon (Bild aus der Medienverwaltung). Das Logo erscheint in der Navigation und auf der Anmeldeseite, das Favicon im Browser-Tab und in der eingeklappten Navigation. Ohne Auswahl – oder wenn die Datei gelöscht wurde – gilt das Mediend-Zeichen. SVG ist als Upload gesperrt, also PNG/WebP verwenden.
 
 ---
 
@@ -512,5 +818,6 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 | Admin-Ansichten: Übersicht, Inhaltstypen-Baukasten, Medien, Benutzer, Rollen, API-Zugriff, Extensions, Verlauf, Einstellungen, Konto | ✅ |
 | ⌘K-Spotlight-Suche, Inhaltsvorschau der Elemente, mehrere Frontends | ✅ |
 | Mehrsprachigkeit, Live-Vorschau, verschachtelte Elemente, Weiterleitungen, Sitemap/robots, Bild-Varianten, Seiten planen, Seitenrechte, Export/Import, Typ-Gruppen | ✅ |
+| Arbeitsstand vs. Live, Versionen & Wiederherstellen, Konflikterkennung, Datensätze mit Verweis-Feld | ✅ |
 
-Bewusst noch nicht drin (gute nächste Schritte): Entwürfe/Versionen für bereits veröffentlichte Seiten, Datensätze/Collections, Freigabe-Workflow, mehrere Sites pro Installation, Admin-UI-Erweiterungen durch Extensions.
+Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail und 2FA, Docker-Image & automatische Backups, TypeScript-Typen fürs Frontend aus den Inhaltstypen, mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.

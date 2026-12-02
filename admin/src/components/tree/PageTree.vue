@@ -345,7 +345,7 @@ const ghostIcon = computed(() => {
           <RouterLink
             :to="`${linkBase}/${p.id}`"
             class="flex flex-col rounded-[10px] px-3 py-2 text-ink no-underline hover:bg-ink/[0.045] hover:no-underline"
-            :class="selectedId === p.id && 'bg-surface shadow-raised'"
+            :class="selectedId === p.id && 'bg-ink/[0.07]'"
           >
             <span class="text-[14.5px] font-medium">{{ p.title }}</span>
             <span class="truncate font-mono text-[12px] text-ink-3">{{ p.path }}</span>
@@ -378,11 +378,10 @@ const ghostIcon = computed(() => {
       </template>
     </div>
 
-    <footer class="flex items-center gap-4 border-t border-line px-5 py-3.5 text-[12.5px] text-ink-3">
-      <span class="flex items-center gap-1.5"><span class="size-[7px] rounded-full bg-published" /> Live</span>
-      <span class="flex items-center gap-1.5"><span class="size-[7px] rounded-full shadow-[inset_0_0_0_1.5px_var(--draft)]" /> Entwurf</span>
-      <span class="flex-1" />
-      <span title="Seiten ziehen oder mit Alt + Pfeiltasten verschieben"><kbd class="kbd">⌥</kbd> + Pfeile</span>
+    <footer class="flex items-center gap-3.5 border-t border-line px-5 py-3.5 text-[12.5px] whitespace-nowrap text-ink-3">
+      <span class="flex items-center gap-1.5"><PhFileText :size="15" class="text-published" /> Live</span>
+      <span class="flex items-center gap-1.5" title="Live, aber mit Änderungen, die noch nicht veröffentlicht sind"><PhFileText :size="15" class="text-draft" /> Geändert</span>
+      <span class="flex items-center gap-1.5"><PhFileText :size="15" class="text-ink-3" /> Entwurf</span>
     </footer>
 
     <!-- Schwebende Vorschau beim Ziehen -->

@@ -2,11 +2,12 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
-import { forbidden, badRequest } from '../lib/errors';
+import { forbidden, badRequest, conflict } from '../lib/errors';
 import { SLUG_PATTERN, isSafeUrl } from '../lib/text';
 import { emptyData, normalizeData, normalizeDataLoose, type FieldDef } from '../content/fields';
 import type { FastifyRequest } from 'fastify';
 import { contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
+import { generateVueComponent, pascal } from '../content/typegen';
 import { parseId } from './helpers';
 
 const slugSchema = z.string().trim().max(80).regex(SLUG_PATTERN, 'Nur Kleinbuchstaben, Ziffern und Bindestriche');
@@ -193,13 +194,16 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         const el = elements.get(d.id);
         if (!el || el.pageId !== page.id) return [];
         const type = contentTypes.get(el.type);
-        return [[d.id, { data: d.data !== undefined && type ? normalizeDataLoose(type.fields, d.data, ctx.values) : undefined, hidden: d.hidden, settings: d.settings as never }]] as const;
+        // Einstellungen wie beim Speichern prüfen – Ungültiges ignorieren, statt die Vorschau abstürzen zu lassen
+        const settings = d.settings === undefined ? undefined : elementSettingsSchema.safeParse(d.settings);
+        return [[d.id, { data: d.data !== undefined && type ? normalizeDataLoose(type.fields, d.data, ctx.values) : undefined, hidden: d.hidden, settings: settings?.success ? (settings.data as never) : undefined }]] as const;
       }),
     );
     return ctx.delivery.render(page, {
       preview: true,
       lang: input.lang,
       env: input.env,
+      mounts: authOf(req).user.pageMounts,
       drafts,
       baseUrl: ctx.config.publicUrl ?? `${req.protocol}://${req.host}`,
     });
@@ -236,6 +240,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         meta: metaSchema.optional(),
         publishAt: z.union([z.null(), z.iso.datetime({ offset: true })]).optional(),
         unpublishAt: z.union([z.null(), z.iso.datetime({ offset: true })]).optional(),
+        environments: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
       })
       .refine((v) => !v.publishAt || !v.unpublishAt || Date.parse(v.publishAt) < Date.parse(v.unpublishAt), {
         message: '„Offline ab“ muss nach „Online ab“ liegen',
@@ -255,13 +260,43 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     if (kindChangesVisibility && !auth.can('pages.publish')) {
       throw forbidden('Seiten in Ordner umwandeln (oder zurück) darf nur, wer veröffentlichen darf.');
     }
+    // Eine veröffentlichte Seite in einen Link (oder zurück) umzuwandeln ändert sofort, was Besucher bekommen –
+    // ebenso das Ziel eines veröffentlichten Links. Beides ist eine Veröffentlichung.
+    const kindChange = input.kind !== undefined && input.kind !== before.kind;
+    if (kindChange && before.status === 'published' && !auth.can('pages.publish')) {
+      throw forbidden('Eine veröffentlichte Seite umwandeln (Seite ↔ Link) darf nur, wer veröffentlichen darf.');
+    }
+    const linkTargetChange =
+      input.meta !== undefined &&
+      ((input.meta.linkUrl ?? '') !== (before.meta.linkUrl ?? '') || (input.meta.linkNewTab ?? false) !== (before.meta.linkNewTab ?? false));
+    if (linkTargetChange && before.status === 'published' && (input.kind ?? before.kind) === 'link' && !auth.can('pages.publish')) {
+      throw forbidden('Das Ziel eines veröffentlichten Links ändert nur, wer veröffentlichen darf.');
+    }
     if (input.isHome !== undefined && input.isHome !== before.isHome && !auth.can('pages.publish')) {
       throw forbidden('Nur Personen mit Veröffentlichungsrecht können die Startseite festlegen.');
     }
     if (input.meta?.ogImage && !ctx.media.exists(input.meta.ogImage)) throw badRequest('Das Social-Media-Bild existiert nicht.');
+    // Umgebungen (z. B. „nur Staging“) bestimmen, wo die Seite öffentlich ist → wie der Zeitplan nur mit Veröffentlichungsrecht
+    if (input.environments !== undefined) {
+      const frontends = ctx.settings.site().frontends;
+      const unknown = input.environments.filter((e) => !frontends.some((f) => f.name.toLowerCase() === e.toLowerCase()));
+      if (unknown.length) throw badRequest(`Unbekannte Umgebung: ${unknown.join(', ')}. Lege sie unter Einstellungen → Frontends an.`);
+      // Schreibweise der Einstellungen übernehmen, Dopplungen entfernen
+      input.environments = [...new Set(input.environments.map((e) => frontends.find((f) => f.name.toLowerCase() === e.toLowerCase())!.name))];
+      const changed = [...input.environments].sort().join('|') !== [...before.environments].sort().join('|');
+      if (changed && !auth.can('pages.publish')) throw forbidden('In welchen Umgebungen eine Seite erscheint, ändert nur, wer veröffentlichen darf.');
+    }
 
     const pathChange = (input.slug !== undefined && input.slug !== before.slug) || input.isHome !== undefined || input.kind !== undefined;
-    const page = pathChange ? withRedirects(() => pages.update(id, input, auth.user.id)) : pages.update(id, input, auth.user.id);
+    if (statusChange && input.status === 'published') await ctx.extensions.runBefore('page:beforePublish', { page: before, userId: auth.user.id });
+    // Änderung und Einfrieren gehören zusammen: Eine veröffentlichte Seite darf nie ohne Live-Version dastehen –
+    // sonst wäre ihre Arbeitskopie (und jede weitere Bearbeitung) sofort öffentlich.
+    const page = ctx.db.transaction(() => {
+      const updated = pathChange ? withRedirects(() => pages.update(id, input, auth.user.id)) : pages.update(id, input, auth.user.id);
+      const needsVersion = updated.status === 'published' && updated.kind === 'page' && (statusChange || updated.liveVersionId == null);
+      if (needsVersion) ctx.versions.publish(id, auth.user.id);
+      return needsVersion ? pages.get(id)! : updated;
+    })();
     const path = pages.pathOf(id);
     ctx.audit(req, statusChange ? `page.${page.status === 'published' ? 'publish' : 'unpublish'}` : 'page.update', 'page', id, `Seite „${page.title}“ ${statusChange ? (page.status === 'published' ? 'veröffentlicht' : 'zurückgezogen') : 'bearbeitet'}`);
     void ctx.extensions.emit('page:afterUpdate', { page, userId: auth.user.id });
@@ -272,7 +307,56 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         userId: auth.user.id,
       });
     }
+    return { ...pages.get(id)!, path };
+  });
+
+  // ---------------------------------------------------------------- Veröffentlichen & Versionen
+
+  /** Inhalt veröffentlichen (bei Entwurfsseiten geht die Seite dabei online) */
+  app.post('/api/admin/pages/:id/publish', { preHandler: guard('pages.publish') }, async (req) => {
+    const auth = authOf(req);
+    const id = parseId(req);
+    const { note } = z.object({ note: z.string().trim().max(200).default('') }).parse(req.body ?? {});
+    const before = assertPage(req, id);
+    if (before.kind !== 'page') throw badRequest('Nur Seiten haben Inhalte zum Veröffentlichen.');
+    await ctx.extensions.runBefore('page:beforePublish', { page: before, userId: auth.user.id });
+    ctx.versions.publish(id, auth.user.id, note);
+    const page = before.status === 'published' ? pages.get(id)! : pages.update(id, { status: 'published' }, auth.user.id);
+    const path = pages.pathOf(id);
+    ctx.audit(req, 'page.publish', 'page', id, `Inhalt von „${page.title}“ veröffentlicht${note ? ` – ${note}` : ''}`);
+    void ctx.extensions.emit('page:afterPublish', { page, path, userId: auth.user.id });
     return { ...page, path };
+  });
+
+  /** Unveröffentlichte Änderungen verwerfen → zurück auf den Live-Stand (vorher Sicherung) */
+  app.post('/api/admin/pages/:id/discard', { preHandler: guard('pages.edit') }, async (req) => {
+    const id = parseId(req);
+    const page = assertPage(req, id);
+    ctx.versions.discard(id, uid(req));
+    ctx.audit(req, 'page.discard', 'page', id, `Änderungen an „${page.title}“ verworfen`);
+    return { ...pages.get(id)!, path: pages.pathOf(id) };
+  });
+
+  app.get('/api/admin/pages/:id/versions', { preHandler: guard('pages.view') }, async (req) => {
+    const page = assertPage(req, parseId(req));
+    return ctx.versions.list(page.id);
+  });
+
+  /** Inhalt einer Version (zum Ansehen/Vergleichen) */
+  app.get('/api/admin/versions/:id', { preHandler: guard('pages.view') }, async (req) => {
+    const { pageId, snapshot } = ctx.versions.snapshot(parseId(req));
+    assertPage(req, pageId);
+    return { pageId, elements: snapshot.elements };
+  });
+
+  /** Version in die Arbeitskopie laden – live geht sie erst mit „Veröffentlichen“ */
+  app.post('/api/admin/versions/:id/restore', { preHandler: guard('pages.edit') }, async (req) => {
+    const versionId = parseId(req);
+    const { pageId } = ctx.versions.snapshot(versionId);
+    const page = assertPage(req, pageId);
+    ctx.versions.restore(versionId, uid(req));
+    ctx.audit(req, 'page.restore', 'page', pageId, `Version von „${page.title}“ wiederhergestellt`);
+    return { ...pages.get(pageId)!, path: pages.pathOf(pageId) };
   });
 
   app.post('/api/admin/pages/:id/move', { preHandler: guard('pages.edit') }, async (req) => {
@@ -281,7 +365,9 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       .object({ parentId: z.number().int().positive().nullable(), index: z.number().int().min(0) })
       .parse(req.body);
     const current = assertPage(req, id);
-    if (input.parentId !== current.parentId) assertParent(req, input.parentId);
+    // Auch beim reinen Umsortieren: Das Ziel muss im eigenen Bereich liegen (sonst ließe sich der Einstiegspunkt
+    // zwischen fremden Seiten verschieben und deren Reihenfolge ändern). Ohne Seitenbereich ist das immer erlaubt.
+    assertParent(req, input.parentId);
     if (current.parentId !== input.parentId && !authOf(req).can('pages.publish')) {
       // Verschieben in einen anderen Zweig ändert, was öffentlich sichtbar ist.
       const subtree = pages.subtreeIds(id).map((x) => pages.get(x)!);
@@ -310,9 +396,16 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.delete('/api/admin/pages/:id', { preHandler: guard('pages.delete') }, async (req) => {
     const target = assertPage(req, parseId(req));
     if (authOf(req).user.pageMounts?.includes(target.id)) throw forbidden('Den Einstiegspunkt deines Bereichs kannst du nicht löschen.');
-    const removed = pages.delete(target.id);
+    // Extensions können das Löschen ablehnen – für die Seite selbst und jede Unterseite, die mit gelöscht würde
+    if (ctx.extensions.hasGuards('page:beforeDelete')) {
+      for (const pid of pages.subtreeIds(target.id)) {
+        const page = pages.get(pid);
+        if (page) await ctx.extensions.runBefore('page:beforeDelete', { page, userId: uid(req) });
+      }
+    }
+    const { removed } = ctx.trash.deletePage(target.id, uid(req));
     const [root] = removed;
-    ctx.audit(req, 'page.delete', 'page', root.id, `Seite „${root.title}“ gelöscht (${removed.length} Seite(n) insgesamt)`);
+    ctx.audit(req, 'page.delete', 'page', root.id, `Seite „${root.title}“ in den Papierkorb gelegt (${removed.length} Seite(n) insgesamt)`);
     for (const page of removed) void ctx.extensions.emit('page:afterDelete', { page, userId: uid(req) });
     return { deleted: removed.length };
   });
@@ -324,16 +417,42 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/admin/pages/:id/elements', { preHandler: guard('pages.edit') }, async (req) => {
     const pageId = parseId(req);
     const page = assertPage(req, pageId);
-    if (page.kind === 'folder') throw badRequest('Ordner können keine Inhalte haben.');
+    if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     const input = z
       .object({ type: z.string().max(60), data: z.unknown().optional(), index: z.number().int().min(0).optional() })
       .parse(req.body);
+    if (contentTypes.require(input.type).kind === 'record') throw badRequest(`„${input.type}“ ist ein Datensatz-Typ und kein Seitenelement.`);
     const fields = fieldsOf(input.type);
     // Neue Elemente dürfen leer starten – Pflichtfelder werden erst beim Speichern erzwungen.
-    const data = input.data === undefined ? emptyData(fields) : normalizeData(fields, input.data, ctx.values);
+    const checked = input.data === undefined ? emptyData(fields) : normalizeData(fields, input.data, ctx.values);
+    // Extensions dürfen vor dem Speichern prüfen/ablehnen/verändern – Verändertes wird erneut geprüft
+    const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId, type: input.type, data: checked, element: null, userId: uid(req) });
+    const data = guarded.data === checked ? checked : input.data === undefined ? normalizeDataLoose(fields, guarded.data, ctx.values) : normalizeData(fields, guarded.data, ctx.values);
     const element = elements.create(pageId, input.type, data, input.index, uid(req));
     void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
     return element;
+  });
+
+  /** Elemente kopieren/einfügen bzw. duplizieren – Quelle darf eine andere Seite sein */
+  app.post('/api/admin/pages/:id/elements/copy', { preHandler: guard('pages.edit') }, async (req) => {
+    const pageId = parseId(req);
+    const page = assertPage(req, pageId);
+    if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben.');
+    const input = z
+      .object({ elementIds: z.array(z.number().int().positive()).min(1).max(100), index: z.number().int().min(0).optional() })
+      .parse(req.body);
+    for (const id of input.elementIds) {
+      const src = elements.get(id);
+      if (!src) throw badRequest('Ein kopiertes Element gibt es nicht mehr – vielleicht wurde es inzwischen gelöscht.');
+      assertPage(req, src.pageId); // Quelle muss im eigenen Bereich liegen
+      const type = contentTypes.get(src.type);
+      if (!type || type.kind === 'record') throw badRequest(`Inhaltstyp „${src.type}“ ist nicht verfügbar.`);
+    }
+    const created = elements.copy([...new Set(input.elementIds)], pageId, input.index, uid(req));
+    for (const element of created) void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
+    ctx.audit(req, 'element.copy', 'page', pageId, `${created.length} Element(e) auf „${page.title}“ eingefügt`);
+    const langs = ctx.translations.elementLanguages(created.map((e) => e.id));
+    return created.map((e) => ({ ...e, translatedLanguages: langs.get(e.id) ?? [] }));
   });
 
   app.patch('/api/admin/elements/:id', { preHandler: guard('pages.edit') }, async (req) => {
@@ -341,9 +460,29 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const current = elements.require(id);
     assertPage(req, current.pageId);
     const input = z
-      .object({ data: z.unknown().optional(), hidden: z.boolean().optional(), settings: elementSettingsSchema.optional() })
+      .object({
+        data: z.unknown().optional(),
+        hidden: z.boolean().optional(),
+        settings: elementSettingsSchema.optional(),
+        /** Stand, auf dem die Bearbeitung beruht – weicht er ab, hat inzwischen jemand anderes gespeichert */
+        baseUpdatedAt: z.string().max(40).optional(),
+      })
       .parse(req.body);
-    const data = input.data === undefined ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
+    if (input.baseUpdatedAt && input.baseUpdatedAt !== current.updatedAt) {
+      const who = elements.lastEditor(id);
+      const self = who.id === uid(req);
+      throw conflict(
+        self
+          ? 'Du hast dieses Element inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.'
+          : `Dieses Element wurde inzwischen${who.name ? ` von ${who.name}` : ''} geändert. Lade die neue Fassung oder überschreibe sie bewusst.`,
+        { element: current, editor: self ? null : who.name, self },
+      );
+    }
+    let data = input.data === undefined ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
+    if (data !== undefined) {
+      const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId: current.pageId, type: current.type, data, element: current, userId: uid(req) });
+      if (guarded.data !== data) data = normalizeData(fieldsOf(current.type), guarded.data, ctx.values);
+    }
     if (input.settings?.environments?.length) {
       const known = new Set(ctx.settings.site().frontends.map((f) => f.name.toLowerCase()));
       const unknown = input.settings.environments.filter((e) => !known.has(e.toLowerCase()));
@@ -362,7 +501,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       .object({ pageId: z.number().int().positive().optional(), index: z.number().int().min(0) })
       .parse(req.body);
     const targetPage = assertPage(req, input.pageId ?? current.pageId);
-    if (targetPage.kind === 'folder') throw badRequest('Ordner können keine Inhalte haben.');
+    if (targetPage.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     return elements.move(id, targetPage.id, input.index, uid(req));
   });
 
@@ -387,6 +526,14 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/admin/content-types/:key', { preHandler: guard('pages.view') }, async (req) => {
     const { key } = z.object({ key: z.string().max(60) }).parse(req.params);
     return { ...contentTypes.require(key), usage: contentTypes.usage(key) };
+  });
+
+  // Vue-Gerüst für die Frontend-Komponente eines Elementtyps
+  app.get('/api/admin/content-types/:key/component', { preHandler: guard('pages.view') }, async (req) => {
+    const { key } = z.object({ key: z.string().max(60) }).parse(req.params);
+    const type = contentTypes.require(key);
+    if (type.kind !== 'element') throw badRequest('Ein Gerüst gibt es nur für Elementtypen – Datensätze stellt das Frontend in eigenen Listen und Detailseiten dar.');
+    return { file: `${pascal(type.key)}.vue`, code: generateVueComponent(type) };
   });
 
   app.post('/api/admin/content-types', { preHandler: guard('contentTypes.manage') }, async (req) => {

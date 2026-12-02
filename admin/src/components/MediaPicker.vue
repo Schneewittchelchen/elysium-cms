@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { PhMagnifyingGlass, PhUploadSimple, PhImages } from '@phosphor-icons/vue';
+import { PhFolderPlus, PhMagnifyingGlass, PhUploadSimple, PhImages } from '@phosphor-icons/vue';
 import Modal from './Modal.vue';
 import MediaGrid from './MediaGrid.vue';
+import MediaFolders from './MediaFolders.vue';
 import EmptyState from './EmptyState.vue';
 import { errorMessage, http } from '../lib/api';
-import { uploadFile } from '../lib/stores';
+import { loadMediaFolders, mediaFolders, pickerFolder as folder, uploadFile } from '../lib/stores';
 import { toast } from '../lib/ui';
 import { can } from '../lib/session';
 import type { Media } from '../lib/types';
@@ -18,12 +19,14 @@ const q = ref('');
 const loading = ref(false);
 const uploading = ref(false);
 const input = ref<HTMLInputElement | null>(null);
+const folderBar = ref<InstanceType<typeof MediaFolders> | null>(null);
 
 async function load() {
   loading.value = true;
   try {
     const params = new URLSearchParams({ limit: '120' });
     if (q.value) params.set('q', q.value);
+    else params.set('folder', folder.value === null ? 'root' : String(folder.value));
     items.value = (await http.get<{ items: Media[] }>(`/api/admin/media?${params}`)).items;
   } catch (err) {
     toast.error(errorMessage(err));
@@ -34,8 +37,14 @@ async function load() {
 
 watch(
   () => props.open,
-  (open) => open && load(),
+  async (open) => {
+    if (!open) return;
+    await loadMediaFolders().catch(() => undefined);
+    if (folder.value !== null && !mediaFolders.value.some((f) => f.id === folder.value)) folder.value = null;
+    void load();
+  },
 );
+watch(folder, () => props.open && load());
 
 let timer: ReturnType<typeof setTimeout>;
 watch(q, () => {
@@ -48,7 +57,7 @@ async function onFiles(files: FileList | null) {
   uploading.value = true;
   try {
     let last: Media | null = null;
-    for (const file of Array.from(files)) last = await uploadFile(file);
+    for (const file of Array.from(files)) last = await uploadFile(file, folder.value);
     if (last) emit('select', last);
   } catch (err) {
     toast.error(errorMessage(err));
@@ -68,6 +77,7 @@ async function onFiles(files: FileList | null) {
       </label>
       <template v-if="can('media.manage')">
         <input ref="input" type="file" class="hidden" multiple accept="image/*,application/pdf,video/mp4" @change="onFiles(($event.target as HTMLInputElement).files)" />
+        <button class="btn" @click="folderBar?.startCreate()"><PhFolderPlus :size="16" /> Neuer Ordner</button>
         <button class="btn btn-primary" :disabled="uploading" @click="input?.click()">
           <span v-if="uploading" class="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
           <PhUploadSimple v-else :size="16" /> Hochladen
@@ -79,8 +89,14 @@ async function onFiles(files: FileList | null) {
       @dragover.prevent
       @drop.prevent="can('media.manage') && onFiles($event.dataTransfer?.files ?? null)"
     >
-      <MediaGrid v-if="items.length" :items="items" compact @pick="emit('select', $event)" />
-      <EmptyState v-else-if="!loading" :icon="PhImages" title="Keine Dateien" text="Lade eine Datei hoch oder zieh sie einfach hier hinein." />
+      <MediaFolders ref="folderBar" v-model="folder" compact :manage="can('media.manage')" :searching="!!q" @changed="load" />
+      <MediaGrid v-if="items.length" :items="items" compact :draggable="can('media.manage') && mediaFolders.length > 0" @pick="emit('select', $event)" />
+      <EmptyState
+        v-else-if="!loading"
+        :icon="PhImages"
+        :title="q ? 'Keine Treffer' : folder !== null ? 'Dieser Ordner ist leer' : 'Keine Dateien'"
+        text="Lade eine Datei hoch oder zieh sie einfach hier hinein."
+      />
     </div>
   </Modal>
 </template>

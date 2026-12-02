@@ -18,9 +18,12 @@
 import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify';
 import type { FieldDef } from '../content/fields';
 import type { DB } from '../db/connection';
-import type { DeliveryPage, ElementRecord, MediaRecord, PageRecord } from '../core/types';
+import type { ContentTypeDef, DeliveryNavItem, DeliveryPage, ElementRecord, MediaFolder, MediaRecord, PageKind, PageRecord, PageTranslation } from '../core/types';
+import type { RecordItem } from '../content/records';
+import type { ElementSnapshot } from '../content/elements';
+import type { MediaUse } from '../content/usage';
 
-export type { FieldDef, DeliveryPage, ElementRecord, MediaRecord, PageRecord };
+export type { FieldDef, ContentTypeDef, DeliveryNavItem, DeliveryPage, ElementRecord, ElementSnapshot, MediaFolder, MediaRecord, MediaUse, PageRecord, PageTranslation, RecordItem };
 
 export interface ExtensionEvents {
   'page:afterCreate': { page: PageRecord; userId: number | null };
@@ -37,11 +40,286 @@ export interface ExtensionEvents {
 export interface ExtensionTransforms {
   /** Wird auf jede ausgelieferte Seite angewendet, bevor sie als JSON rausgeht. */
   'delivery:page': { value: DeliveryPage; context: { preview: boolean } };
+  /** Der Navigationsbaum (eigenständig abgerufen oder in eine Seite eingebettet). */
+  'delivery:navigation': { value: DeliveryNavItem[]; context: { preview: boolean } };
+}
+
+/**
+ * Vorher-Ereignisse: laufen, BEVOR etwas gespeichert, veröffentlicht oder gelöscht wird.
+ *  - Ablehnen:  `throw ctx.reject('Bitte erst einen Alt-Text pflegen.')` – der Redakteur sieht die Meldung.
+ *  - Verändern: bei „…:beforeSave“ die (geänderten) Daten zurückgeben; sie werden danach erneut geprüft.
+ */
+export interface ExtensionGuards {
+  'element:beforeSave': { payload: { pageId: number; type: string; data: Record<string, unknown>; element: ElementRecord | null; userId: number | null }; result: Record<string, unknown> | void };
+  'record:beforeSave': { payload: { type: string; data: Record<string, unknown>; record: RecordItem | null; userId: number | null }; result: Record<string, unknown> | void };
+  'page:beforePublish': { payload: { page: PageRecord; userId: number | null }; result: void };
+  'page:beforeDelete': { payload: { page: PageRecord; userId: number | null }; result: void };
+}
+
+// ---------------------------------------------------------------- Eigene Bereiche im Backend
+
+/** Wer das Modul gerade benutzt */
+export interface ModuleUser {
+  id: number;
+  name: string;
+  email: string;
+  can(permission: string): boolean;
+  /**
+   * Darf der Benutzer in diesem Teil des Seitenbaums arbeiten? Berücksichtigt Seitenbereiche (Rollen, die auf
+   * Teilbäume beschränkt sind). `null` steht für die oberste Ebene.
+   */
+  pageAllowed(pageId: number | null): boolean;
+}
+
+/** Bausteine einer Modul-Ansicht – das Backend stellt sie im eigenen Design dar, ganz ohne Frontend-Code. */
+export type ModuleBlock =
+  | { type: 'stats'; items: { label: string; value: string | number; hint?: string }[] }
+  | { type: 'text'; text: string; tone?: 'info' | 'success' | 'warning' }
+  | {
+      type: 'table';
+      title?: string;
+      columns: { key: string; label: string }[];
+      /**
+       * Jede Zeile braucht eine eindeutige `id`; die übrigen Schlüssel passen zu `columns`. Mit `_to` (Pfad im
+       * Backend, z. B. „/pages/12“) wird die erste Spalte der Zeile zum Link dorthin.
+       */
+      rows: ({ id: string | number } & Record<string, unknown>)[];
+      /** Knöpfe pro Zeile – rufen `actions[action]` mit `row = id` auf */
+      rowActions?: { action: string; label: string; danger?: boolean; confirm?: string }[];
+      empty?: string;
+    }
+  | { type: 'form'; title?: string; action: string; submitLabel?: string; fields: FieldDef[]; values?: Record<string, unknown> }
+  | { type: 'actions'; items: { action: string; label: string; primary?: boolean; danger?: boolean; confirm?: string }[] };
+
+export interface ModuleView {
+  title?: string;
+  description?: string;
+  blocks: ModuleBlock[];
+  /**
+   * Ansicht alle n Sekunden (2–60) neu laden, solange sie offen ist – z. B. während im Hintergrund etwas läuft.
+   * Getipptes in Formularen bleibt dabei erhalten.
+   */
+  refresh?: number;
+}
+
+export interface ModuleContext {
+  user: ModuleUser;
+}
+export interface ModuleActionContext extends ModuleContext {
+  /** Formularwerte – bereits gegen die Felder des Formulars geprüft */
+  values: Record<string, unknown>;
+  /** `id` der Tabellenzeile, wenn der Knopf in einer Zeile gedrückt wurde */
+  row: string | null;
+}
+
+export interface BackendModule {
+  /** Kleinbuchstaben, Ziffern, Bindestriche – Teil der Adresse /admin/ext/<extension>/<key> */
+  key: string;
+  /** Text des Menüpunkts */
+  label: string;
+  /** Name eines Phosphor-Icons ohne „Ph“, z. B. „Envelope“ */
+  icon?: string;
+  /** Wer das Modul sehen darf (z. B. Rückgabe von `registerPermission`). Ohne: alle Angemeldeten. */
+  permission?: string;
+  /** KI-Funktion: Das Backend hebt Menüpunkt und Eingabe mit dem KI-Farbverlauf hervor */
+  ai?: boolean;
+  /** Variante 1 – Ansicht aus Bausteinen (Kennzahlen, Tabellen, Formulare, Knöpfe) */
+  view?(ctx: ModuleContext): ModuleView | Promise<ModuleView>;
+  /** Was die Knöpfe und Formulare der Ansicht auslösen. Rückgabe: Meldung für den Benutzer. */
+  actions?: Record<string, (ctx: ModuleActionContext) => { message?: string } | void | Promise<{ message?: string } | void>>;
+  /**
+   * Variante 2 – eine komplett eigene Seite: Pfad unterhalb von /api/ext/<extension>/ (z. B. „/ui/index.html“,
+   * ausgeliefert über `serveFiles` oder eine eigene Route). Sie wird im Backend eingebettet.
+   */
+  page?: string;
+}
+
+/**
+ * Aktion im Seiten-Editor: ein Eintrag im Menü „Assistent“ der Seite oder am einzelnen Element – z. B. „Umschreiben“,
+ * „Übersetzen“, „An Übersetzungsbüro schicken“. Nach der Aktion lädt der Editor die Seite neu.
+ */
+export interface EditorAction {
+  /** Kleinbuchstaben, Ziffern, Bindestriche */
+  key: string;
+  /** Wo der Eintrag erscheint: an der Seite oder an jedem Element */
+  target: 'page' | 'element';
+  label: string;
+  /** Kurze Erklärung unter der Bezeichnung */
+  hint?: string;
+  /** Name eines Phosphor-Icons ohne „Ph“ */
+  icon?: string;
+  /** Wer die Aktion sehen darf. Das Recht „Seiten bearbeiten“ und der Seitenbereich werden immer geprüft. */
+  permission?: string;
+  /** KI-Funktion: Das Backend hebt die Aktion mit dem KI-Farbverlauf hervor */
+  ai?: boolean;
+  /**
+   * Eingabe vor dem Ausführen: Freitext oder – mit `options` – eine Auswahl. `options` darf eine Funktion sein
+   * (z. B. die eingerichteten Sprachen); ist die Liste leer, wird die Aktion nicht angeboten.
+   */
+  input?: {
+    label: string;
+    placeholder?: string;
+    required?: boolean;
+    options?: { value: string; label: string }[] | (() => { value: string; label: string }[]);
+  };
+  run(ctx: EditorActionContext): { message?: string } | void | Promise<{ message?: string } | void>;
+}
+
+export interface EditorActionContext {
+  user: ModuleUser;
+  pageId: number;
+  /** Nur bei `target: 'element'` */
+  elementId: number | null;
+  /** Eingabe des Benutzers (bei einer Auswahl der gewählte Wert); ohne Eingabe leer */
+  input: string;
+}
+
+/** Bausteine, aus denen ein Dashboard-Widget bestehen darf (nur Anzeige: Kennzahlen, Text, Tabelle) */
+export type WidgetBlock = Extract<ModuleBlock, { type: 'stats' | 'text' | 'table' }>;
+
+/**
+ * Widget für die Übersicht (Dashboard). Jeder Benutzer entscheidet selbst, ob und wo es dort steht – die Extension
+ * bietet es nur an. Dargestellt wird es im Design des Backends.
+ */
+export interface DashboardWidget {
+  /** Kleinbuchstaben, Ziffern, Bindestriche */
+  key: string;
+  title: string;
+  /** Kurze Erklärung in der Auswahl „Widget hinzufügen“ */
+  description?: string;
+  /** Größe, mit der das Widget hinzugefügt wird: half = mittel (eine Reihe, Standard), full = groß (zwei Reihen). Der Benutzer kann sie ändern. */
+  size?: 'half' | 'full';
+  /** Wer das Widget sehen darf. Ohne: alle Angemeldeten. */
+  permission?: string;
+  view(ctx: ModuleContext): WidgetView | Promise<WidgetView>;
+}
+export interface WidgetView {
+  blocks: WidgetBlock[];
+  /** Link unten im Widget, z. B. zum eigenen Bereich der Extension („/ext/forms/einsendungen“) */
+  link?: { label: string; to: string };
+}
+
+/** Regelmäßige Aufgabe – läuft nur, solange die Extension eingeschaltet ist. */
+export interface ScheduledTask {
+  key: string;
+  label: string;
+  /** Abstand in Minuten (mindestens 1) */
+  everyMinutes: number;
+  run(): void | Promise<void>;
+}
+
+/** Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend (statt roh über `ctx.db`). */
+export interface ContentApi {
+  pages: {
+    list(): PageRecord[];
+    get(id: number): PageRecord | null;
+    /** Öffentlicher Pfad, z. B. „/produkte/alpha“ */
+    path(id: number): string | null;
+    /**
+     * Neue Seite als Entwurf anlegen (ans Ende der Ebene). Der Slug wird aus `slug` bzw. dem Titel gebildet und
+     * bei Bedarf eindeutig gemacht („team“ → „team-2“).
+     */
+    create(
+      input: { title: string; parentId?: number | null; slug?: string; kind?: PageKind; meta?: { seoTitle?: string; seoDescription?: string; navTitle?: string } },
+      opts?: { userId?: number | null },
+    ): PageRecord;
+    /**
+     * Titel und SEO-Angaben ändern. Achtung: Beides ist nicht versioniert und wirkt bei veröffentlichten Seiten
+     * sofort öffentlich. In `meta` setzt ein Text die Angabe, `null` leert sie; fehlende oder leere bleiben unverändert.
+     */
+    update(
+      id: number,
+      input: { title?: string; meta?: { seoTitle?: string | null; seoDescription?: string | null; navTitle?: string | null } },
+      opts?: { userId?: number | null },
+    ): PageRecord;
+    /**
+     * Seite samt Unterseiten und Inhalten löschen – sie landet im Papierkorb und lässt sich dort (oder mit
+     * `trash.restore(trashId)`) wiederherstellen. Achtung: Veröffentlichte Seiten verschwinden sofort von der Website.
+     */
+    delete(id: number, opts?: { userId?: number | null }): { removed: PageRecord[]; trashId: number };
+  };
+  elements: {
+    forPage(pageId: number): ElementRecord[];
+    /** Element anlegen (Standard: ans Ende der Seite). Die Daten werden wie im Backend gegen die Felder des Typs geprüft. */
+    create(pageId: number, type: string, data: Record<string, unknown>, opts?: { userId?: number | null; index?: number }): ElementRecord;
+    /** Daten eines Elements ersetzen (geprüft wie im Backend). Bei veröffentlichten Seiten ändert das nur den Arbeitsstand. */
+    update(id: number, data: Record<string, unknown>, opts?: { userId?: number | null }): ElementRecord;
+    delete(id: number, opts?: { userId?: number | null }): void;
+    /** Vollständiger Stand eines Elements samt Übersetzungen – vor dem Löschen merken, um es später zurückzuholen */
+    snapshot(id: number): ElementSnapshot;
+    /** Gelöschtes Element aus seinem Stand zurückholen (frühere ID, frühere Stelle) */
+    restore(snapshot: ElementSnapshot, opts?: { userId?: number | null }): ElementRecord;
+    /** Element innerhalb seiner Seite an eine Position setzen (0 = ganz oben) */
+    move(id: number, index: number, opts?: { userId?: number | null }): ElementRecord;
+  };
+  /** Inhaltstypen samt Feldern (Elemente und Datensatz-Typen, auch die anderer Extensions) */
+  contentTypes: {
+    list(): ContentTypeDef[];
+    /**
+     * Inhaltstyp anlegen, wie im Backend unter „Inhaltstypen“ (bleibt bestehen und ist dort bearbeitbar – anders als
+     * `registerContentType`, das einen festen Typ der Extension anmeldet). Geprüft wie im Backend.
+     */
+    create(input: { key: string; name: string; description?: string; icon?: string; group?: string; kind?: 'element' | 'record'; fields: FieldDef[] }): ContentTypeDef;
+    /** Im Backend angelegten Inhaltstyp löschen – nur, solange ihn nichts verwendet */
+    delete(key: string): void;
+  };
+  /** Papierkorb: gelöschte Seiten und Datensätze zurückholen */
+  trash: {
+    /** `publish`: Dürfen veröffentlichte Inhalte wieder öffentlich werden? Sonst kommen sie als Entwurf zurück. */
+    restore(trashId: number, opts?: { publish?: boolean }): { kind: 'page' | 'record'; id: number };
+  };
+  /** Datensätze – ideal als eigene Datenablage einer Extension (Typ mit `registerRecordType` anlegen) */
+  records: {
+    list(type: string): RecordItem[];
+    get(id: number): RecordItem | null;
+    create(type: string, data: Record<string, unknown>, opts?: { publish?: boolean; userId?: number | null }): RecordItem;
+    update(id: number, data: Record<string, unknown>, opts?: { publish?: boolean; userId?: number | null }): RecordItem;
+    publish(id: number, userId?: number | null): RecordItem;
+    unpublish(id: number): RecordItem;
+    /** Löschen – der Datensatz landet im Papierkorb */
+    delete(id: number, opts?: { userId?: number | null }): void;
+  };
+  media: {
+    get(id: number): MediaRecord | null;
+    /** Neueste zuerst; höchstens 200. `folder`: nur dieser Ordner, als Pfad („Team/Portraits“) */
+    list(opts?: { kind?: 'image' | 'document' | 'video'; limit?: number; folder?: string }): MediaRecord[];
+    /** Alle Ordner der Medienverwaltung, nach Pfad sortiert */
+    folders(): MediaFolder[];
+    /** Wo ist die Datei eingesetzt? Seiten (Arbeits- und veröffentlichter Stand), Datensätze, Logo/Favicon */
+    usage(id: number): MediaUse[];
+    /**
+     * Datei in die Medienverwaltung legen. Der Dateityp wird wie beim Hochladen an den Bytes erkannt und geprüft.
+     * `folder`: Zielordner als Pfad („Team/Portraits“) – fehlende Ordner werden angelegt.
+     */
+    upload(data: Buffer, name: string, opts?: { alt?: string; userId?: number | null; folder?: string }): MediaRecord;
+    /** Datei endgültig löschen (auch wenn sie noch in Inhalten verwendet wird – dort bleibt das Feld dann leer) */
+    delete(id: number): void;
+  };
+  /** Übersetzungen: Baum und Reihenfolge teilen sich alle Sprachen; übersetzt werden Titel, Slug, SEO-Angaben und Element-Inhalte */
+  translations: {
+    /** Eingerichtete Sprachen – die erste ist die Standardsprache (sie wird direkt an Seite und Elementen gepflegt) */
+    languages(): { code: string; name: string }[];
+    page(pageId: number, lang: string): PageTranslation | null;
+    /** Übersetzte Inhalte der Elemente einer Seite: Element-ID → Daten */
+    elements(pageId: number, lang: string): Record<number, Record<string, unknown>>;
+    /**
+     * Titel und SEO-Angaben einer Übersetzung speichern. Eine neue Übersetzung ist ein Entwurf (mit dem Slug der
+     * Standardsprache, wenn keiner angegeben ist); bei einer vorhandenen bleiben Stand und Slug erhalten.
+     */
+    setPage(pageId: number, lang: string, input: { title: string; slug?: string; seoTitle?: string; seoDescription?: string }, opts?: { userId?: number | null }): PageTranslation;
+    /** Übersetzten Inhalt eines Elements speichern – geprüft gegen die Felder seines Typs */
+    setElement(elementId: number, lang: string, data: Record<string, unknown>, opts?: { userId?: number | null }): Record<string, unknown>;
+  };
 }
 
 export interface ExtensionRouteHelpers {
   /** preHandler, der Anmeldung und Berechtigungen verlangt. */
   guard(...permissions: string[]): (req: FastifyRequest) => Promise<void>;
+  /**
+   * Darf der angemeldete Benutzer diese Seite sehen? Berücksichtigt Seitenbereiche (Rollen, die auf Teilbäume
+   * beschränkt sind). Eigene Routen, die Seiten auflisten, sollten damit filtern.
+   */
+  pageAllowed(req: FastifyRequest, pageId: number): boolean;
 }
 
 export interface ExtensionContentType {
@@ -66,8 +344,35 @@ export interface ExtensionContext {
       context: ExtensionTransforms[K]['context'],
     ) => ExtensionTransforms[K]['value'] | Promise<ExtensionTransforms[K]['value']>,
   ): void;
+  /**
+   * Vorher-Ereignis: vor dem Speichern/Veröffentlichen/Löschen eingreifen (siehe ExtensionGuards).
+   * Mit `throw ctx.reject('…')` ablehnen; bei „…:beforeSave“ lassen sich die Daten verändert zurückgeben.
+   */
+  before<K extends keyof ExtensionGuards>(
+    event: K,
+    handler: (payload: ExtensionGuards[K]['payload']) => ExtensionGuards[K]['result'] | Promise<ExtensionGuards[K]['result']>,
+  ): void;
+  /** Erzeugt den Fehler, mit dem ein Vorher-Ereignis oder eine Modul-Aktion ablehnt: `throw ctx.reject('Grund')`. */
+  reject(message: string): Error;
   /** Inhaltstyp aus Code registrieren (im Backend schreibgeschützt). */
   registerContentType(def: ExtensionContentType): void;
+  /** Datensatz-Typ (Sammlung) aus Code registrieren – z. B. als eigene Datenablage. Erscheint unter „Datensätze“. */
+  registerRecordType(def: ExtensionContentType): void;
+  /** Eigener Bereich im Backend: Menüpunkt mit einer Ansicht aus Bausteinen oder einer eigenen Seite. */
+  registerBackendModule(module: BackendModule): void;
+  /** Widget für die Übersicht anbieten – ob es dort steht, entscheidet jeder Benutzer selbst. */
+  registerDashboardWidget(widget: DashboardWidget): void;
+  /** Aktion im Seiten-Editor anbieten – an der Seite oder am einzelnen Element. */
+  registerEditorAction(action: EditorAction): void;
+  /** Regelmäßige Aufgabe einrichten (läuft nur, solange die Extension eingeschaltet ist). */
+  schedule(task: ScheduledTask): void;
+  /**
+   * Dateien eines Unterordners der Extension ausliefern: `serveFiles('ui')` macht extensions/<name>/ui/…
+   * unter /api/ext/<name>/ui/… abrufbar (nur für Angemeldete) – z. B. für eine eigene Backend-Seite.
+   */
+  serveFiles(folder: string): void;
+  /** Inhalte lesen und schreiben (Seiten, Elemente, Datensätze, Medien). */
+  readonly content: ContentApi;
   /** Eigene Berechtigung; der Schlüssel wird zu `ext.<name>.<key>`. Gibt den vollen Schlüssel zurück. */
   registerPermission(key: string, label: string): string;
   /** Routen unter `/api/ext/<name>/…` registrieren. */
