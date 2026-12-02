@@ -371,6 +371,24 @@ const migrations: Migration[] = [
       CREATE INDEX passkeys_user ON passkeys(user_id);
     `,
   },
+  {
+    version: 14,
+    name: 'comments on pages and elements',
+    up: /* sql */ `
+      CREATE TABLE comments (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        page_id     INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        -- bewusst ohne Fremdschlüssel: Elemente werden beim Verwerfen/Wiederherstellen neu angelegt (mit derselben Nummer)
+        element_id  INTEGER,
+        author_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        body        TEXT NOT NULL,
+        created_at  TEXT NOT NULL,
+        resolved_at TEXT,
+        resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+      );
+      CREATE INDEX comments_page ON comments(page_id, resolved_at);
+    `,
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */
