@@ -189,7 +189,12 @@ async function save(next: Item[] | null, reload = false) {
     busy.value = false;
   }
 }
-const remove = (key: string) => save(settle(items.value.filter((item) => item.key !== key)));
+function remove(key: string) {
+  const gone = items.value.find((item) => item.key === key);
+  const next = settle(items.value.filter((item) => item.key !== key));
+  if (gone) ripple(next, gone);
+  return save(next);
+}
 /** Neue Widgets kommen an den ersten freien Platz – die vorhandene Anordnung bleibt, wie sie ist */
 const add = (w: WidgetInfo) => save([...items.value, firstFit(items.value, w.key, w.size)], true);
 
@@ -198,11 +203,36 @@ const add = (w: WidgetInfo) => save([...items.value, firstFit(items.value, w.key
 const grid = ref<HTMLElement | null>(null);
 /** Anordnung, wie sie während des Ziehens aussähe – die anderen Widgets weichen schon aus */
 const preview = ref<Item[] | null>(null);
+/**
+ * Breit stehen die Widgets immer in derselben Reihenfolge im Dokument (nach Schlüssel) – ihr Platz kommt allein
+ * aus den Maßen. Würde sich die Reihenfolge beim Umordnen ändern, hängte der Browser die Elemente um und bräche
+ * dabei ihre laufende Bewegung ab: Sie sprängen, statt zu gleiten. Schmal zählt die Lesereihenfolge.
+ */
 const shown = computed(() => {
-  const list = preview.value ?? items.value;
-  return wide.value ? list : [...list].sort((a, b) => a.y - b.y || a.x - b.x);
+  const list = [...(preview.value ?? items.value)];
+  return wide.value ? list.sort((a, b) => a.key.localeCompare(b.key)) : list.sort((a, b) => a.y - b.y || a.x - b.x);
 });
 const drag = ref<{ key: string; mode: 'move' | 'resize'; offX: number; offY: number; left: number; top: number } | null>(null);
+
+/**
+ * Welle: Die Bewegung beginnt am angefassten Widget und läuft mit kleinen Versätzen zu den anderen – je weiter
+ * weg, desto später. So wirkt das Umordnen wie eine Bewegung statt wie viele gleichzeitige Sprünge. Wächst ein
+ * Widget, starten die Nachbarn einen Hauch früher (sie machen Platz), sonst geht das angefasste voran.
+ */
+const wave = ref<Record<string, number>>({});
+const WAVE_STEP = 45;
+function ripple(layout: Item[], origin: Item, growing = false) {
+  const center = (i: Item) => ({ x: i.x + DIMS[i.size].w / 2, y: (i.y + DIMS[i.size].h / 2) * 2 });
+  const from = center(origin);
+  const others = layout
+    .filter((i) => i.key !== origin.key)
+    .map((i) => ({ key: i.key, far: Math.abs(center(i).x - from.x) + Math.abs(center(i).y - from.y) }))
+    .sort((p, q) => p.far - q.far);
+  const delays: Record<string, number> = { [origin.key]: growing ? WAVE_STEP * 2 : 0 };
+  others.forEach((o, rank) => (delays[o.key] = Math.min((rank + (growing ? 0 : 1)) * WAVE_STEP, 270)));
+  wave.value = delays;
+}
+const area = (size: Size) => DIMS[size].w * DIMS[size].h;
 
 const cellWidth = () => (grid.value!.getBoundingClientRect().width - GAP * (COLS - 1)) / COLS;
 
@@ -236,10 +266,15 @@ function onPointerMove(e: PointerEvent) {
     const sizes = info(current.key)?.sizes ?? [current.size];
     next = { ...current, size: sizes.reduce((best, s) => (distance(s) < distance(best) ? s : best), sizes[0]!) };
   }
-  preview.value = settle(
+  const before = preview.value ?? items.value;
+  const after = settle(
     items.value.map((item) => (item.key === next.key ? next : item)),
     next.key,
   );
+  if (JSON.stringify(after) === JSON.stringify(before)) return;
+  const was = before.find((item) => item.key === next.key)?.size ?? current.size;
+  ripple(after, after.find((item) => item.key === next.key)!, area(next.size) > area(was));
+  preview.value = after;
 }
 
 function onPointerUp() {
@@ -251,7 +286,27 @@ function onPointerUp() {
 }
 onBeforeUnmount(() => window.removeEventListener('pointermove', onPointerMove));
 
-const place = (item: Item) => (wide.value ? { gridColumn: `${item.x + 1} / span ${DIMS[item.size].w}`, gridRow: `${item.y + 1} / span ${DIMS[item.size].h}` } : undefined);
+/**
+ * Platz und Größe eines Widgets als Maße (statt Rasterzellen) – nur so lassen sich beide weich überblenden: Ein
+ * Widget gleitet an seinen Platz und wächst oder schrumpft dabei, statt umzuspringen.
+ */
+const COL = `(100% - ${GAP * (COLS - 1)}px) / ${COLS}`;
+const place = (item: Item) => {
+  if (!wide.value) return undefined;
+  const { w, h } = DIMS[item.size];
+  return {
+    left: `calc(${COL} * ${item.x} + ${GAP * item.x}px)`,
+    top: `${item.y * (ROW + GAP)}px`,
+    width: `calc(${COL} * ${w} + ${GAP * (w - 1)}px)`,
+    height: `${h * ROW + (h - 1) * GAP}px`,
+  };
+};
+/** Höhe der ganzen Fläche: bis zur Unterkante des untersten Widgets */
+const gridHeight = computed(() => {
+  if (!wide.value) return undefined;
+  const rows = Math.max(0, ...shown.value.map((item) => item.y + DIMS[item.size].h));
+  return { height: `${Math.max(rows * (ROW + GAP) - GAP, 0)}px` };
+});
 
 // ---------------------------------------------------------------- Inhalte: je nach Größe anders viel
 
@@ -338,10 +393,12 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
       <button v-else-if="dash" class="btn btn-primary" @click="editing = false"><PhCheck :size="16" weight="bold" /> Fertig</button>
     </header>
 
+    <Transition name="panel">
     <p v-if="dash && editing" class="mb-5 rounded-sm bg-sunk px-4 py-3 text-[14.5px] text-ink-2">
       <template v-if="wide">Zieh ein Widget an seinen Platz – die anderen rücken nach. An der Ecke unten rechts änderst du seine Größe, mit × entfernst du es. Weitere Widgets findest du unten.</template>
       <template v-else>Auf schmalen Bildschirmen stehen die Widgets untereinander. Anordnen und Größe ändern geht an einem breiteren Fenster – hinzufügen und entfernen auch hier.</template>
     </p>
+    </Transition>
 
     <!-- Lädt -->
     <div v-if="!dash" class="grid gap-5 lg:grid-cols-3">
@@ -354,13 +411,15 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
       <button class="btn btn-primary" @click="editing = true"><PhSlidersHorizontal :size="15" /> Übersicht anpassen</button>
     </EmptyState>
 
-    <div v-else ref="grid" class="dash-grid" :class="[wide && 'is-wide', editing && 'select-none']">
+    <!-- TransitionGroup: Widgets gleiten an ihren neuen Platz, neue blenden ein, entfernte aus -->
+    <div v-else ref="grid">
+      <TransitionGroup tag="div" name="widget" class="dash-grid" :class="[wide && 'is-wide', editing && 'select-none', drag?.mode === 'move' && 'is-moving']" :style="gridHeight">
       <section
         v-for="item in shown"
         :key="item.key"
         class="widget card relative flex min-w-0 flex-col overflow-hidden"
-        :class="drag?.key === item.key && 'z-10 shadow-float ring-2 ring-brand'"
-        :style="place(item)"
+        :class="[drag?.key === item.key && 'is-held z-10', editing && 'is-editing']"
+        :style="[place(item), { '--delay': `${wave[item.key] ?? 0}ms` }]"
       >
         <header
           class="flex h-12 shrink-0 items-center gap-2 px-5"
@@ -614,9 +673,11 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
           @pointerdown.stop="start($event, item.key, 'resize')"
         />
       </section>
+      </TransitionGroup>
     </div>
 
     <!-- Anpassen: weitere Widgets -->
+    <Transition name="panel">
     <section v-if="dash && editing" class="mt-10">
       <div class="mb-3 flex items-baseline gap-3">
         <h2 class="text-[18px]">Widget hinzufügen</h2>
@@ -641,6 +702,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
       </ul>
       <p class="mt-4 text-[13.5px] text-ink-3">Neue Widgets kommen an den ersten freien Platz. Die Zusammenstellung gilt nur für dich – andere Benutzer richten sich ihre eigene ein.</p>
     </section>
+    </Transition>
   </ViewFrame>
 </template>
 
@@ -650,10 +712,76 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
   display: grid;
   gap: 20px;
 }
-/* Breit: sechs Spalten, feste Reihen – jedes Widget sitzt auf seinem Platz (siehe place()) */
+/*
+ * Breit: Jedes Widget sitzt mit festen Maßen auf seinem Platz (siehe place()). Platz und Größe sind gewöhnliche
+ * Maße, deshalb gleiten und wachsen die Widgets ruhig, statt zu springen – auch die, die nur ausweichen.
+ */
 .dash-grid.is-wide {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: 176px;
+  position: relative;
+  display: block;
+  transition: height 0.4s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+/* Platz und Maße laufen mit dem Versatz der Welle (--delay, siehe ripple()), der Rest sofort */
+.is-wide .widget {
+  position: absolute;
+  transition:
+    left 0.4s cubic-bezier(0.25, 0.8, 0.3, 1) var(--delay, 0ms),
+    top 0.4s cubic-bezier(0.25, 0.8, 0.3, 1) var(--delay, 0ms),
+    width 0.4s cubic-bezier(0.25, 0.8, 0.3, 1) var(--delay, 0ms),
+    height 0.4s cubic-bezier(0.25, 0.8, 0.3, 1) var(--delay, 0ms),
+    box-shadow 0.25s ease,
+    border-color 0.25s ease,
+    opacity 0.3s ease,
+    scale 0.35s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+/* Beim Verschieben folgt das gehaltene Widget dem Zeiger sofort und zügig */
+.is-wide.is-moving .widget.is-held {
+  transition-duration: 0.2s;
+  transition-delay: 0s;
+}
+
+/* Neue Widgets wachsen sanft herein, entfernte blenden aus */
+.widget-enter-from,
+.widget-leave-to {
+  opacity: 0;
+  scale: 0.94;
+}
+.widget-leave-active {
+  pointer-events: none;
+}
+
+/* Beim Anpassen: Widgets sind greifbar – ein feiner Rahmen beim Überfahren, das gehaltene hebt sich ab */
+.widget.is-editing:hover {
+  border-color: var(--line-strong);
+  box-shadow: 0 6px 20px -8px rgb(16 16 20 / 0.18);
+}
+.widget.is-held {
+  border-color: var(--brand);
+  box-shadow:
+    0 0 0 1px var(--brand),
+    0 18px 40px -14px rgb(16 16 20 / 0.32);
+}
+
+/* Hinweis und Auswahl „Widget hinzufügen“ */
+.panel-enter-active,
+.panel-leave-active {
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+.panel-enter-from,
+.panel-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-grid.is-wide,
+  .is-wide .widget,
+  .panel-enter-active,
+  .panel-leave-active {
+    transition: none;
+  }
 }
 
 /* Griff zum Ändern der Größe: eine kräftige runde Ecke unten rechts, wie bei Widgets auf dem Handy */
@@ -668,7 +796,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
   border-bottom-right-radius: 11px;
   cursor: nwse-resize;
   touch-action: none;
-  transition: border-color 0.12s;
+  transition: border-color 0.2s;
 }
 .resize-handle:hover {
   border-color: var(--brand);

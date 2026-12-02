@@ -22,7 +22,7 @@ GET https://backend.example.com/page/produkte   →  JSON der Seite „Produkte�
 npx create-mediend meine-seite
 ```
 
-Der Installer fragt nacheinander nach Projektordner, Website-Name, Port, Frontend-Domains (Live/Staging/Dev, optional), deinem Admin-Zugang (Passwort verdeckt) und ob Beispielseiten angelegt werden sollen. Danach erledigt er alles selbst: Projekt kopieren, Abhängigkeiten installieren, Backend bauen, Mediend installieren – und startet es auf Wunsch direkt im Browser.
+Der Installer fragt nacheinander nach Projektordner, Website-Name, Port, Frontend-Domains (Live/Staging/Dev, optional), deinem Admin-Zugang (Passwort verdeckt), ob Beispielseiten angelegt werden sollen und welche mitgelieferten Erweiterungen (Formulare, KI-Assistent) gleich eingeschaltet sein sollen. Danach erledigt er alles selbst: Projekt kopieren, Abhängigkeiten installieren, Backend bauen, Mediend installieren – und startet es auf Wunsch direkt im Browser.
 
 Unbeaufsichtigt (z. B. für Deployments oder CI):
 
@@ -35,7 +35,8 @@ npx create-mediend meine-seite --config install.json --no-start
   "site": { "name": "Meine Website", "frontends": [{ "name": "Live", "url": "https://www.example.com" }] },
   "port": 4000,
   "admin": { "name": "Ada Admin", "email": "ada@example.com", "password": "mindestens-10-zeichen" },
-  "demoContent": true
+  "demoContent": true,
+  "extensions": ["forms"]
 }
 ```
 
@@ -678,7 +679,7 @@ npm run pack:installer        # erzeugt create-mediend-<version>.tgz im Projekto
 Diese eine Datei verschicken. Der Empfänger braucht nur Node.js 22+ und Internet für die Abhängigkeiten:
 
 ```bash
-npx ./create-mediend-0.1.0.tgz meine-seite
+npx ./create-mediend-0.2.0.tgz meine-seite
 ```
 
 ## create-mediend auf npm veröffentlichen

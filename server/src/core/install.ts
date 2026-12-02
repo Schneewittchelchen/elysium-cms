@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
 import type { AppContext } from './context';
 import { now } from '../db/connection';
@@ -25,6 +27,8 @@ export const installInputSchema = z.object({
     password: passwordSchema,
   }),
   demoContent: z.boolean().default(true),
+  /** Mitgelieferte Extensions, die gleich eingeschaltet sein sollen (Ordnernamen unter extensions/, z. B. „forms“) */
+  extensions: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,40}$/, 'Ungültiger Extension-Name')).max(20).default([]),
 });
 
 export type InstallInput = z.infer<typeof installInputSchema>;
@@ -52,6 +56,17 @@ export async function performInstall(ctx: AppContext, input: InstallInput): Prom
     ctx.versions.ensureLive(); // veröffentlichte Demo-Seiten bekommen ihre erste Version
     return id;
   })();
+
+  // Gewünschte Extensions einschalten. Läuft der Server schon (Browser-Wizard), gilt das sofort; bei der Installation
+  // im Terminal sind sie noch nicht geladen – dann wird es vorgemerkt und gilt ab dem ersten Start.
+  for (const name of new Set(input.extensions)) {
+    if (ctx.extensions.has(name)) ctx.extensions.setEnabled(name, true);
+    else if (fs.existsSync(path.join(ctx.config.extensionsDir, name))) {
+      ctx.db
+        .prepare("INSERT INTO extensions (name, enabled, settings, updated_at) VALUES (?, 1, '{}', ?) ON CONFLICT(name) DO UPDATE SET enabled = 1, updated_at = excluded.updated_at")
+        .run(name, now());
+    }
+  }
 
   ctx.install.token = null;
   ctx.audit(null, 'system.install', 'system', null, `Installation durch ${input.admin.email}`);
