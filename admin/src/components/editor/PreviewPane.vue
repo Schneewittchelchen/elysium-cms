@@ -158,7 +158,7 @@ watch(src, () => (connected.value = false));
         </div>
         <span
           v-if="scale < 1"
-          class="pointer-events-none absolute right-2 bottom-2 rounded-full bg-ink/70 px-2 py-0.5 font-mono text-[11px] text-white"
+          class="pointer-events-none absolute right-2 bottom-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[11px] text-white"
         >{{ deviceWidth }} px · {{ Math.round(scale * 100) }} %</span>
       </div>
     </div>

@@ -215,7 +215,7 @@ const empty = computed(
         <PhVideoCamera v-else :size="26" />
         <span
           v-if="i === 2 && mediaIds.length > 3"
-          class="absolute inset-0 grid place-items-center bg-ink/55 text-[14px] font-semibold text-white"
+          class="absolute inset-0 grid place-items-center bg-black/55 text-[14px] font-semibold text-white"
         >+{{ mediaIds.length - 2 }}</span>
       </span>
       <span v-if="!media.length" class="grid h-[96px] w-[140px] place-items-center rounded-[10px] bg-sunk text-ink-3"><PhImage :size="24" /></span>

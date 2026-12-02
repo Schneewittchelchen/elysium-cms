@@ -100,10 +100,10 @@ const descendantCount = computed(() => {
           </span>
           <span class="truncate" :class="selected && 'font-medium'">{{ page.title }}</span>
           <span v-if="page.hiddenInNav && page.kind !== 'folder'" class="inline-flex shrink-0" title="In der Navigation versteckt">
-            <PhEyeSlash :size="13" class="text-ink-3/70" />
+            <PhEyeSlash :size="13" class="text-ink-3" />
           </span>
           <span v-if="page.environments?.length" class="inline-flex shrink-0" :title="`Nur in: ${page.environments.join(', ')}`">
-            <PhGlobeHemisphereWest :size="13" class="text-ink-3/70" />
+            <PhGlobeHemisphereWest :size="13" class="text-ink-3" />
           </span>
           <span
             v-if="hasChildren && !open"
