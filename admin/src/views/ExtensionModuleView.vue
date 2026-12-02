@@ -1,0 +1,245 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { PhCheckCircle, PhInfo, PhPuzzlePiece, PhSparkle, PhWarning } from '@phosphor-icons/vue';
+import ViewFrame from '../components/ViewFrame.vue';
+import PageHeader from '../components/PageHeader.vue';
+import EmptyState from '../components/EmptyState.vue';
+import FieldForm from '../components/fields/FieldForm.vue';
+import { errorMessage, fieldErrors, http } from '../lib/api';
+import { loadTypes } from '../lib/stores';
+import { confirmDialog, toast } from '../lib/ui';
+import type { FieldDef } from '../lib/types';
+
+/**
+ * Eigener Bereich einer Extension. Die Extension beschreibt die Ansicht als Bausteine (Kennzahlen, Text, Tabelle,
+ * Formular, Knöpfe) – dargestellt wird sie hier im Design des Backends. Alternativ bettet sie eine eigene Seite ein.
+ */
+interface ActionRef {
+  action: string;
+  label: string;
+  primary?: boolean;
+  danger?: boolean;
+  confirm?: string;
+}
+type Block =
+  | { type: 'stats'; items: { label: string; value: string | number; hint?: string }[] }
+  | { type: 'text'; text: string; tone?: 'info' | 'success' | 'warning' }
+  | { type: 'table'; title?: string; columns: { key: string; label: string }[]; rows: ({ id: string | number } & Record<string, unknown>)[]; rowActions?: ActionRef[]; empty?: string }
+  | { type: 'form'; title?: string; action: string; submitLabel?: string; fields: FieldDef[]; values?: Record<string, unknown> }
+  | { type: 'actions'; items: ActionRef[] };
+interface ModuleResponse {
+  extension: string;
+  key: string;
+  label: string;
+  /** KI-Funktion – Eingabe und Knopf tragen den KI-Farbverlauf */
+  ai?: boolean;
+  page?: string;
+  view?: { title?: string; description?: string; blocks: Block[]; refresh?: number };
+}
+
+const route = useRoute();
+const base = computed(() => `/api/admin/modules/${route.params.ext as string}/${route.params.key as string}`);
+
+const data = ref<ModuleResponse | null>(null);
+const loading = ref(true);
+const failed = ref<string | null>(null);
+const busy = ref<string | null>(null);
+/** Eingaben und Fehler je Formular (Schlüssel = Aktion) */
+const forms = reactive<Record<string, Record<string, unknown>>>({});
+const formErrors = reactive<Record<string, Record<string, string>>>({});
+
+function apply(view: ModuleResponse['view']) {
+  if (!data.value) return;
+  data.value.view = view;
+  // Formulare behalten Getipptes; neue bekommen die Startwerte der Extension
+  for (const b of view?.blocks ?? []) if (b.type === 'form' && !forms[b.action]) forms[b.action] = { ...(b.values ?? {}) };
+  scheduleRefresh(view?.refresh);
+}
+
+// Ansichten, die sich selbst aktualisieren (z. B. während im Hintergrund etwas läuft): still nachladen,
+// ohne Ladeanzeige und ohne Getipptes zu verlieren
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleRefresh(seconds?: number) {
+  clearTimeout(refreshTimer);
+  if (!seconds) return;
+  const url = base.value;
+  refreshTimer = setTimeout(async () => {
+    if (url !== base.value || !data.value) return;
+    if (busy.value) return scheduleRefresh(seconds); // eine Aktion läuft – ihr Ergebnis bringt die neue Ansicht mit
+    try {
+      const res = await http.get<ModuleResponse>(url);
+      if (url === base.value && data.value && !busy.value) apply(res.view);
+    } catch {
+      scheduleRefresh(seconds); // kurzer Aussetzer (z. B. Server startet neu) – später erneut versuchen
+    }
+  }, Math.min(Math.max(seconds, 2), 60) * 1000);
+}
+onBeforeUnmount(() => clearTimeout(refreshTimer));
+
+async function load() {
+  clearTimeout(refreshTimer);
+  loading.value = true;
+  failed.value = null;
+  data.value = null;
+  for (const k of Object.keys(forms)) delete forms[k];
+  try {
+    await loadTypes(); // Formulare können Felder wie „Datensatz“ oder verschachtelte Elemente enthalten
+    const res = await http.get<ModuleResponse>(base.value);
+    data.value = res;
+    apply(res.view);
+  } catch (err) {
+    failed.value = errorMessage(err);
+  } finally {
+    loading.value = false;
+  }
+}
+watch(base, load, { immediate: true });
+
+async function run(ref: ActionRef | { action: string; confirm?: string; label: string; danger?: boolean }, opts: { row?: string | number; form?: Extract<Block, { type: 'form' }> } = {}) {
+  if (ref.confirm) {
+    const ok = await confirmDialog({ title: ref.label, message: ref.confirm, confirmLabel: ref.label, danger: ref.danger });
+    if (!ok) return;
+  }
+  const id = `${ref.action}:${opts.row ?? ''}`;
+  busy.value = id;
+  if (opts.form) formErrors[ref.action] = {};
+  try {
+    const res = await http.post<{ message: string | null; view: ModuleResponse['view'] }>(`${base.value}/actions/${encodeURIComponent(ref.action)}`, {
+      ...(opts.form ? { values: forms[ref.action] ?? {} } : {}),
+      ...(opts.row !== undefined ? { row: opts.row } : {}),
+    });
+    if (opts.form) forms[ref.action] = { ...(opts.form.values ?? {}) }; // nach Erfolg leeren
+    apply(res.view);
+    if (res.message) toast.success(res.message);
+  } catch (err) {
+    if (opts.form) formErrors[ref.action] = fieldErrors(err);
+    toast.error(errorMessage(err));
+  } finally {
+    busy.value = null;
+  }
+}
+
+const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' : typeof v === 'boolean' ? (v ? 'Ja' : 'Nein') : String(v));
+</script>
+
+<template>
+  <!-- Eigene Seite der Extension: füllt den ganzen Arbeitsbereich -->
+  <iframe
+    v-if="data?.page"
+    :key="data.page"
+    :src="data.page"
+    :title="data.label"
+    class="block size-full border-0"
+    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
+  />
+
+  <ViewFrame v-else>
+    <div v-if="loading" class="flex flex-col gap-3">
+      <div class="h-9 w-72 animate-pulse rounded-sm bg-sunk" />
+      <div class="mt-6 h-40 animate-pulse rounded-md bg-sunk" />
+    </div>
+
+    <EmptyState v-else-if="failed" :icon="PhPuzzlePiece" title="Dieser Bereich lässt sich nicht öffnen" :text="failed">
+      <button class="btn" @click="load">Erneut versuchen</button>
+    </EmptyState>
+
+    <template v-else-if="data?.view">
+      <PageHeader :title="data.view.title || data.label" :description="data.view.description" />
+
+      <div class="flex flex-col gap-6">
+        <template v-for="(block, i) in data.view.blocks" :key="i">
+          <!-- Kennzahlen -->
+          <dl v-if="block.type === 'stats'" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div v-for="s in block.items" :key="s.label" class="card px-5 py-4">
+              <dt class="text-[13.5px] text-ink-3">{{ s.label }}</dt>
+              <dd class="mt-1 text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">{{ s.value }}</dd>
+              <dd v-if="s.hint" class="mt-1 text-[13px] text-ink-3">{{ s.hint }}</dd>
+            </div>
+          </dl>
+
+          <!-- Hinweistext -->
+          <p
+            v-else-if="block.type === 'text'"
+            class="flex gap-2.5 rounded-[12px] px-4 py-3.5 text-[14.5px] leading-relaxed whitespace-pre-line"
+            :class="[data.ai && data.view.refresh && i === 0 && 'ai-working', { 'bg-sunk text-ink-2': !block.tone || block.tone === 'info', 'bg-published/[0.08] text-ink': block.tone === 'success', 'bg-draft-soft text-ink': block.tone === 'warning' }]"
+          >
+            <PhCheckCircle v-if="block.tone === 'success'" :size="18" class="mt-0.5 shrink-0 text-published" />
+            <PhWarning v-else-if="block.tone === 'warning'" :size="18" class="mt-0.5 shrink-0 text-draft" />
+            <PhSparkle v-else-if="data.ai && data.view.refresh && i === 0" :size="18" weight="fill" class="ai-icon mt-0.5 shrink-0" />
+            <PhInfo v-else :size="18" class="mt-0.5 shrink-0 text-ink-3" />
+            <span>{{ block.text }}</span>
+          </p>
+
+          <!-- Tabelle -->
+          <section v-else-if="block.type === 'table'" class="card overflow-hidden">
+            <h2 v-if="block.title" class="border-b border-line px-5 py-3.5 text-[16px]">{{ block.title }}</h2>
+            <p v-if="block.rows.length === 0" class="px-5 py-8 text-center text-[14.5px] text-ink-3">{{ block.empty || 'Noch nichts vorhanden.' }}</p>
+            <div v-else class="overflow-x-auto">
+              <table class="w-full text-left text-[14.5px]">
+                <thead>
+                  <tr class="border-b border-line bg-surface-2 text-[13px] text-ink-3">
+                    <th v-for="c in block.columns" :key="c.key" class="px-5 py-2.5 font-medium whitespace-nowrap">{{ c.label }}</th>
+                    <th v-if="block.rowActions?.length" class="w-px px-5 py-2.5"><span class="sr-only">Aktionen</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in block.rows" :key="row.id" class="border-b border-line last:border-0">
+                    <td v-for="(c, ci) in block.columns" :key="c.key" class="max-w-[420px] truncate px-5 py-3" :title="cell(row[c.key])">
+                      <!-- „_to“ macht die erste Spalte zum Link in einen anderen Bereich des Backends -->
+                      <RouterLink v-if="ci === 0 && typeof row._to === 'string' && row._to.startsWith('/')" :to="row._to" class="font-medium">{{ cell(row[c.key]) }}</RouterLink>
+                      <template v-else>{{ cell(row[c.key]) }}</template>
+                    </td>
+                    <td v-if="block.rowActions?.length" class="px-3 py-2 whitespace-nowrap">
+                      <div class="flex justify-end gap-1.5">
+                        <button
+                          v-for="a in block.rowActions"
+                          :key="a.action"
+                          type="button"
+                          class="btn btn-sm"
+                          :class="a.danger ? 'btn-ghost text-danger hover:bg-danger-soft' : 'btn-ghost'"
+                          :disabled="busy === `${a.action}:${row.id}`"
+                          @click="run(a, { row: row.id })"
+                        >
+                          {{ a.label }}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Formular -->
+          <form v-else-if="block.type === 'form'" class="card flex max-w-[720px] flex-col gap-5 p-6" :class="data.ai && 'ai-form'" @submit.prevent="run({ action: block.action, label: block.submitLabel || 'Speichern' }, { form: block })">
+            <h2 v-if="block.title" class="text-[16px]">{{ block.title }}</h2>
+            <FieldForm v-model="forms[block.action]!" :fields="block.fields" :errors="formErrors[block.action] ?? {}" />
+            <div class="flex justify-end">
+              <button class="btn" :class="data.ai ? 'btn-ai' : 'btn-primary'" :disabled="busy === `${block.action}:`">
+                <PhSparkle v-if="data.ai" :size="15" weight="fill" class="ai-icon" /> {{ busy === `${block.action}:` ? 'Bitte warten …' : block.submitLabel || 'Speichern' }}
+              </button>
+            </div>
+          </form>
+
+          <!-- Knöpfe -->
+          <div v-else-if="block.type === 'actions'" class="flex flex-wrap gap-2">
+            <button
+              v-for="a in block.items"
+              :key="a.action"
+              type="button"
+              class="btn"
+              :class="[a.primary && 'btn-primary', a.danger && 'btn-danger']"
+              :disabled="busy === `${a.action}:`"
+              @click="run(a)"
+            >
+              {{ a.label }}
+            </button>
+          </div>
+        </template>
+
+        <p v-if="data.view.blocks.length === 0" class="text-[14.5px] text-ink-3">Diese Extension zeigt hier noch nichts an.</p>
+      </div>
+    </template>
+  </ViewFrame>
+</template>

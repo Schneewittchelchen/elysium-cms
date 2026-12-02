@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   PhCaretUpDown,
   PhClockCounterClockwise,
+  PhDatabase,
   PhGearSix,
   PhImages,
   PhKey,
@@ -12,6 +13,7 @@ import {
   PhPuzzlePiece,
   PhMonitorPlay,
   PhArrowsSplit,
+  PhTrash,
   PhShapes,
   PhSidebarSimple,
   PhShieldCheck,
@@ -28,22 +30,38 @@ import CommandPalette from './CommandPalette.vue';
 import { can, logout, session } from '../lib/session';
 import { openPalette } from '../lib/palette';
 import { initials, storage } from '../lib/ui';
+import { TYPE_ICONS } from '../lib/icons';
 
 const router = useRouter();
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-const groups = computed(() =>
-  [
+interface NavItem {
+  to: string;
+  label: string;
+  icon: Component;
+  exact?: boolean;
+  perm?: string;
+}
+
+const groups = computed(() => {
+  const all: { label: string; items: NavItem[] }[] = [
     {
       label: 'Inhalte',
       items: [
         { to: '/', label: 'Übersicht', icon: PhSquaresFour, exact: true },
         { to: '/pages', label: 'Seiten', icon: PhTreeStructure, perm: 'pages.view' },
-        { to: '/visual', label: 'Vorschau', icon: PhMonitorPlay, perm: 'pages.view' },
+        { to: '/visual', label: 'Visuell bearbeiten', icon: PhMonitorPlay, perm: 'pages.view' },
+        { to: '/records', label: 'Datensätze', icon: PhDatabase, perm: 'pages.view' },
         { to: '/content-types', label: 'Inhaltstypen', icon: PhShapes, perm: 'pages.view' },
         { to: '/media', label: 'Medien', icon: PhImages, perm: 'media.view' },
         { to: '/redirects', label: 'Weiterleitungen', icon: PhArrowsSplit, perm: 'redirects.manage' },
+        { to: '/trash', label: 'Papierkorb', icon: PhTrash, perm: 'pages.view' },
       ],
+    },
+    // Eigene Bereiche eingeschalteter Extensions (der Server liefert nur, was der Benutzer sehen darf)
+    {
+      label: 'Erweiterungen',
+      items: session.modules.map((m) => ({ to: `/ext/${m.extension}/${m.key}`, label: m.label, icon: TYPE_ICONS[m.icon] ?? PhPuzzlePiece, ai: !!m.ai })),
     },
     {
       label: 'Verwaltung',
@@ -56,10 +74,9 @@ const groups = computed(() =>
         { to: '/settings', label: 'Einstellungen', icon: PhGearSix, perm: 'settings.manage' },
       ],
     },
-  ]
-    .map((g) => ({ ...g, items: g.items.filter((i) => !('perm' in i) || !i.perm || can(i.perm)) }))
-    .filter((g) => g.items.length),
-);
+  ];
+  return all.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) })).filter((g) => g.items.length);
+});
 
 const themeStore = storage<'light' | 'dark' | null>('theme', null);
 const theme = ref(themeStore.get());
@@ -75,6 +92,7 @@ function toggleTheme() {
 // Hauptnavigation einklappen (nur Icons) – mehr Platz z. B. für die Vorschau; wird gemerkt
 const navStore = storage<boolean>('nav-collapsed', false);
 const collapsed = ref(navStore.get());
+const logoShape = ref<'default' | 'square' | 'wide'>('default');
 watch(collapsed, (v) => navStore.set(v));
 function onKey(e: KeyboardEvent) {
   // ⌘. / Strg+. klappt die Navigation ein/aus
@@ -101,11 +119,15 @@ async function signOut() {
       aria-label="Hauptnavigation"
     >
       <div class="mb-5 flex items-center" :class="collapsed ? 'flex-col gap-3' : 'gap-1'">
-        <RouterLink to="/" class="flex min-w-0 flex-1 items-center gap-3 text-ink hover:no-underline" :class="collapsed ? 'justify-center' : 'px-2'" :title="collapsed ? 'Übersicht' : undefined">
-          <BrandMark :size="32" />
-          <span v-if="!collapsed" class="min-w-0">
-            <span class="block text-[16px] leading-tight font-semibold tracking-[-0.025em]">Mediend</span>
-            <span class="block truncate text-[13px] leading-tight text-ink-3">{{ session.siteName }}</span>
+        <RouterLink to="/" class="flex min-w-0 flex-1 items-center gap-3 text-ink hover:no-underline" :class="collapsed ? 'justify-center' : 'px-2'" :title="collapsed || logoShape === 'wide' ? session.siteName || 'Übersicht' : undefined">
+          <BrandMark :size="32" :compact="collapsed" @shape="logoShape = $event" />
+          <!-- Eigenes Schriftzug-Logo steht für sich; eine eigene Bildmarke bekommt den Projektnamen daneben -->
+          <span v-if="!collapsed && logoShape !== 'wide'" class="min-w-0">
+            <template v-if="logoShape === 'default'">
+              <span class="block text-[16px] leading-tight font-semibold tracking-[-0.025em]">Mediend</span>
+              <span class="block truncate text-[13px] leading-tight text-ink-3">{{ session.siteName }}</span>
+            </template>
+            <span v-else class="block truncate text-[15.5px] leading-tight font-semibold tracking-[-0.02em]">{{ session.siteName }}</span>
           </span>
         </RouterLink>
         <button
@@ -120,7 +142,7 @@ async function signOut() {
 
       <button
         v-if="collapsed"
-        class="mx-auto mb-6 grid size-10 place-items-center rounded-[10px] border border-line bg-surface/70 text-ink-3 shadow-card transition hover:bg-surface hover:text-ink-2"
+        class="mx-auto mb-6 grid size-10 place-items-center rounded-sm border border-line-strong bg-surface text-ink-2 transition-colors hover:border-ink-3/60 hover:text-ink"
         :title="`Suchen (${isMac ? '⌘' : 'Strg+'}K)`"
         @click="openPalette()"
       >
@@ -128,12 +150,12 @@ async function signOut() {
       </button>
       <button
         v-else
-        class="mb-6 flex h-10 items-center gap-2.5 rounded-[10px] border border-line bg-surface/70 px-3 text-[14.5px] text-ink-3 shadow-card transition hover:bg-surface hover:text-ink-2"
+        class="mb-6 flex h-10 items-center gap-3 rounded-sm border border-line-strong bg-surface px-3 text-[14.5px] text-ink-3 transition-colors hover:border-ink-3/60 hover:text-ink-2"
         @click="openPalette()"
       >
-        <PhMagnifyingGlass :size="17" />
+        <PhMagnifyingGlass :size="17" class="text-ink-2" />
         <span class="flex-1 text-left">Suchen …</span>
-        <span class="flex gap-1"><kbd class="kbd">{{ isMac ? '⌘' : 'Strg' }}</kbd><kbd class="kbd">K</kbd></span>
+        <span class="font-mono text-[12px] tracking-wide text-ink-3">{{ isMac ? '⌘K' : 'Strg K' }}</span>
       </button>
 
       <div class="-mx-1 flex-1 overflow-y-auto px-1">
@@ -149,13 +171,14 @@ async function signOut() {
           >
             <a
               :href="href"
-              class="mb-0.5 flex h-10 items-center gap-3 rounded-[10px] text-[15px] no-underline transition-colors hover:no-underline"
+              class="mb-0.5 flex h-10 items-center gap-3 rounded-[10px] border text-[15px] no-underline transition-colors hover:no-underline"
               :title="collapsed ? item.label : undefined"
               :class="[
+                // Aktiv: schlichte, flache Fläche (kein Rand, kein Schatten) – eingeklappt als Quadrat
                 (item.exact ? isExactActive : isActive)
-                  ? 'bg-surface font-medium text-ink shadow-raised'
-                  : 'text-ink-2 hover:bg-ink/[0.05] hover:text-ink',
-                collapsed ? 'justify-center' : 'px-3',
+                  ? 'border-transparent bg-ink/[0.08] font-medium text-ink'
+                  : 'border-transparent text-ink-2 hover:bg-ink/[0.05] hover:text-ink',
+                collapsed ? 'mx-auto w-10 justify-center' : 'px-3',
               ]"
               @click="navigate"
             >
@@ -163,7 +186,7 @@ async function signOut() {
                 :is="item.icon"
                 :size="19"
                 :weight="(item.exact ? isExactActive : isActive) ? 'fill' : 'regular'"
-                :class="(item.exact ? isExactActive : isActive) ? 'text-brand' : 'text-ink-3'"
+                :class="[(item.exact ? isExactActive : isActive) ? 'text-brand' : 'text-ink-3', 'ai' in item && item.ai && 'ai-icon']"
               />
               <template v-if="!collapsed">{{ item.label }}</template>
             </a>

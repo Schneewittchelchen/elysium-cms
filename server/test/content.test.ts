@@ -59,13 +59,21 @@ describe('Seitenbaum', () => {
     expect((await page('Admin')).slug).toBe('admin');
   });
 
-  it('verhindert Pfad-Konflikte beim Verschieben', async () => {
+  it('macht den Slug beim Verschieben eindeutig statt zu scheitern', async () => {
     t = await createTestApp();
     const a = await page('A');
     await page('X', a.id);
     const x2 = await page('X');
     const res = await api('POST', `/api/admin/pages/${x2.id}/move`, { parentId: a.id, index: 0 });
-    expect(res.statusCode).toBe(409);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ slug: 'x-2', path: '/a/x-2' });
+    // Innerhalb desselben Bereichs umsortieren ändert den Slug nicht
+    const again = await api('POST', `/api/admin/pages/${x2.id}/move`, { parentId: a.id, index: 1 });
+    expect(again.json()).toMatchObject({ slug: 'x-2', path: '/a/x-2' });
+    // Ohne Konflikt bleibt der Slug, nur der Pfad folgt dem neuen Ort
+    const b = await page('B');
+    const moved = await api('POST', `/api/admin/pages/${b.id}/move`, { parentId: a.id, index: 0 });
+    expect(moved.json()).toMatchObject({ slug: 'b', path: '/a/b' });
   });
 
   it('löscht Unterseiten mit', async () => {
@@ -274,8 +282,9 @@ describe('Extensions', () => {
   it('lädt die mitgelieferten Extensions aus dem Ordner', async () => {
     t = await createTestApp({ demo: true, realExtensions: true });
     const list = (await api('GET', '/api/admin/extensions')).json() as { name: string; error: string | null }[];
-    expect(list.map((e) => e.name).sort()).toEqual(['reading-time', 'webhooks']);
-    expect(list.every((e) => e.error === null)).toBe(true);
+    // (im Ordner dürfen weitere, selbst angelegte Extensions liegen)
+    expect(list.map((e) => e.name)).toEqual(expect.arrayContaining(['reading-time', 'webhooks']));
+    expect(list.filter((e) => ['reading-time', 'webhooks'].includes(e.name)).every((e) => e.error === null)).toBe(true);
     await api('POST', '/api/admin/extensions/reading-time/enable');
     expect((await t.req({ method: 'GET', url: '/page/produkte' })).json().page.readingTime.minutes).toBeGreaterThan(0);
   });
@@ -349,8 +358,11 @@ describe('Element-Einstellungen', () => {
     const pages = (await api('GET', '/api/admin/pages')).json() as { id: number; title: string }[];
     const produkte = pages.find((p) => p.title === 'Produkte')!;
     const el = (await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'text', data: { headline: 'Neu', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] } } })).json();
-    const ids = async (url: string, headers: Record<string, string> = {}) =>
-      ((await t.req({ method: 'GET', url, headers })).json().page.elements as { id: number; anchor?: string }[]);
+    // Live liefert die veröffentlichte Version → vor jedem Abruf den Arbeitsstand veröffentlichen
+    const ids = async (url: string, headers: Record<string, string> = {}) => {
+      expect((await api('POST', `/api/admin/pages/${produkte.id}/publish`, {})).statusCode).toBe(200);
+      return (await t.req({ method: 'GET', url, headers })).json().page.elements as { id: number; anchor?: string }[];
+    };
     return { el, ids };
   }
 
@@ -379,5 +391,76 @@ describe('Element-Einstellungen', () => {
     expect(staging.find((e) => e.id === el.id)?.anchor).toBe('neuigkeiten');
     expect((await ids('/page/produkte', { 'x-mediend-env': 'Staging' })).some((e) => e.id === el.id)).toBe(true);
     expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { environments: ['Mars'] } })).statusCode).toBe(400);
+  });
+});
+
+describe('Seiten nur in bestimmten Umgebungen', () => {
+  async function setup() {
+    t = await createTestApp({ demo: true });
+    const settings = (await api('GET', '/api/admin/settings')).json();
+    await api('PUT', '/api/admin/settings', {
+      ...settings,
+      frontends: [
+        { name: 'Live', url: 'https://www.example.com' },
+        { name: 'Staging', url: 'https://staging.example.com' },
+      ],
+    });
+    const pages = (await api('GET', '/api/admin/pages')).json() as { id: number; title: string; path: string }[];
+    return { produkte: pages.find((p) => p.title === 'Produkte')!, alpha: pages.find((p) => p.title === 'Produkt Alpha')! };
+  }
+  const get = (url: string, headers: Record<string, string> = {}) => t.req({ method: 'GET', url, headers });
+
+  it('liefert die Seite samt Unterseiten nur an die passende Umgebung', async () => {
+    const { produkte, alpha } = await setup();
+    const res = await api('PATCH', `/api/admin/pages/${produkte.id}`, { environments: ['Staging'] });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().environments).toEqual(['Staging']);
+
+    // Ohne passende Umgebung: nicht abrufbar – auch die Unterseiten nicht
+    expect((await get('/page/produkte')).statusCode).toBe(404);
+    expect((await get('/page/produkte?env=Live')).statusCode).toBe(404);
+    expect((await get(`/page${alpha.path}`)).statusCode).toBe(404);
+    expect((await get(`/api/delivery/pages/${produkte.id}`)).statusCode).toBe(404);
+    // Mit passender Umgebung (Parameter oder Header, Groß-/Kleinschreibung egal)
+    expect((await get('/page/produkte?env=staging')).statusCode).toBe(200);
+    expect((await get('/page/produkte', { 'x-mediend-env': 'Staging' })).statusCode).toBe(200);
+    expect((await get(`/page${alpha.path}?env=Staging`)).statusCode).toBe(200);
+
+    // Navigation, Routen und Sitemap folgen derselben Regel
+    const titles = (items: { title: string; children?: unknown[] }[]): string[] => items.flatMap((i) => [i.title, ...titles((i.children ?? []) as never)]);
+    expect(titles((await get('/api/delivery/navigation')).json())).not.toContain('Produkte');
+    expect(titles((await get('/api/delivery/navigation?env=Staging')).json())).toContain('Produkte');
+    const paths = async (url: string) => ((await get(url)).json() as { path: string }[]).map((r) => r.path);
+    expect(await paths('/api/delivery/routes')).not.toContain('/produkte');
+    expect(await paths('/api/delivery/routes?env=Staging')).toContain('/produkte');
+    expect((await get('/sitemap.xml')).body).not.toContain('/produkte');
+    expect((await get('/sitemap.xml?frontend=Staging')).body).toContain('https://staging.example.com/produkte');
+
+    // Wieder überall
+    await api('PATCH', `/api/admin/pages/${produkte.id}`, { environments: [] });
+    expect((await get('/page/produkte')).statusCode).toBe(200);
+  });
+
+  it('prüft Umgebungsnamen und verlangt das Veröffentlichungsrecht', async () => {
+    const { produkte } = await setup();
+    expect((await api('PATCH', `/api/admin/pages/${produkte.id}`, { environments: ['Mars'] })).statusCode).toBe(400);
+
+    const role = (await api('POST', '/api/admin/roles', { name: 'Nur Bearbeiten', permissions: ['pages.view', 'pages.edit'] })).json();
+    await api('POST', '/api/admin/users', { name: 'E', email: 'e@example.com', password: 'auch-geheim-456', roleIds: [role.id] });
+    const editor = await t.login('e@example.com', 'auch-geheim-456');
+    const res = await t.req({ method: 'PATCH', url: `/api/admin/pages/${produkte.id}`, cookie: editor, payload: { environments: ['Staging'] } });
+    expect(res.statusCode, res.body).toBe(403);
+    // Unverändert mitgeschickt (normales Speichern der Eigenschaften) ist erlaubt
+    const same = await t.req({ method: 'PATCH', url: `/api/admin/pages/${produkte.id}`, cookie: editor, payload: { title: 'Produkte', environments: [] } });
+    expect(same.statusCode, same.body).toBe(200);
+  });
+
+  it('übernimmt die Umgebungen beim Duplizieren und im Export/Import', async () => {
+    const { produkte } = await setup();
+    await api('PATCH', `/api/admin/pages/${produkte.id}`, { environments: ['Staging'] });
+    const copy = (await api('POST', `/api/admin/pages/${produkte.id}/duplicate`)).json();
+    expect(copy.environments).toEqual(['Staging']);
+    const bundle = (await api('GET', '/api/admin/export')).json() as { pages: { title: string; environments?: string[] }[] };
+    expect(bundle.pages.find((p) => p.title === 'Produkte')?.environments).toEqual(['Staging']);
   });
 });

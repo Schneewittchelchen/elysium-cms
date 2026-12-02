@@ -4,6 +4,8 @@ export class ApiError extends Error {
     public readonly code: string,
     message: string,
     public readonly fields: Record<string, string> = {},
+    /** Rohe Zusatzinfos vom Server (z. B. bei 409 der aktuelle Stand) */
+    public readonly details: unknown = undefined,
   ) {
     super(message);
   }
@@ -40,7 +42,7 @@ export async function api<T = unknown>(path: string, options: { method?: string;
 
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/')) unauthorizedHandler?.();
-    throw new ApiError(res.status, data?.error ?? 'ERROR', data?.message ?? `Fehler ${res.status}`, data?.details?.fields ?? {});
+    throw new ApiError(res.status, data?.error ?? 'ERROR', data?.message ?? `Fehler ${res.status}`, data?.details?.fields ?? {}, data?.details);
   }
   return data as T;
 }

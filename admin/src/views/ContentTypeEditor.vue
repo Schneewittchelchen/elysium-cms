@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import { PhArrowLeft, PhEye, PhLockSimple, PhTrash } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhCode, PhCopy, PhEye, PhLockSimple, PhTrash } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import FieldWrap from '../components/FieldWrap.vue';
+import Modal from '../components/Modal.vue';
 import FieldBuilder from '../components/builder/FieldBuilder.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import { TYPE_ICONS, typeIcon } from '../lib/icons';
@@ -17,8 +18,27 @@ const route = useRoute();
 const router = useRouter();
 const isNew = computed(() => route.name === 'content-type-new');
 
-const form = ref({ key: '', name: '', description: '', icon: 'Square', group: '', fields: [] as FieldDef[] });
+const form = ref({
+  key: '',
+  name: '',
+  description: '',
+  icon: 'Square',
+  group: '',
+  kind: (route.query.kind === 'record' ? 'record' : 'element') as 'element' | 'record',
+  fields: [] as FieldDef[],
+});
 const original = ref('');
+
+// Vue-Gerüst für die Frontend-Komponente dieses Typs
+const scaffold = ref<{ file: string; code: string } | null>(null);
+async function openScaffold() {
+  try {
+    scaffold.value = await http.get<{ file: string; code: string }>(`/api/admin/content-types/${form.value.key}/component`);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+const copyScaffold = () => scaffold.value && navigator.clipboard.writeText(scaffold.value.code).then(() => toast.success('Kopiert'));
 const meta = ref<{ readOnly: boolean; source: string; usage: number }>({ readOnly: false, source: 'user', usage: 0 });
 const keyTouched = ref(false);
 const errors = ref<Record<string, string>>({});
@@ -37,7 +57,7 @@ onMounted(async () => {
   }
   try {
     const t = await http.get<ContentType & { usage: number }>(`/api/admin/content-types/${route.params.key}`);
-    form.value = { key: t.key, name: t.name, description: t.description, icon: t.icon, group: t.group ?? '', fields: t.fields };
+    form.value = { key: t.key, name: t.name, description: t.description, icon: t.icon, group: t.group ?? '', kind: t.kind ?? 'element', fields: t.fields };
     meta.value = { readOnly: t.readOnly, source: t.source, usage: t.usage };
     original.value = JSON.stringify(form.value);
   } catch (err) {
@@ -63,13 +83,14 @@ async function save() {
   saving.value = true;
   errors.value = {};
   try {
-    const body = { name: form.value.name, description: form.value.description, icon: form.value.icon, group: form.value.group, fields: form.value.fields };
+    const body = { name: form.value.name, description: form.value.description, icon: form.value.icon, group: form.value.group, kind: form.value.kind, fields: form.value.fields };
     if (isNew.value) await http.post('/api/admin/content-types', { ...body, key: form.value.key });
     else await http.put(`/api/admin/content-types/${form.value.key}`, body);
     original.value = JSON.stringify(form.value);
     await loadTypes(true);
     toast.success('Inhaltstyp gespeichert');
-    if (isNew.value) router.replace(`/content-types/${form.value.key}`);
+    // Neue Sammlung → direkt Einträge anlegen können
+    if (isNew.value) router.replace(form.value.kind === 'record' ? `/records/${form.value.key}` : `/content-types/${form.value.key}`);
   } catch (err) {
     errors.value = fieldErrors(err);
     toast.error(errorMessage(err));
@@ -115,6 +136,15 @@ async function remove() {
           <p class="eyebrow">{{ isNew ? 'Neuer Inhaltstyp' : `Inhaltstyp · ${form.key}` }}</p>
           <h1 class="truncate">{{ form.name || 'Ohne Namen' }}</h1>
         </div>
+        <button
+          v-if="!isNew && form.kind === 'element'"
+          class="btn"
+          :disabled="dirty"
+          :title="dirty ? 'Bitte erst speichern' : 'Startpunkt für die Komponente im Frontend – alle Felder sind schon angebunden'"
+          @click="openScaffold"
+        >
+          <PhCode :size="16" /> Vue-Gerüst
+        </button>
         <template v-if="!readOnly">
           <button v-if="!isNew" class="btn btn-danger" :disabled="meta.usage > 0" :title="meta.usage ? `Wird ${meta.usage}× verwendet` : ''" @click="remove">
             <PhTrash :size="15" /> Löschen
@@ -131,6 +161,23 @@ async function remove() {
       <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div class="flex flex-col gap-6">
           <section class="card flex flex-col gap-5 p-6">
+            <!-- Art: Baustein für Seiten oder eigenständige Sammlung -->
+            <FieldWrap label="Art" :hint="!isNew && meta.usage ? 'Lässt sich nur ändern, solange der Typ nirgends verwendet wird.' : undefined">
+              <div class="grid gap-2 sm:grid-cols-2">
+                <button
+                  v-for="k in (['element', 'record'] as const)"
+                  :key="k"
+                  type="button"
+                  class="flex flex-col items-start gap-0.5 rounded-[12px] border px-4 py-3 text-left transition-colors"
+                  :class="form.kind === k ? 'border-brand bg-brand-softer shadow-[inset_0_0_0_1px_var(--brand)]' : 'border-line hover:border-line-strong'"
+                  :disabled="readOnly || (!isNew && meta.usage > 0)"
+                  @click="form.kind = k"
+                >
+                  <span class="text-[14.5px] font-semibold">{{ k === 'element' ? 'Element' : 'Datensatz (Sammlung)' }}</span>
+                  <span class="text-[13px] text-ink-3">{{ k === 'element' ? 'Baustein auf Seiten – Hero, Text, FAQ …' : 'Eigenständige Einträge – News, Produkte, Team …' }}</span>
+                </button>
+              </div>
+            </FieldWrap>
             <div class="grid gap-5 sm:grid-cols-2">
               <FieldWrap label="Name" required :error="errors.name">
                 <input class="input" :value="form.name" :disabled="readOnly" maxlength="80" @input="onName(($event.target as HTMLInputElement).value)" />
@@ -145,11 +192,11 @@ async function remove() {
                 />
               </FieldWrap>
             </div>
-            <div class="grid gap-5 sm:grid-cols-[1fr_240px]">
+            <div class="grid gap-5" :class="form.kind === 'element' && 'sm:grid-cols-[1fr_240px]'">
               <FieldWrap label="Beschreibung" hint="Hilft Redakteuren bei der Auswahl.">
                 <input v-model="form.description" class="input" :disabled="readOnly" maxlength="300" />
               </FieldWrap>
-              <FieldWrap label="Gruppe" hint="Bestehende wählen oder neue eintippen.">
+              <FieldWrap v-if="form.kind === 'element'" label="Gruppe" hint="Bestehende wählen oder neue eintippen.">
                 <input v-model="form.group" class="input" list="type-groups" placeholder="z. B. Text, Medien, Slider" :disabled="readOnly" maxlength="40" />
                 <datalist id="type-groups">
                   <option v-for="g in [...new Set(typeStore.types.map((t) => t.group).filter(Boolean))]" :key="g" :value="g" />
@@ -195,5 +242,13 @@ async function remove() {
         </aside>
       </div>
     </template>
+
+    <Modal :open="!!scaffold" :title="scaffold?.file ?? ''" subtitle="Gerüst für die Frontend-Komponente: alle Felder sind angebunden, Aufbau und Gestaltung machst du selbst." :width="820" @close="scaffold = null">
+      <pre class="max-h-[58vh] overflow-auto rounded-sm border border-line bg-surface-2 p-4 font-mono text-[12.5px] leading-relaxed">{{ scaffold?.code }}</pre>
+      <template #footer>
+        <button class="btn" @click="scaffold = null">Schließen</button>
+        <button class="btn btn-primary" @click="copyScaffold"><PhCopy :size="15" /> Kopieren</button>
+      </template>
+    </Modal>
   </ViewFrame>
 </template>

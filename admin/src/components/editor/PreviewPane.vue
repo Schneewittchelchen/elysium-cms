@@ -47,11 +47,13 @@ const src = computed(() => {
   const path = props.path === '/' ? '/' : props.path;
   return `${current.value.url.replace(/\/+$/, '')}${path}?mediend-preview=1&r=${nonce.value}`;
 });
-const origin = computed(() => {
+/** Herkunft des Frontends – lässt sie sich nicht bestimmen, wird nichts gesendet und nichts angenommen (nie „*“). */
+const origin = computed<string | null>(() => {
   try {
-    return new URL(current.value.url).origin;
+    const o = new URL(current.value.url).origin;
+    return o && o !== 'null' ? o : null;
   } catch {
-    return '*';
+    return null;
   }
 });
 const connected = ref(false);
@@ -62,7 +64,7 @@ async function push() {
   const payload = await http
     .post(`/api/admin/pages/${props.pageId}/preview`, { lang: props.lang ?? undefined, env: current.value.name, drafts: props.drafts })
     .catch(() => null);
-  if (payload) frame.value.contentWindow.postMessage({ source: 'mediend-admin', type: 'update', payload }, origin.value);
+  if (payload && origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'update', payload }, origin.value);
 }
 function schedulePush() {
   clearTimeout(timer);
@@ -73,14 +75,18 @@ watch(() => [props.drafts, props.lang], schedulePush, { deep: true });
 watch(
   () => props.selectedId,
   (id) => {
-    if (id != null) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'highlight', id }, origin.value);
+    if (id != null && origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'highlight', id }, origin.value);
   },
 );
 
 function onMessage(e: MessageEvent) {
   if (e.source !== frame.value?.contentWindow || e.data?.source !== 'mediend-bridge') return;
+  // Nur das eingestellte Frontend darf steuern – nicht eine fremde Seite, zu der im iframe navigiert wurde
+  if (!origin.value || e.origin !== origin.value) return;
   if (e.data.type === 'ready') {
     connected.value = true;
+    // Handschlag: erst danach nimmt die Bridge Klicks/Eingaben an und schickt Daten zurück
+    frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'hello' }, origin.value);
     push();
   }
   if (e.data.type === 'select' && typeof e.data.id === 'number') emit('select', e.data.id);
@@ -104,21 +110,22 @@ watch(src, () => (connected.value = false));
       <select v-model="frontend" class="select h-9 min-h-9 w-auto py-1 text-[14px]">
         <option v-for="f in frontends" :key="f.name" :value="f.name">{{ f.name }}</option>
       </select>
+      <!-- Nur melden, wenn etwas fehlt – „verbunden“ ist der Normalfall -->
       <span
-        class="inline-flex items-center gap-1.5 text-[12.5px]"
-        :class="connected ? 'text-published' : 'text-ink-3'"
-        :title="connected ? 'Live-Bearbeitung aktiv' : 'Das Frontend lädt /bridge.js nicht – nur Neuladen möglich'"
+        v-if="!connected"
+        class="inline-flex items-center gap-1.5 text-[12.5px] text-ink-3"
+        title="Das Frontend lädt /bridge.js nicht – Klicken & Live-Änderungen gehen erst nach dem Einbinden"
       >
-        <span class="size-1.5 rounded-full" :class="connected ? 'bg-published' : 'bg-line-strong'" /> {{ connected ? 'live' : 'ohne Bridge' }}
+        <span class="size-1.5 rounded-full bg-line-strong" /> ohne Bridge
       </span>
       <span class="flex-1" />
-      <div class="inline-flex gap-0.5 rounded-[8px] border border-line bg-sunk p-0.5">
+      <div class="seg seg-sm">
         <button
           v-for="d in (['desktop', 'tablet', 'mobile'] as const)"
           :key="d"
           type="button"
-          class="grid size-8 place-items-center rounded-[6px] transition"
-          :class="device === d ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
+          class="seg-item w-9 px-0"
+          :aria-pressed="device === d"
           :title="{ desktop: 'Desktop', tablet: 'Tablet', mobile: 'Smartphone' }[d]"
           @click="device = d"
         >
@@ -138,6 +145,7 @@ watch(src, () => (connected.value = false));
           class="overflow-hidden rounded-[12px] border border-line bg-white shadow-float"
           :style="{ width: `${deviceWidth * scale}px`, height: `${frameHeight * scale}px` }"
         >
+          <!-- sandbox ohne „allow-top-navigation“: Die eingebettete Seite kann das Backend-Fenster nicht auf eine andere Adresse umleiten -->
           <iframe
             ref="frame"
             :key="src"
@@ -145,6 +153,7 @@ watch(src, () => (connected.value = false));
             class="block origin-top-left border-0"
             :style="{ width: `${deviceWidth}px`, height: `${frameHeight}px`, transform: `scale(${scale})` }"
             title="Live-Vorschau"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
           />
         </div>
         <span

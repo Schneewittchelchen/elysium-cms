@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import {
   PhBracketsCurly,
   PhCalendarBlank,
   PhCaretDown,
-  PhCloudSlash,
+  PhClockCounterClockwise,
   PhEye,
   PhFolderSimple,
   PhGlobeHemisphereWest,
@@ -14,7 +14,6 @@ import {
   PhMagnifyingGlass,
   PhMonitorPlay,
   PhPlus,
-  PhRocketLaunch,
   PhSliders,
   PhStack,
   PhTranslate,
@@ -23,9 +22,12 @@ import ElementsPanel from '../components/editor/ElementsPanel.vue';
 import PropertiesPanel from '../components/editor/PropertiesPanel.vue';
 import SeoPanel from '../components/editor/SeoPanel.vue';
 import TranslationPanel from '../components/editor/TranslationPanel.vue';
+import PublishControls from '../components/editor/PublishControls.vue';
+import VersionsPanel from '../components/editor/VersionsPanel.vue';
 import PopMenu from '../components/PopMenu.vue';
+import EditorActions from '../components/editor/EditorActions.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
-import { loadPages, loadTypes } from '../lib/stores';
+import { EDITOR_RELOAD, loadEditorActions, loadPages, loadTypes, markPageChanged, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
@@ -37,7 +39,7 @@ const id = computed(() => Number(route.params.id));
 const page = ref<PageDetail | null>(null);
 const elements = ref<Element[]>([]);
 const loading = ref(true);
-const tab = ref<'content' | 'props' | 'seo'>('content');
+const tab = ref<'content' | 'props' | 'seo' | 'versions'>('content');
 const dirtyCount = ref(0);
 
 // ---------------------------------------------------------------- Sprachen
@@ -60,6 +62,9 @@ async function loadTranslation() {
   elementTranslations.value = res.elements;
 }
 
+// Im Baum verschoben/umbenannt → Pfad & Slug hier sofort nachziehen (auch den der Übersetzung)
+syncPageWithTree(page, () => void loadTranslation().catch(() => {}));
+
 async function switchLang(code: string) {
   if (dirtyCount.value) {
     const ok = await confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Beim Sprachwechsel gehen ungespeicherte Änderungen verloren.', confirmLabel: 'Wechseln', danger: true });
@@ -77,6 +82,51 @@ const langState = (code: string) => {
 };
 
 // ---------------------------------------------------------------- Laden
+
+/** Inhalte neu laden (nach Verwerfen/Wiederherstellen) – Karten werden frisch aufgebaut */
+const panelKey = ref(0);
+async function reloadContent() {
+  const detail = await http.get<PageDetail>(`/api/admin/pages/${id.value}`);
+  page.value = detail;
+  elements.value = detail.elements;
+  panelKey.value++;
+  await loadTranslation();
+}
+
+provide(EDITOR_RELOAD, reloadContent);
+void loadEditorActions();
+
+/** Gespeicherter Inhalt → bei Live-Seiten „Änderungen nicht live“ */
+function onContentChanged() {
+  if (!page.value) return;
+  page.value.updatedAt = new Date().toISOString();
+  page.value.contentChanged = page.value.liveVersionId != null;
+  markPageChanged(page.value.id);
+}
+
+// ⌘S / Strg+S speichert alle geänderten Elemente
+const elementsPanel = ref<InstanceType<typeof ElementsPanel> | null>(null);
+async function onKey(e: KeyboardEvent) {
+  if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's') return;
+  e.preventDefault();
+  if (!dirtyCount.value || !elementsPanel.value) return;
+  const failed = await elementsPanel.value.saveAll();
+  if (!failed) toast.success('Gespeichert');
+}
+onMounted(() => window.addEventListener('keydown', onKey));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+
+/** Nach Veröffentlichen: Versionsliste aktualisieren */
+const versionRevision = ref(0);
+function onPublished(updated: Page) {
+  onSaved(updated);
+  versionRevision.value++;
+}
+
+async function onRestored(updated: Page) {
+  onSaved(updated);
+  await reloadContent();
+}
 
 onMounted(async () => {
   try {
@@ -132,21 +182,6 @@ const scheduled = computed(() => {
   return null;
 });
 
-const publishing = ref(false);
-async function setStatus(status: 'draft' | 'published') {
-  publishing.value = true;
-  try {
-    const updated = await http.patch<Page>(`/api/admin/pages/${id.value}`, { status });
-    onSaved(updated);
-    await loadPages();
-    toast.success(status === 'published' ? 'Seite ist live' : 'Seite zurückgezogen');
-  } catch (err) {
-    toast.error(errorMessage(err));
-  } finally {
-    publishing.value = false;
-  }
-}
-
 function openFrontend(base: string) {
   window.open(`${base}${displayPath.value === '/' ? '/' : displayPath.value}`, '_blank', 'noopener');
 }
@@ -164,7 +199,7 @@ const kindIcon = computed(() =>
 
 <template>
   <div class="flex h-full">
-    <div class="h-full min-w-0 flex-1 overflow-y-auto">
+    <div class="relative h-full min-w-0 flex-1 overflow-y-auto">
       <div v-if="loading" class="mx-auto max-w-[1000px] px-12 pt-12">
         <div class="h-4 w-40 animate-pulse rounded-xs bg-sunk" />
         <div class="mt-3 h-9 w-80 animate-pulse rounded-sm bg-sunk" />
@@ -185,19 +220,37 @@ const kindIcon = computed(() =>
               </template>
             </div>
 
-            <div class="mt-3 flex flex-wrap items-center gap-3">
-              <h1 class="min-w-0 flex-1 truncate">{{ displayTitle }}</h1>
+            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+              <h1 class="min-w-[min(100%,260px)] flex-1 truncate">{{ displayTitle }}</h1>
               <template v-if="page.kind !== 'folder'">
-                <span v-if="page.status === 'published'" class="badge badge-live"><span class="size-1.5 rounded-full bg-published" /> Live</span>
-                <span v-else class="badge badge-draft"><span class="size-1.5 rounded-full border border-draft" /> Entwurf</span>
                 <span v-if="scheduled" class="badge badge-draft"><PhCalendarBlank :size="12" /> {{ scheduled }}</span>
+                <PublishControls
+                  :page="page"
+                  :unsaved="dirtyCount"
+                  :translating="translating"
+                  @updated="onPublished"
+                  @discarded="reloadContent"
+                />
+              </template>
+              <span v-else class="badge">Ordner</span>
+            </div>
 
-                <RouterLink v-if="page.kind === 'page'" :to="`/visual/${page.id}`" class="btn hover:no-underline" title="Frontend groß anzeigen und Elemente per Klick bearbeiten">
-                  <PhMonitorPlay :size="16" /> Visuell bearbeiten
+            <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2">
+              <p class="mr-1 text-[13.5px] text-ink-3">
+                Zuletzt geändert {{ relativeTime(page.updatedAt) }}
+              </p>
+              <span v-if="page.environments?.length" class="badge badge-brand" title="Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften">
+                <PhGlobeHemisphereWest :size="13" /> nur {{ page.environments.join(', ') }}
+              </span>
+              <span class="flex-1" />
+              <template v-if="page.kind !== 'folder'">
+                <RouterLink v-if="page.kind === 'page'" :to="`/visual/${page.id}`" class="btn btn-ghost btn-sm hover:no-underline" title="Frontend groß anzeigen und Elemente per Klick bearbeiten">
+                  <PhMonitorPlay :size="15" /> Visuell bearbeiten
                 </RouterLink>
+                <EditorActions v-if="page.kind === 'page' && can('pages.edit') && !translating" target="page" :page-id="page.id" :unsaved="dirtyCount > 0" />
                 <PopMenu :width="280">
                   <template #trigger>
-                    <button class="btn"><PhEye :size="16" /> Ansehen <PhCaretDown :size="12" /></button>
+                    <button class="btn btn-ghost btn-sm"><PhEye :size="15" /> Ansehen <PhCaretDown :size="11" /></button>
                   </template>
                   <button v-for="f in session.frontends" :key="f.name" class="menu-item h-auto py-2" @click="openFrontend(f.url)">
                     <PhGlobeHemisphereWest :size="17" />
@@ -220,30 +273,16 @@ const kindIcon = computed(() =>
                     </span>
                   </button>
                 </PopMenu>
-                <template v-if="can('pages.publish') && !translating">
-                  <button v-if="page.status === 'draft'" class="btn btn-primary" :disabled="publishing" @click="setStatus('published')">
-                    <PhRocketLaunch :size="15" weight="fill" /> Veröffentlichen
-                  </button>
-                  <button v-else class="btn" :disabled="publishing" @click="setStatus('draft')"><PhCloudSlash :size="15" /> Zurückziehen</button>
-                </template>
               </template>
-              <span v-else class="badge">Ordner</span>
-            </div>
-
-            <div class="mt-2 flex flex-wrap items-center gap-3">
-              <p class="text-[13.5px] text-ink-3">
-                Zuletzt geändert {{ relativeTime(page.updatedAt) }}<template v-if="page.publishedAt"> · live seit {{ relativeTime(page.publishedAt) }}</template>
-              </p>
-              <span class="flex-1" />
               <!-- Sprachumschalter -->
-              <div v-if="multilingual && page.kind !== 'folder'" class="inline-flex items-center gap-0.5 rounded-[9px] border border-line bg-sunk p-0.5" role="tablist" aria-label="Sprache">
+              <div v-if="multilingual && page.kind !== 'folder'" class="seg seg-sm" role="tablist" aria-label="Sprache">
                 <PhTranslate :size="15" class="mx-1.5 text-ink-3" />
                 <button
                   v-for="l in session.languages"
                   :key="l.code"
                   type="button"
-                  class="inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-semibold uppercase transition"
-                  :class="lang === l.code ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink'"
+                  class="seg-item px-2.5 text-[13px] font-semibold uppercase"
+                  :aria-pressed="lang === l.code"
                   :title="l.name"
                   @click="switchLang(l.code)"
                 >
@@ -267,6 +306,9 @@ const kindIcon = computed(() =>
               <button v-if="page.kind === 'page' && !translating" class="tab" role="tab" :aria-selected="tab === 'seo'" @click="tab = 'seo'">
                 <PhMagnifyingGlass :size="16" /> SEO
               </button>
+              <button v-if="page.kind === 'page'" class="tab" role="tab" :aria-selected="tab === 'versions'" @click="tab = 'versions'">
+                <PhClockCounterClockwise :size="16" /> Versionen
+              </button>
             </nav>
           </div>
         </header>
@@ -278,13 +320,15 @@ const kindIcon = computed(() =>
           </div>
           <ElementsPanel
             v-if="tab === 'content' && page.kind === 'page'"
-            :key="lang"
+            ref="elementsPanel"
+            :key="`${lang}-${panelKey}`"
             v-model:elements="elements"
             v-model:translations="elementTranslations"
             :page-id="page.id"
             :lang="translating ? lang : null"
             :lang-name="langName"
             @dirty="dirtyCount = $event"
+            @changed="onContentChanged"
           />
           <template v-else-if="tab === 'props'">
             <TranslationPanel
@@ -300,6 +344,7 @@ const kindIcon = computed(() =>
             <PropertiesPanel v-else class="pt-3" :page="page" @saved="onSaved" />
           </template>
           <SeoPanel v-else-if="tab === 'seo'" class="pt-3" :page="page" @saved="onSaved" />
+          <VersionsPanel v-else-if="tab === 'versions'" class="pt-3" :page-id="page.id" :revision="versionRevision" @restored="onRestored" />
         </div>
       </template>
     </div>

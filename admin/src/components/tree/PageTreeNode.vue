@@ -10,6 +10,7 @@ import {
   PhEyeSlash,
   PhFileText,
   PhFolderSimple,
+  PhGlobeHemisphereWest,
   PhHouseLine,
   PhLinkSimple,
   PhPlus,
@@ -39,6 +40,17 @@ const icon = computed(() => {
   return PhFileText;
 });
 
+/**
+ * Der Stand steckt in der Farbe des Symbols – ein Zeichen je Zeile statt Symbol plus Punkt:
+ * grün = live, orange = live mit offenen Änderungen, grau = Entwurf (Ordner haben keinen Stand).
+ */
+const state = computed(() => {
+  if (page.value.kind === 'folder') return { color: 'text-ink-3', label: 'Ordner' };
+  if (page.value.status !== 'published') return { color: 'text-ink-3', label: 'Entwurf – noch nicht veröffentlicht' };
+  if (page.value.contentChanged) return { color: 'text-draft', label: 'Live – mit Änderungen, die noch nicht veröffentlicht sind' };
+  return { color: 'text-published', label: 'Veröffentlicht' };
+});
+
 const descendantCount = computed(() => {
   const count = (n: TreeNode): number => n.children.reduce((sum, c) => sum + 1 + count(c), 0);
   return count(props.node);
@@ -53,19 +65,11 @@ const descendantCount = computed(() => {
       :style="{ paddingLeft: `${indentFor(node.depth)}px` }"
       @pointerdown="tree.startDrag($event, page)"
     >
-      <!-- Hilfslinien je Ebene -->
-      <span
-        v-for="d in node.depth"
-        :key="d"
-        class="pointer-events-none absolute -top-[3px] -bottom-[3px] w-px bg-line"
-        :style="{ left: `${indentFor(d - 1) + 11}px` }"
-      />
-
       <!-- Die Pille beginnt erst nach der Einrückung – Linien bleiben frei -->
       <div
         class="group relative flex h-full min-w-0 flex-1 items-center rounded-[10px] pr-1.5 pl-0.5 transition-[background-color,box-shadow,opacity] duration-150"
         :class="[
-          selected ? 'bg-surface shadow-raised' : 'hover:bg-ink/[0.045]',
+          selected ? 'bg-ink/[0.07]' : 'hover:bg-ink/[0.045]',
           'has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand/45',
           dragged && 'opacity-35',
           isTarget && tree.drag.zone === 'inside' && 'bg-brand-softer shadow-[inset_0_0_0_2px_var(--brand)]',
@@ -91,15 +95,16 @@ const descendantCount = computed(() => {
           draggable="false"
           @keydown="tree.keyMove($event, page)"
         >
-          <component
-            :is="icon"
-            :size="17"
-            :weight="selected ? 'fill' : 'regular'"
-            class="shrink-0 transition-colors"
-            :class="selected ? 'text-brand' : 'text-ink-3'"
-          />
+          <span class="inline-flex shrink-0" :title="state.label">
+            <component :is="icon" :size="17" :weight="selected ? 'fill' : 'regular'" class="transition-colors" :class="state.color" />
+          </span>
           <span class="truncate" :class="selected && 'font-medium'">{{ page.title }}</span>
-          <PhEyeSlash v-if="page.hiddenInNav && page.kind !== 'folder'" :size="13" class="shrink-0 text-ink-3" />
+          <span v-if="page.hiddenInNav && page.kind !== 'folder'" class="inline-flex shrink-0" title="In der Navigation versteckt">
+            <PhEyeSlash :size="13" class="text-ink-3/70" />
+          </span>
+          <span v-if="page.environments?.length" class="inline-flex shrink-0" :title="`Nur in: ${page.environments.join(', ')}`">
+            <PhGlobeHemisphereWest :size="13" class="text-ink-3/70" />
+          </span>
           <span
             v-if="hasChildren && !open"
             class="shrink-0 rounded-full bg-ink/[0.06] px-1.5 text-[11.5px] leading-[18px] font-medium text-ink-3 tabular-nums"
@@ -144,17 +149,13 @@ const descendantCount = computed(() => {
           </PopMenu>
         </span>
 
-        <span
-          v-if="page.kind !== 'folder'"
-          class="mx-1.5 size-[7px] shrink-0 rounded-full"
-          :class="page.status === 'published' ? 'bg-published' : 'shadow-[inset_0_0_0_1.5px_var(--draft)]'"
-          :title="page.status === 'published' ? 'Veröffentlicht' : 'Entwurf'"
-        />
-        <span v-else class="mx-1.5 size-[7px] shrink-0" />
+
       </div>
     </div>
 
-    <ul v-if="hasChildren && open" role="group" class="mt-1 flex animate-drop-in flex-col gap-1">
+    <!-- Eine durchgehende Hilfslinie je Unterseiten-Gruppe – endet mit Abstand vor Eltern- und Folgezeile -->
+    <ul v-if="hasChildren && open" role="group" class="relative mt-1 flex animate-drop-in flex-col gap-1">
+      <span class="pointer-events-none absolute top-1 bottom-1 w-px bg-line" :style="{ left: `${indentFor(node.depth) + 11}px` }" aria-hidden="true" />
       <PageTreeNode v-for="child in node.children" :key="child.page.id" :node="child" />
     </ul>
   </li>

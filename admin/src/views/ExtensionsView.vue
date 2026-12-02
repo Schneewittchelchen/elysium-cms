@@ -1,15 +1,25 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { PhCaretDown, PhPlugs, PhPuzzlePiece, PhWarningCircle } from '@phosphor-icons/vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { PhCaretDown, PhDotsThree, PhHammer, PhPlugs, PhPuzzlePiece, PhTrash, PhWarningCircle } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
+import PopMenu from '../components/PopMenu.vue';
 import EmptyState from '../components/EmptyState.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
+import ExtensionBuilder from '../components/extensions/ExtensionBuilder.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadTypes } from '../lib/stores';
-import { clone, toast } from '../lib/ui';
+import { loadModules } from '../lib/session';
+import { clone, confirmDialog, relativeTime, toast } from '../lib/ui';
 import type { Extension } from '../lib/types';
+
+// Zwei Bereiche: installierte Extensions und der Baukasten für eine eigene (in der Adresse merkbar: ?tab=neu)
+const route = useRoute();
+const router = useRouter();
+const tab = computed<'installed' | 'new'>(() => (route.query.tab === 'neu' ? 'new' : 'installed'));
+const show = (t: 'installed' | 'new') => router.replace({ query: t === 'new' ? { tab: 'neu' } : {} });
 
 const extensions = ref<Extension[]>([]);
 const loading = ref(true);
@@ -33,7 +43,7 @@ async function toggle(ext: Extension, enabled: boolean) {
   try {
     await http.post(`/api/admin/extensions/${ext.name}/${enabled ? 'enable' : 'disable'}`);
     ext.enabled = enabled;
-    await loadTypes(true);
+    await Promise.all([loadTypes(true), loadModules()]); // Inhaltstypen und Menüpunkte der Extension erscheinen/verschwinden sofort
     toast.success(`${ext.title} ${enabled ? 'aktiviert' : 'deaktiviert'}`);
   } catch (err) {
     toast.error(errorMessage(err));
@@ -53,7 +63,62 @@ async function saveSettings(ext: Extension) {
   }
 }
 
+// Deinstallieren (Ordner wandert in den Papierkorb) – nur, wo der Server Dateiänderungen erlaubt
+const canUninstall = ref(false);
+onMounted(async () => {
+  const s = await http.get<{ allowed: boolean; admin: boolean }>('/api/admin/extensions/scaffold').catch(() => null);
+  canUninstall.value = !!s?.allowed && !!s.admin;
+});
+async function uninstall(ext: Extension) {
+  const parts: string[] = [];
+  if (ext.usage.elements) parts.push(`${ext.usage.elements} Element${ext.usage.elements === 1 ? '' : 'e'} auf Seiten`);
+  if (ext.usage.records) parts.push(`${ext.usage.records} Datens${ext.usage.records === 1 ? 'atz' : 'ätze'}`);
+  const ok = await confirmDialog({
+    title: `„${ext.title}“ deinstallieren?`,
+    message:
+      `Die Extension wird sofort abgeschaltet, ihr Ordner wandert in den Papierkorb (extensions/.papierkorb) und ihre Einstellungen werden gelöscht.` +
+      (parts.length ? ` ${parts.join(' und ')} ${ext.usage.elements + ext.usage.records === 1 ? 'verwendet' : 'verwenden'} ihre Inhaltstypen – sie bleiben gespeichert, werden aber nicht mehr angezeigt oder ausgeliefert.` : ''),
+    confirmLabel: 'Deinstallieren',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    const res = await http.del<{ trash: string }>(`/api/admin/extensions/${ext.name}`);
+    extensions.value = extensions.value.filter((e) => e.name !== ext.name);
+    await Promise.all([loadTypes(true), loadModules()]);
+    toast.success(`Deinstalliert – der Ordner liegt unter ${res.trash}`);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+/** Regelmäßige Aufgabe sofort ausführen */
+const running = ref<string | null>(null);
+async function runTask(ext: Extension, key: string) {
+  running.value = `${ext.name}:${key}`;
+  try {
+    const state = await http.post<Extension['tasks'][number]>(`/api/admin/extensions/${ext.name}/tasks/${key}/run`);
+    ext.tasks = ext.tasks.map((t) => (t.key === key ? state : t));
+    if (state.lastOk) toast.success(`„${state.label}“ ausgeführt`);
+    else toast.error(`„${state.label}“ fehlgeschlagen: ${state.lastError ?? 'unbekannter Fehler'}`);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    running.value = null;
+  }
+}
+
+/** Nach dem Anlegen im Baukasten: Liste und Menü neu laden */
+async function onCreated() {
+  await Promise.all([load(), loadTypes(true), loadModules()]);
+}
+
 const EVENT_LABELS: Record<string, string> = {
+  'element:beforeSave': 'Prüft Elemente vor dem Speichern',
+  'record:beforeSave': 'Prüft Datensätze vor dem Speichern',
+  'page:beforePublish': 'Prüft vor dem Veröffentlichen',
+  'page:beforeDelete': 'Prüft vor dem Löschen',
+  'delivery:navigation': 'Erweitert die Navigation',
   'page:afterCreate': 'Seite angelegt',
   'page:afterUpdate': 'Seite geändert',
   'page:afterPublish': 'Veröffentlicht',
@@ -74,14 +139,26 @@ const EVENT_LABELS: Record<string, string> = {
       description="Erweiterungen liegen als TypeScript-Module im Ordner extensions/ und werden beim Serverstart gefunden. Ein- und Ausschalten wirkt sofort."
     />
 
-    <div v-if="loading" class="flex flex-col gap-3"><div v-for="i in 2" :key="i" class="h-24 animate-pulse rounded-md bg-sunk" /></div>
+    <nav class="-mt-6 mb-8 flex gap-2 border-b border-line" role="tablist">
+      <button class="tab" role="tab" :aria-selected="tab === 'installed'" @click="show('installed')">
+        <PhPlugs :size="17" /> Installiert
+        <span v-if="!loading" class="rounded-full bg-ink/[0.06] px-1.5 text-[12px] leading-[18px] font-medium text-ink-3 tabular-nums">{{ extensions.length }}</span>
+      </button>
+      <button class="tab" role="tab" :aria-selected="tab === 'new'" @click="show('new')"><PhHammer :size="17" /> Eigene erstellen</button>
+    </nav>
+
+    <ExtensionBuilder v-if="tab === 'new'" :existing="extensions.map((e) => e.name)" @created="onCreated" @show-installed="show('installed')" />
+
+    <div v-else-if="loading" class="flex flex-col gap-3"><div v-for="i in 2" :key="i" class="h-24 animate-pulse rounded-md bg-sunk" /></div>
 
     <EmptyState
       v-else-if="extensions.length === 0"
       :icon="PhPuzzlePiece"
       title="Keine Extensions gefunden"
-      text="Lege einen Ordner unter extensions/ mit einer index.ts an und starte den Server neu. Ein Beispiel steht in der README."
-    />
+      text="Unter „Eigene erstellen“ legst du in wenigen Klicks eine an – sie ist danach direkt installiert."
+    >
+      <button class="btn btn-primary" @click="show('new')"><PhHammer :size="15" /> Eigene Extension erstellen</button>
+    </EmptyState>
 
     <ul v-else class="flex flex-col gap-3">
       <li v-for="ext in extensions" :key="ext.name" class="card overflow-hidden">
@@ -102,14 +179,55 @@ const EVENT_LABELS: Record<string, string> = {
             </div>
 
             <div class="mt-3 flex flex-wrap gap-1.5">
+              <RouterLink
+                v-for="m in ext.enabled ? ext.modules : []"
+                :key="m.key"
+                :to="`/ext/${ext.name}/${m.key}`"
+                class="badge badge-brand no-underline hover:no-underline"
+                title="Bereich öffnen"
+              >
+                Bereich: {{ m.label }}
+              </RouterLink>
+              <span v-for="m in ext.enabled ? [] : ext.modules" :key="m.key" class="badge">Bereich: {{ m.label }}</span>
               <span v-for="t in ext.contentTypes" :key="t.key" class="badge">Inhaltstyp: {{ t.name }}</span>
               <span v-for="e in ext.events" :key="e" class="badge">{{ EVENT_LABELS[e] ?? e }}</span>
               <span v-if="ext.hasRoutes" class="badge font-mono">/api/ext/{{ ext.name }}</span>
               <span v-for="p in ext.permissions" :key="p" class="badge">Recht: {{ p }}</span>
             </div>
           </div>
-          <ToggleSwitch :model-value="ext.enabled" :disabled="!!ext.error" @update:model-value="toggle(ext, $event)" />
+          <!-- Schalter + „…“-Menü wie im Seitenbaum: Deinstallieren liegt eine Ebene tiefer, nicht direkt neben dem Schalter -->
+          <div class="-my-1 flex shrink-0 items-center gap-1.5" :class="canUninstall && '-mr-2'">
+            <ToggleSwitch :model-value="ext.enabled" :disabled="!!ext.error" @update:model-value="toggle(ext, $event)" />
+            <PopMenu v-if="canUninstall" :width="210">
+              <template #trigger>
+                <button class="icon-btn icon-btn-sm" :aria-label="`Weitere Aktionen für ${ext.title}`"><PhDotsThree :size="17" weight="bold" /></button>
+              </template>
+              <button class="menu-item menu-item-danger" @click="uninstall(ext)"><PhTrash :size="17" /> Deinstallieren</button>
+            </PopMenu>
+          </div>
         </div>
+
+        <!-- Regelmäßige Aufgaben: wann zuletzt gelaufen, sofort starten -->
+        <ul v-if="ext.tasks.length" class="border-t border-line">
+          <li v-for="task in ext.tasks" :key="task.key" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-[14px]">
+            <span
+              class="size-2 shrink-0 rounded-full"
+              :class="task.lastOk === null ? 'bg-line-strong' : task.lastOk ? 'bg-published' : 'bg-danger'"
+              :title="task.lastOk === null ? 'Noch nicht gelaufen' : task.lastOk ? 'Letzter Lauf erfolgreich' : 'Letzter Lauf fehlgeschlagen'"
+            />
+            <span class="font-medium">{{ task.label }}</span>
+            <span class="text-ink-3">
+              alle {{ task.everyMinutes }} Min. ·
+              <template v-if="task.lastRunAt">zuletzt {{ relativeTime(task.lastRunAt) }}</template>
+              <template v-else>noch nicht gelaufen</template>
+            </span>
+            <span v-if="task.lastError" class="min-w-0 truncate text-danger" :title="task.lastError">{{ task.lastError }}</span>
+            <span class="flex-1" />
+            <button class="btn btn-sm btn-ghost" :disabled="!ext.enabled || running === `${ext.name}:${task.key}`" @click="runTask(ext, task.key)">
+              {{ running === `${ext.name}:${task.key}` ? 'Läuft …' : 'Jetzt ausführen' }}
+            </button>
+          </li>
+        </ul>
 
         <template v-if="ext.settingsFields.length">
           <button

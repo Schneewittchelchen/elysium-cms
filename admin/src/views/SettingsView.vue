@@ -5,8 +5,11 @@ import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import FieldWrap from '../components/FieldWrap.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
+import MediaInput from '../components/fields/MediaInput.vue';
 import { deliveryOrigin, errorMessage, fieldErrors, http } from '../lib/api';
-import { loadPages, pageOptions, pageStore } from '../lib/stores';
+import { loadPages, pageStore } from '../lib/stores';
+import PageSelect from '../components/PageSelect.vue';
+import BackupsPanel from '../components/BackupsPanel.vue';
 import { loadSite, session } from '../lib/session';
 import { BRAND_COLORS, applyBrand } from '../lib/theme';
 import { clone, confirmDialog, toast } from '../lib/ui';
@@ -199,6 +202,24 @@ async function save() {
         </div>
       </section>
 
+      <!-- Logo & Favicon -->
+      <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+        <div>
+          <h2>Logo & Favicon</h2>
+          <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">
+            Eigenes Logo für Navigation und Anmeldeseite, eigenes Symbol für den Browser-Tab. Ohne Auswahl gilt das Mediend-Zeichen.
+          </p>
+        </div>
+        <div class="flex flex-col gap-6">
+          <FieldWrap label="Logo" :error="errors.logo" hint="Am besten PNG oder WebP mit transparentem Hintergrund.">
+            <MediaInput v-model="form.logo" :invalid="!!errors.logo" contain />
+          </FieldWrap>
+          <FieldWrap label="Favicon" :error="errors.favicon" hint="Quadratisches Bild, mindestens 180 × 180 px. Erscheint im Browser-Tab und in der eingeklappten Navigation.">
+            <MediaInput v-model="form.favicon" :invalid="!!errors.favicon" contain />
+          </FieldWrap>
+        </div>
+      </section>
+
       <!-- Frontends -->
       <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
         <div>
@@ -316,6 +337,15 @@ async function save() {
             label="Navigation mitliefern"
             description="Jede Seitenantwort enthält den Navigationsbaum – spart dem Frontend einen zweiten Request."
           />
+          <FieldWrap label="Zwischenspeichern in CDNs" hint="So lange dürfen CDNs und Proxys veröffentlichte Seiten ausliefern, ohne nachzufragen – Änderungen kommen dort entsprechend später an. Browser fragen immer nach (per ETag, ohne die Seite neu zu laden).">
+            <select v-model.number="form.deliveryCacheSeconds" class="select max-w-[280px]">
+              <option :value="0">Aus – immer nachfragen</option>
+              <option :value="60">1 Minute</option>
+              <option :value="300">5 Minuten</option>
+              <option :value="900">15 Minuten</option>
+              <option :value="3600">1 Stunde</option>
+            </select>
+          </FieldWrap>
           <FieldWrap
             label="Erlaubte Origins (CORS)"
             hint="Eine Adresse pro Zeile. Leer = alle Origins dürfen lesen."
@@ -350,10 +380,14 @@ async function save() {
               <option value="merge">Hinzufügen (als Entwürfe)</option>
               <option value="replace">Alles ersetzen</option>
             </select>
-            <select v-if="importMode === 'merge'" v-model="importParent" class="select h-9 min-h-9 w-auto max-w-[280px] py-1 text-[14px]">
-              <option :value="null">auf oberster Ebene</option>
-              <option v-for="o in pageOptions" :key="o.id" :value="o.id">{{ '\u2003'.repeat(o.depth) }}unter „{{ o.label }}“</option>
-            </select>
+            <PageSelect
+              v-if="importMode === 'merge'"
+              v-model="importParent"
+              class="w-[300px] [&>button]:h-9 [&>button]:min-h-9 [&>button]:py-1 [&>button]:text-[14px]"
+              title="Wohin importieren?"
+              root-label="auf oberster Ebene"
+              allow-folders
+            />
             <span class="flex-1" />
             <button type="button" class="btn" :class="importMode === 'replace' ? 'btn-danger' : 'btn-primary'" :disabled="!importFile || importing" @click="runImport">
               <PhUploadSimple :size="16" /> Importieren
@@ -362,5 +396,7 @@ async function save() {
         </div>
       </div>
     </section>
+
+    <BackupsPanel v-if="form" />
   </ViewFrame>
 </template>

@@ -7,13 +7,14 @@
     "./extension": "./src/extensions/sdk.ts"
   },
   "scripts": {
-    "dev": "tsx watch --clear-screen=false src/index.ts",
+    "dev": "tsx watch --clear-screen=false --include \"../extensions/**/*.ts\" src/index.ts",
     "start": "NODE_ENV=production tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "cli": "tsx src/cli.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.11.0",
     "@clack/prompts": "^1.9.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
@@ -24,7 +25,7 @@
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.8",
     "image-size": "^2.1.0",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.5",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },

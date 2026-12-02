@@ -33,6 +33,12 @@ export interface PageRecord {
   /** Zeitplan: online ab / bis (ISO), unabhängig vom Status */
   publishAt: string | null;
   unpublishAt: string | null;
+  /** Nur an diese Umgebungen (Frontends) ausliefern, z. B. ['Staging']; leer = überall. Gilt auch für Unterseiten. */
+  environments: string[];
+  /** Version, die live ausgeliefert wird (null = noch nie veröffentlicht → Arbeitskopie) */
+  liveVersionId: number | null;
+  /** Arbeitskopie weicht von der Live-Version ab */
+  contentChanged: boolean;
 }
 
 export interface PageTranslation {
@@ -82,7 +88,20 @@ export interface MediaRecord {
   /** Fokuspunkt für Zuschnitte (0–1), null = Mitte */
   focusX: number | null;
   focusY: number | null;
+  /** Ordner in der Medienverwaltung, null = oberste Ebene */
+  folderId: number | null;
   createdAt: string;
+}
+
+export interface MediaFolder {
+  id: number;
+  /** null = oberste Ebene */
+  parentId: number | null;
+  name: string;
+  /** Namen von der obersten Ebene bis zu diesem Ordner */
+  path: string[];
+  /** Dateien direkt in diesem Ordner */
+  files: number;
 }
 
 export interface ContentTypeDef {
@@ -93,6 +112,8 @@ export interface ContentTypeDef {
   /** Gruppe für die Auswahl im Editor, z. B. „Text“, „Medien“ (leer = ohne Gruppe) */
   group: string;
   fields: FieldDef[];
+  /** 'element' = Baustein für Seiten, 'record' = eigenständige Datensätze (News, Produkte …) */
+  kind: 'element' | 'record';
   /** 'user' = im Backend angelegt, sonst Name der Extension */
   source: string;
   readOnly: boolean;

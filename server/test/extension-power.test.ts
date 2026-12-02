@@ -1,0 +1,277 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createTestApp, type TestApp } from './helpers';
+import { defineExtension } from '../src/extensions/sdk';
+
+/** Was Extensions im Backend können: eigene Bereiche, eigene Daten, Eingreifen vor dem Speichern, Aufgaben. */
+let t: TestApp;
+let dir: string | undefined;
+afterEach(async () => {
+  await t?.close();
+  if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  dir = undefined;
+});
+
+const api = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: unknown, cookie = t.token) =>
+  t.req({ method, url, payload: payload as object, cookie });
+const text = (headline: string) => ({ headline, body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] } });
+
+let taskRuns = 0;
+const newsletter = defineExtension({
+  name: 'newsletter',
+  title: 'Newsletter',
+  version: '1.0.0',
+  setup(ctx) {
+    // Eigene Daten: ein Datensatz-Typ als Ablage
+    ctx.registerRecordType({ key: 'abonnent', name: 'Abonnent', fields: [{ key: 'email', label: 'E-Mail', type: 'text', required: true, maxLength: 120 }, { key: 'aktiv', label: 'Aktiv', type: 'boolean' }] });
+    const view = ctx.registerPermission('view', 'Abonnenten ansehen');
+
+    // Eigener Bereich im Backend – ohne eine Zeile Frontend-Code
+    ctx.registerBackendModule({
+      key: 'abonnenten',
+      label: 'Abonnenten',
+      icon: 'Envelope',
+      permission: view,
+      view: ({ user }) => {
+        const list = ctx.content.records.list('abonnent');
+        return {
+          title: 'Abonnenten',
+          description: `Angemeldet als ${user.name}`,
+          blocks: [
+            { type: 'stats', items: [{ label: 'Gesamt', value: list.length }] },
+            { type: 'table', columns: [{ key: 'email', label: 'E-Mail' }], rows: list.map((r) => ({ id: r.id, email: String(r.data.email) })), rowActions: [{ action: 'entfernen', label: 'Entfernen', danger: true }] },
+            { type: 'form', action: 'anlegen', submitLabel: 'Hinzufügen', fields: [{ key: 'email', label: 'E-Mail', type: 'text', required: true }] },
+            { type: 'actions', items: [{ action: 'kaputt', label: 'Kaputt' }] },
+          ],
+        };
+      },
+      actions: {
+        anlegen: ({ values, user }) => {
+          if (!String(values.email).includes('@')) throw ctx.reject('Das ist keine E-Mail-Adresse.');
+          ctx.content.records.create('abonnent', { email: values.email, aktiv: true }, { publish: true, userId: user.id });
+          return { message: 'Hinzugefügt' };
+        },
+        entfernen: ({ row }) => {
+          ctx.content.records.delete(Number(row));
+          return { message: 'Entfernt' };
+        },
+        kaputt: () => {
+          throw new Error('interner Fehler mit Geheimnis');
+        },
+      },
+    });
+
+    // Vorher-Ereignisse: prüfen, verändern, ablehnen
+    ctx.before('element:beforeSave', ({ data }) => {
+      if (String(data.headline ?? '').includes('VERBOTEN')) throw ctx.reject('Dieses Wort ist nicht erlaubt.');
+      if (typeof data.headline === 'string') return { ...data, headline: data.headline.trim().replace(/\s+/g, ' '), unbekannt: 'wird verworfen' };
+    });
+    ctx.before('record:beforeSave', ({ type, data }) => {
+      if (type === 'abonnent' && String(data.email).endsWith('@spam.example')) throw ctx.reject('Diese Domain ist gesperrt.');
+    });
+    ctx.before('page:beforePublish', ({ page }) => {
+      if (page.title.includes('Entwurf')) throw ctx.reject('Seiten mit „Entwurf“ im Titel werden nicht veröffentlicht.');
+    });
+    ctx.before('page:beforeDelete', ({ page }) => {
+      if (page.title === 'Impressum') throw ctx.reject('Das Impressum darf nicht gelöscht werden.');
+    });
+    ctx.before('page:beforePublish', () => {
+      throw new Error('Programmierfehler – darf die Redaktion nicht blockieren');
+    });
+
+    ctx.transform('delivery:navigation', (nav) => [...nav, { id: 0, title: 'Newsletter', path: '/newsletter', kind: 'page', children: [] }]);
+
+    ctx.schedule({ key: 'versand', label: 'Versand', everyMinutes: 30, run: () => void taskRuns++ });
+    ctx.schedule({
+      key: 'defekt',
+      label: 'Defekt',
+      everyMinutes: 5,
+      run: () => {
+        throw new Error('SMTP nicht erreichbar');
+      },
+    });
+  },
+});
+
+async function setup() {
+  taskRuns = 0;
+  t = await createTestApp({ extensions: [newsletter] });
+  expect((await api('POST', '/api/admin/extensions/newsletter/enable')).statusCode).toBe(200);
+}
+
+describe('Eigene Bereiche im Backend', () => {
+  it('zeigt den Menüpunkt, baut die Ansicht aus Bausteinen und führt Formulare und Knöpfe aus', async () => {
+    await setup();
+    expect((await api('GET', '/api/admin/modules')).json()).toEqual([{ extension: 'newsletter', extensionTitle: 'Newsletter', key: 'abonnenten', label: 'Abonnenten', icon: 'Envelope' }]);
+
+    const first = (await api('GET', '/api/admin/modules/newsletter/abonnenten')).json() as { view: { title: string; description: string; blocks: { type: string; items?: { value: number }[]; rows?: unknown[] }[] } };
+    expect(first.view.title).toBe('Abonnenten');
+    expect(first.view.description).toBe('Angemeldet als Ada Admin');
+    expect(first.view.blocks.map((b) => b.type)).toEqual(['stats', 'table', 'form', 'actions']);
+    expect(first.view.blocks[0]!.items![0]!.value).toBe(0);
+
+    // Formular: Werte werden gegen die Felder geprüft …
+    expect((await api('POST', '/api/admin/modules/newsletter/abonnenten/actions/anlegen', { values: {} })).statusCode).toBe(422);
+    // … die Extension kann mit einer eigenen Meldung ablehnen …
+    const rejected = await api('POST', '/api/admin/modules/newsletter/abonnenten/actions/anlegen', { values: { email: 'keine-adresse' } });
+    expect(rejected.statusCode).toBe(422);
+    expect(rejected.json().message).toBe('Das ist keine E-Mail-Adresse.');
+    // … und bei Erfolg kommt die Meldung samt frischer Ansicht zurück
+    const added = await api('POST', '/api/admin/modules/newsletter/abonnenten/actions/anlegen', { values: { email: 'ada@example.com' } });
+    expect(added.statusCode, added.body).toBe(200);
+    expect(added.json().message).toBe('Hinzugefügt');
+    const rows = added.json().view.blocks[1].rows as { id: number; email: string }[];
+    expect(rows).toEqual([{ id: rows[0]!.id, email: 'ada@example.com' }]);
+
+    // Die eigenen Daten sind ganz normale Datensätze: im Backend unter „Datensätze“ und in der Auslieferung
+    expect(((await api('GET', '/api/admin/record-types')).json() as { key: string; count: number }[]).find((x) => x.key === 'abonnent')).toMatchObject({ count: 1 });
+    expect((await t.app.inject({ method: 'GET', url: '/api/delivery/records/abonnent' })).json().total).toBe(1);
+
+    // Zeilen-Knopf
+    const removed = await api('POST', '/api/admin/modules/newsletter/abonnenten/actions/entfernen', { row: rows[0]!.id });
+    expect(removed.json()).toMatchObject({ message: 'Entfernt' });
+    expect(removed.json().view.blocks[1].rows).toEqual([]);
+
+    // Programmierfehler der Extension: klare Meldung, keine Interna
+    const broken = await api('POST', '/api/admin/modules/newsletter/abonnenten/actions/kaputt', {});
+    expect(broken.statusCode).toBe(500);
+    expect(broken.body).not.toContain('Geheimnis');
+    expect((await api('POST', '/api/admin/modules/newsletter/abonnenten/actions/gibt-es-nicht', {})).statusCode).toBe(404);
+    expect((await api('POST', '/api/admin/modules/newsletter/abonnenten/actions/constructor', {})).statusCode).toBe(404);
+  });
+
+  it('beachtet das Recht des Moduls und verschwindet, wenn die Extension ausgeschaltet wird', async () => {
+    await setup();
+    const role = (await api('POST', '/api/admin/roles', { name: 'Ohne', permissions: ['pages.view'] })).json() as { id: number };
+    await api('POST', '/api/admin/users', { name: 'O', email: 'o@example.com', password: 'auch-geheim-456', roleIds: [role.id] });
+    const other = await t.login('o@example.com', 'auch-geheim-456');
+    expect((await api('GET', '/api/admin/modules', undefined, other)).json()).toEqual([]);
+    expect((await api('GET', '/api/admin/modules/newsletter/abonnenten', undefined, other)).statusCode).toBe(403);
+    expect((await api('POST', '/api/admin/modules/newsletter/abonnenten/actions/anlegen', { values: { email: 'x@example.com' } }, other)).statusCode).toBe(403);
+    expect((await t.app.inject({ method: 'GET', url: '/api/admin/modules' })).statusCode).toBe(401);
+
+    await api('POST', '/api/admin/extensions/newsletter/disable');
+    expect((await api('GET', '/api/admin/modules')).json()).toEqual([]);
+    expect((await api('GET', '/api/admin/modules/newsletter/abonnenten')).statusCode).toBe(404);
+  });
+});
+
+describe('Vorher-Ereignisse', () => {
+  it('können ablehnen und verändern – Verändertes wird erneut geprüft', async () => {
+    await setup();
+    const page = (await api('POST', '/api/admin/pages', { title: 'Start' })).json() as { id: number };
+    const bad = await api('POST', `/api/admin/pages/${page.id}/elements`, { type: 'text', data: text('VERBOTEN!') });
+    expect(bad.statusCode).toBe(422);
+    expect(bad.json().message).toBe('Dieses Wort ist nicht erlaubt.');
+
+    const ok = await api('POST', `/api/admin/pages/${page.id}/elements`, { type: 'text', data: text('  Viele    Leerzeichen  ') });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json().data.headline).toBe('Viele Leerzeichen');
+    expect(ok.json().data).not.toHaveProperty('unbekannt');
+    const patched = await api('PATCH', `/api/admin/elements/${ok.json().id}`, { data: text('Neu   gesetzt') });
+    expect(patched.json().data.headline).toBe('Neu gesetzt');
+    expect((await api('PATCH', `/api/admin/elements/${ok.json().id}`, { data: text('VERBOTEN') })).statusCode).toBe(422);
+
+    // Datensätze
+    const rec = await api('POST', '/api/admin/records', { type: 'abonnent', data: { email: 'x@spam.example' } });
+    expect(rec.statusCode).toBe(422);
+    expect(rec.json().message).toBe('Diese Domain ist gesperrt.');
+  });
+
+  it('können Veröffentlichen und Löschen verhindern; Programmierfehler blockieren niemanden', async () => {
+    await setup();
+    const draft = (await api('POST', '/api/admin/pages', { title: 'Entwurf Preise' })).json() as { id: number };
+    const pub = await api('POST', `/api/admin/pages/${draft.id}/publish`, {});
+    expect(pub.statusCode).toBe(422);
+    expect(pub.json().message).toContain('werden nicht veröffentlicht');
+    expect((await api('PATCH', `/api/admin/pages/${draft.id}`, { status: 'published' })).statusCode).toBe(422);
+    expect((await api('GET', `/api/admin/pages/${draft.id}`)).json().status).toBe('draft');
+
+    // Der zweite Handler wirft einen normalen Fehler – das Veröffentlichen einer erlaubten Seite klappt trotzdem
+    const fine = (await api('POST', '/api/admin/pages', { title: 'Preise' })).json() as { id: number };
+    expect((await api('POST', `/api/admin/pages/${fine.id}/publish`, {})).statusCode).toBe(200);
+
+    // Löschen: auch wenn die geschützte Seite nur als Unterseite mit gelöscht würde
+    const imprint = (await api('POST', '/api/admin/pages', { title: 'Impressum', parentId: fine.id })).json() as { id: number };
+    expect((await api('DELETE', `/api/admin/pages/${imprint.id}`)).statusCode).toBe(422);
+    expect((await api('DELETE', `/api/admin/pages/${fine.id}`)).statusCode).toBe(422);
+    expect((await api('GET', `/api/admin/pages/${imprint.id}`)).statusCode).toBe(200);
+
+    // Ausgeschaltet greift nichts davon
+    await api('POST', '/api/admin/extensions/newsletter/disable');
+    expect((await api('POST', `/api/admin/pages/${draft.id}/publish`, {})).statusCode).toBe(200);
+  });
+});
+
+describe('Navigation erweitern & regelmäßige Aufgaben', () => {
+  it('verändert die ausgelieferte Navigation', async () => {
+    await setup();
+    const nav = (await t.app.inject({ method: 'GET', url: '/api/delivery/navigation' })).json() as { title: string }[];
+    expect(nav.map((n) => n.title)).toContain('Newsletter');
+  });
+
+  it('führt Aufgaben auf Knopfdruck aus und merkt sich das Ergebnis', async () => {
+    await setup();
+    const ext = () => api('GET', '/api/admin/extensions').then((r) => (r.json() as { name: string; tasks: { key: string; lastOk: boolean | null; lastError: string | null; lastRunAt: string | null }[]; modules: unknown[] }[]).find((e) => e.name === 'newsletter')!);
+    expect((await ext()).tasks.map((x) => [x.key, x.lastOk])).toEqual([['versand', null], ['defekt', null]]);
+    expect((await ext()).modules).toEqual([{ key: 'abonnenten', label: 'Abonnenten' }]);
+
+    const ran = await api('POST', '/api/admin/extensions/newsletter/tasks/versand/run');
+    expect(ran.statusCode, ran.body).toBe(200);
+    expect(ran.json()).toMatchObject({ key: 'versand', lastOk: true, lastError: null });
+    expect(taskRuns).toBe(1);
+    const failed = await api('POST', '/api/admin/extensions/newsletter/tasks/defekt/run');
+    expect(failed.json()).toMatchObject({ lastOk: false, lastError: 'SMTP nicht erreichbar' });
+    expect((await ext()).tasks.find((x) => x.key === 'defekt')).toMatchObject({ lastOk: false });
+
+    expect((await api('POST', '/api/admin/extensions/newsletter/tasks/gibt-es-nicht/run')).statusCode).toBe(404);
+    await api('POST', '/api/admin/extensions/newsletter/disable');
+    expect((await api('POST', '/api/admin/extensions/newsletter/tasks/versand/run')).statusCode).toBe(409);
+    expect(taskRuns).toBe(1);
+  });
+});
+
+describe('Eigene Backend-Seite', () => {
+  it('liefert Dateien der Extension nur an Angemeldete, nie von außerhalb des Ordners, und lässt sich einbetten', async () => {
+    dir = fs.mkdtempSync(path.join(import.meta.dirname, '.tmp-ext-'));
+    fs.mkdirSync(path.join(dir, 'eigene-seite', 'ui'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'eigene-seite', 'geheim.txt'), 'nicht ausliefern');
+    fs.writeFileSync(path.join(dir, 'eigene-seite', 'ui', 'index.html'), '<!doctype html><title>Meine Seite</title><script src="app.js"></script>');
+    fs.writeFileSync(path.join(dir, 'eigene-seite', 'ui', 'app.js'), 'document.title = "ok";');
+    fs.writeFileSync(
+      path.join(dir, 'eigene-seite', 'index.ts'),
+      `import { defineExtension } from '@mediend/server/extension';
+export default defineExtension({
+  name: 'eigene-seite',
+  version: '1.0.0',
+  setup(ctx) {
+    ctx.serveFiles('ui');
+    ctx.registerBackendModule({ key: 'start', label: 'Meine Seite', page: '/ui/index.html' });
+  },
+});
+`,
+    );
+    t = await createTestApp({ config: { extensionsDir: dir } });
+    await api('POST', '/api/admin/extensions/eigene-seite/enable');
+    expect((await api('GET', '/api/admin/modules/eigene-seite/start')).json()).toMatchObject({ page: '/api/ext/eigene-seite/ui/index.html' });
+
+    const html = await api('GET', '/api/ext/eigene-seite/ui/index.html');
+    expect(html.statusCode, html.body).toBe(200);
+    expect(html.headers['content-type']).toContain('text/html');
+    expect(html.body).toContain('Meine Seite');
+    // Einbetten im Backend erlaubt (gleicher Ursprung), Skripte weiterhin nur vom eigenen Server
+    expect(html.headers['content-security-policy']).toContain("frame-ancestors 'self'");
+    expect(html.headers['content-security-policy']).toContain("script-src 'self'");
+    expect((await api('GET', '/api/ext/eigene-seite/ui/app.js')).headers['content-type']).toContain('javascript');
+
+    expect((await t.app.inject({ method: 'GET', url: '/api/ext/eigene-seite/ui/index.html' })).statusCode).toBe(401);
+    for (const url of ['/api/ext/eigene-seite/ui/../geheim.txt', '/api/ext/eigene-seite/ui/..%2fgeheim.txt', '/api/ext/eigene-seite/ui/..%2findex.ts', '/api/ext/eigene-seite/ui/gibt-es-nicht.html']) {
+      const res = await api('GET', url);
+      expect(res.statusCode, url).toBe(404);
+      expect(res.body).not.toContain('nicht ausliefern');
+    }
+    // Das übrige Backend bleibt nicht einbettbar
+    expect((await api('GET', '/api/admin/pages')).headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  });
+});

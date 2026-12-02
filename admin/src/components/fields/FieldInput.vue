@@ -7,6 +7,7 @@ import LinkInput from './LinkInput.vue';
 import MediaInput from './MediaInput.vue';
 import RepeaterInput from './RepeaterInput.vue';
 import BlocksInput from './BlocksInput.vue';
+import RecordInput from './RecordInput.vue';
 import type { FieldDef } from '../../lib/types';
 
 const props = defineProps<{ field: FieldDef; modelValue: unknown; errors: Record<string, string>; path: string }>();
@@ -128,5 +129,7 @@ function toggleOption(v: string) {
     <RepeaterInput v-else-if="field.type === 'repeater'" v-model="value" :field="field" :errors="errors" :path="path" />
 
     <BlocksInput v-else-if="field.type === 'blocks'" v-model="value" :field="field" :errors="errors" :path="path" />
+
+    <RecordInput v-else-if="field.type === 'record'" v-model="value" :field="field" :invalid="!!error" />
   </FieldWrap>
 </template>

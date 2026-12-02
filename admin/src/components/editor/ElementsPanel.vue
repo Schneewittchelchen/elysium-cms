@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, reactive, ref, type ComponentPublicInstance } from 'vue';
-import { PhPlus, PhStack } from '@phosphor-icons/vue';
+import { PhClipboardText, PhPlus, PhStack } from '@phosphor-icons/vue';
 import ElementCard from './ElementCard.vue';
 import TypePicker from './TypePicker.vue';
+import InsertRail from './InsertRail.vue';
 import EmptyState from '../EmptyState.vue';
 import { errorMessage, http } from '../../lib/api';
 import { typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
 import { confirmDialog, toast } from '../../lib/ui';
+import { clearClipboard, clipboard, copyElements, forgetElements } from '../../lib/clipboard';
 import type { ContentType, Element, ElementSettings } from '../../lib/types';
 
 export type ElementDraft = { id: number; data: Record<string, unknown>; settings: ElementSettings; hidden: boolean };
@@ -27,6 +29,8 @@ const emit = defineEmits<{
   'update:translations': [value: Record<number, Record<string, unknown>>];
   dirty: [count: number];
   drafts: [drafts: ElementDraft[]];
+  /** Inhalt wurde gespeichert (Element geändert, angelegt, gelöscht, verschoben) */
+  changed: [];
 }>();
 
 const editable = can('pages.edit');
@@ -46,6 +50,7 @@ function onTranslated(id: number, data: Record<string, unknown> | null) {
   if (data) next[id] = data;
   else delete next[id];
   emit('update:translations', next);
+  emit('changed');
 }
 const picker = ref<{ open: boolean; index: number }>({ open: false, index: 0 });
 const justCreated = ref<number | null>(null);
@@ -84,6 +89,7 @@ defineExpose({
 
 function replace(el: Element) {
   emit('update:elements', props.elements.map((e) => (e.id === el.id ? el : e)));
+  emit('changed');
 }
 
 async function add(type: ContentType) {
@@ -95,10 +101,58 @@ async function add(type: ContentType) {
     next.splice(index, 0, el);
     justCreated.value = el.id;
     emit('update:elements', next);
+    emit('changed');
   } catch (err) {
     toast.error(errorMessage(err));
   }
 }
+
+// ---------------------------------------------------------------- Kopieren & Einfügen
+
+/** Kurzer Name für die Zwischenablage: Typ + erster Text */
+function labelOf(el: Element) {
+  const type = typeByKey(el.type);
+  const text = type?.fields.map((f) => (f.type === 'text' ? el.data[f.key] : null)).find((v) => typeof v === 'string' && v.trim()) as string | undefined;
+  return text ? `${type?.name ?? el.type} · ${text.trim().slice(0, 60)}` : (type?.name ?? el.type);
+}
+
+function copy(el: Element) {
+  copyElements([{ id: el.id, type: el.type, label: labelOf(el), pageId: props.pageId }]);
+  toast.success(
+    dirtySet.has(el.id)
+      ? 'Kopiert (gespeicherter Stand) – über „Einfügen“ auf jeder Seite einfügbar'
+      : 'Kopiert – über „Einfügen“ auf dieser oder jeder anderen Seite einfügbar',
+  );
+}
+
+const pasting = ref(false);
+async function insertCopies(ids: number[], index: number) {
+  pasting.value = true;
+  try {
+    const created = await http.post<Element[]>(`/api/admin/pages/${props.pageId}/elements/copy`, { elementIds: ids, index });
+    const next = [...props.elements];
+    next.splice(index, 0, ...created);
+    emit('update:elements', next);
+    emit('changed');
+    return created;
+  } catch (err) {
+    toast.error(errorMessage(err));
+    return null;
+  } finally {
+    pasting.value = false;
+  }
+}
+
+async function duplicate(el: Element, i: number) {
+  if (await insertCopies([el.id], i + 1)) toast.success('Dupliziert');
+}
+
+async function paste(index: number) {
+  const created = await insertCopies(clipboard.items.map((c) => c.id), index);
+  if (created) toast.success(created.length === 1 ? 'Eingefügt' : `${created.length} Elemente eingefügt`);
+}
+
+const clipLabel = computed(() => (clipboard.items.length === 1 ? clipboard.items[0]!.label : `${clipboard.items.length} Elemente`));
 
 async function remove(el: Element) {
   const ok = await confirmDialog({
@@ -111,7 +165,9 @@ async function remove(el: Element) {
   try {
     await http.del(`/api/admin/elements/${el.id}`);
     onDirty(el.id, false);
+    forgetElements([el.id]);
     emit('update:elements', props.elements.filter((e) => e.id !== el.id));
+    emit('changed');
     toast.success('Element gelöscht');
   } catch (err) {
     toast.error(errorMessage(err));
@@ -125,6 +181,7 @@ async function moveTo(el: Element, index: number) {
   emit('update:elements', next); // optimistisch
   try {
     await http.post(`/api/admin/elements/${el.id}/move`, { index });
+    emit('changed');
   } catch (err) {
     emit('update:elements', before);
     toast.error(errorMessage(err));
@@ -169,30 +226,32 @@ function onDrop() {
       title="Diese Seite hat noch keine Inhalte"
       text="Content-Elemente sind die Bausteine einer Seite – z. B. Hero, Text oder FAQ. Die Typen definierst du unter „Typen“."
     >
-      <button v-if="structural" class="btn btn-primary" @click="picker = { open: true, index: 0 }">
-        <PhPlus :size="15" weight="bold" /> Erstes Element hinzufügen
-      </button>
+      <div v-if="structural" class="flex flex-wrap justify-center gap-2">
+        <button class="btn btn-primary" @click="picker = { open: true, index: 0 }">
+          <PhPlus :size="15" weight="bold" /> Erstes Element hinzufügen
+        </button>
+        <button v-if="clipboard.items.length" class="btn" :disabled="pasting" :title="clipLabel" @click="paste(0)">
+          <PhClipboardText :size="15" /> Einfügen
+        </button>
+      </div>
     </EmptyState>
 
     <ol v-else class="flex flex-col" @dragend="drag.id = drag.over = null">
       <li v-for="(el, i) in elements" :key="el.id" class="relative" @dragover="onDragOver(el, $event)" @drop.prevent="onDrop">
-        <!-- Einfügen zwischen Elementen -->
-        <div v-if="structural" class="group/insert relative flex h-7 items-center justify-center">
-          <span class="absolute inset-x-6 h-px bg-transparent transition-colors group-hover/insert:bg-brand/40" />
-          <button
-            class="relative z-10 grid size-5 scale-75 place-items-center rounded-full bg-brand text-on-brand opacity-0 transition group-hover/insert:scale-100 group-hover/insert:opacity-100"
-            title="Hier einfügen"
-            @click="picker = { open: true, index: i }"
-          >
-            <PhPlus :size="11" weight="bold" />
-          </button>
-        </div>
+        <!-- Einfügen zwischen Elementen (derselbe gestrichelte Button steht auch nach dem letzten Element) -->
+        <InsertRail
+          v-if="structural"
+          :clip-label="clipboard.items.length ? clipLabel : null"
+          :pasting="pasting"
+          @add="picker = { open: true, index: i }"
+          @paste="paste(i)"
+        />
         <div v-else class="h-4" />
 
         <span
           v-if="drag.over === el.id && drag.id !== el.id"
           class="pointer-events-none absolute inset-x-0 z-10 h-[3px] rounded-full bg-brand"
-          :class="drag.after ? '-bottom-2' : 'top-[25px]'"
+          :class="drag.after ? '-bottom-2' : 'top-[61px]'"
         />
         <ElementCard
           :ref="(c) => setCard(el.id, c as ComponentPublicInstance | null)"
@@ -210,6 +269,8 @@ function onDrop() {
           @saved="replace"
           @remove="remove(el)"
           @move="moveTo(el, i + $event)"
+          @copy="copy(el)"
+          @duplicate="duplicate(el, i)"
           @dirty="onDirty(el.id, $event)"
           @draft="onDraft(el.id, $event)"
           @translated="onTranslated(el.id, $event)"
@@ -218,13 +279,16 @@ function onDrop() {
       </li>
     </ol>
 
-    <button
+    <!-- Am Ende: derselbe Button wie zwischen den Elementen (hier lässt sich auch die Zwischenablage leeren) -->
+    <InsertRail
       v-if="structural && elements.length"
-      class="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-md border border-dashed border-line-strong text-[14.5px] font-semibold text-ink-2 transition-colors hover:border-brand hover:bg-brand-softer hover:text-brand"
-      @click="picker = { open: true, index: elements.length }"
-    >
-      <PhPlus :size="15" weight="bold" /> Element hinzufügen
-    </button>
+      :clip-label="clipboard.items.length ? clipLabel : null"
+      :pasting="pasting"
+      clearable
+      @add="picker = { open: true, index: elements.length }"
+      @paste="paste(elements.length)"
+      @clear="clearClipboard"
+    />
 
     <TypePicker :open="picker.open" @close="picker.open = false" @pick="add" />
   </div>

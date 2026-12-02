@@ -3,9 +3,50 @@ import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { badRequest } from '../lib/errors';
-import { isPlainObject } from '../lib/text';
-import type { FieldDef } from './fields';
+import { SLUG_PATTERN, isPlainObject, isSafeUrl, slugify } from '../lib/text';
+import { normalizeDataLoose, type FieldDef } from './fields';
+import { contentTypeInputSchema, contentTypeKeySchema } from './content-types';
+import { elementSettingsSchema } from '../routes/content';
 import type { PageMeta } from '../core/types';
+
+// ---------------------------------------------------------------------------
+// Eine Importdatei ist nicht vertrauenswürdig (sie kann von überall stammen). Alles, was sie mitbringt, läuft
+// deshalb durch dieselben Prüfungen wie beim normalen Speichern – sonst kämen z. B. „javascript:“-Links,
+// unbekannte Richtext-Knoten oder kaputte Felddefinitionen ungeprüft in die Datenbank und über die Delivery-API
+// in die Frontends.
+// ---------------------------------------------------------------------------
+
+/** So tief darf ein importierter Seitenbaum höchstens sein */
+const MAX_TREE_DEPTH = 60;
+
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const cleanTitle = (v: unknown) => text(v, 200) || 'Ohne Titel';
+const cleanSlug = (slug: unknown, title: string) =>
+  typeof slug === 'string' && slug.length <= 80 && SLUG_PATTERN.test(slug) ? slug : slugify(text(slug, 200) || title);
+const cleanDate = (v: unknown) =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null;
+
+/** Nur bekannte Meta-Schlüssel mit geprüften Werten (ogImage wird separat umgeschrieben). */
+function cleanMeta(meta: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (text(meta.seoTitle, 200)) out.seoTitle = text(meta.seoTitle, 200);
+  if (text(meta.seoDescription, 500)) out.seoDescription = text(meta.seoDescription, 500);
+  if (text(meta.navTitle, 200)) out.navTitle = text(meta.navTitle, 200);
+  if (typeof meta.noIndex === 'boolean') out.noIndex = meta.noIndex;
+  if (typeof meta.linkNewTab === 'boolean') out.linkNewTab = meta.linkNewTab;
+  if (typeof meta.linkUrl === 'string') out.linkUrl = isSafeUrl(meta.linkUrl) ? meta.linkUrl.trim() : '';
+  if (typeof meta.ogImage === 'number') out.ogImage = meta.ogImage;
+  return out;
+}
+
+/** Umgebungsnamen: kurze Texte, höchstens 20 */
+const cleanEnvironments = (list: unknown) =>
+  Array.isArray(list) ? [...new Set(list.map((e) => text(e, 40)).filter(Boolean))].slice(0, 20) : [];
+
+function cleanSettings(settings: unknown): Record<string, unknown> {
+  const parsed = elementSettingsSchema.safeParse(settings);
+  return parsed.success ? (parsed.data as Record<string, unknown>) : {};
+}
 
 /**
  * Export/Import aller Inhalte als eine JSON-Datei.
@@ -22,7 +63,10 @@ const bundleSchema = z.object({
   exportedAt: z.string(),
   source: z.string().optional(),
   languages: z.array(z.object({ code: z.string(), name: z.string() })).optional(),
-  contentTypes: z.array(z.object({ key: z.string(), name: z.string(), description: z.string().default(''), icon: z.string().default('Square'), group: z.string().default(''), fields: z.array(z.any()) })).default([]),
+  contentTypes: z.array(z.object({ key: z.string(), name: z.string(), description: z.string().default(''), icon: z.string().default('Square'), group: z.string().default(''), kind: z.enum(['element', 'record']).default('element'), fields: z.array(z.any()) })).default([]),
+  records: z
+    .array(z.object({ id: z.number(), type: z.string(), data: z.record(z.string(), z.unknown()), publishedData: z.record(z.string(), z.unknown()).nullable().default(null), status: z.enum(['draft', 'published']) }))
+    .default([]),
   media: z
     .array(
       z.object({
@@ -32,6 +76,7 @@ const bundleSchema = z.object({
         alt: z.string().default(''),
         focusX: z.number().nullable().optional(),
         focusY: z.number().nullable().optional(),
+        folder: z.string().max(400).optional(),
         file: z.string().optional(),
       }),
     )
@@ -50,6 +95,7 @@ const bundleSchema = z.object({
       meta: z.record(z.string(), z.unknown()),
       publishAt: z.string().nullable().optional(),
       unpublishAt: z.string().nullable().optional(),
+      environments: z.array(z.string()).optional(),
       translations: z.array(z.object({ lang: z.string(), title: z.string(), slug: z.string(), meta: z.record(z.string(), z.unknown()), status: z.enum(['draft', 'published']) })).default([]),
       elements: z
         .array(
@@ -77,6 +123,7 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
   const site = ctx.settings.site();
   const pages = ctx.pages.all();
   const usedMedia = ctx.media.list({ limit: 100_000, offset: 0 }).items;
+  const folderPaths = new Map(ctx.media.folders().map((f) => [f.id, f.path.join('/')]));
   return {
     format: EXPORT_FORMAT,
     version: 1,
@@ -86,7 +133,16 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
     contentTypes: ctx.contentTypes
       .list()
       .filter((t) => !t.readOnly)
-      .map((t) => ({ key: t.key, name: t.name, description: t.description, icon: t.icon, group: t.group, fields: t.fields })),
+      .map((t) => ({ key: t.key, name: t.name, description: t.description, icon: t.icon, group: t.group, kind: t.kind, fields: t.fields })),
+    records: (ctx.db.prepare('SELECT id, type_key, data, published_data, status FROM records ORDER BY id').all() as { id: number; type_key: string; data: string; published_data: string | null; status: string }[]).map(
+      (r) => ({
+        id: r.id,
+        type: r.type_key,
+        data: JSON.parse(r.data) as Record<string, unknown>,
+        publishedData: r.published_data ? (JSON.parse(r.published_data) as Record<string, unknown>) : null,
+        status: r.status === 'published' ? ('published' as const) : ('draft' as const),
+      }),
+    ),
     media: usedMedia.map((m) => ({
       id: m.id,
       originalName: m.originalName,
@@ -94,6 +150,7 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
       alt: m.alt,
       focusX: m.focusX,
       focusY: m.focusY,
+      ...(m.folderId !== null && folderPaths.has(m.folderId) ? { folder: folderPaths.get(m.folderId) } : {}),
       ...(opts.withFiles && fs.existsSync(ctx.media.filePath(m)) ? { file: fs.readFileSync(ctx.media.filePath(m)).toString('base64') } : {}),
     })),
     pages: pages.map((p) => {
@@ -111,6 +168,7 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
         meta: p.meta as Record<string, unknown>,
         publishAt: p.publishAt,
         unpublishAt: p.unpublishAt,
+        environments: p.environments,
         translations: ctx.translations.forPage(p.id).map((t) => ({ lang: t.lang, title: t.title, slug: t.slug, meta: t.meta as Record<string, unknown>, status: t.status })),
         elements: els.map((e) => ({
           id: e.id,
@@ -134,6 +192,7 @@ export interface ImportResult {
   elements: number;
   media: number;
   contentTypes: number;
+  records: number;
   redirects: number;
 }
 
@@ -145,28 +204,67 @@ export function importContent(
   const parsed = bundleSchema.safeParse(raw);
   if (!parsed.success) throw badRequest('Das ist keine gültige Mediend-Exportdatei.', { issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`) });
   const bundle = parsed.data;
-  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, redirects: 0 };
+  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, records: 0, redirects: 0 };
   if (opts.mode === 'merge' && opts.parentId != null && !ctx.pages.exists(opts.parentId)) throw badRequest('Zielseite existiert nicht.');
 
+  // 0. Inhaltstypen prüfen, bevor irgendetwas geschrieben wird (gleiche Regeln wie beim Anlegen im Backend)
+  const types = bundle.contentTypes.map((t) => {
+    const key = contentTypeKeySchema.safeParse(t.key);
+    const def = contentTypeInputSchema.safeParse({ name: t.name, description: t.description, icon: t.icon, group: t.group, kind: t.kind, fields: t.fields });
+    if (!key.success || !def.success) {
+      const issue = (key.success ? def.error : key.error)?.issues[0];
+      throw badRequest(`Der Inhaltstyp „${String(t.key).slice(0, 60)}“ in der Datei ist ungültig${issue ? `: ${issue.path.join('.')} ${issue.message}` : ''}.`);
+    }
+    return { key: key.data, ...def.data };
+  });
+
   // 1. Medien (Dateien werden wie beim Upload geprüft – Magic Bytes)
+  // Seitenbaum vorab prüfen: Jede Seite muss von der Wurzel aus erreichbar sein (kein Zyklus) und der Baum darf
+  // nicht absurd tief sein – sonst würde „ersetzen“ erst alles löschen und dann nichts (oder nur einen Teil) einfügen.
+  {
+    const byId = new Map(bundle.pages.map((p) => [p.id, p]));
+    if (byId.size !== bundle.pages.length) throw badRequest('Die Datei enthält Seiten mit doppelter ID.');
+    for (const p of bundle.pages) {
+      let depth = 0;
+      for (let cursor = p; cursor.parentId !== null && byId.has(cursor.parentId); cursor = byId.get(cursor.parentId)!) {
+        if (++depth > MAX_TREE_DEPTH) throw badRequest('Der Seitenbaum der Datei ist fehlerhaft (Schleife oder zu tief verschachtelt).');
+      }
+    }
+  }
+
   const mediaMap = new Map<number, number>();
   for (const m of bundle.media) {
     if (!m.file) continue;
-    const stored = ctx.media.store(Buffer.from(m.file, 'base64'), m.originalName, opts.userId);
+    const stored = ctx.media.store(Buffer.from(m.file, 'base64'), m.originalName, opts.userId, m.folder ? ctx.media.folderByPath(m.folder, true) : null);
     ctx.media.update(stored.id, { alt: m.alt, focusX: m.focusX ?? null, focusY: m.focusY ?? null });
     mediaMap.set(m.id, stored.id);
     result.media++;
   }
 
-  ctx.db.transaction(() => {
+  try {
+    ctx.db.transaction(() => importInto())();
+  } catch (err) {
+    // Die Dateien wurden vor der Transaktion abgelegt – schlägt der Rest fehl, bleiben keine Waisen zurück
+    for (const id of mediaMap.values()) {
+      try {
+        ctx.media.delete(id);
+      } catch {
+        /* schon weg */
+      }
+    }
+    throw err;
+  }
+  return result;
+
+  function importInto() {
     // 2. Inhaltstypen
-    for (const t of bundle.contentTypes) {
-      const existing = ctx.contentTypes.get(t.key);
+    for (const { key, ...def } of types) {
+      const existing = ctx.contentTypes.get(key);
       if (!existing) {
-        ctx.contentTypes.create(t.key, { name: t.name, description: t.description, icon: t.icon, group: t.group, fields: t.fields as FieldDef[] });
+        ctx.contentTypes.create(key, def);
         result.contentTypes++;
       } else if (opts.mode === 'replace' && !existing.readOnly) {
-        ctx.contentTypes.update(t.key, { name: t.name, description: t.description, icon: t.icon, group: t.group, fields: t.fields as FieldDef[] });
+        ctx.contentTypes.update(key, def);
         result.contentTypes++;
       }
     }
@@ -174,6 +272,7 @@ export function importContent(
     if (opts.mode === 'replace') {
       ctx.db.prepare('DELETE FROM pages').run();
       ctx.db.prepare('DELETE FROM redirects').run();
+      ctx.db.prepare('DELETE FROM records').run();
     }
 
     // 3. Seiten – Eltern vor Kindern einfügen
@@ -185,8 +284,8 @@ export function importContent(
       byParent.set(parent, [...(byParent.get(parent) ?? []), p]);
     }
     const insertPage = ctx.db.prepare(
-      `INSERT INTO pages (parent_id, sorting, title, slug, kind, status, hidden_in_nav, is_home, meta, publish_at, unpublish_at,
-         created_by, updated_by, created_at, updated_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO pages (parent_id, sorting, title, slug, kind, status, hidden_in_nav, is_home, meta, publish_at, unpublish_at, environments,
+         created_by, updated_by, created_at, updated_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const ts = now();
     let rootOffset = opts.mode === 'merge' ? (ctx.db.prepare('SELECT COUNT(*) AS c FROM pages WHERE parent_id IS ?').get(opts.parentId ?? null) as { c: number }).c : 0;
@@ -194,21 +293,23 @@ export function importContent(
     const insertLevel = (oldParent: number | null, newParent: number | null) => {
       const list = (byParent.get(oldParent) ?? []).sort((a, b) => a.sorting - b.sorting);
       for (const p of list) {
-        let slug = p.slug;
-        if (opts.mode === 'merge') slug = ctx.pages.freeSlug(newParent, p.slug);
+        const title = cleanTitle(p.title);
+        let slug = cleanSlug(p.slug, title);
+        if (opts.mode === 'merge') slug = ctx.pages.freeSlug(newParent, slug);
         const sorting = oldParent === null ? rootOffset++ : p.sorting;
         const res = insertPage.run(
           newParent,
           sorting,
-          p.title,
+          title,
           slug,
           p.kind,
           opts.mode === 'merge' && !opts.keepStatus ? 'draft' : p.status,
           p.hiddenInNav ? 1 : 0,
           opts.mode === 'merge' ? 0 : p.isHome ? 1 : 0,
-          JSON.stringify(p.meta),
-          p.publishAt ?? null,
-          p.unpublishAt ?? null,
+          JSON.stringify(cleanMeta(p.meta)),
+          cleanDate(p.publishAt),
+          cleanDate(p.unpublishAt),
+          JSON.stringify(cleanEnvironments(p.environments)),
           opts.userId,
           opts.userId,
           ts,
@@ -221,13 +322,28 @@ export function importContent(
       }
     };
     insertLevel(null, opts.mode === 'merge' ? (opts.parentId ?? null) : null);
+    if (result.pages !== bundle.pages.length) throw badRequest('Der Seitenbaum der Datei ist fehlerhaft – es wurde nichts geändert.');
 
-    // 4. Inhalte mit umgeschriebenen IDs
+    // 4. Datensätze: erst anlegen (IDs vergeben), Inhalte werden unten mit umgeschriebenen IDs gesetzt
+    const recordMap = new Map<number, number>();
+    const insertRecord = ctx.db.prepare(
+      "INSERT INTO records (type_key, data, status, created_by, updated_by, created_at, updated_at) VALUES (?, '{}', 'draft', ?, ?, ?, ?)",
+    );
+    for (const r of bundle.records) {
+      if (ctx.contentTypes.get(r.type)?.kind !== 'record') continue;
+      recordMap.set(r.id, Number(insertRecord.run(r.type, opts.userId, opts.userId, ts, ts).lastInsertRowid));
+    }
+
+    // 5. Inhalte mit umgeschriebenen IDs
     const remap = (fields: FieldDef[], data: Record<string, unknown>, depth = 0): Record<string, unknown> => {
       const out: Record<string, unknown> = { ...data };
       for (const f of fields) {
         const v = data[f.key];
         if (f.type === 'media') out[f.key] = typeof v === 'number' ? (mediaMap.get(v) ?? null) : null;
+        else if (f.type === 'record') {
+          const ids = (Array.isArray(v) ? v : v == null ? [] : [v]).map((x) => recordMap.get(Number(x))).filter((x): x is number => !!x);
+          out[f.key] = f.multiple ? ids : (ids[0] ?? null);
+        }
         else if (f.type === 'link' && isPlainObject(v) && v.type === 'page') {
           const id = pageMap.get(Number(v.pageId));
           out[f.key] = id ? { ...v, pageId: id } : null;
@@ -243,7 +359,15 @@ export function importContent(
       return out;
     };
     const remapMeta = (meta: Record<string, unknown>): PageMeta =>
-      ({ ...meta, ogImage: typeof meta.ogImage === 'number' ? (mediaMap.get(meta.ogImage) ?? null) : null }) as PageMeta;
+      ({ ...cleanMeta(meta), ogImage: typeof meta.ogImage === 'number' ? (mediaMap.get(meta.ogImage) ?? null) : null }) as PageMeta;
+    /**
+     * IDs umschreiben und danach wie beim Speichern säubern: unbekannte Schlüssel fallen weg, Richtext wird gegen
+     * die Whitelist neu aufgebaut, Links müssen ein erlaubtes Schema haben. Ohne (aktiven) Inhaltstyp gibt es keine
+     * Felder, gegen die geprüft werden könnte – dann wird nichts übernommen.
+     */
+    // dropInvalid: Was die Regeln des Feldes verletzt (zu lang, außerhalb des Bereichs …), wird nicht übernommen
+    const importValues = { ...ctx.values, dropInvalid: true };
+    const cleanData = (fields: FieldDef[], data: Record<string, unknown>) => normalizeDataLoose(fields, remap(fields, data), importValues);
 
     const insertEl = ctx.db.prepare(
       `INSERT INTO content_elements (page_id, type_key, sorting, data, hidden, settings, created_by, updated_by, created_at, updated_at)
@@ -256,33 +380,52 @@ export function importContent(
     const updMeta = ctx.db.prepare('UPDATE pages SET meta = ? WHERE id = ?');
     const langs = new Set(ctx.settings.site().languages.map((l) => l.code));
 
+    const updRecord = ctx.db.prepare('UPDATE records SET data = ?, published_data = ?, status = ?, published_at = ? WHERE id = ?');
+    for (const r of bundle.records) {
+      const newId = recordMap.get(r.id);
+      if (!newId) continue;
+      const fields = ctx.contentTypes.get(r.type)?.fields ?? [];
+      const live = r.status === 'published' && (opts.mode === 'replace' || opts.keepStatus);
+      updRecord.run(
+        JSON.stringify(cleanData(fields, r.data)),
+        r.publishedData && live ? JSON.stringify(cleanData(fields, r.publishedData)) : null,
+        live ? 'published' : 'draft',
+        live ? ts : null,
+        newId,
+      );
+      result.records++;
+    }
+
     for (const p of bundle.pages) {
       const newId = pageMap.get(p.id)!;
       updMeta.run(JSON.stringify(remapMeta(p.meta)), newId);
       for (const t of p.translations) {
         if (!langs.has(t.lang)) continue;
-        insertPageTr.run(newId, t.lang, t.title, t.slug, JSON.stringify(remapMeta(t.meta)), opts.mode === 'merge' && !opts.keepStatus ? 'draft' : t.status, opts.userId, ts);
+        const trTitle = cleanTitle(t.title);
+        insertPageTr.run(newId, t.lang, trTitle, cleanSlug(t.slug, trTitle), JSON.stringify(remapMeta(t.meta)), opts.mode === 'merge' && !opts.keepStatus ? 'draft' : t.status, opts.userId, ts);
       }
       for (const e of p.elements) {
+        if (!contentTypeKeySchema.safeParse(e.type).success) continue;
         const fields = ctx.contentTypes.get(e.type)?.fields ?? [];
-        const res = insertEl.run(newId, e.type, e.sorting, JSON.stringify(remap(fields, e.data)), e.hidden ? 1 : 0, JSON.stringify(e.settings), opts.userId, opts.userId, ts, ts);
+        const res = insertEl.run(newId, e.type, e.sorting, JSON.stringify(cleanData(fields, e.data)), e.hidden ? 1 : 0, JSON.stringify(cleanSettings(e.settings)), opts.userId, opts.userId, ts, ts);
         result.elements++;
-        for (const t of e.translations) if (langs.has(t.lang)) insertElTr.run(Number(res.lastInsertRowid), t.lang, JSON.stringify(remap(fields, t.data)), opts.userId, ts);
+        for (const t of e.translations) if (langs.has(t.lang)) insertElTr.run(Number(res.lastInsertRowid), t.lang, JSON.stringify(cleanData(fields, t.data)), opts.userId, ts);
       }
     }
 
-    // 5. Weiterleitungen (nur beim Ersetzen – sonst kollidieren Pfade)
+    // 6. Weiterleitungen (nur beim Ersetzen – sonst kollidieren Pfade)
     if (opts.mode === 'replace') {
       for (const r of bundle.redirects) {
         const toPageId = r.toPageId ? (pageMap.get(r.toPageId) ?? null) : null;
         if (!toPageId && !r.toUrl) continue;
+        if (r.toUrl && !isSafeUrl(r.toUrl)) continue; // unsichere Ziele (z. B. „javascript:“) nicht übernehmen
         ctx.redirects.create({ fromPath: r.fromPath, toPageId, toLang: r.toLang, toUrl: r.toUrl, statusCode: r.statusCode }, true);
         result.redirects++;
       }
     }
 
     ctx.pages.assertPathsValid([...pageMap.values()]);
-  })();
-
-  return result;
+    // Veröffentlicht importierte Seiten: Stand als Live-Version einfrieren
+    ctx.versions.ensureLive();
+  }
 }

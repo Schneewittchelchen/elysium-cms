@@ -9,7 +9,8 @@ export type FieldType =
   | 'link'
   | 'media'
   | 'repeater'
-  | 'blocks';
+  | 'blocks'
+  | 'record';
 
 export interface FieldOption {
   value: string;
@@ -32,6 +33,8 @@ export interface FieldDef {
   fields?: FieldDef[];
   maxItems?: number;
   allowedTypes?: string[];
+  /** Für „record“: Datensatz-Typ, auf den verwiesen wird */
+  recordType?: string;
 }
 
 export interface User {
@@ -73,6 +76,12 @@ export interface Page {
   publishedAt: string | null;
   publishAt: string | null;
   unpublishAt: string | null;
+  /** Live ausgelieferte Version (null = noch nie veröffentlicht) */
+  /** Nur in diesen Umgebungen (Frontends) ausliefern; leer = überall. Gilt auch für Unterseiten. */
+  environments: string[];
+  liveVersionId: number | null;
+  /** Arbeitsstand weicht von der Live-Version ab */
+  contentChanged: boolean;
   elementCount?: number;
   translations?: { lang: string; status: PageStatus }[];
 }
@@ -107,6 +116,18 @@ export interface Element {
   updatedAt: string;
 }
 
+export interface PageVersion {
+  id: number;
+  pageId: number;
+  number: number;
+  kind: 'publish' | 'backup';
+  note: string;
+  elementCount: number;
+  createdAt: string;
+  createdBy: { id: number; name: string } | null;
+  live: boolean;
+}
+
 export interface PageDetail extends Omit<Page, 'translations'> {
   elements: Element[];
   translations: PageTranslation[];
@@ -137,10 +158,33 @@ export interface ContentType {
   description: string;
   icon: string;
   group: string;
+  /** 'element' = Baustein für Seiten, 'record' = eigenständige Datensätze */
+  kind: 'element' | 'record';
   fields: FieldDef[];
   source: string;
   readOnly: boolean;
   usage?: number;
+}
+
+export interface RecordType {
+  key: string;
+  name: string;
+  icon: string;
+  description: string;
+  count: number;
+}
+
+export interface RecordItem {
+  id: number;
+  type: string;
+  title: string;
+  data: Record<string, unknown>;
+  status: 'draft' | 'published';
+  contentChanged: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  updatedBy: { id: number; name: string } | null;
 }
 
 export interface Media {
@@ -155,7 +199,43 @@ export interface Media {
   url: string;
   focusX: number | null;
   focusY: number | null;
+  /** Ordner in der Medienverwaltung, null = oberste Ebene */
+  folderId: number | null;
   createdAt: string;
+}
+
+/** Aktion einer Extension im Seiten-Editor (an der Seite oder am Element) */
+export interface EditorAction {
+  extension: string;
+  key: string;
+  target: 'page' | 'element';
+  label: string;
+  hint: string | null;
+  icon: string;
+  /** KI-Funktion – wird mit dem KI-Farbverlauf hervorgehoben */
+  ai: boolean;
+  input: { label: string; placeholder: string | null; required: boolean; options: { value: string; label: string }[] | null } | null;
+}
+
+/** Eine Stelle, an der eine Datei eingesetzt ist */
+export interface MediaUse {
+  kind: 'page' | 'record' | 'setting';
+  id: number | null;
+  title: string;
+  info: string;
+  where: string[];
+  liveOnly: boolean;
+  to: string | null;
+}
+
+export interface MediaFolder {
+  id: number;
+  parentId: number | null;
+  name: string;
+  /** Namen von der obersten Ebene bis zu diesem Ordner */
+  path: string[];
+  /** Dateien direkt in diesem Ordner */
+  files: number;
 }
 
 export interface Role {
@@ -210,6 +290,12 @@ export interface Extension {
   permissions: string[];
   events: string[];
   hasRoutes: boolean;
+  /** Eigene Bereiche im Backend */
+  modules: { key: string; label: string }[];
+  /** Wie viele Inhalte Typen dieser Extension verwenden */
+  usage: { elements: number; records: number };
+  /** Regelmäßige Aufgaben mit letztem Lauf */
+  tasks: { key: string; label: string; everyMinutes: number; lastRunAt: string | null; lastOk: boolean | null; lastError: string | null; running: boolean }[];
 }
 
 export interface Frontend {
@@ -223,7 +309,11 @@ export interface SiteSettings {
   deliveryPublic: boolean;
   corsOrigins: string[];
   includeNavigation: boolean;
+  deliveryCacheSeconds: number;
   brandColor: string;
+  /** Eigenes Logo/Favicon (Medien-ID); null = Mediend-Standard */
+  logo: number | null;
+  favicon: number | null;
   languages: Language[];
   languageFallback: boolean;
   robotsTxt: string;

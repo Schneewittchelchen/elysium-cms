@@ -1,6 +1,6 @@
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref, watch, type Ref } from 'vue';
 import { http } from './api';
-import type { ContentType, Media, Page } from './types';
+import type { ContentType, EditorAction, Media, MediaFolder, Page, RecordItem } from './types';
 
 // ---------------------------------------------------------------- Seitenbaum
 
@@ -9,6 +9,42 @@ export const pageStore = reactive({
   loaded: false,
   loading: false,
 });
+
+/** Inhalt einer Seite wurde gespeichert → im Baum als „geändert“ markieren (nur relevant, wenn sie schon live war) */
+export function markPageChanged(id: number) {
+  const p = pageStore.pages.find((x) => x.id === id);
+  if (p) p.contentChanged = p.liveVersionId != null;
+}
+
+/** Aktualisierte Seite (z. B. nach Veröffentlichen) in den Baum übernehmen */
+export function patchPageInStore(page: Partial<Page> & { id: number }) {
+  const p = pageStore.pages.find((x) => x.id === page.id);
+  if (p) Object.assign(p, page, { translations: p.translations, elementCount: p.elementCount });
+}
+
+/**
+ * Hält eine geöffnete Seite mit dem Baum synchron: Wird sie (oder ein Vorfahre) verschoben oder umbenannt,
+ * stimmen Pfad, Slug und Position im Editor sofort – ohne Neuladen.
+ */
+export function syncPageWithTree(
+  page: Ref<{ id: number; path: string; slug: string; parentId: number | null; sorting: number } | null>,
+  onPathChange?: () => void,
+) {
+  watch(
+    () => {
+      const p = page.value && pageStore.pages.find((x) => x.id === page.value!.id);
+      return p ? `${p.path}|${p.slug}|${p.parentId}|${p.sorting}` : null;
+    },
+    (key) => {
+      const current = page.value;
+      const p = current && pageStore.pages.find((x) => x.id === current.id);
+      if (!key || !current || !p) return;
+      const pathChanged = current.path !== p.path;
+      Object.assign(current, { path: p.path, slug: p.slug, parentId: p.parentId, sorting: p.sorting });
+      if (pathChanged) onPathChange?.();
+    },
+  );
+}
 
 export async function loadPages() {
   pageStore.loading = true;
@@ -68,12 +104,38 @@ export async function loadTypes(force = false) {
 export const typeByKey = (key: string) => typeStore.types.find((t) => t.key === key);
 
 /** Inhaltstypen nach Gruppe – „Weitere“ (ohne Gruppe) immer zuletzt */
+/** Nur Bausteine für Seiten (keine Datensatz-Typen) */
+export const elementTypes = () => typeStore.types.filter((t) => t.kind !== 'record');
+export const recordTypes = () => typeStore.types.filter((t) => t.kind === 'record');
+
 export function groupTypes<T extends { group: string }>(types: T[]): { name: string; types: T[] }[] {
   const map = new Map<string, T[]>();
   for (const t of types) map.set(t.group || '', [...(map.get(t.group || '') ?? []), t]);
   return [...map.entries()]
     .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'de')))
     .map(([name, list]) => ({ name: name || 'Weitere', types: list }));
+}
+
+// ---------------------------------------------------------------- Datensatz-Cache (für Verweis-Felder)
+
+type RecordSummary = Omit<RecordItem, 'data'>;
+const recordCache = new Map<string, Promise<RecordSummary[]>>();
+
+export function getRecords(type: string, force = false): Promise<RecordSummary[]> {
+  if (force || !recordCache.has(type)) {
+    const p = http.get<RecordSummary[]>(`/api/admin/records?type=${encodeURIComponent(type)}`).catch(() => {
+      recordCache.delete(type);
+      return [] as RecordSummary[];
+    });
+    recordCache.set(type, p);
+  }
+  return recordCache.get(type)!;
+}
+
+/** Nach Änderungen an Datensätzen Listen neu laden */
+export function invalidateRecords(type?: string) {
+  if (type) recordCache.delete(type);
+  else recordCache.clear();
 }
 
 // ---------------------------------------------------------------- Medien-Cache
@@ -95,10 +157,39 @@ export function forgetMedia(id: number) {
 
 // ---------------------------------------------------------------- Upload
 
-export async function uploadFile(file: File): Promise<Media> {
+export async function uploadFile(file: File, folderId: number | null = null): Promise<Media> {
   const form = new FormData();
   form.append('file', file);
-  const media = await http.post<Media>('/api/admin/media', form);
+  const media = await http.post<Media>(`/api/admin/media${folderId ? `?folder=${folderId}` : ''}`, form);
   rememberMedia(media);
   return media;
 }
+
+// ---------------------------------------------------------------- Aktionen von Extensions im Seiten-Editor
+
+export const editorActions = ref<EditorAction[]>([]);
+/** Läuft gerade eine Aktion? (Schlüssel „extension/key“) – solange sind die anderen gesperrt */
+export const editorActionBusy = ref<string | null>(null);
+
+export async function loadEditorActions() {
+  // Ohne das Recht „Seiten bearbeiten“ gibt es keine Aktionen – das ist kein Fehler
+  editorActions.value = await http.get<EditorAction[]>('/api/admin/editor-actions').catch(() => []);
+}
+
+/** Der Editor stellt hierüber bereit, wie er seine Inhalte nach einer Aktion neu lädt */
+export const EDITOR_RELOAD = Symbol('editor-reload');
+
+// ---------------------------------------------------------------- Medienordner
+
+export const mediaFolders = ref<MediaFolder[]>([]);
+
+export async function loadMediaFolders() {
+  mediaFolders.value = (await http.get<{ folders: MediaFolder[] }>('/api/admin/media/folders')).folders;
+}
+
+/** Der Auswahldialog öffnet sich wieder in dem Ordner, in dem zuletzt gewählt wurde */
+export const pickerFolder = ref<number | null>(null);
+
+/** Kennungen fürs Ziehen von Dateien und Ordnern innerhalb der Medienverwaltung */
+export const MEDIA_DRAG = 'application/x-mediend-media';
+export const FOLDER_DRAG = 'application/x-mediend-folder';

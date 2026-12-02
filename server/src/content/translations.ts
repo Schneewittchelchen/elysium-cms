@@ -140,9 +140,15 @@ export class TranslationService {
          ON CONFLICT(element_id, lang) DO UPDATE SET data = excluded.data, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
       )
       .run(elementId, lang, JSON.stringify(data), userId, now());
+    this.markElementPage(elementId);
+  }
+
+  private markElementPage(elementId: number) {
+    this.db.prepare('UPDATE pages SET content_changed = 1 WHERE id = (SELECT page_id FROM content_elements WHERE id = ?)').run(elementId);
   }
 
   deleteElement(elementId: number, lang: string) {
-    this.db.prepare('DELETE FROM element_translations WHERE element_id = ? AND lang = ?').run(elementId, lang);
+    const res = this.db.prepare('DELETE FROM element_translations WHERE element_id = ? AND lang = ?').run(elementId, lang);
+    if (res.changes) this.markElementPage(elementId);
   }
 }

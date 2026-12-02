@@ -4,6 +4,8 @@ import {
   PhArrowDown,
   PhArrowUp,
   PhCaretUp,
+  PhCopy,
+  PhCopySimple,
   PhCalendarBlank,
   PhGlobeHemisphereWest,
   PhSliders,
@@ -19,9 +21,10 @@ import {
 } from '@phosphor-icons/vue';
 import FieldForm from '../fields/FieldForm.vue';
 import ElementPreview from './ElementPreview.vue';
+import EditorActions from './EditorActions.vue';
 import ElementSettingsPanel from './ElementSettingsPanel.vue';
 import { typeIcon } from '../../lib/icons';
-import { errorMessage, fieldErrors, http } from '../../lib/api';
+import { ApiError, errorMessage, fieldErrors, http } from '../../lib/api';
 import { clone, toast } from '../../lib/ui';
 import { typeByKey } from '../../lib/stores';
 import type { ContentType, Element, ElementSettings, FieldDef } from '../../lib/types';
@@ -44,6 +47,10 @@ const emit = defineEmits<{
   saved: [element: Element];
   remove: [];
   move: [dir: -1 | 1];
+  /** In die Zwischenablage */
+  copy: [];
+  /** Direkt dahinter verdoppeln */
+  duplicate: [];
   dirty: [dirty: boolean];
   dragstart: [e: DragEvent];
   /** Aktueller Entwurf für die Live-Vorschau */
@@ -167,7 +174,10 @@ function applyRichText(target: Record<string, unknown>, key: string, path: strin
   return true;
 }
 
-async function save(quiet = false): Promise<boolean> {
+/** Jemand anderes hat inzwischen gespeichert: dessen Fassung + Name */
+const conflict = ref<{ element: Element; editor: string | null; self: boolean } | null>(null);
+
+async function save(quiet = false, force = false): Promise<boolean> {
   saving.value = true;
   errors.value = {};
   try {
@@ -178,13 +188,26 @@ async function save(quiet = false): Promise<boolean> {
       if (!quiet) toast.success(`${props.type?.name ?? 'Element'} (${props.langName ?? props.lang}) gespeichert`);
       return true;
     }
-    const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, { data: draft.value, settings: draftSettings.value });
+    const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, {
+      data: draft.value,
+      settings: draftSettings.value,
+      // Konflikterkennung: auf diesem Stand beruht die Bearbeitung
+      ...(force ? {} : { baseUpdatedAt: props.element.updatedAt }),
+    });
+    conflict.value = null;
     draft.value = clone(el.data);
     draftSettings.value = clone(el.settings ?? {});
     emit('saved', el);
     if (!quiet) toast.success(`${props.type?.name ?? 'Element'} gespeichert`);
     return true;
   } catch (err) {
+    if (err instanceof ApiError && err.status === 409) {
+      const d = err.details as { element?: Element; editor?: string | null; self?: boolean } | undefined;
+      if (d?.element) conflict.value = { element: d.element, editor: d.editor ?? null, self: !!d.self };
+      open.value = true;
+      if (!quiet) toast.error(err.message);
+      return false;
+    }
     errors.value = fieldErrors(err);
     // Fehler sichtbar machen: Karte aufklappen
     open.value = true;
@@ -216,7 +239,18 @@ async function removeTranslation() {
   }
 }
 
+/** Konflikt: die Fassung der anderen Person übernehmen (eigene Änderungen verwerfen) */
+function takeTheirs() {
+  if (!conflict.value) return;
+  const theirs = conflict.value.element;
+  conflict.value = null;
+  emit('saved', theirs);
+  draft.value = clone(theirs.data);
+  draftSettings.value = clone(theirs.settings ?? {});
+}
+
 function discard() {
+  conflict.value = null;
   draft.value = clone(baseData.value);
   draftSettings.value = clone(props.element.settings ?? {});
   errors.value = {};
@@ -268,6 +302,8 @@ defineExpose({ applyEdit, save, discard, dirty });
       >
         <button class="icon-btn icon-btn-sm" :disabled="first" title="Nach oben" @click="emit('move', -1)"><PhArrowUp :size="15" /></button>
         <button class="icon-btn icon-btn-sm" :disabled="last" title="Nach unten" @click="emit('move', 1)"><PhArrowDown :size="15" /></button>
+        <button class="icon-btn icon-btn-sm" title="Kopieren – auf dieser oder einer anderen Seite einfügen" @click="emit('copy')"><PhCopy :size="15" /></button>
+        <button class="icon-btn icon-btn-sm" title="Duplizieren" @click="emit('duplicate')"><PhCopySimple :size="15" /></button>
         <button class="icon-btn icon-btn-sm" :title="element.hidden ? 'Einblenden' : 'Ausblenden'" @click="toggleHidden">
           <PhEyeSlash v-if="!element.hidden" :size="15" />
           <PhEye v-else :size="15" />
@@ -310,6 +346,8 @@ defineExpose({ applyEdit, save, discard, dirty });
             <PhSliders :size="16" /> Einstellungen
             <span v-if="hints.length" class="size-1.5 rounded-full bg-brand" />
           </button>
+          <!-- Aktionen von Extensions für dieses Element (z. B. „Mit KI füllen“) – beschriftet, direkt neben den Reitern -->
+          <EditorActions v-if="editable" target="element" labeled :page-id="element.pageId" :element-id="element.id" :unsaved="dirty" />
         </nav>
         <div v-if="translating" class="flex items-center gap-2 border-b border-line bg-brand-softer px-7 py-2.5 text-[13.5px] text-ink-2">
           <PhTranslate :size="15" class="text-brand" />
@@ -318,6 +356,15 @@ defineExpose({ applyEdit, save, discard, dirty });
           <button v-if="translation" type="button" class="inline-flex items-center gap-1 font-medium text-danger hover:underline" @click="removeTranslation">
             <PhArrowCounterClockwise :size="13" /> Übersetzung entfernen
           </button>
+        </div>
+        <div v-if="conflict" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-draft-soft px-7 py-3.5 text-[14px]">
+          <PhWarning :size="18" class="shrink-0 text-draft" />
+          <span class="min-w-0 flex-1">
+            <template v-if="conflict.self">Du hast dieses Element an anderer Stelle gespeichert (z. B. in einem anderen Tab), während es hier offen war.</template>
+            <template v-else><strong>{{ conflict.editor ?? 'Jemand anderes' }}</strong> hat dieses Element gespeichert, während du es bearbeitet hast.</template>
+          </span>
+          <button type="button" class="btn btn-sm" @click="takeTheirs">{{ conflict.self ? 'Gespeicherte Fassung laden' : 'Deren Fassung laden' }}</button>
+          <button type="button" class="btn btn-sm btn-danger" :disabled="saving" @click="save(false, true)">Meine trotzdem speichern</button>
         </div>
         <fieldset v-if="tab === 'content' || translating" class="px-7 py-7" :disabled="!editable">
           <FieldForm v-model="draft" :fields="type.fields" :errors="errors" />
