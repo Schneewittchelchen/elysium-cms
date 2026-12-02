@@ -90,6 +90,7 @@
     '.mediend-ui button{all:initial;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:#fff;cursor:pointer}' +
     '.mediend-ui button:hover{background:rgba(255,255,255,.16)}' +
     '.mediend-ui button[disabled]{opacity:.3;cursor:default;background:none}' +
+    '.mediend-ui button.mediend-labeled{display:flex;align-items:center;gap:6px;width:auto;padding:0 10px 0 8px;margin-right:2px;font:500 12.5px/1 system-ui,-apple-system,sans-serif;color:#fff;white-space:nowrap}' +
     '.mediend-ui .mediend-add{padding:0;border-radius:999px;background:#12a150;transform:translate(-50%,-50%)}' +
     '.mediend-ui .mediend-add button{width:26px;height:26px;border-radius:999px}' +
     '.mediend-ui svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}';
@@ -114,6 +115,7 @@
   var hideTimer = null;
   var ICONS = {
     add: 'M12 5v14M5 12h14',
+    fields: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
     up: 'M12 19V5M6 11l6-6 6 6',
     down: 'M12 5v14M6 13l6 6 6-6',
     duplicate: 'M9 9h10v10H9zM5 15V5h10',
@@ -149,6 +151,15 @@
     ui.setAttribute('data-mediend-ui', '');
     var id = function () { return Number(uiFor.getAttribute('data-mediend-element')); };
     var tools = document.createElement('div');
+    // Was sich nicht direkt im Bild tippen lässt (Link eines Buttons, Bild, Auswahl …): kleines Fenster im Editor, gleich hier am Element
+    var fields = button('fields', 'Alles, was sich nicht direkt anklicken lässt: Auswahlen, Listen, leere Felder, Einstellungen', function () {
+      select(uiFor, uiFor, { kind: 'element' });
+      hideUi();
+    });
+    // Beschriftet: ein Symbol allein verrät nicht, was dahinter liegt
+    fields.className = 'mediend-labeled';
+    fields.appendChild(document.createTextNode('Felder'));
+    tools.appendChild(fields);
     ['up', 'down', 'duplicate', 'remove'].forEach(function (action) {
       tools.appendChild(button(action, LABELS[action], function () { post({ type: 'structure', action: action, id: id() }); hideUi(); }));
     });
@@ -171,12 +182,16 @@
     var r = uiFor.getBoundingClientRect();
     var top = r.top + window.scrollY;
     var left = r.left + window.scrollX;
-    var key = [top, left, r.width, r.height].join(',');
+    var parts = ui.children;
+    // Werkzeuge über der oberen rechten Ecke – außerhalb, damit sie nichts vom Element verdecken (z. B. das „+“ eines
+    // Akkordeons). Nur wenn darüber kein Platz ist (Element am oberen Rand), rücken sie hinein.
+    var toolsHeight = parts[0].offsetHeight || 34;
+    var outside = r.top >= toolsHeight + 10;
+    var key = [top, left, r.width, r.height, outside].join(',');
     if (key === placed) return;
     placed = key;
-    var parts = ui.children;
-    // Werkzeuge oben rechts im Element, die beiden „+“ mittig auf der oberen und unteren Kante
-    parts[0].style.top = top + 10 + 'px';
+    // Die beiden „+“ sitzen mittig auf der oberen und unteren Kante
+    parts[0].style.top = (outside ? top - toolsHeight - 6 : top + 10) + 'px';
     parts[0].style.left = Math.max(4, left + r.width - 10 - parts[0].offsetWidth) + 'px';
     parts[1].style.top = top + 'px';
     parts[1].style.left = left + r.width / 2 + 'px';
@@ -197,9 +212,9 @@
     uiFor = el;
     var list = topLevelList();
     var i = list.indexOf(el);
-    var tools = ui.children[0].children;
-    tools[0].disabled = i <= 0;
-    tools[1].disabled = i === list.length - 1;
+    var tools = ui.children[0].children; // Felder, hoch, runter, duplizieren, löschen
+    tools[1].disabled = i <= 0;
+    tools[2].disabled = i === list.length - 1;
     ui.style.display = '';
     placed = '';
     placeUi();
@@ -275,7 +290,20 @@
     var report = function () {
       if (isolated !== id || !el.isConnected) return;
       var r = el.getBoundingClientRect();
-      post({ type: 'isolated', id: id, top: Math.round(r.top + window.scrollY), height: Math.round(r.height) });
+      // Hat das Element eine eigene Fläche (farbiges Band, Bild)? Dann endet die Miniatur genau an seinen Kanten –
+      // sonst bekommt es etwas Luft. Die Farbe der Seite füllt, was um das Element herum zu sehen ist.
+      var clear = function (c) { return !c || c === 'transparent' || /,\s*0\)$/.test(c); };
+      var own = getComputedStyle(el);
+      var page = getComputedStyle(document.body).backgroundColor;
+      if (clear(page)) page = getComputedStyle(document.documentElement).backgroundColor;
+      post({
+        type: 'isolated',
+        id: id,
+        top: Math.round(r.top + window.scrollY),
+        height: Math.round(r.height),
+        pad: clear(own.backgroundColor) && own.backgroundImage === 'none',
+        bg: clear(page) ? '' : page,
+      });
     };
     report();
     // Bilder und Schriften laden nach – die Höhe ändert sich dann noch
@@ -286,6 +314,28 @@
       isolatedSize.observe(document.body);
     }
     [300, 1000, 2500].forEach(function (ms) { setTimeout(report, ms); });
+  }
+
+  /**
+   * Dem Editor melden: Dieses Element wurde angeklickt – er öffnet daneben ein kleines Fenster für alles, was sich
+   * nicht direkt im Bild tippen lässt. `near` ist die Stelle des Klicks (z. B. der Button), `field` das Feld dazu.
+   */
+  function select(el, near, hit) {
+    var top = topLevel(el);
+    if (!top) return;
+    var r = (near || top).getBoundingClientRect();
+    var msg = { type: 'select', id: Number(top.getAttribute('data-mediend-element')), rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } };
+    for (var k in hit || {}) msg[k] = hit[k];
+    post(msg);
+  }
+  /** Pfad eines Textfeldes in der Nähe – daran erkennt der Editor, in welchem Teil des Elements der Klick lag (z. B. welche Kachel) */
+  function fieldNearby(node, el) {
+    for (var a = node.parentElement; a; a = a.parentElement) {
+      var f = a.querySelector('[data-mediend-field]');
+      if (f) return f.getAttribute('data-mediend-field');
+      if (a === el) break;
+    }
+    return null;
   }
 
   function startEdit(field) {
@@ -351,13 +401,49 @@
         }
         return;
       }
+      // Klick auf einen Button oder Link des Elements: direkt im Button weiterschreiben – und daneben geht ein kleines
+      // Fenster nur für das Ziel des Links auf. (Links mitten in einem Fließtext sind Text und werden wie dieser bearbeitet.)
+      var link = target.closest('a[href]');
+      if (link && el.contains(link)) {
+        var label = link.hasAttribute('data-mediend-field') ? link : link.querySelector('[data-mediend-field]');
+        if (label || !link.closest('[data-mediend-field]')) {
+          e.preventDefault();
+          e.stopPropagation();
+          clearTimeout(selectTimer);
+          if (label) startEdit(label);
+          else stopEdit();
+          select(el, link, {
+            kind: 'link',
+            field: label ? label.getAttribute('data-mediend-field') : fieldNearby(link, el),
+            exact: !!label,
+            // Frontends können das Link-Feld ausdrücklich nennen: <a data-mediend-link="ctaLink">
+            key: link.getAttribute('data-mediend-link'),
+          });
+          return;
+        }
+      }
+      // Klick auf ein Bild: kleines Fenster nur für dieses Bild
+      var image = target.closest('img, picture');
+      if (image && el.contains(image) && !target.closest('[data-mediend-field]')) {
+        var img = image.tagName === 'IMG' ? image : image.querySelector('img');
+        e.preventDefault();
+        e.stopPropagation();
+        clearTimeout(selectTimer);
+        stopEdit();
+        select(el, image, { kind: 'image', field: fieldNearby(image, el), src: img ? img.currentSrc || img.src : '' });
+        return;
+      }
       var field = target.closest('[data-mediend-field]');
-      // Akkordeons (<details>) normal auf-/zuklappen lassen, damit man an die Inhalte kommt
-      if (!field && target.closest('summary') && !fieldNear(target, e.clientX, e.clientY)) return;
+      // Akkordeons (<details>): Ein Klick in die Zeile neben den Text (z. B. auf das „+“) klappt normal auf und zu –
+      // sonst käme man nie an den Inhalt darunter.
+      var summary = target.closest('summary');
+      if (!field && summary) return;
       e.preventDefault(); // Links im Editor nicht folgen
       e.stopPropagation();
       clearTimeout(selectTimer);
       if (field && el.contains(field)) {
+        // Text der Akkordeon-Zeile angeklickt: aufklappen (nie zu), damit der Inhalt dazu beim Schreiben zu sehen ist
+        if (summary && summary.parentElement && summary.parentElement.tagName === 'DETAILS') summary.parentElement.open = true;
         startEdit(field);
         return;
       }
@@ -374,8 +460,16 @@
       var wasEditing = !!editing;
       stopEdit();
       if (wasEditing || e.detail > 1) return; // Doppel-/Dreifachklick öffnet nie das Panel
-      var id = Number(el.getAttribute('data-mediend-element'));
-      selectTimer = setTimeout(function () { post({ type: 'select', id: id }); }, 260);
+      selectTimer = setTimeout(function () { select(el, el, { kind: 'element' }); }, 260);
+    },
+    true,
+  );
+
+  // Jeder Klick in die Seite: Der Editor schließt damit ein offenes kleines Fenster (wie ein Klick daneben)
+  document.addEventListener(
+    'pointerdown',
+    function (e) {
+      if (adminOrigin && isolated === null && !(e.target && e.target.closest && e.target.closest('[data-mediend-ui]'))) post({ type: 'pointer' });
     },
     true,
   );
@@ -407,6 +501,15 @@
         e.preventDefault();
         editing.blur();
       }
+    },
+    true,
+  );
+
+  // Ein Leerzeichen in der Akkordeon-Zeile soll schreiben, nicht zuklappen (manche Browser schalten beim Loslassen der Taste um)
+  document.addEventListener(
+    'keyup',
+    function (e) {
+      if (editing && e.key === ' ' && editing.closest('summary')) e.preventDefault();
     },
     true,
   );
