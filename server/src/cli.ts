@@ -5,6 +5,7 @@
  *   npm run cli -- install --json       Installation aus JSON auf stdin (für Skripte/Installer)
  *   npm run cli -- create-user          Weiteren Benutzer anlegen
  *   npm run cli -- reset-password       Passwort zurücksetzen & Konto entsperren
+ *   npm run cli -- reset-2fa            Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
  *   npm run cli -- status               Zustand der Installation
  */
 import { loadConfig } from './config'; // zuerst: lädt .env
@@ -149,6 +150,22 @@ async function resetPassword() {
   p.outro('Passwort gesetzt, Konto entsperrt und alle Sitzungen beendet.');
 }
 
+async function resetSecurity() {
+  const ctx = context();
+  p.intro(' Anmeldeschutz zurücksetzen ');
+  const email = (args.find((a) => a.includes('@')) ?? bail(await p.text({ message: 'E-Mail des Kontos', validate: check(emailSchema) }))).toLowerCase();
+  const user = ctx.db.prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined;
+  if (!user) {
+    p.cancel('Kein Konto mit dieser E-Mail.');
+    process.exit(1);
+  }
+  ctx.db.prepare("UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, recovery_codes = '[]', updated_at = ? WHERE id = ?").run(now(), user.id);
+  ctx.db.prepare('DELETE FROM passkeys WHERE user_id = ?').run(user.id);
+  destroyUserSessions(ctx.db, user.id);
+  ctx.audit(null, 'user.reset-security', 'user', user.id, 'Anmeldeschutz per CLI zurückgesetzt');
+  p.outro('Authenticator-App und Passkeys entfernt, alle Sitzungen beendet. Die Anmeldung geht wieder mit dem Passwort.');
+}
+
 async function exportCmd() {
   const ctx = context();
   const file = args.find((a) => !a.startsWith('--')) ?? `mediend-export-${new Date().toISOString().slice(0, 10)}.json`;
@@ -224,6 +241,7 @@ function help() {
   npm run cli -- install --json     Installation aus JSON auf stdin
   npm run cli -- create-user        Benutzer anlegen
   npm run cli -- reset-password     Passwort zurücksetzen & Konto entsperren
+  npm run cli -- reset-2fa          Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
   npm run cli -- export [datei] [--files]            Inhalte exportieren (mit Dateien)
   npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten)
   npm run cli -- backup             Sicherung anlegen (Datenbank + Dateien, geprüft)
@@ -237,6 +255,7 @@ const commands: Record<string, () => unknown> = {
   install,
   'create-user': createUser,
   'reset-password': resetPassword,
+  'reset-2fa': resetSecurity,
   export: exportCmd,
   import: importCmd,
   backup: backupCmd,
