@@ -442,7 +442,9 @@ describe('Dritte Prüfrunde: Rechte', () => {
     // Inhalte gehören nur auf Seiten – nicht auf Links oder Ordner, und Datensatz-Typen sind keine Seitenelemente
     expect((await api('POST', `/api/admin/pages/${link.id}/elements`, { type: 'text' }, autor.token)).statusCode).toBe(400);
     // Unverändert mitgeschickte Werte (normales Speichern der Eigenschaften) bleiben erlaubt
-    expect((await patch(link.id, { title: 'Shop!', kind: 'link', meta: { linkUrl: 'https://shop.example.com' } })).statusCode).toBe(200);
+    expect((await patch(link.id, { title: 'Shop', kind: 'link', meta: { linkUrl: 'https://shop.example.com' } })).statusCode).toBe(200);
+    // Der Titel einer veröffentlichten Seite gilt sofort → auch das ist eine Veröffentlichung
+    expect((await patch(link.id, { title: 'Shop!' })).statusCode).toBe(403);
     // Entwürfe darf der Autor frei umwandeln
     const draft = (await api('POST', '/api/admin/pages', { title: 'Entwurf', kind: 'link' }, autor.token)).json() as { id: number };
     expect((await patch(draft.id, { kind: 'page' })).statusCode).toBe(200);
@@ -512,8 +514,11 @@ describe('Dritte Prüfrunde: Rechte', () => {
     // 9 falsche und 1 richtiger Versuch gleichzeitig (unter der IP-Drosselung): Sobald gesperrt ist, zählt auch der Treffer nicht
     const results = await Promise.all([...Array.from({ length: 9 }, () => attempt('falsch-falsch')), attempt('sehr-geheim-123')]);
     expect(results.at(-1)!.statusCode).toBe(401);
+    // Gebremst wird nur dieser Absender – das Konto selbst bleibt für andere erreichbar (sonst könnte jeder jeden aussperren)
     const row = t.ctx.db.prepare('SELECT locked_until FROM users WHERE email = ?').get('ada@example.com') as { locked_until: string | null };
-    expect(row.locked_until).not.toBeNull();
+    expect(row.locked_until).toBeNull();
+    const other = await t.app.inject({ method: 'POST', url: '/api/auth/login', headers: { 'x-requested-with': 'mediend' }, payload: { email: 'ada@example.com', password: 'sehr-geheim-123' }, remoteAddress: '203.0.113.5' });
+    expect(other.statusCode).toBe(200);
   });
 });
 
