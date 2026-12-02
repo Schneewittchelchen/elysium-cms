@@ -1,3 +1,4 @@
+import { MAX_PAGE_DEPTH } from './pages';
 import type { DB } from '../db/connection';
 import { now } from '../db/connection';
 import { conflict, notFound } from '../lib/errors';
@@ -187,7 +188,17 @@ export class TrashService {
       if (this.db.prepare(`SELECT 1 FROM pages WHERE id IN (${ids.map(() => '?').join(',')})`).get(...ids)) {
         throw conflict('Diese Seite existiert bereits wieder.');
       }
-      const moved = payload.parentId !== null && !this.pages.exists(payload.parentId);
+      // Zurück an den alten Platz – außer es gibt ihn nicht mehr, er ist inzwischen ein Link oder der Baum würde dort
+      // zu tief (der alte Elternteil kann inzwischen weit nach unten verschoben worden sein): dann auf die oberste Ebene.
+      const parentOf = new Map(payload.tables.pages.map((p) => [p.id as number, p.parent_id as number | null]));
+      let height = 1;
+      for (const id of parentOf.keys()) {
+        let levels = 1;
+        for (let cursor = id; cursor !== payload.rootId && levels <= parentOf.size; levels++) cursor = parentOf.get(cursor) ?? payload.rootId;
+        height = Math.max(height, levels);
+      }
+      const parent = payload.parentId !== null ? this.pages.get(payload.parentId) : null;
+      const moved = payload.parentId !== null && (!parent || parent.kind === 'link' || this.pages.depthOf(parent.id) + height > MAX_PAGE_DEPTH);
       const parentId = moved ? null : payload.parentId;
       const hasHome = !!this.db.prepare('SELECT 1 FROM pages WHERE is_home = 1').get();
 
