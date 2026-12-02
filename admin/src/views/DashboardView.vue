@@ -330,7 +330,8 @@ const figures = computed<{ label: string; value: number; of?: number }[]>(() => 
         { label: 'Seiten live', value: s.published, of: s.pages },
         { label: 'Entwürfe', value: s.drafts },
         { label: 'Content-Elemente', value: s.elements },
-        { label: 'Dateien', value: s.media },
+        // ohne Medienrecht kommt keine Zahl mit
+        ...(s.media == null ? [] : [{ label: 'Dateien', value: s.media }]),
       ]
     : [];
 });
@@ -753,13 +754,10 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
 /* Beim Anpassen: Widgets sind greifbar – ein feiner Rahmen beim Überfahren, das gehaltene hebt sich ab */
 .widget.is-editing:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 6px 20px -8px rgb(16 16 20 / 0.18);
 }
 .widget.is-held {
   border-color: var(--brand);
-  box-shadow:
-    0 0 0 1px var(--brand),
-    0 18px 40px -14px rgb(16 16 20 / 0.32);
+  box-shadow: 0 0 0 1px var(--brand);
 }
 
 /* Hinweis und Auswahl „Widget hinzufügen“ */

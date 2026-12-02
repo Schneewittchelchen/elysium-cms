@@ -37,6 +37,8 @@ interface Snapshot {
   translation: (p: PageRecord) => PageTranslation | null;
   paths: Map<number, string>;
   visible: Set<number>;
+  /** Darf diese Seite als Vorschau (Arbeitskopie) gezeigt werden? Mit Seitenbereichen nur innerhalb der eigenen Teilbäume */
+  previewFor: (id: number) => boolean;
 }
 
 export interface ElementDraft {
@@ -134,17 +136,18 @@ export class DeliveryService {
 
     // Sichtbar = selbst live (Ordner zählen nicht), in dieser Sprache und Umgebung vorhanden, alle Vorfahren sichtbar.
     const visible = new Set<number>();
-    const walk = (parentId: number | null) => {
-      for (const p of children.get(parentId) ?? []) {
-        if (inEnvironment(p) && (p.kind === 'folder' || (live(p) && inLanguage(p)))) {
+    // ohne Rekursion: Auch ein sehr tiefer Baum darf die Auslieferung nicht zum Absturz bringen
+    const open: (number | null)[] = [null];
+    while (open.length) {
+      for (const p of children.get(open.pop()!) ?? []) {
+        if (!visible.has(p.id) && inEnvironment(p) && (p.kind === 'folder' || (live(p) && inLanguage(p)))) {
           visible.add(p.id);
-          walk(p.id);
+          open.push(p.id);
         }
       }
-    };
-    walk(null);
+    }
     const paths = this.translations.paths(lang, isDefault, usable, pages);
-    return { lang, isDefault, pages, byId, children, translation, paths, visible };
+    return { lang, isDefault, pages, byId, children, translation, paths, visible, previewFor };
   }
 
   /** Titel/Meta in der Sprache des Snapshots */
@@ -324,7 +327,9 @@ export class DeliveryService {
    */
   private deliveredElements(page: PageRecord, snap: Snapshot, opts: DeliveryOptions) {
     // Live: eingefrorene Version. Vorschau: Arbeitskopie (inkl. unveröffentlichter Änderungen).
-    const live = opts.preview ? null : this.versions.live(page);
+    // Außerhalb des eigenen Seitenbereichs gibt es auch in der Vorschau nur den veröffentlichten Stand.
+    const preview = !!opts.preview && snap.previewFor(page.id);
+    const live = preview ? null : this.versions.live(page);
     const all = live ? live.elements : this.elements.forPage(page.id, true);
     const translated = snap.isDefault
       ? new Map<number, Record<string, unknown>>()
@@ -337,11 +342,11 @@ export class DeliveryService {
     for (const el of all) {
       const type = this.contentTypes.get(el.type);
       if (!type) continue; // z. B. Typ einer deaktivierten Extension
-      const draft = opts.preview ? opts.drafts?.get(el.id) : undefined;
+      const draft = preview ? opts.drafts?.get(el.id) : undefined;
       if (draft?.hidden ?? el.hidden) continue;
       const s = draft?.settings ?? el.settings;
       // Zeitfenster gilt live; in der Vorschau sieht man auch geplante/abgelaufene Elemente
-      if (!opts.preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
+      if (!preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
       // Auf Umgebungen beschränkte Elemente nur ausliefern, wenn sich das Frontend passend ausweist
       if (s.environments?.length && !(env && s.environments.some((e) => e.toLowerCase() === env))) continue;
       out.push({ el, type, data: draft?.data ?? translated.get(el.id) ?? el.data, settings: s });

@@ -49,6 +49,14 @@ export const elementSettingsSchema = z
     path: ['visibleUntil'],
   });
 
+/** Gleiche Seiten-Angaben? Leere Werte (nicht gesetzt, null, '', false) zählen als gleich. */
+function sameMeta(a: object, b: object): boolean {
+  const norm = (v: unknown) => (v === undefined || v === null || v === '' || v === false ? '' : JSON.stringify(v));
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => norm(x[k]) === norm(y[k]));
+}
+
 export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   const { pages, elements, contentTypes } = ctx;
   const uid = (req: Parameters<typeof authOf>[0]) => authOf(req).user.id;
@@ -144,6 +152,12 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const existing = ctx.translations.page(page.id, lang);
     if (input.status !== (existing?.status ?? 'draft') && !auth.can('pages.publish')) {
       throw forbidden('Du darfst Übersetzungen nicht veröffentlichen.');
+    }
+    // Wie bei der Seite selbst: Eine veröffentlichte Übersetzung (Titel, Adresse, SEO, Linkziel) ändert nur, wer veröffentlichen darf
+    if (existing?.status === 'published' && !auth.can('pages.publish')) {
+      if (input.title !== existing.title || input.slug !== existing.slug || !sameMeta(input.meta, existing.meta)) {
+        throw forbidden('Eine veröffentlichte Übersetzung ändert nur, wer veröffentlichen darf.');
+      }
     }
     const t = withRedirects(() => ctx.translations.upsertPage(page.id, lang, input, auth.user.id));
     ctx.audit(req, 'page.translate', 'page', page.id, `Übersetzung „${lang}“ von „${page.title}“ gespeichert`);
@@ -272,8 +286,23 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     if (linkTargetChange && before.status === 'published' && (input.kind ?? before.kind) === 'link' && !auth.can('pages.publish')) {
       throw forbidden('Das Ziel eines veröffentlichten Links ändert nur, wer veröffentlichen darf.');
     }
+    // Titel, Adresse, SEO-Angaben und „in der Navigation zeigen“ gelten sofort (sie haben keinen Entwurf) – bei einer
+    // veröffentlichten Seite ist jede Änderung daran also eine Veröffentlichung.
+    if (before.status === 'published' && !auth.can('pages.publish')) {
+      const changed =
+        (input.title !== undefined && input.title !== before.title) ||
+        (input.slug !== undefined && input.slug !== before.slug) ||
+        (input.hiddenInNav !== undefined && input.hiddenInNav !== before.hiddenInNav) ||
+        (input.meta !== undefined && !sameMeta(input.meta, before.meta));
+      if (changed) throw forbidden('Titel, Adresse und SEO-Angaben einer veröffentlichten Seite ändert nur, wer veröffentlichen darf.');
+    }
     if (input.isHome !== undefined && input.isHome !== before.isHome && !auth.can('pages.publish')) {
       throw forbidden('Nur Personen mit Veröffentlichungsrecht können die Startseite festlegen.');
+    }
+    // Die Startseite zu wechseln nimmt sie einer anderen Seite weg und verschiebt Adressen der ganzen Website –
+    // das darf nur, wer nicht auf Seitenbereiche beschränkt ist.
+    if (input.isHome !== undefined && input.isHome !== before.isHome && auth.user.pageMounts !== null) {
+      throw forbidden('Die Startseite legt nur fest, wer auf alle Seiten zugreifen darf.');
     }
     if (input.meta?.ogImage && !ctx.media.exists(input.meta.ogImage)) throw badRequest('Das Social-Media-Bild existiert nicht.');
     // Umgebungen (z. B. „nur Staging“) bestimmen, wo die Seite öffentlich ist → wie der Zeitplan nur mit Veröffentlichungsrecht

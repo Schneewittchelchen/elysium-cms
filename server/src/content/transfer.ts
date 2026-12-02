@@ -233,15 +233,16 @@ export function importContent(
   }
 
   const mediaMap = new Map<number, number>();
-  for (const m of bundle.media) {
-    if (!m.file) continue;
-    const stored = ctx.media.store(Buffer.from(m.file, 'base64'), m.originalName, opts.userId, m.folder ? ctx.media.folderByPath(m.folder, true) : null);
-    ctx.media.update(stored.id, { alt: m.alt, focusX: m.focusX ?? null, focusY: m.focusY ?? null });
-    mediaMap.set(m.id, stored.id);
-    result.media++;
-  }
-
+  // Auch das Ablegen der Dateien gehört in den geschützten Teil: Ist die dritte Datei ungültig, dürfen die ersten
+  // beiden nicht liegen bleiben (sonst ließe sich mit kaputten Importen der Speicher füllen).
   try {
+    for (const m of bundle.media) {
+      if (!m.file) continue;
+      const stored = ctx.media.store(Buffer.from(m.file, 'base64'), m.originalName, opts.userId, m.folder ? ctx.media.folderByPath(m.folder, true) : null);
+      ctx.media.update(stored.id, { alt: m.alt, focusX: m.focusX ?? null, focusY: m.focusY ?? null });
+      mediaMap.set(m.id, stored.id);
+      result.media++;
+    }
     ctx.db.transaction(() => importInto())();
   } catch (err) {
     // Die Dateien wurden vor der Transaktion abgelegt – schlägt der Rest fehl, bleiben keine Waisen zurück

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { sha256 } from '../lib/crypto';
+import { loadAuthUser } from '../auth/session';
 import { HttpError, notFound } from '../lib/errors';
 import { normalizePath, type DeliveryOptions } from '../content/delivery';
 import { generateTypes } from '../content/typegen';
@@ -53,10 +54,21 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     if (header?.startsWith('Bearer ')) {
       const token = header.slice(7).trim();
       const row = ctx.db
-        .prepare('SELECT id, scope, expires_at FROM api_tokens WHERE token_hash = ?')
-        .get(sha256(token)) as { id: number; scope: string; expires_at: string | null } | undefined;
+        .prepare(
+          'SELECT t.id, t.scope, t.expires_at, t.created_by AS owner FROM api_tokens t WHERE t.token_hash = ?',
+        )
+        .get(sha256(token)) as { id: number; scope: string; expires_at: string | null; owner: number | null } | undefined;
       if (!row || (row.expires_at && Date.parse(row.expires_at) < Date.now())) {
         throw new HttpError(401, 'INVALID_TOKEN', 'Ungültiger oder abgelaufener API-Token.');
+      }
+      // Preview-Token zeigen alle Entwürfe. Sie gelten nur, solange das Konto, das sie angelegt hat, das selbst noch darf:
+      // aktiv, mit dem Recht Seiten zu sehen und ohne Beschränkung auf Seitenbereiche.
+      if (row.scope === 'preview') {
+        const owner = row.owner ? loadAuthUser(ctx.db, row.owner) : null;
+        const maySee = !!owner && owner.pageMounts === null && (owner.permissions.includes('*') || owner.permissions.includes('pages.view'));
+        if (!maySee) {
+          throw new HttpError(401, 'INVALID_TOKEN', 'Dieser Preview-Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert, gelöscht oder darf keine Entwürfe mehr sehen. Bitte einen neuen anlegen.');
+        }
       }
       scope = row.scope;
       touchToken.run(now(), row.id, new Date(Date.now() - 60_000).toISOString());
@@ -72,7 +84,9 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     const personalized = !!scope || !!req.auth || !ctx.settings.site().deliveryPublic;
     reply.header('Vary', 'Authorization, Cookie, X-Mediend-Env');
-    const shared = ctx.settings.site().deliveryCacheSeconds;
+    // Ohne MEDIEND_PUBLIC_URL stammen die Medien-Adressen in der Antwort aus dem Host-Header der Anfrage. Hielte ein
+    // CDN so eine Antwort fest, könnte jemand mit einem gefälschten Host fremde Adressen an alle Besucher verteilen.
+    const shared = ctx.config.publicUrl ? ctx.settings.site().deliveryCacheSeconds : 0;
     reply.header(
       'Cache-Control',
       personalized || wantsPreview
@@ -117,7 +131,7 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   // Volltextsuche über alles Ausgelieferte: ?q=begriff (&lang=, &limit=)
-  app.get('/api/delivery/search', async (req, reply) => {
+  app.get('/api/delivery/search', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
     const opts = access(req, reply);
     const q = z.object({ q: z.string().trim().max(100).default(''), limit: z.coerce.number().int().min(1).max(50).default(20) }).parse(req.query ?? {});
     const results = ctx.delivery.search(q.q, opts, q.limit);
@@ -206,6 +220,8 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     reply.type('application/xml; charset=utf-8');
     // Die Sitemap gilt für genau ein Frontend → nur Seiten, die es in dieser Umgebung gibt
     const target = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined);
+    // Adresse aus dem Host-Header der Anfrage (kein Frontend, keine öffentliche URL): nicht zwischenspeichern
+    if (!target.name && !ctx.config.publicUrl) reply.header('Cache-Control', 'no-store');
     return ctx.delivery.sitemap(target.base, target.name);
   };
   const robots = async (req: FastifyRequest, reply: FastifyReply) => {
