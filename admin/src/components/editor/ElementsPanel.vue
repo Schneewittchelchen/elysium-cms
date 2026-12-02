@@ -23,6 +23,8 @@ const props = defineProps<{
   translations?: Record<number, Record<string, unknown>>;
   /** Element, das in der Live-Vorschau angeklickt wurde */
   focusId?: number | null;
+  /** Neue Elemente mit Platzhaltertexten anlegen (visueller Editor: sofort sichtbar und dort überschreibbar) */
+  placeholders?: boolean;
 }>();
 const emit = defineEmits<{
   'update:elements': [elements: Element[]];
@@ -31,6 +33,8 @@ const emit = defineEmits<{
   drafts: [drafts: ElementDraft[]];
   /** Inhalt wurde gespeichert (Element geändert, angelegt, gelöscht, verschoben) */
   changed: [];
+  /** Neues Element angelegt */
+  created: [id: number];
 }>();
 
 const editable = can('pages.edit');
@@ -85,6 +89,20 @@ defineExpose({
   discardAll() {
     for (const id of [...dirtySet]) cards.get(id)?.discard();
   },
+  /** Aus der Vorschau: Auswahl der Typen öffnen, das neue Element kommt an diese Stelle */
+  insertAt(index: number) {
+    if (structural.value) picker.value = { open: true, index: Math.min(Math.max(index, 0), props.elements.length) };
+  },
+  /** Aus der Vorschau: Element verschieben, duplizieren oder löschen */
+  act(id: number, action: 'up' | 'down' | 'duplicate' | 'remove') {
+    const i = props.elements.findIndex((e) => e.id === id);
+    const el = props.elements[i];
+    if (!el || !structural.value) return;
+    if (action === 'up' && i > 0) void moveTo(el, i - 1);
+    else if (action === 'down' && i < props.elements.length - 1) void moveTo(el, i + 1);
+    else if (action === 'duplicate') void duplicate(el, i);
+    else if (action === 'remove') void remove(el);
+  },
 });
 
 function replace(el: Element) {
@@ -96,12 +114,13 @@ async function add(type: ContentType) {
   const index = picker.value.index;
   picker.value.open = false;
   try {
-    const el = await http.post<Element>(`/api/admin/pages/${props.pageId}/elements`, { type: type.key, index });
+    const el = await http.post<Element>(`/api/admin/pages/${props.pageId}/elements`, { type: type.key, index, placeholders: props.placeholders || undefined });
     const next = [...props.elements];
     next.splice(index, 0, el);
     justCreated.value = el.id;
     emit('update:elements', next);
     emit('changed');
+    emit('created', el.id);
   } catch (err) {
     toast.error(errorMessage(err));
   }

@@ -4,7 +4,7 @@ import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
 import { forbidden, badRequest, conflict } from '../lib/errors';
 import { SLUG_PATTERN, isSafeUrl } from '../lib/text';
-import { emptyData, normalizeData, normalizeDataLoose, type FieldDef } from '../content/fields';
+import { emptyData, placeholderData, normalizeData, normalizeDataLoose, type FieldDef } from '../content/fields';
 import type { FastifyRequest } from 'fastify';
 import { contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
 import { generateVueComponent, pascal } from '../content/typegen';
@@ -448,12 +448,19 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const page = assertPage(req, pageId);
     if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     const input = z
-      .object({ type: z.string().max(60), data: z.unknown().optional(), index: z.number().int().min(0).optional() })
+      .object({
+        type: z.string().max(60),
+        data: z.unknown().optional(),
+        index: z.number().int().min(0).optional(),
+        /** Texte vorbelegen (visueller Editor): Das Element ist sofort zu sehen und lässt sich dort überschreiben */
+        placeholders: z.boolean().optional(),
+      })
       .parse(req.body);
     if (contentTypes.require(input.type).kind === 'record') throw badRequest(`„${input.type}“ ist ein Datensatz-Typ und kein Seitenelement.`);
     const fields = fieldsOf(input.type);
     // Neue Elemente dürfen leer starten – Pflichtfelder werden erst beim Speichern erzwungen.
-    const checked = input.data === undefined ? emptyData(fields) : normalizeData(fields, input.data, ctx.values);
+    const checked =
+      input.data !== undefined ? normalizeData(fields, input.data, ctx.values) : input.placeholders ? normalizeDataLoose(fields, placeholderData(fields), ctx.values) : emptyData(fields);
     // Extensions dürfen vor dem Speichern prüfen/ablehnen/verändern – Verändertes wird erneut geprüft
     const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId, type: input.type, data: checked, element: null, userId: uid(req) });
     const data = guarded.data === checked ? checked : input.data === undefined ? normalizeDataLoose(fields, guarded.data, ctx.values) : normalizeData(fields, guarded.data, ctx.values);
