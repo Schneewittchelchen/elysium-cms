@@ -292,7 +292,10 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {
-      auditStmt.run(req?.auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), summary.slice(0, 500), req?.ip ?? null, now());
+      // Handelt ein KI-Agent mit dem Token einer Person, steht das im Verlauf dabei
+      const agent = req?.auth?.agent;
+      const text = agent ? `${summary.slice(0, 420)} (über Agent-Token „${agent.name.slice(0, 60)}“)` : summary;
+      auditStmt.run(req?.auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), text.slice(0, 500), req?.ip ?? null, now());
     },
   };
 }

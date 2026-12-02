@@ -273,7 +273,7 @@ export interface ApiToken {
   id: number;
   name: string;
   prefix: string;
-  scope: 'delivery' | 'preview';
+  scope: 'delivery' | 'preview' | 'mcp' | 'mcp-read';
   lastUsedAt: string | null;
   expiresAt: string | null;
   createdAt: string;
