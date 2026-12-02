@@ -10,6 +10,8 @@ import { typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
 import { confirmDialog, toast } from '../../lib/ui';
 import { clearClipboard, clipboard, copyElements, forgetElements } from '../../lib/clipboard';
+import { setThumbnails, thumbFrontend, thumbs } from '../../lib/elementThumbs';
+import ToggleSwitch from '../ToggleSwitch.vue';
 import type { ContentType, Element, ElementSettings } from '../../lib/types';
 
 export type ElementDraft = { id: number; data: Record<string, unknown>; settings: ElementSettings; hidden: boolean };
@@ -25,6 +27,8 @@ const props = defineProps<{
   focusId?: number | null;
   /** Neue Elemente mit Platzhaltertexten anlegen (visueller Editor: sofort sichtbar und dort überschreibbar) */
   placeholders?: boolean;
+  /** Seitenansicht: Miniaturen aus dem echten Frontend anbieten – dafür die Adresse der Seite */
+  previewPath?: string | null;
 }>();
 const emit = defineEmits<{
   'update:elements': [elements: Element[]];
@@ -105,8 +109,14 @@ defineExpose({
   },
 });
 
+/** Zählt bei jedem gespeicherten Stand hoch – die Miniaturen holen sich dann den neuen */
+const revision = ref(0);
+const thumb = computed(() => (props.previewPath ? { path: props.previewPath, revision: revision.value } : null));
+const thumbsOn = computed({ get: () => thumbs.enabled, set: setThumbnails });
+
 function replace(el: Element) {
   emit('update:elements', props.elements.map((e) => (e.id === el.id ? el : e)));
+  revision.value++;
   emit('changed');
 }
 
@@ -255,7 +265,12 @@ function onDrop() {
       </div>
     </EmptyState>
 
-    <ol v-else class="flex flex-col" @dragend="drag.id = drag.over = null">
+    <!-- Seitenansicht: Miniaturen aus dem Frontend ein- und ausschalten -->
+    <div v-if="previewPath && elements.length" class="flex items-center justify-end gap-3 pt-1 pb-2 text-[13.5px] text-ink-3">
+      <span v-if="thumbs.enabled && thumbs.unavailable">„{{ thumbFrontend.name }}“ antwortet nicht – ohne Vorschau.</span>
+      <ToggleSwitch v-model="thumbsOn" label="Vorschau aus dem Frontend" />
+    </div>
+    <ol v-if="elements.length" class="flex flex-col" @dragend="drag.id = drag.over = null">
       <li v-for="(el, i) in elements" :key="el.id" class="relative" @dragover="onDragOver(el, $event)" @drop.prevent="onDrop">
         <!-- Einfügen zwischen Elementen (derselbe gestrichelte Button steht auch nach dem letzten Element) -->
         <InsertRail
@@ -284,6 +299,7 @@ function onDrop() {
           :first="i === 0"
           :last="i === elements.length - 1"
           :start-open="el.id === justCreated"
+          :preview="thumb"
           :class="drag.id === el.id && 'opacity-40'"
           @saved="replace"
           @remove="remove(el)"
