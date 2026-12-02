@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../core/context';
 import { HttpError, notFound } from '../lib/errors';
 import { RESIZABLE, parseImageParams, variant } from '../content/images';
+import { clientNetwork } from '../lib/net';
 
 const FILENAME = /^[A-Za-z0-9]{8,40}\.(jpg|png|gif|webp|avif|pdf|mp4)$/;
 
@@ -18,13 +19,18 @@ export async function uploadRoutes(app: FastifyInstance, ctx: AppContext) {
   const recent = new Map<string, { count: number; resetAt: number }>();
   function countNewVariant(address: string) {
     // IPv6: Ein Anschluss hat ein ganzes /64-Netz – die ersten vier Blöcke zählen als ein Absender
-    const ip = address.includes(':') ? address.split(':').slice(0, 4).join(':') : address;
+    // (ausgeschrieben – in der Kurzschreibweise „2001:db8::1“ stünden an vierter Stelle schon Teile der Geräteadresse)
+    const ip = clientNetwork(address);
     const now = Date.now();
     if (recent.size > 10_000) for (const [k, v] of recent) if (v.resetAt < now) recent.delete(k);
     const entry = recent.get(ip);
     if (!entry || entry.resetAt < now) return void recent.set(ip, { count: 1, resetAt: now + 60_000 });
     if (++entry.count > NEW_VARIANTS_PER_MINUTE) throw new HttpError(429, 'RATE_LIMITED', 'Zu viele Anfragen. Bitte warte einen Moment.');
   }
+
+  /** So viele neue Varianten darf ein Anschluss gleichzeitig in Arbeit haben (eine Seite voller Bilder passt hinein) */
+  const MAX_PENDING_PER_CLIENT = 30;
+  const pending = new Map<string, number>();
 
   app.get('/uploads/:file', async (req, reply) => {
     const { file } = req.params as { file: string };
@@ -35,12 +41,30 @@ export async function uploadRoutes(app: FastifyInstance, ctx: AppContext) {
     reply.header('X-Content-Type-Options', 'nosniff');
     const params = parseImageParams(req.query as Record<string, unknown>);
     if (params && RESIZABLE.has(media.mime)) {
-      const v = await variant(media, ctx.media.filePath(media), ctx.media.variantsDir, params, () => countNewVariant(req.ip));
-      // Varianten hängen vom Fokuspunkt ab → nicht ewig cachen
-      return reply
-        .type(v.mime)
-        .header('Cache-Control', 'public, max-age=86400')
-        .sendFile(path.basename(v.file), ctx.media.variantsDir, { cacheControl: false });
+      // Gerechnet wird nacheinander (mit begrenzter Warteschlange): Ein einzelner Anschluss darf sie nicht allein füllen,
+      // sonst bekämen alle anderen für neue Bildgrößen Fehler.
+      const client = clientNetwork(req.ip);
+      let counted = false;
+      try {
+        const v = await variant(media, ctx.media.filePath(media), ctx.media.variantsDir, params, () => {
+          countNewVariant(req.ip);
+          const n = pending.get(client) ?? 0;
+          if (n >= MAX_PENDING_PER_CLIENT) throw new HttpError(429, 'RATE_LIMITED', 'Zu viele Anfragen. Bitte warte einen Moment.');
+          pending.set(client, n + 1);
+          counted = true;
+        });
+        // Varianten hängen vom Fokuspunkt ab → nicht ewig cachen
+        return reply
+          .type(v.mime)
+          .header('Cache-Control', 'public, max-age=86400')
+          .sendFile(path.basename(v.file), ctx.media.variantsDir, { cacheControl: false });
+      } finally {
+        if (counted) {
+          const n = (pending.get(client) ?? 1) - 1;
+          if (n > 0) pending.set(client, n);
+          else pending.delete(client);
+        }
+      }
     }
     return reply
       .type(media.mime)
