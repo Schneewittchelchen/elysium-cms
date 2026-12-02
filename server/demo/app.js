@@ -129,6 +129,8 @@
     fetch(api, { credentials: 'same-origin' })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, json: j }; }); })
       .then(function (res) {
+        // Im Editor ist inzwischen der Arbeitsstand angekommen – der ist neuer als der veröffentlichte von hier
+        if (live) return;
         // Externe Weiterleitungen stehen im JSON (kein Location-Header) – der Browser wechselt selbst dorthin
         var to = res.json && res.json.redirect && safeUrl(res.json.redirect.to);
         if (to && /^https?:\/\//i.test(to)) {
@@ -154,6 +156,7 @@
   window.addEventListener('popstate', load);
 
   // Live-Vorschau: Backend schickt die Seite mit ungespeicherten Änderungen
-  if (window.mediend) window.mediend.onUpdate(render);
+  var live = false;
+  if (window.mediend) window.mediend.onUpdate(function (json) { live = true; render(json); });
   load();
 })();

@@ -254,6 +254,40 @@
     }
   }
 
+  // ---------------------------------------------------------------- Miniatur: nur ein Element zeigen
+  var isolated = null; // Nummer des Elements, auf das diese Ansicht zugeschnitten ist (Seitenansicht im Backend)
+  var isolatedSize = null;
+  /** Alles außer dem Element und seinen Vorfahren ausblenden, dann melden, wo es liegt und wie hoch es ist */
+  function isolate(id, tries) {
+    isolated = id;
+    var el = document.querySelector('[data-mediend-element="' + id + '"]');
+    if (!el) {
+      if (tries < 40) setTimeout(function () { if (isolated === id) isolate(id, tries + 1); }, 150);
+      else post({ type: 'isolated', id: id, top: 0, height: 0 });
+      return;
+    }
+    for (var node = el; node && node !== document.body && node.parentElement; node = node.parentElement) {
+      Array.prototype.forEach.call(node.parentElement.children, function (sib) {
+        if (sib !== node && !/^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(sib.tagName)) sib.style.setProperty('display', 'none', 'important');
+      });
+    }
+    document.documentElement.style.setProperty('overflow', 'hidden', 'important');
+    var report = function () {
+      if (isolated !== id || !el.isConnected) return;
+      var r = el.getBoundingClientRect();
+      post({ type: 'isolated', id: id, top: Math.round(r.top + window.scrollY), height: Math.round(r.height) });
+    };
+    report();
+    // Bilder und Schriften laden nach – die Höhe ändert sich dann noch
+    if (isolatedSize) isolatedSize.disconnect();
+    if (window.ResizeObserver) {
+      isolatedSize = new ResizeObserver(report);
+      isolatedSize.observe(el);
+      isolatedSize.observe(document.body);
+    }
+    [300, 1000, 2500].forEach(function (ms) { setTimeout(report, ms); });
+  }
+
   function startEdit(field) {
     if (editing === field) return;
     stopEdit();
@@ -303,7 +337,7 @@
   document.addEventListener(
     'click',
     function (e) {
-      if (!adminOrigin) return; // nicht im Editor → Seite verhält sich ganz normal
+      if (!adminOrigin || isolated !== null) return; // nicht im Editor (oder nur als Miniatur) → Seite verhält sich ganz normal
       var target = e.target && e.target.closest ? e.target : null;
       if (!target) return;
       if (target.closest('[data-mediend-ui]')) return; // eigene Knöpfe der Bridge
@@ -392,7 +426,8 @@
     if (!d || d.source !== 'mediend-admin') return;
     if (!adminOrigin) {
       adminOrigin = e.origin;
-      document.head.appendChild(css);
+      // Als Miniatur ohne die Hervorhebungen des Editors
+      if (!d.thumbnail) document.head.appendChild(css);
     }
     if (d.type === 'update') {
       if (editing) deferred = d.payload;
@@ -403,6 +438,7 @@
       if (!structure) hideUi();
     }
     if (d.type === 'highlight') highlight(Number(d.id), !!d.edit, 0);
+    if (d.type === 'isolate') isolate(Number(d.id), 0);
     if (d.type === 'reload') location.reload();
   });
 

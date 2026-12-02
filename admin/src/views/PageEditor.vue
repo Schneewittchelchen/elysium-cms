@@ -329,6 +329,7 @@ const kindIcon = computed(() =>
             :page-id="page.id"
             :lang="translating ? lang : null"
             :lang-name="langName"
+            :preview-path="displayPath"
             @dirty="dirtyCount = $event"
             @changed="onContentChanged"
           />
