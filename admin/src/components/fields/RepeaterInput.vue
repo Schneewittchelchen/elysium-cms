@@ -75,7 +75,7 @@ const max = computed(() => props.field.maxItems ?? 500);
         <button type="button" class="icon-btn icon-btn-sm" :disabled="i === items.length - 1" title="Nach unten" @click="move(i, 1)"><PhArrowDown :size="13" /></button>
         <button type="button" class="icon-btn icon-btn-sm icon-btn-danger" title="Entfernen" @click="remove(i)"><PhTrash :size="13" /></button>
       </div>
-      <div v-if="!collapsed.has(keyOf(item, i))" class="border-t border-line bg-surface px-3.5 py-3.5">
+      <div v-if="!collapsed.has(keyOf(item, i))" class="rounded-b-[inherit] border-t border-line bg-surface px-3.5 py-3.5">
         <FieldForm
           :fields="field.fields ?? []"
           :model-value="item"

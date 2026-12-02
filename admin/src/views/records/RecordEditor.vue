@@ -142,7 +142,7 @@ const status = computed(() => (!live.value ? 'draft' : record.value?.contentChan
 </script>
 
 <template>
-  <div class="relative h-full overflow-y-auto">
+  <div class="relative h-full overflow-y-auto [scrollbar-gutter:stable]">
     <div v-if="loading" class="mx-auto max-w-[860px] px-12 pt-12">
       <div class="h-9 w-80 animate-pulse rounded-sm bg-sunk" />
       <div class="mt-8 h-60 animate-pulse rounded-md bg-sunk" />

@@ -94,6 +94,12 @@
     @apply h-full;
   }
 
+  /* Ein fieldset ist von Haus aus mindestens so breit wie sein breitester Inhalt (lange Dateinamen, Pfade …) –
+     in einer schmalen Spalte liefe das Formular dann rechts aus der Karte, statt die Texte zu kürzen. */
+  fieldset {
+    min-width: 0;
+  }
+
   body {
     @apply bg-frame font-sans text-[15px] leading-[1.55] text-ink antialiased;
     font-feature-settings: 'ss01', 'cv11';
