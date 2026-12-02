@@ -8,6 +8,9 @@
  *    (in Repeatern/verschachtelten Elementen mit Pfad, z. B. "items.0.question" oder "left.0.data.headline")
  * 3. Live-Änderungen empfangen:       mediend.onUpdate((json) => render(json))
  *
+ * Über Elementen der obersten Ebene blendet die Bridge im Editor Knöpfe ein: neues Element davor/danach, verschieben,
+ * duplizieren, löschen. Dafür ist im Frontend nichts weiter nötig.
+ *
  * Außerhalb des Editors (kein iframe) tut das Skript nichts.
  *
  * Sicherheit: Die Bridge vertraut nur dem Backend, von dem dieses Skript geladen wurde (dort läuft der Editor).
@@ -80,7 +83,16 @@
     '[data-mediend-element].mediend-active{outline-color:#12a150}' +
     '[data-mediend-field]{cursor:text;border-radius:3px;transition:box-shadow .15s,background-color .15s}' +
     '[data-mediend-field]:hover{box-shadow:0 0 0 2px rgba(18,161,80,.45);background-color:rgba(18,161,80,.06)}' +
-    '[data-mediend-field][contenteditable]{outline:none;box-shadow:0 0 0 2px #12a150;background-color:rgba(18,161,80,.08)}';
+    '[data-mediend-field][contenteditable]{outline:none;box-shadow:0 0 0 2px #12a150;background-color:rgba(18,161,80,.08)}' +
+    // Knöpfe der Bridge: unabhängig vom Stylesheet des Frontends (all:initial), immer über dem Inhalt
+    '.mediend-ui{all:initial;position:absolute;top:0;left:0;z-index:2147483000;pointer-events:none}' +
+    '.mediend-ui div{all:initial;position:absolute;display:flex;gap:2px;padding:3px;border-radius:10px;background:#18181b;box-shadow:0 0 0 1px rgba(255,255,255,.22),0 4px 14px rgba(0,0,0,.25);pointer-events:auto}' +
+    '.mediend-ui button{all:initial;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:#fff;cursor:pointer}' +
+    '.mediend-ui button:hover{background:rgba(255,255,255,.16)}' +
+    '.mediend-ui button[disabled]{opacity:.3;cursor:default;background:none}' +
+    '.mediend-ui .mediend-add{padding:0;border-radius:999px;background:#12a150;transform:translate(-50%,-50%)}' +
+    '.mediend-ui .mediend-add button{width:26px;height:26px;border-radius:999px}' +
+    '.mediend-ui svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}';
 
   /** Nachrichten gehen nur an den verbundenen Editor – nie an eine beliebige einbettende Seite. */
   function post(msg) {
@@ -94,9 +106,158 @@
     return el ? Number(el.getAttribute('data-mediend-element')) : null;
   }
 
+  // ---------------------------------------------------------------- Aufbau der Seite direkt in der Vorschau
+  var structure = false; // darf die Person hier Elemente anlegen, verschieben, löschen? (sagt der Editor)
+  var ui = null; // Knöpfe am Element unter der Maus
+  var uiFor = null;
+  var placed = ''; // zuletzt gesetzte Position – nur schreiben, wenn sie sich ändert
+  var hideTimer = null;
+  var ICONS = {
+    add: 'M12 5v14M5 12h14',
+    up: 'M12 19V5M6 11l6-6 6 6',
+    down: 'M12 5v14M6 13l6 6 6-6',
+    duplicate: 'M9 9h10v10H9zM5 15V5h10',
+    remove: 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12',
+  };
+  var LABELS = { up: 'Nach oben', down: 'Nach unten', duplicate: 'Duplizieren', remove: 'Löschen' };
+
+  /** Element der obersten Ebene (mit eigener Nummer) – verschachtelte Elemente gehören zu ihrem äußeren */
+  function topLevel(node) {
+    var el = node && node.closest ? node.closest('[data-mediend-element]') : null;
+    while (el && el.parentElement && el.parentElement.closest('[data-mediend-element]')) el = el.parentElement.closest('[data-mediend-element]');
+    return el && /^\d+$/.test(el.getAttribute('data-mediend-element')) ? el : null;
+  }
+  function topLevelList() {
+    return Array.prototype.filter.call(document.querySelectorAll('[data-mediend-element]'), function (el) { return topLevel(el) === el; });
+  }
+  function button(name, title, onClick) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + ICONS[name] + '"/></svg>';
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!b.disabled) onClick();
+    });
+    return b;
+  }
+  function buildUi() {
+    ui = document.createElement('div');
+    ui.className = 'mediend-ui';
+    ui.setAttribute('data-mediend-ui', '');
+    var id = function () { return Number(uiFor.getAttribute('data-mediend-element')); };
+    var tools = document.createElement('div');
+    ['up', 'down', 'duplicate', 'remove'].forEach(function (action) {
+      tools.appendChild(button(action, LABELS[action], function () { post({ type: 'structure', action: action, id: id() }); hideUi(); }));
+    });
+    var before = document.createElement('div');
+    before.className = 'mediend-add';
+    before.appendChild(button('add', 'Element davor einfügen', function () { post({ type: 'structure', action: 'insert', beforeId: id() }); }));
+    var after = document.createElement('div');
+    after.className = 'mediend-add';
+    after.appendChild(button('add', 'Element danach einfügen', function () { post({ type: 'structure', action: 'insert', afterId: id() }); }));
+    ui.appendChild(tools);
+    ui.appendChild(before);
+    ui.appendChild(after);
+    ui.addEventListener('mouseenter', function () { clearTimeout(hideTimer); });
+    ui.addEventListener('mouseleave', scheduleHide);
+    document.body.appendChild(ui);
+  }
+  function placeUi() {
+    if (!ui || !uiFor) return;
+    if (!uiFor.isConnected) return hideUi();
+    var r = uiFor.getBoundingClientRect();
+    var top = r.top + window.scrollY;
+    var left = r.left + window.scrollX;
+    var key = [top, left, r.width, r.height].join(',');
+    if (key === placed) return;
+    placed = key;
+    var parts = ui.children;
+    // Werkzeuge oben rechts im Element, die beiden „+“ mittig auf der oberen und unteren Kante
+    parts[0].style.top = top + 10 + 'px';
+    parts[0].style.left = Math.max(4, left + r.width - 10 - parts[0].offsetWidth) + 'px';
+    parts[1].style.top = top + 'px';
+    parts[1].style.left = left + r.width / 2 + 'px';
+    parts[2].style.top = top + r.height + 'px';
+    parts[2].style.left = left + r.width / 2 + 'px';
+  }
+  /** Solange die Knöpfe zu sehen sind, folgen sie ihrem Element (Bilder laden nach, das Frontend zeichnet neu, …) */
+  function follow() {
+    if (!uiFor) return;
+    placeUi();
+    requestAnimationFrame(follow);
+  }
+  function showUi(el) {
+    clearTimeout(hideTimer);
+    if (uiFor === el && ui && ui.style.display !== 'none') return;
+    if (!ui) buildUi();
+    var following = !!uiFor; // dann läuft die Schleife schon
+    uiFor = el;
+    var list = topLevelList();
+    var i = list.indexOf(el);
+    var tools = ui.children[0].children;
+    tools[0].disabled = i <= 0;
+    tools[1].disabled = i === list.length - 1;
+    ui.style.display = '';
+    placed = '';
+    placeUi();
+    if (!following) requestAnimationFrame(follow);
+  }
+  function hideUi() {
+    clearTimeout(hideTimer);
+    if (ui) ui.style.display = 'none';
+    uiFor = null;
+  }
+  function scheduleHide() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideUi, 280);
+  }
+  document.addEventListener(
+    'mouseover',
+    function (e) {
+      if (!structure || editing) return;
+      if (e.target && e.target.closest && e.target.closest('[data-mediend-ui]')) return;
+      var el = topLevel(e.target);
+      if (el) showUi(el);
+      else scheduleHide();
+    },
+    true,
+  );
+  document.addEventListener('mouseleave', scheduleHide);
+
+  function selectAll(field) {
+    var range = document.createRange();
+    range.selectNodeContents(field);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  /** Element hervorheben; nach dem Anlegen wartet das kurz, bis das Frontend es gezeichnet hat */
+  function highlight(id, edit, tries) {
+    var t = document.querySelector('[data-mediend-element="' + id + '"]');
+    if (!t) {
+      if (tries < 25) setTimeout(function () { highlight(id, edit, tries + 1); }, 120);
+      return;
+    }
+    document.querySelectorAll('.mediend-active').forEach(function (n) { n.classList.remove('mediend-active'); });
+    t.classList.add('mediend-active');
+    if (!editing) t.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Frisch angelegt: gleich im ersten Text weiterschreiben – der Platzhalter ist markiert und wird beim Tippen ersetzt
+    var first = edit && !editing ? t.querySelector('[data-mediend-field]') : null;
+    if (first) {
+      window.focus();
+      startEdit(first);
+      selectAll(first);
+    }
+  }
+
   function startEdit(field) {
     if (editing === field) return;
     stopEdit();
+    hideUi();
     editing = field;
     field.setAttribute('contenteditable', 'plaintext-only');
     if (field.contentEditable !== 'plaintext-only') field.setAttribute('contenteditable', 'true'); // ältere Browser
@@ -145,6 +306,7 @@
       if (!adminOrigin) return; // nicht im Editor → Seite verhält sich ganz normal
       var target = e.target && e.target.closest ? e.target : null;
       if (!target) return;
+      if (target.closest('[data-mediend-ui]')) return; // eigene Knöpfe der Bridge
       var el = target.closest('[data-mediend-element]');
       if (!el) {
         // Links zu fremden Adressen im Editor nicht folgen: Sonst stünde eine fremde Seite im Vorschau-Rahmen des Backends
@@ -236,14 +398,11 @@
       if (editing) deferred = d.payload;
       else deliver(d.payload);
     }
-    if (d.type === 'highlight') {
-      document.querySelectorAll('.mediend-active').forEach(function (n) { n.classList.remove('mediend-active'); });
-      var t = document.querySelector('[data-mediend-element="' + Number(d.id) + '"]');
-      if (t) {
-        t.classList.add('mediend-active');
-        if (!editing) t.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+    if (d.type === 'hello' || d.type === 'mode') {
+      structure = !!d.structure;
+      if (!structure) hideUi();
     }
+    if (d.type === 'highlight') highlight(Number(d.id), !!d.edit, 0);
     if (d.type === 'reload') location.reload();
   });
 

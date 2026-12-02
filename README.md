@@ -339,6 +339,8 @@ Unter **Visuell bearbeiten** in der Navigation läuft dein Frontend groß in der
 - **Speichern & veröffentlichen**: speichert alles und schaltet die Seite in einem Schritt live.
 - **Live speichern**: ist die Seite schon live, sind die Änderungen damit sofort sichtbar.
 
+**Seite direkt in der Vorschau aufbauen:** Fährst du über ein Element, erscheinen an seiner Ober- und Unterkante zwei „+“ (neues Element davor bzw. danach) und oben rechts Knöpfe zum Verschieben, Duplizieren und Löschen. Ein neues Element kommt mit Platzhaltertexten („Überschrift“, „Hier steht dein Text …“), damit es sofort zu sehen ist; der erste Text ist gleich markiert – einfach lostippen. Bilder und Links bleiben leer und werden wie gewohnt im Panel gesetzt. Auf einer leeren Seite steht stattdessen „Erstes Element hinzufügen“ in der Mitte. Die Knöpfe gibt es nur mit Bearbeitungsrecht und in der Standardsprache.
+
 Damit das klappt, bindet das Frontend ein kleines Skript ein und markiert seine Elemente und Textfelder:
 
 ```html

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import { PhCursorText, PhNotePencil, PhRocketLaunch, PhStack, PhTranslate, PhX } from '@phosphor-icons/vue';
+import { PhCursorText, PhNotePencil, PhPlus, PhRocketLaunch, PhStack, PhTranslate, PhX } from '@phosphor-icons/vue';
 import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsPanel.vue';
-import PreviewPane from '../components/editor/PreviewPane.vue';
+import PreviewPane, { type StructureAction } from '../components/editor/PreviewPane.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
 import { errorMessage, http } from '../lib/api';
 import { EDITOR_RELOAD, loadEditorActions, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
@@ -127,6 +127,28 @@ function onContentChanged() {
   page.value.updatedAt = new Date().toISOString();
   page.value.contentChanged = page.value.liveVersionId != null;
   markPageChanged(page.value.id);
+  // Angelegt, verschoben, gelöscht: Die Vorschau zeigt den neuen Aufbau sofort
+  requestAnimationFrame(() => preview.value?.refresh());
+}
+
+// ---------------------------------------------------------------- Aufbau direkt in der Vorschau
+/** Anlegen, Verschieben, Löschen: nur mit Bearbeitungsrecht und in der Standardsprache */
+const structural = computed(() => can('pages.edit') && !translating.value);
+function onStructure(e: StructureAction) {
+  const at = (elementId?: number) => (elementId == null ? -1 : elements.value.findIndex((x) => x.id === elementId));
+  if (e.action === 'insert') {
+    const after = at(e.afterId);
+    const before = at(e.beforeId);
+    elementsPanel.value?.insertAt(after >= 0 ? after + 1 : before >= 0 ? before : elements.value.length);
+  } else {
+    elementsPanel.value?.act(e.id, e.action);
+  }
+}
+/** Neues Element: in der Vorschau zeigen – und, wenn das Panel zu ist, gleich in den ersten Text springen */
+async function onCreated(elementId: number) {
+  if (!hintSeen.value) dismissHint();
+  await preview.value?.refresh();
+  preview.value?.focusElement(elementId, !panel.value);
 }
 
 function onPublished(updated: Page) {
@@ -247,10 +269,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         :lang="translating ? lang : null"
         :drafts="drafts"
         :selected-id="focusId"
+        :structure="structural"
         @select="onSelect"
         @edit="onInlineEdit"
+        @structure="onStructure"
         @save="dirtyCount && !busy && save()"
       />
+      <!-- Leere Seite: In der Vorschau gibt es noch nichts zum Anklicken -->
+      <div v-if="structural && elements.length === 0 && !panel" class="pointer-events-none absolute inset-0 z-10 grid place-items-center">
+        <div class="pointer-events-auto flex flex-col items-center gap-3 rounded-[18px] border border-line bg-paper px-8 py-7 text-center shadow-pop">
+          <p class="text-[15px] font-semibold">Diese Seite hat noch keine Inhalte</p>
+          <button class="btn btn-primary" @click="elementsPanel?.insertAt(0)"><PhPlus :size="15" weight="bold" /> Erstes Element hinzufügen</button>
+        </div>
+      </div>
 
       <Transition
         enter-from-class="translate-x-6 opacity-0"
@@ -279,6 +310,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
               :lang="translating ? lang : null"
               :lang-name="langName"
               :focus-id="focusId"
+              placeholders
+              @created="onCreated"
               @dirty="dirtyCount = $event"
               @drafts="drafts = $event"
               @changed="onContentChanged"
@@ -322,7 +355,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         v-if="!panel && !dirtyCount && !hintSeen"
         class="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#18181b]/90 py-1.5 pr-1.5 pl-4 text-[13px] whitespace-nowrap text-white shadow-pop ring-1 ring-white/10"
       >
-        <PhCursorText :size="15" /> Texte anklicken und direkt tippen · Klick aufs Element öffnet alle Felder
+        <PhCursorText :size="15" /> Texte anklicken und direkt tippen · Klick aufs Element öffnet alle Felder · „+“ fügt Elemente ein
         <button type="button" class="grid size-6 place-items-center rounded-full hover:bg-white/15" aria-label="Hinweis ausblenden" @click="dismissHint">
           <PhX :size="13" />
         </button>

@@ -10,8 +10,18 @@ import type { ElementDraft } from './ElementsPanel.vue';
  * Live-Vorschau: Das Frontend läuft im iframe. Über /bridge.js meldet es sich,
  * bekommt die Seite inkl. ungespeicherter Änderungen und meldet Klicks auf Elemente zurück.
  */
-const props = defineProps<{ pageId: number; path: string; lang: string | null; drafts: ElementDraft[]; selectedId: number | null; closable?: boolean }>();
-const emit = defineEmits<{ select: [id: number]; close: []; edit: [id: number, field: string, value: string]; save: [] }>();
+const props = defineProps<{
+  pageId: number;
+  path: string;
+  lang: string | null;
+  drafts: ElementDraft[];
+  selectedId: number | null;
+  closable?: boolean;
+  /** Elemente direkt in der Vorschau anlegen, verschieben, duplizieren, löschen */
+  structure?: boolean;
+}>();
+export type StructureAction = { action: 'insert'; beforeId?: number; afterId?: number } | { action: 'up' | 'down' | 'duplicate' | 'remove'; id: number };
+const emit = defineEmits<{ select: [id: number]; close: []; edit: [id: number, field: string, value: string]; save: []; structure: [action: StructureAction] }>();
 
 const frontends = computed(() => [...session.frontends, { name: 'Demo', url: `${deliveryOrigin}/demo` }]);
 // Eigene Frontends haben Vorrang vor dem eingebauten Demo-Frontend
@@ -86,8 +96,14 @@ function onMessage(e: MessageEvent) {
   if (e.data.type === 'ready') {
     connected.value = true;
     // Handschlag: erst danach nimmt die Bridge Klicks/Eingaben an und schickt Daten zurück
-    frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'hello' }, origin.value);
+    frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'hello', structure: !!props.structure }, origin.value);
     push();
+  }
+  if (e.data.type === 'structure' && props.structure) {
+    const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : undefined);
+    const { action } = e.data;
+    if (action === 'insert') emit('structure', { action, beforeId: num(e.data.beforeId), afterId: num(e.data.afterId) });
+    else if (['up', 'down', 'duplicate', 'remove'].includes(action) && num(e.data.id)) emit('structure', { action, id: e.data.id });
   }
   if (e.data.type === 'select' && typeof e.data.id === 'number') emit('select', e.data.id);
   if (e.data.type === 'save') emit('save');
@@ -97,8 +113,22 @@ function onMessage(e: MessageEvent) {
   }
 }
 
-/** Aktuellen Stand sofort senden (z. B. nach Verwerfen) */
-defineExpose({ refresh: push });
+watch(
+  () => props.structure,
+  (on) => {
+    if (connected.value && origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'mode', structure: !!on }, origin.value);
+  },
+);
+defineExpose({
+  /** Aktuellen Stand sofort senden (z. B. nach Verwerfen) */
+  refresh: push,
+  /** Element in der Vorschau zeigen; mit `edit` gleich in seinen ersten Text springen (frisch angelegt) */
+  focusElement(id: number, edit = false) {
+    // Die Tastatur gehört bis eben dem Backend (z. B. der Typ-Auswahl) – zum Weiterschreiben muss sie in die Vorschau
+    if (edit) frame.value?.focus();
+    if (origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'highlight', id, edit }, origin.value);
+  },
+});
 onMounted(() => window.addEventListener('message', onMessage));
 onBeforeUnmount(() => window.removeEventListener('message', onMessage));
 watch(src, () => (connected.value = false));
