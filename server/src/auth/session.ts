@@ -26,6 +26,8 @@ export interface AuthContext {
   user: AuthUser;
   sessionId: string;
   can(permission: string): boolean;
+  /** Gesetzt, wenn nicht die Person selbst handelt, sondern ein KI-Agent mit ihrem Agent-Token (MCP) */
+  agent?: { tokenId: number; name: string };
 }
 
 export function loadAuthUser(db: DB, userId: number): AuthUser | null {

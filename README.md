@@ -234,6 +234,22 @@ X-Mediend-Signature: sha256=<HMAC-SHA256 des Nachrichtentexts mit dem Geheimnis 
 
 Zugestellt wird im Hintergrund – das Speichern im Backend wartet nicht darauf. Antwortet der Empfänger nicht oder mit einem Serverfehler, versucht Mediend es noch zweimal (nach 2 und 15 Sekunden); Weiterleitungen werden nicht verfolgt. **Testnachricht senden** schickt sofort ein `ping`, das **Zustellprotokoll** zeigt die letzten 50 Nachrichten je Webhook mit Ergebnis und Dauer. Anlegen dürfen Webhooks nur Benutzer mit dem Recht „Einstellungen verwalten“.
 
+### KI-Agenten (MCP)
+
+Mediend ist selbst ein Werkzeug für KI-Agenten: Über das [Model Context Protocol](https://modelcontextprotocol.io) lesen und pflegen Claude, Cursor oder eigene Agenten Seiten, Elemente, Datensätze, Alt-Texte und Übersetzungen.
+
+1. Unter **API-Zugriff** einen Token vom Typ **Agent** (oder **Agent · nur lesen**) anlegen.
+2. Im Agenten als MCP-Server vom Typ „HTTP“ eintragen – Adresse `https://cms.example.com/api/mcp`, Header `Authorization: Bearer mdt_…`. In Claude Code:
+
+```bash
+claude mcp add --transport http mediend https://cms.example.com/api/mcp \
+  --header "Authorization: Bearer mdt_…"
+```
+
+Ein Agent-Token handelt **als das Konto, das ihn angelegt hat** – mit dessen heutigen Rechten und Seitenbereichen, nicht mehr. Wird dem Konto ein Recht entzogen, verliert es der Agent im selben Moment; ist das Konto deaktiviert oder gelöscht, gilt der Token nicht mehr. Jedes Werkzeug ruft intern dieselbe Route auf wie die Oberfläche, es gelten also dieselben Regeln: Änderungen landen im Arbeitsstand und sind erst nach `publish_page` live, Gelöschtes liegt im Papierkorb, und im Verlauf steht bei jeder Aktion „über Agent-Token …“. Benutzer, Rollen, Tokens und Einstellungen sind für Agenten nicht erreichbar.
+
+Werkzeuge: `site_info`, `list_pages`, `get_page`, `list_content_types`, `search`, `list_records`, `get_record`, `list_media`, `get_page_translation` (lesen) · `create_page`, `update_page`, `move_page`, `publish_page`, `unpublish_page`, `delete_page`, `add_element`, `update_element`, `move_element`, `delete_element`, `create_record`, `update_record`, `publish_record`, `unpublish_record`, `delete_record`, `update_media`, `set_page_translation`, `set_element_translation` (schreiben).
+
 ### Weitere Endpunkte
 
 | Endpunkt | Inhalt |
@@ -763,6 +779,7 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Passwörter** mit scrypt gehasht; mind. 10 Zeichen. Konto wird nach 5 Fehlversuchen 15 Minuten gesperrt (Zähler atomar, auch bei parallelen Anfragen); Login ist zusätzlich rate-limitiert. Unbekannte E-Mails, falsche Passwörter und gesperrte Konten bekommen dieselbe Antwort in derselben Zeit – man kann nicht herausfinden, welche Konten existieren.
 - **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions.
 - **Anmeldeschutz (freiwillig je Konto):** zweiter Faktor per Authenticator-App (TOTP; jeder Code gilt einmal, falsche Codes zählen wie falsche Passwörter, Wiederherstellungscodes liegen nur als Hash in der Datenbank) und Passkeys (WebAuthn, immer mit Prüfung der Person am Gerät, gebunden an die Adresse des Backends – eine nachgebaute Anmeldeseite unter fremder Adresse bekommt keine gültige Antwort). Einrichten und Entfernen brauchen das aktuelle Passwort. Das Geheimnis der Authenticator-App steht in der Datenbank (und damit in Sicherungen) – die Datei ist nur für den Dienst lesbar.
+- **KI-Agenten (MCP):** nur mit Agent-Token; der Agent hat genau die Rechte des Kontos hinter dem Token, alle Prüfungen laufen über dieselben Routen wie in der Oberfläche. Webseiten fremder Adressen werden abgewiesen.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: mediend`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
 - **Rechte** werden serverseitig bei jedem Request geprüft; Schutz gegen Rechteausweitung (siehe Rollen). Was öffentlich sichtbar wird, entscheidet nur, wer veröffentlichen darf – auch Umwandeln in Ordner oder Verschieben veröffentlichter Seiten in andere Bereiche. Preview-Tokens (zeigen Entwürfe) gibt es nur mit Leserecht auf Seiten.
 - **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Der Seitenbaum ist höchstens 60 Ebenen tief.
