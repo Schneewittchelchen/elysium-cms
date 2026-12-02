@@ -7,6 +7,7 @@ import {
   PhDatabase,
   PhFileText,
   PhFolderSimple,
+  PhBookOpen,
   PhGearSix,
   PhHouseLine,
   PhImages,
@@ -63,6 +64,7 @@ const staticItems = computed<Item[]>(() =>
     { id: 'nav-ext', group: 'Bereiche', label: 'Extensions', icon: PhPuzzlePiece, run: go('/extensions'), perm: 'extensions.manage' },
     { id: 'nav-log', group: 'Bereiche', label: 'Verlauf', icon: PhClockCounterClockwise, run: go('/activity'), perm: 'audit.view' },
     { id: 'nav-settings', group: 'Bereiche', label: 'Einstellungen', icon: PhGearSix, run: go('/settings'), perm: 'settings.manage' },
+    { id: 'nav-docs', group: 'Bereiche', label: 'Dokumentation', icon: PhBookOpen, run: go('/docs') },
     { id: 'nav-account', group: 'Bereiche', label: 'Mein Konto', icon: PhUserCircle, run: go('/account') },
   ].filter((i) => !i.perm || can(i.perm)),
 );
