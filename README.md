@@ -43,6 +43,31 @@ npx create-mediend meine-seite --config install.json --no-start
 > Solange `create-mediend` noch nicht auf npm veröffentlicht ist, geht dasselbe lokal aus diesem Repo:
 > `node packages/create-mediend/index.mjs meine-seite`
 
+### Variante A ohne npm: aus der Installer-Datei (`.tgz`)
+
+Du hast eine Datei `create-mediend-<version>.tgz` bekommen (oder mit `npm run pack:installer` selbst erzeugt)? Sie enthält den Installer samt dem ganzen Projekt als Vorlage – mehr brauchst du nicht.
+
+1. **Voraussetzung:** Node.js 22 oder neuer (`node -v`) und eine Internetverbindung, damit die Abhängigkeiten geladen werden können.
+2. **Im Terminal** in den Ordner wechseln, in dem das neue Projekt entstehen soll, und den Installer mit dem Pfad zur Datei starten:
+
+   ```bash
+   npx ./create-mediend-0.4.0.tgz meine-seite
+   ```
+
+   Liegt die Datei woanders, den ganzen Pfad angeben, z. B. `npx ~/Downloads/create-mediend-0.4.0.tgz meine-seite`. Wichtig ist das `./` bzw. der Pfad davor – ohne ihn sucht `npx` ein Paket dieses Namens auf npm.
+3. **Fragen beantworten** – dieselben wie oben: Website-Name, Port, Frontend-Adressen, dein Admin-Zugang, Beispielseiten, Extensions.
+4. Der Installer legt den Ordner `meine-seite` an, lädt die Abhängigkeiten, richtet die Datenbank ein und startet auf Wunsch gleich das Backend im Browser.
+
+Später wieder starten:
+
+```bash
+cd meine-seite
+npm start        # alles auf einem Port (http://localhost:4000/admin/)
+npm run dev      # Entwicklung mit Hot Reload
+```
+
+Ohne Rückfragen (z. B. auf einem Server) geht es genauso mit einer Konfigurationsdatei: `npx ./create-mediend-0.4.0.tgz meine-seite --config install.json --no-start` (Aufbau der Datei siehe oben).
+
 ### Variante B: Repo klonen + Browser-Wizard
 
 Voraussetzung: **Node.js 22** oder neuer.
@@ -718,11 +743,13 @@ Einstellungen wie Port oder öffentliche URL können in einer `.env` im Projekto
 npm run pack:installer        # erzeugt create-mediend-<version>.tgz im Projektordner
 ```
 
-Diese eine Datei verschicken. Der Empfänger braucht nur Node.js 22+ und Internet für die Abhängigkeiten:
+Diese eine Datei verschicken. Der Empfänger braucht nur Node.js 22+ und Internet für die Abhängigkeiten und folgt der Anleitung unter [Schnellstart → aus der Installer-Datei](#variante-a-ohne-npm-aus-der-installer-datei-tgz):
 
 ```bash
-npx ./create-mediend-0.2.0.tgz meine-seite
+npx ./create-mediend-<version>.tgz meine-seite
 ```
+
+In die Datei kommt nur, was Git verwaltet. Gibt es nicht eingecheckte Änderungen, bricht das Packen ab, damit nichts Lokales hineingerät – erst committen, oder bewusst mit `MEDIEND_PACK_DIRTY=1 npm run pack:installer` packen.
 
 ## create-mediend auf npm veröffentlichen
 
