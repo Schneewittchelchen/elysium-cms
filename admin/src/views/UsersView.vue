@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
-import { PhDotsThree, PhKey, PhLockSimpleOpen, PhPencilSimple, PhPlus, PhTrash, PhUsers } from '@phosphor-icons/vue';
+import { PhDotsThree, PhKey, PhLockSimpleOpen, PhPencilSimple, PhPlus, PhShieldCheck, PhShieldSlash, PhTrash, PhUsers } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import Modal from '../components/Modal.vue';
@@ -106,6 +106,28 @@ async function unlock(u: AdminUser) {
   }
 }
 
+/** Was jemand zusätzlich zum Passwort eingerichtet hat – für den Hinweis in der Liste */
+function protection(u: AdminUser): string {
+  return [u.twoFactor ? 'Authenticator-App' : '', u.passkeys ? (u.passkeys === 1 ? '1 Passkey' : `${u.passkeys} Passkeys`) : ''].filter(Boolean).join(' und ');
+}
+
+async function resetSecurity(u: AdminUser) {
+  const ok = await confirmDialog({
+    title: 'Anmeldeschutz zurücksetzen?',
+    message: `${protection(u)} von ${u.name} ${u.twoFactor && u.passkeys ? 'werden' : 'wird'} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.`,
+    confirmLabel: 'Zurücksetzen',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await http.post(`/api/admin/users/${u.id}/reset-security`);
+    toast.success('Anmeldeschutz zurückgesetzt');
+    await load();
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
 function toggleRole(id: number) {
   editor.roleIds = editor.roleIds.includes(id) ? editor.roleIds.filter((r) => r !== id) : [...editor.roleIds, id];
 }
@@ -154,15 +176,19 @@ function toggleRole(id: number) {
                 <span v-if="u.isLocked" class="badge badge-danger">Gesperrt</span>
                 <span v-else-if="!u.isActive" class="badge">Deaktiviert</span>
                 <span v-else class="inline-flex items-center gap-1.5 text-[14px]"><span class="size-1.5 rounded-full bg-published" /> Aktiv</span>
+                <PhShieldCheck v-if="u.twoFactor || u.passkeys" :size="16" class="ml-2 inline-block align-[-3px] text-ink-3" :title="`Zusätzlich geschützt: ${protection(u)}`" />
               </td>
               <td class="text-[14px] text-ink-2">{{ relativeTime(u.lastLoginAt) }}</td>
               <td class="text-right">
-                <PopMenu :width="200">
+                <PopMenu :width="250">
                   <template #trigger>
                     <button class="icon-btn" aria-label="Aktionen"><PhDotsThree :size="18" weight="bold" /></button>
                   </template>
                   <button class="menu-item" @click="openEditor(u)"><PhPencilSimple :size="16" /> Bearbeiten</button>
                   <button v-if="u.isLocked" class="menu-item" @click="unlock(u)"><PhLockSimpleOpen :size="16" /> Entsperren</button>
+                  <button v-if="(u.twoFactor || u.passkeys) && u.id !== session.user?.id" class="menu-item" @click="resetSecurity(u)">
+                    <PhShieldSlash :size="16" /> Anmeldeschutz zurücksetzen
+                  </button>
                   <template v-if="u.id !== session.user?.id">
                     <div class="mx-1 my-[5px] h-px bg-line" />
                     <button class="menu-item menu-item-danger" @click="remove(u)"><PhTrash :size="16" /> Löschen</button>

@@ -437,6 +437,13 @@ Mitgelieferte Rollen:
 | Redaktion | Seiten anlegen, bearbeiten, veröffentlichen, löschen; Medien |
 | Autor | Seiten anlegen und bearbeiten, Medien – **nicht** veröffentlichen oder löschen |
 
+**Anmeldeschutz (freiwillig):** Unter „Mein Konto“ kann jede Person für sich zwei Dinge einschalten – nichts davon ist Pflicht:
+
+- **Authenticator-App:** Beim Anmelden fragt Mediend nach dem Passwort zusätzlich einen sechsstelligen Code ab (Google Authenticator, 1Password, Authy …). Beim Einrichten gibt es zehn Wiederherstellungscodes für den Fall, dass das Gerät weg ist – sie werden nur einmal angezeigt.
+- **Passkeys:** Anmelden ohne Passwort, mit Fingerabdruck, Gesicht oder Geräte-PIN („Mit Passkey anmelden“ auf der Anmeldeseite). Ein Passkey ersetzt Passwort und Code. Passkeys brauchen https (oder localhost) und einen Domainnamen; hinter einem Reverse Proxy muss `MEDIEND_PUBLIC_URL` gesetzt sein, weil der Passkey an genau diese Adresse gebunden wird.
+
+Einrichten, Ausschalten und neue Codes verlangen jeweils das aktuelle Passwort. Hat jemand sein Gerät verloren, setzt ein Administrator den Schutz in der Benutzerliste zurück („Anmeldeschutz zurücksetzen“) – oder du per CLI: `npm run cli -- reset-2fa`. In der Benutzerliste zeigt ein Schild-Symbol, wer zusätzlich geschützt ist.
+
 Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
 
 **Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche. Die Beschränkung gilt durchgängig: Sie können weder sich noch anderen eine Rolle mit größerem Bereich geben, keine Konten mit größerem Bereich verwalten, keine Preview-Tokens anlegen und fremde Entwürfe auch nicht über die Vorschau abrufen.
@@ -665,6 +672,7 @@ Füllen und SEO-Angaben stehen im Verlauf unter **KI-Seiten** und lassen sich do
 npm run cli -- install            # Installation im Terminal (Alternative zum Browser-Wizard)
 npm run cli -- create-user        # Benutzer anlegen
 npm run cli -- reset-password     # Passwort zurücksetzen & Konto entsperren (z. B. wenn du dich ausgesperrt hast)
+npm run cli -- reset-2fa          # Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
 npm run cli -- status             # Zustand anzeigen
 ```
 
@@ -752,6 +760,7 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 
 - **Passwörter** mit scrypt gehasht; mind. 10 Zeichen. Konto wird nach 5 Fehlversuchen 15 Minuten gesperrt (Zähler atomar, auch bei parallelen Anfragen); Login ist zusätzlich rate-limitiert. Unbekannte E-Mails, falsche Passwörter und gesperrte Konten bekommen dieselbe Antwort in derselben Zeit – man kann nicht herausfinden, welche Konten existieren.
 - **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions.
+- **Anmeldeschutz (freiwillig je Konto):** zweiter Faktor per Authenticator-App (TOTP; jeder Code gilt einmal, falsche Codes zählen wie falsche Passwörter, Wiederherstellungscodes liegen nur als Hash in der Datenbank) und Passkeys (WebAuthn, immer mit Prüfung der Person am Gerät, gebunden an die Adresse des Backends – eine nachgebaute Anmeldeseite unter fremder Adresse bekommt keine gültige Antwort). Einrichten und Entfernen brauchen das aktuelle Passwort. Das Geheimnis der Authenticator-App steht in der Datenbank (und damit in Sicherungen) – die Datei ist nur für den Dienst lesbar.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: mediend`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
 - **Rechte** werden serverseitig bei jedem Request geprüft; Schutz gegen Rechteausweitung (siehe Rollen). Was öffentlich sichtbar wird, entscheidet nur, wer veröffentlichen darf – auch Umwandeln in Ordner oder Verschieben veröffentlichter Seiten in andere Bereiche. Preview-Tokens (zeigen Entwürfe) gibt es nur mit Leserecht auf Seiten.
 - **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Der Seitenbaum ist höchstens 60 Ebenen tief.
