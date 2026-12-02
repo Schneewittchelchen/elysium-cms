@@ -196,7 +196,7 @@ Im Backend sucht die Befehlspalette (**⌘K**) genauso: neben Seitentiteln auch 
 
 Öffentliche Antworten der Delivery-API tragen ein **ETag**. Wer die aktuelle Fassung schon hat – Browser, CDN, Build-Werkzeug –, bekommt auf die Nachfrage (`If-None-Match`) nur `304 Not Modified` statt noch einmal das ganze JSON. Das passiert von selbst; Browser machen es ohne Zutun.
 
-Steht ein CDN oder Proxy vor Mediend, lässt sich unter **Einstellungen → Auslieferung → Zwischenspeichern in CDNs** eine Dauer wählen (1 Minute bis 1 Stunde). Dann antworten CDNs so lange aus ihrem Speicher und frischen im Hintergrund auf (`s-maxage` + `stale-while-revalidate`) – Änderungen kommen dort entsprechend später an. Antworten, die von einem Token, der Anmeldung oder `?preview=1` abhängen, werden nie zwischengespeichert.
+Steht ein CDN oder Proxy vor Mediend, lässt sich unter **Einstellungen → Auslieferung → Zwischenspeichern in CDNs** eine Dauer wählen (1 Minute bis 1 Stunde). Dann antworten CDNs so lange aus ihrem Speicher und frischen im Hintergrund auf (`s-maxage` + `stale-while-revalidate`) – Änderungen kommen dort entsprechend später an. Antworten, die von einem Token, der Anmeldung oder `?preview=1` abhängen, werden nie zwischengespeichert. Das wirkt nur, wenn `MEDIEND_PUBLIC_URL` gesetzt ist: Ohne feste Adresse stammen die Medien-URLs in den Antworten aus dem Host-Header der Anfrage – so etwas darf kein CDN für alle festhalten.
 
 ### TypeScript-Typen & Vue-Gerüst
 
@@ -594,7 +594,7 @@ Content-Type: application/json
 Antwort: `{ "ok": true, "message": "<Dankesmeldung>" }` – oder `422` mit `fields: { "1": "Das ist keine gültige E-Mail-Adresse." }` (Schlüssel = Position des Felds).
 
 - **Geprüft wird auf dem Server:** Pflichtfelder, Form der E-Mail-Adresse, Längen. Angenommen wird nur für Formulare auf veröffentlichten Seiten.
-- **Spam-Schutz ohne Captcha:** `website` ist ein Feld, das Menschen nicht sehen und leer lassen – ist es ausgefüllt, oder kommt die Einsendung schneller als nach 1,5 Sekunden (`elapsedMs`), antwortet Mediend freundlich und speichert nichts. Dazu höchstens 6 Einsendungen pro Minute je Absender.
+- **Spam-Schutz ohne Captcha:** `website` ist ein Feld, das Menschen nicht sehen und leer lassen – ist es ausgefüllt, oder kommt die Einsendung schneller als nach 1,5 Sekunden (`elapsedMs`), antwortet Mediend freundlich und speichert nichts. Dazu höchstens 6 Einsendungen pro Minute je Absender. `elapsedMs` muss mitkommen – fehlt es ganz, lehnt Mediend mit 400 ab, damit ein Frontend das Vergessen bemerkt.
 - **Datenschutz:** Gespeichert werden nur die Eingaben und die Seite – keine IP-Adresse. Einsendungen werden nach 180 Tagen von selbst gelöscht (einstellbar).
 - **Benachrichtigung:** In den Einstellungen der Extension lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine E-Mail oder Chat-Nachricht macht. (E-Mails verschickt Mediend selbst nicht.)
 - Eine fertige Vue-Komponente steckt im Nuxt-Beispiel (`components/mediend/elements/Formular.vue`). Das Formular gehört direkt auf die Seite, nicht in Spalten.
@@ -708,6 +708,11 @@ Betreibe Mediend hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) un
 
 `MEDIEND_TRUST_PROXY=true` glaubt den `X-Forwarded-*`-Headern nur von Proxys auf demselben Rechner oder im privaten Netz (Loopback, 10.x, 172.16–31.x, 192.168.x). Steht dein Proxy woanders, trag seine Adresse(n) ein, z. B. `MEDIEND_TRUST_PROXY=203.0.113.10`. Clients aus dem Internet können ihre IP oder den Hostnamen so nicht fälschen.
 
+Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit die Bremse für Anmeldeversuche und die Limits pro Adresse umgehen):
+
+- Der Proxy muss `X-Forwarded-For` selbst setzen. Ein nacktes `proxy_pass` in nginx reicht den Header des Besuchers unverändert durch – dort `proxy_set_header X-Forwarded-For $remote_addr;` (und `X-Forwarded-Proto`/`X-Forwarded-Host`) ergänzen. Caddy und Traefik setzen ihn von sich aus.
+- Können Rechner im selben privaten Netz den Port direkt erreichen (Intranet, VPN, Container-Netz), statt `true` genau den Proxy eintragen: `MEDIEND_TRUST_PROXY=loopback` (Proxy auf demselben Rechner) oder seine Adresse.
+
 ### Umgebungsvariablen
 
 | Variable | Standard | Bedeutung |
@@ -749,6 +754,16 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: mediend`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
 - **Rechte** werden serverseitig bei jedem Request geprüft; Schutz gegen Rechteausweitung (siehe Rollen). Was öffentlich sichtbar wird, entscheidet nur, wer veröffentlichen darf – auch Umwandeln in Ordner oder Verschieben veröffentlichter Seiten in andere Bereiche. Preview-Tokens (zeigen Entwürfe) gibt es nur mit Leserecht auf Seiten.
+- **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Der Seitenbaum ist höchstens 60 Ebenen tief.
+- **Preview-Token** gelten nur, solange das Konto, das sie angelegt hat, selbst alle Entwürfe sehen dürfte: aktiv, mit dem Recht „Seiten ansehen“ und ohne Beschränkung auf Seitenbereiche. Sonst zeigen seine Token keine Entwürfe mehr (dann einen neuen anlegen).
+- **Ausgehende Anfragen** (Webhooks, Benachrichtigungen von Extensions über `ctx.post`) erreichen im Produktivbetrieb keine internen Adressen. Geprüft wird die Adresse, zu der die Verbindung tatsächlich aufgebaut wird (auch IPv6-Schreibweisen mit eingebetteter IPv4-Adresse); Weiterleitungen werden nicht verfolgt. Extensions sollten für im Backend einstellbare Adressen `ctx.post` statt `fetch` verwenden.
+- **Bild-Varianten** sind begrenzt: pro Bild 60 Varianten bzw. 48 MB, alle zusammen 2 GB – verdrängt wird, was am längsten niemand abgerufen hat.
+- **Anmeldung:** Fünf falsche Passwörter pausieren nur den Absender (IP-Adresse bzw. IPv6-/64-Netz) für 15 Minuten – das Konto selbst lässt sich so nicht aussperren. Erst 50 Fehlversuche in 15 Minuten von vielen Absendern sperren das Konto für alle. E-Mail-Adresse und Passwort ändert man nur mit dem aktuellen Passwort.
+- **Fotos** werden ohne Standort gespeichert: GPS-Angaben in JPEGs entfernt Mediend beim Hochladen (ohne das Bild neu zu kodieren).
+- **Extensions:** Einstellungen ändern und Aufgaben von Hand starten darf nur, wer neben „Extensions verwalten“ auch die Rechte hat, die die Extension selbst vergibt. Antworten von Extension-Routen werden nicht zwischengespeichert, solange die Extension das nicht selbst festlegt.
+- **Weiterleitungen:** Wer auf Seitenbereiche beschränkt ist, sieht und legt nur Weiterleitungen zu Seiten in seinem Bereich an.
+- **Import „Ersetzen“** legt vorher automatisch eine Sicherung an.
+- **Dateirechte:** Die Datenbank (samt -wal/-shm) ist nur für den Benutzer lesbar, unter dem Mediend läuft (0600).
 - **Caching:** Antworten mit Token oder Session sind `private, no-store` mit `Vary: Authorization, Cookie` – nichts Geschütztes landet in einem CDN.
 - **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext („secret“ gibt es nur für Felder der obersten Ebene). In eigenen Routen filtert `pageAllowed(req, pageId)` nach den Seitenbereichen des Benutzers.
 - **Eingaben** werden mit Zod bzw. gegen die Felddefinitionen validiert; unbekannte Felder werden verworfen. Richtext wird gegen eine Whitelist neu aufgebaut, `javascript:`-Links fliegen raus.

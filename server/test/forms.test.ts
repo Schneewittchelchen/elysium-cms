@@ -10,7 +10,7 @@ afterEach(async () => {
 const api = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: unknown, cookie = t.token) => t.req({ method, url, payload: payload as object, cookie });
 /** Besucher: ohne Anmeldung, ohne den Header des Backends, von einer fremden Adresse */
 const submit = (elementId: number, payload: unknown, ip = '203.0.113.7') =>
-  t.app.inject({ method: 'POST', url: `/api/ext/forms/submit/${elementId}`, payload: payload as object, remoteAddress: ip, headers: { origin: 'https://www.example.com' } });
+  t.app.inject({ method: 'POST', url: `/api/ext/forms/submit/${elementId}`, payload: { elapsedMs: 5000, ...(payload as object) }, remoteAddress: ip, headers: { origin: 'https://www.example.com' } });
 const MODULE = '/api/admin/modules/forms/einsendungen';
 interface View {
   blocks: { type: string; items?: { label: string; value: unknown }[]; rows?: { id: number; page: string; content: string; state: string }[] }[];
