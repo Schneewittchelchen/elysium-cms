@@ -340,6 +340,10 @@ Jedes Element hat neben **Inhalt** einen Tab **Einstellungen**:
 
 Im eingeklappten Element zeigen kleine Hinweise, ob es geplant, abgelaufen oder auf Umgebungen beschränkt ist.
 
+### Elemente in der Seitenansicht
+
+Unter **Seiten** steht jedes Element eingeklappt als Zeile; ein Klick klappt seine Felder direkt darunter auf, alle Aktionen (verschieben, kopieren, duplizieren, ausblenden, löschen) liegen hinter „⋯“. Mit dem Schalter **Vorschau aus dem Frontend** zeigt jede Zeile zusätzlich eine Miniatur, die dein Frontend selbst rendert – genau so, wie das Element auf der Website aussieht (gespeicherter Arbeitsstand, auch bei Entwürfen). Dafür lädt das Backend die Seite je Element klein im Hintergrund, sobald die Zeile in Sicht kommt; nötig ist nur die Bridge, die auch „Visuell bearbeiten“ braucht. Antwortet das Frontend nicht, bleibt es bei den Zeilen: Titel, Typ, kurzer Auszug und das erste Bild.
+
 ### Elemente kopieren, einfügen & duplizieren
 
 Jedes Element hat beim Hovern **Kopieren** und **Duplizieren**. Kopierte Elemente lassen sich auf derselben oder jeder anderen Seite einfügen – zwischen zwei Elementen (neben dem „+“) oder unten neben „Element hinzufügen“. Die Zwischenablage gilt auch über Browser-Tabs hinweg und bleibt erhalten, bis du sie leerst (×) – so kannst du ein Element mehrfach einfügen.

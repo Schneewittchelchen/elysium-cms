@@ -270,6 +270,10 @@
   .menu-item + .menu-item {
     @apply mt-1.5;
   }
+  /* Gerade nicht möglich (z. B. „Nach oben“ beim ersten Element): sichtbar zurückgenommen, ohne Hover-Fläche */
+  .menu-item:disabled {
+    @apply cursor-default text-ink-3 hover:bg-transparent;
+  }
   .menu-item-danger {
     @apply text-danger hover:bg-danger-soft [&>svg]:text-danger;
   }
