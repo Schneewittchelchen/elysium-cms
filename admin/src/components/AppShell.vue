@@ -112,10 +112,11 @@ async function signOut() {
 
 <template>
   <div class="flex h-full bg-frame p-2">
-    <!-- Seitenleiste liegt direkt auf dem Rahmen -->
+    <!-- Seitenleiste liegt direkt auf dem Rahmen. Rechts 8px mehr Innenabstand als links: Links kommt der Rahmen
+         (p-2) dazu – so ist der Abstand zum Fensterrand genau so groß wie der zur Arbeitsfläche. Oben wie unten gleich. -->
     <nav
-      class="flex shrink-0 flex-col pt-3 pb-2 transition-[width] duration-200 ease-snap"
-      :class="collapsed ? 'w-[68px] px-2' : 'w-[260px] px-3'"
+      class="flex shrink-0 flex-col pt-3 pb-3 transition-[width] duration-200 ease-snap"
+      :class="collapsed ? 'w-[68px] pr-4 pl-2' : 'w-[268px] pr-5 pl-3'"
       aria-label="Hauptnavigation"
     >
       <div class="mb-5 flex items-center" :class="collapsed ? 'flex-col gap-3' : 'gap-1'">
@@ -171,12 +172,12 @@ async function signOut() {
           >
             <a
               :href="href"
-              class="mb-0.5 flex h-10 items-center gap-3 rounded-[10px] border text-[15px] no-underline transition-colors hover:no-underline"
+              class="mb-1.5 flex h-10 items-center gap-3 rounded-[10px] border text-[15px] no-underline transition-colors hover:no-underline"
               :title="collapsed ? item.label : undefined"
               :class="[
-                // Aktiv: schlichte, flache Fläche (kein Rand, kein Schatten) – eingeklappt als Quadrat
+                // Aktiv: dieselbe Bubble wie das geöffnete Profil und seine Menüs – Fläche, Rand, leichter Schatten
                 (item.exact ? isExactActive : isActive)
-                  ? 'border-transparent bg-ink/[0.08] font-medium text-ink'
+                  ? 'border-line bg-surface font-medium text-ink shadow-card'
                   : 'border-transparent text-ink-2 hover:bg-ink/[0.05] hover:text-ink',
                 collapsed ? 'mx-auto w-10 justify-center' : 'px-3',
               ]"
@@ -194,11 +195,16 @@ async function signOut() {
         </div>
       </div>
 
-      <PopMenu align="left" :width="244">
-        <template #trigger>
+      <!-- Ausgeklappt: so breit wie die Leiste und direkt über dem Profil. Eingeklappt: rechts daneben. -->
+      <PopMenu align="left" :width="244" :placement="collapsed ? 'right' : 'top'" :match-width="!collapsed" :offset="collapsed ? 16 : 12">
+        <!-- Geöffnet sieht das Profil aus wie das Menü darüber: gleiche Fläche, Rand, Rundung und Schatten -->
+        <template #trigger="{ open: menuOpen }">
           <button
-            class="flex items-center gap-3 rounded-[12px] py-2 text-left transition-colors hover:bg-ink/[0.05]"
-            :class="collapsed ? 'w-[52px] justify-center' : 'w-[236px] px-2'"
+            class="flex items-center gap-3 rounded-md border py-2 text-left transition-[background-color,border-color,box-shadow]"
+            :class="[
+              collapsed ? 'w-[52px] justify-center' : 'w-full px-2',
+              menuOpen ? 'border-line bg-surface shadow-float' : 'border-transparent hover:bg-ink/[0.05]',
+            ]"
             :title="collapsed ? session.user?.name : undefined"
           >
             <span class="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-[13px] font-semibold text-surface">
@@ -211,28 +217,59 @@ async function signOut() {
             <PhCaretUpDown v-if="!collapsed" :size="15" class="shrink-0 text-ink-3" />
           </button>
         </template>
-        <div class="border-b border-line px-3 pt-2 pb-3">
-          <p class="font-medium">{{ session.user?.name }}</p>
-          <p class="truncate text-[13.5px] text-ink-3">{{ session.user?.email }}</p>
-        </div>
-        <div class="pt-1">
-          <button class="menu-item" @click="router.push('/account')"><PhUserCircle :size="18" /> Mein Konto</button>
-          <button class="menu-item" @click="toggleTheme">
-            <PhSun v-if="isDark" :size="18" />
-            <PhMoon v-else :size="18" />
-            {{ isDark ? 'Helles Design' : 'Dunkles Design' }}
-          </button>
-          <div class="mx-1 my-[5px] h-px bg-line" />
-          <button class="menu-item" @click="signOut"><PhSignOut :size="18" /> Abmelden</button>
-        </div>
+        <!-- Einträge im selben Raster wie die Navigation darüber: Symbol und Text stehen auf derselben Linie.
+             Der Name steht schon im Auslöser – hier nur, was dort fehlt (die Anmelde-Adresse). -->
+        <p class="truncate px-[15px] pt-1.5 pb-2 text-[13.5px] text-ink-3" :title="session.user?.email">{{ session.user?.email }}</p>
+        <button class="profile-item" @click="router.push('/account')"><PhUserCircle :size="19" /> Mein Konto</button>
+        <button class="profile-item" @click="toggleTheme">
+          <PhSun v-if="isDark" :size="19" />
+          <PhMoon v-else :size="19" />
+          {{ isDark ? 'Helles Design' : 'Dunkles Design' }}
+        </button>
+        <div class="mx-[7px] my-[5px] h-px bg-line" />
+        <button class="profile-item" @click="signOut"><PhSignOut :size="19" /> Abmelden</button>
       </PopMenu>
     </nav>
 
     <!-- Arbeitsfläche -->
-    <main class="min-w-0 flex-1 overflow-hidden rounded-[18px] bg-paper shadow-[0_0_0_1px_rgb(16_16_20/0.05),0_1px_4px_rgb(16_16_20/0.06)]">
+    <main class="min-w-0 flex-1 overflow-hidden rounded-[18px] bg-paper shadow-[0_0_0_1px_var(--line)]">
       <RouterView />
     </main>
 
     <CommandPalette />
   </div>
 </template>
+
+<style scoped>
+/* Wie die Einträge der Navigation: gleiche Höhe, Schrift, Farbe und Symbolposition */
+/* Genau so breit wie die Trennlinie (mx-[7px]) – auch die Hover-Fläche ragt nicht darüber hinaus */
+.profile-item {
+  display: flex;
+  height: 40px;
+  width: calc(100% - 14px);
+  margin: 0 7px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 8px;
+  padding: 0 8px;
+  text-align: left;
+  font-size: 15px;
+  color: var(--ink-2);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.profile-item + .profile-item {
+  margin-top: 6px;
+}
+.profile-item:hover,
+.profile-item:focus-visible {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+  outline: none;
+}
+.profile-item :deep(svg) {
+  flex: none;
+  color: var(--ink-3);
+}
+</style>

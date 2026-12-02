@@ -320,7 +320,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
       <p
         v-if="!panel && !dirtyCount && !hintSeen"
-        class="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink/85 py-1.5 pr-1.5 pl-4 text-[13px] whitespace-nowrap text-white shadow-pop"
+        class="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#18181b]/90 py-1.5 pr-1.5 pl-4 text-[13px] whitespace-nowrap text-white shadow-pop ring-1 ring-white/10"
       >
         <PhCursorText :size="15" /> Texte anklicken und direkt tippen · Klick aufs Element öffnet alle Felder
         <button type="button" class="grid size-6 place-items-center rounded-full hover:bg-white/15" aria-label="Hinweis ausblenden" @click="dismissHint">
