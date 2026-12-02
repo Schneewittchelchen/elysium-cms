@@ -36,10 +36,12 @@ const MARKS: Record<string, (attrs: Json) => Json | undefined | false> = {
 };
 
 const MAX_DEPTH = 20;
+const own = (list: object, key: string) => Object.prototype.hasOwnProperty.call(list, key);
 
 function cleanNode(node: unknown, depth: number): Json | null {
   if (!isPlainObject(node) || typeof node.type !== 'string' || depth > MAX_DEPTH) return null;
-  const attrFn = NODE_ATTRS[node.type];
+  // Nur eigene Einträge der Liste: Sonst gälte z. B. „constructor“ als erlaubter Typ – mit beliebigen Attributen
+  const attrFn = own(NODE_ATTRS, node.type) ? NODE_ATTRS[node.type] : undefined;
   if (!attrFn) return null;
 
   const out: Json = { type: node.type };
@@ -52,7 +54,7 @@ function cleanNode(node: unknown, depth: number): Json | null {
     if (Array.isArray(node.marks)) {
       const marks: Json[] = [];
       for (const m of node.marks) {
-        if (!isPlainObject(m) || typeof m.type !== 'string' || !MARKS[m.type]) continue;
+        if (!isPlainObject(m) || typeof m.type !== 'string' || !own(MARKS, m.type) || !MARKS[m.type]) continue;
         const markAttrs = MARKS[m.type](isPlainObject(m.attrs) ? m.attrs : {});
         if (markAttrs === false) continue;
         marks.push(markAttrs ? { type: m.type, attrs: markAttrs } : { type: m.type });

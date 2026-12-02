@@ -159,7 +159,7 @@ function fieldProblems(fields: FieldDef[]): string | null {
 /** Zeilentrenner, die in JavaScript-Zeichenketten nicht roh stehen dürfen (U+2028/U+2029) */
 const LINE_SEPARATORS = new RegExp(`[${String.fromCharCode(0x2028)}${String.fromCharCode(0x2029)}]`, 'g');
 const str = (v: string) =>
-  `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n').replace(LINE_SEPARATORS, ' ')}'`;
+  `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n').replace(/\r/g, '\\r').replace(LINE_SEPARATORS, ' ')}'`;
 
 /** Wert als gut lesbares TypeScript-Literal: Objekte mit einfachen Feldern einzeilig, Listen untereinander */
 function literal(value: unknown, indent: string): string {
@@ -244,7 +244,10 @@ export function generateExtension(d: ExtensionDraft): string {
   const hasRecords = d.records.enabled;
   out.push(`import { defineExtension${hasRecords ? ', type FieldDef' : ''} } from '@mediend/server/extension';`, '');
   out.push('/**');
-  out.push(` * ${title}${d.description.trim() ? ` – ${d.description.trim().replace(/\*\//g, '* /').replace(/\r?\n/g, ' ')}` : ''}`);
+  // Titel und Beschreibung stehen in einem Kommentar: Ein „*/“ darin würde ihn beenden – alles danach wäre Code,
+  // der beim nächsten Serverstart läuft. Deshalb entschärfen (und Zeilenumbrüche entfernen).
+  const inComment = (s: string) => s.replace(/\*\//g, '* /').replace(/[\r\n\u2028\u2029]+/g, ' ');
+  out.push(` * ${inComment(title)}${d.description.trim() ? ` – ${inComment(d.description.trim())}` : ''}`);
   out.push(' *');
   out.push(` * Ablegen als: extensions/${d.name || '<name>'}/index.ts`);
   out.push(' * Danach den Server neu starten und die Extension im Backend unter „Extensions“ einschalten.');

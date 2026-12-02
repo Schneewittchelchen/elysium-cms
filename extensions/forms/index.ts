@@ -4,7 +4,11 @@ import { defineExtension, type ModuleBlock } from '@mediend/server/extension';
  * Formulare: bringt das Element „Formular“ mit (Kontakt, Anfrage, Rückruf …). Redakteure stellen die Felder direkt
  * im Element zusammen; das Frontend schickt die Eingaben an
  *
- *   POST /api/ext/forms/submit/<ID des Elements>   { "values": ["Max", "max@example.com", "Hallo!"], "website": "" }
+ *   POST /api/ext/forms/submit/<ID des Elements>
+ *   { "values": ["Max", "max@example.com", "Hallo!"], "website": "", "elapsedMs": 8200 }
+ *
+ * („website“ ist das unsichtbare Feld und bleibt leer; „elapsedMs“ ist die Zeit vom Anzeigen bis zum Absenden und
+ * muss mitkommen – unter 1,5 Sekunden gilt als Automat)
  *
  * und die Einsendungen landen im Backend unter „Formulare“. Geprüft wird hier auf dem Server (Pflichtfelder,
  * E-Mail-Form, Längen) – was das Frontend prüft, ist nur Komfort. Gegen Spam: ein unsichtbares Feld, das Menschen
@@ -91,6 +95,18 @@ export default defineExtension({
       ],
     });
 
+    /**
+     * Darf diese Person die Einsendungen dieser Seite sehen und bearbeiten? Mit Seitenbereichen nur die der eigenen
+     * Seiten; Einsendungen gelöschter Seiten sieht nur, wer überall arbeiten darf.
+     */
+    const mine = (user: { pageAllowed(pageId: number | null): boolean }, pageId: number) =>
+      user.pageAllowed(null) || (!!ctx.content.pages.get(pageId) && user.pageAllowed(pageId));
+    function ownRow(user: { pageAllowed(pageId: number | null): boolean }, row: unknown): number {
+      const found = ctx.db.prepare('SELECT id, page_id FROM ext_forms_submissions WHERE id = ?').get(Number(row)) as { id: number; page_id: number } | undefined;
+      if (!found || !mine(user, found.page_id)) throw ctx.reject('Diese Einsendung gibt es nicht (mehr).');
+      return found.id;
+    }
+
     /** Felder eines Formular-Elements – nur wenn es das Element gibt, es sichtbar ist und seine Seite veröffentlicht */
     function formOf(elementId: number): { pageId: number; pageTitle: string; fields: FormField[]; success: string } | null {
       const row = ctx.db.prepare('SELECT page_id, type_key, data, hidden FROM content_elements WHERE id = ?').get(elementId) as
@@ -98,13 +114,15 @@ export default defineExtension({
         | undefined;
       if (!row || row.type_key !== TYPE || row.hidden) return null;
       const page = ctx.content.pages.get(row.page_id);
-      if (!page || page.status !== 'published') return null;
-      let data: { fields?: unknown; success?: unknown } = {};
-      try {
-        data = JSON.parse(row.data) as typeof data;
-      } catch {
-        return null;
-      }
+      // öffentlich heißt: veröffentlicht, im Zeitfenster – und alle übergeordneten Seiten auch
+      if (!page || page.status !== 'published' || !ctx.content.elements.isPublic(page.id)) return null;
+      // Maßgeblich ist die veröffentlichte Fassung: Ein Formular, das erst im Entwurf steht, nimmt noch nichts an
+      const live = ctx.content.elements.published(page.id).find((e) => e.id === elementId);
+      if (!live || live.type !== TYPE || live.hidden) return null;
+      // Zeitfenster des Elements
+      const { visibleFrom, visibleUntil } = live.settings ?? {};
+      if ((visibleFrom && Date.parse(visibleFrom) > Date.now()) || (visibleUntil && Date.parse(visibleUntil) < Date.now())) return null;
+      const data = live.data as { fields?: unknown; success?: unknown };
       const fields = (Array.isArray(data.fields) ? data.fields : [])
         .filter((f): f is Record<string, unknown> => !!f && typeof f === 'object')
         .map((f) => ({ label: String(f.label ?? '').slice(0, 120), type: FIELD_KINDS.some((k) => k.value === f.type) ? String(f.type) : 'text', required: f.required === true }));
@@ -115,13 +133,8 @@ export default defineExtension({
       const url = settings().notifyUrl?.trim();
       if (!url || !/^https?:\/\//i.test(url)) return;
       try {
-        await fetch(url, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'user-agent': 'Mediend-Formulare/1' },
-          body: JSON.stringify({ event: 'form:submitted', sentAt: new Date().toISOString(), data: entry }),
-          redirect: 'manual',
-          signal: AbortSignal.timeout(8000),
-        });
+        // ctx.post statt fetch: Die Adresse stellt jemand im Backend ein – sie darf nicht ins interne Netz zeigen
+        await ctx.post(url, { event: 'form:submitted', sentAt: new Date().toISOString(), data: entry }, { headers: { 'user-agent': 'Mediend-Formulare/1' } });
       } catch (err) {
         ctx.log.warn({ err }, 'Formulare: Benachrichtigung konnte nicht zugestellt werden');
       }
@@ -138,7 +151,11 @@ export default defineExtension({
         const success = { ok: true, message: form.success || 'Vielen Dank! Deine Nachricht ist angekommen.' };
         // Automaten füllen das unsichtbare Feld aus oder schicken sofort ab: freundlich antworten, nichts speichern
         if (typeof body.website === 'string' && body.website.trim() !== '') return success;
-        if (typeof body.elapsedMs === 'number' && body.elapsedMs < 1500) return success;
+        // Ohne Zeitangabe deutlich ablehnen (kein stilles Verwerfen): Ein Frontend, das sie vergisst, soll das merken
+        if (typeof body.elapsedMs !== 'number') {
+          return reply.code(400).send({ error: 'BAD_REQUEST', message: 'elapsedMs fehlt: die Zeit in Millisekunden vom Anzeigen bis zum Absenden des Formulars.' });
+        }
+        if (body.elapsedMs < 1500) return success;
 
         const values = Array.isArray(body.values) ? body.values : [];
         const errors: Record<number, string> = {};
@@ -198,7 +215,7 @@ export default defineExtension({
       description: 'Wie viele neue Einsendungen es gibt – mit den letzten vier.',
       permission,
       view: ({ user }) => {
-        const rows = (ctx.db.prepare('SELECT * FROM ext_forms_submissions ORDER BY id DESC LIMIT 200').all() as Row[]).filter((r) => !ctx.content.pages.get(r.page_id) || user.pageAllowed(r.page_id));
+        const rows = (ctx.db.prepare('SELECT * FROM ext_forms_submissions ORDER BY id DESC LIMIT 200').all() as Row[]).filter((r) => mine(user, r.page_id));
         return {
           blocks: [
             { type: 'stats', items: [{ label: 'Neu', value: rows.filter((r) => !r.is_read).length }, { label: 'Gesamt', value: rows.length }] },
@@ -220,7 +237,7 @@ export default defineExtension({
       icon: 'Envelope',
       permission,
       view: ({ user }) => {
-        const rows = (ctx.db.prepare('SELECT * FROM ext_forms_submissions ORDER BY id DESC LIMIT 200').all() as Row[]).filter((r) => !ctx.content.pages.get(r.page_id) || user.pageAllowed(r.page_id));
+        const rows = (ctx.db.prepare('SELECT * FROM ext_forms_submissions ORDER BY id DESC LIMIT 200').all() as Row[]).filter((r) => mine(user, r.page_id));
         const unread = rows.filter((r) => !r.is_read).length;
         const blocks: ModuleBlock[] = [
           {
@@ -252,16 +269,17 @@ export default defineExtension({
         return { title: 'Formulare', description: 'Was Besucher über Formulare auf der Website geschickt haben.', blocks };
       },
       actions: {
-        gelesen: ({ row }) => {
-          const res = ctx.db.prepare('UPDATE ext_forms_submissions SET is_read = 1 - is_read WHERE id = ?').run(Number(row));
-          if (!res.changes) throw ctx.reject('Diese Einsendung gibt es nicht mehr.');
+        gelesen: ({ row, user }) => {
+          ctx.db.prepare('UPDATE ext_forms_submissions SET is_read = 1 - is_read WHERE id = ?').run(ownRow(user, row));
         },
-        loeschen: ({ row }) => {
-          ctx.db.prepare('DELETE FROM ext_forms_submissions WHERE id = ?').run(Number(row));
+        loeschen: ({ row, user }) => {
+          ctx.db.prepare('DELETE FROM ext_forms_submissions WHERE id = ?').run(ownRow(user, row));
           return { message: 'Einsendung gelöscht.' };
         },
-        'alle-gelesen': () => {
-          ctx.db.prepare('UPDATE ext_forms_submissions SET is_read = 1').run();
+        'alle-gelesen': ({ user }) => {
+          const unread = ctx.db.prepare('SELECT id, page_id FROM ext_forms_submissions WHERE is_read = 0').all() as { id: number; page_id: number }[];
+          const mark = ctx.db.prepare('UPDATE ext_forms_submissions SET is_read = 1 WHERE id = ?');
+          for (const r of unread) if (mine(user, r.page_id)) mark.run(r.id);
           return { message: 'Alle als gelesen markiert.' };
         },
       },

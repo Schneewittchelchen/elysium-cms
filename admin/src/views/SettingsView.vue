@@ -337,7 +337,7 @@ async function save() {
             label="Navigation mitliefern"
             description="Jede Seitenantwort enthält den Navigationsbaum – spart dem Frontend einen zweiten Request."
           />
-          <FieldWrap label="Zwischenspeichern in CDNs" hint="So lange dürfen CDNs und Proxys veröffentlichte Seiten ausliefern, ohne nachzufragen – Änderungen kommen dort entsprechend später an. Browser fragen immer nach (per ETag, ohne die Seite neu zu laden).">
+          <FieldWrap label="Zwischenspeichern in CDNs" hint="So lange dürfen CDNs und Proxys veröffentlichte Seiten ausliefern, ohne nachzufragen – Änderungen kommen dort entsprechend später an. Browser fragen immer nach (per ETag, ohne die Seite neu zu laden). Wirkt nur, wenn auf dem Server MEDIEND_PUBLIC_URL gesetzt ist.">
             <select v-model.number="form.deliveryCacheSeconds" class="select max-w-[280px]">
               <option :value="0">Aus – immer nachfragen</option>
               <option :value="60">1 Minute</option>
