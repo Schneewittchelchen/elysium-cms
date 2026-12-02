@@ -16,6 +16,7 @@ import { resolveSession } from './auth/session';
 import { sessionToken } from './routes/helpers';
 import { installRoutes } from './routes/install';
 import { authRoutes } from './routes/auth';
+import { securityRoutes } from './routes/security';
 import { userRoutes } from './routes/users';
 import { contentRoutes } from './routes/content';
 import { recordRoutes } from './routes/records';
@@ -186,6 +187,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
   await installRoutes(app, ctx);
   await authRoutes(app, ctx);
+  await securityRoutes(app, ctx);
   await userRoutes(app, ctx);
   await contentRoutes(app, ctx);
   await recordRoutes(app, ctx);

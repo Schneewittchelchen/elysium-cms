@@ -345,6 +345,32 @@ const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 13,
+    name: 'optional sign-in protection: authenticator app (TOTP) and passkeys',
+    up: /* sql */ `
+      ALTER TABLE users ADD COLUMN totp_secret TEXT;
+      ALTER TABLE users ADD COLUMN totp_enabled_at TEXT;
+      ALTER TABLE users ADD COLUMN totp_last_step INTEGER;
+      ALTER TABLE users ADD COLUMN recovery_codes TEXT NOT NULL DEFAULT '[]';
+
+      CREATE TABLE passkeys (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        credential_id TEXT NOT NULL UNIQUE,
+        public_key    TEXT NOT NULL,
+        alg           INTEGER NOT NULL,
+        counter       INTEGER NOT NULL DEFAULT 0,
+        rp_id         TEXT NOT NULL,
+        name          TEXT NOT NULL,
+        transports    TEXT NOT NULL DEFAULT '[]',
+        backed_up     INTEGER NOT NULL DEFAULT 0,
+        created_at    TEXT NOT NULL,
+        last_used_at  TEXT
+      );
+      CREATE INDEX passkeys_user ON passkeys(user_id);
+    `,
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */
