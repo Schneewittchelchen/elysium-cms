@@ -17,11 +17,13 @@ export class ApiError extends Error {
  * Aktionen und Einstellungen der Extensions. Nur diese Antworten und nur diese Felder – Inhalte der Website (Titel,
  * Texte, eigene Inhaltstypen) bleiben unangetastet, und was ein Formular zurückspeichert (`settings`), ebenso.
  */
-const SERVER_TEXTS: { url: RegExp; keys: Set<string> }[] = [
+const SERVER_TEXTS: { url: RegExp; keys: Set<string>; only?: string }[] = [
   { url: /^\/api\/admin\/permissions$/, keys: new Set(['label', 'group']) },
   { url: /^\/api\/admin\/modules$/, keys: new Set(['label', 'extensionTitle']) },
   { url: /^\/api\/admin\/editor-actions$/, keys: new Set(['label', 'hint', 'placeholder']) },
   { url: /^\/api\/admin\/extensions$/, keys: new Set(['title', 'description', 'label', 'help']) },
+  // Übersicht: nur die Namen der Kästen – in `data` stehen Seitentitel, also Inhalte
+  { url: /^\/api\/admin\/dashboard$/, keys: new Set(['title', 'description', 'source']), only: 'available' },
 ];
 function localize(value: unknown, keys: Set<string>): void {
   if (Array.isArray(value)) for (const item of value) localize(item, keys);
@@ -72,7 +74,7 @@ export async function api<T = unknown>(path: string, options: { method?: string;
   }
   if (uiLanguage !== 'de' && (options.method ?? 'GET') === 'GET') {
     const texts = SERVER_TEXTS.find((s) => s.url.test(path.split('?')[0]!));
-    if (texts) localize(data, texts.keys);
+    if (texts) localize(texts.only ? (data as Record<string, unknown> | null)?.[texts.only] : data, texts.keys);
   }
   return data as T;
 }

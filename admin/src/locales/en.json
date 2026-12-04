@@ -1387,7 +1387,6 @@
  "extensions/": "extensions/",
  "externe Links aufgerufen": "external links checked",
  "fehlgeschlagen": "failed",
- "fehlt": "missing",
  "fügt ein Element ein": "inserts an element",
  "ganzer Seitenbaum": "whole page tree",
  "geht online": "goes online",
@@ -1604,5 +1603,9 @@
  "„{0}“ wird entfernt. Was daraus schon eingefügt wurde, bleibt unverändert.": "“{0}” will be removed. Anything already inserted from it stays unchanged.",
  "„{0}“ wird gelöscht.": "“{0}” will be deleted.",
  "„{0}“ wird gelöscht. Das geht nur, wenn er auf keiner Seite mehr verwendet wird.": "“{0}” will be deleted. This only works if it is no longer used on any page.",
- "„{0}“ wird von dieser Seite entfernt.": "“{0}” will be removed from this page."
+ "„{0}“ wird von dieser Seite entfernt.": "“{0}” will be removed from this page.",
+ "Content-Elemente": "Content elements",
+ "Titel und Beschreibung fehlen": "Title and description missing",
+ "Titel fehlt": "Title missing",
+ "Beschreibung fehlt": "Description missing"
 }

@@ -203,7 +203,11 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         const paths = ctx.pages.paths();
         const rows = visiblePages(req)
           .filter((p) => p.kind === 'page' && p.status === 'published' && (!p.meta.seoTitle?.trim() || !p.meta.seoDescription?.trim()))
-          .map((p) => ({ id: p.id, title: p.title, path: paths.get(p.id) ?? '/', missing: [!p.meta.seoTitle?.trim() ? 'Titel' : '', !p.meta.seoDescription?.trim() ? 'Beschreibung' : ''].filter(Boolean).join(' und ') }));
+          .map((p) => {
+            // `lacks` zum Übersetzen in der Oberfläche; `missing` bleibt für bestehende Abnehmer
+            const lacks = [...(!p.meta.seoTitle?.trim() ? ['title' as const] : []), ...(!p.meta.seoDescription?.trim() ? ['description' as const] : [])];
+            return { id: p.id, title: p.title, path: paths.get(p.id) ?? '/', lacks, missing: lacks.map((l) => (l === 'title' ? 'Titel' : 'Beschreibung')).join(' und ') };
+          });
         return { total: rows.length, pages: rows.slice(0, 12) };
       },
     },

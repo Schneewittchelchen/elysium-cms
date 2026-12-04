@@ -1387,7 +1387,6 @@
  "extensions/": "extensions/",
  "externe Links aufgerufen": "アクセスした外部リンク",
  "fehlgeschlagen": "失敗",
- "fehlt": "不足",
  "fügt ein Element ein": "要素を挿入します",
  "ganzer Seitenbaum": "ページツリー全体",
  "geht online": "公開予定",
@@ -1604,5 +1603,9 @@
  "„{0}“ wird entfernt. Was daraus schon eingefügt wurde, bleibt unverändert.": "「{0}」を削除します。これまでに挿入された分は変わりません。",
  "„{0}“ wird gelöscht.": "「{0}」を削除します。",
  "„{0}“ wird gelöscht. Das geht nur, wenn er auf keiner Seite mehr verwendet wird.": "「{0}」を削除します。どのページでも使われていない場合のみ削除できます。",
- "„{0}“ wird von dieser Seite entfernt.": "「{0}」はこのページから削除されます。"
+ "„{0}“ wird von dieser Seite entfernt.": "「{0}」はこのページから削除されます。",
+ "Content-Elemente": "コンテンツ要素",
+ "Titel und Beschreibung fehlen": "タイトルと説明がありません",
+ "Titel fehlt": "タイトルがありません",
+ "Beschreibung fehlt": "説明がありません"
 }
