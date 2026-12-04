@@ -78,7 +78,7 @@ const titleCase = (s) => s.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUp
 /** Mitgelieferte Extensions, die der Installer zum Einschalten anbietet (sofern die Vorlage sie enthält) */
 const EXTENSIONS = [
   { value: 'forms', label: 'Formulare', hint: 'Element „Formular“ (Kontakt, Anfrage …) – Einsendungen landen im Backend' },
-  { value: 'ai-pages', label: 'KI-Assistent', hint: 'Seiten und Inhalte per Auftrag – braucht Claude Code auf diesem Rechner oder einen Anthropic-API-Schlüssel' },
+  { value: 'ai-pages', label: 'Seiten-Assistent (KI)', hint: 'Seiten und Inhalte per Auftrag – braucht Claude Code auf diesem Rechner oder einen Anthropic-API-Schlüssel' },
 ];
 const validName = (v) => typeof v === 'string' && /^[a-z][a-z0-9-]{1,40}$/.test(v);
 
@@ -109,7 +109,14 @@ let answers;
 
 if (configFile) {
   // Unbeaufsichtigt: alle Antworten aus einer JSON-Datei
-  const cfg = JSON.parse(fs.readFileSync(path.resolve(configFile), 'utf8'));
+  let cfg;
+  try {
+    cfg = JSON.parse(fs.readFileSync(path.resolve(configFile), 'utf8'));
+  } catch (err) {
+    // Tippfehler im Pfad oder kaputtes JSON: sagen, was los ist, statt mit einer Fehlerspur abzubrechen
+    console.error(err.code === 'ENOENT' ? `Die Konfigurationsdatei „${configFile}“ gibt es nicht.` : `Die Konfigurationsdatei „${configFile}“ ist kein gültiges JSON: ${err.message}`);
+    process.exit(1);
+  }
   answers = {
     dir: positional[0] ?? cfg.dir ?? 'mediend-site',
     siteName: cfg.site?.name ?? 'Meine Website',
@@ -240,7 +247,7 @@ fs.writeFileSync(
     '# MEDIEND_TRUST_PROXY=true',
     '# MEDIEND_PUBLIC_URL=https://cms.example.com',
     '',
-    '# KI-Assistent (Extension „KI-Seiten“): nutzt das angemeldete Claude Code dieses Rechners.',
+    '# Seiten-Assistent (Extension, KI): nutzt das angemeldete Claude Code dieses Rechners.',
     '# Liegt das Programm an einem ungewöhnlichen Ort, oder soll es über die Anthropic-API laufen:',
     '# MEDIEND_CLAUDE_BIN=/pfad/zu/claude',
     '# ANTHROPIC_API_KEY=sk-ant-…',
@@ -296,8 +303,10 @@ p.note(
     'npm run dev        # Entwicklung mit Hot Reload (Admin auf :5173)',
     '',
     `Backend   ${adminUrl}`,
+    `Doku      ${adminUrl}docs   (im Backend unter „Infos“)`,
     `API       http://localhost:${answers.port}/page/produkte`,
     `Typen     http://localhost:${answers.port}/api/delivery/types.ts`,
+    `KI (MCP)  http://localhost:${answers.port}/api/mcp   (braucht einen Agent-Token)`,
     '',
     'Gesichert wird täglich von selbst nach data/backups (Einstellungen → Sicherungen).',
     'Verwaltung: npm run cli -- help   (u. a. backup, restore, create-user)',

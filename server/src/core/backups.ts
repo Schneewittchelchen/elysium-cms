@@ -151,8 +151,13 @@ export class BackupService {
     const tmp = path.join(this.dir, `${name}.tmp`);
     try {
       fs.rmSync(tmp, { recursive: true, force: true });
-      fs.mkdirSync(path.join(tmp, 'uploads'), { recursive: true });
+      // Die Datenbank enthält Passwort-Hashes und Sitzungen: Ordner und Datei nur für den Server-Benutzer
+      fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+      fs.chmodSync(this.dir, 0o700);
+      fs.mkdirSync(path.join(tmp, 'uploads'), { recursive: true, mode: 0o700 });
+      fs.chmodSync(tmp, 0o700);
       await this.db.backup(path.join(tmp, 'mediend.sqlite'));
+      fs.chmodSync(path.join(tmp, 'mediend.sqlite'), 0o600);
 
       let files = 0;
       let fileBytes = 0;
@@ -172,7 +177,7 @@ export class BackupService {
 
       const { pages } = verify(path.join(tmp, 'mediend.sqlite'), path.join(tmp, 'uploads'));
       const info: Omit<BackupInfo, 'name'> = { createdAt: createdAt.toISOString(), kind, dbBytes: fs.statSync(path.join(tmp, 'mediend.sqlite')).size, files, fileBytes, pages };
-      fs.writeFileSync(path.join(tmp, 'backup.json'), JSON.stringify(info, null, 2));
+      fs.writeFileSync(path.join(tmp, 'backup.json'), JSON.stringify(info, null, 2), { mode: 0o600 });
       // Erst jetzt bekommt der Ordner seinen Namen – eine abgebrochene Sicherung taucht nie in der Liste auf
       fs.renameSync(tmp, path.join(this.dir, name));
       this.prune();

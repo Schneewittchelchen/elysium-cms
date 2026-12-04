@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { computed, reactive, ref, type ComponentPublicInstance } from 'vue';
+import { computed, onMounted, reactive, ref, type ComponentPublicInstance } from 'vue';
 import { PhClipboardText, PhPlus, PhStack } from '@phosphor-icons/vue';
 import ElementCard from './ElementCard.vue';
 import TypePicker from './TypePicker.vue';
 import InsertRail from './InsertRail.vue';
 import EmptyState from '../EmptyState.vue';
+import NameModal from '../NameModal.vue';
+import { loadLibrary } from '../../lib/library';
 import { errorMessage, http } from '../../lib/api';
 import { typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
 import { confirmDialog, toast } from '../../lib/ui';
 import { clearClipboard, clipboard, copyElements, forgetElements } from '../../lib/clipboard';
-import type { ContentType, Element, ElementSettings } from '../../lib/types';
+import { setThumbnails, thumbFrontend, thumbs } from '../../lib/elementThumbs';
+import ToggleSwitch from '../ToggleSwitch.vue';
+import type { ContentType, Element, ElementSettings, FieldDef, GlobalBlock, Template } from '../../lib/types';
 
 export type ElementDraft = { id: number; data: Record<string, unknown>; settings: ElementSettings; hidden: boolean };
 
@@ -21,16 +25,25 @@ const props = defineProps<{
   lang?: string | null;
   langName?: string;
   translations?: Record<number, Record<string, unknown>>;
+  /** Elemente, deren Original nach dem Übersetzen geändert wurde */
+  outdated?: number[];
   /** Element, das in der Live-Vorschau angeklickt wurde */
   focusId?: number | null;
+  /** Neue Elemente mit Platzhaltertexten anlegen (visueller Editor: sofort sichtbar und dort überschreibbar) */
+  placeholders?: boolean;
+  /** Seitenansicht: Miniaturen aus dem echten Frontend anbieten – dafür die Adresse der Seite */
+  previewPath?: string | null;
 }>();
 const emit = defineEmits<{
   'update:elements': [elements: Element[]];
   'update:translations': [value: Record<number, Record<string, unknown>>];
+  'update:outdated': [ids: number[]];
   dirty: [count: number];
   drafts: [drafts: ElementDraft[]];
   /** Inhalt wurde gespeichert (Element geändert, angelegt, gelöscht, verschoben) */
   changed: [];
+  /** Neues Element angelegt */
+  created: [id: number];
 }>();
 
 const editable = can('pages.edit');
@@ -50,6 +63,9 @@ function onTranslated(id: number, data: Record<string, unknown> | null) {
   if (data) next[id] = data;
   else delete next[id];
   emit('update:translations', next);
+  // Gespeichert oder entfernt: Die Übersetzung ist wieder am Original ausgerichtet
+  if (props.outdated?.includes(id)) emit('update:outdated', props.outdated.filter((x) => x !== id));
+  revision.value++;
   emit('changed');
 }
 const picker = ref<{ open: boolean; index: number }>({ open: false, index: 0 });
@@ -64,7 +80,27 @@ function onDirty(id: number, dirty: boolean) {
 }
 
 // Karten-Instanzen – für Inline-Bearbeitung aus der Vorschau und „alles speichern“
-type CardApi = { applyEdit(path: string, value: string): boolean; save(quiet?: boolean): Promise<boolean>; discard(): void; dirty: boolean };
+type CardApi = {
+  applyEdit(path: string, value: string): boolean;
+  save(quiet?: boolean): Promise<boolean>;
+  discard(): void;
+  dirty: boolean;
+  fields(): FieldDef[];
+  typeName(): string;
+  getDraft(): Record<string, unknown>;
+  setDraft(next: Record<string, unknown>): void;
+  getSettings(): ElementSettings;
+  setSettings(next: ElementSettings): void;
+  isHidden(): boolean;
+  blockId(): number | null;
+  blockName(): string | null;
+  toggleHidden(): Promise<void>;
+  getErrors(): Record<string, string>;
+  getConflict(): { editor: string | null; self: boolean } | null;
+  takeTheirs(): void;
+  saveAnyway(): Promise<boolean>;
+};
+export type ElementQuickApi = CardApi;
 const cards = new Map<number, CardApi>();
 function setCard(id: number, c: Element | ComponentPublicInstance | null) {
   if (c) cards.set(id, c as unknown as CardApi);
@@ -85,10 +121,43 @@ defineExpose({
   discardAll() {
     for (const id of [...dirtySet]) cards.get(id)?.discard();
   },
+  /** Für das kleine Fenster im visuellen Editor: Zugriff auf den Entwurf eines Elements (null = nicht bearbeitbar) */
+  quick(id: number): CardApi | null {
+    return (editable && cards.get(id)) || null;
+  },
+  /** Wie saveAll, nennt aber die Elemente, bei denen es nicht geklappt hat */
+  async saveAllDetailed(): Promise<number[]> {
+    const failed: number[] = [];
+    for (const id of [...dirtySet]) if (!(await cards.get(id)?.save(true))) failed.push(id);
+    return failed;
+  },
+  /** Aus der Vorschau: Auswahl der Typen öffnen, das neue Element kommt an diese Stelle */
+  insertAt(index: number) {
+    if (structural.value) picker.value = { open: true, index: Math.min(Math.max(index, 0), props.elements.length) };
+  },
+  /** Aus der Vorschau: Element verschieben, duplizieren oder löschen */
+  act(id: number, action: 'up' | 'down' | 'duplicate' | 'remove') {
+    const i = props.elements.findIndex((e) => e.id === id);
+    const el = props.elements[i];
+    if (!el || !structural.value) return;
+    if (action === 'up' && i > 0) void moveTo(el, i - 1);
+    else if (action === 'down' && i < props.elements.length - 1) void moveTo(el, i + 1);
+    else if (action === 'duplicate') void duplicate(el, i);
+    else if (action === 'remove') void remove(el);
+  },
 });
+
+/**
+ * Zählt bei jedem gespeicherten Stand hoch – die Miniaturen holen sich dann den neuen. Beginnt bei jedem Aufbau der
+ * Liste mit einem frischen Wert: Nach „Mit KI übersetzen“ oder dem Neuladen zeigt die Vorschau sonst den alten Stand.
+ */
+const revision = ref(Date.now());
+const thumb = computed(() => (props.previewPath ? { path: props.previewPath, revision: revision.value } : null));
+const thumbsOn = computed({ get: () => thumbs.enabled, set: setThumbnails });
 
 function replace(el: Element) {
   emit('update:elements', props.elements.map((e) => (e.id === el.id ? el : e)));
+  revision.value++;
   emit('changed');
 }
 
@@ -96,14 +165,80 @@ async function add(type: ContentType) {
   const index = picker.value.index;
   picker.value.open = false;
   try {
-    const el = await http.post<Element>(`/api/admin/pages/${props.pageId}/elements`, { type: type.key, index });
+    const el = await http.post<Element>(`/api/admin/pages/${props.pageId}/elements`, { type: type.key, index, placeholders: props.placeholders || undefined });
     const next = [...props.elements];
     next.splice(index, 0, el);
     justCreated.value = el.id;
     emit('update:elements', next);
     emit('changed');
+    emit('created', el.id);
   } catch (err) {
     toast.error(errorMessage(err));
+  }
+}
+
+// ---------------------------------------------------------------- Vorlagen & globale Blöcke
+onMounted(() => loadLibrary().catch(() => null));
+
+async function addTemplate(template: Template) {
+  const index = picker.value.index;
+  picker.value.open = false;
+  try {
+    const res = await http.post<{ elements: Element[]; skipped: number }>(`/api/admin/pages/${props.pageId}/elements/from-template`, { templateId: template.id, index });
+    const next = [...props.elements];
+    next.splice(index, 0, ...res.elements);
+    emit('update:elements', next);
+    emit('changed');
+    if (res.elements[0]) emit('created', res.elements[0].id);
+    toast.success(res.skipped ? `Vorlage eingefügt – ${res.skipped} Element(e) übersprungen, weil es ihren Inhaltstyp nicht mehr gibt` : 'Vorlage eingefügt');
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+async function addBlock(block: GlobalBlock) {
+  const index = picker.value.index;
+  picker.value.open = false;
+  try {
+    const el = await http.post<Element>(`/api/admin/pages/${props.pageId}/elements/from-block`, { blockId: block.id, index });
+    const next = [...props.elements];
+    next.splice(index, 0, el);
+    emit('update:elements', next);
+    emit('changed');
+    emit('created', el.id);
+    void loadLibrary(true).catch(() => null);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+/** Ein Element als Vorlage speichern oder zu einem globalen Block machen – beides fragt nur nach einem Namen */
+const naming = ref<{ kind: 'template' | 'block'; el: Element } | null>(null);
+const namingBusy = ref(false);
+function askName(kind: 'template' | 'block', el: Element) {
+  if (dirtySet.has(el.id)) return toast.error('Speichere das Element zuerst – übernommen wird der gespeicherte Stand.');
+  naming.value = { kind, el };
+}
+async function saveNamed(name: string) {
+  if (!naming.value) return;
+  const { kind, el } = naming.value;
+  namingBusy.value = true;
+  try {
+    if (kind === 'template') {
+      await http.post('/api/admin/templates', { name, pageId: props.pageId, elementIds: [el.id] });
+      toast.success('Als Vorlage gespeichert – einfügbar überall, wo du Elemente hinzufügst');
+    } else {
+      const block = await http.post<GlobalBlock>('/api/admin/blocks', { name, elementId: el.id });
+      emit('update:elements', props.elements.map((e) => (e.id === el.id ? { ...e, settings: { ...e.settings, blockId: block.id } } : e)));
+      emit('changed');
+      toast.success('Globaler Block angelegt – füge ihn auf weiteren Seiten über „Element hinzufügen“ ein');
+    }
+    naming.value = null;
+    await loadLibrary(true).catch(() => null);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    namingBusy.value = false;
   }
 }
 
@@ -236,7 +371,12 @@ function onDrop() {
       </div>
     </EmptyState>
 
-    <ol v-else class="flex flex-col" @dragend="drag.id = drag.over = null">
+    <!-- Seitenansicht: Miniaturen aus dem Frontend ein- und ausschalten -->
+    <div v-if="previewPath && elements.length" class="flex items-center justify-end gap-3 pt-1 pb-2 text-[13.5px] text-ink-3">
+      <span v-if="thumbs.enabled && thumbs.unavailable">„{{ thumbFrontend.name }}“ antwortet nicht – ohne Vorschau.</span>
+      <ToggleSwitch v-model="thumbsOn" :label="`Vorschau aus dem Frontend „${thumbFrontend.name}“`" />
+    </div>
+    <ol v-if="elements.length" class="flex flex-col" @dragend="drag.id = drag.over = null">
       <li v-for="(el, i) in elements" :key="el.id" class="relative" @dragover="onDragOver(el, $event)" @drop.prevent="onDrop">
         <!-- Einfügen zwischen Elementen (derselbe gestrichelte Button steht auch nach dem letzten Element) -->
         <InsertRail
@@ -261,16 +401,20 @@ function onDrop() {
           :lang="lang"
           :lang-name="langName"
           :translation="lang ? (translations?.[el.id] ?? null) : null"
+          :outdated="!!lang && !!outdated?.includes(el.id)"
           :focused="focusId === el.id"
           :first="i === 0"
           :last="i === elements.length - 1"
           :start-open="el.id === justCreated"
+          :preview="thumb"
           :class="drag.id === el.id && 'opacity-40'"
           @saved="replace"
           @remove="remove(el)"
           @move="moveTo(el, i + $event)"
           @copy="copy(el)"
           @duplicate="duplicate(el, i)"
+          @template="askName('template', el)"
+          @block="askName('block', el)"
           @dirty="onDirty(el.id, $event)"
           @draft="onDraft(el.id, $event)"
           @translated="onTranslated(el.id, $event)"
@@ -290,6 +434,15 @@ function onDrop() {
       @clear="clearClipboard"
     />
 
-    <TypePicker :open="picker.open" @close="picker.open = false" @pick="add" />
+    <TypePicker :open="picker.open" library @close="picker.open = false" @pick="add" @template="addTemplate" @block="addBlock" />
+    <NameModal
+      :open="!!naming"
+      :title="naming?.kind === 'block' ? 'Als globalen Block speichern' : 'Als Vorlage speichern'"
+      :subtitle="naming?.kind === 'block' ? 'Der Inhalt wird danach an einer Stelle gepflegt und lässt sich auf weiteren Seiten einfügen.' : 'Eine Vorlage fügt später eigenständige Kopien ein.'"
+      :initial="naming ? labelOf(naming.el).slice(0, 120) : ''"
+      :busy="namingBusy"
+      @close="naming = null"
+      @submit="saveNamed"
+    />
   </div>
 </template>

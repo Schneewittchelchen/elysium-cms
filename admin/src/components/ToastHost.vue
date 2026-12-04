@@ -19,7 +19,7 @@ import { toasts } from '../lib/ui';
       >
         <span
           class="grid size-[22px] shrink-0 place-items-center rounded-full"
-          :class="t.tone === 'error' ? 'bg-danger text-white' : 'bg-brand text-on-brand'"
+          :class="t.tone === 'error' ? 'bg-danger text-on-danger' : 'bg-brand text-on-brand'"
         >
           <PhWarning v-if="t.tone === 'error'" :size="13" weight="bold" />
           <PhCheck v-else :size="13" weight="bold" />

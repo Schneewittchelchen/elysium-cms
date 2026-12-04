@@ -29,6 +29,11 @@ const MAX = 2560;
 export const MAX_VARIANTS = 60;
 export const MAX_VARIANT_BYTES = 48 * 1024 * 1024;
 export const MAX_PIXELS = 50_000_000;
+/**
+ * Obergrenze für alle Varianten zusammen (2 GB). Die Grenze pro Bild allein reicht nicht: Wer viele Bilder der Reihe
+ * nach mit Unsinnsgrößen abruft, könnte sonst die Festplatte füllen. Verdrängt wird, was am längsten niemand abgerufen hat.
+ */
+export const variantLimits = { totalBytes: 2 * 1024 * 1024 * 1024 };
 // sharp rechnet im Threadpool von Node (4 Threads), den auch Dateizugriffe und das Passwort-Hashing brauchen.
 // Zwei gleichzeitige Umrechnungen lassen dem Rest des Servers immer Luft.
 const MAX_PARALLEL = 2;
@@ -98,6 +103,12 @@ function plan(media: MediaRecord, p: ImageParams): Plan {
     const s = Math.min(1, ow / w, oh / h);
     w = Math.max(1, Math.round(w * s));
     h = Math.max(1, Math.round(h * s));
+  } else if (w && h && ow && oh) {
+    // contain/inside: Der Rahmen wird nie größer, als das Original ihn füllen kann (sonst entstünde aus einem
+    // winzigen Bild eine riesige, fast leere Fläche)
+    const s = Math.min(1, Math.max(ow / w, oh / h));
+    w = Math.max(1, Math.round(w * s));
+    h = Math.max(1, Math.round(h * s));
   } else if (w && !h && ow) w = Math.min(w, ow);
   else if (h && !w && oh) h = Math.min(h, oh);
   else if (!w && !h) {
@@ -142,7 +153,11 @@ export async function variant(media: MediaRecord, source: string, cacheDir: stri
   onCreate?.(); // z. B. Limit pro IP – darf werfen
   const job = (async () => {
     evict(cacheDir, stem);
-    return withSlot(() => render(media, source, target, mime, p));
+    const result = await withSlot(() => render(media, source, target, mime, p));
+    // Nach dem Erzeugen noch einmal: Erst jetzt steht fest, wie groß die neue Variante ist
+    evict(cacheDir, stem, key);
+    evictOverall(cacheDir, key, fs.statSync(target, { throwIfNoEntry: false })?.size ?? 0);
+    return result;
   })().finally(() => inflight.delete(target));
   inflight.set(target, job);
   return job;
@@ -152,21 +167,53 @@ export async function variant(media: MediaRecord, source: string, cacheDir: stri
  * Platz schaffen: pro Bild höchstens MAX_VARIANTS Dateien und MAX_VARIANT_BYTES. (Ein hartes „voll“ könnten Fremde
  * ausnutzen, um mit Unsinnsgrößen das Kontingent zu füllen – dann bekämen die echten Größen der Website Fehler.)
  */
-function evict(cacheDir: string, stem: string) {
-  const files = fs
+function evict(cacheDir: string, stem: string, keep?: string) {
+  const files = variantFiles(cacheDir, `${stem}_`).filter((x) => x.f !== keep);
+  // Vor dem Erzeugen muss Platz für eine weitere Datei sein; danach (keep) zählt die neue schon mit
+  const kept = keep ? variantFiles(cacheDir, `${stem}_`).filter((x) => x.f === keep) : [];
+  let count = files.length + kept.length;
+  let bytes = [...files, ...kept].reduce((n, x) => n + x.size, 0);
+  while (files.length && ((keep ? count > MAX_VARIANTS : count >= MAX_VARIANTS) || bytes > MAX_VARIANT_BYTES)) {
+    const oldest = files.shift()!;
+    count--;
+    bytes -= oldest.size;
+    fs.rmSync(path.join(cacheDir, oldest.f), { force: true });
+  }
+}
+
+/** Fertige Varianten (optional nur die eines Bildes), älteste zuerst */
+function variantFiles(cacheDir: string, prefix = '') {
+  return fs
     .readdirSync(cacheDir)
-    .filter((f) => f.startsWith(`${stem}_`) && !f.endsWith('.tmp'))
+    .filter((f) => f.startsWith(prefix) && !f.endsWith('.tmp'))
     .map((f) => {
       const st = fs.statSync(path.join(cacheDir, f), { throwIfNoEntry: false });
       return { f, t: st?.mtimeMs ?? 0, size: st?.size ?? 0 };
     })
     .sort((a, b) => a.t - b.t);
-  let bytes = files.reduce((n, x) => n + x.size, 0);
-  while (files.length && (files.length >= MAX_VARIANTS || bytes > MAX_VARIANT_BYTES)) {
-    const oldest = files.shift()!;
-    bytes -= oldest.size;
-    fs.rmSync(path.join(cacheDir, oldest.f), { force: true });
+}
+
+/** Geschätzter Gesamtumfang je Ordner – so muss nicht bei jeder neuen Variante der ganze Ordner gelesen werden */
+const totals = new Map<string, number>();
+
+/** Alle Varianten zusammen unter `variantLimits.totalBytes` halten (die eben erzeugte bleibt) */
+function evictOverall(cacheDir: string, keep: string, added: number) {
+  const known = totals.get(cacheDir);
+  if (known !== undefined && known + added <= variantLimits.totalBytes) return void totals.set(cacheDir, known + added);
+  // Unbekannt oder über der Grenze: nachzählen (die Schätzung kennt z. B. gelöschte Bilder nicht) und aufräumen
+  const files = variantFiles(cacheDir);
+  let total = files.reduce((n, x) => n + x.size, 0);
+  if (total > variantLimits.totalBytes) {
+    // Etwas Luft schaffen, damit nicht jede weitere Variante wieder den ganzen Ordner liest
+    const goal = variantLimits.totalBytes * 0.8;
+    for (const x of files) {
+      if (total <= goal) break;
+      if (x.f === keep) continue;
+      fs.rmSync(path.join(cacheDir, x.f), { force: true });
+      total -= x.size;
+    }
   }
+  totals.set(cacheDir, total);
 }
 
 async function render(media: MediaRecord, source: string, target: string, mime: string, p: Plan) {

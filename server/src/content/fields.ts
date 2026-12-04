@@ -354,6 +354,29 @@ export function emptyValue(f: FieldDef): unknown {
         : null;
 }
 
+const PLACEHOLDER_TEXT = 'Hier steht dein Text. Klick hinein und schreib los.';
+
+/**
+ * Platzhalter für ein neues Element, das in der Vorschau angelegt wird: Texte sind vorbelegt, damit das Element sofort
+ * zu sehen ist und sich an Ort und Stelle überschreiben lässt (ein leeres Element rendern viele Frontends gar nicht).
+ * Links zeigen vorläufig auf die Startseite – ohne Ziel blenden Frontends einen Button meist gar nicht ein.
+ * Bilder und Auswahlen bleiben leer.
+ */
+export function placeholderData(fields: FieldDef[], depth = 0): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of fields) {
+    if (f.type === 'text') out[f.key] = f.label.slice(0, f.maxLength ?? 200);
+    else if (f.type === 'textarea') out[f.key] = PLACEHOLDER_TEXT.slice(0, f.maxLength ?? 2000);
+    else if (f.type === 'richtext') out[f.key] = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: PLACEHOLDER_TEXT }] }] };
+    else if (f.type === 'link') out[f.key] = { type: 'url', url: '/', newTab: false };
+    else if (f.type === 'repeater' && depth < 2) {
+      const count = Math.min(2, f.maxItems ?? 2);
+      out[f.key] = Array.from({ length: count }, () => placeholderData(f.fields ?? [], depth + 1));
+    } else out[f.key] = emptyValue(f);
+  }
+  return out;
+}
+
 /** Erzeugt die Default-Werte für ein neues Element. */
 export function emptyData(fields: FieldDef[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};

@@ -4,7 +4,7 @@ import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
 import { forbidden, badRequest, conflict } from '../lib/errors';
 import { SLUG_PATTERN, isSafeUrl } from '../lib/text';
-import { emptyData, normalizeData, normalizeDataLoose, type FieldDef } from '../content/fields';
+import { emptyData, placeholderData, normalizeData, normalizeDataLoose, type FieldDef } from '../content/fields';
 import type { FastifyRequest } from 'fastify';
 import { contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
 import { generateVueComponent, pascal } from '../content/typegen';
@@ -37,17 +37,28 @@ export const elementSettingsSchema = z
     visibleFrom: isoOrNull,
     visibleUntil: isoOrNull,
     environments: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    languages: z.array(z.string().trim().min(1).max(10)).max(60).optional(),
     anchor: z
       .string()
       .trim()
       .max(60)
       .regex(/^([a-z][a-z0-9-]*)?$/, 'Nur Kleinbuchstaben, Ziffern und Bindestriche, Buchstabe am Anfang')
       .optional(),
+    /** Globaler Block, auf den das Element zeigt. Beim Speichern: weglassen = behalten, `null` = vom Block lösen. */
+    blockId: z.number().int().positive().nullable().optional(),
   })
   .refine((s) => !s.visibleFrom || !s.visibleUntil || Date.parse(s.visibleFrom) < Date.parse(s.visibleUntil), {
     message: '„Sichtbar bis“ muss nach „Sichtbar ab“ liegen',
     path: ['visibleUntil'],
   });
+
+/** Gleiche Seiten-Angaben? Leere Werte (nicht gesetzt, null, '', false) zählen als gleich. */
+function sameMeta(a: object, b: object): boolean {
+  const norm = (v: unknown) => (v === undefined || v === null || v === '' || v === false ? '' : JSON.stringify(v));
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => norm(x[k]) === norm(y[k]));
+}
 
 export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   const { pages, elements, contentTypes } = ctx;
@@ -108,10 +119,12 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const page = assertPage(req, parseId(req));
     const list = elements.forPage(page.id);
     const elLangs = ctx.translations.elementLanguages(list.map((e) => e.id));
+    const outdated = ctx.translations.outdatedElements(page.id);
     return {
       ...page,
       path: pages.pathOf(page.id),
-      translations: ctx.translations.forPage(page.id),
+      // `outdated`: bei wie vielen Elementen das Original nach dem Übersetzen geändert wurde
+      translations: ctx.translations.forPage(page.id).map((t) => ({ ...t, outdated: outdated.get(t.lang)?.length ?? 0 })),
       elements: list.map((e) => ({ ...e, translatedLanguages: elLangs.get(e.id) ?? [] })),
     };
   });
@@ -126,6 +139,8 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       translation: ctx.translations.page(page.id, lang),
       path: ctx.delivery.pathIndex().get(lang)?.get(page.id) ?? null,
       elements: Object.fromEntries(data),
+      // Elemente, deren Original seit dem Übersetzen geändert wurde
+      outdated: ctx.translations.outdatedElements(page.id).get(lang) ?? [],
     };
   });
 
@@ -145,6 +160,12 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     if (input.status !== (existing?.status ?? 'draft') && !auth.can('pages.publish')) {
       throw forbidden('Du darfst Übersetzungen nicht veröffentlichen.');
     }
+    // Wie bei der Seite selbst: Eine veröffentlichte Übersetzung (Titel, Adresse, SEO, Linkziel) ändert nur, wer veröffentlichen darf
+    if (existing?.status === 'published' && !auth.can('pages.publish')) {
+      if (input.title !== existing.title || input.slug !== existing.slug || !sameMeta(input.meta, existing.meta)) {
+        throw forbidden('Eine veröffentlichte Übersetzung ändert nur, wer veröffentlichen darf.');
+      }
+    }
     const t = withRedirects(() => ctx.translations.upsertPage(page.id, lang, input, auth.user.id));
     ctx.audit(req, 'page.translate', 'page', page.id, `Übersetzung „${lang}“ von „${page.title}“ gespeichert`);
     return t;
@@ -163,6 +184,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const el = elements.require(parseId(req));
     assertPage(req, el.pageId);
     const lang = langParam(req);
+    if (el.settings.blockId && ctx.library.block(el.settings.blockId)) throw badRequest('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Vorlagen → Globale Blöcke).');
     const { data } = z.object({ data: z.unknown() }).parse(req.body);
     const normalized = normalizeData(fieldsOf(el.type), data, ctx.values);
     ctx.translations.upsertElement(el.id, lang, normalized, uid(req));
@@ -272,8 +294,23 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     if (linkTargetChange && before.status === 'published' && (input.kind ?? before.kind) === 'link' && !auth.can('pages.publish')) {
       throw forbidden('Das Ziel eines veröffentlichten Links ändert nur, wer veröffentlichen darf.');
     }
+    // Titel, Adresse, SEO-Angaben und „in der Navigation zeigen“ gelten sofort (sie haben keinen Entwurf) – bei einer
+    // veröffentlichten Seite ist jede Änderung daran also eine Veröffentlichung.
+    if (before.status === 'published' && !auth.can('pages.publish')) {
+      const changed =
+        (input.title !== undefined && input.title !== before.title) ||
+        (input.slug !== undefined && input.slug !== before.slug) ||
+        (input.hiddenInNav !== undefined && input.hiddenInNav !== before.hiddenInNav) ||
+        (input.meta !== undefined && !sameMeta(input.meta, before.meta));
+      if (changed) throw forbidden('Titel, Adresse und SEO-Angaben einer veröffentlichten Seite ändert nur, wer veröffentlichen darf.');
+    }
     if (input.isHome !== undefined && input.isHome !== before.isHome && !auth.can('pages.publish')) {
       throw forbidden('Nur Personen mit Veröffentlichungsrecht können die Startseite festlegen.');
+    }
+    // Die Startseite zu wechseln nimmt sie einer anderen Seite weg und verschiebt Adressen der ganzen Website –
+    // das darf nur, wer nicht auf Seitenbereiche beschränkt ist.
+    if (input.isHome !== undefined && input.isHome !== before.isHome && auth.user.pageMounts !== null) {
+      throw forbidden('Die Startseite legt nur fest, wer auf alle Seiten zugreifen darf.');
     }
     if (input.meta?.ogImage && !ctx.media.exists(input.meta.ogImage)) throw badRequest('Das Social-Media-Bild existiert nicht.');
     // Umgebungen (z. B. „nur Staging“) bestimmen, wo die Seite öffentlich ist → wie der Zeitplan nur mit Veröffentlichungsrecht
@@ -328,11 +365,68 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ...page, path };
   });
 
+  // ---------------------------------------------------------------- Alle veröffentlichen (Seitenbaum → „…“)
+  //   GET  /api/admin/pages/publish-all  → was veröffentlicht würde
+  //   POST /api/admin/pages/publish-all  → veröffentlichen ({ translations?: boolean })
+  // Nur Seiten im eigenen Bereich mit offenen Änderungen. Geplante Seiten (online ab einem späteren Zeitpunkt) bleiben,
+  // wie sie sind – ihr Termin gilt weiter.
+
+  const openPages = (req: FastifyRequest) => {
+    const mounts = authOf(req).user.pageMounts;
+    const now = Date.now();
+    return pages
+      .all()
+      .filter((p) => p.kind === 'page' && pages.isWithin(p.id, mounts))
+      .filter((p) => p.status !== 'published' || p.contentChanged)
+      .filter((p) => !(p.publishAt && Date.parse(p.publishAt) > now));
+  };
+  const draftTranslations = (req: FastifyRequest) => {
+    const mounts = authOf(req).user.pageMounts;
+    return pages
+      .all()
+      .filter((p) => p.kind === 'page' && pages.isWithin(p.id, mounts))
+      .flatMap((p) => ctx.translations.forPage(p.id).filter((t) => t.status === 'draft').map((t) => ({ page: p, t })));
+  };
+
+  app.get('/api/admin/pages/publish-all', { preHandler: guard('pages.publish') }, async (req) => ({
+    pages: openPages(req).map((p) => ({ id: p.id, title: p.title, path: pages.pathOf(p.id), status: p.status })),
+    translations: draftTranslations(req).length,
+  }));
+
+  app.post('/api/admin/pages/publish-all', { preHandler: guard('pages.publish') }, async (req) => {
+    const auth = authOf(req);
+    const { translations } = z.object({ translations: z.boolean().default(false) }).parse(req.body ?? {});
+    const done: number[] = [];
+    const failed: { title: string; message: string }[] = [];
+    for (const before of openPages(req)) {
+      try {
+        // Dieselben Regeln wie beim einzelnen Veröffentlichen – eine Extension darf eine Seite ablehnen
+        await ctx.extensions.runBefore('page:beforePublish', { page: before, userId: auth.user.id });
+        ctx.versions.publish(before.id, auth.user.id, 'Alle veröffentlicht');
+        const page = before.status === 'published' ? pages.get(before.id)! : pages.update(before.id, { status: 'published' }, auth.user.id);
+        void ctx.extensions.emit('page:afterPublish', { page, path: pages.pathOf(page.id), userId: auth.user.id });
+        done.push(page.id);
+      } catch (err) {
+        failed.push({ title: before.title, message: err instanceof Error ? err.message.slice(0, 200) : 'Unbekannter Fehler' });
+      }
+    }
+    let translated = 0;
+    if (translations) {
+      for (const { page, t } of draftTranslations(req)) {
+        ctx.translations.upsertPage(page.id, t.lang, { title: t.title, slug: t.slug, meta: t.meta, status: 'published' }, auth.user.id);
+        translated++;
+      }
+    }
+    ctx.audit(req, 'page.publish', 'page', null, `Alle veröffentlicht: ${done.length} Seiten${translated ? `, ${translated} Übersetzungen` : ''}`);
+    return { published: done.length, translations: translated, failed };
+  });
+
   /** Unveröffentlichte Änderungen verwerfen → zurück auf den Live-Stand (vorher Sicherung) */
   app.post('/api/admin/pages/:id/discard', { preHandler: guard('pages.edit') }, async (req) => {
     const id = parseId(req);
     const page = assertPage(req, id);
     ctx.versions.discard(id, uid(req));
+    ctx.library.resync(id);
     ctx.audit(req, 'page.discard', 'page', id, `Änderungen an „${page.title}“ verworfen`);
     return { ...pages.get(id)!, path: pages.pathOf(id) };
   });
@@ -355,6 +449,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const { pageId } = ctx.versions.snapshot(versionId);
     const page = assertPage(req, pageId);
     ctx.versions.restore(versionId, uid(req));
+    ctx.library.resync(pageId);
     ctx.audit(req, 'page.restore', 'page', pageId, `Version von „${page.title}“ wiederhergestellt`);
     return { ...pages.get(pageId)!, path: pages.pathOf(pageId) };
   });
@@ -419,12 +514,19 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const page = assertPage(req, pageId);
     if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     const input = z
-      .object({ type: z.string().max(60), data: z.unknown().optional(), index: z.number().int().min(0).optional() })
+      .object({
+        type: z.string().max(60),
+        data: z.unknown().optional(),
+        index: z.number().int().min(0).optional(),
+        /** Texte vorbelegen (visueller Editor): Das Element ist sofort zu sehen und lässt sich dort überschreiben */
+        placeholders: z.boolean().optional(),
+      })
       .parse(req.body);
     if (contentTypes.require(input.type).kind === 'record') throw badRequest(`„${input.type}“ ist ein Datensatz-Typ und kein Seitenelement.`);
     const fields = fieldsOf(input.type);
     // Neue Elemente dürfen leer starten – Pflichtfelder werden erst beim Speichern erzwungen.
-    const checked = input.data === undefined ? emptyData(fields) : normalizeData(fields, input.data, ctx.values);
+    const checked =
+      input.data !== undefined ? normalizeData(fields, input.data, ctx.values) : input.placeholders ? normalizeDataLoose(fields, placeholderData(fields), ctx.values) : emptyData(fields);
     // Extensions dürfen vor dem Speichern prüfen/ablehnen/verändern – Verändertes wird erneut geprüft
     const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId, type: input.type, data: checked, element: null, userId: uid(req) });
     const data = guarded.data === checked ? checked : input.data === undefined ? normalizeDataLoose(fields, guarded.data, ctx.values) : normalizeData(fields, guarded.data, ctx.values);
@@ -478,7 +580,19 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         { element: current, editor: self ? null : who.name, self },
       );
     }
-    let data = input.data === undefined ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
+    // Globaler Block: Die Verknüpfung entsteht nur beim Einfügen des Blocks; hier lässt sie sich behalten oder lösen
+    const linkedTo = current.settings.blockId && ctx.library.block(current.settings.blockId) ? current.settings.blockId : null;
+    if (input.settings) {
+      const wanted = input.settings.blockId;
+      if (wanted === undefined || wanted === linkedTo) {
+        if (linkedTo) input.settings.blockId = linkedTo;
+        else delete input.settings.blockId;
+      } else if (wanted === null) delete input.settings.blockId;
+      else throw badRequest('Ein vorhandenes Element lässt sich nicht nachträglich mit einem globalen Block verknüpfen – füge den Block stattdessen ein.');
+    }
+    // Solange es auf einen Block zeigt, wird sein Inhalt dort gepflegt – nicht hier
+    const stillLinked = !!linkedTo && (input.settings ? !!input.settings.blockId : true);
+    let data = input.data === undefined || stillLinked ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
     if (data !== undefined) {
       const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId: current.pageId, type: current.type, data, element: current, userId: uid(req) });
       if (guarded.data !== data) data = normalizeData(fieldsOf(current.type), guarded.data, ctx.values);
@@ -487,6 +601,11 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       const known = new Set(ctx.settings.site().frontends.map((f) => f.name.toLowerCase()));
       const unknown = input.settings.environments.filter((e) => !known.has(e.toLowerCase()));
       if (unknown.length) throw badRequest(`Unbekannte Umgebung: ${unknown.join(', ')}. Lege sie unter Einstellungen → Frontends an.`);
+    }
+    if (input.settings?.languages?.length) {
+      const known = new Set(ctx.settings.site().languages.map((l) => l.code));
+      const unknown = input.settings.languages.filter((code) => !known.has(code));
+      if (unknown.length) throw badRequest(`Unbekannte Sprache: ${unknown.join(', ')}. Sprachen legst du unter Einstellungen an.`);
     }
     const element = elements.update(id, { data, hidden: input.hidden, settings: input.settings }, uid(req));
     void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });

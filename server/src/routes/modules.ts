@@ -180,6 +180,7 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
           hint: action.hint?.slice(0, 200) ?? null,
           icon: action.icon ?? 'Sparkle',
           ai: action.ai === true,
+          purpose: action.purpose === 'translate' ? ('translate' as const) : null,
           input: action.input ? { label: action.input.label.slice(0, 120), placeholder: action.input.placeholder?.slice(0, 300) ?? null, required: !!action.input.required, options } : null,
         };
       })
@@ -226,6 +227,9 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/admin/extensions/:ext/tasks/:key/run', { preHandler: guard('extensions.manage') }, async (req) => {
     const { ext, key } = params.parse(req.params);
     if (!ctx.extensions.isEnabled(ext)) throw new HttpError(409, 'CONFLICT', 'Die Extension ist ausgeschaltet.');
+    // Aufgaben arbeiten mit den Daten der Extension (z. B. alte Einsendungen löschen) → nur mit deren eigenen Rechten
+    const own = ctx.extensions.list().find((e) => e.name === ext)?.permissions ?? [];
+    if (own.some((p) => !authOf(req).can(p))) throw forbidden('Für die Aufgaben dieser Extension brauchst du auch ihre eigenen Rechte.');
     const state = await ctx.extensions.runTask(ext, key);
     if (!state) throw notFound('Diese Aufgabe gibt es nicht.');
     ctx.audit(req, 'extension.task', 'extension', ext, `Aufgabe „${state.label}“ von Hand gestartet`);

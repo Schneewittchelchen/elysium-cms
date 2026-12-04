@@ -79,6 +79,8 @@ interface WidgetData {
   activity: AuditEntry[];
   media: { id: number; url: string; name: string; mime: string; alt: string }[];
   alt: { missing: number; images: number };
+  visits: { hasData: boolean; totals: { views: number; visitors: number }; previous: { views: number; visitors: number }; series: { date: string; views: number; visitors: number }[] };
+  visitPages: { hasData: boolean; pages: { path: string; pageId: number | null; title: string | null; views: number; visitors: number }[] };
   records: { key: string; name: string; count: number }[];
   trash: { total: number; entries: { id: number; title: string; kind: string; deletedAt: string }[] };
   backups: { auto: boolean; count: number; last: { createdAt: string; kind: string; bytes: number; pages: number } | null };
@@ -312,6 +314,16 @@ const gridHeight = computed(() => {
 
 /** Wie viele Einträge eine Liste je Format zeigt */
 const fit = (size: Size, s: number, m: number, l: number) => ({ s, m, l })[size];
+// Besucher: Vergleich zu den 30 Tagen davor – in Worten
+const amount = new Intl.NumberFormat('de-DE');
+const visitTrend = computed(() => {
+  const v = d('visits');
+  if (!v || v.previous.visitors === 0) return '';
+  const percent = Math.round(((v.totals.visitors - v.previous.visitors) / v.previous.visitors) * 100);
+  return percent === 0 ? 'so viele wie in den 30 Tagen davor' : `${Math.abs(percent)} % ${percent > 0 ? 'mehr' : 'weniger'} als in den 30 Tagen davor`;
+});
+const visitTop = computed(() => Math.max(1, ...(d('visits')?.series ?? []).map((p) => p.visitors)));
+const visitDay = (date: string) => new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`));
 /** Mittel und groß: Listen laufen in zwei Spalten – erst die linke von oben nach unten, dann die rechte */
 const columns = (size: Size, perColumn: number) =>
   size !== 's' && wide.value ? { gridTemplateRows: `repeat(${perColumn}, auto)`, gridAutoFlow: 'column', gridAutoColumns: 'minmax(0, 1fr)' } : undefined;
@@ -330,7 +342,8 @@ const figures = computed<{ label: string; value: number; of?: number }[]>(() => 
         { label: 'Seiten live', value: s.published, of: s.pages },
         { label: 'Entwürfe', value: s.drafts },
         { label: 'Content-Elemente', value: s.elements },
-        { label: 'Dateien', value: s.media },
+        // ohne Medienrecht kommt keine Zahl mit
+        ...(s.media == null ? [] : [{ label: 'Dateien', value: s.media }]),
       ]
     : [];
 });
@@ -357,6 +370,7 @@ const more = (key: string): { label: string; to: string } | null => {
   if (key === 'activity') return { label: 'Alle', to: '/activity' };
   if (key === 'media' || key === 'alt') return { label: 'Medien', to: '/media' };
   if (key === 'records') return { label: 'Datensätze', to: '/records' };
+  if (key === 'visits' || key === 'visitPages') return { label: 'Statistiken', to: '/visits' };
   if (key === 'trash') return { label: 'Papierkorb', to: '/trash' };
   if (key === 'backups') return { label: 'Einstellungen', to: '/settings' };
   if (key === 'webhooks' || (key === 'delivery' && can('tokens.manage'))) return { label: 'API-Zugriff', to: '/api' };
@@ -546,6 +560,58 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
               {{ d('alt')!.missing ? 'Bilder ohne Beschreibung' : 'Alle Bilder sind beschrieben' }}
             </p>
           </div>
+
+          <!-- Besucher: klein die Zahl, mittel mit Verlauf daneben, groß mit Aufrufen und Verlauf darunter -->
+          <template v-else-if="item.key === 'visits' && d('visits')">
+            <p v-if="!d('visits')!.hasData" class="px-5 text-[14.5px] text-ink-3">Noch keine Zahlen – die Website muss ihre Aufrufe erst melden. Wie das geht, steht unter „Statistiken“.</p>
+            <div v-else class="flex h-full gap-6 px-5 pt-2" :class="item.size === 'l' && 'flex-col gap-5'">
+              <div class="flex shrink-0 gap-x-12">
+                <div>
+                  <p class="text-[34px] leading-none font-semibold tracking-[-0.03em] tabular-nums">{{ amount.format(d('visits')!.totals.visitors) }}</p>
+                  <p class="mt-2.5 text-[14px] text-ink-3">Besucher in 30 Tagen</p>
+                  <p v-if="visitTrend && item.size !== 'l'" class="mt-0.5 max-w-[190px] text-[13px] text-ink-3">{{ visitTrend }}</p>
+                </div>
+                <div v-if="item.size === 'l'">
+                  <p class="text-[34px] leading-none font-semibold tracking-[-0.03em] tabular-nums">{{ amount.format(d('visits')!.totals.views) }}</p>
+                  <p class="mt-2.5 text-[14px] text-ink-3">Aufrufe in 30 Tagen</p>
+                </div>
+                <p v-if="visitTrend && item.size === 'l'" class="max-w-[200px] self-end text-[13px] text-ink-3">Besucher: {{ visitTrend }}</p>
+              </div>
+              <div v-if="item.size !== 's'" class="flex min-h-0 min-w-0 flex-1 flex-col" :class="item.size === 'm' && 'pb-5'">
+                <div class="flex min-h-0 flex-1 items-end gap-[2px] border-b border-line" role="img" aria-label="Besucher je Tag in den letzten 30 Tagen – die Zahlen stehen unter „Statistiken“">
+                  <span
+                    v-for="p in d('visits')!.series"
+                    :key="p.date"
+                    class="min-w-0 flex-1 rounded-t-[3px] bg-brand"
+                    :style="{ height: `${(p.visitors / visitTop) * 100}%`, minHeight: p.visitors > 0 ? '2px' : '0' }"
+                    :title="`${visitDay(p.date)}: ${amount.format(p.visitors)} Besucher`"
+                  />
+                </div>
+                <div v-if="item.size === 'l'" class="mt-1.5 flex justify-between pb-5 text-[12px] text-ink-3" aria-hidden="true">
+                  <span>{{ visitDay(d('visits')!.series[0]!.date) }}</span>
+                  <span>heute</span>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <!-- Meistbesuchte Seiten -->
+          <template v-else-if="item.key === 'visitPages' && d('visitPages')">
+            <ul v-if="d('visitPages')!.pages.length" class="grid gap-x-3 px-2" :style="columns(item.size, 3)">
+              <li v-for="p in d('visitPages')!.pages.slice(0, fit(item.size, 3, 6, 6))" :key="`${p.pageId}:${p.path}`" class="min-w-0">
+                <component
+                  :is="p.pageId ? 'RouterLink' : 'div'"
+                  :to="p.pageId ? `/pages/${p.pageId}` : undefined"
+                  class="flex h-9 items-center gap-3 rounded-sm px-3 text-ink no-underline transition-colors hover:no-underline"
+                  :class="p.pageId && 'hover:bg-sunk'"
+                >
+                  <span class="min-w-0 flex-1 truncate text-[15px] font-medium" :title="p.path">{{ p.title ?? p.path }}</span>
+                  <span class="shrink-0 text-[13px] text-ink-3 tabular-nums">{{ amount.format(p.visitors) }} Besucher</span>
+                </component>
+              </li>
+            </ul>
+            <p v-else class="px-5 text-[14.5px] text-ink-3">{{ d('visitPages')!.hasData ? 'In den letzten 30 Tagen wurde nichts aufgerufen.' : 'Noch keine Zahlen – die Website muss ihre Aufrufe erst melden.' }}</p>
+          </template>
 
           <!-- Sammlungen -->
           <template v-else-if="item.key === 'records'">
@@ -753,13 +819,10 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
 /* Beim Anpassen: Widgets sind greifbar – ein feiner Rahmen beim Überfahren, das gehaltene hebt sich ab */
 .widget.is-editing:hover {
   border-color: var(--line-strong);
-  box-shadow: 0 6px 20px -8px rgb(16 16 20 / 0.18);
 }
 .widget.is-held {
   border-color: var(--brand);
-  box-shadow:
-    0 0 0 1px var(--brand),
-    0 18px 40px -14px rgb(16 16 20 / 0.32);
+  box-shadow: 0 0 0 1px var(--brand);
 }
 
 /* Hinweis und Auswahl „Widget hinzufügen“ */

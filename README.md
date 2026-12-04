@@ -43,6 +43,31 @@ npx create-mediend meine-seite --config install.json --no-start
 > Solange `create-mediend` noch nicht auf npm veröffentlicht ist, geht dasselbe lokal aus diesem Repo:
 > `node packages/create-mediend/index.mjs meine-seite`
 
+### Variante A ohne npm: aus der Installer-Datei (`.tgz`)
+
+Du hast eine Datei `create-mediend-<version>.tgz` bekommen (oder mit `npm run pack:installer` selbst erzeugt)? Sie enthält den Installer samt dem ganzen Projekt als Vorlage – mehr brauchst du nicht.
+
+1. **Voraussetzung:** Node.js 22 oder neuer (`node -v`) und eine Internetverbindung, damit die Abhängigkeiten geladen werden können.
+2. **Im Terminal** in den Ordner wechseln, in dem das neue Projekt entstehen soll, und den Installer mit dem Pfad zur Datei starten:
+
+   ```bash
+   npx ./create-mediend-0.4.0.tgz meine-seite
+   ```
+
+   Wichtig ist das `./` davor – ohne es sucht `npx` ein Paket dieses Namens auf npm. Am einfachsten legst du die Datei also in den Ordner, in dem du gerade bist. Liegt sie woanders, schreib `file:` und den vollständigen Pfad: `npx file:/Users/du/Downloads/create-mediend-0.4.0.tgz meine-seite` (ein bloßer absoluter Pfad oder `~/…` funktioniert bei `npx` nicht).
+3. **Fragen beantworten** – dieselben wie oben: Website-Name, Port, Frontend-Adressen, dein Admin-Zugang, Beispielseiten, Extensions.
+4. Der Installer legt den Ordner `meine-seite` an, lädt die Abhängigkeiten, richtet die Datenbank ein und startet auf Wunsch gleich das Backend im Browser.
+
+Später wieder starten:
+
+```bash
+cd meine-seite
+npm start        # alles auf einem Port (http://localhost:4000/admin/)
+npm run dev      # Entwicklung mit Hot Reload
+```
+
+Ohne Rückfragen (z. B. auf einem Server) geht es genauso mit einer Konfigurationsdatei: `npx ./create-mediend-0.4.0.tgz meine-seite --config install.json --no-start` (Aufbau der Datei siehe oben).
+
 ### Variante B: Repo klonen + Browser-Wizard
 
 Voraussetzung: **Node.js 22** oder neuer.
@@ -144,7 +169,15 @@ Sprachen legst du unter **Einstellungen → Sprachen** an; die erste ist die Sta
 curl http://localhost:4000/page/en/products     # englische Fassung
 ```
 
-Im Seiten-Editor schaltest du oben rechts zwischen den Sprachen um. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
+**Elemente nur in bestimmten Sprachen:** Jedes Element lässt sich auf Sprachen beschränken (Reiter „Einstellungen“ am Element → „Sprachen“), z. B. wenn etwas in einem Land nicht erscheinen darf oder nur dort. In einer Übersetzung geht es direkt am Element: „…“ → „In English ausblenden“. Die Delivery-API lässt solche Elemente in den anderen Sprachen weg.
+
+**Mit KI übersetzen** (Seiten-Assistent eingeschaltet): In einer Übersetzung steht über den Inhalten „Mit KI übersetzen“ – Titel, Adresse (Slug), Navigationstitel, SEO-Angaben und alle Elemente auf einmal. Jedes Element hat denselben Knopf für sich allein, und im Reiter „Eigenschaften“ füllt er nur Titel, Adresse, Navigationstitel und SEO-Angaben ins Formular (gespeichert wird von Hand). Die Adresse einer schon veröffentlichten Übersetzung ändert die KI beim Übersetzen der Seite nicht. Alle Seiten auf einmal: im Seitenbaum über „…“ → „Alle Seiten übersetzen“.
+
+**Veraltete Übersetzungen:** Mediend merkt sich beim Speichern einer Element-Übersetzung, aus welchem Original sie entstand. Ändert sich der Inhalt des Originals später, zeigt die Übersetzung am Element „Original geändert“ (auch in der Sprach-Auswahl und als Zahl über den Inhalten). Neu übersetzen oder mit „Passt noch“ bestätigen setzt den Hinweis zurück; geänderte Einstellungen eines Elements zählen nicht.
+
+**Alle veröffentlichen:** Im Seitenbaum über „…“ → „Alle veröffentlichen“ gehen alle Seiten mit offenen Änderungen (im eigenen Bereich) auf einmal online, Übersetzungs-Entwürfe auf Wunsch mit. Seiten mit festem Termin bleiben unberührt (`GET`/`POST /api/admin/pages/publish-all`).
+
+Die gewählte Sprache bleibt beim Wechsel der Seite erhalten. Im Seiten-Editor wählst du oben rechts die Sprache (eine Auswahlliste, die zu jeder Sprache sagt, wie weit sie ist). Sind die KI-Funktionen eingeschaltet, steht in jeder Übersetzung über den Inhalten „Mit KI übersetzen“. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
 
 ### Weiterleitungen
 
@@ -196,7 +229,7 @@ Im Backend sucht die Befehlspalette (**⌘K**) genauso: neben Seitentiteln auch 
 
 Öffentliche Antworten der Delivery-API tragen ein **ETag**. Wer die aktuelle Fassung schon hat – Browser, CDN, Build-Werkzeug –, bekommt auf die Nachfrage (`If-None-Match`) nur `304 Not Modified` statt noch einmal das ganze JSON. Das passiert von selbst; Browser machen es ohne Zutun.
 
-Steht ein CDN oder Proxy vor Mediend, lässt sich unter **Einstellungen → Auslieferung → Zwischenspeichern in CDNs** eine Dauer wählen (1 Minute bis 1 Stunde). Dann antworten CDNs so lange aus ihrem Speicher und frischen im Hintergrund auf (`s-maxage` + `stale-while-revalidate`) – Änderungen kommen dort entsprechend später an. Antworten, die von einem Token, der Anmeldung oder `?preview=1` abhängen, werden nie zwischengespeichert.
+Steht ein CDN oder Proxy vor Mediend, lässt sich unter **Einstellungen → Auslieferung → Zwischenspeichern in CDNs** eine Dauer wählen (1 Minute bis 1 Stunde). Dann antworten CDNs so lange aus ihrem Speicher und frischen im Hintergrund auf (`s-maxage` + `stale-while-revalidate`) – Änderungen kommen dort entsprechend später an. Antworten, die von einem Token, der Anmeldung oder `?preview=1` abhängen, werden nie zwischengespeichert. Das wirkt nur, wenn `MEDIEND_PUBLIC_URL` gesetzt ist: Ohne feste Adresse stammen die Medien-URLs in den Antworten aus dem Host-Header der Anfrage – so etwas darf kein CDN für alle festhalten.
 
 ### TypeScript-Typen & Vue-Gerüst
 
@@ -233,6 +266,73 @@ X-Mediend-Signature: sha256=<HMAC-SHA256 des Nachrichtentexts mit dem Geheimnis 
 ```
 
 Zugestellt wird im Hintergrund – das Speichern im Backend wartet nicht darauf. Antwortet der Empfänger nicht oder mit einem Serverfehler, versucht Mediend es noch zweimal (nach 2 und 15 Sekunden); Weiterleitungen werden nicht verfolgt. **Testnachricht senden** schickt sofort ein `ping`, das **Zustellprotokoll** zeigt die letzten 50 Nachrichten je Webhook mit Ergebnis und Dauer. Anlegen dürfen Webhooks nur Benutzer mit dem Recht „Einstellungen verwalten“.
+
+### KI-Agenten (MCP)
+
+Mediend ist selbst ein Werkzeug für KI-Agenten: Über das [Model Context Protocol](https://modelcontextprotocol.io) lesen und pflegen Claude, Cursor oder eigene Agenten Seiten, Elemente, Datensätze, Alt-Texte und Übersetzungen.
+
+1. Unter **API-Zugriff** einen Token vom Typ **Agent** (oder **Agent · nur lesen**) anlegen.
+2. Im Agenten als MCP-Server vom Typ „HTTP“ eintragen – Adresse `https://cms.example.com/api/mcp`, Header `Authorization: Bearer mdt_…`. In Claude Code:
+
+```bash
+claude mcp add --transport http mediend https://cms.example.com/api/mcp \
+  --header "Authorization: Bearer mdt_…"
+```
+
+Ein Agent-Token handelt **als das Konto, das ihn angelegt hat** – mit dessen heutigen Rechten und Seitenbereichen, nicht mehr. Wird dem Konto ein Recht entzogen, verliert es der Agent im selben Moment; ist das Konto deaktiviert oder gelöscht, gilt der Token nicht mehr. Jedes Werkzeug ruft intern dieselbe Route auf wie die Oberfläche, es gelten also dieselben Regeln: Änderungen landen im Arbeitsstand und sind erst nach `publish_page` live, Gelöschtes liegt im Papierkorb, und im Verlauf steht bei jeder Aktion „über Agent-Token …“. Benutzer, Rollen, Tokens und Einstellungen sind für Agenten nicht erreichbar.
+
+Werkzeuge: `site_info`, `list_pages`, `get_page`, `list_content_types`, `search`, `list_records`, `get_record`, `list_media`, `get_page_translation` (lesen) · `create_page`, `update_page`, `move_page`, `publish_page`, `unpublish_page`, `delete_page`, `add_element`, `update_element`, `move_element`, `delete_element`, `create_record`, `update_record`, `publish_record`, `unpublish_record`, `delete_record`, `update_media`, `set_page_translation`, `set_element_translation` (schreiben).
+
+### Sprache der Oberfläche
+
+Jede Person sieht das Backend in ihrer Sprache: Deutsch, English, Français, Español, Italiano, Nederlands, 中文 oder 日本語. Gewählt wird unter **Mein Konto → Sprache der Oberfläche** – oder für andere in der Benutzerverwaltung (Benutzer bearbeiten). Die Wahl wird am Benutzer gespeichert und gilt auf jedem Gerät; mit den Sprachen der Website hat sie nichts zu tun. Geladen wird nur das Wörterbuch der gewählten Sprache.
+
+**So funktioniert es:** Im Quelltext der Oberfläche stehen die Texte weiter auf Deutsch. Beim Bauen macht ein Vite-Plugin (`admin/i18n/`) sie übersetzbar – fester Text in Vorlagen, Beschriftungs-Attribute und Texte in Zeichenketten –, ohne dass etwas von Hand markiert wird. Der deutsche Text ist der Schlüssel: Steht er im Wörterbuch der gewählten Sprache, erscheint die Übersetzung, sonst der deutsche Text.
+
+| Datei | Inhalt |
+| --- | --- |
+| `admin/src/locales/<kürzel>.json` | Texte der Oberfläche: deutsch → Zielsprache (`en`, `fr`, `es`, `it`, `nl`, `zh`, `ja`) |
+| `admin/src/locales/<kürzel>.server.json` | Texte, die der Server mitliefert: Rechte, Menüpunkte und Einstellungen der Extensions |
+| `admin/src/locales/<kürzel>.docs.json` | Texte der Dokumentation im Backend (`admin/src/lib/docs.ts`) |
+| `admin/i18n/transform.mjs` | Erkennung der Texte (was übersetzt wird und was nicht) |
+
+- **Neue Texte:** `npm run i18n -- --missing` (im Ordner `admin`) zeigt, was noch keine Übersetzung hat. Fehlende Texte erscheinen deutsch – nichts geht kaputt.
+- **Neue Sprache:** Wörterbücher `admin/src/locales/<kürzel>.json` und `<kürzel>.server.json` anlegen, in `admin/src/lib/i18n.ts` und in `server/src/auth/session.ts` (jeweils `UI_LANGUAGES`) eintragen.
+- **Qualität:** Alle Übersetzungen sind maschinell erstellt und nicht von Muttersprachlern geprüft. Sätze, die um einen eingesetzten Wert herum gebaut sind, können holprig klingen – besonders auf Chinesisch und Japanisch.
+- **Regeln der Erkennung:** Zeichenketten zählen als Text, wenn sie einen Großbuchstaben oder Umlaut enthalten; kleingeschriebene Wörter ohne Umlaut („keine“, „mehr“) stehen in einer Liste in `transform.mjs`. Was mit `===` verglichen wird, bleibt wörtlich – sichtbare Texte deshalb nie als Kennung vergleichen.
+- **Noch deutsch:** Fehlermeldungen des Servers und die Ansichten der Extensions (z. B. der Seiten-Assistent). Die Dokumentation im Backend ist mitübersetzt (`<kürzel>.docs.json`).
+
+### Statistiken (Besucher und Aufrufe)
+
+Unter **Statistiken** zeigt das Backend für 7/30/90 Tage oder 12 Monate: Besucher, Aufrufe, Seiten je Besuch, den Anteil der Besuche mit nur einer Seite und die Dauer je Besuch – dazu, wie viele gerade auf der Website sind, die meistbesuchten Seiten und Einstiegsseiten, Herkunft (Websites, Kampagnen über `utm_campaign`), Geräte (Geräteart, Browser, System, Sprache) und Ereignisse. Gezählt wird, was die Website meldet – ohne Cookies:
+
+```html
+<script src="https://cms.example.com/visits.js" defer></script>
+```
+
+Das Skript meldet den ersten Aufruf und jeden Seitenwechsel (auch ohne Neuladen) an `POST /api/delivery/visit`, dazu Downloads und Klicks auf externe Links als Ereignis; in der Vorschau des Backends bleibt es stumm. Eigene Ereignisse: `data-mediend-event="Angebot angefragt"` an einem Knopf oder `mediendVisits.event('Name')`. Ohne fremdes Skript geht es genauso (freiwillig zusätzlich `w` = Fensterbreite, `c` = Kampagne; ein Ereignis ist `{ "e": "Name" }`):
+
+```js
+navigator.sendBeacon('https://cms.example.com/api/delivery/visit', JSON.stringify({ p: location.pathname, r: 'woher.example' }));
+```
+
+- **Was gespeichert wird:** Summen je Tag (gesamt, je Adresse und je Wert: Herkunft, Kampagne, Geräteart, Browser, System, Sprache, Einstiegsseite, Ereignis). Dauer und „nur eine Seite“ ergeben sich aus den Aufrufen eines Besuchers am selben Tag; Pausen über 30 Minuten zählen nicht zur Dauer. Für „Besucher“ entsteht aus IP-Adresse und Browser ein Fingerabdruck mit einem täglich wechselnden Zufallswert; er wird am Folgetag gelöscht. Besucher zählen deshalb je Tag.
+- **Was nicht zählt:** Suchmaschinen und Werkzeuge (am Browser-Namen erkannt), die Vorschau im Backend, Adressen über 300 Zeichen. Eigene Besuche auf der Website zählen mit – auch wenn man im selben Browser im Backend angemeldet ist. Je Absender sind 120 Meldungen pro Minute erlaubt.
+- **Unbekannte Adressen** (Seiten, die das Frontend selbst erzeugt) werden mitgezählt – höchstens 300 verschiedene je Tag, der Rest landet in einer Sammelzeile. Einzelne Seiten werden 25 Monate aufbewahrt, die Tagessummen dauerhaft.
+- Die Antwort ist immer `204`, egal ob gezählt wurde. Hinter einem Proxy muss `MEDIEND_TRUST_PROXY` stimmen, sonst sehen alle Besucher gleich aus.
+
+### Live-Updates
+
+Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Mediend meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Am einfachsten mit dem mitgelieferten Skript:
+
+```html
+<script src="https://cms.example.com/live.js"></script>
+<script>
+  mediendLive.onChange((change) => ladeSeiteNeu());
+</script>
+```
+
+Den Kanal gibt es nur bei öffentlicher Auslieferung; je Absender sind acht Verbindungen erlaubt. Hinter einem CDN muss zusätzlich dessen Cache geleert werden (z. B. per Webhook).
 
 ### Weitere Endpunkte
 
@@ -281,6 +381,14 @@ Unter **Einstellungen → Frontends** legst du per **+** beliebig viele Umgebung
 
 ## Das Backend benutzen
 
+Unter **Infos** im Menü (oder über ⌘K) steht, was man zum Arbeiten wissen muss:
+
+- **Dokumentation** – 14 kurze Kapitel für Redaktion, Entwicklung und Betrieb, mit Suche, Schaubildern und Beispielen, die schon die Adresse deiner Installation tragen. Die Texte stehen in `admin/src/lib/docs.ts`.
+- **Hilfs-Assistent** – in eigenen Worten fragen, wie etwas geht („Wie veröffentliche ich eine Seite?“). Er antwortet auf Grundlage dieser README, kennt die Rechte der fragenden Person und verweist auf das passende Kapitel. Er sieht keine Inhalte und ändert nichts. Er gehört zur Extension „Seiten-Assistent“ und nutzt deren Zugang (Claude Code auf dem Server oder ein API-Schlüssel); ist sie aus, sagt die Seite, was zu tun ist.
+- **Lizenz** – die MIT-Lizenz in einem Satz und im Wortlaut, dazu die mitgelieferte freie Software.
+
+Damit das Menü kurz bleibt, teilt sich Zusammengehöriges einen Menüpunkt; die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen) und **Einstellungen** (Allgemein · API-Zugriff · Extensions). Sichtbar ist ein Menüpunkt, sobald man eine seiner Ansichten sehen darf.
+
 ### Übersicht (Dashboard)
 
 Die Übersicht besteht aus **Widgets**, und jeder Benutzer stellt sich seine eigene zusammen (**Übersicht anpassen**):
@@ -290,7 +398,7 @@ Die Übersicht besteht aus **Widgets**, und jeder Benutzer stellt sich seine eig
 - **Größe ändern:** an der Ecke unten rechts ziehen. Welche Formate es gibt, hängt vom Widget ab.
 - **Hinzufügen und entfernen:** unten unter „Widget hinzufügen“ bzw. mit × am Widget. „Standard wiederherstellen“ setzt alles zurück.
 
-Mitgeliefert werden: Kennzahlen, Schnellzugriff, Zuletzt bearbeitet, Noch nicht veröffentlicht, Geplant, Ohne SEO-Angaben, Aktivität, Neueste Dateien, Bilder ohne Alt-Text, Sammlungen, Papierkorb, Sicherung, Webhooks, Team, Notiz (ein Zettel nur für dich) und Inhalte abrufen. Angeboten wird jeweils nur, wofür der Benutzer die Rechte hat; Listen zeigen nur Seiten aus dem eigenen Seitenbereich. Extensions können eigene Widgets beisteuern (siehe `registerDashboardWidget`).
+Mitgeliefert werden: Kennzahlen, Schnellzugriff, Zuletzt bearbeitet, Noch nicht veröffentlicht, Geplant, Ohne SEO-Angaben, Aktivität, Neueste Dateien, Bilder ohne Alt-Text, Besucher, Meistbesuchte Seiten, Sammlungen, Papierkorb, Sicherung, Webhooks, Team, Notiz (ein Zettel nur für dich) und Inhalte abrufen. Angeboten wird jeweils nur, wofür der Benutzer die Rechte hat; Listen zeigen nur Seiten aus dem eigenen Seitenbereich. Extensions können eigene Widgets beisteuern (siehe `registerDashboardWidget`).
 
 ### Seitenbaum
 
@@ -324,6 +432,10 @@ Jedes Element hat neben **Inhalt** einen Tab **Einstellungen**:
 
 Im eingeklappten Element zeigen kleine Hinweise, ob es geplant, abgelaufen oder auf Umgebungen beschränkt ist.
 
+### Elemente in der Seitenansicht
+
+Unter **Seiten** steht jedes Element eingeklappt als Zeile; ein Klick klappt seine Felder direkt darunter auf, alle Aktionen (verschieben, kopieren, duplizieren, ausblenden, löschen) liegen hinter „⋯“. Mit dem Schalter **Vorschau aus dem Frontend** zeigt jede Zeile zusätzlich eine Miniatur, die dein Frontend selbst rendert – genau so, wie das Element auf der Website aussieht (gespeicherter Arbeitsstand, auch bei Entwürfen). Dafür lädt das Backend die Seite je Element klein im Hintergrund, sobald die Zeile in Sicht kommt; nötig ist nur die Bridge, die auch „Visuell bearbeiten“ braucht. Antwortet das Frontend nicht, bleibt es bei den Zeilen: Titel, Typ, kurzer Auszug und das erste Bild.
+
 ### Elemente kopieren, einfügen & duplizieren
 
 Jedes Element hat beim Hovern **Kopieren** und **Duplizieren**. Kopierte Elemente lassen sich auf derselben oder jeder anderen Seite einfügen – zwischen zwei Elementen (neben dem „+“) oder unten neben „Element hinzufügen“. Die Zwischenablage gilt auch über Browser-Tabs hinweg und bleibt erhalten, bis du sie leerst (×) – so kannst du ein Element mehrfach einfügen.
@@ -332,12 +444,14 @@ Kopiert wird der gespeicherte Stand inklusive Einstellungen, Sichtbarkeit, Über
 
 ### Live-Vorschau & Inline-Bearbeitung
 
-Unter **Visuell bearbeiten** in der Navigation läuft dein Frontend groß in der Mitte (Live, Staging, Dev – oder das mitgelieferte Demo-Frontend unter `/demo`), links der Seitenbaum. Texte klickst du direkt an und tippst los, ganz ohne Popup. Ein Klick auf Bilder oder andere Bereiche öffnet das Element mit allen Feldern im Panel. Änderungen sammeln sich unten in einer Leiste:
+Unter **Visuell bearbeiten** in der Navigation läuft dein Frontend groß in der Mitte (Live, Staging, Dev – oder das mitgelieferte Demo-Frontend unter `/demo`), links der Seitenbaum. Texte klickst du direkt an und tippst los. Alles andere erscheint in einem kleinen Fenster direkt am Klickpunkt (darunter, bei wenig Platz darüber; großer Inhalt scrollt im Fenster) – eine Seitenleiste gibt es hier bewusst nicht: Ein Klick auf einen **Button** lässt dich in ihm schreiben und zeigt daneben nur sein Link-Ziel, ein Klick auf ein **Bild** zeigt nur dieses Bild zum Tauschen. Was sich nicht anklicken lässt (Auswahlen, Listen-Einträge, noch leere Felder, Einstellungen wie Ausblenden oder Zeitraum), liegt hinter **Felder** am Element. Daneben sitzt **KI** (wenn die Extension „Seiten-Assistent“ eingeschaltet ist): in eigenen Worten sagen, was anders werden soll, und das Element wird überarbeitet – zurücknehmen geht unter „Seiten-Assistent“. Welches Link-Feld zu einem Button gehört, erkennt Mediend am Namen (`ctaLabel` → `ctaLink`); wer es genau festlegen will, schreibt `data-mediend-link="ctaLink"` an den Link. Änderungen sammeln sich unten in einer Leiste:
 
 - **Verwerfen**: setzt alle Änderungen zurück.
 - **Speichern** (⌘S): bei einer Entwurfsseite bleibt die Seite Entwurf.
 - **Speichern & veröffentlichen**: speichert alles und schaltet die Seite in einem Schritt live.
 - **Live speichern**: ist die Seite schon live, sind die Änderungen damit sofort sichtbar.
+
+**Seite direkt in der Vorschau aufbauen:** Fährst du über ein Element, erscheinen an seiner Ober- und Unterkante zwei „+“ (neues Element davor bzw. danach) und oben rechts Knöpfe für die übrigen Felder, zum Verschieben, Duplizieren und Löschen. Ein neues Element kommt mit Platzhaltern („Überschrift“, „Hier steht dein Text …“, Links zeigen vorläufig auf die Startseite), damit es samt Buttons sofort zu sehen ist; der erste Text ist gleich markiert – einfach lostippen. Bilder bleiben leer und werden über **Felder** gesetzt. Auf einer leeren Seite steht stattdessen „Erstes Element hinzufügen“ in der Mitte. Die Knöpfe gibt es nur mit Bearbeitungsrecht und in der Standardsprache.
 
 Damit das klappt, bindet das Frontend ein kleines Skript ein und markiert seine Elemente und Textfelder:
 
@@ -365,6 +479,38 @@ Inline bearbeitbar sind Text-, Mehrzeilig- und Richtext-Felder. Bei Richtext än
 Außerhalb des Editors tut das Skript nichts. Ohne Bridge funktioniert die Vorschau trotzdem, nur eben mit Neuladen. Das Frontend muss sich im Admin einrahmen lassen (kein `X-Frame-Options: DENY`).
 
 Platz sparen: Die Hauptnavigation lässt sich auf Icons einklappen (Knopf neben dem Logo oder ⌘.). Die Breite des Seitenbaums ziehst du am Trenner zur Vorschau; Doppelklick setzt sie zurück.
+
+### Qualitätssicherung
+
+Der Menüpunkt **Qualitätssicherung** geht alle Seiten durch (im eigenen Seitenbereich) und sammelt, was vor dem Veröffentlichen auffallen sollte: Links zu gelöschten oder unveröffentlichten Seiten, leere Pflichtfelder, vergessene Platzhaltertexte, Bilder ohne Alt-Text, fehlende SEO-Angaben, veröffentlichte Seiten ohne Inhalt, fehlende Übersetzungen und Änderungen, die seit über zwei Wochen unveröffentlicht liegen. Oben steht, wovon es wie viel gibt (ein Klick filtert), darunter je Seite die Hinweise mit Knöpfen zur Seite und zum visuellen Editor. Geprüft wird der Arbeitsstand. **Externe Links** ruft die Prüfung auf Knopfdruck wirklich auf (höchstens 80 je Lauf, mit denselben Sperren für interne Adressen wie bei Webhooks).
+
+### Vorlagen & globale Blöcke
+
+Beides liegt unter **Bausteine** und wird dort eingefügt, wo man auch neue Elemente hinzufügt („Element hinzufügen“ → Reiter „Vorlagen“ / „Globale Blöcke“).
+
+- **Vorlagen** sind gespeicherte Elemente – einzelne (Menü ··· am Element → „Als Vorlage speichern“) oder der Inhalt einer ganzen Seite (Menü ··· im Seitenbaum). Beim Einfügen entstehen **eigenständige Kopien** samt Einstellungen und Übersetzungen; die Vorlage hängt nicht an ihrer Quelle. Neue Seiten können mit einer Seiten-Vorlage starten. Gibt es einen Inhaltstyp nicht mehr, wird nur dieses Element übersprungen.
+- **Globale Blöcke** werden an **einer** Stelle gepflegt und erscheinen auf jeder Seite, die sie zeigt (z. B. ein Kontakt-Band). Auf der Seite steht dafür ein gewöhnliches Element, das auf den Block zeigt (`settings.blockId`); Typ und Inhalt nimmt die Auslieferung vom Block – auch bei bereits veröffentlichten Seiten, ohne dass sie neu veröffentlicht werden müssen. Frontends merken davon nichts: Sie bekommen ein normales Element. Sichtbarkeit, Zeitfenster und Sprungmarke bleiben je Seite einstellbar.
+
+Weil ein Block sofort überall wirkt, ändert ihn nur, wer veröffentlichen darf (`pages.publish`) – und wer auf Seitenbereiche beschränkt ist, nur solange der Block nirgends außerhalb davon steht. Einfügen darf ihn jeder, der Seiten bearbeitet. „Vom Block lösen“ macht aus dem Element wieder ein eigenständiges mit demselben Inhalt; wird ein Block gelöscht, passiert das auf allen Seiten.
+
+API: `GET/POST /api/admin/templates`, `POST /api/admin/pages/:id/elements/from-template`, `GET/POST/PATCH/DELETE /api/admin/blocks`, `POST /api/admin/pages/:id/elements/from-block`.
+
+### Veröffentlichungen – mehrere Seiten gemeinsam
+
+Eine **Veröffentlichung** bündelt Seiten und Datensätze, die zusammen online gehen sollen – etwa alle Seiten einer Kampagne. Hinzufügen kann man unter **Veröffentlichungen** oder direkt im Editor (Status der Seite → „Gemeinsam veröffentlichen“). Im Code und in der API heißt das `releases`. Die Liste zeigt vorab, was das Veröffentlichen bewirkt: *geht online*, *wird aktualisiert* oder *keine Änderung*.
+
+- **Jetzt veröffentlichen** oder einen **Termin** setzen. Veröffentlicht wird der Arbeitsstand, den die Einträge in dem Moment haben.
+- **Ganz oder gar nicht:** Erst wird alles geprüft (Rechte, Seitenbereiche, Pflichtfelder der Datensätze, Einsprüche von Extensions), dann in einer Transaktion geschrieben. Scheitert ein Eintrag, geht nichts online.
+- **Rechte:** Sammeln darf, wer Seiten bearbeitet (im eigenen Bereich). Veröffentlichen und planen braucht `pages.publish`, mit Datensätzen zusätzlich `records.publish`. Eine geplante Veröffentlichung ändert oder löscht nur, wer veröffentlichen darf.
+- **Termine** prüft der Server alle 20 Sekunden (und beim Start). Sie laufen mit den Rechten des Kontos, das den Termin gesetzt hat – so, wie sie *dann* sind. Klappt es nicht (Konto deaktiviert, Recht entzogen, Pflichtfeld fehlt), bleibt die Veröffentlichung offen, der Termin wird entfernt und der Grund steht dort und im Verlauf.
+
+Jede Seite bekommt dabei eine Version mit dem Vermerk „Veröffentlichung „Name““; Webhooks und Live-Updates feuern wie beim einzelnen Veröffentlichen.
+
+### Gemeinsam arbeiten: Anwesenheit & Kommentare
+
+Im Kopf beider Editoren siehst du, **wer die Seite gerade auch offen hat** (Kürzel der Personen, Name beim Darüberfahren). Speichert jemand ein Element, das du gerade bearbeitest, fragt Mediend beim Speichern nach, statt still zu überschreiben.
+
+Über **Kommentare** hinterlässt du dem Team Notizen – zur ganzen Seite oder zu einem einzelnen Element (ein Klick auf das Element im Kommentar springt dorthin). Kommentare lassen sich abhaken und wieder öffnen; löschen kann sie, wer sie geschrieben hat (oder ein Administrator). Sehen und schreiben darf, wer die Seite sehen darf – Seitenbereiche gelten auch hier. Kommentare sind rein intern und erscheinen nie in der Delivery-API. Landet eine Seite im Papierkorb, gehen ihre Kommentare mit ihr verloren.
 
 ### Medien & Ordner
 
@@ -436,6 +582,13 @@ Mitgelieferte Rollen:
 | Administrator | alles (nicht änderbar, nicht löschbar) |
 | Redaktion | Seiten anlegen, bearbeiten, veröffentlichen, löschen; Medien |
 | Autor | Seiten anlegen und bearbeiten, Medien – **nicht** veröffentlichen oder löschen |
+
+**Anmeldeschutz (freiwillig):** Unter „Mein Konto“ kann jede Person für sich zwei Dinge einschalten – nichts davon ist Pflicht:
+
+- **Authenticator-App:** Beim Anmelden fragt Mediend nach dem Passwort zusätzlich einen sechsstelligen Code ab (Google Authenticator, 1Password, Authy …). Beim Einrichten gibt es zehn Wiederherstellungscodes für den Fall, dass das Gerät weg ist – sie werden nur einmal angezeigt.
+- **Passkeys:** Anmelden ohne Passwort, mit Fingerabdruck, Gesicht oder Geräte-PIN („Mit Passkey anmelden“ auf der Anmeldeseite). Ein Passkey ersetzt Passwort und Code. Passkeys brauchen https (oder localhost) und einen Domainnamen; hinter einem Reverse Proxy muss `MEDIEND_PUBLIC_URL` gesetzt sein, weil der Passkey an genau diese Adresse gebunden wird.
+
+Einrichten, Ausschalten und neue Codes verlangen jeweils das aktuelle Passwort. Hat jemand sein Gerät verloren, setzt ein Administrator den Schutz in der Benutzerliste zurück („Anmeldeschutz zurücksetzen“) – oder du per CLI: `npm run cli -- reset-2fa`. In der Benutzerliste zeigt ein Schild-Symbol, wer zusätzlich geschützt ist.
 
 Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
 
@@ -513,7 +666,7 @@ Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werd
 |---------|-------|
 | `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | **Eigener Bereich im Backend**: Menüpunkt unter „Erweiterungen“. `view()` liefert Bausteine, die das Backend im eigenen Design darstellt – ganz ohne Frontend-Code |
 | `ctx.registerDashboardWidget({ key, title, description, size, permission, view })` | **Widget für die Übersicht**: `view()` liefert Bausteine (Kennzahlen, Text, Tabelle) und optional einen Link in den eigenen Bereich. Ob und wo es auf der Übersicht steht, entscheidet jeder Benutzer selbst |
-| `ctx.registerEditorAction({ key, target, label, hint, input, run })` | **Aktion im Seiten-Editor**: Eintrag im Menü „Assistent“ der Seite (`target: 'page'`) oder Knopf an jedem Element (`target: 'element'`). Optional mit Eingabe (Freitext oder Auswahl). `run({ user, pageId, elementId, input })` gibt eine Meldung zurück; danach lädt der Editor die Seite neu. Geprüft werden immer „Seiten bearbeiten“ und der Seitenbereich |
+| `ctx.registerEditorAction({ key, target, label, hint, input, purpose, run })` | **Aktion im Seiten-Editor**: Eintrag im Menü „Assistent“ der Seite (`target: 'page'`) oder Knopf an jedem Element (`target: 'element'`). Optional mit Eingabe (Freitext oder Auswahl). `run({ user, pageId, elementId, input })` gibt eine Meldung zurück; danach lädt der Editor die Seite neu. Mit `purpose: 'translate'` (Eingabe = Sprachkürzel) steht die Aktion zusätzlich als Knopf in jeder Übersetzung. Geprüft werden immer „Seiten bearbeiten“ und der Seitenbereich |
 | `ctx.registerBackendModule({ key, label, page: '/ui/index.html' })` + `ctx.serveFiles('ui')` | **Komplett eigene Backend-Seite** (eigenes HTML/JS aus `extensions/<name>/ui/`), im Backend eingebettet |
 | `ctx.registerRecordType({ key, name, fields })` | **Eigene Datensätze** als Datenablage – erscheinen unter „Datensätze“ und in der Delivery-API |
 | `ctx.registerContentType({ key, name, fields })` | Eigenes Content-Element |
@@ -576,7 +729,7 @@ Mitgeliefert:
 
 - **`webhooks`** – schickt bei Veröffentlichung/Änderung einen HMAC-signierten POST an eine URL, z. B. einen Deploy-Hook von Vercel oder Netlify.
 - **`reading-time`** – ergänzt jede Seite um `readingTime`, bringt den Inhaltstyp „Zitat“ und die Route `/api/ext/reading-time/stats` mit.
-- **`ai-pages`** („KI-Seiten“) – KI-Assistent, der auf Zuruf Seiten, Beispielbilder und Elementtypen anlegt, vorhandene Seiten überarbeitet und Entwürfe aufräumt. Siehe unten.
+- **`ai-pages`** („Seiten-Assistent“) – KI, die auf Zuruf Seiten, Beispielbilder und Elementtypen anlegt, vorhandene Seiten überarbeitet und Entwürfe aufräumt. Siehe unten.
 
 ### Formulare (`forms`)
 
@@ -594,12 +747,12 @@ Content-Type: application/json
 Antwort: `{ "ok": true, "message": "<Dankesmeldung>" }` – oder `422` mit `fields: { "1": "Das ist keine gültige E-Mail-Adresse." }` (Schlüssel = Position des Felds).
 
 - **Geprüft wird auf dem Server:** Pflichtfelder, Form der E-Mail-Adresse, Längen. Angenommen wird nur für Formulare auf veröffentlichten Seiten.
-- **Spam-Schutz ohne Captcha:** `website` ist ein Feld, das Menschen nicht sehen und leer lassen – ist es ausgefüllt, oder kommt die Einsendung schneller als nach 1,5 Sekunden (`elapsedMs`), antwortet Mediend freundlich und speichert nichts. Dazu höchstens 6 Einsendungen pro Minute je Absender.
+- **Spam-Schutz ohne Captcha:** `website` ist ein Feld, das Menschen nicht sehen und leer lassen – ist es ausgefüllt, oder kommt die Einsendung schneller als nach 1,5 Sekunden (`elapsedMs`), antwortet Mediend freundlich und speichert nichts. Dazu höchstens 6 Einsendungen pro Minute je Absender. `elapsedMs` muss mitkommen – fehlt es ganz, lehnt Mediend mit 400 ab, damit ein Frontend das Vergessen bemerkt.
 - **Datenschutz:** Gespeichert werden nur die Eingaben und die Seite – keine IP-Adresse. Einsendungen werden nach 180 Tagen von selbst gelöscht (einstellbar).
 - **Benachrichtigung:** In den Einstellungen der Extension lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine E-Mail oder Chat-Nachricht macht. (E-Mails verschickt Mediend selbst nicht.)
 - Eine fertige Vue-Komponente steckt im Nuxt-Beispiel (`components/mediend/elements/Formular.vue`). Das Formular gehört direkt auf die Seite, nicht in Spalten.
 
-### KI-Assistent für Seiten (`ai-pages`)
+### Seiten-Assistent (`ai-pages`)
 
 Ein Eingabefeld, ein Auftrag in eigenen Worten – Claude erledigt ihn im CMS:
 
@@ -609,7 +762,7 @@ Ein Eingabefeld, ein Auftrag in eigenen Worten – Claude erledigt ihn im CMS:
 - „Mach fünf Sample-Bilder zum Thema Handwerk.“
 - „Lösch die Beispielseiten unter /test wieder.“
 
-Einschalten unter **Extensions → Installiert**, danach steht im Menü **KI-Seiten**.
+Einschalten unter **Extensions → Installiert**, danach steht im Menü **Seiten-Assistent**.
 
 **Was der Assistent kann**
 
@@ -619,7 +772,7 @@ Einschalten unter **Extensions → Installiert**, danach steht im Menü **KI-Sei
 | Seiten überarbeiten | Elemente umschreiben, ergänzen, löschen, umsortieren |
 | Beispielbilder zeichnen | flächige Illustrationen; landen als WebP in der Medienverwaltung und lassen sich in Bildfelder einsetzen |
 | Vorhandene Bilder einsetzen | aus der Medienverwaltung |
-| Elementtypen anlegen | wie unter „Inhaltstypen“ – dort später bearbeitbar; im selben Auftrag gleich benutzbar |
+| Elementtypen anlegen | wie unter „Bausteine → Inhaltstypen“ – dort später bearbeitbar; im selben Auftrag gleich benutzbar |
 | Datensätze anlegen | in vorhandenen Sammlungen, als Entwurf |
 | Seiten löschen | nur unveröffentlichte (samt Unterseiten) – zum Aufräumen von Beispielen |
 
@@ -631,20 +784,30 @@ Einschalten unter **Extensions → Installiert**, danach steht im Menü **KI-Sei
 
 Gezeichnete Bilder legt der Assistent in der Medienverwaltung im Ordner „KI-Assistent“ ab.
 
+**Bestehende Website übernehmen.** Unter dem Eingabefeld steht ein zweites Formular: Adresse der alten Website eingeben, Obergrenze wählen (5 bis 20 Seiten) – der Assistent liest die Startseite und was sie verlinkt, und baut die Seiten hier als Entwürfe nach: Hierarchie nach den Pfaden, Texte möglichst wörtlich auf passende Elemente verteilt, Titel und Beschreibung als SEO-Angaben. Es ist ein gewöhnlicher Auftrag – mit Plan vorab, Eintrag im Verlauf und „Zurücknehmen“.
+
+- Gelesen wird der Text des Hauptbereichs (`<main>`/`<article>`, sonst der Rumpf ohne Kopf, Navigation und Fuß): Überschriften, Absätze, Listen, Buttons, Alt-Texte von Bildern. Skripte werden nicht ausgeführt – Inhalte, die erst im Browser nachgeladen werden, fehlen.
+- Nicht übernommen werden Bilddateien, Formulare, eingebettete Karten/Videos und die Gestaltung. Vorhandene Seiten bleiben unberührt; der Import löscht und überschreibt nichts.
+- Der Abruf läuft über `ctx.get` der Extension-API: gleiche Sperren wie bei Webhooks (im Produktivbetrieb keine internen Adressen), höchstens 2 MB je Seite, Weiterleitungen nur innerhalb derselben Website, insgesamt höchstens eine Minute.
+- Nötig sind die Rechte, Seiten anzulegen und zu bearbeiten.
+
 **Direkt im Seiten-Editor** steckt derselbe Assistent für einzelne Handgriffe:
 
 | Wo | Aktion | Was passiert |
 |----|--------|--------------|
 | Funken-Knopf an jedem Element | **Mit KI füllen** | Du beschreibst, worum es in dem Block gehen soll („Unser Werkstatt-Service: schnell, fair, mit Leihwagen – dazu ein passendes Bild“). Claude schreibt die Texte und zeichnet auf Wunsch ein Bild dazu. Bei vorhandenem Inhalt sagst du, was anders werden soll; ohne Eingabe wird der Text sprachlich geglättet |
 | „Assistent“ an der Seite | **SEO-Angaben ergänzen** | SEO-Titel und -Beschreibung aus dem Inhalt der Seite – ergänzt nur, was fehlt |
-| „Assistent“ an der Seite | **Seite übersetzen** | Titel, SEO-Angaben und alle Elemente in eine der eingerichteten Sprachen; die Übersetzung ist ein Entwurf. Erscheint nur, wenn mehr als eine Sprache eingerichtet ist |
+| „Assistent“ an der Seite | **Seite übersetzen** | Titel, SEO-Angaben und alle Elemente in eine der eingerichteten Sprachen – oder mit „Alle Sprachen“ in jede; die Übersetzung ist ein Entwurf. Erscheint nur, wenn mehr als eine Sprache eingerichtet ist |
+| Seiten-Assistent | **Website übersetzen** | Alle Seiten (im eigenen Bereich) in eine oder alle Sprachen: nur fehlende, zusätzlich veraltete oder alle neu. Auch im Seitenbaum über „…“ → „Alle Seiten übersetzen“. Läuft im Hintergrund, höchstens 40 Übersetzungen je Auftrag; alles bleibt Entwurf. |
 
-Füllen und SEO-Angaben stehen im Verlauf unter **KI-Seiten** und lassen sich dort zurücknehmen. Die Aktionen arbeiten mit dem gespeicherten Stand – ungespeicherte Änderungen bitte vorher speichern.
+Füllen und SEO-Angaben stehen im Verlauf unter **Seiten-Assistent** und lassen sich dort zurücknehmen. Die Aktionen arbeiten mit dem gespeicherten Stand – ungespeicherte Änderungen bitte vorher speichern.
 
 **Zugang – zwei Wege:**
 
+Alles zur KI steht im Backend unter **Einstellungen → KI**: ein- und ausschalten, Zugang, Schlüssel, Modell und Ablauf. Welcher Zugang gilt, legst du dort unter **„Zugang zur KI“** fest. Ohne Auswahl entscheidet der Assistent selbst: mit eingetragenem Schlüssel die API, sonst Claude Code. Fehlt der gewählte Zugang, nimmt er nicht still den anderen, sondern sagt, was fehlt.
+
 - **Claude Code (Standard, kein Schlüssel nötig):** Die Extension nutzt das auf dem Rechner des Servers installierte und angemeldete [Claude Code](https://claude.com/claude-code) – also dein vorhandenes Konto (z. B. ein Team- oder Enterprise-Konto). Voraussetzung: `claude` ist installiert und du hast dich einmal im Terminal angemeldet. Gedacht für die lokale Entwicklung; auf einem Produktivserver ist in der Regel kein Claude Code angemeldet. Liegt das Programm an einem ungewöhnlichen Ort, nennt `MEDIEND_CLAUDE_BIN` den Pfad.
-- **Anthropic-API:** Trägst du in den Einstellungen der Extension einen API-Schlüssel ein (oder hat der Server `ANTHROPIC_API_KEY`), läuft es stattdessen über die API und wird dort nach Verbrauch abgerechnet. Der Schlüssel wird wie alle geheimen Einstellungen nie im Klartext ans Backend zurückgegeben.
+- **Anthropic-API:** Trägst du unter „Einstellungen → KI“ einen API-Schlüssel ein (oder hat der Server `ANTHROPIC_API_KEY`), läuft es stattdessen über die API und wird dort nach Verbrauch abgerechnet. Der Schlüssel wird wie alle geheimen Einstellungen nie im Klartext ans Backend zurückgegeben.
 
 **Wie es arbeitet:** Die KI führt selbst nichts aus. Sie arbeitet in bis zu sechs Schritten: In jedem bekommt sie den Auftrag, den aktuellen Stand (Seitenbaum, Bilder, Inhaltstypen, die Seiten, die sie lesen wollte) und das Protokoll ihrer bisherigen Schritte – und antwortet mit Aktionen in festem Format. Die Extension prüft jede Aktion, führt sie aus und meldet zurück, was geklappt hat; so kann die KI erst lesen, dann handeln, einen neuen Elementtyp im nächsten Schritt benutzen und Fehler selbst korrigieren.
 
@@ -665,6 +828,7 @@ Füllen und SEO-Angaben stehen im Verlauf unter **KI-Seiten** und lassen sich do
 npm run cli -- install            # Installation im Terminal (Alternative zum Browser-Wizard)
 npm run cli -- create-user        # Benutzer anlegen
 npm run cli -- reset-password     # Passwort zurücksetzen & Konto entsperren (z. B. wenn du dich ausgesperrt hast)
+npm run cli -- reset-2fa          # Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
 npm run cli -- status             # Zustand anzeigen
 ```
 
@@ -676,11 +840,13 @@ Einstellungen wie Port oder öffentliche URL können in einer `.env` im Projekto
 npm run pack:installer        # erzeugt create-mediend-<version>.tgz im Projektordner
 ```
 
-Diese eine Datei verschicken. Der Empfänger braucht nur Node.js 22+ und Internet für die Abhängigkeiten:
+Diese eine Datei verschicken. Der Empfänger braucht nur Node.js 22+ und Internet für die Abhängigkeiten und folgt der Anleitung unter [Schnellstart → aus der Installer-Datei](#variante-a-ohne-npm-aus-der-installer-datei-tgz):
 
 ```bash
-npx ./create-mediend-0.2.0.tgz meine-seite
+npx ./create-mediend-<version>.tgz meine-seite
 ```
+
+In die Datei kommt nur, was Git verwaltet. Gibt es nicht eingecheckte Änderungen, bricht das Packen ab, damit nichts Lokales hineingerät – erst committen, oder bewusst mit `MEDIEND_PACK_DIRTY=1 npm run pack:installer` packen.
 
 ## create-mediend auf npm veröffentlichen
 
@@ -707,6 +873,11 @@ Dann liefert ein einziger Prozess alles aus: Admin unter `/admin/`, Seiten-JSON 
 Betreibe Mediend hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) und setze `MEDIEND_TRUST_PROXY=true`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden. Läuft der Proxy auf demselben Rechner, lass `HOST=127.0.0.1` – dann ist der Port von außen gar nicht erreichbar.
 
 `MEDIEND_TRUST_PROXY=true` glaubt den `X-Forwarded-*`-Headern nur von Proxys auf demselben Rechner oder im privaten Netz (Loopback, 10.x, 172.16–31.x, 192.168.x). Steht dein Proxy woanders, trag seine Adresse(n) ein, z. B. `MEDIEND_TRUST_PROXY=203.0.113.10`. Clients aus dem Internet können ihre IP oder den Hostnamen so nicht fälschen.
+
+Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit die Bremse für Anmeldeversuche und die Limits pro Adresse umgehen):
+
+- Der Proxy muss `X-Forwarded-For` selbst setzen. Ein nacktes `proxy_pass` in nginx reicht den Header des Besuchers unverändert durch – dort `proxy_set_header X-Forwarded-For $remote_addr;` (und `X-Forwarded-Proto`/`X-Forwarded-Host`) ergänzen. Caddy und Traefik setzen ihn von sich aus.
+- Können Rechner im selben privaten Netz den Port direkt erreichen (Intranet, VPN, Container-Netz), statt `true` genau den Proxy eintragen: `MEDIEND_TRUST_PROXY=loopback` (Proxy auf demselben Rechner) oder seine Adresse.
 
 ### Umgebungsvariablen
 
@@ -747,8 +918,20 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 
 - **Passwörter** mit scrypt gehasht; mind. 10 Zeichen. Konto wird nach 5 Fehlversuchen 15 Minuten gesperrt (Zähler atomar, auch bei parallelen Anfragen); Login ist zusätzlich rate-limitiert. Unbekannte E-Mails, falsche Passwörter und gesperrte Konten bekommen dieselbe Antwort in derselben Zeit – man kann nicht herausfinden, welche Konten existieren.
 - **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions.
+- **Anmeldeschutz (freiwillig je Konto):** zweiter Faktor per Authenticator-App (TOTP; jeder Code gilt einmal, falsche Codes zählen wie falsche Passwörter, Wiederherstellungscodes liegen nur als Hash in der Datenbank) und Passkeys (WebAuthn, immer mit Prüfung der Person am Gerät, gebunden an die Adresse des Backends – eine nachgebaute Anmeldeseite unter fremder Adresse bekommt keine gültige Antwort). Einrichten und Entfernen brauchen das aktuelle Passwort. Das Geheimnis der Authenticator-App steht in der Datenbank (und damit in Sicherungen) – die Datei ist nur für den Dienst lesbar.
+- **KI-Agenten (MCP):** nur mit Agent-Token; der Agent hat genau die Rechte des Kontos hinter dem Token, alle Prüfungen laufen über dieselben Routen wie in der Oberfläche. Webseiten fremder Adressen werden abgewiesen.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: mediend`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
 - **Rechte** werden serverseitig bei jedem Request geprüft; Schutz gegen Rechteausweitung (siehe Rollen). Was öffentlich sichtbar wird, entscheidet nur, wer veröffentlichen darf – auch Umwandeln in Ordner oder Verschieben veröffentlichter Seiten in andere Bereiche. Preview-Tokens (zeigen Entwürfe) gibt es nur mit Leserecht auf Seiten.
+- **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Der Seitenbaum ist höchstens 60 Ebenen tief.
+- **Preview-Token** gelten nur, solange das Konto, das sie angelegt hat, selbst alle Entwürfe sehen dürfte: aktiv, mit dem Recht „Seiten ansehen“ und ohne Beschränkung auf Seitenbereiche. Sonst zeigen seine Token keine Entwürfe mehr (dann einen neuen anlegen).
+- **Ausgehende Anfragen** (Webhooks, Benachrichtigungen von Extensions über `ctx.post`) erreichen im Produktivbetrieb keine internen Adressen. Geprüft wird die Adresse, zu der die Verbindung tatsächlich aufgebaut wird (auch IPv6-Schreibweisen mit eingebetteter IPv4-Adresse); Weiterleitungen werden nicht verfolgt. Extensions sollten für im Backend einstellbare Adressen `ctx.post` statt `fetch` verwenden.
+- **Bild-Varianten** sind begrenzt: pro Bild 60 Varianten bzw. 48 MB, alle zusammen 2 GB – verdrängt wird, was am längsten niemand abgerufen hat.
+- **Anmeldung:** Fünf falsche Passwörter pausieren nur den Absender (IP-Adresse bzw. IPv6-/64-Netz) für 15 Minuten – das Konto selbst lässt sich so nicht aussperren. Erst 50 Fehlversuche in 15 Minuten von vielen Absendern sperren das Konto für alle. E-Mail-Adresse und Passwort ändert man nur mit dem aktuellen Passwort.
+- **Fotos** werden ohne Standort gespeichert: GPS-Angaben in JPEGs entfernt Mediend beim Hochladen (ohne das Bild neu zu kodieren).
+- **Extensions:** Einstellungen ändern und Aufgaben von Hand starten darf nur, wer neben „Extensions verwalten“ auch die Rechte hat, die die Extension selbst vergibt. Antworten von Extension-Routen werden nicht zwischengespeichert, solange die Extension das nicht selbst festlegt.
+- **Weiterleitungen:** Wer auf Seitenbereiche beschränkt ist, sieht und legt nur Weiterleitungen zu Seiten in seinem Bereich an.
+- **Import „Ersetzen“** legt vorher automatisch eine Sicherung an.
+- **Dateirechte:** Die Datenbank (samt -wal/-shm) ist nur für den Benutzer lesbar, unter dem Mediend läuft (0600).
 - **Caching:** Antworten mit Token oder Session sind `private, no-store` mit `Vary: Authorization, Cookie` – nichts Geschütztes landet in einem CDN.
 - **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext („secret“ gibt es nur für Felder der obersten Ebene). In eigenen Routen filtert `pageAllowed(req, pageId)` nach den Seitenbereichen des Benutzers.
 - **Eingaben** werden mit Zod bzw. gegen die Felddefinitionen validiert; unbekannte Felder werden verworfen. Richtext wird gegen eine Whitelist neu aufgebaut, `javascript:`-Links fliegen raus.
@@ -816,8 +999,14 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 | Installations-Wizard, Login | ✅ |
 | Seitenbaum (Drag & Drop) & Seiten-Editor (Inhalte, Eigenschaften, SEO) | ✅ |
 | Admin-Ansichten: Übersicht, Inhaltstypen-Baukasten, Medien, Benutzer, Rollen, API-Zugriff, Extensions, Verlauf, Einstellungen, Konto | ✅ |
+| Vorlagen & globale Blöcke, mehrere Seiten gemeinsam und zum Termin veröffentlichen, Qualitätssicherung, Live-Updates, Website-Import | ✅ |
 | ⌘K-Spotlight-Suche, Inhaltsvorschau der Elemente, mehrere Frontends | ✅ |
 | Mehrsprachigkeit, Live-Vorschau, verschachtelte Elemente, Weiterleitungen, Sitemap/robots, Bild-Varianten, Seiten planen, Seitenrechte, Export/Import, Typ-Gruppen | ✅ |
 | Arbeitsstand vs. Live, Versionen & Wiederherstellen, Konflikterkennung, Datensätze mit Verweis-Feld | ✅ |
+| Statistiken ohne Cookies (Besucher, Aufrufe, meistbesuchte Seiten, Herkunft) | ✅ |
 
 Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail und 2FA, Docker-Image & automatische Backups, TypeScript-Typen fürs Frontend aus den Inhaltstypen, mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
+
+## Lizenz
+
+Mediend steht unter der [MIT-Lizenz](LICENSE): benutzen, ändern und weitergeben ist erlaubt, solange der Lizenztext erhalten bleibt. Eine Gewähr gibt es nicht.

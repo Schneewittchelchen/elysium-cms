@@ -59,8 +59,12 @@ export interface ElementSettings {
   visibleUntil?: string | null;
   /** Nur in diesen Frontend-Umgebungen ausliefern (Namen aus den Einstellungen). Leer = überall. */
   environments?: string[];
+  /** Nur in diesen Sprachen ausliefern (Sprachkürzel aus den Einstellungen). Leer = in allen. */
+  languages?: string[];
   /** Sprungmarke / HTML-id im Frontend */
   anchor?: string;
+  /** Globaler Block: Typ und Inhalt dieses Elements kommen von dort (siehe content/library.ts) */
+  blockId?: number | null;
 }
 
 export interface ElementRecord {

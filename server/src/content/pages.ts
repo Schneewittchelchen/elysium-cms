@@ -59,22 +59,39 @@ export const toPage = (r: Row): PageRecord => ({
 export function computePaths(pages: PageRecord[], slugOf: (p: PageRecord) => string = (p) => p.slug): Map<number, string> {
   const byId = new Map(pages.map((p) => [p.id, p]));
   const cache = new Map<number, string>();
-  const resolve = (p: PageRecord, guard: number): string => {
-    const hit = cache.get(p.id);
-    if (hit !== undefined) return hit;
-    let result: string;
-    if (p.isHome) result = '/';
-    else {
-      const parent = p.parentId != null ? byId.get(p.parentId) : undefined;
-      const base = parent && guard < 100 ? resolve(parent, guard + 1) : '/';
-      result = `${base === '/' ? '' : base}/${slugOf(p)}`;
+  // Ohne Rekursion und ohne Tiefengrenze: Ein abgeschnittener Pfad („/impressum“ statt „/bereich/…/impressum“)
+  // ließe Seiten aus einem Teilbaum unter fremden Adressen erscheinen.
+  for (const start of pages) {
+    const chain: PageRecord[] = [];
+    const seen = new Set<number>();
+    let base = '/';
+    let cursor: PageRecord | undefined = start;
+    while (cursor) {
+      const hit = cache.get(cursor.id);
+      if (hit !== undefined) {
+        base = hit;
+        break;
+      }
+      if (cursor.isHome) {
+        cache.set(cursor.id, '/');
+        break;
+      }
+      if (seen.has(cursor.id)) break; // Schleife in den Daten
+      seen.add(cursor.id);
+      chain.push(cursor);
+      cursor = cursor.parentId != null ? byId.get(cursor.parentId) : undefined;
     }
-    cache.set(p.id, result);
-    return result;
-  };
-  for (const p of pages) resolve(p, 0);
+    for (let i = chain.length - 1; i >= 0; i--) {
+      base = `${base === '/' ? '' : base}/${slugOf(chain[i]!)}`;
+      cache.set(chain[i]!.id, base);
+    }
+  }
   return cache;
 }
+
+const TOO_DEEP = 'So tief lässt sich der Seitenbaum nicht verschachteln.';
+/** So tief darf der Seitenbaum höchstens verschachtelt sein */
+export const MAX_PAGE_DEPTH = 60;
 
 export interface CreatePageInput {
   parentId: number | null;
@@ -139,6 +156,28 @@ export class PageService {
     return false;
   }
 
+  /** Ebene einer Seite (oberste Ebene = 1) */
+  depthOf(id: number): number {
+    const row = this.db
+      .prepare(
+        `WITH RECURSIVE up(id, d) AS (SELECT ?, 1 UNION ALL SELECT p.parent_id, up.d + 1 FROM pages p JOIN up ON p.id = up.id WHERE p.parent_id IS NOT NULL AND up.d < 500)
+         SELECT MAX(d) AS d FROM up`,
+      )
+      .get(id) as { d: number };
+    return row.d;
+  }
+
+  /** Anzahl der Ebenen eines Teilbaums (Seite ohne Unterseiten = 1) */
+  private heightOf(id: number): number {
+    const row = this.db
+      .prepare(
+        `WITH RECURSIVE down(id, d) AS (SELECT ?, 1 UNION ALL SELECT p.id, down.d + 1 FROM pages p JOIN down ON p.parent_id = down.id WHERE down.d < 500)
+         SELECT MAX(d) AS d FROM down`,
+      )
+      .get(id) as { d: number };
+    return row.d;
+  }
+
   /** IDs der Seite und aller Nachfahren. */
   subtreeIds(id: number): number[] {
     const rows = this.db
@@ -196,6 +235,7 @@ export class PageService {
   create(input: CreatePageInput, userId: number | null): PageRecord {
     return this.db.transaction(() => {
       if (input.parentId !== null && !this.exists(input.parentId)) throw badRequest('Übergeordnete Seite existiert nicht.');
+      if (input.parentId !== null && this.depthOf(input.parentId) + 1 > MAX_PAGE_DEPTH) throw badRequest(TOO_DEEP);
       const slug = input.slug ?? this.freeSlug(input.parentId, slugify(input.title));
       const ts = now();
       const meta: PageMeta = input.kind === 'link' ? { linkUrl: '' } : {};
@@ -272,6 +312,7 @@ export class PageService {
         if (this.subtreeIds(id).includes(parentId)) {
           throw badRequest('Eine Seite kann nicht in sich selbst oder ihre Unterseiten verschoben werden.');
         }
+        if (page.parentId !== parentId && this.depthOf(parentId) + this.heightOf(id) > MAX_PAGE_DEPTH) throw badRequest(TOO_DEEP);
       }
       const siblings = this.siblingIds(parentId, id);
       const at = Math.min(Math.max(index, 0), siblings.length);

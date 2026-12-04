@@ -4,6 +4,7 @@ import type { DB } from '../db/connection';
 import { now, parseJson } from '../db/connection';
 import { badRequest, notFound } from '../lib/errors';
 import { randomToken } from '../lib/crypto';
+import { ForbiddenTargetError, forbiddenTarget, guardedPost } from '../lib/net';
 
 /**
  * Webhooks: Bei gewählten Ereignissen schickt Mediend eine kleine JSON-Nachricht an eine Adresse – typisch, um nach
@@ -118,9 +119,14 @@ export class WebhookService {
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private closed = false;
 
+  /**
+   * `allowPrivate`: Dürfen Webhooks Adressen im internen Netz (localhost, 10.x, 192.168.x …) erreichen? In der
+   * Entwicklung ja (lokale Build-Hooks), in Produktion nur mit MEDIEND_WEBHOOKS_ALLOW_PRIVATE=true.
+   */
   constructor(
     private readonly db: DB,
     private readonly log: FastifyBaseLogger,
+    private readonly allowPrivate = true,
   ) {}
 
   private last(id: number): WebhookDelivery | null {
@@ -199,7 +205,7 @@ export class WebhookService {
     return this.send(row, 'ping', { message: 'Testnachricht von Mediend' }, 1);
   }
 
-  private async send(hook: Row, event: string, data: Record<string, unknown>, maxAttempts = RETRY_DELAYS_MS.length + 1): Promise<WebhookDelivery> {
+  private async send(hook: Row, event: string, data: Record<string, unknown>, maxAttempts: number = RETRY_DELAYS_MS.length + 1): Promise<WebhookDelivery> {
     const body = JSON.stringify({ event, sentAt: new Date().toISOString(), data });
     const headers = {
       'content-type': 'application/json',
@@ -212,22 +218,31 @@ export class WebhookService {
     let error = '';
     let attempts = 0;
     const started = Date.now();
+    const blocked = await forbiddenTarget(hook.url, this.allowPrivate);
+    if (blocked) {
+      error = blocked;
+      maxAttempts = 0;
+    }
     for (; attempts < maxAttempts && !this.closed; ) {
       attempts++;
       status = null;
       error = '';
       try {
         // Weiterleitungen werden nicht verfolgt: Die Nachricht geht nur an die eingetragene Adresse
-        const res = await fetch(hook.url, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+        // (und geprüft wird die Adresse, zu der die Verbindung wirklich aufgebaut wird – bei jedem Versuch neu)
+        const res = await guardedPost(hook.url, { headers, body, timeoutMs: TIMEOUT_MS, allowPrivate: this.allowPrivate });
         status = res.status;
-        await res.body?.cancel().catch(() => undefined);
-        if (res.ok) break;
+        if (res.status >= 200 && res.status < 300) break;
         error = res.status >= 300 && res.status < 400 ? 'Die Adresse leitet weiter – bitte die endgültige Adresse eintragen.' : `Antwort ${res.status}`;
         // Fehler des Aufrufers (4xx) ändern sich durch Wiederholen nicht
         if (res.status < 500 && res.status !== 429) break;
       } catch (err) {
-        const e = err as { name?: string; cause?: { code?: string } };
-        error = e.name === 'TimeoutError' ? `Keine Antwort innerhalb von ${TIMEOUT_MS / 1000} Sekunden` : `Nicht erreichbar${e.cause?.code ? ` (${e.cause.code})` : ''}`;
+        if (err instanceof ForbiddenTargetError) {
+          error = err.message;
+          break;
+        }
+        const e = err as { name?: string; code?: string };
+        error = e.name === 'TimeoutError' ? `Keine Antwort innerhalb von ${TIMEOUT_MS / 1000} Sekunden` : `Nicht erreichbar${e.code ? ` (${e.code})` : ''}`;
       }
       const delay = RETRY_DELAYS_MS[attempts - 1];
       if (attempts >= maxAttempts || delay === undefined) break;

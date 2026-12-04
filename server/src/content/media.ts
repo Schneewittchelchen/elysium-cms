@@ -1,3 +1,4 @@
+import { stripGps } from '../lib/exif';
 import fs from 'node:fs';
 import path from 'node:path';
 import { imageSize } from 'image-size';
@@ -137,8 +138,10 @@ export class MediaService {
     return !!this.db.prepare('SELECT 1 FROM media WHERE id = ?').get(id);
   }
 
-  store(buf: Buffer, originalName: string, userId: number | null, folderId: number | null = null): MediaRecord {
+  store(input: Buffer, originalName: string, userId: number | null, folderId: number | null = null): MediaRecord {
     if (folderId !== null) this.requireFolder(folderId);
+    // Fotos ohne Standort speichern: Das Original ist öffentlich abrufbar
+    const buf = stripGps(input);
     if (buf.length === 0) throw badRequest('Die Datei ist leer.');
     if (buf.length > MAX_UPLOAD_BYTES) throw badRequest('Die Datei ist zu groß (max. 25 MB).');
     const type = detectType(buf);

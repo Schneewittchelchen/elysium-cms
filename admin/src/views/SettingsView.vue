@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { PhArrowSquareOut, PhPlus, PhX, PhArrowLineDown, PhCheck, PhArrowUp, PhDownloadSimple, PhUploadSimple, PhStar } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
+import SectionTabs from '../components/SectionTabs.vue';
+import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import FieldWrap from '../components/FieldWrap.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
@@ -144,6 +146,7 @@ async function save() {
 
 <template>
   <ViewFrame width="narrow">
+    <SectionTabs :tabs="SECTIONS.settings" />
     <PageHeader title="Einstellungen" description="Gilt für die gesamte Installation.">
       <button class="btn btn-primary" :disabled="!dirty || saving" @click="save">Speichern</button>
     </PageHeader>
@@ -337,7 +340,7 @@ async function save() {
             label="Navigation mitliefern"
             description="Jede Seitenantwort enthält den Navigationsbaum – spart dem Frontend einen zweiten Request."
           />
-          <FieldWrap label="Zwischenspeichern in CDNs" hint="So lange dürfen CDNs und Proxys veröffentlichte Seiten ausliefern, ohne nachzufragen – Änderungen kommen dort entsprechend später an. Browser fragen immer nach (per ETag, ohne die Seite neu zu laden).">
+          <FieldWrap label="Zwischenspeichern in CDNs" hint="So lange dürfen CDNs und Proxys veröffentlichte Seiten ausliefern, ohne nachzufragen – Änderungen kommen dort entsprechend später an. Browser fragen immer nach (per ETag, ohne die Seite neu zu laden). Wirkt nur, wenn auf dem Server MEDIEND_PUBLIC_URL gesetzt ist.">
             <select v-model.number="form.deliveryCacheSeconds" class="select max-w-[280px]">
               <option :value="0">Aus – immer nachfragen</option>
               <option :value="60">1 Minute</option>

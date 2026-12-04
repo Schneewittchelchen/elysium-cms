@@ -25,7 +25,8 @@ const props = defineProps<{
 }>();
 const reload = inject<(() => Promise<void> | void) | null>(EDITOR_RELOAD, null);
 
-const actions = computed(() => editorActions.value.filter((a) => a.target === props.target));
+// Das Übersetzen eines einzelnen Elements gehört in die Übersetzung (dort am Element) – nicht in dieses Menü
+const actions = computed(() => editorActions.value.filter((a) => a.target === props.target && !(a.target === 'element' && a.purpose === 'translate')));
 /** Steckt hinter dem Knopf (mindestens) eine KI-Funktion? Dann trägt er den KI-Farbverlauf. */
 const ai = computed(() => actions.value.some((a) => a.ai));
 const single = computed(() => (props.target === 'element' && actions.value.length === 1 ? actions.value[0]! : null));

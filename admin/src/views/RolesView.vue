@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { PhLockSimple, PhPlus, PhShieldCheck, PhTrash, PhTreeStructure } from '@phosphor-icons/vue';
+import { PhCaretDown, PhLockSimple, PhPlus, PhShieldCheck, PhTrash, PhTreeStructure } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
+import SectionTabs from '../components/SectionTabs.vue';
+import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import Modal from '../components/Modal.vue';
 import FieldWrap from '../components/FieldWrap.vue';
@@ -59,7 +61,21 @@ function openEditor(role?: Role) {
     pageMounts: new Set(role?.pageMounts ?? []),
     errors: {},
   });
+  openGroups.clear();
 }
+
+/** Aufgeklappte Gruppen im Dialog – zu Beginn alle zu: Man sieht je Gruppe, wie viel erlaubt ist, und öffnet nur, was man ändern will */
+const openGroups = reactive(new Set<string>());
+const PAGE_AREA = '__pages';
+function toggleOpen(group: string) {
+  if (openGroups.has(group)) openGroups.delete(group);
+  else openGroups.add(group);
+}
+function chosen(perms: Permission[]) {
+  const n = perms.filter((p) => editor.permissions.has(p.key)).length;
+  return n === perms.length ? 'alle' : n === 0 ? 'keine' : `${n} von ${perms.length}`;
+}
+const hasPageRights = computed(() => [...editor.permissions].some((p) => p.startsWith('pages.')));
 
 function toggle(key: string) {
   if (editor.permissions.has(key)) editor.permissions.delete(key);
@@ -115,6 +131,7 @@ async function remove(role: Role) {
 
 <template>
   <ViewFrame>
+    <SectionTabs :tabs="SECTIONS.users" />
     <PageHeader title="Rollen" description="Rollen bündeln Rechte. Ein Benutzer kann mehrere Rollen haben – die Rechte addieren sich.">
       <button class="btn btn-primary" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Rolle anlegen</button>
     </PageHeader>
@@ -163,46 +180,61 @@ async function remove(role: Role) {
           Die Administrator-Rolle hat immer alle Rechte – auch solche, die Extensions später hinzufügen.
         </div>
 
-        <div v-else class="flex flex-col gap-4">
-          <div v-if="[...editor.permissions].some((p) => p.startsWith('pages.'))">
-            <div class="mb-1.5 flex items-center">
-              <p class="text-[13.5px] font-semibold text-ink-2">Seitenbereich</p>
-              <span class="flex-1" />
-              <button v-if="editor.pageMounts.size" type="button" class="text-[13px] font-medium text-brand hover:underline" @click="editor.pageMounts.clear()">
-                Ganzer Seitenbaum
-              </button>
-            </div>
-            <p class="mb-2 text-[13px] text-ink-3">
-              {{ editor.pageMounts.size ? 'Benutzer mit dieser Rolle sehen und bearbeiten nur diese Teilbäume.' : 'Kein Bereich gewählt = ganzer Seitenbaum. Wähle Seiten, um die Rolle auf deren Teilbäume zu beschränken.' }}
-            </p>
-            <div class="max-h-[220px] overflow-y-auto rounded-sm border border-line px-2 py-1">
-              <label v-for="o in pageOptions" :key="o.id" class="flex cursor-pointer items-center gap-2.5 rounded-[6px] py-1.5 pr-2 text-[14px] hover:bg-sunk" :style="{ paddingLeft: `${8 + o.depth * 18}px` }">
-                <input
-                  type="checkbox"
-                  class="size-[15px] accent-brand"
-                  :checked="editor.pageMounts.has(o.id)"
-                  @change="editor.pageMounts.has(o.id) ? editor.pageMounts.delete(o.id) : editor.pageMounts.add(o.id)"
-                />
-                {{ o.label }}
-                <span class="truncate font-mono text-[11.5px] text-ink-3">{{ o.page.path }}</span>
-              </label>
-            </div>
-          </div>
+        <!-- Rechte: je Gruppe eine Zeile mit dem Stand; die einzelnen Rechte klappen bei Bedarf auf -->
+        <div v-else class="flex flex-col gap-2">
+          <p class="flex items-baseline gap-2 text-[14px] font-medium">
+            Rechte <span class="text-[13px] font-normal text-ink-3">{{ editor.permissions.size }} gewählt</span>
+          </p>
+          <div class="divide-y divide-line overflow-hidden rounded-[12px] border border-line">
+            <section v-for="[group, perms] in groups" :key="group">
+              <div class="flex items-center pr-4">
+                <button type="button" class="flex min-w-0 flex-1 items-center gap-2.5 px-4 py-3 text-left focus-visible:ring-0" :aria-expanded="openGroups.has(group)" @click="toggleOpen(group)">
+                  <PhCaretDown :size="13" class="shrink-0 text-ink-3 transition-transform" :class="!openGroups.has(group) && '-rotate-90'" />
+                  <span class="truncate text-[14.5px] font-medium">{{ group }}</span>
+                  <span class="shrink-0 text-[13px] text-ink-3">{{ chosen(perms) }}</span>
+                </button>
+                <button type="button" class="shrink-0 text-[13px] font-medium text-brand hover:underline" @click="toggleGroup(perms)">
+                  {{ perms.every((p) => editor.permissions.has(p.key)) ? 'Keine' : 'Alle' }}
+                </button>
+              </div>
+              <div v-if="openGroups.has(group)" class="grid gap-x-6 pr-4 pb-3 pl-[39px] sm:grid-cols-2">
+                <label v-for="p in perms" :key="p.key" class="flex cursor-pointer items-center gap-2.5 py-1.5 text-[14.5px]">
+                  <input type="checkbox" class="size-[15px] accent-brand" :checked="editor.permissions.has(p.key)" @change="toggle(p.key)" />
+                  {{ p.label }}
+                </label>
+              </div>
+            </section>
 
-          <div v-for="[group, perms] in groups" :key="group">
-            <div class="mb-1.5 flex items-center">
-              <p class="text-[13.5px] font-semibold text-ink-2">{{ group }}</p>
-              <span class="flex-1" />
-              <button type="button" class="text-[13px] font-medium text-brand hover:underline" @click="toggleGroup(perms)">
-                {{ perms.every((p) => editor.permissions.has(p.key)) ? 'Keine' : 'Alle' }}
-              </button>
-            </div>
-            <div class="grid gap-x-4 rounded-sm border border-line px-3 py-1 sm:grid-cols-2">
-              <label v-for="p in perms" :key="p.key" class="flex cursor-pointer items-center gap-2.5 py-1.5 text-[14.5px]">
-                <input type="checkbox" class="size-[15px] accent-brand" :checked="editor.permissions.has(p.key)" @change="toggle(p.key)" />
-                {{ p.label }}
-              </label>
-            </div>
+            <!-- Auf welchen Teil des Seitenbaums die Seitenrechte gelten -->
+            <section v-if="hasPageRights">
+              <div class="flex items-center pr-4">
+                <button type="button" class="flex min-w-0 flex-1 items-center gap-2.5 px-4 py-3 text-left focus-visible:ring-0" :aria-expanded="openGroups.has(PAGE_AREA)" @click="toggleOpen(PAGE_AREA)">
+                  <PhCaretDown :size="13" class="shrink-0 text-ink-3 transition-transform" :class="!openGroups.has(PAGE_AREA) && '-rotate-90'" />
+                  <span class="truncate text-[14.5px] font-medium">Seitenbereich</span>
+                  <span class="shrink-0 text-[13px] text-ink-3">{{ editor.pageMounts.size ? (editor.pageMounts.size === 1 ? '1 Bereich' : `${editor.pageMounts.size} Bereiche`) : 'ganzer Seitenbaum' }}</span>
+                </button>
+                <button v-if="editor.pageMounts.size" type="button" class="shrink-0 text-[13px] font-medium text-brand hover:underline" @click="editor.pageMounts.clear()">
+                  Ganzer Seitenbaum
+                </button>
+              </div>
+              <div v-if="openGroups.has(PAGE_AREA)" class="pr-4 pb-3 pl-[39px]">
+                <p class="mb-2 text-[13px] text-ink-3">
+                  {{ editor.pageMounts.size ? 'Benutzer mit dieser Rolle sehen und bearbeiten nur diese Teilbäume.' : 'Nichts gewählt heißt: ganzer Seitenbaum. Wähle Seiten, um die Rolle auf deren Teilbäume zu beschränken.' }}
+                </p>
+                <div class="max-h-[220px] overflow-y-auto">
+                  <label v-for="o in pageOptions" :key="o.id" class="flex cursor-pointer items-center gap-2.5 rounded-[6px] py-1.5 pr-2 text-[14px] hover:bg-sunk" :style="{ paddingLeft: `${o.depth * 18}px` }">
+                    <input
+                      type="checkbox"
+                      class="size-[15px] accent-brand"
+                      :checked="editor.pageMounts.has(o.id)"
+                      @change="editor.pageMounts.has(o.id) ? editor.pageMounts.delete(o.id) : editor.pageMounts.add(o.id)"
+                    />
+                    {{ o.label }}
+                    <span class="truncate font-mono text-[11.5px] text-ink-3">{{ o.page.path }}</span>
+                  </label>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       </form>

@@ -13,9 +13,18 @@ import { openDatabase } from './db/connection';
 import { createContext, type AppContext } from './core/context';
 import { HttpError, unauthorized } from './lib/errors';
 import { resolveSession } from './auth/session';
+import { AGENT_CALL_HEADER, agentCall } from './auth/agent';
 import { sessionToken } from './routes/helpers';
 import { installRoutes } from './routes/install';
 import { authRoutes } from './routes/auth';
+import { securityRoutes } from './routes/security';
+import { mcpRoutes } from './routes/mcp';
+import { collabRoutes } from './routes/collab';
+import { qualityRoutes } from './routes/quality';
+import { libraryRoutes } from './routes/library';
+import { releaseRoutes } from './routes/releases';
+import { visitRoutes } from './routes/visits';
+import { liveRoutes } from './routes/live';
 import { userRoutes } from './routes/users';
 import { contentRoutes } from './routes/content';
 import { recordRoutes } from './routes/records';
@@ -36,11 +45,16 @@ export interface BuildOptions {
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** Pfad so, wie ihn der Router sieht (einmal dekodiert) – sonst ließen sich die Präfix-Prüfungen mit „/api/%61dmin“ umgehen */
 const pathOf = (url: string) => {
-  const path = url.split('?')[0] ?? '/';
+  // Der Router schneidet auch bei „#“ ab – hier genauso, sonst sähen Prüfung und Router verschiedene Pfade
+  // … und Schema + Host, falls die Anfrage die vollständige Adresse nennt („POST http://host/api/auth/login“)
+  const path = (url.split(/[?#]/)[0] ?? '/').replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '') || '/';
+  // Alles, was danach nicht wie ein Pfad aussieht, gilt im Zweifel als Admin-Bereich
+  if (!path.startsWith('/')) return '/api/admin/';
   try {
     return decodeURIComponent(path);
   } catch {
-    return path;
+    // Kaputte Kodierung: im Zweifel wie das Admin-API behandeln (Anmeldung, CSRF-Schutz, kein CORS, kein Cache)
+    return '/api/admin/';
   }
 };
 const isAdminApi = (path: string) => path.startsWith('/api/admin') || path.startsWith('/api/auth') || path.startsWith('/api/install');
@@ -105,7 +119,8 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
         origin: origins.length ? origins : '*',
         // Schreiben dürfen fremde Ursprünge nur an öffentliche Routen von Extensions (z. B. ein Formular absenden).
         // Ohne Cookies (credentials: false) und ohne den Header des Backends – der CSRF-Schutz bleibt, wie er ist.
-        methods: pathOf(url).startsWith('/api/ext/') ? ['GET', 'HEAD', 'OPTIONS', 'POST'] : ['GET', 'HEAD', 'OPTIONS'],
+        // … und die Meldung eines Seitenaufrufs für die Besucherstatistik.
+        methods: pathOf(url).startsWith('/api/ext/') || pathOf(url) === '/api/delivery/visit' ? ['GET', 'HEAD', 'OPTIONS', 'POST'] : ['GET', 'HEAD', 'OPTIONS'],
         allowedHeaders: ['Authorization', 'Content-Type'],
         credentials: false,
         maxAge: 86_400,
@@ -126,10 +141,14 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
     const token = installed ? sessionToken(req) : undefined;
     if (!installed) {
-      const allowed = url.startsWith('/api/install') || url.startsWith('/api/meta') || url.startsWith('/admin');
+      const path = pathOf(url);
+      const allowed = path.startsWith('/api/install') || path.startsWith('/api/meta') || path.startsWith('/admin');
       if (!allowed) throw new HttpError(503, 'NOT_INSTALLED', 'Mediend ist noch nicht installiert. Öffne /admin/install.');
-    } else if (token) {
-      req.auth = resolveSession(db, token);
+    } else {
+      // Interner Aufruf eines Agenten (MCP): Wer handelt, hat die MCP-Route bereits geprüft und für diesen einen Aufruf hinterlegt
+      const agent = agentCall(req.headers[AGENT_CALL_HEADER]);
+      if (agent) req.auth = agent;
+      else if (token) req.auth = resolveSession(db, token);
     }
 
     // Das Admin-API ist nur für Angemeldete: schon hier abweisen, bevor Fastify den Body einliest und parst
@@ -138,7 +157,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
     // CSRF: Zustandsändernde Requests mit Cookie-Auth müssen den eigenen Header mitsenden.
     // Fremde Seiten können diesen Header nicht ohne CORS-Freigabe setzen.
-    if (UNSAFE_METHODS.has(req.method) && (token || isAdminArea(url))) {
+    // Ausnahme: die Meldung eines Seitenaufrufs. Sie kommt vom Browser der Website – ist dort jemand im Backend
+    // angemeldet, hängt das Cookie zwar an, aber die Meldung tut nichts in seinem Namen.
+    if (UNSAFE_METHODS.has(req.method) && (token || isAdminArea(url)) && pathOf(url) !== '/api/delivery/visit') {
       if (req.headers['x-requested-with'] !== 'mediend') {
         throw new HttpError(403, 'CSRF', 'Anfrage abgelehnt (CSRF-Schutz).');
       }
@@ -148,7 +169,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   // Antworten des Admin-APIs enthalten persönliche bzw. interne Daten – sie dürfen weder im Browser-Cache
   // noch in einem Proxy landen (z. B. nach dem Abmelden über „Zurück“ wieder sichtbar werden).
   app.addHook('onSend', async (req, reply) => {
-    if (isAdminApi(pathOf(req.url)) && !reply.hasHeader('Cache-Control')) {
+    // (Extension-Routen ebenso: Was sie liefern, kann angemeldeten Personen gehören – wer dort Zwischenspeichern will, setzt den Header selbst)
+    const path = pathOf(req.url);
+    if ((isAdminApi(path) || path.startsWith('/api/ext/') || path.startsWith('/api/mcp')) && !reply.hasHeader('Cache-Control')) {
       reply.header('Cache-Control', 'no-store');
     }
   });
@@ -178,12 +201,19 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
   await installRoutes(app, ctx);
   await authRoutes(app, ctx);
+  await securityRoutes(app, ctx);
   await userRoutes(app, ctx);
   await contentRoutes(app, ctx);
   await recordRoutes(app, ctx);
   await moduleRoutes(app, ctx);
   await trashRoutes(app, ctx);
   await systemRoutes(app, ctx);
+  await collabRoutes(app, ctx);
+  await qualityRoutes(app, ctx);
+  await libraryRoutes(app, ctx);
+  await releaseRoutes(app, ctx);
+  await visitRoutes(app, ctx);
+  await mcpRoutes(app, ctx);
   await ctx.extensions.mountRoutes(app);
 
   // Nur reply.sendFile bereitstellen – ausgeliefert wird über eigene Routen (Uploads mit Bild-Varianten, Demo)
@@ -210,6 +240,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
   // Zuletzt: Pfad-basierte Delivery (fängt alle übrigen GET-Requests).
   await deliveryRoutes(app, ctx);
+  await liveRoutes(app, ctx);
 
   return { app, ctx };
 }
