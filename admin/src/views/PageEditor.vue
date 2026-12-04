@@ -48,21 +48,26 @@ const dirtyCount = ref(0);
 // ---------------------------------------------------------------- Sprachen
 const defaultLang = computed(() => session.languages[0]?.code ?? 'de');
 const multilingual = computed(() => session.languages.length > 1);
-const lang = ref<string>(defaultLang.value);
+// Beginnt in der Sprache, in der zuletzt bearbeitet wurde – sie springt beim Wechsel der Seite nicht zurück
+const lang = ref<string>(rememberedLanguage(defaultLang.value));
 const translating = computed(() => lang.value !== defaultLang.value);
 const langName = computed(() => session.languages.find((l) => l.code === lang.value)?.name ?? lang.value);
 const translation = ref<PageTranslation | null>(null);
 const translationPath = ref<string | null>(null);
 const elementTranslations = ref<Record<number, Record<string, unknown>>>({});
+/** Elemente, deren Original nach dem Übersetzen geändert wurde */
+const outdatedIds = ref<number[]>([]);
+const langOutdated = (code: string) => (page.value?.translations.find((t) => t.lang === code)?.outdated ?? 0) > 0;
 
 async function loadTranslation() {
   if (!translating.value || !page.value) return;
-  const res = await http.get<{ translation: PageTranslation | null; path: string | null; elements: Record<number, Record<string, unknown>> }>(
+  const res = await http.get<{ translation: PageTranslation | null; path: string | null; elements: Record<number, Record<string, unknown>>; outdated?: number[] }>(
     `/api/admin/pages/${page.value.id}/translations/${lang.value}`,
   );
   translation.value = res.translation;
   translationPath.value = res.path;
   elementTranslations.value = res.elements;
+  outdatedIds.value = res.outdated ?? [];
 }
 
 // Im Baum verschoben/umbenannt → Pfad & Slug hier sofort nachziehen (auch den der Übersetzung)
@@ -78,7 +83,9 @@ async function switchLang(code: string) {
   translation.value = null;
   translationPath.value = null;
   elementTranslations.value = {};
+  outdatedIds.value = [];
   lang.value = code;
+  rememberLanguage(code);
   if (tab.value === 'seo' && translating.value) tab.value = 'props';
   try {
     await loadTranslation();
@@ -315,7 +322,7 @@ const kindIcon = computed(() =>
                 </PopMenu>
               </template>
               <!-- Sprachumschalter -->
-              <LanguageMenu v-if="multilingual && page.kind !== 'folder'" :current="lang" :state="langState" :disabled="aiTranslating" @select="switchLang" />
+              <LanguageMenu v-if="multilingual && page.kind !== 'folder'" :current="lang" :state="langState" :outdated="langOutdated" :disabled="aiTranslating" @select="switchLang" />
             </div>
 
             <nav class="-mb-px mt-5 flex gap-2" role="tablist">
@@ -357,6 +364,7 @@ const kindIcon = computed(() =>
               <template v-else>
                 Du bearbeitest die <strong>{{ langName }}</strong>-Fassung. Reihenfolge und Elemente legst du in der Standardsprache fest – hier übersetzt du nur die Inhalte: Element aufklappen und den Text ändern.
                 <template v-if="!hasElementTranslations"> Die Inhalte stehen noch im Original.</template>
+                <strong v-if="outdatedIds.length" class="font-medium text-ink"> {{ outdatedIds.length === 1 ? 'Bei einem Element wurde das Original seitdem geändert.' : `Bei ${outdatedIds.length} Elementen wurde das Original seitdem geändert.` }}</strong>
               </template>
             </div>
           </template>
@@ -369,6 +377,7 @@ const kindIcon = computed(() =>
             :key="`${lang}-${panelKey}`"
             v-model:elements="elements"
             v-model:translations="elementTranslations"
+            v-model:outdated="outdatedIds"
             :page-id="page.id"
             :lang="translating ? lang : null"
             :lang-name="langName"

@@ -14,11 +14,13 @@ const props = withDefaults(
   defineProps<{
     current: string;
     state: (code: string) => LanguageState;
+    /** Sprachen, in denen das Original eines übersetzten Elements seitdem geändert wurde */
+    outdated?: (code: string) => boolean;
     disabled?: boolean;
     buttonClass?: string;
     align?: 'left' | 'right';
   }>(),
-  { disabled: false, buttonClass: 'btn btn-ghost btn-sm', align: 'right' },
+  { outdated: undefined, disabled: false, buttonClass: 'btn btn-ghost btn-sm', align: 'right' },
 );
 const emit = defineEmits<{ select: [code: string] }>();
 
@@ -30,7 +32,7 @@ const NOTES: Record<LanguageState, string> = {
   missing: 'Noch nicht übersetzt',
 };
 const items = computed(() =>
-  session.languages.map((l) => ({ ...l, note: NOTES[props.state(l.code)] })),
+  session.languages.map((l) => ({ ...l, note: props.outdated?.(l.code) ? `${NOTES[props.state(l.code)]} · Original geändert` : NOTES[props.state(l.code)] })),
 );
 const currentName = computed(() => session.languages.find((l) => l.code === props.current)?.name ?? props.current);
 </script>

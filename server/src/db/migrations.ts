@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import type Database from 'better-sqlite3';
 import { rebuildWithAutoincrement } from './autoincrement';
+import { sourceHash } from '../lib/hash';
 
 interface Migration {
   version: number;
@@ -516,6 +517,20 @@ const migrations: Migration[] = [
       -- Kürzel der Oberflächensprache (de, en …); leer = Deutsch
       ALTER TABLE users ADD COLUMN ui_language TEXT;
     `,
+  },
+  {
+    version: 21,
+    name: 'element translations: remember the original they were made from',
+    up: /* sql */ `
+      -- Fingerabdruck des Originals beim Übersetzen; weicht er später ab, wurde das Original seitdem geändert
+      ALTER TABLE element_translations ADD COLUMN source_hash TEXT;
+    `,
+    // Vorhandene Übersetzungen gelten als aktuell: Ausgangspunkt ist das Original, wie es jetzt ist
+    run: (db) => {
+      const rows = db.prepare('SELECT t.element_id, t.lang, e.data FROM element_translations t JOIN content_elements e ON e.id = t.element_id').all() as { element_id: number; lang: string; data: string }[];
+      const set = db.prepare('UPDATE element_translations SET source_hash = ? WHERE element_id = ? AND lang = ?');
+      for (const r of rows) set.run(sourceHash(r.data), r.element_id, r.lang);
+    },
   },
 ];
 
