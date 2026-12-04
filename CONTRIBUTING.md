@@ -71,7 +71,7 @@ The admin interface is written in **German** in the source code. A Vite plugin m
 - TypeScript everywhere; keep types strict.
 - Match the style of the surrounding code (formatting, naming, comments).
 - Prefer small, readable functions over clever ones.
-- Commit messages: a short summary line in German or English, e.g. `Media: keep focal point when replacing an image`.
+- Commit messages in English: a short summary line, e.g. `Media: keep focal point when replacing an image`.
 
 ## License
 
