@@ -333,3 +333,35 @@ export interface AuditEntry {
   createdAt: string;
   user: string | null;
 }
+
+/** Eintrag einer Veröffentlichung – mit seinem heutigen Zustand */
+export interface ReleaseItem {
+  kind: 'page' | 'record';
+  id: number;
+  title: string;
+  /** Seite: Adresse */
+  path?: string;
+  /** Datensatz: Schlüssel und Name des Typs */
+  type?: string;
+  typeName?: string;
+  /** Was das Veröffentlichen bewirkt: geht online, wird aktualisiert, ändert nichts */
+  change?: 'new' | 'changed' | 'none';
+  /** Inzwischen gelöscht bzw. außerhalb des eigenen Seitenbereichs */
+  missing?: boolean;
+  hidden?: boolean;
+}
+
+/** Mehrere Seiten und Datensätze, die gemeinsam veröffentlicht werden */
+export interface Release {
+  id: number;
+  name: string;
+  note: string;
+  status: 'open' | 'published';
+  publishAt: string | null;
+  scheduledBy: { id: number; name: string } | null;
+  publishedAt: string | null;
+  publishedBy: { id: number; name: string } | null;
+  error: string;
+  createdAt: string;
+  items: ReleaseItem[];
+}
