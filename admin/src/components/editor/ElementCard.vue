@@ -31,7 +31,9 @@ import ElementSettingsPanel from './ElementSettingsPanel.vue';
 import { typeIcon } from '../../lib/icons';
 import { ApiError, errorMessage, fieldErrors, http } from '../../lib/api';
 import { clone, toast } from '../../lib/ui';
-import { getMedia, typeByKey } from '../../lib/stores';
+import { editorActionBusy, getMedia, typeByKey } from '../../lib/stores';
+import { autoTranslate, canAutoTranslateElement } from '../../lib/translate';
+import { confirmDialog } from '../../lib/ui';
 import { summarize } from '../../lib/elementSummary';
 import { thumbs } from '../../lib/elementThumbs';
 import { blockById } from '../../lib/library';
@@ -297,6 +299,32 @@ async function toggleLanguage() {
   }
 }
 
+// ---------------------------------------------------------------- Nur dieses Element von der KI übersetzen lassen
+const canTranslateHere = computed(() => !!props.lang && !linked.value && !!props.type && can('pages.edit') && canAutoTranslateElement(props.lang));
+const aiTranslating = ref(false);
+async function translateWithAi() {
+  const lang = props.lang;
+  if (!lang || aiTranslating.value || editorActionBusy.value) return;
+  if (dirty.value) return void toast.error('Bitte erst speichern – übersetzt wird der gespeicherte Stand.');
+  if (props.translation) {
+    const ok = await confirmDialog({ title: 'Element neu übersetzen?', message: `Die KI übersetzt dieses Element neu aus dem Original. Was bisher in ${props.langName ?? lang} steht, wird ersetzt.`, confirmLabel: 'Neu übersetzen' });
+    if (!ok) return;
+  }
+  aiTranslating.value = true;
+  try {
+    const message = await autoTranslate(props.element.pageId, lang, props.element.id);
+    // Die neue Übersetzung holen und nur diese Karte auffrischen – der Rest der Seite bleibt, wie er ist
+    const res = await http.get<{ elements: Record<number, Record<string, unknown>> }>(`/api/admin/pages/${props.element.pageId}/translations/${lang}`);
+    const data = res.elements[props.element.id];
+    if (data) emit('translated', data);
+    toast.success(message);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    aiTranslating.value = false;
+  }
+}
+
 async function toggleHidden() {
   try {
     const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, { hidden: !props.element.hidden });
@@ -450,8 +478,20 @@ defineExpose({
         <div class="mx-1 my-[5px] h-px bg-line" />
         <button class="menu-item menu-item-danger" @click="emit('remove')"><PhTrash :size="16" /> Löschen</button>
       </PopMenu>
+      <!-- In einer Übersetzung: dieses eine Element von der KI übersetzen lassen – sichtbar am Element, nicht im Menü versteckt -->
+      <button
+        v-if="translating && canTranslateHere"
+        type="button"
+        class="btn btn-sm btn-ai shrink-0"
+        :class="aiTranslating && 'ai-working'"
+        :disabled="aiTranslating || !!editorActionBusy"
+        title="Nur dieses Element von der KI übersetzen lassen"
+        @click.stop="translateWithAi"
+      >
+        <PhSparkle :size="15" weight="fill" class="ai-icon" /> {{ aiTranslating ? 'Übersetzt …' : 'Mit KI übersetzen' }}
+      </button>
       <!-- In einer Übersetzung: dasselbe Menü, mit dem einen, was hier geht – nur für diese Sprache ein- und ausblenden -->
-      <PopMenu v-else-if="editable && translating" :width="270">
+      <PopMenu v-if="editable && translating" :width="270">
         <template #trigger>
           <button class="icon-btn" aria-label="Aktionen für dieses Element" title="Aktionen"><PhDotsThree :size="18" weight="bold" /></button>
         </template>
