@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref, type ComponentPublicInstance } from 'vue';
+import { computed, onMounted, reactive, ref, type ComponentPublicInstance } from 'vue';
 import { PhClipboardText, PhPlus, PhStack } from '@phosphor-icons/vue';
 import ElementCard from './ElementCard.vue';
 import TypePicker from './TypePicker.vue';
 import InsertRail from './InsertRail.vue';
 import EmptyState from '../EmptyState.vue';
+import NameModal from '../NameModal.vue';
+import { loadLibrary } from '../../lib/library';
 import { errorMessage, http } from '../../lib/api';
 import { typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
@@ -12,7 +14,7 @@ import { confirmDialog, toast } from '../../lib/ui';
 import { clearClipboard, clipboard, copyElements, forgetElements } from '../../lib/clipboard';
 import { setThumbnails, thumbFrontend, thumbs } from '../../lib/elementThumbs';
 import ToggleSwitch from '../ToggleSwitch.vue';
-import type { ContentType, Element, ElementSettings, FieldDef } from '../../lib/types';
+import type { ContentType, Element, ElementSettings, FieldDef, GlobalBlock, Template } from '../../lib/types';
 
 export type ElementDraft = { id: number; data: Record<string, unknown>; settings: ElementSettings; hidden: boolean };
 
@@ -84,6 +86,8 @@ type CardApi = {
   getSettings(): ElementSettings;
   setSettings(next: ElementSettings): void;
   isHidden(): boolean;
+  blockId(): number | null;
+  blockName(): string | null;
   toggleHidden(): Promise<void>;
   getErrors(): Record<string, string>;
   getConflict(): { editor: string | null; self: boolean } | null;
@@ -161,6 +165,71 @@ async function add(type: ContentType) {
     emit('created', el.id);
   } catch (err) {
     toast.error(errorMessage(err));
+  }
+}
+
+// ---------------------------------------------------------------- Vorlagen & globale Blöcke
+onMounted(() => loadLibrary().catch(() => null));
+
+async function addTemplate(template: Template) {
+  const index = picker.value.index;
+  picker.value.open = false;
+  try {
+    const res = await http.post<{ elements: Element[]; skipped: number }>(`/api/admin/pages/${props.pageId}/elements/from-template`, { templateId: template.id, index });
+    const next = [...props.elements];
+    next.splice(index, 0, ...res.elements);
+    emit('update:elements', next);
+    emit('changed');
+    if (res.elements[0]) emit('created', res.elements[0].id);
+    toast.success(res.skipped ? `Vorlage eingefügt – ${res.skipped} Element(e) übersprungen, weil es ihren Inhaltstyp nicht mehr gibt` : 'Vorlage eingefügt');
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+async function addBlock(block: GlobalBlock) {
+  const index = picker.value.index;
+  picker.value.open = false;
+  try {
+    const el = await http.post<Element>(`/api/admin/pages/${props.pageId}/elements/from-block`, { blockId: block.id, index });
+    const next = [...props.elements];
+    next.splice(index, 0, el);
+    emit('update:elements', next);
+    emit('changed');
+    emit('created', el.id);
+    void loadLibrary(true).catch(() => null);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+/** Ein Element als Vorlage speichern oder zu einem globalen Block machen – beides fragt nur nach einem Namen */
+const naming = ref<{ kind: 'template' | 'block'; el: Element } | null>(null);
+const namingBusy = ref(false);
+function askName(kind: 'template' | 'block', el: Element) {
+  if (dirtySet.has(el.id)) return toast.error('Speichere das Element zuerst – übernommen wird der gespeicherte Stand.');
+  naming.value = { kind, el };
+}
+async function saveNamed(name: string) {
+  if (!naming.value) return;
+  const { kind, el } = naming.value;
+  namingBusy.value = true;
+  try {
+    if (kind === 'template') {
+      await http.post('/api/admin/templates', { name, pageId: props.pageId, elementIds: [el.id] });
+      toast.success('Als Vorlage gespeichert – einfügbar überall, wo du Elemente hinzufügst');
+    } else {
+      const block = await http.post<GlobalBlock>('/api/admin/blocks', { name, elementId: el.id });
+      emit('update:elements', props.elements.map((e) => (e.id === el.id ? { ...e, settings: { ...e.settings, blockId: block.id } } : e)));
+      emit('changed');
+      toast.success('Globaler Block angelegt – füge ihn auf weiteren Seiten über „Element hinzufügen“ ein');
+    }
+    naming.value = null;
+    await loadLibrary(true).catch(() => null);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    namingBusy.value = false;
   }
 }
 
@@ -334,6 +403,8 @@ function onDrop() {
           @move="moveTo(el, i + $event)"
           @copy="copy(el)"
           @duplicate="duplicate(el, i)"
+          @template="askName('template', el)"
+          @block="askName('block', el)"
           @dirty="onDirty(el.id, $event)"
           @draft="onDraft(el.id, $event)"
           @translated="onTranslated(el.id, $event)"
@@ -353,6 +424,15 @@ function onDrop() {
       @clear="clearClipboard"
     />
 
-    <TypePicker :open="picker.open" @close="picker.open = false" @pick="add" />
+    <TypePicker :open="picker.open" library @close="picker.open = false" @pick="add" @template="addTemplate" @block="addBlock" />
+    <NameModal
+      :open="!!naming"
+      :title="naming?.kind === 'block' ? 'Als globalen Block speichern' : 'Als Vorlage speichern'"
+      :subtitle="naming?.kind === 'block' ? 'Der Inhalt wird danach an einer Stelle gepflegt und lässt sich auf weiteren Seiten einfügen.' : 'Eine Vorlage fügt später eigenständige Kopien ein.'"
+      :initial="naming ? labelOf(naming.el).slice(0, 120) : ''"
+      :busy="namingBusy"
+      @close="naming = null"
+      @submit="saveNamed"
+    />
   </div>
 </template>

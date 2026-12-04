@@ -32,6 +32,8 @@ import { clone, toast } from '../../lib/ui';
 import { getMedia, typeByKey } from '../../lib/stores';
 import { summarize } from '../../lib/elementSummary';
 import { thumbs } from '../../lib/elementThumbs';
+import { blockById } from '../../lib/library';
+import { can, session } from '../../lib/session';
 import type { ContentType, Element, ElementSettings, FieldDef, Media } from '../../lib/types';
 
 const props = defineProps<{
@@ -58,6 +60,9 @@ const emit = defineEmits<{
   copy: [];
   /** Direkt dahinter verdoppeln */
   duplicate: [];
+  /** Als Vorlage speichern bzw. zu einem globalen Block machen (der Name wird außen erfragt) */
+  template: [];
+  block: [];
   dirty: [dirty: boolean];
   dragstart: [e: DragEvent];
   /** Aktueller Entwurf für die Live-Vorschau */
@@ -146,6 +151,7 @@ watch(
  * "left.<uid|index>.data.headline" (verschachtelte Elemente). Nur Text/Textarea.
  */
 function applyEdit(path: string, value: string): boolean {
+  if (linked.value) return false;
   const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
   const seg = path.split('.');
   let fields: FieldDef[] = props.type?.fields ?? [];
@@ -251,6 +257,19 @@ async function toggleHidden() {
   }
 }
 
+/** Vom globalen Block lösen: Das Element behält den Inhalt und wird wieder hier gepflegt */
+async function detach() {
+  try {
+    const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, { settings: { ...(props.element.settings ?? {}), blockId: null } });
+    draft.value = clone(el.data);
+    draftSettings.value = clone(el.settings ?? {});
+    emit('saved', el);
+    toast.success('Gelöst – das Element wird jetzt wieder auf dieser Seite gepflegt');
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
 async function removeTranslation() {
   try {
     await http.del(`/api/admin/elements/${props.element.id}/translations/${props.lang}`);
@@ -296,6 +315,9 @@ defineExpose({
     draftSettings.value = next;
   },
   isHidden: () => props.element.hidden,
+  /** Globaler Block, zu dem das Element gehört (null = gewöhnliches Element) */
+  blockId: () => props.element.settings?.blockId ?? null,
+  blockName: () => block.value?.name ?? null,
   toggleHidden,
   getErrors: () => errors.value,
   /** Jemand anderes hat inzwischen gespeichert: wer, und die beiden Auswege */
@@ -367,6 +389,8 @@ defineExpose({
         <button class="menu-item" :disabled="last" @click="emit('move', 1)"><PhArrowDown :size="16" /> Nach unten</button>
         <button class="menu-item" title="Auf dieser oder einer anderen Seite einfügen" @click="emit('copy')"><PhCopy :size="16" /> Kopieren</button>
         <button class="menu-item" @click="emit('duplicate')"><PhCopySimple :size="16" /> Duplizieren</button>
+        <button class="menu-item" title="Zum Wiederverwenden auf anderen Seiten" @click="emit('template')"><PhBookmarkSimple :size="16" /> Als Vorlage speichern</button>
+        <button v-if="!linked && canPublish && type" class="menu-item" title="Einmal pflegen, auf vielen Seiten zeigen" @click="emit('block')"><PhLinkSimple :size="16" /> Als globalen Block</button>
         <button class="menu-item" @click="toggleHidden">
           <PhEyeSlash v-if="!element.hidden" :size="16" /><PhEye v-else :size="16" />
           {{ element.hidden ? 'Einblenden' : 'Ausblenden' }}
@@ -399,7 +423,7 @@ defineExpose({
             <span v-if="hints.length" class="size-1.5 rounded-full bg-brand" />
           </button>
           <!-- Aktionen von Extensions für dieses Element (z. B. „Mit KI füllen“) – beschriftet, direkt neben den Reitern -->
-          <EditorActions v-if="editable" target="element" labeled :page-id="element.pageId" :element-id="element.id" :unsaved="dirty" />
+          <EditorActions v-if="editable && !linked" target="element" labeled :page-id="element.pageId" :element-id="element.id" :unsaved="dirty" />
         </nav>
         <div v-if="translating" class="flex items-center gap-2 border-b border-line bg-brand-softer px-7 py-2.5 text-[13.5px] text-ink-2">
           <PhTranslate :size="15" class="text-brand" />

@@ -131,6 +131,7 @@ const descendantCount = computed(() => {
               <button class="menu-item" @click="tree.action('add-child', page)"><PhArrowBendDownRight :size="17" /> Unterseite anlegen</button>
               <button class="menu-item" @click="tree.action('add-after', page)"><PhPlus :size="17" /> Seite danach anlegen</button>
               <button class="menu-item" @click="tree.action('duplicate', page)"><PhCopy :size="17" /> Duplizieren</button>
+              <button v-if="page.kind === 'page' && can('pages.edit')" class="menu-item" title="Neue Seiten können mit diesem Inhalt starten" @click="tree.action('template', page)"><PhBookmarkSimple :size="17" /> Als Vorlage speichern</button>
               <div class="mx-1 my-[5px] h-px bg-line" />
             </template>
             <template v-if="can('pages.publish') && page.kind !== 'folder'">

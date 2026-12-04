@@ -37,12 +37,15 @@ export const elementSettingsSchema = z
     visibleFrom: isoOrNull,
     visibleUntil: isoOrNull,
     environments: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    languages: z.array(z.string().trim().min(1).max(10)).max(60).optional(),
     anchor: z
       .string()
       .trim()
       .max(60)
       .regex(/^([a-z][a-z0-9-]*)?$/, 'Nur Kleinbuchstaben, Ziffern und Bindestriche, Buchstabe am Anfang')
       .optional(),
+    /** Globaler Block, auf den das Element zeigt. Beim Speichern: weglassen = behalten, `null` = vom Block lösen. */
+    blockId: z.number().int().positive().nullable().optional(),
   })
   .refine((s) => !s.visibleFrom || !s.visibleUntil || Date.parse(s.visibleFrom) < Date.parse(s.visibleUntil), {
     message: '„Sichtbar bis“ muss nach „Sichtbar ab“ liegen',
@@ -362,6 +365,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const id = parseId(req);
     const page = assertPage(req, id);
     ctx.versions.discard(id, uid(req));
+    ctx.library.resync(id);
     ctx.audit(req, 'page.discard', 'page', id, `Änderungen an „${page.title}“ verworfen`);
     return { ...pages.get(id)!, path: pages.pathOf(id) };
   });
@@ -384,6 +388,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const { pageId } = ctx.versions.snapshot(versionId);
     const page = assertPage(req, pageId);
     ctx.versions.restore(versionId, uid(req));
+    ctx.library.resync(pageId);
     ctx.audit(req, 'page.restore', 'page', pageId, `Version von „${page.title}“ wiederhergestellt`);
     return { ...pages.get(pageId)!, path: pages.pathOf(pageId) };
   });
@@ -514,7 +519,19 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         { element: current, editor: self ? null : who.name, self },
       );
     }
-    let data = input.data === undefined ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
+    // Globaler Block: Die Verknüpfung entsteht nur beim Einfügen des Blocks; hier lässt sie sich behalten oder lösen
+    const linkedTo = current.settings.blockId && ctx.library.block(current.settings.blockId) ? current.settings.blockId : null;
+    if (input.settings) {
+      const wanted = input.settings.blockId;
+      if (wanted === undefined || wanted === linkedTo) {
+        if (linkedTo) input.settings.blockId = linkedTo;
+        else delete input.settings.blockId;
+      } else if (wanted === null) delete input.settings.blockId;
+      else throw badRequest('Ein vorhandenes Element lässt sich nicht nachträglich mit einem globalen Block verknüpfen – füge den Block stattdessen ein.');
+    }
+    // Solange es auf einen Block zeigt, wird sein Inhalt dort gepflegt – nicht hier
+    const stillLinked = !!linkedTo && (input.settings ? !!input.settings.blockId : true);
+    let data = input.data === undefined || stillLinked ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
     if (data !== undefined) {
       const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId: current.pageId, type: current.type, data, element: current, userId: uid(req) });
       if (guarded.data !== data) data = normalizeData(fieldsOf(current.type), guarded.data, ctx.values);

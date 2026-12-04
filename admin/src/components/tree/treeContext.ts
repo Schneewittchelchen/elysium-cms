@@ -2,7 +2,7 @@ import type { InjectionKey, Ref } from 'vue';
 import type { Page } from '../../lib/types';
 
 export type DropZone = 'before' | 'inside' | 'after';
-export type TreeAction = 'add-child' | 'add-after' | 'duplicate' | 'publish' | 'unpublish' | 'delete' | 'json';
+export type TreeAction = 'add-child' | 'add-after' | 'duplicate' | 'template' | 'publish' | 'unpublish' | 'delete' | 'json';
 
 export interface DragState {
   /** Seite, die gerade gezogen wird (erst gesetzt, wenn die Bewegungsschwelle überschritten ist) */
