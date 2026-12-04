@@ -296,64 +296,33 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     icon: 'Globe',
     permission: deps.permission,
     ai: true,
+    purpose: 'translate',
     hint: 'Titel, SEO-Angaben und alle Elemente in eine andere Sprache übertragen. Eine vorhandene Übersetzung wird überschrieben.',
-    input: { label: 'Zielsprache', required: true, options: () => content.translations.languages().slice(1).map((l) => ({ value: l.code, label: l.name })) },
+    input: {
+      label: 'Zielsprache',
+      required: true,
+      options: () => {
+        const langs = content.translations.languages().slice(1);
+        return [...(langs.length > 1 ? [{ value: ALL_LANGUAGES, label: 'Alle Sprachen' }] : []), ...langs.map((l) => ({ value: l.code, label: l.name }))];
+      },
+    },
     async run({ user, pageId, input }) {
-      const p = page(pageId);
-      const lang = content.translations.languages().slice(1).find((l) => l.code === input);
-      if (!lang) throw ctx.reject('Diese Sprache ist nicht eingerichtet.');
-      const types = usable();
-      const all = content.elements.forPage(pageId);
-      const writable = all.filter((e) => types.has(e.type));
-      const used = [...new Set(writable.map((e) => e.type))].map((key) => types.get(key)!);
-      const answer = await query(
-        'Übersetze die Seite vollständig in die Zielsprache – natürlich und idiomatisch, nicht Wort für Wort. Gib jedes Element mit seiner id und seinem type zurück. Unverändert bleiben: Verweise („seite:…“, „medien:…“), Adressen, Zahlen, Datumsangaben, Auswahlwerte und Eigennamen. Leere Felder bleiben leer.',
-        {
-          zielsprache: `${lang.name} (${lang.code})`,
-          titel: p.title,
-          seoTitle: p.meta.seoTitle ?? '',
-          seoDescription: p.meta.seoDescription ?? '',
-          elemente: writable.map((e) => describeElement(e, types)),
-        },
-        {
-          type: 'object',
-          additionalProperties: false,
-          required: ['title', 'seoTitle', 'seoDescription', 'elements'],
-          properties: {
-            title: { type: 'string', description: 'Übersetzter Seitentitel' },
-            seoTitle: { type: 'string', description: 'Übersetzter SEO-Titel; leer, wenn die Seite keinen hat' },
-            seoDescription: { type: 'string', description: 'Übersetzte SEO-Beschreibung; leer, wenn die Seite keine hat' },
-            elements: { type: 'array', items: elementSchema(used, { id: { type: 'integer', description: 'ID des übersetzten Elements' } }) },
-          },
-        },
-      );
-
-      const existing = content.translations.elements(pageId, lang.code);
-      let done = 0;
-      ctx.db.transaction(() => {
-        for (const raw of Array.isArray(answer.elements) ? (answer.elements as Json[]) : []) {
-          const el = writable.find((e) => e.id === raw?.id);
-          const type = el && raw.type === el.type ? types.get(el.type) : undefined;
-          if (!el || !type) continue;
-          try {
-            // Was die KI nicht schreibt (verschachtelte Elemente, Verweise auf Datensätze), kommt aus dem bisherigen Stand
-            content.translations.setElement(el.id, lang.code, toElementData(type, raw.data, fill(), existing[el.id] ?? el.data), { userId: user.id });
-            done++;
-          } catch (err) {
-            ctx.log.warn({ err, element: el.id }, 'KI-Seiten: Übersetzung eines Elements passte nicht zu seinem Typ');
-          }
-        }
-        content.translations.setPage(
-          pageId,
-          lang.code,
-          { title: str(answer.title, 200) || p.title, seoTitle: p.meta.seoTitle ? str(answer.seoTitle, 120) : '', seoDescription: p.meta.seoDescription ? str(answer.seoDescription, 320) : '' },
-          { userId: user.id },
-        );
-      })();
-      const rest = all.length - done;
+      page(pageId);
+      const langs = content.translations.languages().slice(1);
+      const targets = input === ALL_LANGUAGES ? langs : langs.filter((l) => l.code === input);
+      if (!targets.length) throw ctx.reject('Diese Sprache ist nicht eingerichtet.');
+      if (targets.length > 1) {
+        for (const lang of targets) await translatePage(pageId, lang, user.id);
+        return { message: `In ${targets.length} Sprachen übersetzt (${targets.map((l) => l.name).join(', ')}). Bitte prüfen – veröffentlicht wird jede Übersetzung erst durch dich.` };
+      }
+      const lang = targets[0]!;
+      const { done, total } = await translatePage(pageId, lang, user.id);
+      const rest = total - done;
       return {
-        message: `Nach ${lang.name} übersetzt: Titel und ${done} von ${all.length} ${all.length === 1 ? 'Element' : 'Elementen'}${rest ? ` (${rest} ${rest === 1 ? 'bleibt' : 'bleiben'} von Hand zu übersetzen)` : ''}. Bitte prüfen – veröffentlicht wird die Übersetzung erst durch dich.`,
+        message: `Nach ${lang.name} übersetzt: Titel und ${done} von ${total} ${total === 1 ? 'Element' : 'Elementen'}${rest ? ` (${rest} ${rest === 1 ? 'bleibt' : 'bleiben'} von Hand zu übersetzen)` : ''}. Bitte prüfen – veröffentlicht wird die Übersetzung erst durch dich.`,
       };
     },
   });
+
+  return { translatePage };
 }

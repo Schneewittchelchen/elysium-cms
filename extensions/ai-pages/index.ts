@@ -206,6 +206,46 @@ export default defineExtension({
             ],
           });
         }
+        // Umstieg von einer bestehenden Website: Adresse eingeben, der Assistent liest die Seiten und baut sie nach
+        if (!running && !waiting && via) {
+          blocks.push({
+            type: 'form',
+            title: 'Bestehende Website übernehmen',
+            action: 'importieren',
+            submitLabel: settings().confirm === false ? 'Übernehmen' : 'Lesen und Plan zeigen',
+            fields: [
+              { key: 'url', label: 'Adresse der Website', type: 'text', required: true, maxLength: 300, placeholder: 'https://www.alte-website.de', help: 'Der Assistent liest die öffentlichen Seiten (Startseite und was sie verlinkt) und legt sie hier als Entwürfe an – Texte und Aufbau, keine Bilddateien.' },
+              { key: 'limit', label: 'Höchstens so viele Seiten', type: 'select', options: [5, 8, 12, 20].map((n) => ({ value: String(n), label: `${n} Seiten` })) },
+            ],
+            values: { limit: String(IMPORT_LIMITS.defaultPages) },
+          });
+        }
+        // Mehrsprachige Website: alle Seiten auf einmal übersetzen lassen
+        const foreign = ctx.content.translations.languages().slice(1);
+        if (!running && !waiting && via && foreign.length && user.can('pages.edit')) {
+          blocks.push({
+            type: 'form',
+            title: 'Website übersetzen',
+            action: 'uebersetzen',
+            submitLabel: 'Übersetzen',
+            fields: [
+              {
+                key: 'lang',
+                label: 'In welche Sprache',
+                type: 'select',
+                options: [...(foreign.length > 1 ? [{ value: ALL_LANGUAGES, label: 'Alle Sprachen' }] : []), ...foreign.map((l) => ({ value: l.code, label: l.name }))],
+              },
+              {
+                key: 'scope',
+                label: 'Welche Seiten',
+                type: 'select',
+                options: TRANSLATE_SCOPES.map((o) => ({ value: o.value, label: o.label })),
+                help: `Übersetzt werden Titel, SEO-Angaben und Inhalte. Neue Übersetzungen sind Entwürfe – online gehen sie erst, wenn du sie veröffentlichst. Je Auftrag höchstens ${TRANSLATE_LIMIT} Übersetzungen.`,
+              },
+            ],
+            values: { lang: foreign.length > 1 ? ALL_LANGUAGES : foreign[0]!.code, scope: 'missing' },
+          });
+        }
         if (older.length) {
           blocks.push({
             type: 'table',
@@ -247,6 +287,103 @@ export default defineExtension({
           // Im Hintergrund: Die Antwort braucht länger, als eine Anfrage ans Backend offen bleiben sollte
           void produce(run, { userId: user.id, caps, allowedIds, request: via.request, confirm });
           return { message: confirm ? 'Gestartet – gleich siehst du hier, was geplant ist.' : 'Gestartet – das Ergebnis erscheint gleich hier.' };
+        },
+
+        importieren: ({ values, user }) => {
+          if (!user.can('pages.edit') || !user.can('pages.create')) throw ctx.reject('Dafür brauchst du das Recht, Seiten anzulegen und zu bearbeiten.');
+          const via = access();
+          if (!via) throw ctx.reject(noAccess());
+          const [latest] = store.list(1);
+          if (latest?.status === 'running' || latest?.status === 'waiting') throw ctx.reject('Es läuft bereits ein Auftrag – bitte erst abschließen.');
+          const url = String(values.url ?? '').trim();
+          if (!url || /\s/.test(url)) throw ctx.reject('Bitte die Adresse der Website eingeben, z. B. https://www.beispiel.de');
+          const limit = Math.min(Math.max(Number(values.limit) || IMPORT_LIMITS.defaultPages, 1), IMPORT_LIMITS.pages);
+
+          const allowedIds = new Set(ctx.content.pages.list().filter((p) => user.pageAllowed(p.id)).map((p) => p.id));
+          const caps: Capabilities = {
+            createPages: true,
+            rootAllowed: user.pageAllowed(null),
+            // Ein Import legt nur an – gelöscht wird dabei nichts, auch wenn die Person es dürfte
+            deletePages: false,
+            images: user.can('media.manage'),
+            types: user.can('contentTypes.manage'),
+            records: false,
+          };
+          const confirm = settings().confirm !== false;
+          const run = store.create(user.id, user.name, `Website übernehmen: ${shorten(url, 200)} (bis zu ${limit} Seiten)`);
+          void (async () => {
+            let prompt: string;
+            let note: string;
+            try {
+              const site = await crawlSite(url, limit, (u) => ctx.get(u, { timeoutMs: 12_000 }));
+              prompt = importPrompt(site.pages, { images: caps.images });
+              note = `${site.pages.length} ${site.pages.length === 1 ? 'Seite' : 'Seiten'} gelesen${site.more ? ' (es gibt weitere – Obergrenze erreicht)' : ''}${site.skipped ? `, ${site.skipped} nicht lesbar` : ''}.`;
+            } catch (err) {
+              run.status = 'failed';
+              run.result = shorten(`Die Website ließ sich nicht lesen: ${err instanceof Error ? err.message : 'unbekannter Fehler'} Es wurde nichts geändert.`, 1800);
+              store.save(run);
+              return;
+            }
+            await produce(run, { userId: user.id, caps, allowedIds, request: via.request, confirm, prompt, note });
+          })();
+          return { message: 'Gestartet – die Website wird gelesen, gleich siehst du hier, was geplant ist.' };
+        },
+
+        uebersetzen: ({ values, user }) => {
+          if (!user.can('pages.edit')) throw ctx.reject('Dafür brauchst du das Recht, Seiten zu bearbeiten.');
+          if (!access()) throw ctx.reject(noAccess());
+          const [latest] = store.list(1);
+          if (latest?.status === 'running' || latest?.status === 'waiting') throw ctx.reject('Es läuft bereits ein Auftrag – bitte erst abschließen.');
+          const foreign = ctx.content.translations.languages().slice(1);
+          const targets = values.lang === ALL_LANGUAGES ? foreign : foreign.filter((l) => l.code === values.lang);
+          if (!targets.length) throw ctx.reject('Bitte eine Sprache wählen.');
+          const scope = TRANSLATE_SCOPES.find((o) => o.value === values.scope) ?? TRANSLATE_SCOPES[0]!;
+
+          // Seite für Seite, Sprache für Sprache – nur im eigenen Bereich, nur was zur Auswahl passt
+          const jobs: { pageId: number; title: string; lang: { code: string; name: string } }[] = [];
+          for (const p of ctx.content.pages.list()) {
+            if (p.kind !== 'page' || !user.pageAllowed(p.id)) continue;
+            for (const lang of targets) {
+              const existing = ctx.content.translations.page(p.id, lang.code);
+              if (scope.value === 'all' || !existing || (scope.value === 'outdated' && existing.updatedAt < p.updatedAt)) jobs.push({ pageId: p.id, title: p.title, lang });
+            }
+          }
+          if (!jobs.length) return { message: 'Es gibt nichts zu übersetzen – für diese Auswahl ist schon alles übersetzt.' };
+          const batch = jobs.slice(0, TRANSLATE_LIMIT);
+          const run = store.create(user.id, user.name, `Website übersetzen: ${targets.map((l) => l.name).join(', ')} – ${scope.label}`);
+          void (async () => {
+            let ok = 0;
+            const failed: string[] = [];
+            let reason = '';
+            for (const [i, job] of batch.entries()) {
+              run.result = `${i} von ${batch.length} Übersetzungen fertig.`;
+              store.save(run);
+              try {
+                await editor.translatePage(job.pageId, job.lang, user.id, true);
+                ok++;
+              } catch (err) {
+                failed.push(`${job.title} (${job.lang.name})`);
+                reason = err instanceof Error ? err.message : 'unbekannter Fehler';
+                ctx.log.warn({ err, page: job.pageId, lang: job.lang.code }, 'Seiten-Assistent: Seite ließ sich nicht übersetzen');
+                // Klappt von Anfang an nichts, liegt es nicht an der einzelnen Seite – nicht weiter Anfragen verbrauchen
+                if (!ok && failed.length >= 3) break;
+              }
+            }
+            const rest = jobs.length - batch.length;
+            run.status = ok ? 'done' : 'failed';
+            run.result = shorten(
+              [
+                ok ? `${ok} ${ok === 1 ? 'Übersetzung' : 'Übersetzungen'} gespeichert. Bitte prüfen – online gehen sie erst, wenn du sie veröffentlichst.` : `Es ließ sich nichts übersetzen: ${reason}`,
+                failed.length && ok ? `Nicht geklappt: ${failed.join(', ')}.` : '',
+                rest > 0 ? `${rest} weitere stehen noch aus – starte den Auftrag dafür noch einmal.` : '',
+              ]
+                .filter(Boolean)
+                .join(' '),
+              1800,
+            );
+            store.save(run);
+          })();
+          return { message: `Gestartet – ${batch.length} ${batch.length === 1 ? 'Übersetzung' : 'Übersetzungen'}. Das Ergebnis erscheint gleich hier.` };
         },
 
         bestaetigen: ({ user }) => answer(user, true),

@@ -97,10 +97,39 @@ export interface PageTranslation {
 }
 
 export interface ElementSettings {
+  /** Nur in diesen Sprachen zeigen (Kürzel); leer = in allen */
+  languages?: string[];
   visibleFrom?: string | null;
   visibleUntil?: string | null;
   environments?: string[];
   anchor?: string;
+  /** Globaler Block, von dem dieses Element Typ und Inhalt bekommt */
+  blockId?: number | null;
+}
+
+/** Gespeicherte Elemente (oder der Inhalt einer ganzen Seite) zum Wiederverwenden */
+export interface Template {
+  id: number;
+  name: string;
+  kind: 'element' | 'page';
+  /** Typen der enthaltenen Elemente */
+  types: string[];
+  createdAt: string;
+  createdBy: string | null;
+}
+
+/** Inhalt, der an einer Stelle gepflegt wird und auf vielen Seiten erscheint */
+export interface GlobalBlock {
+  id: number;
+  name: string;
+  type: string;
+  data: Record<string, unknown>;
+  translations: Record<string, Record<string, unknown>>;
+  createdAt: string;
+  updatedAt: string;
+  /** Anzahl der Seiten, auf denen er steht – und die davon, die man selbst sehen darf */
+  usage: number;
+  pages: { id: number; title: string }[];
 }
 
 export interface Element {

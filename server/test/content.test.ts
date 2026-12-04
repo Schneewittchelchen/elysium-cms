@@ -392,6 +392,25 @@ describe('Element-Einstellungen', () => {
     expect((await ids('/page/produkte', { 'x-mediend-env': 'Staging' })).some((e) => e.id === el.id)).toBe(true);
     expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { environments: ['Mars'] } })).statusCode).toBe(400);
   });
+
+  it('liefert auf Sprachen beschränkte Elemente nur in diesen Sprachen', async () => {
+    const { el, ids } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    // Ohne Angabe: in allen Sprachen (die englische Fassung fällt auf das Original zurück)
+    expect((await ids('/page/en/produkte')).some((e) => e.id === el.id)).toBe(true);
+    // Nur Deutsch → auf Englisch fehlt genau dieses Element
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { languages: ['de'] } })).statusCode).toBe(200);
+    expect((await ids('/page/produkte')).some((e) => e.id === el.id)).toBe(true);
+    const english = await ids('/page/en/produkte');
+    expect(english.length).toBeGreaterThan(0);
+    expect(english.some((e) => e.id === el.id)).toBe(false);
+    // Nur Englisch → umgekehrt
+    await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { languages: ['en'] } });
+    expect((await ids('/page/produkte')).some((e) => e.id === el.id)).toBe(false);
+    expect((await ids('/page/en/produkte')).some((e) => e.id === el.id)).toBe(true);
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { languages: ['xx'] } })).statusCode).toBe(400);
+  });
 });
 
 describe('Seiten nur in bestimmten Umgebungen', () => {

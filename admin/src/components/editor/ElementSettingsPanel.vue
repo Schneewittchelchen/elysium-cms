@@ -27,6 +27,13 @@ function toggleEnv(name: string) {
   set({ environments: next });
 }
 
+const langs = computed(() => props.modelValue.languages ?? []);
+function toggleLang(code: string) {
+  const next = langs.value.includes(code) ? langs.value.filter((c) => c !== code) : [...langs.value, code];
+  // Alle angewählt heißt dasselbe wie „Alle Sprachen“ – auch für Sprachen, die später dazukommen
+  set({ languages: next.length === session.languages.length ? [] : next });
+}
+
 const scheduleText = computed(() => {
   const { visibleFrom: from, visibleUntil: until } = props.modelValue;
   const now = Date.now();
@@ -83,6 +90,42 @@ const scheduleText = computed(() => {
           </FieldWrap>
         </div>
         <p class="text-[13.5px] text-ink-2">{{ scheduleText }}</p>
+      </div>
+    </section>
+
+    <!-- Sprachen -->
+    <section v-if="session.languages.length > 1" class="grid gap-4 px-7 py-6 md:grid-cols-[200px_1fr]">
+      <div>
+        <h3 class="flex items-center gap-1.5"><PhTranslate :size="16" class="text-ink-3" /> Sprachen</h3>
+        <p class="mt-1 text-[13.5px] text-ink-3">Nur in bestimmten Sprachen zeigen – z. B. wenn etwas in einem Land nicht erscheinen darf.</p>
+      </div>
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="inline-flex h-9 items-center gap-2 rounded-[8px] border px-3.5 text-[14px] font-medium transition-colors"
+            :class="langs.length === 0 ? 'border-brand bg-brand-soft text-brand' : 'border-line-strong text-ink-2 hover:border-ink-3'"
+            @click="set({ languages: [] })"
+          >
+            Alle Sprachen
+          </button>
+          <button
+            v-for="l in session.languages"
+            :key="l.code"
+            type="button"
+            class="inline-flex h-9 items-center gap-2 rounded-[8px] border px-3.5 text-[14px] font-medium transition-colors"
+            :class="langs.includes(l.code) ? 'border-brand bg-brand-soft text-brand' : 'border-line-strong text-ink-2 hover:border-ink-3'"
+            :aria-pressed="langs.includes(l.code)"
+            @click="toggleLang(l.code)"
+          >
+            <span class="size-2 rounded-full" :class="langs.includes(l.code) ? 'bg-brand' : 'bg-line-strong'" />
+            {{ l.name }}
+          </button>
+        </div>
+        <p class="text-[13.5px] text-ink-2">
+          {{ langs.length ? `Erscheint nur in: ${session.languages.filter((l) => langs.includes(l.code)).map((l) => l.name).join(', ')}.` : 'Erscheint in allen Sprachen.' }}
+        </p>
+        <p v-if="errors['settings.languages']" class="text-xs text-danger">{{ errors['settings.languages'] }}</p>
       </div>
     </section>
 

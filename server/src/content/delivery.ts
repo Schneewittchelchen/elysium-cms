@@ -354,7 +354,10 @@ export class DeliveryService {
       if (!preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
       // Auf Umgebungen beschränkte Elemente nur ausliefern, wenn sich das Frontend passend ausweist
       if (s.environments?.length && !(env && s.environments.some((e) => e.toLowerCase() === env))) continue;
-      out.push({ el, type, data: draft?.data ?? translated.get(el.id) ?? el.data, settings: s });
+      // Auf Sprachen beschränkte Elemente gibt es nur dort – auch in der Vorschau, damit jede Sprache zeigt, was sie wirklich zeigt
+      if (s.languages?.length && !s.languages.includes(snap.lang)) continue;
+      const data = block ? ((snap.isDefault ? undefined : block.translations[snap.lang]) ?? block.data) : (draft?.data ?? translated.get(el.id) ?? el.data);
+      out.push({ el, type, data, settings: s });
     }
     return out;
   }
