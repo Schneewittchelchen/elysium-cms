@@ -58,15 +58,17 @@ It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.j
 ### Option 1: Installer (recommended)
 
 ```bash
-npx github:Schneewittchelchen/elysium-cms my-site
+npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site
 ```
+
+`--allow-git=all` is needed because npm 12 and newer only install packages straight from GitHub when you allow it.
 
 The installer asks for the site name, port, frontend URLs (optional), your admin account, whether to add example pages, and which bundled extensions to turn on. It then copies the project into `my-site`, installs dependencies, builds the admin interface, sets up the database and – if you like – starts Elysium CMS and opens it in your browser.
 
 Unattended (CI, servers):
 
 ```bash
-npx github:Schneewittchelchen/elysium-cms my-site --config install.json --no-start
+npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site --config install.json --no-start
 ```
 
 ```json
