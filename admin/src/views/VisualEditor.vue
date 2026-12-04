@@ -113,6 +113,7 @@ onMounted(async () => {
     const [detail] = await Promise.all([http.get<PageDetail>(`/api/admin/pages/${id.value}`), loadTypes()]);
     page.value = detail;
     elements.value = detail.elements;
+    if (translating.value) await loadTranslation();
     if (detail.kind !== 'page') {
       toast.error('Ordner und Links haben keine Vorschau.');
       router.replace(`/pages/${detail.id}`);

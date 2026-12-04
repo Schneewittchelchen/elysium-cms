@@ -154,7 +154,8 @@ export interface EditorAction {
   ai?: boolean;
   /**
    * `'translate'`: Die Aktion übersetzt die Seite in die Sprache, deren Kürzel als `input` kommt (`input.options` nennt
-   * die möglichen Sprachen). Das Backend bietet sie dann auch direkt in der Übersetzung an – als Knopf über den Inhalten.
+   * die möglichen Sprachen). Das Backend bietet sie dann direkt in der Übersetzung an: mit `target: 'page'` als Knopf
+   * über den Inhalten, mit `target: 'element'` im Menü des einzelnen Elements (dort statt im Menü „Assistent“).
    */
   purpose?: 'translate';
   /**
