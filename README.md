@@ -2,6 +2,8 @@
 
 **A headless CMS for editors who are not developers – and for developers who want a simple API.**
 
+![Visual editing: click a headline on your own website and type](docs/images/visual-editing.gif)
+
 Elysium CMS gives editors a page tree, reusable content elements and a visual editor that works right inside your own website. Your frontend fetches each page as plain JSON:
 
 ```
@@ -24,6 +26,10 @@ It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.j
 - Templates and global blocks (edit once, update everywhere), publications (publish several pages together, now or on a date), "publish all"
 - Media library with folders, alt texts, focal point, on-the-fly image sizes and usage tracking
 - Trash, redirects, sitemap and robots.txt, full-text search, quality check (broken links, missing details)
+
+| Visual editing | Page editor with translations |
+| --- | --- |
+| ![The visual editor shows your real website next to the page tree](docs/images/visual-editor.png) | ![The page editor with AI translation and a live preview of each element](docs/images/page-editor.png) |
 
 **Editing**
 - Visual editing: your real website in the editor – click a text and type, add/move/delete elements in place
