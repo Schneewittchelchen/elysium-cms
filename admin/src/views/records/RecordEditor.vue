@@ -133,10 +133,9 @@ onBeforeRouteLeave(async () =>
 );
 
 /** Titel live aus dem Formular (erstes Textfeld), sonst „Neuer Eintrag“ */
-const displayTitle = computed(() => {
-  const f = type.value?.fields.find((x) => (x.type === 'text' || x.type === 'textarea') && String(draft.value[x.key] ?? '').trim());
-  return f ? String(draft.value[f.key]).trim() : 'Neuer Eintrag';
-});
+/** Das erste ausgefüllte Textfeld gibt dem Eintrag seinen Titel */
+const titleField = computed(() => type.value?.fields.find((x) => (x.type === 'text' || x.type === 'textarea') && String(draft.value[x.key] ?? '').trim()));
+const displayTitle = computed(() => (titleField.value ? String(draft.value[titleField.value.key]).trim() : 'Neuer Eintrag'));
 
 const status = computed(() => (!live.value ? 'draft' : record.value?.contentChanged ? 'changed' : 'live'));
 </script>
@@ -154,7 +153,7 @@ const status = computed(() => (!live.value ? 'draft' : record.value?.contentChan
           <RouterLink :to="`/records/${typeKey}`" class="icon-btn" :title="`Zurück zu ${type.name}`"><PhArrowLeft :size="17" /></RouterLink>
           <div class="min-w-0 flex-1">
             <p class="text-[13px] text-ink-3">{{ type.name }}</p>
-            <h1 class="truncate text-[26px]" :class="displayTitle === 'Neuer Eintrag' && 'text-ink-3'">{{ displayTitle }}</h1>
+            <h1 class="truncate text-[26px]" :class="!titleField && 'text-ink-3'">{{ displayTitle }}</h1>
           </div>
 
           <!-- Status: ein Chip mit Menü + die Aktion, die gerade dran ist -->

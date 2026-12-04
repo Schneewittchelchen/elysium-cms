@@ -7,7 +7,10 @@ import { session } from '../lib/session';
 
 /** Lizenz von Mediend (MIT) – in einem Satz, im Wortlaut, und was an fremder Software mitgeliefert wird */
 const allowed = ['Benutzen – privat und geschäftlich', 'Ändern und erweitern', 'Weitergeben und verkaufen', 'In eigene Projekte einbauen'];
-const conditions = ['Der Lizenztext und der Hinweis auf die Urheber bleiben erhalten.', 'Keine Gewähr: Die Software kommt, wie sie ist – ohne Haftung der Urheber.'];
+const conditions = [
+  { text: 'Der Lizenztext und der Hinweis auf die Urheber bleiben erhalten.', excluded: false },
+  { text: 'Keine Gewähr: Die Software kommt, wie sie ist – ohne Haftung der Urheber.', excluded: true },
+];
 
 /** Was mitgeliefert wird und unter welcher Lizenz es steht (direkte Abhängigkeiten von Server und Oberfläche) */
 const thirdParty: { name: string; use: string; license: string }[] = [
@@ -46,7 +49,7 @@ const thirdParty: { name: string; use: string; license: string }[] = [
           <div>
             <p class="text-[12.5px] font-semibold tracking-wide text-ink-3 uppercase">Bedingungen</p>
             <ul class="mt-2 flex flex-col gap-1.5">
-              <li v-for="c in conditions" :key="c" class="flex gap-2 text-[15px] leading-snug text-ink-2"><PhX v-if="c.startsWith('Keine')" :size="17" weight="bold" class="mt-0.5 shrink-0 text-ink-3" /><PhCheck v-else :size="17" weight="bold" class="mt-0.5 shrink-0 text-ink-3" /> {{ c }}</li>
+              <li v-for="c in conditions" :key="c.text" class="flex gap-2 text-[15px] leading-snug text-ink-2"><PhX v-if="c.excluded" :size="17" weight="bold" class="mt-0.5 shrink-0 text-ink-3" /><PhCheck v-else :size="17" weight="bold" class="mt-0.5 shrink-0 text-ink-3" /> {{ c.text }}</li>
             </ul>
           </div>
         </div>

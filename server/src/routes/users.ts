@@ -6,7 +6,7 @@ import { hashPassword } from '../lib/crypto';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { ALL, grants } from '../auth/permissions';
 import { authOf, guard } from '../auth/guard';
-import { destroyUserSessions, type AuthContext } from '../auth/session';
+import { UI_LANGUAGES, destroyUserSessions, type AuthContext } from '../auth/session';
 import { emailSchema, parseId, passwordSchema } from './helpers';
 
 interface RoleRow {
@@ -122,11 +122,11 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/admin/users', { preHandler: guard('users.manage') }, async () => {
     const users = db
       .prepare(
-        `SELECT id, email, name, is_active, last_login_at, locked_until, created_at, totp_enabled_at,
+        `SELECT id, email, name, is_active, last_login_at, locked_until, created_at, totp_enabled_at, ui_language,
                 (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = users.id) AS passkeys
            FROM users ORDER BY name COLLATE NOCASE`,
       )
-      .all() as { id: number; email: string; name: string; is_active: number; last_login_at: string | null; locked_until: string | null; created_at: string; totp_enabled_at: string | null; passkeys: number }[];
+      .all() as { id: number; email: string; name: string; is_active: number; last_login_at: string | null; locked_until: string | null; created_at: string; totp_enabled_at: string | null; ui_language: string | null; passkeys: number }[];
     const links = db.prepare('SELECT ur.user_id, r.id, r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id').all() as {
       user_id: number;
       id: number;
@@ -143,6 +143,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       createdAt: u.created_at,
       twoFactor: !!u.totp_enabled_at,
       passkeys: u.passkeys,
+      uiLanguage: u.ui_language,
       roles: links.filter((l) => l.user_id === u.id).map((l) => ({ id: l.id, name: l.name })),
     }));
   });
@@ -153,6 +154,8 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     password: passwordSchema,
     roleIds: z.array(z.number().int().positive()).max(50).default([]),
     isActive: z.boolean().default(true),
+    /** Sprache der Oberfläche für diese Person */
+    uiLanguage: z.enum(UI_LANGUAGES).optional(),
   });
 
   app.post('/api/admin/users', { preHandler: guard('users.manage') }, async (req) => {
@@ -166,8 +169,8 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     const id = db.transaction(() => {
       const ts = now();
       const res = db
-        .prepare('INSERT INTO users (email, name, password_hash, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(input.email, input.name, hash, input.isActive ? 1 : 0, ts, ts);
+        .prepare('INSERT INTO users (email, name, password_hash, is_active, ui_language, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(input.email, input.name, hash, input.isActive ? 1 : 0, input.uiLanguage ?? null, ts, ts);
       const userId = Number(res.lastInsertRowid);
       const link = db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
       for (const r of new Set(input.roleIds)) link.run(userId, r);
@@ -184,6 +187,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     password: passwordSchema.optional(),
     roleIds: z.array(z.number().int().positive()).max(50).optional(),
     isActive: z.boolean().optional(),
+    uiLanguage: z.enum(UI_LANGUAGES).optional(),
   });
 
   app.patch('/api/admin/users/:id', { preHandler: guard('users.manage') }, async (req) => {
@@ -210,6 +214,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       if (input.name !== undefined) sets.push('name = ?'), params.push(input.name);
       if (input.email !== undefined) sets.push('email = ?'), params.push(input.email);
       if (input.isActive !== undefined) sets.push('is_active = ?'), params.push(input.isActive ? 1 : 0);
+      if (input.uiLanguage !== undefined) sets.push('ui_language = ?'), params.push(input.uiLanguage);
       if (hash) sets.push('password_hash = ?, failed_logins = 0, locked_until = NULL'), params.push(hash);
       db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...params, id);
       if (input.roleIds) {

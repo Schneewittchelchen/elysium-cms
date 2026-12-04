@@ -74,13 +74,20 @@ onMounted(async () => {
 });
 async function uninstall(ext: Extension) {
   const parts: string[] = [];
-  if (ext.usage.elements) parts.push(`${ext.usage.elements} Element${ext.usage.elements === 1 ? '' : 'e'} auf Seiten`);
-  if (ext.usage.records) parts.push(`${ext.usage.records} Datens${ext.usage.records === 1 ? 'atz' : 'ätze'}`);
+  // Ganze Wörter statt angeklebter Endungen – so lässt sich der Satz in jede Sprache der Oberfläche übersetzen
+  if (ext.usage.elements) parts.push(ext.usage.elements === 1 ? '1 Element auf Seiten' : `${ext.usage.elements} Elemente auf Seiten`);
+  if (ext.usage.records) parts.push(ext.usage.records === 1 ? '1 Datensatz' : `${ext.usage.records} Datensätze`);
+  const used = parts.join(' und ');
   const ok = await confirmDialog({
     title: `„${ext.title}“ deinstallieren?`,
     message:
       `Die Extension wird sofort abgeschaltet, ihr Ordner wandert in den Papierkorb (extensions/.papierkorb) und ihre Einstellungen werden gelöscht.` +
-      (parts.length ? ` ${parts.join(' und ')} ${ext.usage.elements + ext.usage.records === 1 ? 'verwendet' : 'verwenden'} ihre Inhaltstypen – sie bleiben gespeichert, werden aber nicht mehr angezeigt oder ausgeliefert.` : ''),
+      (parts.length
+        ? ' ' +
+          (ext.usage.elements + ext.usage.records === 1
+            ? `${used} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.`
+            : `${used} verwenden ihre Inhaltstypen – sie bleiben gespeichert, werden aber nicht mehr angezeigt oder ausgeliefert.`)
+        : ''),
     confirmLabel: 'Deinstallieren',
     danger: true,
   });
