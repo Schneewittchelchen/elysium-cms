@@ -87,8 +87,9 @@ export default defineExtension({
         const { model } = settings();
         const outcome = await runAgent(
           {
-            prompt: run.prompt,
-            model: MODELS.some((m) => m.value === model) ? model! : '',
+            // Beim Website-Import ist der Auftrag an die KI viel länger als das, was im Verlauf steht
+            prompt: job.prompt ?? run.prompt,
+            model: model?.trim() ?? '',
             caps: job.caps,
             state: executor.state,
             loadElements: executor.loadElements,

@@ -8,7 +8,7 @@ import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef, ty
 import type { PermissionRegistry } from '../auth/permissions';
 import { guard } from '../auth/guard';
 import { HttpError, notFound } from '../lib/errors';
-import { guardedPost } from '../lib/net';
+import { guardedGet, guardedPost } from '../lib/net';
 import type { ContentTypeDef } from '../core/types';
 import type {
   BackendModule,
@@ -158,6 +158,13 @@ export class ExtensionManager {
           headers: { ...(typeof body === 'string' ? {} : { 'content-type': 'application/json' }), ...options?.headers },
           timeoutMs: Math.min(Math.max(options?.timeoutMs ?? 8000, 500), 30_000),
           allowPrivate: this.allowPrivateTargets,
+        }),
+      get: (url, options) =>
+        guardedGet(url, {
+          headers: { 'user-agent': 'Mediend', accept: 'text/html,application/xhtml+xml', ...options?.headers },
+          timeoutMs: Math.min(Math.max(options?.timeoutMs ?? 8000, 500), 30_000),
+          allowPrivate: this.allowPrivateTargets,
+          maxBytes: 2 * 1024 * 1024,
         }),
       registerContentType: (type) => ext.contentTypes.push(this.typeFrom(type, 'element', def.name)),
       registerRecordType: (type) => ext.contentTypes.push(this.typeFrom(type, 'record', def.name)),
