@@ -180,6 +180,9 @@ onMounted(async () => {
     page.value = detail;
     elements.value = detail.elements;
     if (detail.kind !== 'page') tab.value = 'props';
+    // Ordner haben keine Sprachfassungen; sonst gleich die Übersetzung der gemerkten Sprache laden
+    if (detail.kind === 'folder') lang.value = defaultLang.value;
+    else if (translating.value) await loadTranslation();
   } catch (err) {
     toast.error(errorMessage(err));
     router.replace('/pages');

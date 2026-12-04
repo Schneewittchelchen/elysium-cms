@@ -18,6 +18,7 @@ import {
   PhEyeSlash,
   PhTrash,
   PhWarning,
+  PhSparkle,
   PhTranslate,
   PhArrowCounterClockwise,
   PhBookmarkSimple,
