@@ -759,7 +759,7 @@ Das Paket liegt in `packages/create-elysium-cms`. Beim Veröffentlichen kopiert 
 ```bash
 cd packages/create-elysium-cms
 npm login
-npm publish            # danach: npx github:Schneewittchelchen/elysium-cms … bzw. npm create elysium@latest
+npm publish            # danach: npx create-elysium-cms … bzw. npm create elysium-cms@latest
 ```
 
 Vorher Name/Version in `packages/create-elysium-cms/package.json` prüfen – `create-elysium-cms` muss auf npm noch frei sein.
