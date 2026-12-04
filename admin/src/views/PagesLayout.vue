@@ -6,6 +6,7 @@ import NewPageModal from '../components/NewPageModal.vue';
 import NameModal from '../components/NameModal.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
 import { loadPages, pageStore } from '../lib/stores';
+import { visualTreeHidden } from '../lib/visual';
 import { confirmDialog, storage, toast } from '../lib/ui';
 import type { TreeAction } from '../components/tree/treeContext';
 import type { Page } from '../lib/types';
@@ -19,10 +20,12 @@ const base = computed(() => (route.meta.treeBase as string | undefined) ?? '/pag
 onMounted(() => loadPages().catch((e) => toast.error(errorMessage(e))));
 
 // Breite des Seitenbaums per Ziehen am Trenner (Doppelklick = Standard); wird gemerkt
-const TREE_DEFAULT = 330;
+// Beim visuellen Bearbeiten zählt die Website: Dort ist der Baum von Haus aus schmaler (eigene gemerkte Breite)
+const isVisual = base.value === '/visual';
+const TREE_DEFAULT = isVisual ? 250 : 330;
 const TREE_MIN = 240;
 const TREE_MAX = 640;
-const widthStore = storage<number>('tree-width', TREE_DEFAULT);
+const widthStore = storage<number>(isVisual ? 'tree-width-visual' : 'tree-width', TREE_DEFAULT);
 const treeWidth = ref(Math.min(TREE_MAX, Math.max(TREE_MIN, widthStore.get())));
 const resizing = ref(false);
 
@@ -191,7 +194,7 @@ async function onCreated(page: Page) {
 
 <template>
   <div class="flex h-full">
-    <aside class="relative shrink-0 border-r border-line bg-surface-2/70" :style="{ width: `${treeWidth}px` }">
+    <aside v-show="!(isVisual && visualTreeHidden)" class="relative shrink-0 border-r border-line bg-surface-2/70" :style="{ width: `${treeWidth}px` }">
       <PageTree
         :pages="pageStore.pages"
         :selected-id="selectedId"

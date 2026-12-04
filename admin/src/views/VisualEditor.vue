@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import { PhCursorText, PhEyeSlash, PhNotePencil, PhPlus, PhRocketLaunch, PhSliders, PhSparkle, PhWarning, PhX } from '@phosphor-icons/vue';
+import { PhCursorText, PhEyeSlash, PhNotePencil, PhPlus, PhRocketLaunch, PhSidebarSimple, PhSliders, PhSparkle, PhWarning, PhX } from '@phosphor-icons/vue';
 import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsPanel.vue';
 import PreviewPane, { type Anchor, type Hit, type StructureAction } from '../components/editor/PreviewPane.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
@@ -10,6 +10,7 @@ import FieldForm from '../components/fields/FieldForm.vue';
 import ElementSettingsPanel from '../components/editor/ElementSettingsPanel.vue';
 import LanguageMenu, { type LanguageState } from '../components/LanguageMenu.vue';
 import { autoTranslate, canAutoTranslate, rememberLanguage, rememberedLanguage } from '../lib/translate';
+import { visualTreeHidden } from '../lib/visual';
 import { errorMessage, http } from '../lib/api';
 import { EDITOR_RELOAD, editorActionBusy, editorActions, loadEditorActions, loadPages, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
@@ -429,6 +430,16 @@ onBeforeUnmount(() => {
   <div v-else-if="page" class="flex h-full flex-col">
     <!-- Kopf -->
     <header class="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-paper px-5">
+      <!-- Seitenbaum aus- und einblenden: ohne Baum bekommt die Website die ganze Breite -->
+      <button
+        type="button"
+        class="icon-btn -ml-2"
+        :aria-pressed="visualTreeHidden"
+        :title="visualTreeHidden ? 'Seitenbaum einblenden' : 'Seitenbaum ausblenden – mehr Platz für die Website'"
+        @click="visualTreeHidden = !visualTreeHidden"
+      >
+        <PhSidebarSimple :size="18" />
+      </button>
       <div class="min-w-0">
         <p class="truncate text-[16px] leading-tight font-semibold tracking-[-0.02em]">{{ displayTitle }}</p>
         <p class="truncate font-mono text-[12px] text-ink-3">{{ displayPath }}</p>
