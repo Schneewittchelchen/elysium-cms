@@ -46,15 +46,18 @@ function fieldMode(f: FieldDef, nested = false): Mode {
   }
 }
 
-/** Typen einer Art (Seitenelemente bzw. Datensätze), die die KI schreiben kann */
-export function usableTypes(types: ContentTypeDef[], kind: 'element' | 'record' = 'element'): ContentTypeDef[] {
+/**
+ * Typen einer Art (Seitenelemente bzw. Datensätze), die die KI schreiben kann. `max` begrenzt die Auswahl für freie
+ * Aufträge (dort stehen alle Typen im Antwortformat); Aktionen an einer vorhandenen Seite brauchen jeden Typ.
+ */
+export function usableTypes(types: ContentTypeDef[], kind: 'element' | 'record' = 'element', max = MAX_TYPES): ContentTypeDef[] {
   return types
     .filter((t) => t.kind === kind)
     .filter((t) => {
       const modes = t.fields.map((f) => fieldMode(f));
       return !modes.includes('blocked') && modes.includes('ai');
     })
-    .slice(0, MAX_TYPES);
+    .slice(0, max);
 }
 
 // ---------------------------------------------------------------- Antwortformat (JSON-Schema)

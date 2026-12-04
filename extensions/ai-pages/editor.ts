@@ -7,15 +7,17 @@ import type { Change, JournalEntry } from './store';
 
 /**
  * Der Assistent direkt im Seiten-Editor: einzelne Handgriffe an der Seite, die gerade offen ist – ein Element
- * füllen oder umschreiben (auf Wunsch mit gezeichnetem Bild), fehlende SEO-Angaben ergänzen, die Seite übersetzen. Anders als ein freier Auftrag unter „KI-Seiten“
+ * füllen oder umschreiben (auf Wunsch mit gezeichnetem Bild), fehlende SEO-Angaben ergänzen, die Seite übersetzen. Anders als ein freier Auftrag unter „Seiten-Assistent“
  * sind das feste Aktionen mit genau einer Anfrage; sie wirken sofort (der Benutzer hat sie an Ort und Stelle
  * ausgelöst) und stehen, wo sie sich zurücknehmen lassen, im Verlauf.
  */
 interface Deps {
   permission: string;
   access(): { label: string; request: ModelRequest } | null;
+  /** Warum kein Zugang da ist (mit dem, was zu tun ist) */
+  noAccess(): string;
   model(): string;
-  /** Läuft unter „KI-Seiten“ gerade ein Auftrag (oder wartet einer auf Bestätigung)? */
+  /** Läuft unter „Seiten-Assistent“ gerade ein Auftrag (oder wartet einer auf Bestätigung)? */
   busy(): boolean;
   /** Im Verlauf festhalten – mit den Angaben zum Zurücknehmen */
   record(user: { id: number; name: string }, prompt: string, result: string, changes: Change[], journal: JournalEntry[]): void;
@@ -41,12 +43,14 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     pageExists: (id) => !!content.pages.get(id),
     imageExists: (id) => !!content.media.get(id)?.mime.startsWith('image/'),
   });
-  const usable = () => new Map(usableTypes(content.contentTypes.list()).map((t) => [t.key, t]));
+  // Ohne Obergrenze: Im Editor geht es um die Elemente dieser einen Seite – jeder schreibbare Typ zählt
+  const usable = () => new Map(usableTypes(content.contentTypes.list(), 'element', Infinity).map((t) => [t.key, t]));
 
-  async function query(task: string, input: Json, schema: Json): Promise<Json> {
+  /** `background`: Der Aufruf gehört zu einem laufenden Auftrag unter „Seiten-Assistent“ – der sperrt sich nicht selbst aus */
+  async function query(task: string, input: Json, schema: Json, background = false): Promise<Json> {
     const via = deps.access();
-    if (!via) throw ctx.reject('Weder Claude Code noch ein API-Schlüssel gefunden – siehe Einstellungen der Extension „KI-Seiten“.');
-    if (deps.busy()) throw ctx.reject('Unter „KI-Seiten“ läuft gerade ein Auftrag – bitte erst abschließen.');
+    if (!via) throw ctx.reject(deps.noAccess());
+    if (!background && deps.busy()) throw ctx.reject('Unter „Seiten-Assistent“ läuft gerade ein Auftrag – bitte erst abschließen.');
     try {
       return await ask(via.request, { model: deps.model(), system: `${SYSTEM}\n\n${task}`, user: JSON.stringify(input, null, 1), schema });
     } catch (err) {

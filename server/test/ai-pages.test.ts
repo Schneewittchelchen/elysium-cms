@@ -5,14 +5,16 @@ import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
 import aiPages, { setModelRequestForTests } from '../../extensions/ai-pages/index';
-import { GenerateError, ask, claudeCodeRequest, type ModelRequestInput } from '../../extensions/ai-pages/access';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { GenerateError, ask, chooseAccess, claudeCodeRequest, codexRequest, geminiRequest, listModels, openAiRequest, type ModelRequestInput } from '../../extensions/ai-pages/access';
 import { describeElement, toElementData, usableTypes } from '../../extensions/ai-pages/fields';
 import { MAX_TURNS, buildStepSchema } from '../../extensions/ai-pages/agent';
 import { checkSvg, renderSvg } from '../../extensions/ai-pages/images';
 import type { ContentTypeDef } from '../src/core/types';
 
 /**
- * Extension „KI-Seiten“: Die Anfragen an die KI sind hier durch feste Antworten ersetzt – geprüft wird alles
+ * Extension „Seiten-Assistent“: Die Anfragen an die KI sind hier durch feste Antworten ersetzt – geprüft wird alles
  * drumherum (Antwortformat, Umrechnen in beide Richtungen, Ausführen der Aktionen, Rechte, Fehlerfälle).
  */
 let t: TestApp;
@@ -872,7 +874,184 @@ describe('Seiten-Assistent: Auftrag ausführen', () => {
   });
 });
 
-describe('KI-Seiten: Zugang über Claude Code', () => {
+describe('Seiten-Assistent: Zugang wählen', () => {
+  const bin = () => '/usr/local/bin/claude';
+  const none = () => null;
+
+  it('entscheidet ohne Auswahl selbst: Schlüssel vor Claude Code', () => {
+    expect(chooseAccess({ hasKey: true, findBin: bin })).toEqual({ kind: 'api' });
+    expect(chooseAccess({ via: null, hasKey: false, findBin: bin })).toEqual({ kind: 'claude-code', bin: '/usr/local/bin/claude' });
+    expect(chooseAccess({ hasKey: false, findBin: none })).toMatchObject({ kind: null });
+  });
+
+  it('hält sich an die Einstellung – auch wenn der andere Zugang da wäre', () => {
+    expect(chooseAccess({ via: 'claude-code', hasKey: true, findBin: bin })).toEqual({ kind: 'claude-code', bin: '/usr/local/bin/claude' });
+    expect(chooseAccess({ via: 'api', hasKey: true, findBin: bin })).toEqual({ kind: 'api' });
+    // Fehlt der gewählte Zugang, wird nicht still der andere genommen – die Meldung sagt, was zu tun ist
+    const noKey = chooseAccess({ via: 'api', hasKey: false, findBin: bin });
+    expect(noKey).toMatchObject({ kind: null });
+    expect((noKey as { reason: string }).reason).toContain('kein API-Schlüssel eingetragen');
+    const noBin = chooseAccess({ via: 'claude-code', hasKey: true, findBin: none });
+    expect((noBin as { reason: string }).reason).toContain('nicht gefunden');
+  });
+});
+
+describe('Seiten-Assistent: weitere Anbieter', () => {
+  const schema = { type: 'object', additionalProperties: false, required: ['summary'], properties: { summary: { type: 'string' } } };
+  const input = { model: '', system: 'Anweisung', user: 'Auftrag', schema };
+  let server: http.Server | null = null;
+  afterEach(() => server?.close());
+  /** Ein Stellvertreter für die Schnittstelle des Anbieters: merkt sich die Anfragen und antwortet der Reihe nach */
+  async function fake(replies: { status: number; body: unknown }[]) {
+    const calls: { url: string; headers: http.IncomingHttpHeaders; body: Record<string, unknown> }[] = [];
+    server = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        calls.push({ url: req.url ?? '', headers: req.headers, body: (raw ? JSON.parse(raw) : {}) as Record<string, unknown> });
+        const reply = replies[Math.min(calls.length, replies.length) - 1]!;
+        res.writeHead(reply.status, { 'content-type': 'application/json' }).end(JSON.stringify(reply.body));
+      });
+    });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, calls };
+  }
+
+  it('wählt den Anbieter nach der Einstellung und sagt, was noch fehlt', () => {
+    const base = { hasKey: true, findBin: () => null, findCodex: () => '/usr/local/bin/codex' };
+    expect(chooseAccess({ ...base, via: 'openai', modelName: 'modell-x' })).toEqual({ kind: 'openai' });
+    expect(chooseAccess({ ...base, via: 'gemini', modelName: 'modell-y' })).toEqual({ kind: 'gemini' });
+    expect((chooseAccess({ ...base, via: 'openai' }) as { reason: string }).reason).toContain('Name des Modells');
+    expect((chooseAccess({ ...base, via: 'gemini', hasKey: false, modelName: 'm' }) as { reason: string }).reason).toContain('kein API-Schlüssel');
+    // Anderer Anbieter: Adresse und Modell – ein Schlüssel ist nicht Pflicht (lokale Modelle)
+    expect(chooseAccess({ ...base, hasKey: false, via: 'compatible', baseUrl: 'http://localhost:11434/v1', modelName: 'llama' })).toEqual({ kind: 'compatible' });
+    expect((chooseAccess({ ...base, via: 'compatible', baseUrl: 'ftp://x', modelName: 'm' }) as { reason: string }).reason).toContain('Adresse');
+    expect(chooseAccess({ ...base, via: 'codex' })).toEqual({ kind: 'codex', bin: '/usr/local/bin/codex' });
+    expect((chooseAccess({ ...base, via: 'codex', findCodex: () => null }) as { reason: string }).reason).toContain('nicht gefunden');
+  });
+
+  it('fragt OpenAI-kompatible Anbieter und fällt auf ein einfacheres Antwortformat zurück', async () => {
+    const { base, calls } = await fake([
+      { status: 400, body: { error: { message: 'response_format json_schema is not supported' } } },
+      { status: 200, body: { choices: [{ finish_reason: 'stop', message: { content: 'Gern: {"summary":"Hallo"}' } }] } },
+    ]);
+    expect(await ask(openAiRequest({ apiKey: 'geheim', baseUrl: `${base}/`, model: 'modell-x', label: 'Der Anbieter' }), input)).toEqual({ summary: 'Hallo' });
+    expect(calls.map((c) => c.url)).toEqual(['/v1/chat/completions', '/v1/chat/completions']);
+    expect(calls[0]!.headers.authorization).toBe('Bearer geheim');
+    expect(calls[0]!.body).toMatchObject({ model: 'modell-x', response_format: { type: 'json_schema' } });
+    expect(calls[1]!.body).toMatchObject({ response_format: { type: 'json_object' } });
+    // Das Schema steht in der Anweisung – auch Anbieter ohne Antwortformat wissen so, was verlangt ist
+    expect(JSON.stringify(calls[1]!.body.messages)).toContain('summary');
+  });
+
+  it('erklärt Fehler der Anbieter verständlich', async () => {
+    const one = async (status: number, body: unknown = { error: { message: 'nope' } }) => {
+      const { base } = await fake([{ status, body }]);
+      const err = await ask(openAiRequest({ apiKey: 'k', baseUrl: base, model: 'modell-x', label: 'OpenAI' }), input).catch((e: unknown) => e);
+      server?.close();
+      expect(err).toBeInstanceOf(GenerateError);
+      return (err as Error).message;
+    };
+    expect(await one(401)).toContain('API-Schlüssel abgelehnt');
+    expect(await one(404)).toContain('modell-x');
+    expect(await one(429)).toContain('Anfragelimit');
+    expect(await one(200, { choices: [{ finish_reason: 'length', message: { content: '{"summ' } }] })).toContain('zu lang');
+    const unreachable = await ask(openAiRequest({ baseUrl: 'http://127.0.0.1:9/v1', model: 'm', label: 'Der Anbieter' }), input).catch((e: unknown) => e);
+    expect((unreachable as Error).message).toContain('Keine Verbindung');
+  });
+
+  it('fragt Gemini über dessen eigene Schnittstelle', async () => {
+    const { base, calls } = await fake([{ status: 200, body: { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'denke', thought: true }, { text: '{"summary":"Hallo"}' }] } }] } }]);
+    expect(await ask(geminiRequest({ apiKey: 'geheim', model: 'modell-y', baseUrl: base }), input)).toEqual({ summary: 'Hallo' });
+    expect(calls[0]!.url).toBe('/v1/models/modell-y:generateContent');
+    expect(calls[0]!.headers['x-goog-api-key']).toBe('geheim');
+    expect(JSON.stringify(calls[0]!.body.systemInstruction)).toContain('Anweisung');
+    server?.close();
+    const blocked = await fake([{ status: 200, body: { promptFeedback: { blockReason: 'SAFETY' } } }]);
+    expect(((await ask(geminiRequest({ apiKey: 'k', model: 'm', baseUrl: blocked.base }), input).catch((e: unknown) => e)) as Error).message).toContain('abgelehnt');
+  });
+
+  it('kennt im Editor jeden schreibbaren Typ – auch wenn es mehr gibt, als ein freier Auftrag auf einmal anbietet', () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({ key: `typ-${i}`, name: `Typ ${i}`, kind: 'element', fields: [{ key: 'titel', label: 'Titel', type: 'text' }] })) as unknown as ContentTypeDef[];
+    expect(usableTypes(many)).toHaveLength(10);
+    expect(usableTypes(many, 'element', Infinity)).toHaveLength(14);
+  });
+
+  it('listet die Modelle des Anbieters auf – ohne die, die keine Texte schreiben', async () => {
+    const openai = await fake([{ status: 200, body: { data: [{ id: 'alt', created: 1 }, { id: 'text-embedding-x', created: 9 }, { id: 'neu', created: 5 }, { id: 'whisper-1', created: 7 }] } }]);
+    expect(await listModels('compatible', { apiKey: 'geheim', baseUrl: openai.base })).toEqual([{ value: 'neu', label: 'neu' }, { value: 'alt', label: 'alt' }]);
+    expect(openai.calls[0]).toMatchObject({ url: '/v1/models', headers: { authorization: 'Bearer geheim' } });
+    server?.close();
+    const gemini = await fake([{ status: 200, body: { models: [{ name: 'models/schreibt', displayName: 'Schreibt', supportedGenerationMethods: ['generateContent'] }, { name: 'models/bettet-ein', supportedGenerationMethods: ['embedContent'] }] } }]);
+    expect(await listModels('gemini', { apiKey: 'geheim', baseUrl: gemini.base })).toEqual([{ value: 'schreibt', label: 'Schreibt' }]);
+    expect(gemini.calls[0]!.headers['x-goog-api-key']).toBe('geheim');
+    server?.close();
+    const denied = await fake([{ status: 401, body: { error: { message: 'bad key' } } }]);
+    expect(((await listModels('compatible', { apiKey: 'x', baseUrl: denied.base }).catch((e: unknown) => e)) as Error).message).toContain('API-Schlüssel abgelehnt');
+    // Claude Code nennt seine Stufen; Codex führt seine Liste in einer Datei – interne Modelle bleiben weg
+    expect((await listModels('claude-code')).length).toBeGreaterThan(0);
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-home-'));
+    const before = process.env.CODEX_HOME;
+    process.env.CODEX_HOME = home;
+    try {
+      expect(await listModels('codex')).toEqual([]);
+      fs.writeFileSync(path.join(home, 'models_cache.json'), JSON.stringify({ models: [{ slug: 'schnell', display_name: 'Schnell', description: 'Für einfache Aufgaben.', visibility: 'list' }, { slug: 'intern', display_name: 'Intern', visibility: 'hide' }] }));
+      expect(await listModels('codex')).toEqual([{ value: 'schnell', label: 'Schnell – Für einfache Aufgaben' }]);
+    } finally {
+      if (before === undefined) delete process.env.CODEX_HOME;
+      else process.env.CODEX_HOME = before;
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('gibt die Liste über das Backend heraus – auch mit noch ungespeicherten Angaben', async () => {
+    t = await createTestApp({ demo: true, extensions: [aiPages] });
+    expect((await api('POST', '/api/admin/extensions/ai-pages/enable')).statusCode).toBe(200);
+    const { base, calls } = await fake([{ status: 200, body: { data: [{ id: 'modell-a' }] } }]);
+    const res = await api('POST', '/api/ext/ai-pages/models', { via: 'compatible', apiKey: 'frisch', baseUrl: base });
+    expect(res.json()).toEqual({ kind: 'compatible', models: [{ value: 'modell-a', label: 'modell-a' }], error: null });
+    expect(calls[0]!.headers.authorization).toBe('Bearer frisch');
+    // Fehlt etwas, sagt die Antwort, was – statt eines Fehlers
+    expect((await api('POST', '/api/ext/ai-pages/models', { via: 'openai', apiKey: '' })).json()).toMatchObject({ kind: null, models: [] });
+  });
+
+  it('ruft Codex ohne Werkzeuge in einer nur lesenden Sandbox auf', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-codex-'));
+    const bin = path.join(dir, 'codex');
+    const script = [
+      '#!/usr/bin/env node',
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      'const args = process.argv.slice(2);',
+      "let input = '';",
+      "process.stdin.on('data', (c) => (input += c));",
+      "process.stdin.on('end', () => {",
+      "  fs.writeFileSync(path.join(__dirname, 'call.json'), JSON.stringify({ args, input, files: fs.readdirSync(process.cwd()) }));",
+      `  fs.writeFileSync(args[args.indexOf('-o') + 1], ${JSON.stringify('{"summary":"Hallo"}')});`,
+      '});',
+    ].join('\n');
+    fs.writeFileSync(bin, script, { mode: 0o755 });
+    try {
+      expect(await ask(codexRequest(bin, 'modell-z'), { ...input, user: 'Auftrag $(touch gehackt)' })).toEqual({ summary: 'Hallo' });
+      const call = JSON.parse(fs.readFileSync(path.join(dir, 'call.json'), 'utf8')) as { args: string[]; input: string; files: string[] };
+      const after = (flag: string) => call.args[call.args.indexOf(flag) + 1];
+      expect(call.args[0]).toBe('exec');
+      expect(after('--sandbox')).toBe('read-only');
+      expect(call.args).toEqual(expect.arrayContaining(['--ephemeral', '--ignore-user-config', '--ignore-rules']));
+      expect(call.args.filter((a, i) => call.args[i - 1] === '--disable')).toEqual(expect.arrayContaining(['shell_tool', 'unified_exec', 'browser_use', 'computer_use', 'apps', 'plugins']));
+      expect(after('-m')).toBe('modell-z');
+      // Der Auftrag kommt über die Eingabe, nie als Argument; gearbeitet wird in einem leeren Ordner, der danach weg ist
+      expect(call.input).toContain('Auftrag $(touch gehackt)');
+      expect(call.args.join(' ')).not.toContain('gehackt');
+      expect(call.files).toEqual([]);
+      expect(fs.existsSync(path.dirname(after('-o')!))).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Seiten-Assistent: Zugang über Claude Code', () => {
   // Ein Stellvertreter für das Programm „claude“: schreibt seine Argumente und die Eingabe mit und antwortet wie das Original
   let dir: string;
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));

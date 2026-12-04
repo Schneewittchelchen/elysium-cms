@@ -132,13 +132,13 @@ Answer.props = ['text'];
 
     <!-- Nicht eingerichtet: sagen, was fehlt -->
     <section v-else-if="state !== 'ready'" class="card px-6 py-6">
-      <h2 class="text-[17px]">{{ state === 'off' ? 'Der Assistent ist ausgeschaltet' : 'Es fehlt ein Zugang zur KI' }}</h2>
+      <h2 class="text-[17px]">{{ state === 'off' ? 'Der Hilfs-Assistent ist ausgeschaltet' : 'Es fehlt ein Zugang zur KI' }}</h2>
       <p class="mt-1.5 max-w-[62ch] text-[15px] leading-relaxed text-ink-2">
-        <template v-if="state === 'off'">Der Hilfe-Assistent gehört zur Extension „KI-Seiten“. Sobald sie eingeschaltet ist, kannst du hier Fragen stellen.</template>
-        <template v-else>Trag in den Einstellungen der Extension „KI-Seiten“ einen API-Schlüssel ein – oder installiere auf dem Server Claude Code.</template>
+        <template v-if="state === 'off'">Der Hilfs-Assistent gehört zu den KI-Funktionen. Sobald sie unter „Einstellungen → KI“ eingeschaltet sind, kannst du hier Fragen stellen.</template>
+        <template v-else>{{ reason ?? 'Trag unter „Einstellungen → KI“ einen API-Schlüssel ein – oder installiere auf dem Server Claude Code.' }}</template>
       </p>
       <div class="mt-4 flex flex-wrap gap-2">
-        <RouterLink v-if="can('extensions.manage')" to="/extensions" class="btn btn-primary hover:no-underline">Zu den Extensions</RouterLink>
+        <RouterLink v-if="can('extensions.manage')" to="/ki" class="btn btn-primary hover:no-underline">Zu den KI-Einstellungen</RouterLink>
         <RouterLink to="/docs" class="btn hover:no-underline">Zur Dokumentation</RouterLink>
       </div>
       <p v-if="!can('extensions.manage')" class="mt-3 text-[14px] text-ink-3">Das kann jemand mit Verwaltungsrechten einrichten.</p>
