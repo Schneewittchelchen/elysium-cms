@@ -85,7 +85,7 @@ npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site --config insta
 
 ```bash
 git clone https://github.com/Schneewittchelchen/elysium-cms.git
-cd elysium
+cd elysium-cms
 npm install
 npm run dev
 ```
