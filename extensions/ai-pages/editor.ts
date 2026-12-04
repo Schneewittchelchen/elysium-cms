@@ -216,7 +216,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       if (!hasTitle && str(answer.seoTitle, 70)) meta.seoTitle = str(answer.seoTitle, 70);
       if (!hasDescription && str(answer.seoDescription, 170)) meta.seoDescription = str(answer.seoDescription, 170);
       const what = [meta.seoTitle ? 'SEO-Titel' : '', meta.seoDescription ? 'SEO-Beschreibung' : ''].filter(Boolean).join(' und ');
-      if (!what) return { message: 'Claude hat keine brauchbaren Angaben geliefert – nichts geändert.' };
+      if (!what) return { message: 'Die KI hat keine brauchbaren Angaben geliefert – nichts geändert.' };
       content.pages.update(p.id, { meta }, { userId: user.id });
       deps.record(
         user,

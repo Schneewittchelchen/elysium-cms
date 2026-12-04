@@ -20,6 +20,8 @@ import {
   PhWarning,
   PhTranslate,
   PhArrowCounterClockwise,
+  PhBookmarkSimple,
+  PhLinkSimple,
 } from '@phosphor-icons/vue';
 import FieldForm from '../fields/FieldForm.vue';
 import PopMenu from '../PopMenu.vue';

@@ -370,6 +370,11 @@ export interface ExtensionContext {
    * Lehnt ab (Fehler), wenn die Adresse gesperrt oder nicht erreichbar ist.
    */
   post(url: string, body: unknown, options?: { headers?: Record<string, string>; timeoutMs?: number }): Promise<{ status: number }>;
+  /**
+   * Eine Seite von einer im Backend eingegebenen Adresse lesen. Wie `post` erreicht das im Produktivbetrieb keine
+   * internen Adressen und folgt keinen Weiterleitungen (`location` nennt das Ziel). Gelesen werden höchstens 2 MB.
+   */
+  get(url: string, options?: { headers?: Record<string, string>; timeoutMs?: number }): Promise<{ status: number; type: string; location: string | null; body: string }>;
   /** Inhaltstyp aus Code registrieren (im Backend schreibgeschützt). */
   registerContentType(def: ExtensionContentType): void;
   /** Datensatz-Typ (Sammlung) aus Code registrieren – z. B. als eigene Datenablage. Erscheint unter „Datensätze“. */

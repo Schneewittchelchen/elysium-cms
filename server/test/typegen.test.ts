@@ -49,7 +49,8 @@ export const first = res.page.elements.map(headline);
     expect(check({ 'mediend.ts': types, 'usage.ts': usage })).toEqual([]);
     // … ein falscher Zugriff fällt auf
     expect(check({ 'mediend.ts': types, 'bad.ts': `import type { MediendElement } from './mediend';\nexport const f = (el: MediendElement) => (el.type === 'hero' ? el.data.gibtEsNicht : null);\n` }).join(' ')).toContain('gibtEsNicht');
-  });
+  // Der TypeScript-Compiler braucht hier einige Sekunden – unter Last mehr als das übliche Zeitlimit
+  }, 30_000);
 
   it('liefert für einen Elementtyp ein Vue-Gerüst mit allen Feldern', async () => {
     t = await createTestApp({ demo: true });
