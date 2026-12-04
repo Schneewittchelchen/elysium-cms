@@ -263,6 +263,14 @@ Please do not report security issues in public issues – see [SECURITY.md](SECU
 
 ## License
 
-[MIT](LICENSE) © 2026 Nico Pabst. You may use, change and distribute Elysium CMS, also commercially, as long as the license notice is kept. It comes without warranty.
+[MIT](LICENSE) © 2026 Nico Pabst. You may use, change and distribute Elysium CMS, also commercially, as long as the license notice – including the link to this repository – is kept. It comes without warranty.
+
+### Name and logo
+
+"Elysium CMS" and the Elysium logo identify the official project. The license covers the code, not the name: if you publish a modified version, give it a different name and logo. Saying that it is *based on Elysium CMS* (with a link to this repository) is welcome.
+
+### Spread the word
+
+Not required, but appreciated: if Elysium CMS powers your website, a small "Built with Elysium CMS" link or a ⭐ on GitHub helps the project grow.
 
 Elysium CMS uses open-source dependencies under their own licenses (MIT, ISC, Apache-2.0, BSD, OFL-1.1 for the bundled fonts, LGPL-3.0 for the image library libvips used by sharp). An overview is shown in the admin under **Info → License**.
