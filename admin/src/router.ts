@@ -18,6 +18,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./components/AppShell.vue'),
     children: [
       { path: '', name: 'dashboard', component: () => import('./views/DashboardView.vue'), meta: { title: 'Übersicht' } },
+      { path: 'visits', name: 'visits', component: () => import('./views/VisitsView.vue'), meta: { perm: 'pages.view', title: 'Statistiken' } },
       {
         path: 'pages',
         component: () => import('./views/PagesLayout.vue'),
@@ -49,6 +50,9 @@ const routes: RouteRecordRaw[] = [
       { path: 'content-types/new', name: 'content-type-new', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'contentTypes.manage', title: 'Neuer Inhaltstyp' } },
       { path: 'content-types/:key', name: 'content-type', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'pages.view', title: 'Inhaltstyp' } },
       { path: 'redirects', name: 'redirects', component: () => import('./views/RedirectsView.vue'), meta: { perm: 'redirects.manage', title: 'Weiterleitungen' } },
+      { path: 'library', name: 'library', component: () => import('./views/LibraryView.vue'), meta: { perm: 'pages.view', title: 'Vorlagen' } },
+      { path: 'releases/:id(\\d+)?', name: 'releases', component: () => import('./views/ReleasesView.vue'), meta: { perm: 'pages.view', title: 'Veröffentlichungen' } },
+      { path: 'qm', name: 'qm', component: () => import('./views/QualityView.vue'), meta: { perm: 'pages.view', title: 'Qualitätssicherung' } },
       { path: 'trash', name: 'trash', component: () => import('./views/TrashView.vue'), meta: { perm: 'pages.view', title: 'Papierkorb' } },
       { path: 'media', name: 'media', component: () => import('./views/MediaView.vue'), meta: { perm: 'media.view', title: 'Medien' } },
       { path: 'users', name: 'users', component: () => import('./views/UsersView.vue'), meta: { perm: 'users.manage', title: 'Benutzer' } },
@@ -57,9 +61,13 @@ const routes: RouteRecordRaw[] = [
       // Eigene Bereiche von Extensions (Rechte prüft der Server je Modul)
       { path: 'ext/:ext/:key', name: 'extension-module', component: () => import('./views/ExtensionModuleView.vue'), meta: { title: 'Erweiterung' } },
       { path: 'extensions', name: 'extensions', component: () => import('./views/ExtensionsView.vue'), meta: { perm: 'extensions.manage', title: 'Extensions' } },
+      { path: 'ki', name: 'ai-settings', component: () => import('./views/AiSettingsView.vue'), meta: { perm: 'extensions.manage', title: 'KI' } },
       { path: 'settings', name: 'settings', component: () => import('./views/SettingsView.vue'), meta: { perm: 'settings.manage', title: 'Einstellungen' } },
       { path: 'activity', name: 'activity', component: () => import('./views/ActivityView.vue'), meta: { perm: 'audit.view', title: 'Aktivität' } },
       { path: 'account', name: 'account', component: () => import('./views/AccountView.vue'), meta: { title: 'Mein Konto' } },
+      { path: 'docs/:chapter?', name: 'docs', component: () => import('./views/DocsView.vue'), meta: { title: 'Dokumentation' } },
+      { path: 'assistant', name: 'assistant', component: () => import('./views/AssistantView.vue'), meta: { title: 'Hilfs-Assistent' } },
+      { path: 'license', name: 'license', component: () => import('./views/LicenseView.vue'), meta: { title: 'Lizenz' } },
     ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },

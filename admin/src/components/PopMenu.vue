@@ -1,21 +1,49 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue';
 
-const props = withDefaults(defineProps<{ align?: 'left' | 'right'; width?: number }>(), { align: 'right', width: 220 });
+const props = withDefaults(
+  defineProps<{
+    align?: 'left' | 'right';
+    width?: number;
+    /**
+     * Wo das Menü aufgeht: unter dem Auslöser (Standard; ist unten kein Platz, darüber), darüber oder rechts daneben
+     * (bündig mit seiner Unterkante – z. B. am unteren Ende einer eingeklappten Seitenleiste)
+     */
+    placement?: 'bottom' | 'top' | 'right';
+    /** Genau so breit wie der Auslöser und bündig mit ihm (z. B. das Profil-Menü in der Seitenleiste) */
+    matchWidth?: boolean;
+    /** Abstand zum Auslöser in px (ohne Angabe: 4 unten, 6 oben, 8 rechts) */
+    offset?: number;
+    /**
+     * Das Menü richtet sich an einem umgebenden Element aus statt am Auslöser (CSS-Selektor, gesucht nach außen) und
+     * ist so breit wie dieses – z. B. das Punkte-Menü im schmalen Seitenbaum: Es bleibt im Baum, statt daneben hineinzuragen.
+     */
+    anchor?: string;
+    /** Rand zum Anker links und rechts in px */
+    anchorInset?: number;
+  }>(),
+  { align: 'right', width: 220, placement: 'bottom', matchWidth: false, offset: undefined, anchor: undefined, anchorInset: 0 },
+);
 const open = ref(false);
 const pos = ref({ top: 0, left: 0 });
+const menuWidth = ref(props.width);
 const trigger = ref<HTMLElement | null>(null);
 const menu = ref<HTMLElement | null>(null);
 
 async function toggle() {
   if (open.value) return close();
   const rect = trigger.value!.getBoundingClientRect();
-  const left = props.align === 'right' ? rect.right - props.width : rect.left;
-  pos.value = { top: rect.bottom + 4, left: Math.max(8, Math.min(left, window.innerWidth - props.width - 8)) };
+  const box = props.anchor ? trigger.value!.closest(props.anchor)?.getBoundingClientRect() : undefined;
+  const width = box ? box.width - 2 * props.anchorInset : props.matchWidth && props.placement !== 'right' ? rect.width : props.width;
+  menuWidth.value = width;
+  const gap = (fallback: number) => props.offset ?? fallback;
+  const left = box ? box.left + props.anchorInset : props.placement === 'right' ? rect.right + gap(8) : props.matchWidth ? rect.left : props.align === 'right' ? rect.right - width : rect.left;
+  pos.value = { top: rect.bottom + gap(4), left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) };
   open.value = true;
   await nextTick();
   const h = menu.value?.offsetHeight ?? 0;
-  if (pos.value.top + h > window.innerHeight - 8) pos.value.top = Math.max(8, rect.top - h - 4);
+  if (props.placement === 'right') pos.value.top = Math.max(8, rect.bottom - h);
+  else if (props.placement === 'top' || pos.value.top + h > window.innerHeight - 8) pos.value.top = Math.max(8, rect.top - h - gap(6));
   setTimeout(() => {
     window.addEventListener('mousedown', onOutside);
     window.addEventListener('keydown', onKey);
@@ -51,7 +79,7 @@ defineExpose({ close });
       ref="menu"
       role="menu"
       class="fixed z-[120] animate-rise rounded-md border border-line bg-surface p-[5px] shadow-float"
-      :style="{ top: `${pos.top}px`, left: `${pos.left}px`, width: `${width}px` }"
+      :style="{ top: `${pos.top}px`, left: `${pos.left}px`, width: `${menuWidth}px` }"
       @click="close"
     >
       <slot :close="close" />

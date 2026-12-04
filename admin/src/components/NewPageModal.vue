@@ -5,6 +5,7 @@ import Modal from './Modal.vue';
 import FieldWrap from './FieldWrap.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { pageStore } from '../lib/stores';
+import { library, loadLibrary } from '../lib/library';
 import { slugify, toast } from '../lib/ui';
 import type { Page, PageKind } from '../lib/types';
 
@@ -15,6 +16,9 @@ const title = ref('');
 const kind = ref<PageKind>('page');
 const busy = ref(false);
 const errors = ref<Record<string, string>>({});
+/** Vorlage, deren Inhalt die neue Seite gleich bekommt (0 = leer anfangen) */
+const templateId = ref(0);
+const pageTemplates = computed(() => library.templates.filter((t) => t.kind === 'page'));
 
 watch(
   () => props.open,
@@ -23,6 +27,8 @@ watch(
       title.value = '';
       kind.value = 'page';
       errors.value = {};
+      templateId.value = 0;
+      loadLibrary(true).catch(() => null);
     }
   },
 );
@@ -49,6 +55,10 @@ async function create() {
       kind: kind.value,
       index: props.index,
     });
+    if (kind.value === 'page' && templateId.value) {
+      // Die Seite steht schon – scheitert nur die Vorlage, bleibt sie leer und sagt es
+      await http.post(`/api/admin/pages/${page.id}/elements/from-template`, { templateId: templateId.value }).catch((err) => toast.error(`Vorlage nicht eingefügt: ${errorMessage(err)}`));
+    }
     emit('created', page);
   } catch (err) {
     errors.value = fieldErrors(err);
@@ -81,6 +91,13 @@ async function create() {
           <span class="text-[12.5px] leading-snug text-ink-3">{{ k.text }}</span>
         </button>
       </div>
+
+      <FieldWrap v-if="kind === 'page' && pageTemplates.length" label="Inhalt" for="np-template">
+        <select id="np-template" v-model="templateId" class="select">
+          <option :value="0">Leer anfangen</option>
+          <option v-for="t in pageTemplates" :key="t.id" :value="t.id">Vorlage: {{ t.name }}</option>
+        </select>
+      </FieldWrap>
 
       <p class="rounded-sm bg-sunk px-3 py-2 font-mono text-[13px] text-ink-2">
         <span class="text-ink-3">Pfad&nbsp;</span>{{ previewPath }}

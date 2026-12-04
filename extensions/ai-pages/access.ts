@@ -5,9 +5,10 @@ import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 
 /**
- * Zugang zu Claude – zwei Wege, nach außen dieselbe Funktion (Anweisung + Eingabe + Antwortformat → JSON):
- *  - Claude Code (Standard): das auf diesem Rechner installierte und angemeldete Programm – kein Schlüssel nötig
- *  - Anthropic-API: mit einem API-Schlüssel aus den Einstellungen (Abrechnung nach Verbrauch)
+ * Zugang zur KI – mehrere Wege, nach außen dieselbe Funktion (Anweisung + Eingabe + Antwortformat → JSON):
+ *  - Claude Code (Standard) oder Codex: das auf diesem Rechner installierte und angemeldete Programm – kein Schlüssel nötig
+ *  - Anthropic-API, OpenAI, Google Gemini: mit einem API-Schlüssel aus den Einstellungen (Abrechnung nach Verbrauch)
+ *  - jeder andere Anbieter mit OpenAI-kompatibler Schnittstelle (Mistral, OpenRouter, Ollama …): Adresse + Modellname
  */
 
 export const MODELS = [
@@ -20,6 +21,57 @@ export const DEFAULT_MODEL = 'claude-opus-5-5';
 const WITH_FALLBACK = new Set(['claude-opus-5-5', 'claude-sonnet-5-5']);
 
 export type Json = Record<string, unknown>;
+
+const SETTINGS_PATH = '„Einstellungen → KI“';
+
+export type Access =
+  | { kind: 'api' | 'openai' | 'gemini' | 'compatible' }
+  | { kind: 'claude-code' | 'codex'; bin: string }
+  | { kind: null; reason: string };
+
+/**
+ * Welcher Zugang zur KI gilt. Die Einstellung „Zugang zur KI“ legt ihn fest; ohne Auswahl entscheidet, was da ist:
+ * ein Schlüssel wählt die Anthropic-API, sonst das lokale Claude Code. Fehlt dem gewählten Zugang etwas, wird nicht
+ * still ein anderer genommen – `reason` sagt, was zu tun ist.
+ * `hasKey`: Gibt es einen Schlüssel für den gewählten Anbieter (ohne Auswahl: für Anthropic)?
+ */
+export function chooseAccess(opts: {
+  via?: string | null;
+  hasKey: boolean;
+  findBin: () => string | null;
+  findCodex?: () => string | null;
+  /** Modellname bei OpenAI, Gemini und anderen Anbietern */
+  modelName?: string;
+  /** Adresse der Schnittstelle bei „Anderer Anbieter“ */
+  baseUrl?: string;
+}): Access {
+  const no = (reason: string): Access => ({ kind: null, reason: `${reason} Das geht unter ${SETTINGS_PATH}.` });
+  const via = opts.via ?? '';
+  if (via === 'api') return opts.hasKey ? { kind: 'api' } : no('Als Zugang zur KI ist „Claude von Anthropic“ gewählt, aber es ist kein API-Schlüssel eingetragen. Trage ihn ein – oder wähle einen anderen Zugang.');
+  if (via === 'openai' || via === 'gemini') {
+    const name = via === 'openai' ? 'OpenAI' : 'Google Gemini';
+    if (!opts.hasKey) return no(`Als Zugang zur KI ist „${name}“ gewählt, aber es ist kein API-Schlüssel eingetragen. Trage ihn ein – oder wähle einen anderen Zugang.`);
+    if (!opts.modelName?.trim()) return no(`Für „${name}“ fehlt noch der Name des Modells. Trage ihn ein.`);
+    return { kind: via };
+  }
+  if (via === 'compatible') {
+    if (!/^https?:\/\/[^\s]+$/i.test(opts.baseUrl?.trim() ?? '')) return no('Für „Anderer Anbieter“ fehlt die Adresse der Schnittstelle (beginnt mit https:// oder http://). Trage sie ein.');
+    if (!opts.modelName?.trim()) return no('Für „Anderer Anbieter“ fehlt noch der Name des Modells. Trage ihn ein.');
+    return { kind: 'compatible' };
+  }
+  if (via === 'codex') {
+    const bin = opts.findCodex?.() ?? null;
+    return bin ? { kind: 'codex', bin } : no('Als Zugang zur KI ist „Codex“ gewählt, aber auf diesem Server wurde es nicht gefunden. Installiere es und melde dich an (im Terminal „codex“ starten) – oder wähle einen anderen Zugang.');
+  }
+  if (via !== 'claude-code' && opts.hasKey) return { kind: 'api' };
+  const bin = opts.findBin();
+  if (bin) return { kind: 'claude-code', bin };
+  if (via === 'claude-code') return no('Als Zugang zur KI ist „Claude Code“ gewählt, aber auf diesem Server wurde es nicht gefunden. Installiere es und melde dich an (im Terminal „claude“ starten) – oder wähle einen anderen Zugang.');
+  // Ohne Auswahl zählt, was auf dem Server da ist – auch Codex
+  const codex = opts.findCodex?.() ?? null;
+  if (codex) return { kind: 'codex', bin: codex };
+  return no('Es ist noch kein Zugang zur KI eingerichtet: Wähle einen Anbieter und trage seinen API-Schlüssel ein – oder installiere auf dem Server Claude Code oder Codex.');
+}
 
 /** Fehler mit einer Meldung, die der Redakteur lesen soll */
 export class GenerateError extends Error {}
@@ -40,24 +92,25 @@ const CLI_MODELS: Record<string, string> = { 'claude-opus-5-5': 'opus', 'claude-
 const CLI_TIMEOUT_MS = 10 * 60_000;
 const CLI_MAX_OUTPUT = 5 * 1024 * 1024;
 
-let cliLookup: { at: number; bin: string | null } | null = null;
+const cliLookup = new Map<string, { at: number; bin: string | null }>();
 /**
- * Sucht das Programm `claude`. Der Pfad kommt nur vom Betreiber des Servers (PATH, übliche Installationsorte oder
- * MEDIEND_CLAUDE_BIN) – bewusst nicht aus den Einstellungen im Backend, damit sich darüber kein beliebiges
+ * Sucht ein Programm (`claude`, `codex`). Der Pfad kommt nur vom Betreiber des Servers (PATH, übliche Installationsorte
+ * oder die Umgebungsvariable) – bewusst nicht aus den Einstellungen im Backend, damit sich darüber kein beliebiges
  * Programm starten lässt.
  */
-export function findClaudeCode(): string | null {
-  if (cliLookup && Date.now() - cliLookup.at < 30_000) return cliLookup.bin;
+function findProgram(name: string, envVar: string): string | null {
+  const cached = cliLookup.get(name);
+  if (cached && Date.now() - cached.at < 30_000) return cached.bin;
   const home = os.homedir();
   const dirs = [
     ...(process.env.PATH ?? '').split(path.delimiter),
     '/opt/homebrew/bin',
     '/usr/local/bin',
     path.join(home, '.local', 'bin'),
-    path.join(home, '.claude', 'local'),
+    path.join(home, `.${name}`, 'local'),
     path.join(home, '.npm-global', 'bin'),
   ].filter(Boolean);
-  const candidates = [...(process.env.MEDIEND_CLAUDE_BIN ? [process.env.MEDIEND_CLAUDE_BIN] : []), ...dirs.map((d) => path.join(d, 'claude'))];
+  const candidates = [...(process.env[envVar] ? [process.env[envVar]!] : []), ...dirs.map((d) => path.join(d, name))];
   const bin =
     candidates.find((file) => {
       try {
@@ -67,9 +120,11 @@ export function findClaudeCode(): string | null {
         return false;
       }
     }) ?? null;
-  cliLookup = { at: Date.now(), bin };
+  cliLookup.set(name, { at: Date.now(), bin });
   return bin;
 }
+export const findClaudeCode = (): string | null => findProgram('claude', 'MEDIEND_CLAUDE_BIN');
+export const findCodex = (): string | null => findProgram('codex', 'MEDIEND_CODEX_BIN');
 
 /** Antwort von `claude -p --output-format json`; null, wenn die Ausgabe nicht lesbar ist */
 function readEnvelope(out: string): { is_error?: boolean; result?: unknown; structured_output?: unknown } | null {
@@ -106,7 +161,7 @@ export function claudeCodeRequest(bin: string): ModelRequest {
         '--no-session-persistence',
         '--no-chrome',
         '--effort', 'low',
-        ...(CLI_MODELS[model] ? ['--model', CLI_MODELS[model]!] : []),
+        ...(model ? ['--model', CLI_MODELS[model] ?? model] : []),
       ];
       // Ohne Shell und mit festen Argumenten; die Beschreibung des Benutzers geht über die Standardeingabe
       const child = spawn(bin, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -185,6 +240,247 @@ export function anthropicRequest(apiKey?: string): ModelRequest {
   };
 }
 
+// ---------------------------------------------------------------- Weitere Anbieter (ohne festes Antwortschema)
+
+/** Diese Zugänge kennen unser Antwortschema nicht verlässlich – es steht deshalb in der Anweisung, die Antwort wird als JSON gelesen */
+const withFormat = (system: string, schema: Json) =>
+  `${system}\n\nAntworte ausschließlich mit einem einzigen JSON-Objekt – kein Text davor oder danach, keine Markdown-Zäune. Es muss diesem JSON-Schema entsprechen:\n${JSON.stringify(schema)}`;
+/** Der JSON-Teil einer Antwort (falls das Modell doch etwas drumherum schreibt) */
+const jsonPart = (text: string) => {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  return start !== -1 && end > start ? text.slice(start, end + 1) : text;
+};
+
+const HTTP_TIMEOUT_MS = 10 * 60_000;
+async function postJson(url: string, headers: Record<string, string>, body: Json, who: string): Promise<{ status: number; data: Json }> {
+  let res: Response;
+  try {
+    res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(HTTP_TIMEOUT_MS) });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'TimeoutError') throw new GenerateError(`${who} hat nicht rechtzeitig geantwortet. Bitte noch einmal versuchen.`);
+    throw new GenerateError(`Keine Verbindung zu ${who} – stimmt die Adresse, und erreicht der Server das Internet?`);
+  }
+  const raw = await res.text();
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return { status: res.status, data: parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Json) : {} };
+  } catch {
+    return { status: res.status, data: { error: { message: raw.slice(0, 300) } } };
+  }
+}
+function httpError(who: string, status: number, data: Json, model: string): GenerateError {
+  const error = Array.isArray(data) ? undefined : data.error;
+  const detail = typeof error === 'string' ? error : error && typeof error === 'object' && typeof (error as Json).message === 'string' ? ((error as Json).message as string) : '';
+  if (status === 401 || status === 403) return new GenerateError(`${who} hat den API-Schlüssel abgelehnt. Bitte unter ${SETTINGS_PATH} prüfen.`);
+  if (status === 404) return new GenerateError(`${who} kennt das Modell „${model}“ nicht (oder die Adresse stimmt nicht). Bitte unter ${SETTINGS_PATH} prüfen.`);
+  if (status === 429) return new GenerateError(`Das Anfragelimit bei ${who} ist erreicht. Bitte später noch einmal versuchen.`);
+  return new GenerateError(`${who} meldet einen Fehler (${status})${detail ? `: ${detail.slice(0, 200)}` : ''}`);
+}
+
+/**
+ * OpenAI und alle Anbieter mit derselben Schnittstelle („Chat Completions“): Mistral, OpenRouter, Groq, DeepSeek,
+ * lokale Modelle über Ollama oder LM Studio … Nicht jeder kennt jedes Antwortformat – abgelehnte werden einfacher wiederholt.
+ */
+export function openAiRequest(opts: { apiKey?: string; baseUrl?: string; model: string; label: string }): ModelRequest {
+  const url = `${(opts.baseUrl?.trim() || 'https://api.openai.com/v1').replace(/\/+$/, '')}/chat/completions`;
+  return async ({ system, user, schema }) => {
+    const messages = [
+      { role: 'system', content: withFormat(system, schema) },
+      { role: 'user', content: user },
+    ];
+    const formats: (Json | null)[] = [{ type: 'json_schema', json_schema: { name: 'antwort', schema } }, { type: 'json_object' }, null];
+    for (const format of formats) {
+      const res = await postJson(url, opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}, { model: opts.model, messages, ...(format ? { response_format: format } : {}) }, opts.label);
+      if (res.status === 400 && format) continue;
+      if (res.status < 200 || res.status >= 300) throw httpError(opts.label, res.status, res.data, opts.model);
+      const choice = Array.isArray(res.data.choices) ? (res.data.choices[0] as Json | undefined) : undefined;
+      const message = (choice?.message ?? {}) as Json;
+      const content = message.content;
+      const text = typeof content === 'string' ? content : Array.isArray(content) ? content.map((p) => (p && typeof p === 'object' && typeof (p as Json).text === 'string' ? (p as Json).text : '')).join('') : '';
+      const finish = choice?.finish_reason;
+      const stopReason = message.refusal || finish === 'content_filter' ? 'refusal' : finish === 'length' ? 'max_tokens' : 'end_turn';
+      return { stopReason, text: jsonPart(text) };
+    }
+    throw new GenerateError(`${opts.label} hat die Anfrage zurückgewiesen.`);
+  };
+}
+
+/** Google Gemini über die eigene Schnittstelle (Schlüssel aus Google AI Studio) */
+export function geminiRequest(opts: { apiKey: string; model: string; baseUrl?: string }): ModelRequest {
+  const url = `${(opts.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '')}/models/${encodeURIComponent(opts.model)}:generateContent`;
+  return async ({ system, user, schema }) => {
+    const res = await postJson(
+      url,
+      { 'x-goog-api-key': opts.apiKey },
+      { systemInstruction: { parts: [{ text: withFormat(system, schema) }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json' } },
+      'Google Gemini',
+    );
+    // Gemini meldet einen falschen Schlüssel als 400
+    if (res.status === 400 && /api.?key/i.test(JSON.stringify(res.data))) throw httpError('Google Gemini', 401, res.data, opts.model);
+    if (res.status < 200 || res.status >= 300) throw httpError('Google Gemini', res.status, res.data, opts.model);
+    const candidate = Array.isArray(res.data.candidates) ? (res.data.candidates[0] as Json | undefined) : undefined;
+    const parts = ((candidate?.content as Json | undefined)?.parts ?? []) as Json[];
+    const text = (Array.isArray(parts) ? parts : []).map((p) => (p && !p.thought && typeof p.text === 'string' ? p.text : '')).join('');
+    const finish = candidate?.finishReason;
+    const blocked = !candidate || (typeof finish === 'string' && /SAFETY|PROHIBITED|BLOCKLIST|RECITATION/.test(finish));
+    return { stopReason: blocked ? 'refusal' : finish === 'MAX_TOKENS' ? 'max_tokens' : 'end_turn', text: jsonPart(text) };
+  };
+}
+
+/** Was Codex von sich aus an Werkzeugen mitbringt – für uns alles aus: Es soll nur Text im verlangten Format liefern */
+const CODEX_OFF = ['shell_tool', 'unified_exec', 'browser_use', 'browser_use_external', 'browser_use_full_cdp_access', 'computer_use', 'apps', 'plugins', 'hooks', 'image_generation', 'in_app_browser', 'view_image', 'skill_search', 'tool_suggest', 'sleep_tool'];
+
+/**
+ * Fragt über das lokal installierte Codex (einmaliger Aufruf ohne Dialog): Werkzeuge abgeschaltet, nur lesende
+ * Sandbox, ohne die persönliche Konfiguration des Benutzers, in einem leeren Ordner. Die Antwort schreibt Codex in
+ * eine Datei, die danach wieder verschwindet.
+ */
+export function codexRequest(bin: string, model = ''): ModelRequest {
+  return ({ system, user, schema }) =>
+    new Promise((resolve, reject) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mediend-ki-'));
+      const work = path.join(dir, 'leer');
+      fs.mkdirSync(work);
+      const answerFile = path.join(dir, 'antwort.txt');
+      const args = [
+        'exec',
+        '--sandbox', 'read-only',
+        '--skip-git-repo-check',
+        '--ephemeral',
+        '--ignore-user-config',
+        '--ignore-rules',
+        '--color', 'never',
+        ...CODEX_OFF.flatMap((feature) => ['--disable', feature]),
+        ...(model ? ['-m', model] : []),
+        '-o', answerFile,
+        '-C', work,
+        '-', // Auftrag kommt über die Standardeingabe
+      ];
+      const child = spawn(bin, args, { cwd: work, stdio: ['pipe', 'ignore', 'pipe'] });
+      let err = '';
+      let done = false;
+      const finish = (fn: () => void) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        fn();
+        fs.rmSync(dir, { recursive: true, force: true });
+      };
+      const timer = setTimeout(() => {
+        child.kill('SIGTERM');
+        finish(() => reject(new GenerateError('Codex hat nicht rechtzeitig geantwortet. Bitte noch einmal versuchen.')));
+      }, CLI_TIMEOUT_MS);
+      child.stderr.on('data', (chunk: Buffer) => {
+        // Codex schreibt seinen Verlauf hierhin – für eine Fehlermeldung zählt das Ende
+        err = (err + chunk.toString('utf8')).slice(-4000);
+      });
+      child.on('error', (e: NodeJS.ErrnoException) =>
+        finish(() => reject(new GenerateError(e.code === 'ENOENT' ? 'Codex wurde auf diesem Rechner nicht gefunden.' : `Codex ließ sich nicht starten (${e.code ?? 'unbekannt'}).`))),
+      );
+      child.on('close', (code) =>
+        finish(() => {
+          let said = '';
+          try {
+            said = fs.readFileSync(answerFile, 'utf8');
+          } catch {
+            /* keine Antwort geschrieben */
+          }
+          if (said.includes('{') && said.includes('}')) return resolve({ stopReason: 'end_turn', text: jsonPart(said) });
+          const detail = err.trim().split('\n').filter(Boolean).slice(-3).join(' ');
+          if (/not logged in|login|unauthorized|401/i.test(detail)) return reject(new GenerateError('Codex ist auf diesem Rechner nicht angemeldet. Starte im Terminal einmal „codex“ und melde dich an.'));
+          reject(new GenerateError(code === 0 ? 'Codex hat keine brauchbare Antwort geliefert.' : `Codex meldet: ${detail.slice(0, 200) || 'unbekannter Fehler'}`));
+        }),
+      );
+      child.stdin.on('error', () => {
+        /* Programm hat sich vorzeitig beendet – „close“ meldet den Grund */
+      });
+      child.stdin.end(`${withFormat(system, schema)}\n\n---\n\n${user}`);
+    });
+}
+
+// ---------------------------------------------------------------- Modelle des Anbieters auflisten
+
+export interface ModelOption {
+  value: string;
+  label: string;
+}
+async function getJson(url: string, headers: Record<string, string>, who: string): Promise<Json> {
+  let res: Response;
+  try {
+    res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
+  } catch {
+    throw new GenerateError(`Keine Verbindung zu ${who} – stimmt die Adresse, und erreicht der Server das Internet?`);
+  }
+  let data: Json = {};
+  try {
+    const parsed: unknown = await res.json();
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed as Json;
+  } catch {
+    /* unten gemeldet */
+  }
+  if (!res.ok) throw httpError(who, res.status, data, '');
+  return data;
+}
+/** Was bei OpenAI in der Liste steht, aber keine Texte schreibt (Sprache, Bilder, Einbettungen …) */
+const NOT_FOR_TEXT = /embed|whisper|tts|audio|speech|transcri|dall-e|image|realtime|moderation|sora|babbage|davinci|rerank|guard/i;
+
+/**
+ * Fragt den Anbieter, welche Modelle er hat – so muss niemand Namen abtippen. Claude Code nennt seine drei Stufen;
+ * Codex führt seine Liste selbst in einer Datei neben seiner Anmeldung (die lesen wir, sonst nichts daraus).
+ */
+function codexModels(): ModelOption[] {
+  try {
+    const file = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'models_cache.json');
+    const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const all = parsed && typeof parsed === 'object' && Array.isArray((parsed as Json).models) ? ((parsed as Json).models as Json[]) : [];
+    const named = all.filter((m) => m && typeof m.slug === 'string' && m.slug);
+    // „hide“ sind interne Modelle (z. B. für automatische Prüfungen) – gibt es keine Angabe, zählen alle
+    const shown = named.some((m) => m.visibility === 'list') ? named.filter((m) => m.visibility === 'list') : named;
+    return shown.slice(0, 50).map((m) => {
+      const name = typeof m.display_name === 'string' && m.display_name ? m.display_name : (m.slug as string);
+      return { value: m.slug as string, label: typeof m.description === 'string' && m.description ? `${name} – ${m.description.replace(/\.$/, '')}`.slice(0, 120) : name };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function listModels(kind: Exclude<Access['kind'], null>, opts: { apiKey?: string; baseUrl?: string } = {}): Promise<ModelOption[]> {
+  const base = (fallback: string) => (opts.baseUrl?.trim() || fallback).replace(/\/+$/, '');
+  if (kind === 'claude-code') return MODELS;
+  if (kind === 'codex') return codexModels();
+  if (kind === 'api') {
+    const client = new Anthropic({ ...(opts.apiKey ? { apiKey: opts.apiKey } : {}), timeout: 20_000, maxRetries: 0 });
+    const out: ModelOption[] = [];
+    try {
+      for await (const m of client.models.list({ limit: 100 })) {
+        out.push({ value: m.id, label: m.display_name || m.id });
+        if (out.length >= 100) break;
+      }
+    } catch (err) {
+      if (err instanceof Anthropic.AuthenticationError) throw new GenerateError(`Anthropic hat den API-Schlüssel abgelehnt. Bitte unter ${SETTINGS_PATH} prüfen.`);
+      if (err instanceof Anthropic.APIConnectionError) throw new GenerateError('Keine Verbindung zu Anthropic – erreicht der Server das Internet?');
+      throw new GenerateError('Anthropic hat keine Modell-Liste geliefert.');
+    }
+    return out;
+  }
+  if (kind === 'gemini') {
+    const data = await getJson(`${base('https://generativelanguage.googleapis.com/v1beta')}/models?pageSize=200`, { 'x-goog-api-key': opts.apiKey ?? '' }, 'Google Gemini');
+    return (Array.isArray(data.models) ? (data.models as Json[]) : [])
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent') && typeof m.name === 'string')
+      .map((m) => ({ value: (m.name as string).replace(/^models\//, ''), label: typeof m.displayName === 'string' && m.displayName ? m.displayName : (m.name as string).replace(/^models\//, '') }))
+      .slice(0, 200);
+  }
+  const who = kind === 'openai' ? 'OpenAI' : 'Der Anbieter';
+  const data = await getJson(`${base('https://api.openai.com/v1')}/models`, opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}, who);
+  return (Array.isArray(data.data) ? (data.data as Json[]) : [])
+    .filter((m) => typeof m.id === 'string' && !NOT_FOR_TEXT.test(m.id as string))
+    .sort((a, b) => (typeof b.created === 'number' ? b.created : 0) - (typeof a.created === 'number' ? a.created : 0) || String(a.id).localeCompare(String(b.id)))
+    .map((m) => ({ value: m.id as string, label: m.id as string }))
+    .slice(0, 200);
+}
+
 // ---------------------------------------------------------------- Fragen und Antwort lesen
 
 /** Stellt eine Anfrage und gibt die Antwort als Objekt zurück; Fehler werden zu Meldungen für den Redakteur */
@@ -195,14 +491,14 @@ export async function ask(request: ModelRequest, input: ModelRequestInput): Prom
   } catch (err) {
     if (err instanceof GenerateError) throw err;
     // Reihenfolge: speziell vor allgemein (Verbindungsfehler sind im SDK eine Unterklasse von APIError)
-    if (err instanceof Anthropic.AuthenticationError) throw new GenerateError('Der API-Schlüssel wurde abgelehnt. Bitte in den Einstellungen der Extension prüfen.');
+    if (err instanceof Anthropic.AuthenticationError) throw new GenerateError('Der API-Schlüssel wurde abgelehnt. Bitte unter „Einstellungen → KI“ prüfen.');
     if (err instanceof Anthropic.PermissionDeniedError) throw new GenerateError('Der API-Schlüssel darf dieses Modell nicht verwenden.');
     if (err instanceof Anthropic.RateLimitError) throw new GenerateError('Das Anfragelimit des API-Kontos ist erreicht. Bitte später noch einmal versuchen.');
     if (err instanceof Anthropic.BadRequestError) throw new GenerateError(`Die API hat die Anfrage zurückgewiesen: ${err.message.slice(0, 200)}`);
     if (err instanceof Anthropic.APIConnectionError) throw new GenerateError('Keine Verbindung zur API – erreicht der Server das Internet?');
     if (err instanceof Anthropic.APIError) throw new GenerateError(`Die API meldet einen Fehler (${err.status ?? 'unbekannt'}). Bitte später noch einmal versuchen.`);
     if (err instanceof Error && /api.?key|auth/i.test(err.message)) {
-      throw new GenerateError('Kein API-Schlüssel gefunden. Bitte in den Einstellungen der Extension eintragen.');
+      throw new GenerateError('Kein API-Schlüssel gefunden. Bitte unter „Einstellungen → KI“ eintragen.');
     }
     throw err;
   }

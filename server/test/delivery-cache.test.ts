@@ -34,7 +34,7 @@ describe('Auslieferung: Zwischenspeichern', () => {
   });
 
   it('lässt persönliche Antworten außen vor und nennt CDNs die eingestellte Dauer', async () => {
-    t = await createTestApp({ demo: true });
+    t = await createTestApp({ demo: true, config: { publicUrl: 'http://cms.example.test' } });
     // Angemeldet (Vorschau möglich): nie zwischenspeichern, keine Kennung
     const personal = await get('/page/produkte', {}, t.token);
     expect(personal.headers['cache-control']).toBe('private, no-store');

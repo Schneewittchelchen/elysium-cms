@@ -3,12 +3,15 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { PhCaretDown, PhDotsThree, PhHammer, PhPlugs, PhPuzzlePiece, PhTrash, PhWarningCircle } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
+import SectionTabs from '../components/SectionTabs.vue';
+import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
 import PopMenu from '../components/PopMenu.vue';
 import EmptyState from '../components/EmptyState.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import ExtensionBuilder from '../components/extensions/ExtensionBuilder.vue';
+import { AI_EXTENSION } from '../lib/ai';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadTypes } from '../lib/stores';
 import { loadModules } from '../lib/session';
@@ -71,13 +74,20 @@ onMounted(async () => {
 });
 async function uninstall(ext: Extension) {
   const parts: string[] = [];
-  if (ext.usage.elements) parts.push(`${ext.usage.elements} Element${ext.usage.elements === 1 ? '' : 'e'} auf Seiten`);
-  if (ext.usage.records) parts.push(`${ext.usage.records} Datens${ext.usage.records === 1 ? 'atz' : 'ätze'}`);
+  // Ganze Wörter statt angeklebter Endungen – so lässt sich der Satz in jede Sprache der Oberfläche übersetzen
+  if (ext.usage.elements) parts.push(ext.usage.elements === 1 ? '1 Element auf Seiten' : `${ext.usage.elements} Elemente auf Seiten`);
+  if (ext.usage.records) parts.push(ext.usage.records === 1 ? '1 Datensatz' : `${ext.usage.records} Datensätze`);
+  const used = parts.join(' und ');
   const ok = await confirmDialog({
     title: `„${ext.title}“ deinstallieren?`,
     message:
       `Die Extension wird sofort abgeschaltet, ihr Ordner wandert in den Papierkorb (extensions/.papierkorb) und ihre Einstellungen werden gelöscht.` +
-      (parts.length ? ` ${parts.join(' und ')} ${ext.usage.elements + ext.usage.records === 1 ? 'verwendet' : 'verwenden'} ihre Inhaltstypen – sie bleiben gespeichert, werden aber nicht mehr angezeigt oder ausgeliefert.` : ''),
+      (parts.length
+        ? ' ' +
+          (ext.usage.elements + ext.usage.records === 1
+            ? `${used} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.`
+            : `${used} verwenden ihre Inhaltstypen – sie bleiben gespeichert, werden aber nicht mehr angezeigt oder ausgeliefert.`)
+        : ''),
     confirmLabel: 'Deinstallieren',
     danger: true,
   });
@@ -133,7 +143,8 @@ const EVENT_LABELS: Record<string, string> = {
 </script>
 
 <template>
-  <ViewFrame>
+  <ViewFrame width="narrow">
+    <SectionTabs :tabs="SECTIONS.settings" />
     <PageHeader
       title="Extensions"
       description="Erweiterungen liegen als TypeScript-Module im Ordner extensions/ und werden beim Serverstart gefunden. Ein- und Ausschalten wirkt sofort."
@@ -229,7 +240,14 @@ const EVENT_LABELS: Record<string, string> = {
           </li>
         </ul>
 
-        <template v-if="ext.settingsFields.length">
+        <RouterLink
+          v-if="ext.name === AI_EXTENSION"
+          to="/ki"
+          class="flex w-full items-center gap-2 border-t border-line bg-surface-2 px-5 py-2.5 text-[14px] font-medium text-ink-2 hover:text-ink hover:no-underline"
+        >
+          Einstellungen stehen unter „KI“
+        </RouterLink>
+        <template v-else-if="ext.settingsFields.length">
           <button
             class="flex w-full items-center gap-2 border-t border-line bg-surface-2 px-5 py-2.5 text-left text-[14px] font-medium text-ink-2 hover:text-ink"
             @click="open = open === ext.name ? null : ext.name"

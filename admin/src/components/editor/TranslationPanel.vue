@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { PhArrowsClockwise, PhTrash } from '@phosphor-icons/vue';
+import { PhArrowsClockwise, PhHouseLine, PhSparkle, PhTrash } from '@phosphor-icons/vue';
 import FieldWrap from '../FieldWrap.vue';
 import ToggleSwitch from '../ToggleSwitch.vue';
 import { errorMessage, fieldErrors, http } from '../../lib/api';
 import { can } from '../../lib/session';
+import { AI_EXTENSION } from '../../lib/ai';
+import { canAutoTranslate } from '../../lib/translate';
 import { confirmDialog, slugify, toast } from '../../lib/ui';
 import type { Page, PageTranslation } from '../../lib/types';
 
@@ -28,6 +30,32 @@ watch(() => [props.translation, props.lang], reset, { immediate: true });
 const errors = ref<Record<string, string>>({});
 const saving = ref(false);
 const isNew = computed(() => !props.translation);
+
+// ---------------------------------------------------------------- Mit KI übersetzen
+/** Die KI schlägt Titel, Adresse, Navigationstitel und SEO-Angaben vor – gespeichert wird erst mit dem Knopf unten */
+const aiBusy = ref(false);
+const aiAvailable = computed(() => can('pages.edit') && canAutoTranslate(props.lang));
+async function translateWithAi() {
+  if (aiBusy.value) return;
+  aiBusy.value = true;
+  try {
+    const res = await http.post<{ title: string; slug: string; navTitle: string; seoTitle: string; seoDescription: string }>(`/api/ext/${AI_EXTENSION}/translate-properties`, {
+      pageId: props.page.id,
+      lang: props.lang,
+    });
+    if (res.title) form.title = res.title;
+    // Sauber umgeschrieben wie beim Tippen; die Startseite hat keine eigene Adresse
+    if (!props.page.isHome && res.slug && slugify(res.slug)) form.slug = slugify(res.slug);
+    if (res.navTitle) form.navTitle = res.navTitle;
+    if (res.seoTitle) form.seoTitle = res.seoTitle;
+    if (res.seoDescription) form.seoDescription = res.seoDescription;
+    toast.success('Von der KI ausgefüllt – bitte prüfen und speichern');
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    aiBusy.value = false;
+  }
+}
 
 async function save() {
   saving.value = true;
@@ -74,11 +102,25 @@ async function remove() {
       brauchst, und speichere.
     </div>
 
+    <!-- Was hier geht, steht als Knopf über dem Formular – wie über den Inhalten -->
+    <div v-if="aiAvailable" class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <button type="button" class="btn btn-sm btn-ai" :class="aiBusy && 'ai-working'" :disabled="aiBusy" @click="translateWithAi">
+        <PhSparkle :size="15" weight="fill" class="ai-icon" /> {{ aiBusy ? 'Übersetzt …' : 'Mit KI übersetzen' }}
+      </button>
+      <span class="text-[13.5px] text-ink-3">Füllt Titel, Adresse, Navigationstitel und SEO-Angaben aus. Gespeichert wird erst mit dem Knopf unten.</span>
+    </div>
+
     <section class="card flex flex-col gap-5 p-6">
       <FieldWrap :label="`Titel (${langName})`" required :error="errors.title">
         <input v-model="form.title" class="input min-h-11 text-[16px]" maxlength="200" />
       </FieldWrap>
-      <FieldWrap label="URL-Segment" :error="errors.slug" :hint="path ? `Aktueller Pfad: ${path}` : undefined">
+      <!-- Die Startseite hat keine eigene Adresse – wie in der Standardsprache steht dort nur, wo sie liegt -->
+      <FieldWrap v-if="page.isHome" label="URL-Segment">
+        <div class="flex h-10 items-center gap-2 rounded-sm border border-brand/40 bg-brand-softer px-3.5 font-mono text-[14px] text-brand">
+          <PhHouseLine :size="16" weight="fill" /> /{{ lang }}
+        </div>
+      </FieldWrap>
+      <FieldWrap v-else label="URL-Segment" :error="errors.slug" :hint="path ? `Aktueller Pfad: ${path}` : undefined">
         <template #aside>
           <button type="button" class="inline-flex items-center gap-1 text-[13px] font-medium text-brand hover:underline" @click="form.slug = slugify(form.title)">
             <PhArrowsClockwise :size="12" /> aus Titel
@@ -86,7 +128,7 @@ async function remove() {
         </template>
         <div class="flex">
           <span class="addon">/{{ lang }}/…/</span>
-          <input v-model="form.slug" class="input input-mono rounded-l-none" :disabled="page.isHome" />
+          <input v-model="form.slug" class="input input-mono rounded-l-none" />
         </div>
       </FieldWrap>
       <FieldWrap label="Navigationstitel">

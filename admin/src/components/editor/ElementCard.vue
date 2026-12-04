@@ -3,7 +3,10 @@ import { computed, ref, watch } from 'vue';
 import {
   PhArrowDown,
   PhArrowUp,
+  PhCaretDown,
   PhCaretUp,
+  PhDotsThree,
+  PhImage,
   PhCopy,
   PhCopySimple,
   PhCalendarBlank,
@@ -13,21 +16,30 @@ import {
   PhDotsSixVertical,
   PhEye,
   PhEyeSlash,
-  PhPencilSimple,
   PhTrash,
   PhWarning,
+  PhSparkle,
   PhTranslate,
   PhArrowCounterClockwise,
+  PhBookmarkSimple,
+  PhLinkSimple,
 } from '@phosphor-icons/vue';
 import FieldForm from '../fields/FieldForm.vue';
-import ElementPreview from './ElementPreview.vue';
+import PopMenu from '../PopMenu.vue';
+import ElementThumb from './ElementThumb.vue';
 import EditorActions from './EditorActions.vue';
 import ElementSettingsPanel from './ElementSettingsPanel.vue';
 import { typeIcon } from '../../lib/icons';
 import { ApiError, errorMessage, fieldErrors, http } from '../../lib/api';
 import { clone, toast } from '../../lib/ui';
-import { typeByKey } from '../../lib/stores';
-import type { ContentType, Element, ElementSettings, FieldDef } from '../../lib/types';
+import { editorActionBusy, getMedia, typeByKey } from '../../lib/stores';
+import { autoTranslate, canAutoTranslateElement } from '../../lib/translate';
+import { confirmDialog } from '../../lib/ui';
+import { summarize } from '../../lib/elementSummary';
+import { thumbs } from '../../lib/elementThumbs';
+import { blockById } from '../../lib/library';
+import { can, session } from '../../lib/session';
+import type { ContentType, Element, ElementSettings, FieldDef, Media } from '../../lib/types';
 
 const props = defineProps<{
   element: Element;
@@ -36,10 +48,14 @@ const props = defineProps<{
   first: boolean;
   last: boolean;
   startOpen?: boolean;
+  /** Miniatur aus dem echten Frontend unter der Zeile zeigen (Seitenansicht): Adresse der Seite und Stand */
+  preview?: { path: string; revision: number } | null;
   /** Übersetzungsmodus: Sprache (null = Standardsprache) und vorhandene Übersetzung */
   lang?: string | null;
   langName?: string;
   translation?: Record<string, unknown> | null;
+  /** Das Original wurde geändert, seit dieses Element übersetzt wurde */
+  outdated?: boolean;
   /** Von außen öffnen (Klick in der Live-Vorschau) */
   focused?: boolean;
 }>();
@@ -51,6 +67,9 @@ const emit = defineEmits<{
   copy: [];
   /** Direkt dahinter verdoppeln */
   duplicate: [];
+  /** Als Vorlage speichern bzw. zu einem globalen Block machen (der Name wird außen erfragt) */
+  template: [];
+  block: [];
   dirty: [dirty: boolean];
   dragstart: [e: DragEvent];
   /** Aktueller Entwurf für die Live-Vorschau */
@@ -61,6 +80,11 @@ const emit = defineEmits<{
 const translating = computed(() => !!props.lang);
 /** Was gerade bearbeitet wird: Übersetzung (oder Kopie der Standardsprache als Startpunkt) bzw. Original */
 const baseData = computed(() => (translating.value ? (props.translation ?? props.element.data) : props.element.data));
+
+/** Globaler Block: Inhalt und Übersetzung kommen von dort und werden dort gepflegt */
+const linked = computed(() => !!props.element.settings?.blockId);
+const block = computed(() => blockById(props.element.settings?.blockId));
+const canPublish = can('pages.publish');
 
 const open = ref(props.startOpen ?? false);
 const draft = ref<Record<string, unknown>>(clone(baseData.value));
@@ -93,6 +117,22 @@ watch(
   },
 );
 
+/** Die Zeile des Elements: Titel, Auszug, erstes Bild – aus dem, was gerade im Formular steht */
+const summary = computed(() => summarize(props.type?.fields ?? [], draft.value));
+const thumb = ref<Media | null>(null);
+watch(
+  () => summary.value.mediaId,
+  async (mediaId) => {
+    const media = mediaId ? await getMedia(mediaId) : null;
+    if (summary.value.mediaId === mediaId) thumb.value = media ?? null;
+  },
+  { immediate: true },
+);
+/** Miniatur nur eingeklappt, für sichtbare Elemente und solange das Frontend mitspielt */
+const showThumb = computed(() => !!props.preview && !open.value && !!props.type && !props.element.hidden && !hiddenHere.value && thumbs.enabled && !thumbs.unavailable);
+/** Gibt es unter dem Titel etwas zu melden? (sonst bleibt die Zeile zweizeilig) */
+const badges = computed(() => linked.value || props.element.hidden || hints.value.length > 0 || translating.value || summary.value.missing.length > 0 || dirty.value);
+
 /** Kurz-Hinweise im Kopf: geplant, abgelaufen, nur in bestimmten Umgebungen */
 const hints = computed(() => {
   const s = props.element.settings ?? {};
@@ -104,16 +144,32 @@ const hints = computed(() => {
   if (s.visibleUntil && Date.parse(s.visibleUntil) <= now) out.push({ label: 'abgelaufen', tone: 'badge-danger', icon: PhCalendarBlank });
   else if (s.visibleUntil) out.push({ label: `bis ${new Date(s.visibleUntil).toLocaleDateString('de-DE')}`, tone: '', icon: PhCalendarBlank });
   if (s.environments?.length) out.push({ label: `nur ${s.environments.join(', ')}`, tone: 'badge-brand', icon: PhGlobeHemisphereWest });
+  if (s.languages?.length && !hiddenHere.value) {
+    out.push({ label: `nur ${session.languages.filter((l) => s.languages!.includes(l.code)).map((l) => l.name).join(', ') || s.languages.join(', ')}`, tone: 'badge-brand', icon: PhTranslate });
+  }
   return out;
 });
 watch(dirty, (d) => emit('dirty', d));
-watch(baseData, (data) => {
-  if (!dirty.value) draft.value = clone(data);
+// Kommt von außen ein neuer Stand (Übersetzung geladen, KI hat übersetzt, neu geladen), übernimmt ihn der Entwurf –
+// solange er noch dem bisherigen Stand entsprach. Nur wirklich Geändertes bleibt stehen (und gilt als ungespeichert).
+watch(baseData, (data, old) => {
+  if (JSON.stringify(draft.value) === JSON.stringify(old)) draft.value = clone(data);
 });
 watch(
   () => props.element.settings,
-  (settings) => {
-    if (!dirty.value) draftSettings.value = clone(settings ?? {});
+  (settings, old) => {
+    if (JSON.stringify(draftSettings.value) === JSON.stringify(old ?? {})) draftSettings.value = clone(settings ?? {});
+  },
+);
+
+// Die Verknüpfung mit einem globalen Block ist kein Entwurf: Sie entsteht und endet außerhalb des Formulars
+watch(
+  () => props.element.settings?.blockId,
+  (id) => {
+    const next = { ...draftSettings.value };
+    if (id) next.blockId = id;
+    else delete next.blockId;
+    draftSettings.value = next;
   },
 );
 
@@ -123,6 +179,7 @@ watch(
  * "left.<uid|index>.data.headline" (verschachtelte Elemente). Nur Text/Textarea.
  */
 function applyEdit(path: string, value: string): boolean {
+  if (linked.value) return false;
   const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
   const seg = path.split('.');
   let fields: FieldDef[] = props.type?.fields ?? [];
@@ -219,10 +276,73 @@ async function save(quiet = false, force = false): Promise<boolean> {
   }
 }
 
+// ---------------------------------------------------------------- Nur in bestimmten Sprachen zeigen
+/** In der Sprache, die gerade bearbeitet wird, ausgeblendet? */
+const hiddenHere = computed(() => {
+  const only = props.element.settings?.languages ?? [];
+  return !!props.lang && only.length > 0 && !only.includes(props.lang);
+});
+/** Blendet das Element nur in dieser Sprache aus bzw. wieder ein – die anderen Sprachen bleiben, wie sie sind */
+async function toggleLanguage() {
+  if (!props.lang) return;
+  const all = session.languages.map((l) => l.code);
+  const only = props.element.settings?.languages?.length ? props.element.settings.languages : all;
+  const next = hiddenHere.value ? [...only, props.lang] : only.filter((c) => c !== props.lang);
+  if (!next.length) return void toast.error('In mindestens einer Sprache muss das Element sichtbar bleiben – sonst blende es ganz aus.');
+  try {
+    const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, {
+      settings: { ...(props.element.settings ?? {}), languages: all.every((c) => next.includes(c)) ? [] : next },
+    });
+    emit('saved', el);
+    toast.success(hiddenHere.value ? `Erscheint wieder in ${props.langName ?? props.lang}` : `In ${props.langName ?? props.lang} ausgeblendet – gilt nach dem Veröffentlichen`);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+// ---------------------------------------------------------------- Nur dieses Element von der KI übersetzen lassen
+const canTranslateHere = computed(() => !!props.lang && !linked.value && !!props.type && can('pages.edit') && canAutoTranslateElement(props.lang));
+const aiTranslating = ref(false);
+async function translateWithAi() {
+  const lang = props.lang;
+  if (!lang || aiTranslating.value || editorActionBusy.value) return;
+  if (dirty.value) return void toast.error('Bitte erst speichern – übersetzt wird der gespeicherte Stand.');
+  if (props.translation) {
+    const ok = await confirmDialog({ title: 'Element neu übersetzen?', message: `Die KI übersetzt dieses Element neu aus dem Original. Was bisher in ${props.langName ?? lang} steht, wird ersetzt.`, confirmLabel: 'Neu übersetzen' });
+    if (!ok) return;
+  }
+  aiTranslating.value = true;
+  try {
+    const message = await autoTranslate(props.element.pageId, lang, props.element.id);
+    // Die neue Übersetzung holen und nur diese Karte auffrischen – der Rest der Seite bleibt, wie er ist
+    const res = await http.get<{ elements: Record<number, Record<string, unknown>> }>(`/api/admin/pages/${props.element.pageId}/translations/${lang}`);
+    const data = res.elements[props.element.id];
+    if (data) emit('translated', data);
+    toast.success(message);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    aiTranslating.value = false;
+  }
+}
+
 async function toggleHidden() {
   try {
     const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, { hidden: !props.element.hidden });
     emit('saved', el);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
+/** Vom globalen Block lösen: Das Element behält den Inhalt und wird wieder hier gepflegt */
+async function detach() {
+  try {
+    const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, { settings: { ...(props.element.settings ?? {}), blockId: null } });
+    draft.value = clone(el.data);
+    draftSettings.value = clone(el.settings ?? {});
+    emit('saved', el);
+    toast.success('Gelöst – das Element wird jetzt wieder auf dieser Seite gepflegt');
   } catch (err) {
     toast.error(errorMessage(err));
   }
@@ -256,7 +376,33 @@ function discard() {
   errors.value = {};
 }
 
-defineExpose({ applyEdit, save, discard, dirty });
+defineExpose({
+  applyEdit,
+  save,
+  discard,
+  dirty,
+  /** Für das kleine Fenster im visuellen Editor: Felder des Typs und der Entwurf, an dem gerade gearbeitet wird */
+  fields: () => props.type?.fields ?? [],
+  typeName: () => props.type?.name ?? props.element.type,
+  getDraft: () => draft.value,
+  setDraft: (next: Record<string, unknown>) => {
+    draft.value = next;
+  },
+  getSettings: () => draftSettings.value,
+  setSettings: (next: ElementSettings) => {
+    draftSettings.value = next;
+  },
+  isHidden: () => props.element.hidden,
+  /** Globaler Block, zu dem das Element gehört (null = gewöhnliches Element) */
+  blockId: () => props.element.settings?.blockId ?? null,
+  blockName: () => block.value?.name ?? null,
+  toggleHidden,
+  getErrors: () => errors.value,
+  /** Jemand anderes hat inzwischen gespeichert: wer, und die beiden Auswege */
+  getConflict: () => (conflict.value ? { editor: conflict.value.editor, self: conflict.value.self } : null),
+  takeTheirs,
+  saveAnyway: () => save(false, true),
+});
 </script>
 
 <template>
@@ -269,72 +415,108 @@ defineExpose({ applyEdit, save, discard, dirty });
       Object.keys(errors).length && 'border-danger/60',
     ]"
   >
-    <!-- Kopfzeile: Typ + Aktionen -->
-    <header class="flex h-12 items-center gap-2 pr-2.5 pl-2">
+    <!-- Eine Zeile je Element: woran man es erkennt, was fehlt – ein Klick klappt die Felder darunter auf -->
+    <header class="flex min-h-[60px] cursor-pointer items-center gap-2.5 py-2 pr-2.5 pl-2" @click="open = !open">
       <span
         v-if="editable"
-        class="grid h-8 w-6 cursor-grab place-items-center rounded-[6px] text-ink-3 opacity-50 transition-opacity group-hover/card:opacity-100 hover:bg-sunk hover:text-ink active:cursor-grabbing"
+        class="grid h-8 w-6 shrink-0 cursor-grab place-items-center rounded-[6px] text-ink-3 hover:bg-sunk hover:text-ink active:cursor-grabbing"
         draggable="true"
         title="Ziehen zum Sortieren"
+        @click.stop
         @dragstart="emit('dragstart', $event)"
       >
         <PhDotsSixVertical :size="17" weight="bold" />
       </span>
 
-      <span class="grid size-7 shrink-0 place-items-center rounded-[8px]" :class="type ? 'bg-brand-soft text-brand' : 'bg-draft-soft text-draft'">
-        <component :is="type ? typeIcon(type.icon) : PhWarning" :size="15" weight="bold" />
+      <span class="grid size-9 shrink-0 place-items-center rounded-[10px]" :class="type ? 'bg-brand-soft text-brand' : 'bg-draft-soft text-draft'">
+        <component :is="type ? typeIcon(type.icon) : PhWarning" :size="18" weight="bold" />
       </span>
-      <span class="text-[13.5px] font-medium text-ink-2">{{ type?.name ?? element.type }}</span>
-      <span v-if="element.hidden" class="badge h-[22px]"><PhEyeSlash :size="12" /> versteckt</span>
-      <span v-for="h in hints" :key="h.label" class="badge h-[22px]" :class="h.tone"><component :is="h.icon" :size="12" /> {{ h.label }}</span>
-      <template v-if="translating">
-        <span v-if="translation" class="badge badge-live h-[22px]"><PhTranslate :size="12" /> übersetzt</span>
-        <span v-else class="badge badge-draft h-[22px]"><PhTranslate :size="12" /> nicht übersetzt</span>
-      </template>
-      <span v-if="dirty" class="badge badge-draft h-[22px]">ungespeichert</span>
 
-      <span class="flex-1" />
+      <button type="button" class="min-w-0 flex-1 text-left focus-visible:ring-0" :aria-expanded="open" :aria-label="`${type?.name ?? 'Element'} ${open ? 'zuklappen' : 'bearbeiten'}`">
+        <!-- Aufgeklappt stehen die Inhalte direkt darunter in den Feldern (oder in der Miniatur) – dann genügt der Name des Typs -->
+        <span v-if="open || showThumb" class="block truncate text-[15px] leading-snug font-semibold text-ink">{{ type?.name ?? element.type }}</span>
+        <template v-else>
+          <span class="block truncate text-[15px] leading-snug" :class="summary.title ? 'font-semibold text-ink' : 'text-ink-3'">{{ summary.title || 'Noch leer' }}</span>
+          <span class="block truncate text-[13px] leading-snug text-ink-3">
+            <span class="font-medium text-ink-2">{{ type?.name ?? element.type }}</span><template v-if="summary.detail"> · {{ summary.detail }}</template>
+          </span>
+        </template>
+        <!-- Nur wenn es etwas zu sagen gibt: versteckt, geplant, fehlende Pflichtfelder, ungespeichert -->
+        <span v-if="badges" class="mt-1.5 flex flex-wrap gap-1.5">
+          <span v-if="linked" class="badge badge-brand h-[22px]"><PhLinkSimple :size="12" /> Globaler Block<template v-if="block"> · {{ block.name }}</template></span>
+          <span v-if="element.hidden" class="badge h-[22px]"><PhEyeSlash :size="12" /> versteckt</span>
+          <span v-if="hiddenHere" class="badge h-[22px]"><PhEyeSlash :size="12" /> in {{ langName ?? lang }} ausgeblendet</span>
+          <span v-if="translating && outdated && translation" class="badge badge-draft h-[22px]"><PhWarning :size="12" /> Original geändert</span>
+          <span v-for="h in hints" :key="h.label" class="badge h-[22px]" :class="h.tone"><component :is="h.icon" :size="12" /> {{ h.label }}</span>
+          <template v-if="translating">
+            <span v-if="translation" class="badge badge-live h-[22px]"><PhTranslate :size="12" /> übersetzt</span>
+            <span v-else class="badge badge-draft h-[22px]"><PhTranslate :size="12" /> nicht übersetzt</span>
+          </template>
+          <span v-if="summary.missing.length" class="badge badge-draft h-[22px]">Fehlt noch: {{ summary.missing.join(', ') }}</span>
+          <span v-if="dirty" class="badge badge-draft h-[22px]">ungespeichert</span>
+        </span>
+      </button>
 
-      <div
-        v-if="editable && !translating"
-        class="flex items-center gap-0.5 transition-opacity focus-within:opacity-100 group-hover/card:opacity-100"
-        :class="open ? 'opacity-100' : 'opacity-0'"
-      >
-        <button class="icon-btn icon-btn-sm" :disabled="first" title="Nach oben" @click="emit('move', -1)"><PhArrowUp :size="15" /></button>
-        <button class="icon-btn icon-btn-sm" :disabled="last" title="Nach unten" @click="emit('move', 1)"><PhArrowDown :size="15" /></button>
-        <button class="icon-btn icon-btn-sm" title="Kopieren – auf dieser oder einer anderen Seite einfügen" @click="emit('copy')"><PhCopy :size="15" /></button>
-        <button class="icon-btn icon-btn-sm" title="Duplizieren" @click="emit('duplicate')"><PhCopySimple :size="15" /></button>
-        <button class="icon-btn icon-btn-sm" :title="element.hidden ? 'Einblenden' : 'Ausblenden'" @click="toggleHidden">
-          <PhEyeSlash v-if="!element.hidden" :size="15" />
-          <PhEye v-else :size="15" />
+      <span v-if="summary.mediaId && !open && !showThumb" class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-[8px] bg-sunk text-ink-3">
+        <img v-if="thumb?.mime.startsWith('image/')" :src="thumb.url" :alt="thumb.alt" class="size-full object-cover" />
+        <PhImage v-else :size="18" />
+      </span>
+
+      <PopMenu v-if="editable && !translating" :width="230">
+        <template #trigger>
+          <button class="icon-btn" aria-label="Aktionen für dieses Element" title="Aktionen"><PhDotsThree :size="18" weight="bold" /></button>
+        </template>
+        <button class="menu-item" :disabled="first" @click="emit('move', -1)"><PhArrowUp :size="16" /> Nach oben</button>
+        <button class="menu-item" :disabled="last" @click="emit('move', 1)"><PhArrowDown :size="16" /> Nach unten</button>
+        <button class="menu-item" title="Auf dieser oder einer anderen Seite einfügen" @click="emit('copy')"><PhCopy :size="16" /> Kopieren</button>
+        <button class="menu-item" @click="emit('duplicate')"><PhCopySimple :size="16" /> Duplizieren</button>
+        <button class="menu-item" title="Zum Wiederverwenden auf anderen Seiten" @click="emit('template')"><PhBookmarkSimple :size="16" /> Als Vorlage speichern</button>
+        <button v-if="!linked && canPublish && type" class="menu-item" title="Einmal pflegen, auf vielen Seiten zeigen" @click="emit('block')"><PhLinkSimple :size="16" /> Als globalen Block</button>
+        <button class="menu-item" @click="toggleHidden">
+          <PhEyeSlash v-if="!element.hidden" :size="16" /><PhEye v-else :size="16" />
+          {{ element.hidden ? 'Einblenden' : 'Ausblenden' }}
         </button>
-        <button class="icon-btn icon-btn-sm icon-btn-danger" title="Löschen" @click="emit('remove')"><PhTrash :size="15" /></button>
-      </div>
-      <button v-if="open" class="icon-btn icon-btn-sm" title="Zuklappen" @click="open = false"><PhCaretUp :size="15" /></button>
+        <div class="mx-1 my-[5px] h-px bg-line" />
+        <button class="menu-item menu-item-danger" @click="emit('remove')"><PhTrash :size="16" /> Löschen</button>
+      </PopMenu>
+      <!-- In einer Übersetzung: dieses eine Element von der KI übersetzen lassen – sichtbar am Element, nicht im Menü versteckt -->
+      <button
+        v-if="translating && canTranslateHere"
+        type="button"
+        class="btn btn-sm btn-ai shrink-0"
+        :class="aiTranslating && 'ai-working'"
+        :disabled="aiTranslating || !!editorActionBusy"
+        title="Nur dieses Element von der KI übersetzen lassen"
+        @click.stop="translateWithAi"
+      >
+        <PhSparkle :size="15" weight="fill" class="ai-icon" /> {{ aiTranslating ? 'Übersetzt …' : 'Mit KI übersetzen' }}
+      </button>
+      <!-- In einer Übersetzung: dasselbe Menü, mit dem einen, was hier geht – nur für diese Sprache ein- und ausblenden -->
+      <PopMenu v-if="editable && translating" :width="270">
+        <template #trigger>
+          <button class="icon-btn" aria-label="Aktionen für dieses Element" title="Aktionen"><PhDotsThree :size="18" weight="bold" /></button>
+        </template>
+        <button class="menu-item h-auto py-2" @click="toggleLanguage">
+          <PhEye v-if="hiddenHere" :size="16" /><PhEyeSlash v-else :size="16" />
+          <span class="min-w-0">
+            <span class="block font-medium">{{ hiddenHere ? `In ${langName ?? lang} wieder zeigen` : `In ${langName ?? lang} ausblenden` }}</span>
+            <span class="block text-[12px] leading-snug text-ink-3">Die anderen Sprachen bleiben, wie sie sind.</span>
+          </span>
+        </button>
+      </PopMenu>
+      <span class="icon-btn pointer-events-none" aria-hidden="true">
+        <PhCaretUp v-if="open" :size="16" />
+        <PhCaretDown v-else :size="16" />
+      </span>
     </header>
 
-    <!-- Eingeklappt: Inhaltsvorschau, Klick öffnet den Editor -->
-    <button
-      v-if="!open"
-      type="button"
-      class="relative block w-full rounded-b-[16px] px-6 pt-1 pb-5 text-left"
-      :aria-label="`${type?.name ?? 'Element'} bearbeiten`"
-      @click="open = true"
-    >
-      <template v-if="type">
-        <ElementPreview :fields="type.fields" :data="translating ? (translation ?? element.data) : element.data" />
-        <p v-if="translating && !translation" class="mt-2 text-[13px] text-ink-3">Zeigt den Originaltext – solange nicht übersetzt, wird dieser ausgeliefert.</p>
-      </template>
-      <p v-else class="text-[14px] text-ink-3">Inhaltstyp „{{ element.type }}“ ist nicht verfügbar.</p>
-      <span
-        class="absolute right-4 bottom-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[12.5px] font-medium text-surface opacity-0 shadow-float transition-opacity group-hover/card:opacity-100"
-      >
-        <PhPencilSimple :size="13" /> Bearbeiten
-      </span>
+    <!-- Eingeklappt, mit Vorschau: so stellt das Frontend dieses Element dar -->
+    <button v-if="showThumb" type="button" class="block w-full overflow-hidden rounded-b-[15px] border-t border-line focus-visible:ring-0" tabindex="-1" aria-hidden="true" @click="open = true">
+      <ElementThumb :page-id="element.pageId" :element-id="element.id" :path="preview!.path" :lang="lang ?? null" :revision="preview!.revision" />
     </button>
 
     <!-- Aufgeklappt: Formular -->
-    <div v-else class="border-t border-line">
+    <div v-if="open" class="border-t border-line">
       <div v-if="!type" class="m-5 flex gap-2.5 rounded-[10px] bg-draft-soft px-4 py-3 text-[14px] text-ink-2">
         <PhWarning :size="18" class="shrink-0 text-draft" />
         Der Inhaltstyp „{{ element.type }}“ existiert nicht mehr oder seine Extension ist deaktiviert. Das Element wird nicht ausgeliefert.
@@ -347,7 +529,7 @@ defineExpose({ applyEdit, save, discard, dirty });
             <span v-if="hints.length" class="size-1.5 rounded-full bg-brand" />
           </button>
           <!-- Aktionen von Extensions für dieses Element (z. B. „Mit KI füllen“) – beschriftet, direkt neben den Reitern -->
-          <EditorActions v-if="editable" target="element" labeled :page-id="element.pageId" :element-id="element.id" :unsaved="dirty" />
+          <EditorActions v-if="editable && !linked" target="element" labeled :page-id="element.pageId" :element-id="element.id" :unsaved="dirty" />
         </nav>
         <div v-if="translating" class="flex items-center gap-2 border-b border-line bg-brand-softer px-7 py-2.5 text-[13.5px] text-ink-2">
           <PhTranslate :size="15" class="text-brand" />
@@ -356,6 +538,12 @@ defineExpose({ applyEdit, save, discard, dirty });
           <button v-if="translation" type="button" class="inline-flex items-center gap-1 font-medium text-danger hover:underline" @click="removeTranslation">
             <PhArrowCounterClockwise :size="13" /> Übersetzung entfernen
           </button>
+        </div>
+        <!-- Das Original wurde nach dem Übersetzen geändert: prüfen und bestätigen – oder oben neu übersetzen lassen -->
+        <div v-if="translating && outdated && translation" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-draft-soft px-7 py-3 text-[14px] text-ink-2">
+          <PhWarning :size="17" class="shrink-0 text-draft" />
+          <span class="min-w-0 flex-1">Das Original wurde nach dieser Übersetzung geändert. Prüfe, ob sie noch passt.</span>
+          <button type="button" class="btn btn-sm" :disabled="saving" @click="save()">Passt noch</button>
         </div>
         <div v-if="conflict" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-draft-soft px-7 py-3.5 text-[14px]">
           <PhWarning :size="18" class="shrink-0 text-draft" />
@@ -366,7 +554,17 @@ defineExpose({ applyEdit, save, discard, dirty });
           <button type="button" class="btn btn-sm" @click="takeTheirs">{{ conflict.self ? 'Gespeicherte Fassung laden' : 'Deren Fassung laden' }}</button>
           <button type="button" class="btn btn-sm btn-danger" :disabled="saving" @click="save(false, true)">Meine trotzdem speichern</button>
         </div>
-        <fieldset v-if="tab === 'content' || translating" class="px-7 py-7" :disabled="!editable">
+        <div v-if="linked && (tab === 'content' || translating)" class="px-7 py-6 text-[14.5px] leading-relaxed text-ink-2">
+          <p>
+            <strong class="text-ink">Globaler Block<template v-if="block"> „{{ block.name }}“</template>.</strong>
+            Sein Inhalt wird an einer Stelle gepflegt und erscheint auf jeder Seite, die ihn zeigt – Änderungen sind sofort überall sichtbar.
+          </p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <RouterLink v-if="canPublish" class="btn btn-sm hover:no-underline" :to="`/library?tab=blocks&block=${element.settings.blockId}`"><PhLinkSimple :size="15" /> Block bearbeiten</RouterLink>
+            <button v-if="editable && !translating" type="button" class="btn btn-ghost btn-sm" title="Das Element behält den Inhalt und wird wieder auf dieser Seite gepflegt" @click="detach">Vom Block lösen</button>
+          </div>
+        </div>
+        <fieldset v-else-if="tab === 'content' || translating" class="px-7 py-7" :disabled="!editable">
           <FieldForm v-model="draft" :fields="type.fields" :errors="errors" />
         </fieldset>
         <ElementSettingsPanel

@@ -153,6 +153,12 @@ export interface EditorAction {
   /** KI-Funktion: Das Backend hebt die Aktion mit dem KI-Farbverlauf hervor */
   ai?: boolean;
   /**
+   * `'translate'`: Die Aktion übersetzt die Seite in die Sprache, deren Kürzel als `input` kommt (`input.options` nennt
+   * die möglichen Sprachen). Das Backend bietet sie dann direkt in der Übersetzung an: mit `target: 'page'` als Knopf
+   * über den Inhalten, mit `target: 'element'` im Menü des einzelnen Elements (dort statt im Menü „Assistent“).
+   */
+  purpose?: 'translate';
+  /**
    * Eingabe vor dem Ausführen: Freitext oder – mit `options` – eine Auswahl. `options` darf eine Funktion sein
    * (z. B. die eingerichteten Sprachen); ist die Liste leer, wird die Aktion nicht angeboten.
    */
@@ -247,6 +253,10 @@ export interface ContentApi {
     delete(id: number, opts?: { userId?: number | null }): void;
     /** Vollständiger Stand eines Elements samt Übersetzungen – vor dem Löschen merken, um es später zurückzuholen */
     snapshot(id: number): ElementSnapshot;
+    /** Ist die Seite gerade öffentlich erreichbar? (veröffentlicht, im Zeitfenster, alle übergeordneten Seiten ebenso) */
+    isPublic(pageId: number): boolean;
+    /** Die Elemente einer Seite, wie sie veröffentlicht sind – ohne Änderungen, die noch niemand veröffentlicht hat */
+    published(pageId: number): ElementRecord[];
     /** Gelöschtes Element aus seinem Stand zurückholen (frühere ID, frühere Stelle) */
     restore(snapshot: ElementSnapshot, opts?: { userId?: number | null }): ElementRecord;
     /** Element innerhalb seiner Seite an eine Position setzen (0 = ganz oben) */
@@ -302,11 +312,19 @@ export interface ContentApi {
     page(pageId: number, lang: string): PageTranslation | null;
     /** Übersetzte Inhalte der Elemente einer Seite: Element-ID → Daten */
     elements(pageId: number, lang: string): Record<number, Record<string, unknown>>;
+    /** Elemente, deren Original geändert wurde, seit sie in diese Sprache übersetzt wurden (IDs) */
+    outdated(pageId: number, lang: string): number[];
     /**
-     * Titel und SEO-Angaben einer Übersetzung speichern. Eine neue Übersetzung ist ein Entwurf (mit dem Slug der
-     * Standardsprache, wenn keiner angegeben ist); bei einer vorhandenen bleiben Stand und Slug erhalten.
+     * Titel, Adresse (Slug), Navigationstitel und SEO-Angaben einer Übersetzung speichern. Eine neue Übersetzung ist
+     * ein Entwurf; ohne `slug` gilt der bisherige bzw. der der Standardsprache. Ist die Adresse in dieser Sprache
+     * schon vergeben, wird die Übersetzung abgelehnt (Fehler) – dann ohne `slug` noch einmal speichern.
      */
-    setPage(pageId: number, lang: string, input: { title: string; slug?: string; seoTitle?: string; seoDescription?: string }, opts?: { userId?: number | null }): PageTranslation;
+    setPage(
+      pageId: number,
+      lang: string,
+      input: { title: string; slug?: string; navTitle?: string; seoTitle?: string; seoDescription?: string },
+      opts?: { userId?: number | null },
+    ): PageTranslation;
     /** Übersetzten Inhalt eines Elements speichern – geprüft gegen die Felder seines Typs */
     setElement(elementId: number, lang: string, data: Record<string, unknown>, opts?: { userId?: number | null }): Record<string, unknown>;
   };
@@ -354,6 +372,18 @@ export interface ExtensionContext {
   ): void;
   /** Erzeugt den Fehler, mit dem ein Vorher-Ereignis oder eine Modul-Aktion ablehnt: `throw ctx.reject('Grund')`. */
   reject(message: string): Error;
+  /**
+   * Daten per POST an eine im Backend einstellbare Adresse schicken (Benachrichtigung, Webhook). Im Unterschied zu
+   * `fetch` erreicht das im Produktivbetrieb keine internen Adressen des Servers und folgt keinen Weiterleitungen –
+   * für Adressen, die jemand im Backend einträgt, immer das hier verwenden. Objekte werden als JSON gesendet.
+   * Lehnt ab (Fehler), wenn die Adresse gesperrt oder nicht erreichbar ist.
+   */
+  post(url: string, body: unknown, options?: { headers?: Record<string, string>; timeoutMs?: number }): Promise<{ status: number }>;
+  /**
+   * Eine Seite von einer im Backend eingegebenen Adresse lesen. Wie `post` erreicht das im Produktivbetrieb keine
+   * internen Adressen und folgt keinen Weiterleitungen (`location` nennt das Ziel). Gelesen werden höchstens 2 MB.
+   */
+  get(url: string, options?: { headers?: Record<string, string>; timeoutMs?: number }): Promise<{ status: number; type: string; location: string | null; body: string }>;
   /** Inhaltstyp aus Code registrieren (im Backend schreibgeschützt). */
   registerContentType(def: ExtensionContentType): void;
   /** Datensatz-Typ (Sammlung) aus Code registrieren – z. B. als eigene Datenablage. Erscheint unter „Datensätze“. */

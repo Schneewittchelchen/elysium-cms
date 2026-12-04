@@ -392,6 +392,71 @@ describe('Element-Einstellungen', () => {
     expect((await ids('/page/produkte', { 'x-mediend-env': 'Staging' })).some((e) => e.id === el.id)).toBe(true);
     expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { environments: ['Mars'] } })).statusCode).toBe(400);
   });
+
+  it('merkt, wenn das Original nach dem Übersetzen geändert wurde', async () => {
+    const { el } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] });
+    const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] };
+    const outdated = async () => ((await api('GET', `/api/admin/pages/${el.pageId}/translations/en`)).json() as { outdated: number[] }).outdated;
+    expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'New', body } })).statusCode).toBe(200);
+    expect(await outdated()).toEqual([]);
+    // Nur eine Einstellung geändert: der Text ist derselbe, die Übersetzung bleibt aktuell
+    await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { anchor: 'neu' } });
+    expect(await outdated()).toEqual([]);
+    // Der deutsche Text ändert sich → die englische Fassung ist veraltet, die Seite zählt mit
+    await api('PATCH', `/api/admin/elements/${el.id}`, { data: { headline: 'Ganz neu', body } });
+    expect(await outdated()).toEqual([el.id]);
+    await api('PUT', `/api/admin/pages/${el.pageId}/translations/en`, { title: 'Products', slug: 'products', status: 'draft', meta: {} });
+    const detail = (await api('GET', `/api/admin/pages/${el.pageId}`)).json() as { translations: { lang: string; outdated: number }[] };
+    expect(detail.translations.find((t) => t.lang === 'en')?.outdated).toBe(1);
+    // Übersetzung noch einmal gespeichert (angepasst oder für gut befunden) → wieder aktuell
+    await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'Brand new', body } });
+    expect(await outdated()).toEqual([]);
+  });
+
+  it('veröffentlicht auf einmal alle Seiten mit offenen Änderungen', async () => {
+    const { el } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] });
+    await api('PUT', `/api/admin/pages/${el.pageId}/translations/en`, { title: 'Products', slug: 'products', status: 'draft', meta: {} });
+    // Geplante Seite: bleibt außen vor
+    const later = new Date(Date.now() + 86_400_000).toISOString();
+    const planned = (await api('POST', '/api/admin/pages', { title: 'Später', slug: 'spaeter', parentId: null })).json() as { id: number };
+    await api('PATCH', `/api/admin/pages/${planned.id}`, { publishAt: later });
+
+    const preview = (await api('GET', '/api/admin/pages/publish-all')).json() as { pages: { id: number }[]; translations: number };
+    expect(preview.pages.some((p) => p.id === el.pageId)).toBe(true);
+    expect(preview.pages.some((p) => p.id === planned.id)).toBe(false);
+    expect(preview.translations).toBe(1);
+
+    const res = (await api('POST', '/api/admin/pages/publish-all', {})).json() as { published: number; translations: number; failed: unknown[] };
+    expect(res.published).toBe(preview.pages.length);
+    expect(res).toMatchObject({ translations: 0, failed: [] });
+    // Danach ist nichts mehr offen – außer der Übersetzung, die nur auf Wunsch mitgeht
+    expect((await api('GET', '/api/admin/pages/publish-all')).json()).toEqual({ pages: [], translations: 1 });
+    expect(((await api('POST', '/api/admin/pages/publish-all', { translations: true })).json() as { translations: number }).translations).toBe(1);
+    expect((await api('GET', '/api/admin/pages/publish-all')).json()).toEqual({ pages: [], translations: 0 });
+  });
+
+  it('liefert auf Sprachen beschränkte Elemente nur in diesen Sprachen', async () => {
+    const { el, ids } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    // Ohne Angabe: in allen Sprachen (die englische Fassung fällt auf das Original zurück)
+    expect((await ids('/page/en/produkte')).some((e) => e.id === el.id)).toBe(true);
+    // Nur Deutsch → auf Englisch fehlt genau dieses Element
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { languages: ['de'] } })).statusCode).toBe(200);
+    expect((await ids('/page/produkte')).some((e) => e.id === el.id)).toBe(true);
+    const english = await ids('/page/en/produkte');
+    expect(english.length).toBeGreaterThan(0);
+    expect(english.some((e) => e.id === el.id)).toBe(false);
+    // Nur Englisch → umgekehrt
+    await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { languages: ['en'] } });
+    expect((await ids('/page/produkte')).some((e) => e.id === el.id)).toBe(false);
+    expect((await ids('/page/en/produkte')).some((e) => e.id === el.id)).toBe(true);
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { languages: ['xx'] } })).statusCode).toBe(400);
+  });
 });
 
 describe('Seiten nur in bestimmten Umgebungen', () => {

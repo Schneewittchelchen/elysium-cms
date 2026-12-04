@@ -10,6 +10,7 @@ import { PageService } from '../content/pages';
 import { ElementService } from '../content/elements';
 import { MediaService } from '../content/media';
 import { WebhookService } from './webhooks';
+import { LoginGuard } from '../auth/login-guard';
 import { BackupService } from './backups';
 import { mediaUsage } from '../content/usage';
 import { DeliveryService } from '../content/delivery';
@@ -18,6 +19,9 @@ import { RedirectService } from '../content/redirects';
 import { VersionService } from '../content/versions';
 import { RecordService } from '../content/records';
 import { TrashService } from '../content/trash';
+import { LibraryService } from '../content/library';
+import { ReleaseService } from '../content/releases';
+import { VisitService } from '../content/visits';
 import { normalizeData, type ValueContext } from '../content/fields';
 import { HttpError, badRequest, notFound } from '../lib/errors';
 import { slugify } from '../lib/text';
@@ -40,7 +44,14 @@ export interface AppContext {
   versions: VersionService;
   records: RecordService;
   trash: TrashService;
+  /** Vorlagen und globale Blöcke */
+  library: LibraryService;
+  releases: ReleaseService;
+  visits: VisitService;
+  /** Wiederkehrende Aufgaben des Kerns (z. B. geplante Veröffentlichungen) – beim Namen, damit Tests sie direkt auslösen können */
+  jobs: Map<string, () => Promise<void>>;
   webhooks: WebhookService;
+  loginGuard: LoginGuard;
   backups: BackupService;
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
@@ -51,7 +62,9 @@ export interface AppContext {
 export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger): AppContext {
   const settings = new SettingsService(db);
   const permissions = new PermissionRegistry();
-  const extensions = new ExtensionManager(db, log, permissions);
+  // Im Produktivbetrieb erreichen Webhooks und Extensions keine internen Adressen (außer ausdrücklich freigegeben)
+  const allowPrivateTargets = !config.production || process.env.MEDIEND_WEBHOOKS_ALLOW_PRIVATE === 'true';
+  const extensions = new ExtensionManager(db, log, permissions, allowPrivateTargets);
   const contentTypes = new ContentTypeService(db, extensions);
   const pages = new PageService(db);
   extensions.setPageAccess((req, pageId) => !!req.auth && pages.exists(pageId) && pages.isWithin(pageId, req.auth.user.pageMounts));
@@ -63,9 +76,10 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
   // Bestand/Import: veröffentlichte Seiten ohne Live-Version einfrieren
   if (settings.isInstalled()) versions.ensureLive();
   const trash = new TrashService(db, pages, records);
-  const webhooks = new WebhookService(db, log);
+  const webhooks = new WebhookService(db, log, allowPrivateTargets);
   extensions.onAny((event, payload) => webhooks.dispatch(event, payload));
-  const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions, records);
+  const library = new LibraryService(db);
+  const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions, records, library);
   const values: ValueContext = {
     mediaExists: (id) => media.exists(id),
     pageExists: (id) => pages.exists(id),
@@ -138,6 +152,12 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     elements: {
       forPage: (pageId) => elements.forPage(pageId),
       snapshot: (id) => elements.snapshot(id),
+      isPublic: (pageId) => !!delivery.findById(pageId, false),
+      published: (pageId) => {
+        const page = pages.get(pageId);
+        if (!page) return [];
+        return versions.live(page)?.elements ?? elements.forPage(pageId, true);
+      },
       restore: (snapshot, opts) => elements.restore(snapshot, opts?.userId ?? null),
       move: (id, index, opts) => {
         const el = elements.get(id);
@@ -230,6 +250,7 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
         languages: () => settings.site().languages.map((l) => ({ code: l.code, name: l.name })),
         page: (pageId, code) => translations.page(pageId, code),
         elements: (pageId, code) => Object.fromEntries(translations.elementsFor(code, elements.forPage(pageId).map((e) => e.id))),
+        outdated: (pageId, code) => translations.outdatedElements(pageId).get(code) ?? [],
         setPage: (pageId, code, input, opts) => {
           const page = pages.get(pageId);
           if (!page) throw notFound('Seite nicht gefunden.');
@@ -239,7 +260,9 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
           const meta = { ...(existing?.meta ?? {}) };
           if (input.seoTitle?.trim()) meta.seoTitle = input.seoTitle.trim().slice(0, 120);
           if (input.seoDescription?.trim()) meta.seoDescription = input.seoDescription.trim().slice(0, 320);
-          const slug = input.slug?.trim() || existing?.slug || page.slug;
+          if (input.navTitle?.trim()) meta.navTitle = input.navTitle.trim().slice(0, 200);
+          // Eine mitgegebene Adresse wird wie überall in Kleinbuchstaben, Ziffern und Bindestriche umgeschrieben
+          const slug = (input.slug?.trim() ? slugify(input.slug).slice(0, 70) : '') || existing?.slug || page.slug;
           return translations.upsertPage(pageId, code, { title, slug, meta, status: existing?.status ?? 'draft' }, opts?.userId ?? null);
         },
         setElement: (elementId, code, data, opts) => {
@@ -276,12 +299,24 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     versions,
     records,
     trash,
+    library,
+    releases: new ReleaseService(db),
+    visits: new VisitService(
+      db,
+      (path) => delivery.findByPath(path, false)?.page.id ?? null,
+      (id) => (pages.exists(id) ? { title: pages.require(id).title, path: pages.pathOf(id) } : null),
+    ),
+    jobs: new Map(),
     webhooks,
+    loginGuard: new LoginGuard(),
     backups: new BackupService(db, settings, config, log),
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {
-      auditStmt.run(req?.auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), summary.slice(0, 500), req?.ip ?? null, now());
+      // Handelt ein KI-Agent mit dem Token einer Person, steht das im Verlauf dabei
+      const agent = req?.auth?.agent;
+      const text = agent ? `${summary.slice(0, 420)} (über Agent-Token „${agent.name.slice(0, 60)}“)` : summary;
+      auditStmt.run(req?.auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), text.slice(0, 500), req?.ip ?? null, now());
     },
   };
 }

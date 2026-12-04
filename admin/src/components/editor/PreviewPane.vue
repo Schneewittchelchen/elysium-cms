@@ -10,8 +10,26 @@ import type { ElementDraft } from './ElementsPanel.vue';
  * Live-Vorschau: Das Frontend läuft im iframe. Über /bridge.js meldet es sich,
  * bekommt die Seite inkl. ungespeicherter Änderungen und meldet Klicks auf Elemente zurück.
  */
-const props = defineProps<{ pageId: number; path: string; lang: string | null; drafts: ElementDraft[]; selectedId: number | null; closable?: boolean }>();
-const emit = defineEmits<{ select: [id: number]; close: []; edit: [id: number, field: string, value: string]; save: [] }>();
+const props = defineProps<{
+  pageId: number;
+  path: string;
+  lang: string | null;
+  drafts: ElementDraft[];
+  selectedId: number | null;
+  closable?: boolean;
+  /** Elemente direkt in der Vorschau anlegen, verschieben, duplizieren, löschen */
+  structure?: boolean;
+  /** Am Element einen KI-Knopf anbieten (es gibt eine KI-Aktion für Elemente) */
+  ai?: boolean;
+}>();
+export type StructureAction =
+  | { action: 'insert'; beforeId?: number; afterId?: number }
+  | { action: 'up' | 'down' | 'duplicate' | 'remove'; id: number };
+/** Stelle im Browserfenster, an der das kleine Fenster aufgeht: dort, wo geklickt wurde (ein Punkt hat links = rechts, oben = unten) */
+export type Anchor = { left: number; top: number; right: number; bottom: number };
+/** Was im Element angeklickt wurde: ein Button/Link, ein Bild – oder das Element an sich */
+export type Hit = { kind: 'element' | 'link' | 'image' | 'ai'; field: string | null; exact: boolean; key: string | null; src: string | null };
+const emit = defineEmits<{ select: [id: number, anchor: Anchor | null, hit: Hit]; pointer: []; close: []; edit: [id: number, field: string, value: string]; save: []; structure: [action: StructureAction] }>();
 
 const frontends = computed(() => [...session.frontends, { name: 'Demo', url: `${deliveryOrigin}/demo` }]);
 // Eigene Frontends haben Vorrang vor dem eingebauten Demo-Frontend
@@ -37,7 +55,15 @@ onMounted(() => {
   if (stage.value) observer.observe(stage.value);
 });
 onBeforeUnmount(() => observer?.disconnect());
-const deviceWidth = computed(() => DEVICE_WIDTH[device.value]);
+/** Ecken des Rahmens: wo die Abdeckung sitzt und wo der Mittelpunkt ihrer Rundung liegt */
+const CORNERS = [
+  { pos: 'top-0 left-0', at: '100% 100%' },
+  { pos: 'top-0 right-0', at: '0% 100%' },
+  { pos: 'bottom-0 left-0', at: '100% 0%' },
+  { pos: 'right-0 bottom-0', at: '0% 0%' },
+];
+// Am Computer nutzt die Website die ganze Breite, die da ist – erst unter 1280 px wird sie verkleinert gezeigt
+const deviceWidth = computed(() => (device.value === 'desktop' ? Math.max(DEVICE_WIDTH.desktop, Math.floor(stageSize.value.w)) : DEVICE_WIDTH[device.value]));
 const scale = computed(() => (stageSize.value.w ? Math.min(1, stageSize.value.w / deviceWidth.value) : 1));
 const frameHeight = computed(() => Math.max(300, stageSize.value.h / scale.value));
 
@@ -79,6 +105,26 @@ watch(
   },
 );
 
+/** Die Vorschau ist verkleinert dargestellt: Koordinaten aus dem Frontend auf das Browserfenster umrechnen */
+function anchorOf(rect: unknown, point?: unknown): Anchor | null {
+  if (!frame.value) return null;
+  const box = frame.value.getBoundingClientRect();
+  const px = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+  // Der Klickpunkt hat Vorrang: Das Fenster soll dort aufgehen, wo die Maus war
+  const p = point && typeof point === 'object' ? (point as Record<string, unknown>) : null;
+  if (p && typeof p.x === 'number' && typeof p.y === 'number') {
+    const cx = box.left + Math.min(Math.max(p.x, 0), deviceWidth.value) * scale.value;
+    const cy = Math.min(Math.max(box.top + p.y * scale.value, box.top), box.bottom);
+    return { left: cx, right: cx, top: cy, bottom: cy };
+  }
+  if (!rect || typeof rect !== 'object') return null;
+  const r = rect as Record<string, unknown>;
+  // … und auf den sichtbaren Rahmen begrenzen (ein hohes Element ragt oben oder unten hinaus)
+  const x = (v: number) => box.left + Math.min(Math.max(v, 0), deviceWidth.value) * scale.value;
+  const y = (v: number) => Math.min(Math.max(box.top + v * scale.value, box.top), box.bottom);
+  return { left: x(px(r.left, 0)), top: y(px(r.top, 0)), right: x(px(r.right, deviceWidth.value)), bottom: y(px(r.bottom, 0)) };
+}
+
 function onMessage(e: MessageEvent) {
   if (e.source !== frame.value?.contentWindow || e.data?.source !== 'mediend-bridge') return;
   // Nur das eingestellte Frontend darf steuern – nicht eine fremde Seite, zu der im iframe navigiert wurde
@@ -86,10 +132,22 @@ function onMessage(e: MessageEvent) {
   if (e.data.type === 'ready') {
     connected.value = true;
     // Handschlag: erst danach nimmt die Bridge Klicks/Eingaben an und schickt Daten zurück
-    frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'hello' }, origin.value);
+    frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'hello', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
     push();
   }
-  if (e.data.type === 'select' && typeof e.data.id === 'number') emit('select', e.data.id);
+  if (e.data.type === 'structure' && props.structure) {
+    const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : undefined);
+    const { action } = e.data;
+    if (action === 'insert') emit('structure', { action, beforeId: num(e.data.beforeId), afterId: num(e.data.afterId) });
+    else if (['up', 'down', 'duplicate', 'remove'].includes(action) && num(e.data.id)) emit('structure', { action, id: e.data.id });
+
+  }
+  if (e.data.type === 'select' && Number.isInteger(e.data.id) && e.data.id > 0) {
+    const text = (v: unknown, max: number) => (typeof v === 'string' && v ? v.slice(0, max) : null);
+    const kind = e.data.kind === 'link' || e.data.kind === 'image' || e.data.kind === 'ai' ? e.data.kind : 'element';
+    emit('select', e.data.id, anchorOf(e.data.rect, e.data.point), { kind, field: text(e.data.field, 200), exact: e.data.exact === true, key: text(e.data.key, 60), src: text(e.data.src, 2000) });
+  }
+  if (e.data.type === 'pointer') emit('pointer');
   if (e.data.type === 'save') emit('save');
   // Inline-Bearbeitung: Text direkt im Frontend getippt
   if (e.data.type === 'edit' && typeof e.data.id === 'number' && typeof e.data.field === 'string' && typeof e.data.value === 'string') {
@@ -97,15 +155,30 @@ function onMessage(e: MessageEvent) {
   }
 }
 
-/** Aktuellen Stand sofort senden (z. B. nach Verwerfen) */
-defineExpose({ refresh: push });
+// Ändert sich, was die Person darf (Sprache gewechselt) oder kommt die KI erst nach dem Laden dazu: der Bridge sagen
+watch(
+  () => [props.structure, props.ai, scale.value],
+  () => {
+    if (connected.value && origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'mode', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
+  },
+);
+defineExpose({
+  /** Aktuellen Stand sofort senden (z. B. nach Verwerfen) */
+  refresh: push,
+  /** Element in der Vorschau zeigen; mit `edit` gleich in seinen ersten Text springen (frisch angelegt) */
+  focusElement(id: number, edit = false) {
+    // Die Tastatur gehört bis eben dem Backend (z. B. der Typ-Auswahl) – zum Weiterschreiben muss sie in die Vorschau
+    if (edit) frame.value?.focus();
+    if (origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'highlight', id, edit }, origin.value);
+  },
+});
 onMounted(() => window.addEventListener('message', onMessage));
 onBeforeUnmount(() => window.removeEventListener('message', onMessage));
 watch(src, () => (connected.value = false));
 </script>
 
 <template>
-  <div class="flex h-full flex-col bg-sunk/60">
+  <div class="flex h-full flex-col bg-sunk/60 [--preview-bg:color-mix(in_srgb,var(--color-sunk)_60%,var(--color-paper))]">
     <header class="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-paper px-3">
       <select v-model="frontend" class="select h-9 min-h-9 w-auto py-1 text-[14px]">
         <option v-for="f in frontends" :key="f.name" :value="f.name">{{ f.name }}</option>
@@ -138,27 +211,38 @@ watch(src, () => (connected.value = false));
       <slot name="actions" />
       <button v-if="closable" class="icon-btn" title="Vorschau schließen" @click="emit('close')"><PhX :size="17" /></button>
     </header>
+    <!-- Rundum derselbe Abstand (1rem); die Website nimmt die ganze übrige Breite -->
     <div class="min-h-0 flex-1 p-4">
       <div ref="stage" class="relative flex h-full w-full justify-center overflow-hidden">
         <!-- Rahmen in skalierter Größe, darin das iframe in echter Gerätebreite -->
-        <div
-          class="overflow-hidden rounded-[12px] border border-line bg-white shadow-float"
-          :style="{ width: `${deviceWidth * scale}px`, height: `${frameHeight * scale}px` }"
-        >
-          <!-- sandbox ohne „allow-top-navigation“: Die eingebettete Seite kann das Backend-Fenster nicht auf eine andere Adresse umleiten -->
-          <iframe
-            ref="frame"
-            :key="src"
-            :src="src"
-            class="block origin-top-left border-0"
-            :style="{ width: `${deviceWidth}px`, height: `${frameHeight}px`, transform: `scale(${scale})` }"
-            title="Live-Vorschau"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+        <div class="relative shrink-0" :style="{ width: `${deviceWidth * scale}px`, height: `${frameHeight * scale}px` }">
+          <div class="size-full overflow-hidden rounded-[12px] border border-line bg-white [clip-path:inset(0_round_12px)]">
+            <!-- sandbox ohne „allow-top-navigation“: Die eingebettete Seite kann das Backend-Fenster nicht auf eine andere Adresse umleiten -->
+            <iframe
+              ref="frame"
+              :key="src"
+              :src="src"
+              class="block origin-top-left border-0"
+              :style="{ width: `${deviceWidth}px`, height: `${frameHeight}px`, transform: `scale(${scale})`, borderRadius: `${11 / scale}px` }"
+              title="Live-Vorschau"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+            />
+          </div>
+          <!-- Runde Ecken, auf die Verlass ist: Eine eingebettete fremde Seite lässt sich vom Browser nicht zuverlässig rund
+               beschneiden (ihr Hintergrund bleibt eckig stehen). Deshalb decken vier kleine Flächen in der Farbe des
+               Hintergrunds genau das ab, was außerhalb der Rundung liegt. -->
+          <span
+            v-for="c in CORNERS"
+            :key="c.at"
+            class="pointer-events-none absolute size-3"
+            :class="c.pos"
+            :style="{ background: `radial-gradient(circle at ${c.at}, transparent 12px, var(--preview-bg) 12.5px)` }"
+            aria-hidden="true"
           />
         </div>
         <span
           v-if="scale < 1"
-          class="pointer-events-none absolute right-2 bottom-2 rounded-full bg-ink/70 px-2 py-0.5 font-mono text-[11px] text-white"
+          class="pointer-events-none absolute right-2 bottom-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[11px] text-white"
         >{{ deviceWidth }} px · {{ Math.round(scale * 100) }} %</span>
       </div>
     </div>

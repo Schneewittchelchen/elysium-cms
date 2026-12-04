@@ -131,14 +131,20 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       description: 'Seiten, Entwürfe, Elemente und Dateien auf einen Blick.',
       size: 'm',
       sizes: ['s', 'm'],
-      allowed: () => true,
-      data: () => ({
-        pages: count("SELECT COUNT(*) AS c FROM pages WHERE kind != 'folder'"),
-        published: count("SELECT COUNT(*) AS c FROM pages WHERE kind != 'folder' AND status = 'published'"),
-        drafts: count("SELECT COUNT(*) AS c FROM pages WHERE kind != 'folder' AND status = 'draft'"),
-        elements: count('SELECT COUNT(*) AS c FROM content_elements'),
-        media: count('SELECT COUNT(*) AS c FROM media'),
-      }),
+      allowed: (auth) => auth.can('pages.view'),
+      data: (req) => {
+        // Wer auf Seitenbereiche beschränkt ist, sieht auch nur deren Zahlen
+        const pages = visiblePages(req);
+        const ids = new Set(pages.map((p) => p.id));
+        const elements = (db.prepare('SELECT page_id FROM content_elements').all() as { page_id: number }[]).filter((e) => ids.has(e.page_id)).length;
+        return {
+          pages: pages.length,
+          published: pages.filter((p) => p.status === 'published').length,
+          drafts: pages.filter((p) => p.status === 'draft').length,
+          elements,
+          media: authOf(req).can('media.view') ? count('SELECT COUNT(*) AS c FROM media') : null,
+        };
+      },
     },
     {
       key: 'shortcuts',
@@ -218,6 +224,32 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       sizes: ['s', 'm', 'l'],
       allowed: (auth) => auth.can('media.view'),
       data: () => ctx.media.list({ limit: 12, offset: 0 }).items.map((m) => ({ id: m.id, url: m.url, name: m.originalName, mime: m.mime, alt: m.alt })),
+    },
+    {
+      key: 'visits',
+      title: 'Besucher',
+      description: 'Wie viele Besucher die Website in den letzten 30 Tagen hatte – mittel und groß mit dem Verlauf je Tag.',
+      size: 'm',
+      sizes: ['s', 'm', 'l'],
+      allowed: (auth) => auth.can('pages.view'),
+      data: () => {
+        const s = ctx.visits.summary('30d');
+        return { hasData: s.hasData, totals: s.totals, previous: s.previous, series: s.series };
+      },
+    },
+    {
+      key: 'visitPages',
+      title: 'Meistbesuchte Seiten',
+      description: 'Welche Seiten in den letzten 30 Tagen am häufigsten aufgerufen wurden.',
+      size: 's',
+      sizes: ['s', 'm'],
+      allowed: (auth) => auth.can('pages.view'),
+      data: (req) => {
+        const mounts = authOf(req).user.pageMounts;
+        const s = ctx.visits.summary('30d');
+        // In den Editor führt nur, was im eigenen Bereich liegt – die Zahlen der öffentlichen Website sieht jeder
+        return { hasData: s.hasData, pages: s.pages.slice(0, 6).map((p) => ({ ...p, pageId: p.pageId !== null && ctx.pages.isWithin(p.pageId, mounts) ? p.pageId : null })) };
+      },
     },
     {
       key: 'alt',
@@ -465,7 +497,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     const input = z
       .object({
         name: z.string().trim().min(1, 'Name fehlt').max(80),
-        scope: z.enum(['delivery', 'preview']),
+        scope: z.enum(['delivery', 'preview', 'mcp', 'mcp-read']),
         expiresInDays: z.number().int().min(1).max(3650).nullable().default(null),
       })
       .parse(req.body);
@@ -638,6 +670,9 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     const { name } = z.object({ name: z.string().max(60) }).parse(req.params);
     const ext = ctx.extensions.list().find((e) => e.name === name);
     if (!ext) throw notFound('Extension nicht gefunden.');
+    // Einstellungen steuern, was die Extension mit ihren Daten tut (z. B. wohin Einsendungen gemeldet und wann sie
+    // gelöscht werden) – dafür braucht es auch die Rechte, die die Extension selbst vergibt.
+    if (ext.permissions.some((p) => !authOf(req).can(p))) throw forbidden('Für die Einstellungen dieser Extension brauchst du auch ihre eigenen Rechte.');
     const body = { ...((req.body as Record<string, unknown>) ?? {}) };
     const current = ctx.extensions.getSettings(name);
     // Unverändertes Platzhalter-Secret = altes Secret behalten
@@ -691,6 +726,15 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     } catch {
       throw badRequest('Die Datei ist kein gültiges JSON.');
     }
+    // „Ersetzen“ löscht alle Seiten, Weiterleitungen und Datensätze – ohne Papierkorb. Deshalb vorher eine Sicherung.
+    if (opts.mode === 'replace') {
+      try {
+        await ctx.backups.create('auto');
+      } catch (err) {
+        req.log.error({ err }, 'Sicherung vor dem Import fehlgeschlagen');
+        throw new HttpError(409, 'CONFLICT', 'Vor dem Ersetzen legt Mediend eine Sicherung an – das hat nicht geklappt. Es wurde nichts geändert.');
+      }
+    }
     const result = importContent(ctx, raw, { mode: opts.mode, parentId: opts.parentId ?? null, userId: authOf(req).user.id });
     ctx.audit(req, 'system.import', 'system', null, `Import (${opts.mode}): ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien`);
     return result;
@@ -698,10 +742,17 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ---------------------------------------------------------------- Weiterleitungen
 
-  app.get('/api/admin/redirects', { preHandler: guard('redirects.manage') }, async () => {
+  // Wer auf Seitenbereiche beschränkt ist, arbeitet nur mit Weiterleitungen zu Seiten in seinem Bereich – die Liste
+  // nennt sonst Titel und Adressen fremder (auch unveröffentlichter) Seiten.
+  const redirectAllowed = (req: FastifyRequest, r: { toPageId: number | null }) => {
+    const mounts = authOf(req).user.pageMounts;
+    return mounts === null || (r.toPageId !== null && ctx.pages.exists(r.toPageId) && ctx.pages.isWithin(r.toPageId, mounts));
+  };
+
+  app.get('/api/admin/redirects', { preHandler: guard('redirects.manage') }, async (req) => {
     const index = ctx.delivery.pathIndex(); // einmal für alle Zeilen
     const def = ctx.settings.defaultLanguage();
-    return ctx.redirects.list().map((r) => ({
+    return ctx.redirects.list().filter((r) => redirectAllowed(req, r)).map((r) => ({
       ...r,
       target: r.toUrl ?? (r.toPageId ? (index.get(r.toLang || def)?.get(r.toPageId) ?? null) : null),
       targetTitle: r.toPageId ? (ctx.pages.get(r.toPageId)?.title ?? null) : null,
@@ -717,6 +768,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         statusCode: z.union([z.literal(301), z.literal(302)]).default(301),
       })
       .parse(req.body);
+    if (!redirectAllowed(req, { toPageId: input.toPageId ?? null })) throw forbidden('Du kannst nur auf Seiten in deinem Bereich weiterleiten.');
     if (input.toPageId && !ctx.pages.exists(input.toPageId)) throw badRequest('Zielseite existiert nicht.');
     const r = ctx.redirects.create({ ...input, toLang: '' });
     ctx.audit(req, 'redirect.create', 'redirect', r.id, `Weiterleitung ${r.fromPath} angelegt`);
@@ -725,6 +777,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.delete('/api/admin/redirects/:id', { preHandler: guard('redirects.manage') }, async (req) => {
     const id = parseId(req);
+    const existing = ctx.redirects.list().find((r) => r.id === id);
+    if (!existing || !redirectAllowed(req, existing)) throw notFound('Weiterleitung nicht gefunden.');
     ctx.redirects.delete(id);
     ctx.audit(req, 'redirect.delete', 'redirect', id, `Weiterleitung #${id} gelöscht`);
     return { ok: true };

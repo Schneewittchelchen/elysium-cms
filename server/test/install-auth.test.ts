@@ -38,6 +38,27 @@ describe('Installation', () => {
     expect(res.json().details.fields['admin.password']).toBeTruthy();
   });
 
+  it('merkt sich je Benutzer die Sprache der Oberfläche', async () => {
+    t = await createTestApp();
+    const me = async () => (await t.req({ method: 'GET', url: '/api/auth/me', cookie: t.token })).json().user as { name: string; email: string; uiLanguage: string | null };
+    const before = await me();
+    expect(before.uiLanguage).toBeNull(); // noch nichts gewählt: Deutsch
+    const save = (uiLanguage?: string) => t.req({ method: 'PATCH', url: '/api/auth/me', cookie: t.token, payload: { name: before.name, email: before.email, uiLanguage } });
+    expect((await save('en')).statusCode).toBe(200);
+    expect((await me()).uiLanguage).toBe('en');
+    // Ohne Angabe bleibt die Wahl; eine Sprache, die es nicht gibt, wird abgelehnt
+    expect((await save()).statusCode).toBe(200);
+    expect((await me()).uiLanguage).toBe('en');
+    expect((await save('xx')).statusCode).toBe(422);
+    // In der Benutzerverwaltung lässt sich die Sprache für jede Person setzen
+    const list = async () => (await t.req({ method: 'GET', url: '/api/admin/users', cookie: t.token })).json() as { id: number; uiLanguage: string | null }[];
+    const own = (await list())[0]!;
+    expect(own.uiLanguage).toBe('en');
+    expect((await t.req({ method: 'PATCH', url: `/api/admin/users/${own.id}`, cookie: t.token, payload: { uiLanguage: 'de' } })).statusCode).toBe(200);
+    expect((await list())[0]!.uiLanguage).toBe('de');
+    expect((await me()).uiLanguage).toBe('de');
+  });
+
   it('installiert genau einmal und meldet direkt an', async () => {
     t = await createTestApp();
     expect(t.token).toBeTruthy();

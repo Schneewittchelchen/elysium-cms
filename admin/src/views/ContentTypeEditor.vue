@@ -56,7 +56,7 @@ onMounted(async () => {
     return;
   }
   try {
-    const t = await http.get<ContentType & { usage: number }>(`/api/admin/content-types/${route.params.key}`);
+    const t = await http.get<ContentType & { usage: number }>(`/api/admin/content-types/${encodeURIComponent(String(route.params.key))}`);
     form.value = { key: t.key, name: t.name, description: t.description, icon: t.icon, group: t.group ?? '', kind: t.kind ?? 'element', fields: t.fields };
     meta.value = { readOnly: t.readOnly, source: t.source, usage: t.usage };
     original.value = JSON.stringify(form.value);

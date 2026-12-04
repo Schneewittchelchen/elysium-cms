@@ -143,6 +143,29 @@ export class ElementService {
     })();
   }
 
+  /** Mehrere neue Elemente an einer Stelle anlegen – mit Einstellungen und Sichtbarkeit (Vorlagen, globale Blöcke) */
+  insertMany(
+    pageId: number,
+    items: { type: string; data: Record<string, unknown>; hidden: boolean; settings: ElementSettings }[],
+    index: number | undefined,
+    userId: number | null,
+  ): ElementRecord[] {
+    return this.db.transaction(() => {
+      this.assertRoom(pageId, items.length);
+      const ts = now();
+      const insert = this.db.prepare(
+        `INSERT INTO content_elements (page_id, type_key, sorting, data, hidden, settings, created_by, updated_by, created_at, updated_at)
+         VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      const created = items.map((it) => Number(insert.run(pageId, it.type, JSON.stringify(it.data), it.hidden ? 1 : 0, JSON.stringify(it.settings ?? {}), userId, userId, ts, ts).lastInsertRowid));
+      const ids = this.ids(pageId).filter((x) => !created.includes(x));
+      ids.splice(Math.min(Math.max(index ?? ids.length, 0), ids.length), 0, ...created);
+      this.resequence(ids);
+      this.touchPage(pageId, userId);
+      return created.map((id) => this.get(id)!);
+    })();
+  }
+
   move(id: number, pageId: number, index: number, userId: number | null) {
     return this.db.transaction(() => {
       const el = this.require(id);

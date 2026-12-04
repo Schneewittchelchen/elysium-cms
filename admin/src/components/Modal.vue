@@ -28,7 +28,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       @mousedown.self="emit('close')"
     >
       <div
-        class="flex max-h-[calc(100vh-48px)] w-full animate-rise flex-col overflow-hidden rounded-lg bg-surface shadow-pop"
+        class="flex max-h-[calc(100vh-48px)] w-full animate-rise flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-pop"
         :style="{ maxWidth: `${width}px` }"
         role="dialog"
         aria-modal="true"

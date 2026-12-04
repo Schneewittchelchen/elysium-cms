@@ -6,6 +6,7 @@ import {
   PhCaretRight,
   PhCloudSlash,
   PhCopy,
+  PhBookmarkSimple,
   PhDotsThree,
   PhEyeSlash,
   PhFileText,
@@ -100,10 +101,10 @@ const descendantCount = computed(() => {
           </span>
           <span class="truncate" :class="selected && 'font-medium'">{{ page.title }}</span>
           <span v-if="page.hiddenInNav && page.kind !== 'folder'" class="inline-flex shrink-0" title="In der Navigation versteckt">
-            <PhEyeSlash :size="13" class="text-ink-3/70" />
+            <PhEyeSlash :size="13" class="text-ink-3" />
           </span>
           <span v-if="page.environments?.length" class="inline-flex shrink-0" :title="`Nur in: ${page.environments.join(', ')}`">
-            <PhGlobeHemisphereWest :size="13" class="text-ink-3/70" />
+            <PhGlobeHemisphereWest :size="13" class="text-ink-3" />
           </span>
           <span
             v-if="hasChildren && !open"
@@ -131,6 +132,7 @@ const descendantCount = computed(() => {
               <button class="menu-item" @click="tree.action('add-child', page)"><PhArrowBendDownRight :size="17" /> Unterseite anlegen</button>
               <button class="menu-item" @click="tree.action('add-after', page)"><PhPlus :size="17" /> Seite danach anlegen</button>
               <button class="menu-item" @click="tree.action('duplicate', page)"><PhCopy :size="17" /> Duplizieren</button>
+              <button v-if="page.kind === 'page' && can('pages.edit')" class="menu-item" title="Neue Seiten können mit diesem Inhalt starten" @click="tree.action('template', page)"><PhBookmarkSimple :size="17" /> Als Vorlage speichern</button>
               <div class="mx-1 my-[5px] h-px bg-line" />
             </template>
             <template v-if="can('pages.publish') && page.kind !== 'folder'">

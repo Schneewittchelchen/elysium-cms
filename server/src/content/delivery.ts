@@ -6,6 +6,7 @@ import type { ContentTypeService } from './content-types';
 import type { TranslationService } from './translations';
 import type { VersionService } from './versions';
 import { recordTitle, type RecordService } from './records';
+import type { LibraryService } from './library';
 import type { ExtensionManager } from '../extensions/manager';
 import type { SettingsService } from '../core/settings';
 import type {
@@ -37,6 +38,8 @@ interface Snapshot {
   translation: (p: PageRecord) => PageTranslation | null;
   paths: Map<number, string>;
   visible: Set<number>;
+  /** Darf diese Seite als Vorschau (Arbeitskopie) gezeigt werden? Mit Seitenbereichen nur innerhalb der eigenen Teilbäume */
+  previewFor: (id: number) => boolean;
 }
 
 export interface ElementDraft {
@@ -76,6 +79,7 @@ export class DeliveryService {
     private readonly translations: TranslationService,
     private readonly versions: VersionService,
     private readonly records: RecordService,
+    private readonly library: LibraryService,
   ) {}
 
   languages() {
@@ -134,17 +138,18 @@ export class DeliveryService {
 
     // Sichtbar = selbst live (Ordner zählen nicht), in dieser Sprache und Umgebung vorhanden, alle Vorfahren sichtbar.
     const visible = new Set<number>();
-    const walk = (parentId: number | null) => {
-      for (const p of children.get(parentId) ?? []) {
-        if (inEnvironment(p) && (p.kind === 'folder' || (live(p) && inLanguage(p)))) {
+    // ohne Rekursion: Auch ein sehr tiefer Baum darf die Auslieferung nicht zum Absturz bringen
+    const open: (number | null)[] = [null];
+    while (open.length) {
+      for (const p of children.get(open.pop()!) ?? []) {
+        if (!visible.has(p.id) && inEnvironment(p) && (p.kind === 'folder' || (live(p) && inLanguage(p)))) {
           visible.add(p.id);
-          walk(p.id);
+          open.push(p.id);
         }
       }
-    };
-    walk(null);
+    }
     const paths = this.translations.paths(lang, isDefault, usable, pages);
-    return { lang, isDefault, pages, byId, children, translation, paths, visible };
+    return { lang, isDefault, pages, byId, children, translation, paths, visible, previewFor };
   }
 
   /** Titel/Meta in der Sprache des Snapshots */
@@ -280,7 +285,7 @@ export class DeliveryService {
 
     const elements = this.deliveredElements(page, snap, opts).map(({ el, type, data, settings }) => ({
       id: el.id,
-      type: el.type,
+      type: type.key,
       ...(settings.anchor ? { anchor: settings.anchor } : {}),
       data: this.resolveFields(type.fields, data, snap, opts, mediaCache),
     }));
@@ -324,7 +329,9 @@ export class DeliveryService {
    */
   private deliveredElements(page: PageRecord, snap: Snapshot, opts: DeliveryOptions) {
     // Live: eingefrorene Version. Vorschau: Arbeitskopie (inkl. unveröffentlichter Änderungen).
-    const live = opts.preview ? null : this.versions.live(page);
+    // Außerhalb des eigenen Seitenbereichs gibt es auch in der Vorschau nur den veröffentlichten Stand.
+    const preview = !!opts.preview && snap.previewFor(page.id);
+    const live = preview ? null : this.versions.live(page);
     const all = live ? live.elements : this.elements.forPage(page.id, true);
     const translated = snap.isDefault
       ? new Map<number, Record<string, unknown>>()
@@ -335,16 +342,22 @@ export class DeliveryService {
     const env = opts.env?.toLowerCase();
     const out: { el: ElementRecord; type: ContentTypeDef; data: Record<string, unknown>; settings: ElementSettings }[] = [];
     for (const el of all) {
-      const type = this.contentTypes.get(el.type);
+      // Globaler Block: Typ und Inhalt kommen vom Block – einmal gepflegt, überall aktuell (auch in eingefrorenen
+      // Versionen). Gibt es den Block nicht mehr, gilt der Inhalt, den das Element selbst zuletzt hatte.
+      const block = el.settings?.blockId ? this.library.block(el.settings.blockId) : null;
+      const type = this.contentTypes.get(block?.type ?? el.type);
       if (!type) continue; // z. B. Typ einer deaktivierten Extension
-      const draft = opts.preview ? opts.drafts?.get(el.id) : undefined;
+      const draft = preview ? opts.drafts?.get(el.id) : undefined;
       if (draft?.hidden ?? el.hidden) continue;
       const s = draft?.settings ?? el.settings;
       // Zeitfenster gilt live; in der Vorschau sieht man auch geplante/abgelaufene Elemente
-      if (!opts.preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
+      if (!preview && !inWindow(s.visibleFrom, s.visibleUntil, nowMs)) continue;
       // Auf Umgebungen beschränkte Elemente nur ausliefern, wenn sich das Frontend passend ausweist
       if (s.environments?.length && !(env && s.environments.some((e) => e.toLowerCase() === env))) continue;
-      out.push({ el, type, data: draft?.data ?? translated.get(el.id) ?? el.data, settings: s });
+      // Auf Sprachen beschränkte Elemente gibt es nur dort – auch in der Vorschau, damit jede Sprache zeigt, was sie wirklich zeigt
+      if (s.languages?.length && !s.languages.includes(snap.lang)) continue;
+      const data = block ? ((snap.isDefault ? undefined : block.translations[snap.lang]) ?? block.data) : (draft?.data ?? translated.get(el.id) ?? el.data);
+      out.push({ el, type, data, settings: s });
     }
     return out;
   }

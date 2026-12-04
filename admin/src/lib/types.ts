@@ -44,6 +44,8 @@ export interface User {
   roles: { id: number; name: string }[];
   permissions: string[];
   pageMounts: number[] | null;
+  /** Gewählte Sprache der Oberfläche; null = Standard (Deutsch) */
+  uiLanguage: string | null;
 }
 
 export type PageKind = 'page' | 'folder' | 'link';
@@ -94,13 +96,44 @@ export interface PageTranslation {
   meta: PageMeta;
   status: PageStatus;
   updatedAt: string;
+  /** Bei wie vielen Elementen das Original nach dem Übersetzen geändert wurde (nur in der Seitenansicht) */
+  outdated?: number;
 }
 
 export interface ElementSettings {
+  /** Nur in diesen Sprachen zeigen (Kürzel); leer = in allen */
+  languages?: string[];
   visibleFrom?: string | null;
   visibleUntil?: string | null;
   environments?: string[];
   anchor?: string;
+  /** Globaler Block, von dem dieses Element Typ und Inhalt bekommt */
+  blockId?: number | null;
+}
+
+/** Gespeicherte Elemente (oder der Inhalt einer ganzen Seite) zum Wiederverwenden */
+export interface Template {
+  id: number;
+  name: string;
+  kind: 'element' | 'page';
+  /** Typen der enthaltenen Elemente */
+  types: string[];
+  createdAt: string;
+  createdBy: string | null;
+}
+
+/** Inhalt, der an einer Stelle gepflegt wird und auf vielen Seiten erscheint */
+export interface GlobalBlock {
+  id: number;
+  name: string;
+  type: string;
+  data: Record<string, unknown>;
+  translations: Record<string, Record<string, unknown>>;
+  createdAt: string;
+  updatedAt: string;
+  /** Anzahl der Seiten, auf denen er steht – und die davon, die man selbst sehen darf */
+  usage: number;
+  pages: { id: number; title: string }[];
 }
 
 export interface Element {
@@ -214,6 +247,8 @@ export interface EditorAction {
   icon: string;
   /** KI-Funktion – wird mit dem KI-Farbverlauf hervorgehoben */
   ai: boolean;
+  /** `translate`: übersetzt die Seite in die Sprache aus `input` – steht auch am Sprachumschalter */
+  purpose: 'translate' | null;
   input: { label: string; placeholder: string | null; required: boolean; options: { value: string; label: string }[] | null } | null;
 }
 
@@ -262,14 +297,20 @@ export interface AdminUser {
   isLocked: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  /** Authenticator-App eingeschaltet */
+  twoFactor: boolean;
+  /** Anzahl hinterlegter Passkeys */
+  passkeys: number;
   roles: { id: number; name: string }[];
+  /** Sprache der Oberfläche; null = Standard (Deutsch) */
+  uiLanguage: string | null;
 }
 
 export interface ApiToken {
   id: number;
   name: string;
   prefix: string;
-  scope: 'delivery' | 'preview';
+  scope: 'delivery' | 'preview' | 'mcp' | 'mcp-read';
   lastUsedAt: string | null;
   expiresAt: string | null;
   createdAt: string;
@@ -328,4 +369,36 @@ export interface AuditEntry {
   ip: string | null;
   createdAt: string;
   user: string | null;
+}
+
+/** Eintrag einer Veröffentlichung – mit seinem heutigen Zustand */
+export interface ReleaseItem {
+  kind: 'page' | 'record';
+  id: number;
+  title: string;
+  /** Seite: Adresse */
+  path?: string;
+  /** Datensatz: Schlüssel und Name des Typs */
+  type?: string;
+  typeName?: string;
+  /** Was das Veröffentlichen bewirkt: geht online, wird aktualisiert, ändert nichts */
+  change?: 'new' | 'changed' | 'none';
+  /** Inzwischen gelöscht bzw. außerhalb des eigenen Seitenbereichs */
+  missing?: boolean;
+  hidden?: boolean;
+}
+
+/** Mehrere Seiten und Datensätze, die gemeinsam veröffentlicht werden */
+export interface Release {
+  id: number;
+  name: string;
+  note: string;
+  status: 'open' | 'published';
+  publishAt: string | null;
+  scheduledBy: { id: number; name: string } | null;
+  publishedAt: string | null;
+  publishedBy: { id: number; name: string } | null;
+  error: string;
+  createdAt: string;
+  items: ReleaseItem[];
 }
