@@ -15,14 +15,14 @@ const base = `http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${
 const adminUrl = config.production ? `${base}/admin/` : 'http://localhost:5173/admin/';
 
 if (config.production && !config.publicUrl) {
-  app.log.warn('MEDIEND_PUBLIC_URL ist nicht gesetzt – Medien-URLs werden aus dem Host-Header abgeleitet. Für Produktion bitte setzen.');
+  app.log.warn('ELYSIUM_PUBLIC_URL ist nicht gesetzt – Medien-URLs werden aus dem Host-Header abgeleitet. Für Produktion bitte setzen.');
 }
 
 if (ctx.install.token) {
   const line = '─'.repeat(64);
-  console.log(`\n${line}\n  Mediend ist noch nicht installiert.\n\n  Öffne den Installations-Wizard:\n  ${adminUrl}install?token=${ctx.install.token}\n\n  Der Token schützt die Installation vor Fremden und gilt nur\n  bis zum Abschluss des Wizards.\n${line}\n`);
+  console.log(`\n${line}\n  Elysium CMS ist noch nicht installiert.\n\n  Öffne den Installations-Wizard:\n  ${adminUrl}install?token=${ctx.install.token}\n\n  Der Token schützt die Installation vor Fremden und gilt nur\n  bis zum Abschluss des Wizards.\n${line}\n`);
 } else {
-  console.log(`\n  Mediend läuft.  Backend: ${adminUrl}   Delivery: ${base}/page\n`);
+  console.log(`\n  Elysium CMS läuft.  Backend: ${adminUrl}   Delivery: ${base}/page\n`);
 }
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

@@ -8,7 +8,7 @@ import { isPlainObject } from '../lib/text';
 
 /**
  * Volltextsuche ohne eigenen Index: Der lesbare Text wird aus den Feldern geholt (Text, Mehrzeilig, Richtext –
- * auch in Listen und verschachtelten Elementen) und Wort für Wort verglichen. Für die Größe, für die Mediend
+ * auch in Listen und verschachtelten Elementen) und Wort für Wort verglichen. Für die Größe, für die Elysium CMS
  * gedacht ist (einige hundert Seiten), ist das schnell genug und immer aktuell.
  */
 

@@ -44,10 +44,10 @@ export function applyBrand(key: string | undefined | null) {
   const color = BRAND_COLORS.find((c) => c.key === key) ?? BRAND_COLORS[0]!;
   const light = vars(color.light, '#ffffff', '#ffffff');
   const dark = vars(color.dark, '#161618', '#0b0b0d');
-  let el = document.getElementById('mediend-brand') as HTMLStyleElement | null;
+  let el = document.getElementById('elysium-brand') as HTMLStyleElement | null;
   if (!el) {
     el = document.createElement('style');
-    el.id = 'mediend-brand';
+    el.id = 'elysium-brand';
     document.head.appendChild(el);
   }
   el.textContent = `:root{${light}}@media (prefers-color-scheme: dark){:root:not([data-theme='light']){${dark}}}:root[data-theme='dark']{${dark}}`;

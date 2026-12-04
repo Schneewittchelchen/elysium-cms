@@ -19,7 +19,7 @@ const boxWidth = ref(0);
 const rect = ref<{ top: number; height: number } | null>(null);
 const pageColor = ref('#ffffff');
 
-const src = computed(() => `${thumbFrontend.value.url.replace(/\/+$/, '')}${props.path === '/' ? '/' : props.path}?mediend-preview=1&thumb=${props.elementId}`);
+const src = computed(() => `${thumbFrontend.value.url.replace(/\/+$/, '')}${props.path === '/' ? '/' : props.path}?elysium-preview=1&thumb=${props.elementId}`);
 const origin = computed<string | null>(() => {
   try {
     const o = new URL(thumbFrontend.value.url).origin;
@@ -39,7 +39,7 @@ const fit = computed(() => {
 });
 
 const send = (msg: Record<string, unknown>) => {
-  if (origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', ...msg }, origin.value);
+  if (origin.value) frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', ...msg }, origin.value);
 };
 let connected = false;
 async function push() {
@@ -49,7 +49,7 @@ async function push() {
   send({ type: 'isolate', id: props.elementId });
 }
 function onMessage(e: MessageEvent) {
-  if (e.source !== frame.value?.contentWindow || e.data?.source !== 'mediend-bridge') return;
+  if (e.source !== frame.value?.contentWindow || e.data?.source !== 'elysium-bridge') return;
   if (!origin.value || e.origin !== origin.value) return;
   if (e.data.type === 'ready') {
     connected = true;

@@ -3,7 +3,7 @@ import type { AppContext } from '../core/context';
 import type { PageRecord } from '../core/types';
 
 /**
- * Live-Updates fürs Frontend: ein dauerhaft offener Kanal (Server-Sent Events), über den Mediend meldet, sobald sich
+ * Live-Updates fürs Frontend: ein dauerhaft offener Kanal (Server-Sent Events), über den Elysium CMS meldet, sobald sich
  * für Besucher etwas ändert – eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird.
  * Das Frontend lädt dann die betroffenen Daten neu, statt auf den nächsten Seitenaufruf oder das Ende eines Caches zu warten.
  *

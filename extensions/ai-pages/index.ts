@@ -1,4 +1,4 @@
-import { defineExtension, type ModuleBlock } from '@mediend/server/extension';
+import { defineExtension, type ModuleBlock } from '@elysium/server/extension';
 import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, listModels, openAiRequest, type ModelRequest } from './access';
 import { registerHelp } from './help';
 import { runAgent, type Capabilities } from './agent';
@@ -54,7 +54,7 @@ export default defineExtension({
   title: 'Seiten-Assistent',
   version: '1.9.0',
   description: 'Legt auf Zuruf Seiten, Bilder und Elementtypen an, überarbeitet vorhandene Seiten und räumt Entwürfe auf – mit Vorschau, Verlauf und Rückgängig. Läuft über Claude, Codex, OpenAI, Gemini oder einen anderen Anbieter – einstellbar unter „Einstellungen → KI“.',
-  author: 'Mediend',
+  author: 'Elysium CMS',
   settings: [
     { key: 'confirm', label: 'Vor dem Ausführen zeigen, was geplant ist', type: 'boolean', help: 'Der Assistent führt erst aus, wenn du seinen Plan bestätigt hast. Ohne Einstellung: an.' },
     {

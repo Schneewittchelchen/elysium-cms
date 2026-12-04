@@ -352,7 +352,7 @@ export interface SiteSettings {
   includeNavigation: boolean;
   deliveryCacheSeconds: number;
   brandColor: string;
-  /** Eigenes Logo/Favicon (Medien-ID); null = Mediend-Standard */
+  /** Eigenes Logo/Favicon (Medien-ID); null = Elysium-CMS-Standard */
   logo: number | null;
   favicon: number | null;
   languages: Language[];

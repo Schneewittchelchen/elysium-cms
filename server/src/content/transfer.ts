@@ -55,7 +55,7 @@ function cleanSettings(settings: unknown): Record<string, unknown> {
  * IDs werden neu vergeben; Seiten-Links und Medien in den Inhalten werden passend umgeschrieben.
  */
 
-export const EXPORT_FORMAT = 'mediend-export';
+export const EXPORT_FORMAT = 'elysium-export';
 
 const bundleSchema = z.object({
   format: z.literal(EXPORT_FORMAT),
@@ -202,7 +202,7 @@ export function importContent(
   opts: { mode: 'replace' | 'merge'; parentId?: number | null; userId: number | null; keepStatus?: boolean },
 ): ImportResult {
   const parsed = bundleSchema.safeParse(raw);
-  if (!parsed.success) throw badRequest('Das ist keine gültige Mediend-Exportdatei.', { issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`) });
+  if (!parsed.success) throw badRequest('Das ist keine gültige Elysium-CMS-Exportdatei.', { issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`) });
   const bundle = parsed.data;
   const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, records: 0, redirects: 0 };
   if (opts.mode === 'merge' && opts.parentId != null && !ctx.pages.exists(opts.parentId)) throw badRequest('Zielseite existiert nicht.');

@@ -85,7 +85,7 @@ const visible = () => list.value.filter((r) => filter.value === 'all' || (filter
   <ViewFrame>
     <PageHeader
       title="Weiterleitungen"
-      description="Wenn Seiten verschoben oder umbenannt werden, legt Mediend automatisch eine 301 von der alten Adresse an. Eigene Weiterleitungen kannst du hier ergänzen."
+      description="Wenn Seiten verschoben oder umbenannt werden, legt Elysium CMS automatisch eine 301 von der alten Adresse an. Eigene Weiterleitungen kannst du hier ergänzen."
     >
       <button class="btn btn-primary" @click="openForm"><PhPlus :size="15" weight="bold" /> Weiterleitung</button>
     </PageHeader>

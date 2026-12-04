@@ -1,4 +1,4 @@
-import type { ExtensionContext, FieldDef } from '@mediend/server/extension';
+import type { ExtensionContext, FieldDef } from '@elysium/server/extension';
 import { GenerateError, ask, type Json, type ModelRequest } from './access';
 import { MEDIA_HINT, describeElement, elementSchema, toElementData, usableTypes, type FillContext } from './fields';
 import { IMAGE_FOLDER, fileName } from './execute';

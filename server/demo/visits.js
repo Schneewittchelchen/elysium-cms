@@ -1,5 +1,5 @@
 /**
- * Mediend Statistiken – meldet dem CMS, wie die Website besucht wird, ohne Cookies und ohne etwas im Browser zu speichern.
+ * Elysium CMS Statistiken – meldet dem CMS, wie die Website besucht wird, ohne Cookies und ohne etwas im Browser zu speichern.
  *
  *   <script src="https://cms.example.com/visits.js" defer></script>
  *
@@ -10,20 +10,20 @@
  *
  * Eigene Ereignisse – zum Beispiel ein abgeschicktes Formular:
  *
- *   <button data-mediend-event="Angebot angefragt">Anfragen</button>
- *   mediendVisits.event('Newsletter abonniert');
+ *   <button data-elysium-event="Angebot angefragt">Anfragen</button>
+ *   elysiumVisits.event('Newsletter abonniert');
  *
  * In der Vorschau des Backends bleibt das Skript stumm.
  */
 (function () {
-  if (window.mediendVisits) return;
+  if (window.elysiumVisits) return;
   var script = document.currentScript instanceof HTMLScriptElement ? document.currentScript : null;
   var base = script && script.src ? new URL(script.src, location.href).origin : location.origin;
   var url = base + '/api/delivery/visit';
   var last = null;
   var first = true;
   function silent() {
-    return window.parent !== window || navigator.webdriver || /[?&]mediend-preview(=|&|$)/.test(location.search);
+    return window.parent !== window || navigator.webdriver || /[?&]elysium-preview(=|&|$)/.test(location.search);
   }
   function send(data) {
     var body = JSON.stringify(data);
@@ -77,8 +77,8 @@
     function (e) {
       var target = e.target instanceof Element ? e.target : null;
       if (!target) return;
-      var named = target.closest('[data-mediend-event]');
-      if (named) event(named.getAttribute('data-mediend-event'));
+      var named = target.closest('[data-elysium-event]');
+      if (named) event(named.getAttribute('data-elysium-event'));
       var link = target.closest('a[href]');
       if (!link) return;
       var to;
@@ -94,6 +94,6 @@
     },
     true,
   );
-  window.mediendVisits = { track: track, event: event };
+  window.elysiumVisits = { track: track, event: event };
   track();
 })();

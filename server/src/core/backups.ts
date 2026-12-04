@@ -16,7 +16,8 @@ import type { SettingsService } from './settings';
  *   darin verzeichnete Datei muss in der Sicherung liegen. Erst dann zählt sie.
  * - Zurückgespielt wird bei gestopptem Server über die CLI (`npm run cli -- restore <name>`).
  */
-const NAME = /^mediend-\d{8}-\d{6}$/;
+// auch Sicherungen aus der Zeit, als das Projekt noch „Mediend“ hieß
+const NAME = /^(elysium|mediend)-\d{8}-\d{6}$/;
 const HOUR = 60 * 60_000;
 
 export interface BackupInfo {
@@ -45,7 +46,7 @@ interface Paths {
 const backupsDir = (p: Paths) => path.join(p.dataDir, 'backups');
 const stamp = (d: Date) => {
   const two = (n: number) => String(n).padStart(2, '0');
-  return `mediend-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+  return `elysium-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
 };
 
 /** Öffnet eine gesicherte Datenbank nur lesend und prüft sie. Gibt Kennzahlen zurück oder wirft mit dem Grund. */
@@ -86,7 +87,7 @@ export function listBackups(p: Paths): BackupInfo[] {
 export function restoreBackup(p: Paths, name: string): { pages: number; filesRestored: number; previous: string | null } {
   if (!NAME.test(name)) throw new Error('Unbekannte Sicherung. `npm run cli -- backups` zeigt, welche es gibt.');
   const dir = path.join(backupsDir(p), name);
-  const source = path.join(dir, 'mediend.sqlite');
+  const source = path.join(dir, 'elysium.sqlite');
   if (!fs.existsSync(source)) throw new Error(`Die Sicherung ${name} gibt es nicht.`);
   const { pages } = verify(source, path.join(dir, 'uploads'));
 
@@ -156,8 +157,8 @@ export class BackupService {
       fs.chmodSync(this.dir, 0o700);
       fs.mkdirSync(path.join(tmp, 'uploads'), { recursive: true, mode: 0o700 });
       fs.chmodSync(tmp, 0o700);
-      await this.db.backup(path.join(tmp, 'mediend.sqlite'));
-      fs.chmodSync(path.join(tmp, 'mediend.sqlite'), 0o600);
+      await this.db.backup(path.join(tmp, 'elysium.sqlite'));
+      fs.chmodSync(path.join(tmp, 'elysium.sqlite'), 0o600);
 
       let files = 0;
       let fileBytes = 0;
@@ -175,8 +176,8 @@ export class BackupService {
         fileBytes += fs.statSync(to).size;
       }
 
-      const { pages } = verify(path.join(tmp, 'mediend.sqlite'), path.join(tmp, 'uploads'));
-      const info: Omit<BackupInfo, 'name'> = { createdAt: createdAt.toISOString(), kind, dbBytes: fs.statSync(path.join(tmp, 'mediend.sqlite')).size, files, fileBytes, pages };
+      const { pages } = verify(path.join(tmp, 'elysium.sqlite'), path.join(tmp, 'uploads'));
+      const info: Omit<BackupInfo, 'name'> = { createdAt: createdAt.toISOString(), kind, dbBytes: fs.statSync(path.join(tmp, 'elysium.sqlite')).size, files, fileBytes, pages };
       fs.writeFileSync(path.join(tmp, 'backup.json'), JSON.stringify(info, null, 2), { mode: 0o600 });
       // Erst jetzt bekommt der Ordner seinen Namen – eine abgebrochene Sicherung taucht nie in der Liste auf
       fs.renameSync(tmp, path.join(this.dir, name));

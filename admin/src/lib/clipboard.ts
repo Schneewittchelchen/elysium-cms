@@ -13,7 +13,7 @@ export interface ClipItem {
   pageId: number;
 }
 
-const KEY = 'mediend:clipboard';
+const KEY = 'elysium:clipboard';
 
 function read(): ClipItem[] {
   try {

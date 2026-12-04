@@ -210,7 +210,7 @@ async function save() {
         <div>
           <h2>Logo & Favicon</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">
-            Eigenes Logo für Navigation und Anmeldeseite, eigenes Symbol für den Browser-Tab. Ohne Auswahl gilt das Mediend-Zeichen.
+            Eigenes Logo für Navigation und Anmeldeseite, eigenes Symbol für den Browser-Tab. Ohne Auswahl gilt das Elysium-CMS-Zeichen.
           </p>
         </div>
         <div class="flex flex-col gap-6">
@@ -340,7 +340,7 @@ async function save() {
             label="Navigation mitliefern"
             description="Jede Seitenantwort enthält den Navigationsbaum – spart dem Frontend einen zweiten Request."
           />
-          <FieldWrap label="Zwischenspeichern in CDNs" hint="So lange dürfen CDNs und Proxys veröffentlichte Seiten ausliefern, ohne nachzufragen – Änderungen kommen dort entsprechend später an. Browser fragen immer nach (per ETag, ohne die Seite neu zu laden). Wirkt nur, wenn auf dem Server MEDIEND_PUBLIC_URL gesetzt ist.">
+          <FieldWrap label="Zwischenspeichern in CDNs" hint="So lange dürfen CDNs und Proxys veröffentlichte Seiten ausliefern, ohne nachzufragen – Änderungen kommen dort entsprechend später an. Browser fragen immer nach (per ETag, ohne die Seite neu zu laden). Wirkt nur, wenn auf dem Server ELYSIUM_PUBLIC_URL gesetzt ist.">
             <select v-model.number="form.deliveryCacheSeconds" class="select max-w-[280px]">
               <option :value="0">Aus – immer nachfragen</option>
               <option :value="60">1 Minute</option>

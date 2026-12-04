@@ -17,7 +17,7 @@ const b64u = (max: number) => z.string().min(1).max(max).regex(/^[A-Za-z0-9_-]+$
 const passwordField = z.string().min(1, 'Bitte das aktuelle Passwort eingeben').max(200);
 
 /** Kennung, die der Passkey für das Konto speichert – keine E-Mail, nichts Persönliches */
-const userHandle = (userId: number) => Buffer.from(`mediend-user-${userId}`).toString('base64url');
+const userHandle = (userId: number) => Buffer.from(`elysium-user-${userId}`).toString('base64url');
 
 /**
  * Anmeldeschutz, den jede Person für sich einschalten kann – nichts davon ist Pflicht:
@@ -32,7 +32,7 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
   const pendingTotp = new Map<number, { secret: string; expires: number }>();
 
   /**
-   * Adresse, an die Passkeys gebunden werden. Ist MEDIEND_PUBLIC_URL gesetzt, gilt nur sie; sonst die Adresse, unter der
+   * Adresse, an die Passkeys gebunden werden. Ist ELYSIUM_PUBLIC_URL gesetzt, gilt nur sie; sonst die Adresse, unter der
    * das Backend gerade aufgerufen wird (der Browser nennt sie im Origin-Header, sie muss zum Host der Anfrage passen).
    */
   function relyingParty(req: FastifyRequest) {
@@ -76,7 +76,7 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
     const secret = newTotpSecret();
     for (const [id, p] of pendingTotp) if (p.expires < Date.now()) pendingTotp.delete(id);
     pendingTotp.set(auth.user.id, { secret, expires: Date.now() + SETUP_MINUTES * 60_000 });
-    return { secret, uri: otpauthUri(secret, auth.user.email, ctx.settings.site().name || 'Mediend') };
+    return { secret, uri: otpauthUri(secret, auth.user.email, ctx.settings.site().name || 'Elysium CMS') };
   });
 
   app.post('/api/auth/totp/enable', { preHandler: guard(), ...limited }, async (req) => {
@@ -138,7 +138,7 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
       id,
       publicKey: {
         challenge,
-        rp: { id: rp.rpId, name: ctx.settings.site().name || 'Mediend' },
+        rp: { id: rp.rpId, name: ctx.settings.site().name || 'Elysium CMS' },
         user: { id: userHandle(auth.user.id), name: auth.user.email, displayName: auth.user.name },
         pubKeyCredParams: SUPPORTED_ALGORITHMS.map((alg) => ({ type: 'public-key', alg })),
         timeout: 300_000,

@@ -6,7 +6,7 @@ import { isTranslatable, transform } from './transform.mjs';
 export default function uiLanguages() {
   let i18nModule = '';
   return {
-    name: 'mediend-ui-languages',
+    name: 'elysium-ui-languages',
     enforce: 'pre',
     configResolved(config) {
       i18nModule = path.join(config.root, 'src', 'lib', 'i18n.ts');

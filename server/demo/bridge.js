@@ -1,12 +1,12 @@
 /**
- * Mediend Bridge – verbindet ein beliebiges Frontend mit dem visuellen Editor im Backend.
+ * Elysium CMS Bridge – verbindet ein beliebiges Frontend mit dem visuellen Editor im Backend.
  *
  *   <script src="https://cms.example.com/bridge.js"></script>
  *
- * 1. Elemente markieren:              <section data-mediend-element="42">…</section>
- * 2. Textfelder inline bearbeitbar:   <h1 data-mediend-field="headline">…</h1>
+ * 1. Elemente markieren:              <section data-elysium-element="42">…</section>
+ * 2. Textfelder inline bearbeitbar:   <h1 data-elysium-field="headline">…</h1>
  *    (in Repeatern/verschachtelten Elementen mit Pfad, z. B. "items.0.question" oder "left.0.data.headline")
- * 3. Live-Änderungen empfangen:       mediend.onUpdate((json) => render(json))
+ * 3. Live-Änderungen empfangen:       elysium.onUpdate((json) => render(json))
  *
  * Über Elementen der obersten Ebene blendet die Bridge im Editor Knöpfe ein: neues Element davor/danach, verschieben,
  * duplizieren, löschen. Dafür ist im Frontend nichts weiter nötig.
@@ -20,7 +20,7 @@
  *   <script src="/bridge.js" data-admin-origin="https://cms.example.com"></script>
  */
 (function () {
-  if (window.mediend) return;
+  if (window.elysium) return;
   var inEditor = window.parent !== window;
   var listeners = [];
   var last = null; // letzte Live-Änderung – auch für Listener, die sich erst später anmelden (z. B. nach Hydration)
@@ -64,7 +64,7 @@
     listeners.forEach(function (fn) { fn(payload); });
   }
 
-  window.mediend = {
+  window.elysium = {
     inEditor: inEditor,
     onUpdate: function (cb) {
       listeners.push(cb);
@@ -78,34 +78,34 @@
 
   var css = document.createElement('style'); // wird erst eingehängt, wenn der Editor verbunden ist
   css.textContent =
-    '[data-mediend-element]{cursor:pointer;outline:2px solid transparent;outline-offset:4px;border-radius:2px;transition:outline-color .15s}' +
-    '[data-mediend-element]:hover{outline-color:rgba(18,161,80,.35)}' +
-    '[data-mediend-element].mediend-active{outline-color:#12a150}' +
-    '[data-mediend-field]{cursor:text;border-radius:3px;transition:box-shadow .15s,background-color .15s}' +
-    '[data-mediend-field]:hover{box-shadow:0 0 0 2px rgba(18,161,80,.45);background-color:rgba(18,161,80,.06)}' +
-    '[data-mediend-field][contenteditable]{outline:none;box-shadow:0 0 0 2px #12a150;background-color:rgba(18,161,80,.08)}' +
+    '[data-elysium-element]{cursor:pointer;outline:2px solid transparent;outline-offset:4px;border-radius:2px;transition:outline-color .15s}' +
+    '[data-elysium-element]:hover{outline-color:rgba(18,161,80,.35)}' +
+    '[data-elysium-element].elysium-active{outline-color:#12a150}' +
+    '[data-elysium-field]{cursor:text;border-radius:3px;transition:box-shadow .15s,background-color .15s}' +
+    '[data-elysium-field]:hover{box-shadow:0 0 0 2px rgba(18,161,80,.45);background-color:rgba(18,161,80,.06)}' +
+    '[data-elysium-field][contenteditable]{outline:none;box-shadow:0 0 0 2px #12a150;background-color:rgba(18,161,80,.08)}' +
     // Knöpfe der Bridge: unabhängig vom Stylesheet des Frontends (all:initial), immer über dem Inhalt
-    '.mediend-ui{all:initial;position:absolute;top:0;left:0;z-index:2147483000;pointer-events:none}' +
-    '.mediend-ui div{all:initial;position:absolute;display:flex;gap:2px;padding:3px;border-radius:10px;background:#18181b;box-shadow:0 0 0 1px rgba(255,255,255,.22),0 4px 14px rgba(0,0,0,.25);pointer-events:auto}' +
-    '.mediend-ui button{all:initial;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:#fff;cursor:pointer}' +
-    '.mediend-ui button:hover{background:rgba(255,255,255,.16)}' +
-    '.mediend-ui button[disabled]{opacity:.3;cursor:default;background:none}' +
-    '.mediend-ui button.mediend-labeled{display:flex;align-items:center;gap:6px;width:auto;padding:0 11px 0 9px;margin-right:2px;font:600 13.5px/1 system-ui,-apple-system,sans-serif;color:#fff;white-space:nowrap}' +
-    '.mediend-ui button.mediend-ai{color:#e9b8ff}' +
-    '.mediend-ui .mediend-add{padding:0;border-radius:999px;background:#12a150;transform:translate(-50%,-50%)}' +
-    '.mediend-ui .mediend-add button{width:28px;height:28px;border-radius:999px}' +
-    '.mediend-ui svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}';
+    '.elysium-ui{all:initial;position:absolute;top:0;left:0;z-index:2147483000;pointer-events:none}' +
+    '.elysium-ui div{all:initial;position:absolute;display:flex;gap:2px;padding:3px;border-radius:10px;background:#18181b;box-shadow:0 0 0 1px rgba(255,255,255,.22),0 4px 14px rgba(0,0,0,.25);pointer-events:auto}' +
+    '.elysium-ui button{all:initial;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:#fff;cursor:pointer}' +
+    '.elysium-ui button:hover{background:rgba(255,255,255,.16)}' +
+    '.elysium-ui button[disabled]{opacity:.3;cursor:default;background:none}' +
+    '.elysium-ui button.elysium-labeled{display:flex;align-items:center;gap:6px;width:auto;padding:0 11px 0 9px;margin-right:2px;font:600 13.5px/1 system-ui,-apple-system,sans-serif;color:#fff;white-space:nowrap}' +
+    '.elysium-ui button.elysium-ai{color:#e9b8ff}' +
+    '.elysium-ui .elysium-add{padding:0;border-radius:999px;background:#12a150;transform:translate(-50%,-50%)}' +
+    '.elysium-ui .elysium-add button{width:28px;height:28px;border-radius:999px}' +
+    '.elysium-ui svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}';
 
   /** Nachrichten gehen nur an den verbundenen Editor – nie an eine beliebige einbettende Seite. */
   function post(msg) {
     if (!adminOrigin) return;
-    msg.source = 'mediend-bridge';
+    msg.source = 'elysium-bridge';
     window.parent.postMessage(msg, adminOrigin);
   }
 
   function elementIdOf(node) {
-    var el = node.closest('[data-mediend-element]');
-    return el ? Number(el.getAttribute('data-mediend-element')) : null;
+    var el = node.closest('[data-elysium-element]');
+    return el ? Number(el.getAttribute('data-elysium-element')) : null;
   }
 
   // ---------------------------------------------------------------- Aufbau der Seite direkt in der Vorschau
@@ -129,12 +129,12 @@
 
   /** Element der obersten Ebene (mit eigener Nummer) – verschachtelte Elemente gehören zu ihrem äußeren */
   function topLevel(node) {
-    var el = node && node.closest ? node.closest('[data-mediend-element]') : null;
-    while (el && el.parentElement && el.parentElement.closest('[data-mediend-element]')) el = el.parentElement.closest('[data-mediend-element]');
-    return el && /^\d+$/.test(el.getAttribute('data-mediend-element')) ? el : null;
+    var el = node && node.closest ? node.closest('[data-elysium-element]') : null;
+    while (el && el.parentElement && el.parentElement.closest('[data-elysium-element]')) el = el.parentElement.closest('[data-elysium-element]');
+    return el && /^\d+$/.test(el.getAttribute('data-elysium-element')) ? el : null;
   }
   function topLevelList() {
-    return Array.prototype.filter.call(document.querySelectorAll('[data-mediend-element]'), function (el) { return topLevel(el) === el; });
+    return Array.prototype.filter.call(document.querySelectorAll('[data-elysium-element]'), function (el) { return topLevel(el) === el; });
   }
   function button(name, title, onClick) {
     var b = document.createElement('button');
@@ -151,9 +151,9 @@
   }
   function buildUi() {
     ui = document.createElement('div');
-    ui.className = 'mediend-ui';
-    ui.setAttribute('data-mediend-ui', '');
-    var id = function () { return Number(uiFor.getAttribute('data-mediend-element')); };
+    ui.className = 'elysium-ui';
+    ui.setAttribute('data-elysium-ui', '');
+    var id = function () { return Number(uiFor.getAttribute('data-elysium-element')); };
     var tools = document.createElement('div');
     // Was sich nicht direkt im Bild tippen lässt (Link eines Buttons, Bild, Auswahl …): kleines Fenster im Editor, gleich hier am Element
     var fields = button('fields', 'Alles, was sich nicht direkt anklicken lässt: Auswahlen, Listen, leere Felder, Einstellungen', function (e) {
@@ -161,7 +161,7 @@
       hideUi();
     });
     // Beschriftet: ein Symbol allein verrät nicht, was dahinter liegt
-    fields.className = 'mediend-labeled';
+    fields.className = 'elysium-labeled';
     fields.appendChild(document.createTextNode('Felder'));
     tools.appendChild(fields);
     // KI am Element (nur wenn der Editor sie anbietet): beschreiben, was anders werden soll – gleich hier
@@ -169,17 +169,17 @@
       select(uiFor, uiFor, { kind: 'ai' }, e);
       hideUi();
     });
-    ai.className = 'mediend-labeled mediend-ai';
+    ai.className = 'elysium-labeled elysium-ai';
     ai.appendChild(document.createTextNode('KI'));
     tools.appendChild(ai);
     ['up', 'down', 'duplicate', 'remove'].forEach(function (action) {
       tools.appendChild(button(action, LABELS[action], function () { post({ type: 'structure', action: action, id: id() }); hideUi(); }));
     });
     var before = document.createElement('div');
-    before.className = 'mediend-add';
+    before.className = 'elysium-add';
     before.appendChild(button('add', 'Element davor einfügen', function () { post({ type: 'structure', action: 'insert', beforeId: id() }); }));
     var after = document.createElement('div');
-    after.className = 'mediend-add';
+    after.className = 'elysium-add';
     after.appendChild(button('add', 'Element danach einfügen', function () { post({ type: 'structure', action: 'insert', afterId: id() }); }));
     ui.appendChild(tools);
     ui.appendChild(before);
@@ -230,7 +230,7 @@
     var stack = document.elementsFromPoint ? document.elementsFromPoint(Math.round(window.innerWidth / 2), 4) : [];
     for (var i = 0; i < stack.length; i++) {
       for (var n = stack[i]; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
-        if (n.closest('[data-mediend-ui]')) break;
+        if (n.closest('[data-elysium-ui]')) break;
         var pos = getComputedStyle(n).position;
         if (pos !== 'fixed' && pos !== 'sticky') continue;
         var box = n.getBoundingClientRect();
@@ -277,7 +277,7 @@
     'mouseover',
     function (e) {
       if (!structure || editing) return;
-      if (e.target && e.target.closest && e.target.closest('[data-mediend-ui]')) return;
+      if (e.target && e.target.closest && e.target.closest('[data-elysium-ui]')) return;
       var el = topLevel(e.target);
       if (el) showUi(el);
       else scheduleHide();
@@ -296,16 +296,16 @@
 
   /** Element hervorheben; nach dem Anlegen wartet das kurz, bis das Frontend es gezeichnet hat */
   function highlight(id, edit, tries) {
-    var t = document.querySelector('[data-mediend-element="' + id + '"]');
+    var t = document.querySelector('[data-elysium-element="' + id + '"]');
     if (!t) {
       if (tries < 25) setTimeout(function () { highlight(id, edit, tries + 1); }, 120);
       return;
     }
-    document.querySelectorAll('.mediend-active').forEach(function (n) { n.classList.remove('mediend-active'); });
-    t.classList.add('mediend-active');
+    document.querySelectorAll('.elysium-active').forEach(function (n) { n.classList.remove('elysium-active'); });
+    t.classList.add('elysium-active');
     if (!editing) t.scrollIntoView({ behavior: 'smooth', block: 'center' });
     // Frisch angelegt: gleich im ersten Text weiterschreiben – der Platzhalter ist markiert und wird beim Tippen ersetzt
-    var first = edit && !editing ? t.querySelector('[data-mediend-field]') : null;
+    var first = edit && !editing ? t.querySelector('[data-elysium-field]') : null;
     if (first) {
       window.focus();
       startEdit(first);
@@ -319,7 +319,7 @@
   /** Alles außer dem Element und seinen Vorfahren ausblenden, dann melden, wo es liegt und wie hoch es ist */
   function isolate(id, tries) {
     isolated = id;
-    var el = document.querySelector('[data-mediend-element="' + id + '"]');
+    var el = document.querySelector('[data-elysium-element="' + id + '"]');
     if (!el) {
       if (tries < 40) setTimeout(function () { if (isolated === id) isolate(id, tries + 1); }, 150);
       else post({ type: 'isolated', id: id, top: 0, height: 0 });
@@ -368,7 +368,7 @@
     var top = topLevel(el);
     if (!top) return;
     var r = (near || top).getBoundingClientRect();
-    var msg = { type: 'select', id: Number(top.getAttribute('data-mediend-element')), rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } };
+    var msg = { type: 'select', id: Number(top.getAttribute('data-elysium-element')), rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } };
     // Wo geklickt wurde: Genau dort geht im Editor das kleine Fenster auf
     if (click && typeof click.clientX === 'number') msg.point = { x: click.clientX, y: click.clientY };
     for (var k in hit || {}) msg[k] = hit[k];
@@ -377,8 +377,8 @@
   /** Pfad eines Textfeldes in der Nähe – daran erkennt der Editor, in welchem Teil des Elements der Klick lag (z. B. welche Kachel) */
   function fieldNearby(node, el) {
     for (var a = node.parentElement; a; a = a.parentElement) {
-      var f = a.querySelector('[data-mediend-field]');
-      if (f) return f.getAttribute('data-mediend-field');
+      var f = a.querySelector('[data-elysium-field]');
+      if (f) return f.getAttribute('data-elysium-field');
       if (a === el) break;
     }
     return null;
@@ -393,7 +393,7 @@
     if (field.contentEditable !== 'plaintext-only') field.setAttribute('contenteditable', 'true'); // ältere Browser
     field.setAttribute('spellcheck', 'true');
     field.focus();
-    post({ type: 'focus', id: elementIdOf(field), field: field.getAttribute('data-mediend-field') });
+    post({ type: 'focus', id: elementIdOf(field), field: field.getAttribute('data-elysium-field') });
   }
 
   function stopEdit() {
@@ -411,7 +411,7 @@
   function fieldNear(target, x, y) {
     var best = null;
     var bestDist = Infinity;
-    target.querySelectorAll('[data-mediend-field]').forEach(function (f) {
+    target.querySelectorAll('[data-elysium-field]').forEach(function (f) {
       Array.prototype.forEach.call(f.getClientRects(), function (r) {
         if (y < r.top - 4 || y > r.bottom + 4) return;
         var d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
@@ -437,8 +437,8 @@
       if (!adminOrigin || isolated !== null) return; // nicht im Editor (oder nur als Miniatur) → Seite verhält sich ganz normal
       var target = e.target && e.target.closest ? e.target : null;
       if (!target) return;
-      if (target.closest('[data-mediend-ui]')) return; // eigene Knöpfe der Bridge
-      var el = target.closest('[data-mediend-element]');
+      if (target.closest('[data-elysium-ui]')) return; // eigene Knöpfe der Bridge
+      var el = target.closest('[data-elysium-element]');
       if (!el) {
         // Links zu fremden Adressen im Editor nicht folgen: Sonst stünde eine fremde Seite im Vorschau-Rahmen des Backends
         var a = target.closest('a[href]');
@@ -452,8 +452,8 @@
       // Fenster nur für das Ziel des Links auf. (Links mitten in einem Fließtext sind Text und werden wie dieser bearbeitet.)
       var link = target.closest('a[href]');
       if (link && el.contains(link)) {
-        var label = link.hasAttribute('data-mediend-field') ? link : link.querySelector('[data-mediend-field]');
-        if (label || !link.closest('[data-mediend-field]')) {
+        var label = link.hasAttribute('data-elysium-field') ? link : link.querySelector('[data-elysium-field]');
+        if (label || !link.closest('[data-elysium-field]')) {
           e.preventDefault();
           e.stopPropagation();
           clearTimeout(selectTimer);
@@ -461,17 +461,17 @@
           else stopEdit();
           select(el, link, {
             kind: 'link',
-            field: label ? label.getAttribute('data-mediend-field') : fieldNearby(link, el),
+            field: label ? label.getAttribute('data-elysium-field') : fieldNearby(link, el),
             exact: !!label,
-            // Frontends können das Link-Feld ausdrücklich nennen: <a data-mediend-link="ctaLink">
-            key: link.getAttribute('data-mediend-link'),
+            // Frontends können das Link-Feld ausdrücklich nennen: <a data-elysium-link="ctaLink">
+            key: link.getAttribute('data-elysium-link'),
           }, e);
           return;
         }
       }
       // Klick auf ein Bild: kleines Fenster nur für dieses Bild
       var image = target.closest('img, picture');
-      if (image && el.contains(image) && !target.closest('[data-mediend-field]')) {
+      if (image && el.contains(image) && !target.closest('[data-elysium-field]')) {
         var img = image.tagName === 'IMG' ? image : image.querySelector('img');
         e.preventDefault();
         e.stopPropagation();
@@ -480,7 +480,7 @@
         select(el, image, { kind: 'image', field: fieldNearby(image, el), src: img ? img.currentSrc || img.src : '' }, e);
         return;
       }
-      var field = target.closest('[data-mediend-field]');
+      var field = target.closest('[data-elysium-field]');
       // Akkordeons (<details>): Ein Klick in die Zeile neben den Text (z. B. auf das „+“) klappt normal auf und zu –
       // sonst käme man nie an den Inhalt darunter.
       var summary = target.closest('summary');
@@ -517,7 +517,7 @@
   document.addEventListener(
     'pointerdown',
     function (e) {
-      if (adminOrigin && isolated === null && !(e.target && e.target.closest && e.target.closest('[data-mediend-ui]'))) post({ type: 'pointer' });
+      if (adminOrigin && isolated === null && !(e.target && e.target.closest && e.target.closest('[data-elysium-ui]'))) post({ type: 'pointer' });
     },
     true,
   );
@@ -525,9 +525,9 @@
   document.addEventListener(
     'input',
     function (e) {
-      var field = e.target && e.target.closest ? e.target.closest('[data-mediend-field]') : null;
+      var field = e.target && e.target.closest ? e.target.closest('[data-elysium-field]') : null;
       if (!field || field !== editing) return;
-      post({ type: 'edit', id: elementIdOf(field), field: field.getAttribute('data-mediend-field'), value: field.innerText.replace(/ /g, ' ') });
+      post({ type: 'edit', id: elementIdOf(field), field: field.getAttribute('data-elysium-field'), value: field.innerText.replace(/ /g, ' ') });
     },
     true,
   );
@@ -576,7 +576,7 @@
     // Nur der Editor im vertrauten Backend darf Inhalte schicken – nicht irgendeine Seite, die das Frontend einbettet
     if (e.source !== window.parent || !isTrusted(e.origin)) return;
     var d = e.data;
-    if (!d || d.source !== 'mediend-admin') return;
+    if (!d || d.source !== 'elysium-admin') return;
     if (!adminOrigin) {
       adminOrigin = e.origin;
       // Als Miniatur ohne die Hervorhebungen des Editors
@@ -600,5 +600,5 @@
 
   // Anklopfen: enthält bewusst keine Daten und darf deshalb an jede einbettende Seite gehen.
   // Der Editor antwortet mit „hello“ – erst danach ist die Bridge aktiv.
-  window.parent.postMessage({ source: 'mediend-bridge', type: 'ready' }, '*');
+  window.parent.postMessage({ source: 'elysium-bridge', type: 'ready' }, '*');
 })();
