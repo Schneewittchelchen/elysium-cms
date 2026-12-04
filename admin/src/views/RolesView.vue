@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { PhLockSimple, PhPlus, PhShieldCheck, PhTrash, PhTreeStructure } from '@phosphor-icons/vue';
+import { PhCaretDown, PhLockSimple, PhPlus, PhShieldCheck, PhTrash, PhTreeStructure } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
+import SectionTabs from '../components/SectionTabs.vue';
+import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import Modal from '../components/Modal.vue';
 import FieldWrap from '../components/FieldWrap.vue';
@@ -115,6 +117,7 @@ async function remove(role: Role) {
 
 <template>
   <ViewFrame>
+    <SectionTabs :tabs="SECTIONS.users" />
     <PageHeader title="Rollen" description="Rollen bündeln Rechte. Ein Benutzer kann mehrere Rollen haben – die Rechte addieren sich.">
       <button class="btn btn-primary" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Rolle anlegen</button>
     </PageHeader>

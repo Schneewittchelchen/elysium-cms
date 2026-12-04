@@ -1,0 +1,28 @@
+/**
+ * Bereiche, die mehrere Ansichten unter einem Menüpunkt bündeln. Die Navigation zeigt je Bereich einen Eintrag,
+ * die Ansichten selbst zeigen oben die Reiter – so bleibt das Menü kurz, ohne dass etwas tiefer vergraben wird.
+ */
+export interface SectionTab {
+  to: string;
+  label: string;
+  perm?: string;
+}
+
+export const SECTIONS = {
+  /** Woraus Seiten gebaut werden */
+  kit: [
+    { to: '/content-types', label: 'Inhaltstypen', perm: 'pages.view' },
+    { to: '/library', label: 'Vorlagen', perm: 'pages.view' },
+    { to: '/library?tab=blocks', label: 'Globale Blöcke', perm: 'pages.view' },
+  ],
+  users: [
+    { to: '/users', label: 'Benutzer', perm: 'users.manage' },
+    { to: '/roles', label: 'Rollen', perm: 'roles.manage' },
+  ],
+  settings: [
+    { to: '/settings', label: 'Allgemein', perm: 'settings.manage' },
+    { to: '/ki', label: 'KI', perm: 'extensions.manage' },
+    { to: '/api', label: 'API-Zugriff', perm: 'tokens.manage' },
+    { to: '/extensions', label: 'Extensions', perm: 'extensions.manage' },
+  ],
+} satisfies Record<string, SectionTab[]>;
