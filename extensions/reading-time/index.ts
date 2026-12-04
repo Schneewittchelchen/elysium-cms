@@ -1,4 +1,4 @@
-import { defineExtension } from '@mediend/server/extension';
+import { defineExtension } from '@elysium/server/extension';
 
 /**
  * Beispiel-Extension, die alle Erweiterungspunkte einmal zeigt:
@@ -11,7 +11,7 @@ export default defineExtension({
   title: 'Lesezeit & Zitate',
   version: '1.0.0',
   description: 'Ergänzt jede ausgelieferte Seite um eine geschätzte Lesezeit und bringt den Inhaltstyp „Zitat“ mit.',
-  author: 'Mediend',
+  author: 'Elysium CMS',
   settings: [
     { key: 'wordsPerMinute', label: 'Wörter pro Minute', type: 'number', min: 50, max: 1000, placeholder: '200' },
   ],

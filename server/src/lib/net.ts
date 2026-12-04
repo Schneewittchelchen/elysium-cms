@@ -88,7 +88,7 @@ export function clientNetwork(address: string): string {
 }
 
 const BLOCKED = 'Diese Adresse ist gesperrt (interne Dienste des Servers).';
-const PRIVATE = 'Adressen im internen Netz sind nicht erlaubt. Zum Freigeben: MEDIEND_WEBHOOKS_ALLOW_PRIVATE=true.';
+const PRIVATE = 'Adressen im internen Netz sind nicht erlaubt. Zum Freigeben: ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true.';
 const reasonFor = (address: string, allowPrivate: boolean): string | null => {
   const kind = classifyIp(address);
   if (kind === 'blocked') return BLOCKED;
@@ -138,7 +138,7 @@ export function guardedPost(url: string, options: { headers?: Record<string, str
  * Für die Prüfung externer Links in der Qualitätssicherung; es gelten dieselben Sperren wie bei Webhooks.
  */
 export async function guardedStatus(url: string, options: { timeoutMs: number; allowPrivate: boolean }): Promise<number> {
-  const headers = { 'user-agent': 'Mediend-Linkpruefung', accept: '*/*' };
+  const headers = { 'user-agent': 'Elysium-Linkpruefung', accept: '*/*' };
   const head = await guardedRequest('HEAD', url, { ...options, headers });
   if (![400, 403, 404, 405, 501].includes(head.status)) return head.status;
   return (await guardedRequest('GET', url, { ...options, headers })).status;

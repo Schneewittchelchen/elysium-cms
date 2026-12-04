@@ -108,7 +108,7 @@ async function finish() {
 <template>
   <AuthLayout :width="540">
     <p class="mb-1.5 text-center text-[14px] font-medium text-brand">Einrichtung</p>
-    <h1 class="mb-8 text-center">Mediend installieren</h1>
+    <h1 class="mb-8 text-center">Elysium CMS installieren</h1>
     <div class="w-full rounded-lg border border-line bg-surface p-7 shadow-float">
     <!-- Fortschritt -->
     <ol v-if="step < 4" class="mb-7 grid grid-cols-4 gap-2">
@@ -241,7 +241,7 @@ async function finish() {
         <button class="btn btn-ghost" :disabled="busy" @click="step--"><PhArrowLeft :size="16" /> Zurück</button>
         <button class="btn btn-primary btn-lg" :disabled="busy" @click="install">
           <span v-if="busy" class="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
-          Mediend installieren
+          Elysium CMS installieren
         </button>
       </div>
     </section>

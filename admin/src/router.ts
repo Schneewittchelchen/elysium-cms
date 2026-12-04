@@ -90,5 +90,5 @@ router.beforeEach(async (to) => {
 
 router.afterEach((to) => {
   const site = session.siteName ? ` · ${session.siteName}` : '';
-  document.title = `${to.meta.title ?? 'Mediend'}${site} — Mediend`;
+  document.title = `${to.meta.title ?? 'Elysium CMS'}${site} — Elysium CMS`;
 });

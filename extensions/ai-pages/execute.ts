@@ -1,4 +1,4 @@
-import type { ContentTypeDef, ExtensionContext, FieldDef } from '@mediend/server/extension';
+import type { ContentTypeDef, ExtensionContext, FieldDef } from '@elysium/server/extension';
 import type { Json } from './access';
 import type { Capabilities, SitePage, SiteState, Step, TypeField } from './agent';
 import { toElementData, usableTypes, type FillContext } from './fields';

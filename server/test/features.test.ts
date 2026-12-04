@@ -136,7 +136,7 @@ describe('Bilder', () => {
   it('liefert Varianten in Wunschgröße und -format', async () => {
     t = await createTestApp();
     const png = await sharp({ create: { width: 400, height: 200, channels: 3, background: '#336699' } }).png().toBuffer();
-    const boundary = '----mediend';
+    const boundary = '----elysium';
     const up = await t.req({
       method: 'POST',
       url: '/api/admin/media',
@@ -186,12 +186,12 @@ describe('Export & Import', () => {
     const produkte = await pageByTitle('Produkte');
     await api('PUT', `/api/admin/pages/${produkte.id}/translations/en`, { title: 'Products', slug: 'products', status: 'published' });
     const bundle = (await api('GET', '/api/admin/export')).json();
-    expect(bundle.format).toBe('mediend-export');
+    expect(bundle.format).toBe('elysium-export');
     await t.close();
 
     t = await createTestApp({ demo: false });
     await enableEnglish();
-    const boundary = '----mediend';
+    const boundary = '----elysium';
     const body = Buffer.concat([
       Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="mode"\r\n\r\nreplace\r\n`),
       Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="export.json"\r\nContent-Type: application/json\r\n\r\n`),
@@ -434,7 +434,7 @@ describe('Elemente kopieren & einfügen', () => {
 
 describe('Eigenes Logo & Favicon', () => {
   async function upload(name: string, data: Buffer, type: string) {
-    const boundary = '----mediendlogo';
+    const boundary = '----elysiumlogo';
     const res = await t.req({
       method: 'POST',
       url: '/api/admin/media',

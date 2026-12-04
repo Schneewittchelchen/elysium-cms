@@ -22,7 +22,7 @@ export async function qualityRoutes(app: FastifyInstance, ctx: AppContext) {
     const { externalLinks } = checkQuality(ctx, authOf(req).user.pageMounts);
     const urls = [...new Set(externalLinks.map((l) => l.url))];
     const checked = urls.slice(0, MAX_EXTERNAL);
-    const allowPrivate = !ctx.config.production || process.env.MEDIEND_WEBHOOKS_ALLOW_PRIVATE === 'true';
+    const allowPrivate = !ctx.config.production || process.env.ELYSIUM_WEBHOOKS_ALLOW_PRIVATE === 'true';
     const broken = new Map<string, string>();
     let next = 0;
     await Promise.all(

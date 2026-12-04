@@ -1,4 +1,4 @@
-import type { ContentTypeDef } from '@mediend/server/extension';
+import type { ContentTypeDef } from '@elysium/server/extension';
 import { ask, type Json, type ModelRequest } from './access';
 import { LINK_HINT, MEDIA_HINT, describeElement, elementSchema } from './fields';
 import { FORMATS } from './images';

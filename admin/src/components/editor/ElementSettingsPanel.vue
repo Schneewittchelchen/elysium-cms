@@ -160,7 +160,7 @@ const scheduleText = computed(() => {
         </div>
         <p class="text-[13px] leading-relaxed text-ink-3">
           Beschränkte Elemente bekommt nur ein Frontend, das sich ausweist:
-          <code class="rounded-xs bg-sunk px-1">?env=Staging</code> oder Header <code class="rounded-xs bg-sunk px-1">X-Mediend-Env: Staging</code>.
+          <code class="rounded-xs bg-sunk px-1">?env=Staging</code> oder Header <code class="rounded-xs bg-sunk px-1">X-Elysium-Env: Staging</code>.
         </p>
         <p v-if="errors['settings.environments'] || errors._" class="text-xs text-danger">{{ errors['settings.environments'] || errors._ }}</p>
       </div>

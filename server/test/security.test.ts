@@ -34,7 +34,7 @@ async function user(email: string, roleIds: number[]) {
 }
 
 function multipart(parts: { name: string; value?: string; filename?: string; type?: string; data?: Buffer }[]) {
-  const boundary = '----mediendsec';
+  const boundary = '----elysiumsec';
   const chunks: Buffer[] = [];
   for (const p of parts) {
     chunks.push(
@@ -124,7 +124,7 @@ describe('Seitenbereiche lassen sich nicht über die Benutzerverwaltung umgehen'
 
 describe('Import behandelt die Datei als nicht vertrauenswürdig', () => {
   const bundle = (over: object = {}) => ({
-    format: 'mediend-export',
+    format: 'elysium-export',
     version: 1,
     exportedAt: new Date().toISOString(),
     contentTypes: [],
@@ -327,7 +327,7 @@ describe('Zweite Prüfrunde', () => {
     const ext = await t.app.inject({ method: 'GET', url: '/page/gewinnspiel' });
     expect(ext.statusCode).toBe(301);
     expect(ext.headers.location).toBeUndefined();
-    expect(ext.headers['x-mediend-redirect']).toBe('https://fremd.example/p.json');
+    expect(ext.headers['x-elysium-redirect']).toBe('https://fremd.example/p.json');
     expect(ext.json().redirect.to).toBe('https://fremd.example/p.json');
 
     // Interne Weiterleitungen (gleiches Backend) behalten den Location-Header
@@ -354,7 +354,7 @@ describe('Zweite Prüfrunde', () => {
 
   it('über HTTPS trägt das Sitzungs-Cookie das Präfix __Host- und ein untergeschobenes Cookie zählt nicht', async () => {
     t = await createTestApp({ config: { trustProxy: parseTrustProxy('true') } });
-    const https = { 'x-forwarded-proto': 'https', 'x-requested-with': 'mediend' };
+    const https = { 'x-forwarded-proto': 'https', 'x-requested-with': 'elysium' };
     const login = await t.app.inject({ method: 'POST', url: '/api/auth/login', headers: https, payload: { email: 'ada@example.com', password: 'sehr-geheim-123' } });
     expect(login.statusCode, login.body).toBe(200);
     const cookie = login.cookies.find((c) => c.name.includes(SESSION_COOKIE))!;
@@ -409,13 +409,13 @@ describe('Dritte Prüfrunde: Rechte', () => {
   it('weist unangemeldete Anfragen ans Admin-API ab, bevor der Body gelesen wird – auch über kodierte Pfade', async () => {
     t = await createTestApp();
     const post = (url: string, headers: Record<string, string> = {}) =>
-      t.app.inject({ method: 'POST', url, headers: { 'content-type': 'application/json', 'x-requested-with': 'mediend', ...headers }, payload: '{"kaputt' });
+      t.app.inject({ method: 'POST', url, headers: { 'content-type': 'application/json', 'x-requested-with': 'elysium', ...headers }, payload: '{"kaputt' });
     // Kaputtes JSON ohne Anmeldung: 401 (nicht 400) – der Body wurde also gar nicht erst geparst
     expect((await post('/api/admin/import')).statusCode).toBe(401);
     expect((await post('/api/admin/redirects')).statusCode).toBe(401);
     expect((await post('/api/%61dmin/redirects')).statusCode).toBe(401);
     // Import nimmt nur Datei-Uploads an (kein riesiges JSON im Speicher)
-    const json = await t.req({ method: 'POST', url: '/api/admin/import', cookie: t.token, payload: { format: 'mediend-export' } });
+    const json = await t.req({ method: 'POST', url: '/api/admin/import', cookie: t.token, payload: { format: 'elysium-export' } });
     expect(json.statusCode, json.body).toBe(400);
 
     // Kodierte Pfade bekommen dieselben Schutzmaßnahmen wie die normalen
@@ -510,14 +510,14 @@ describe('Dritte Prüfrunde: Rechte', () => {
 
   it('Kontosperre gilt auch für gleichzeitig eintreffende Versuche', async () => {
     t = await createTestApp();
-    const attempt = (password: string) => t.app.inject({ method: 'POST', url: '/api/auth/login', headers: { 'x-requested-with': 'mediend' }, payload: { email: 'ada@example.com', password } });
+    const attempt = (password: string) => t.app.inject({ method: 'POST', url: '/api/auth/login', headers: { 'x-requested-with': 'elysium' }, payload: { email: 'ada@example.com', password } });
     // 9 falsche und 1 richtiger Versuch gleichzeitig (unter der IP-Drosselung): Sobald gesperrt ist, zählt auch der Treffer nicht
     const results = await Promise.all([...Array.from({ length: 9 }, () => attempt('falsch-falsch')), attempt('sehr-geheim-123')]);
     expect(results.at(-1)!.statusCode).toBe(401);
     // Gebremst wird nur dieser Absender – das Konto selbst bleibt für andere erreichbar (sonst könnte jeder jeden aussperren)
     const row = t.ctx.db.prepare('SELECT locked_until FROM users WHERE email = ?').get('ada@example.com') as { locked_until: string | null };
     expect(row.locked_until).toBeNull();
-    const other = await t.app.inject({ method: 'POST', url: '/api/auth/login', headers: { 'x-requested-with': 'mediend' }, payload: { email: 'ada@example.com', password: 'sehr-geheim-123' }, remoteAddress: '203.0.113.5' });
+    const other = await t.app.inject({ method: 'POST', url: '/api/auth/login', headers: { 'x-requested-with': 'elysium' }, payload: { email: 'ada@example.com', password: 'sehr-geheim-123' }, remoteAddress: '203.0.113.5' });
     expect(other.statusCode).toBe(200);
   });
 });
@@ -639,7 +639,7 @@ describe('Dritte Prüfrunde: Datenfluss', () => {
   it('Import: kaputte Bäume ändern nichts, zu lange Werte werden verworfen', async () => {
     t = await createTestApp();
     await page('Bestehend');
-    const base = { format: 'mediend-export', version: 1, exportedAt: new Date().toISOString(), contentTypes: [], media: [], redirects: [] };
+    const base = { format: 'elysium-export', version: 1, exportedAt: new Date().toISOString(), contentTypes: [], media: [], redirects: [] };
     const pg = (id: number, parentId: number | null, extra: object = {}) => ({ id, parentId, sorting: 0, title: `S${id}`, slug: `s${id}`, kind: 'page', status: 'draft', hiddenInNav: false, isHome: false, meta: {}, ...extra });
     // Zyklus: 1 → 2 → 1 – im Modus „ersetzen“ würde sonst alles gelöscht und nichts importiert
     const cyc = await importBundle({ ...base, pages: [pg(1, 2), pg(2, 1)] }, 'replace');

@@ -1,6 +1,6 @@
 /**
  * Website-Import: liest die Seiten einer bestehenden Website und macht daraus einen Auftrag an den Seiten-Assistenten,
- * der sie in Mediend nachbaut. Gelesen wird nur, was öffentlich im Netz steht – als Text, ohne Skripte auszuführen.
+ * der sie in Elysium CMS nachbaut. Gelesen wird nur, was öffentlich im Netz steht – als Text, ohne Skripte auszuführen.
  */
 
 export interface FetchedPage {

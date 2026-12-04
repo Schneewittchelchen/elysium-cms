@@ -13,7 +13,7 @@ afterEach(async () => {
 
 /** Prüft Dateien mit dem TypeScript-Compiler (strict) und gibt die Fehlermeldungen zurück */
 function check(files: Record<string, string>): string[] {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mediend-types-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-types-'));
   try {
     for (const [name, code] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), code);
     const program = ts.createProgram(Object.keys(files).map((f) => path.join(dir, f)), { strict: true, noEmit: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true });
@@ -36,9 +36,9 @@ describe('TypeScript-Typen und Vue-Gerüst', () => {
 
     // Eine echte Seite aus der Auslieferung muss ohne Typfehler in die erzeugten Typen passen …
     const page = (await t.req({ method: 'GET', url: '/page' })).body;
-    const usage = `import type { MediendPageResponse, MediendElement } from './mediend';
-const res: MediendPageResponse = ${page};
-function headline(el: MediendElement): string | null {
+    const usage = `import type { ElysiumPageResponse, ElysiumElement } from './elysium';
+const res: ElysiumPageResponse = ${page};
+function headline(el: ElysiumElement): string | null {
   // … und der Typ entscheidet über die Form der Daten
   if (el.type === 'hero') return el.data.headline;
   if (el.type === 'text-image') return el.data.image ? el.data.image.url : null;
@@ -46,9 +46,9 @@ function headline(el: MediendElement): string | null {
 }
 export const first = res.page.elements.map(headline);
 `;
-    expect(check({ 'mediend.ts': types, 'usage.ts': usage })).toEqual([]);
+    expect(check({ 'elysium.ts': types, 'usage.ts': usage })).toEqual([]);
     // … ein falscher Zugriff fällt auf
-    expect(check({ 'mediend.ts': types, 'bad.ts': `import type { MediendElement } from './mediend';\nexport const f = (el: MediendElement) => (el.type === 'hero' ? el.data.gibtEsNicht : null);\n` }).join(' ')).toContain('gibtEsNicht');
+    expect(check({ 'elysium.ts': types, 'bad.ts': `import type { ElysiumElement } from './elysium';\nexport const f = (el: ElysiumElement) => (el.type === 'hero' ? el.data.gibtEsNicht : null);\n` }).join(' ')).toContain('gibtEsNicht');
   // Der TypeScript-Compiler braucht hier einige Sekunden – unter Last mehr als das übliche Zeitlimit
   }, 30_000);
 
@@ -56,14 +56,14 @@ export const first = res.page.elements.map(headline);
     t = await createTestApp({ demo: true });
     const res = (await t.req({ method: 'GET', url: '/api/admin/content-types/text-image/component', cookie: t.token })).json() as { file: string; code: string };
     expect(res.file).toBe('TextImage.vue');
-    expect(res.code).toContain("import type { TextImageData } from '~/types/mediend';");
-    expect(res.code).toContain('<h2 v-if="data.headline" :data-mediend-field="`${fp ?? \'\'}headline`">{{ data.headline }}</h2>');
-    expect(res.code).toContain('<MediendRichText v-if="data.body" :doc="data.body" :field="`${fp ?? \'\'}body`" />');
-    expect(res.code).toContain('<MediendImage v-if="data.image" :image="data.image" :width="1200" />');
+    expect(res.code).toContain("import type { TextImageData } from '~/types/elysium';");
+    expect(res.code).toContain('<h2 v-if="data.headline" :data-elysium-field="`${fp ?? \'\'}headline`">{{ data.headline }}</h2>');
+    expect(res.code).toContain('<ElysiumRichText v-if="data.body" :doc="data.body" :field="`${fp ?? \'\'}body`" />');
+    expect(res.code).toContain('<ElysiumImage v-if="data.image" :image="data.image" :width="1200" />');
     // Listen und verschachtelte Elemente
     const faq = (await t.req({ method: 'GET', url: '/api/admin/content-types/faq/component', cookie: t.token })).json() as { code: string };
     expect(faq.code).toContain('v-for="(item, i) in data.items" :key="item._uid ?? i"');
     const columns = (await t.req({ method: 'GET', url: '/api/admin/content-types/columns/component', cookie: t.token })).json() as { code: string };
-    expect(columns.code).toContain('<MediendElements :elements="data.left ?? []" nested :prefix="`${fp ?? \'\'}left.`" />');
+    expect(columns.code).toContain('<ElysiumElements :elements="data.left ?? []" nested :prefix="`${fp ?? \'\'}left.`" />');
   });
 });

@@ -24,7 +24,7 @@ export interface TestApp {
 export async function createTestApp(
   opts: { install?: boolean; demo?: boolean; realExtensions?: boolean; config?: Partial<ReturnType<typeof loadConfig>> } & BuildOptions = {},
 ): Promise<TestApp> {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mediend-test-'));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-test-'));
   const config = loadConfig({
     dataDir,
     dbFile: path.join(dataDir, 'test.sqlite'),
@@ -40,7 +40,7 @@ export async function createTestApp(
   const req: TestApp['req'] = ({ cookie, headers, ...rest }) =>
     app.inject({
       ...rest,
-      headers: { 'x-requested-with': 'mediend', ...(cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {}), ...headers },
+      headers: { 'x-requested-with': 'elysium', ...(cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {}), ...headers },
     });
 
   const login = async (email: string, password: string) => {

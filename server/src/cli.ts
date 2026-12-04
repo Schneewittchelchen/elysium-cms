@@ -1,5 +1,5 @@
 /**
- * Mediend-CLI – Verwaltung ohne Browser.
+ * Elysium-CMS-CLI – Verwaltung ohne Browser.
  *
  *   npm run cli -- install              Interaktive Installation im Terminal
  *   npm run cli -- install --json       Installation aus JSON auf stdin (für Skripte/Installer)
@@ -64,7 +64,7 @@ async function readStdin(): Promise<string> {
 async function install() {
   const ctx = context();
   if (ctx.settings.isInstalled()) {
-    console.error('Mediend ist bereits installiert.');
+    console.error('Elysium CMS ist bereits installiert.');
     process.exit(1);
   }
 
@@ -79,7 +79,7 @@ async function install() {
     return;
   }
 
-  p.intro(' Mediend einrichten ');
+  p.intro(' Elysium CMS einrichten ');
   const input = await p.group(
     {
       siteName: () => p.text({ message: 'Name der Website', placeholder: 'Meine Website', validate: (v) => (v?.trim() ? undefined : 'Bitte gib einen Namen ein') }),
@@ -168,7 +168,7 @@ async function resetSecurity() {
 
 async function exportCmd() {
   const ctx = context();
-  const file = args.find((a) => !a.startsWith('--')) ?? `mediend-export-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = args.find((a) => !a.startsWith('--')) ?? `elysium-export-${new Date().toISOString().slice(0, 10)}.json`;
   const bundle = exportContent(ctx, { withFiles: args.includes('--files') });
   fs.writeFileSync(file, JSON.stringify(bundle, null, 2));
   console.log(`Exportiert: ${bundle.pages.length} Seiten, ${bundle.media.length} Dateien → ${file}`);
@@ -193,7 +193,7 @@ function status() {
   const count = (sql: string) => (ctx.db.prepare(sql).get() as { c: number }).c;
   const installed = ctx.settings.isInstalled();
   console.log(`
-  Mediend
+  Elysium CMS
   ───────────────────────────────
   Installiert   ${installed ? 'ja' : 'nein'}
   Website       ${installed ? ctx.settings.site().name : '–'}
@@ -235,7 +235,7 @@ async function restoreCmd() {
 
 function help() {
   console.log(`
-  Mediend CLI
+  Elysium CMS CLI
 
   npm run cli -- install            Interaktive Installation im Terminal
   npm run cli -- install --json     Installation aus JSON auf stdin

@@ -204,7 +204,7 @@ const devicesList = computed(() => (devicesTab.value === 'languages' ? plain(dat
 const eventsList = computed(() => plain(data.value?.events ?? []).slice(0, 10));
 
 const snippet = `<script src="${deliveryOrigin}/visits.js" defer><\/script>`;
-const eventSnippet = '<button data-mediend-event="Angebot angefragt">Anfragen</button>';
+const eventSnippet = '<button data-elysium-event="Angebot angefragt">Anfragen</button>';
 const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success('Kopiert'));
 </script>
 
@@ -222,7 +222,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
 
     <div v-if="loading && !data" class="h-72 animate-pulse rounded-md bg-sunk" />
     <div v-else-if="data && !data.hasData" class="card">
-      <EmptyState :icon="PhChartBar" title="Noch keine Zahlen" text="Damit Mediend zählen kann, muss die Website jeden Seitenaufruf melden. Dafür genügt eine Zeile im Kopf der Website.">
+      <EmptyState :icon="PhChartBar" title="Noch keine Zahlen" text="Damit Elysium CMS zählen kann, muss die Website jeden Seitenaufruf melden. Dafür genügt eine Zeile im Kopf der Website.">
         <button class="btn btn-primary" @click="setupOpen = true"><PhCode :size="15" /> So wird es eingebunden</button>
       </EmptyState>
     </div>
@@ -366,7 +366,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
       </div>
       <ul class="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-[14px] text-ink-2">
         <li>Es werden keine Cookies gesetzt und nichts im Browser gespeichert.</li>
-        <li>Gespeichert werden nur Summen je Tag. Wer da war, vergisst Mediend am nächsten Tag.</li>
+        <li>Gespeichert werden nur Summen je Tag. Wer da war, vergisst Elysium CMS am nächsten Tag.</li>
         <li>Heruntergeladene Dateien und Klicks auf Links zu anderen Websites zählt das Skript von selbst als Ereignis.</li>
       </ul>
       <h3 class="mt-5 text-[14.5px]">Eigene Ereignisse zählen</h3>

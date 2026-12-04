@@ -87,7 +87,7 @@ export function newRecoveryCodes(count = 10): string[] {
 
 const normalizeRecovery = (code: string) => code.toLowerCase().replace(/[^a-z2-7]/g, '');
 /** Gespeichert wird nur der Hash – wer die Datenbank liest, hat damit keine gültigen Codes */
-export const hashRecoveryCode = (code: string) => sha256(`mediend-recovery:${normalizeRecovery(code)}`);
+export const hashRecoveryCode = (code: string) => sha256(`elysium-recovery:${normalizeRecovery(code)}`);
 export const looksLikeRecoveryCode = (code: string) => normalizeRecovery(code).length === 10 && !/^\d{6}$/.test(code.replace(/\s/g, ''));
 
 /**

@@ -72,7 +72,7 @@ async function restore(v: Version) {
 <template>
   <section v-if="versions.length" class="mt-10">
     <h2 class="text-[17px] font-semibold tracking-[-0.01em]">Versionen</h2>
-    <p class="mt-1 mb-4 text-[14px] text-ink-3">Jede Veröffentlichung wird festgehalten. Beim Verwerfen oder Wiederherstellen sichert Mediend deinen Arbeitsstand – es geht nichts verloren.</p>
+    <p class="mt-1 mb-4 text-[14px] text-ink-3">Jede Veröffentlichung wird festgehalten. Beim Verwerfen oder Wiederherstellen sichert Elysium CMS deinen Arbeitsstand – es geht nichts verloren.</p>
     <ol class="flex flex-col gap-2">
       <li v-for="v in versions" :key="v.id" class="overflow-hidden rounded-[14px] border bg-surface" :class="v.live ? 'border-brand/40' : 'border-line'">
         <div class="flex items-center gap-4 px-5 py-3">

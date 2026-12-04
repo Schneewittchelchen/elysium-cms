@@ -13,8 +13,8 @@ export const passwordSchema = z
 
 export const emailSchema = z.email('Ungültige E-Mail-Adresse').max(200).transform((v) => v.toLowerCase());
 
-/** Hinter einem TLS-Proxy ohne MEDIEND_TRUST_PROXY sieht der Server nur http – die öffentliche URL verrät https */
-const isSecure = (req: FastifyRequest) => req.protocol === 'https' || (process.env.MEDIEND_PUBLIC_URL ?? '').startsWith('https://');
+/** Hinter einem TLS-Proxy ohne ELYSIUM_TRUST_PROXY sieht der Server nur http – die öffentliche URL verrät https */
+const isSecure = (req: FastifyRequest) => req.protocol === 'https' || (process.env.ELYSIUM_PUBLIC_URL ?? '').startsWith('https://');
 
 /**
  * Über HTTPS heißt das Cookie „__Host-…“: Browser akzeptieren dieses Präfix nur mit Secure, Path=/ und ohne Domain.

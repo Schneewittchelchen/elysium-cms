@@ -48,7 +48,7 @@
  "Der Name des Modells, wie ihn der Anbieter nennt. Unter „Einstellungen → KI“ steht die Liste des Anbieters zur Auswahl.": "The name of the model as the provider calls it. Under “Settings → AI” you can pick from the provider’s list.",
  "Bringt das Element „Formular“ mit (Kontakt, Anfrage …). Einsendungen landen im Backend unter „Formulare“ – mit Spam-Schutz, Aufbewahrungsfrist und optionaler Benachrichtigung.": "Adds the “Form” element (contact, inquiry …). Submissions arrive in the backend under “Forms” – with spam protection, a retention period and optional notification.",
  "Bei jeder Einsendung benachrichtigen (Adresse)": "Notify on every submission (address)",
- "Optional: Mediend schickt jede Einsendung als JSON an diese Adresse – z. B. an einen Dienst, der daraus eine E-Mail oder Chat-Nachricht macht.": "Optional: Mediend sends every submission as JSON to this address – e.g. to a service that turns it into an email or chat message.",
+ "Optional: Elysium CMS schickt jede Einsendung als JSON an diese Adresse – z. B. an einen Dienst, der daraus eine E-Mail oder Chat-Nachricht macht.": "Optional: Elysium CMS sends every submission as JSON to this address – e.g. to a service that turns it into an email or chat message.",
  "Einsendungen aufbewahren (Tage)": "Keep submissions (days)",
  "Ältere Einsendungen werden von selbst gelöscht. Ohne Angabe: 180 Tage.": "Older submissions are deleted automatically. Without a value: 180 days.",
  "Alte Einsendungen löschen": "Delete old submissions",
@@ -58,7 +58,7 @@
  "Benachrichtigt externe Dienste (z. B. Deploy-Hooks), wenn Seiten veröffentlicht, geändert oder gelöscht werden.": "Notifies external services (e.g. deploy hooks) when pages are published, changed or deleted.",
  "Webhook-URL": "Webhook URL",
  "Signatur-Secret": "Signing secret",
- "Wird als HMAC-SHA256 im Header X-Mediend-Signature mitgeschickt.": "Sent as HMAC-SHA256 in the X-Mediend-Signature header.",
+ "Wird als HMAC-SHA256 im Header X-Elysium-Signature mitgeschickt.": "Sent as HMAC-SHA256 in the X-Elysium-Signature header.",
  "Auslösen bei": "Trigger on",
  "Jeder Änderung an Seiten": "Every change to pages"
 }

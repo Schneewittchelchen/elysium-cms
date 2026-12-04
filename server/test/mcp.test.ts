@@ -78,7 +78,7 @@ describe('MCP: Protokoll', () => {
     const init = await rpc(bearer, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     expect(init.statusCode, init.body).toBe(200);
     expect(init.headers['cache-control']).toBe('no-store');
-    expect(init.json().result).toMatchObject({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'mediend' } });
+    expect(init.json().result).toMatchObject({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'elysium' } });
     expect(init.json().result.instructions).toContain('publish_page');
     // Unbekannte Version: der Server nennt seine neueste
     expect((await rpc(bearer, 'initialize', { protocolVersion: '1999-01-01' })).json().result.protocolVersion).toBe('2025-11-25');
@@ -239,7 +239,7 @@ describe('MCP: Rechte', () => {
     const bearer = await token();
     await tool(bearer, 'list_pages');
     for (const value of ['', 'x', 'undefined', '__proto__', 'constructor']) {
-      const res = await t.app.inject({ method: 'GET', url: '/api/admin/users', headers: { 'x-requested-with': 'mediend', 'x-mediend-agent-call': value } });
+      const res = await t.app.inject({ method: 'GET', url: '/api/admin/users', headers: { 'x-requested-with': 'elysium', 'x-elysium-agent-call': value } });
       expect(res.statusCode, value).toBe(401);
     }
     // Werkzeuge erreichen nur ihre festen Routen – die Benutzerverwaltung gehört nicht dazu

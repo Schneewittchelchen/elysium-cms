@@ -73,7 +73,7 @@ async function restore(v: PageVersion) {
 <template>
   <div>
     <p class="mb-5 max-w-[640px] text-[14px] text-ink-3">
-      Jede Veröffentlichung wird hier festgehalten. Beim Verwerfen oder Wiederherstellen sichert Mediend deinen Arbeitsstand automatisch – es geht nichts verloren.
+      Jede Veröffentlichung wird hier festgehalten. Beim Verwerfen oder Wiederherstellen sichert Elysium CMS deinen Arbeitsstand automatisch – es geht nichts verloren.
     </p>
 
     <div v-if="loading" class="flex flex-col gap-2">

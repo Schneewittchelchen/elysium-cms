@@ -1,4 +1,4 @@
-import { defineExtension, type ModuleBlock } from '@mediend/server/extension';
+import { defineExtension, type ModuleBlock } from '@elysium/server/extension';
 
 /**
  * Formulare: bringt das Element „Formular“ mit (Kontakt, Anfrage, Rückruf …). Redakteure stellen die Felder direkt
@@ -42,14 +42,14 @@ export default defineExtension({
   title: 'Formulare',
   version: '1.0.0',
   description: 'Bringt das Element „Formular“ mit (Kontakt, Anfrage …). Einsendungen landen im Backend unter „Formulare“ – mit Spam-Schutz, Aufbewahrungsfrist und optionaler Benachrichtigung.',
-  author: 'Mediend',
+  author: 'Elysium CMS',
   settings: [
     {
       key: 'notifyUrl',
       label: 'Bei jeder Einsendung benachrichtigen (Adresse)',
       type: 'text',
       placeholder: 'https://hooks.example.com/…',
-      help: 'Optional: Mediend schickt jede Einsendung als JSON an diese Adresse – z. B. an einen Dienst, der daraus eine E-Mail oder Chat-Nachricht macht.',
+      help: 'Optional: Elysium CMS schickt jede Einsendung als JSON an diese Adresse – z. B. an einen Dienst, der daraus eine E-Mail oder Chat-Nachricht macht.',
     },
     { key: 'keepDays', label: 'Einsendungen aufbewahren (Tage)', type: 'number', min: 1, max: 3650, placeholder: String(DEFAULT_KEEP_DAYS), help: 'Ältere Einsendungen werden von selbst gelöscht. Ohne Angabe: 180 Tage.' },
   ],
@@ -134,7 +134,7 @@ export default defineExtension({
       if (!url || !/^https?:\/\//i.test(url)) return;
       try {
         // ctx.post statt fetch: Die Adresse stellt jemand im Backend ein – sie darf nicht ins interne Netz zeigen
-        await ctx.post(url, { event: 'form:submitted', sentAt: new Date().toISOString(), data: entry }, { headers: { 'user-agent': 'Mediend-Formulare/1' } });
+        await ctx.post(url, { event: 'form:submitted', sentAt: new Date().toISOString(), data: entry }, { headers: { 'user-agent': 'Elysium-CMS-Formulare/1' } });
       } catch (err) {
         ctx.log.warn({ err }, 'Formulare: Benachrichtigung konnte nicht zugestellt werden');
       }
@@ -245,7 +245,7 @@ export default defineExtension({
             items: [
               { label: 'Neu', value: unread },
               { label: 'Gesamt', value: rows.length },
-              { label: 'Aufbewahrung', value: `${keepDays()} Tage`, hint: 'Ältere Einsendungen löscht Mediend von selbst – einstellbar unter Extensions.' },
+              { label: 'Aufbewahrung', value: `${keepDays()} Tage`, hint: 'Ältere Einsendungen löscht Elysium CMS von selbst – einstellbar unter Extensions.' },
             ],
           },
           {

@@ -9,7 +9,7 @@ import { errorMessage, fieldErrors, http } from '../lib/api';
 import { confirmDialog, relativeTime, toast } from '../lib/ui';
 
 /**
- * Webhooks: Bei gewählten Ereignissen (z. B. „Seite veröffentlicht“) schickt Mediend eine Nachricht an eine Adresse –
+ * Webhooks: Bei gewählten Ereignissen (z. B. „Seite veröffentlicht“) schickt Elysium CMS eine Nachricht an eine Adresse –
  * etwa, um den Build des Frontends anzustoßen. Mit Test-Knopf und Zustellprotokoll.
  */
 interface Delivery {
@@ -132,7 +132,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
       <div class="min-w-0 flex-1">
         <h2 class="text-[20px] font-semibold tracking-[-0.02em]">Webhooks</h2>
         <p class="mt-1 max-w-[640px] text-[14.5px] leading-relaxed text-ink-3">
-          Mediend meldet sich bei einer Adresse, sobald etwas passiert – zum Beispiel, um nach dem Veröffentlichen den Build des Frontends anzustoßen.
+          Elysium CMS meldet sich bei einer Adresse, sobald etwas passiert – zum Beispiel, um nach dem Veröffentlichen den Build des Frontends anzustoßen.
         </p>
       </div>
       <button class="btn" @click="openForm()"><PhPlus :size="15" weight="bold" /> Webhook anlegen</button>
@@ -184,7 +184,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
         <FieldWrap label="Name" required hint="Wofür ist er? z. B. „Frontend neu bauen“" :error="form.errors.name">
           <input v-model="form.name" class="input" maxlength="100" data-1p-ignore />
         </FieldWrap>
-        <FieldWrap label="Adresse" required hint="Dorthin schickt Mediend eine POST-Anfrage mit JSON." :error="form.errors.url">
+        <FieldWrap label="Adresse" required hint="Dorthin schickt Elysium CMS eine POST-Anfrage mit JSON." :error="form.errors.url">
           <input v-model="form.url" class="input input-mono" placeholder="https://api.example.com/build-hook" />
         </FieldWrap>
         <FieldWrap label="Bei diesen Ereignissen" required>
@@ -196,7 +196,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
           </div>
         </FieldWrap>
         <ToggleSwitch v-model="form.active" label="Eingeschaltet" description="Ausgeschaltet bleibt der Webhook erhalten, bekommt aber nichts." />
-        <FieldWrap v-if="form.secret" label="Geheimnis" hint="Damit ist jede Nachricht signiert: Header X-Mediend-Signature = „sha256=“ + HMAC-SHA256 des Nachrichtentexts.">
+        <FieldWrap v-if="form.secret" label="Geheimnis" hint="Damit ist jede Nachricht signiert: Header X-Elysium-Signature = „sha256=“ + HMAC-SHA256 des Nachrichtentexts.">
           <div class="flex items-center gap-2 rounded-sm border border-line bg-surface-2 py-1.5 pr-1.5 pl-3">
             <code class="min-w-0 flex-1 truncate text-[13px]">{{ form.secret }}</code>
             <button type="button" class="btn btn-sm" @click="copy(form.secret)"><PhCopy :size="14" /> Kopieren</button>

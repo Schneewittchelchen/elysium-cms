@@ -143,7 +143,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     if (!installed) {
       const path = pathOf(url);
       const allowed = path.startsWith('/api/install') || path.startsWith('/api/meta') || path.startsWith('/admin');
-      if (!allowed) throw new HttpError(503, 'NOT_INSTALLED', 'Mediend ist noch nicht installiert. Öffne /admin/install.');
+      if (!allowed) throw new HttpError(503, 'NOT_INSTALLED', 'Elysium CMS ist noch nicht installiert. Öffne /admin/install.');
     } else {
       // Interner Aufruf eines Agenten (MCP): Wer handelt, hat die MCP-Route bereits geprüft und für diesen einen Aufruf hinterlegt
       const agent = agentCall(req.headers[AGENT_CALL_HEADER]);
@@ -160,7 +160,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     // Ausnahme: die Meldung eines Seitenaufrufs. Sie kommt vom Browser der Website – ist dort jemand im Backend
     // angemeldet, hängt das Cookie zwar an, aber die Meldung tut nichts in seinem Namen.
     if (UNSAFE_METHODS.has(req.method) && (token || isAdminArea(url)) && pathOf(url) !== '/api/delivery/visit') {
-      if (req.headers['x-requested-with'] !== 'mediend') {
+      if (req.headers['x-requested-with'] !== 'elysium') {
         throw new HttpError(403, 'CSRF', 'Anfrage abgelehnt (CSRF-Schutz).');
       }
     }
