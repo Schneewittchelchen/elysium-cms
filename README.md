@@ -12,7 +12,7 @@ GET https://cms.example.com/page/products   →   the page "Products" as JSON
 
 It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.js process – no external database, no cloud service required.
 
-> **Status: alpha.** Elysium CMS is feature-rich and covered by tests, but it is young. Expect breaking changes until 1.0, and keep backups.
+> **Status: beta.** Elysium CMS is feature-rich and covered by tests, but it is young. Expect breaking changes until 1.0, and keep backups.
 
 ---
 
