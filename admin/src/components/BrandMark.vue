@@ -47,11 +47,12 @@ function onError() {
     <svg v-else :width="size" :height="size" viewBox="0 0 32 32" aria-hidden="true" class="shrink-0">
       <rect width="32" height="32" rx="9" fill="var(--brand)" />
       <path
-        d="M9 21.5v-7.2a2.3 2.3 0 0 1 4.6 0v7.2M13.6 14.3a2.3 2.3 0 0 1 4.6 0v7.2M18.2 14.3a2.3 2.3 0 0 1 4.6 0v7.2"
+        d="M21.5 10.5h-9.5v11h9.5M12 16h7.5"
         fill="none"
         stroke="var(--on-brand)"
-        stroke-width="2.1"
+        stroke-width="2.4"
         stroke-linecap="round"
+        stroke-linejoin="round"
       />
     </svg>
     <span v-if="wordmark" class="text-[18px] leading-none font-semibold tracking-[-0.03em] text-ink">Elysium CMS</span>
