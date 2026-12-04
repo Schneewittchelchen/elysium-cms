@@ -166,6 +166,7 @@ export async function verifyTree(dir: string, manifest: Manifest): Promise<void>
  * - `package.json` wird ohne `name` verglichen: Den setzt der Installer auf den Ordnernamen.
  * - `package-lock.json` zählt nie: npm schreibt sie bei jeder Installation neu.
  * - Fehlende Dateien zählen nicht: Da geht nichts verloren, das Update legt sie wieder an.
+ * - Dateien, die sich nicht lesen lassen (Rechte, gerade verschwunden), werden übersprungen statt zu werfen.
  */
 export async function changedCoreFiles(projectDir: string, manifest: Manifest | null): Promise<string[]> {
   if (!manifest) return [];
@@ -175,9 +176,15 @@ export async function changedCoreFiles(projectDir: string, manifest: Manifest | 
     const segments = safeSegments(file);
     if (!segments?.length) continue;
     const full = path.join(projectDir, ...segments);
-    if (!fs.lstatSync(full, { throwIfNoEntry: false })?.isFile()) continue;
     const expected = hash.toLowerCase();
-    if ((await sha256File(full)) === expected) continue;
+    let actual: string;
+    try {
+      if (!fs.lstatSync(full, { throwIfNoEntry: false })?.isFile()) continue;
+      actual = await sha256File(full);
+    } catch {
+      continue; // nicht lesbar (Rechte) oder zwischendurch verschwunden – lässt sich nicht vergleichen
+    }
+    if (actual === expected) continue;
     if (file === 'package.json' && packageJsonWithReleaseName(full) === expected) continue;
     changed.push(file);
   }

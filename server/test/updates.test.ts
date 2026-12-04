@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -198,6 +199,86 @@ describe('Updates erkennen', () => {
     t = await createTestApp({ config: { projectDir } });
     const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases: async () => [] });
     expect((await updates.status()).changedFiles).toEqual(['a.txt']);
+  });
+});
+
+/** Projektordner mit Manifest; `files` = Inhalt, den das Manifest erwartet (auf der Platte zunächst genau so) */
+function projectWithManifest(files: Record<string, string>) {
+  const projectDir = tmpDir();
+  const hashes: Record<string, string> = {};
+  for (const [name, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(projectDir, name)), { recursive: true });
+    fs.writeFileSync(path.join(projectDir, name), content);
+    hashes[name] = crypto.createHash('sha256').update(content).digest('hex');
+  }
+  const manifest = path.join(projectDir, '.elysium', 'manifest.json');
+  fs.mkdirSync(path.dirname(manifest), { recursive: true });
+  fs.writeFileSync(manifest, JSON.stringify({ version: '0.5.0', createdAt: '2026-12-01T10:00:00Z', files: hashes }));
+  return { projectDir, manifest };
+}
+
+describe('Geänderte Kerndateien', () => {
+  it('werden nicht bei jeder Statusabfrage neu berechnet – erst bei neuem Manifest, nach einer Prüfung oder nach ein paar Minuten', async () => {
+    const { projectDir, manifest } = projectWithManifest({ 'a.txt': 'original' });
+    t = await createTestApp({ config: { projectDir } });
+    const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases: async () => [], installed: '0.5.0' });
+    expect((await updates.status()).changedFiles).toEqual([]);
+
+    // Ändert sich die Datei, bleibt der gemerkte Stand: zweimal hintereinander gefragt = einmal gerechnet
+    fs.writeFileSync(path.join(projectDir, 'a.txt'), 'geändert');
+    expect((await updates.status()).changedFiles).toEqual([]);
+
+    // Neue Manifest-Datei (anderer Zeitstempel) → neu rechnen
+    const later = new Date(Date.now() + 5000);
+    fs.utimesSync(manifest, later, later);
+    expect((await updates.status()).changedFiles).toEqual(['a.txt']);
+
+    // Nach einer Prüfung auf Knopfdruck → neu rechnen
+    fs.writeFileSync(path.join(projectDir, 'a.txt'), 'original');
+    expect((await updates.status()).changedFiles).toEqual(['a.txt']);
+    await updates.check(true);
+    expect((await updates.status()).changedFiles).toEqual([]);
+
+    // Nach ein paar Minuten → neu rechnen
+    fs.writeFileSync(path.join(projectDir, 'a.txt'), 'wieder geändert');
+    expect((await updates.status()).changedFiles).toEqual([]);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 10 * 60_000);
+    try {
+      expect((await updates.status()).changedFiles).toEqual(['a.txt']);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('gleichzeitige Abfragen (mehrere offene Tabs) rechnen nur einmal', async () => {
+    const { projectDir } = projectWithManifest({ 'a.txt': 'original' });
+    t = await createTestApp({ config: { projectDir } });
+    const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases: async () => [], installed: '0.5.0' });
+    const open = vi.spyOn(fs, 'createReadStream');
+    try {
+      await Promise.all([updates.status(), updates.status(), updates.status()]);
+      await updates.status();
+      expect(open.mock.calls.filter(([file]) => String(file).endsWith('a.txt'))).toHaveLength(1);
+    } finally {
+      open.mockRestore();
+    }
+  });
+
+  it.skipIf(process.getuid?.() === 0)('eine unlesbare Kerndatei oder ein unlesbarer Ordner legt den Update-Reiter nicht lahm', async () => {
+    const { projectDir } = projectWithManifest({ 'a.txt': 'original', 'b.txt': 'original', 'sub/c.txt': 'original' });
+    fs.writeFileSync(path.join(projectDir, 'b.txt'), 'geändert');
+    fs.chmodSync(path.join(projectDir, 'a.txt'), 0o000);
+    fs.chmodSync(path.join(projectDir, 'sub'), 0o000);
+    try {
+      t = await createTestApp({ config: { projectDir }, fetchReleases: async () => [] });
+      const res = await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token });
+      expect(res.statusCode).toBe(200);
+      expect((res.json() as UpdateStatus).changedFiles).toEqual(['b.txt']);
+    } finally {
+      fs.chmodSync(path.join(projectDir, 'sub'), 0o755);
+      fs.chmodSync(path.join(projectDir, 'a.txt'), 0o644);
+    }
   });
 });
 

@@ -93,6 +93,22 @@ describe('Update-Dateien', () => {
     expect(await changedCoreFiles(project, manifest)).toEqual(['package.json', 'server/src/index.ts']);
   });
 
+  it.skipIf(process.getuid?.() === 0)('changedCoreFiles überspringt Dateien, die sich nicht lesen lassen', async () => {
+    const project = tmp();
+    write(path.join(project, 'a.txt'), 'original');
+    write(path.join(project, 'b.txt'), 'geändert');
+    write(path.join(project, 'sub', 'c.txt'), 'original');
+    const manifest: Manifest = { version: '1.0.0', createdAt: '2026-12-04T10:00:00.000Z', files: { 'a.txt': sha256('original'), 'b.txt': sha256('original'), 'sub/c.txt': sha256('original') } };
+    fs.chmodSync(path.join(project, 'a.txt'), 0o000);
+    fs.chmodSync(path.join(project, 'sub'), 0o000);
+    try {
+      expect(await changedCoreFiles(project, manifest)).toEqual(['b.txt']);
+    } finally {
+      fs.chmodSync(path.join(project, 'sub'), 0o755);
+      fs.chmodSync(path.join(project, 'a.txt'), 0o644);
+    }
+  });
+
   it('verifyArchive prüft die Zeile aus der .sha256-Datei', async () => {
     const dir = tmp();
     const file = path.join(dir, 'elysium-cms-1.0.0.tar.gz');

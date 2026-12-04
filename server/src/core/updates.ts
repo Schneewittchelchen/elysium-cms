@@ -23,6 +23,8 @@ const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 /** Release-Notizen werden gekürzt gespeichert – sie landen in den Einstellungen */
 const MAX_NOTES = 50_000;
+/** So lange gilt die Liste geänderter Kerndateien, bevor sie neu berechnet wird (sonst: neues Manifest, Prüfung) */
+const CHANGED_FILES_TTL = 5 * 60_000;
 
 export type ReleaseInfo = {
   version: string;
@@ -149,6 +151,9 @@ export class UpdateService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private readonly abort = new AbortController();
   private closed = false;
+  /** Gemerkte geänderte Kerndateien: Jede Berechnung liest und hasht alle Dateien des Manifests */
+  private changed: { key: string; at: number; files: string[] } | null = null;
+  private changing: Promise<string[]> | null = null;
 
   constructor(deps: UpdateServiceDeps) {
     this.settings = deps.settings;
@@ -173,6 +178,7 @@ export class UpdateService {
     if (this.running) return this.running;
     const last = this.cache()?.checkedAt;
     if (!force && last && Date.now() - Date.parse(last) < DAY) return;
+    this.changed = null; // geänderte Kerndateien bei der nächsten Statusabfrage frisch berechnen
     this.running = (async () => {
       try {
         const raw = await this.fetchReleases();
@@ -220,17 +226,56 @@ export class UpdateService {
     return out;
   }
 
+  /** Fortschritt eines laufenden Updates – kommt mit dem Update-Ablauf; bis dahin läuft nie eins */
+  private progress(): UpdateProgress | null {
+    return null;
+  }
+
+  /**
+   * Kerndateien, die von `.elysium/manifest.json` abweichen. Teuer (liest und hasht alle Dateien), deshalb gemerkt:
+   * neu berechnet erst bei geändertem Manifest, nach einer Prüfung oder nach ein paar Minuten – und nie, während ein
+   * Update läuft (dann werden genau diese Dateien getauscht). Gleichzeitige Abfragen teilen sich eine Berechnung.
+   * Wirft nie: Im Zweifel bleibt der letzte Stand.
+   */
+  private async changedFiles(): Promise<string[]> {
+    const file = path.join(this.config.projectDir, '.elysium', 'manifest.json');
+    let key: string | null;
+    try {
+      const stat = fs.statSync(file, { throwIfNoEntry: false });
+      key = stat ? `${stat.mtimeMs}:${stat.size}` : null;
+    } catch {
+      return this.changed?.files ?? [];
+    }
+    if (!key) return [];
+    if (this.changed && this.progress()) return this.changed.files;
+    if (this.changed?.key === key && Date.now() - this.changed.at < CHANGED_FILES_TTL) return this.changed.files;
+    if (this.changing) return this.changing;
+    this.changing = (async () => {
+      try {
+        const manifest = readManifest(file);
+        const files = manifest ? await changedCoreFiles(this.config.projectDir, manifest) : [];
+        this.changed = { key, at: Date.now(), files };
+        return files;
+      } catch (err) {
+        this.log.warn({ err }, 'Geänderte Programmdateien ließen sich nicht ermitteln');
+        return this.changed?.files ?? [];
+      } finally {
+        this.changing = null;
+      }
+    })();
+    return this.changing;
+  }
+
   async status(): Promise<UpdateStatus> {
     const newer = this.newer();
-    const manifest = readManifest(path.join(this.config.projectDir, '.elysium', 'manifest.json'));
     return {
       installed: this.installed,
       latest: newer[0] ?? null,
       newer,
       checkedAt: this.cache()?.checkedAt ?? null,
       blockers: this.blockers(),
-      changedFiles: manifest ? await changedCoreFiles(this.config.projectDir, manifest) : [],
-      progress: null,
+      changedFiles: await this.changedFiles(),
+      progress: this.progress(),
       lastResult: null,
       previous: null,
     };
