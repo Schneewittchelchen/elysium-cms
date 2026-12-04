@@ -278,6 +278,41 @@ export function buildDocs(origin: string): DocChapter[] {
           ],
         },
         {
+          title: 'Statistiken: Besucher und Aufrufe',
+          lead: 'Wie oft die Website aufgerufen wird – im Menüpunkt „Statistiken“.',
+          blocks: [
+            { list: ['**Kennzahlen** für 7, 30 oder 90 Tage oder 12 Monate, jeweils mit dem Vergleich zum Zeitraum davor: Besucher, Aufrufe, Seiten je Besuch, Anteil der Besuche mit nur einer Seite, Dauer je Besuch.', 'Oben rechts steht, wie viele Besucher **gerade auf der Website** sind (letzte fünf Minuten).', 'Der **Verlauf** zeigt Besucher oder Aufrufe je Tag; „Als Tabelle“ zeigt dieselben Zahlen zum Nachlesen.', '**Seiten:** die meistbesuchten – und mit welcher Seite Besuche beginnen („Einstieg“). Ein Klick führt in den Editor.', '**Herkunft:** verweisende Websites und Kampagnen (Links mit `?utm_campaign=Name`, z. B. aus dem Newsletter).', '**Geräte:** Smartphone, Tablet oder Computer – dazu Browser, System und Sprache.', '**Ereignisse:** heruntergeladene Dateien und Klicks auf Links zu anderen Websites zählen von selbst; eigene wie „Formular abgeschickt“ lassen sich ergänzen.', 'Für die Übersicht gibt es zwei Widgets dazu: **Besucher** und **Meistbesuchte Seiten** („Übersicht anpassen“).'] },
+            { p: 'Gezählt wird ohne Cookies. Besucher zählen je Tag: Wer an zwei Tagen kommt, zählt zweimal. Suchmaschinen und die Vorschau im Backend zählen nicht mit – eigene Besuche auf der Website schon.' },
+            { note: 'Zahlen gibt es erst, wenn die Website ihre Aufrufe meldet – einmalig einzurichten, siehe „Statistiken einbinden“ im Kapitel für Entwickler oder der Knopf „Einbinden“ in der Ansicht.' },
+          ],
+        },
+        {
+          title: 'Qualitätssicherung: vor dem Veröffentlichen prüfen',
+          lead: 'Der Menüpunkt „Qualitätssicherung“ sammelt über alle Seiten, was auffallen sollte.',
+          blocks: [
+            { table: [['Links ins Leere', 'Buttons und Textlinks zu gelöschten oder unveröffentlichten Seiten'], ['Externe Links', 'auf Knopfdruck wirklich aufgerufen'], ['Pflichtfelder leer', 'Elemente, die so nicht vollständig sind'], ['Platzhalter vergessen', '„Überschrift“ und Beispieltexte aus neu eingefügten Elementen'], ['Bilder ohne Alt-Text', 'für Screenreader und Suchmaschinen'], ['SEO-Angaben fehlen', 'Titel oder Beschreibung'], ['Übersetzung fehlt', 'bei mehreren Sprachen']], head: ['Hinweis', 'Bedeutet'] },
+            { p: 'Geprüft wird der Arbeitsstand – also das, was als Nächstes live gehen würde. Von jedem Hinweis führt ein Knopf direkt zur Seite.' },
+          ],
+        },
+        {
+          title: 'Vorlagen und globale Blöcke',
+          lead: 'Einmal bauen, mehrfach verwenden – als Kopie oder als ein gemeinsamer Inhalt.',
+          blocks: [
+            { table: [['Vorlage', 'gespeichertes Element oder ganze Seite; beim Einfügen entstehen **eigenständige Kopien**'], ['Globaler Block', 'wird an **einer** Stelle gepflegt und erscheint auf jeder Seite, die ihn zeigt – z. B. ein Kontakt-Band']], head: ['Was', 'Verhält sich so'] },
+            { list: ['**Speichern:** Menü (···) am Element → „Als Vorlage speichern“ oder „Als globalen Block“. Eine ganze Seite: Menü (···) im Seitenbaum.', '**Einfügen:** „Element hinzufügen“ → Reiter „Vorlagen“ bzw. „Globale Blöcke“. Neue Seiten können mit einer Seiten-Vorlage starten.', '**Pflegen:** Bausteine → Globale Blöcke. „Vom Block lösen“ am Element macht daraus wieder ein gewöhnliches Element mit demselben Inhalt.'] },
+            { note: 'Ein globaler Block wirkt sofort – auch auf veröffentlichten Seiten. Ändern darf ihn deshalb nur, wer veröffentlichen darf.' },
+          ],
+        },
+        {
+          title: 'Veröffentlichungen: mehrere Seiten gemeinsam',
+          lead: 'Mehrere Seiten und Datensätze sammeln – alles geht in einem Zug online.',
+          blocks: [
+            { list: ['Unter **Veröffentlichungen** eine anlegen und Seiten oder Datensätze hinzufügen – oder direkt im Editor: Status der Seite → „Gemeinsam veröffentlichen“.', 'Die Liste zeigt vorab, was passieren wird: **geht online**, **wird aktualisiert** oder **keine Änderung**.', '„Jetzt veröffentlichen“ – oder **Termin** setzen („Montag, 9 Uhr“).'] },
+            { p: 'Veröffentlicht wird der Stand, den die Einträge in dem Moment haben; bis dahin arbeitest du normal weiter. Es gilt ganz oder gar nicht: Scheitert ein Eintrag (z. B. ein Pflichtfeld fehlt), geht nichts online.' },
+            { note: 'Ein Termin läuft mit den Rechten der Person, die ihn gesetzt hat – so, wie sie zum Zeitpunkt der Veröffentlichung sind. Klappt es nicht, steht der Grund an der Veröffentlichung.' },
+          ],
+        },
+        {
           title: 'Zusammen arbeiten',
           lead: 'Sehen, wer da ist – und Notizen hinterlassen.',
           blocks: [{ list: ['Im Kopf des Editors steht, wer die Seite gerade auch offen hat.', '**Kommentare** zur Seite oder zu einem Element, zum Abhaken.', 'Speichert jemand dasselbe Element, fragt Mediend nach, statt zu überschreiben.'] }],

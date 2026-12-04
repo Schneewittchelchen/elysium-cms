@@ -196,19 +196,49 @@
     var left = r.left + window.scrollX;
     var parts = ui.children;
     // Werkzeuge über der oberen rechten Ecke – außerhalb, damit sie nichts vom Element verdecken (z. B. das „+“ eines
-    // Akkordeons). Nur wenn darüber kein Platz ist (Element am oberen Rand), rücken sie hinein.
-    var toolsHeight = parts[0].offsetHeight || 34;
-    var outside = r.top >= toolsHeight + 10;
-    var key = [top, left, r.width, r.height, outside].join(',');
+    // Akkordeons). Die Vorschau ist im Editor oft verkleinert – die Knöpfe gleichen das aus (uiScale).
+    // Eine einzige, durchgehende Regel, damit beim Scrollen nichts springt: Die Leiste sitzt über dem Element; reicht
+    // der Platz darüber nicht (Element am oberen Rand oder sein Anfang schon weggescrollt), steht sie fest am oberen
+    // Rand des Fensters – unter einer festen Kopfzeile der Website – und verlässt das Bild erst mit dem Ende des Elements.
+    var h = (parts[0].offsetHeight || 38) * uiScale;
+    var min = topInset + 8;
+    var above = r.top - h - 6 * uiScale;
+    var mode = above >= min ? 'above' : r.bottom - h - 10 >= min ? 'pinned' : 'end';
+    var toolsTop = mode === 'above' ? top - h - 6 * uiScale : mode === 'pinned' ? min : Math.max(4, top + r.height - h - 10);
+    var right = r.left + r.width - 10 - parts[0].offsetWidth;
+    var toolsLeft = Math.max(4, mode === 'pinned' ? right : right + window.scrollX);
+    var key = [mode, toolsTop, toolsLeft, top, left, r.width, r.height, uiScale].join(',');
     if (key === placed) return;
     placed = key;
+    // Fest am Fensterrand statt mitgeführt: so ruckelt beim Scrollen nichts
+    parts[0].style.position = mode === 'pinned' ? 'fixed' : 'absolute';
+    parts[0].style.transformOrigin = 'right top';
+    parts[0].style.transform = 'scale(' + uiScale + ')';
+    parts[0].style.top = toolsTop + 'px';
+    parts[0].style.left = toolsLeft + 'px';
     // Die beiden „+“ sitzen mittig auf der oberen und unteren Kante
-    parts[0].style.top = (outside ? top - toolsHeight - 6 : top + 10) + 'px';
-    parts[0].style.left = Math.max(4, left + r.width - 10 - parts[0].offsetWidth) + 'px';
+    parts[1].style.transform = parts[2].style.transform = 'translate(-50%,-50%) scale(' + uiScale + ')';
     parts[1].style.top = top + 'px';
     parts[1].style.left = left + r.width / 2 + 'px';
     parts[2].style.top = top + r.height + 'px';
     parts[2].style.left = left + r.width / 2 + 'px';
+  }
+  /** Höhe einer Kopfzeile, die die Website oben festhält (fixed/sticky) – darunter bleibt die Leiste stehen */
+  var topInset = 0;
+  function measureInset() {
+    topInset = 0;
+    var stack = document.elementsFromPoint ? document.elementsFromPoint(Math.round(window.innerWidth / 2), 4) : [];
+    for (var i = 0; i < stack.length; i++) {
+      for (var n = stack[i]; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+        if (n.closest('[data-mediend-ui]')) break;
+        var pos = getComputedStyle(n).position;
+        if (pos !== 'fixed' && pos !== 'sticky') continue;
+        var box = n.getBoundingClientRect();
+        if (box.top <= 4 && box.bottom < window.innerHeight / 3 && box.width > window.innerWidth / 2) topInset = Math.max(topInset, box.bottom);
+        break;
+      }
+      if (topInset) break;
+    }
   }
   /** Solange die Knöpfe zu sehen sind, folgen sie ihrem Element (Bilder laden nach, das Frontend zeichnet neu, …) */
   function follow() {

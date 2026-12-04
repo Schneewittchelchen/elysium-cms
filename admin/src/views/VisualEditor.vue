@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import { PhCursorText, PhEyeSlash, PhNotePencil, PhPlus, PhRocketLaunch, PhSliders, PhTranslate, PhWarning, PhX } from '@phosphor-icons/vue';
+import { PhCursorText, PhEyeSlash, PhNotePencil, PhPlus, PhRocketLaunch, PhSliders, PhSparkle, PhWarning, PhX } from '@phosphor-icons/vue';
 import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsPanel.vue';
 import PreviewPane, { type Anchor, type Hit, type StructureAction } from '../components/editor/PreviewPane.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
 import CollabBar from '../components/editor/CollabBar.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import ElementSettingsPanel from '../components/editor/ElementSettingsPanel.vue';
+import LanguageMenu, { type LanguageState } from '../components/LanguageMenu.vue';
+import { autoTranslate, canAutoTranslate } from '../lib/translate';
 import { errorMessage, http } from '../lib/api';
-import { EDITOR_RELOAD, loadEditorActions, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
+import { EDITOR_RELOAD, editorActionBusy, editorActions, loadEditorActions, loadPages, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, storage, toast } from '../lib/ui';
 import { containerOf, linkFieldFor, mediaFieldFor, partAt, withPart, type Path } from '../lib/fieldPaths';
@@ -50,16 +52,50 @@ async function loadTranslation() {
 }
 
 async function switchLang(code: string) {
+  if (code === lang.value) return;
   if (dirtyCount.value && !(await confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Beim Sprachwechsel gehen ungespeicherte Änderungen verloren.', confirmLabel: 'Wechseln', danger: true }))) return;
+  translation.value = null;
+  translationPath.value = null;
+  elementTranslations.value = {};
   lang.value = code;
   drafts.value = [];
-  await loadTranslation().catch((e) => toast.error(errorMessage(e)));
+  dirtyCount.value = 0;
+  try {
+    await loadTranslation();
+  } catch (e) {
+    return void toast.error(errorMessage(e));
+  }
 }
 
-const langState = (code: string) => {
+const langState = (code: string): LanguageState => {
   if (code === defaultLang.value) return 'default';
   return page.value?.translations.find((x) => x.lang === code)?.status ?? 'missing';
 };
+
+// ---------------------------------------------------------------- Mit KI übersetzen
+const aiFor = (code: string) => code !== defaultLang.value && page.value?.kind === 'page' && can('pages.edit') && canAutoTranslate(code);
+const hasTranslation = computed(() => !!translation.value || Object.keys(elementTranslations.value).length > 0);
+const aiTranslating = ref(false);
+
+async function translateWithAi() {
+  if (!page.value || !translating.value || aiTranslating.value || editorActionBusy.value) return;
+  if (dirtyCount.value) return void toast.error('Bitte erst speichern – übersetzt wird der gespeicherte Stand.');
+  if (hasTranslation.value) {
+    const ok = await confirmDialog({ title: 'Neu übersetzen?', message: `Die KI übersetzt die Seite neu aus dem Original. Was bisher in ${langName.value} steht, wird ersetzt.`, confirmLabel: 'Neu übersetzen' });
+    if (!ok) return;
+  }
+  aiTranslating.value = true;
+  try {
+    const message = await autoTranslate(page.value.id, lang.value);
+    await onDiscarded();
+    void loadPages().catch(() => undefined);
+    toast.success(message);
+  } catch (e) {
+    toast.error(errorMessage(e));
+  } finally {
+    aiTranslating.value = false;
+  }
+}
 
 // Im Baum verschoben/umbenannt → Pfad hier sofort nachziehen (die Vorschau lädt dann die neue Adresse)
 syncPageWithTree(page, () => void loadTranslation().catch(() => {}));
@@ -280,9 +316,10 @@ const panelKey = ref(0);
 async function onDiscarded() {
   const detail = await http.get<PageDetail>(`/api/admin/pages/${id.value}`);
   elements.value = detail.elements;
+  if (page.value) page.value.translations = detail.translations;
+  await loadTranslation();
   drafts.value = [];
   panelKey.value++;
-  await loadTranslation();
   requestAnimationFrame(() => preview.value?.refresh());
 }
 
@@ -361,25 +398,18 @@ onBeforeUnmount(() => {
 
       <span class="flex-1" />
 
-      <div v-if="session.languages.length > 1" class="seg seg-sm">
-        <PhTranslate :size="15" class="mx-1.5 text-ink-3" />
-        <button
-          v-for="l in session.languages"
-          :key="l.code"
-          type="button"
-          class="seg-item px-2.5 text-[13px] font-semibold uppercase"
-          :aria-pressed="lang === l.code"
-          :title="l.name"
-          @click="switchLang(l.code)"
-        >
-          {{ l.code }}
-          <span
-            v-if="langState(l.code) !== 'default'"
-            class="size-1.5 rounded-full"
-            :class="{ 'bg-published': langState(l.code) === 'published', 'shadow-[inset_0_0_0_1.5px_var(--draft)]': langState(l.code) === 'draft', 'bg-line-strong': langState(l.code) === 'missing' }"
-          />
-        </button>
-      </div>
+      <button
+        v-if="translating && aiFor(lang)"
+        type="button"
+        class="btn"
+        :class="aiTranslating && 'ai-working'"
+        :disabled="!!editorActionBusy"
+        title="Titel, SEO-Angaben und alle Elemente von der KI übersetzen lassen"
+        @click="translateWithAi"
+      >
+        <PhSparkle :size="16" weight="fill" class="ai-icon" /> {{ aiTranslating ? 'Übersetzt …' : 'Mit KI übersetzen' }}
+      </button>
+      <LanguageMenu v-if="session.languages.length > 1" :current="lang" :state="langState" :disabled="aiTranslating" button-class="btn" @select="switchLang" />
 
       <CollabBar :page-id="page.id" :elements="elements" @focus="showElement" />
       <RouterLink :to="`/pages/${page.id}`" class="btn hover:no-underline" title="Eigenschaften, SEO und Formular-Ansicht">

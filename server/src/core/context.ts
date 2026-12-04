@@ -78,7 +78,8 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
   const trash = new TrashService(db, pages, records);
   const webhooks = new WebhookService(db, log, allowPrivateTargets);
   extensions.onAny((event, payload) => webhooks.dispatch(event, payload));
-  const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions, records);
+  const library = new LibraryService(db);
+  const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions, records, library);
   const values: ValueContext = {
     mediaExists: (id) => media.exists(id),
     pageExists: (id) => pages.exists(id),

@@ -141,8 +141,11 @@ defineExpose({
   },
 });
 
-/** Zählt bei jedem gespeicherten Stand hoch – die Miniaturen holen sich dann den neuen */
-const revision = ref(0);
+/**
+ * Zählt bei jedem gespeicherten Stand hoch – die Miniaturen holen sich dann den neuen. Beginnt bei jedem Aufbau der
+ * Liste mit einem frischen Wert: Nach „Mit KI übersetzen“ oder dem Neuladen zeigt die Vorschau sonst den alten Stand.
+ */
+const revision = ref(Date.now());
 const thumb = computed(() => (props.previewPath ? { path: props.previewPath, revision: revision.value } : null));
 const thumbsOn = computed({ get: () => thumbs.enabled, set: setThumbnails });
 
