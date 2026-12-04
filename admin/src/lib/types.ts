@@ -44,6 +44,8 @@ export interface User {
   roles: { id: number; name: string }[];
   permissions: string[];
   pageMounts: number[] | null;
+  /** Gewählte Sprache der Oberfläche; null = Standard (Deutsch) */
+  uiLanguage: string | null;
 }
 
 export type PageKind = 'page' | 'folder' | 'link';
@@ -298,6 +300,8 @@ export interface AdminUser {
   /** Anzahl hinterlegter Passkeys */
   passkeys: number;
   roles: { id: number; name: string }[];
+  /** Sprache der Oberfläche; null = Standard (Deutsch) */
+  uiLanguage: string | null;
 }
 
 export interface ApiToken {

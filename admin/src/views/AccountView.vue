@@ -7,8 +7,9 @@ import SecurityPanel from '../components/SecurityPanel.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadSession, session } from '../lib/session';
 import { toast } from '../lib/ui';
+import { UI_LANGUAGES, applyUiLanguage, uiLanguage } from '../lib/i18n';
 
-const profile = reactive({ name: session.user?.name ?? '', email: session.user?.email ?? '', password: '', errors: {} as Record<string, string>, busy: false });
+const profile = reactive({ name: session.user?.name ?? '', email: session.user?.email ?? '', language: session.user?.uiLanguage ?? uiLanguage, password: '', errors: {} as Record<string, string>, busy: false });
 /** Die E-Mail-Adresse ist der Anmeldename – sie zu ändern braucht das aktuelle Passwort */
 const emailChanged = computed(() => profile.email.trim().toLowerCase() !== (session.user?.email ?? '').toLowerCase());
 const pw = reactive({ current: '', next: '', confirm: '', errors: {} as Record<string, string>, busy: false });
@@ -17,8 +18,10 @@ async function saveProfile() {
   profile.busy = true;
   profile.errors = {};
   try {
-    await http.patch('/api/auth/me', { name: profile.name, email: profile.email, currentPassword: emailChanged.value ? profile.password : undefined });
+    await http.patch('/api/auth/me', { name: profile.name, email: profile.email, uiLanguage: profile.language, currentPassword: emailChanged.value ? profile.password : undefined });
     profile.password = '';
+    // Andere Sprache gewählt: Die Oberfläche lädt neu und erscheint in der neuen Sprache
+    applyUiLanguage(profile.language);
     await loadSession(true);
     toast.success('Profil gespeichert');
   } catch (err) {
@@ -60,6 +63,11 @@ async function changePassword() {
         <div class="grid gap-5 p-6 sm:grid-cols-2">
           <FieldWrap label="Name" :error="profile.errors.name"><input v-model="profile.name" class="input" autocomplete="name" /></FieldWrap>
           <FieldWrap label="E-Mail" :error="profile.errors.email"><input v-model="profile.email" class="input" type="email" autocomplete="email" /></FieldWrap>
+          <FieldWrap label="Sprache der Oberfläche" hint="Gilt nur für dich – andere Benutzer wählen ihre eigene." for="ui-language">
+            <select id="ui-language" v-model="profile.language" class="select">
+              <option v-for="l in UI_LANGUAGES" :key="l.code" :value="l.code" translate="no">{{ l.name }}</option>
+            </select>
+          </FieldWrap>
           <FieldWrap v-if="emailChanged" label="Aktuelles Passwort" hint="Mit der E-Mail-Adresse meldest du dich an – deshalb zur Sicherheit dein Passwort.">
             <input v-model="profile.password" class="input" type="password" autocomplete="current-password" required />
           </FieldWrap>

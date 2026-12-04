@@ -1,3 +1,4 @@
+import { t as translate, uiLanguage } from './i18n';
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -8,6 +9,29 @@ export class ApiError extends Error {
     public readonly details: unknown = undefined,
   ) {
     super(message);
+  }
+}
+
+/**
+ * Texte, die der Server für die Oberfläche mitliefert, erscheinen in der Sprache der Oberfläche: Rechte, Menüpunkte,
+ * Aktionen und Einstellungen der Extensions. Nur diese Antworten und nur diese Felder – Inhalte der Website (Titel,
+ * Texte, eigene Inhaltstypen) bleiben unangetastet, und was ein Formular zurückspeichert (`settings`), ebenso.
+ */
+const SERVER_TEXTS: { url: RegExp; keys: Set<string> }[] = [
+  { url: /^\/api\/admin\/permissions$/, keys: new Set(['label', 'group']) },
+  { url: /^\/api\/admin\/modules$/, keys: new Set(['label', 'extensionTitle']) },
+  { url: /^\/api\/admin\/editor-actions$/, keys: new Set(['label', 'hint', 'placeholder']) },
+  { url: /^\/api\/admin\/extensions$/, keys: new Set(['title', 'description', 'label', 'help']) },
+];
+function localize(value: unknown, keys: Set<string>): void {
+  if (Array.isArray(value)) for (const item of value) localize(item, keys);
+  else if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const [key, item] of Object.entries(record)) {
+      if (key === 'settings') continue;
+      if (typeof item === 'string' && keys.has(key)) record[key] = translate(item);
+      else localize(item, keys);
+    }
   }
 }
 
@@ -42,7 +66,13 @@ export async function api<T = unknown>(path: string, options: { method?: string;
 
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/')) unauthorizedHandler?.();
-    throw new ApiError(res.status, data?.error ?? 'ERROR', data?.message ?? `Fehler ${res.status}`, data?.details?.fields ?? {}, data?.details);
+    // Meldungen des Servers: übersetzt, wo das Wörterbuch sie kennt
+    const fields = Object.fromEntries(Object.entries((data?.details?.fields ?? {}) as Record<string, string>).map(([k, v]) => [k, typeof v === 'string' ? translate(v) : v]));
+    throw new ApiError(res.status, data?.error ?? 'ERROR', typeof data?.message === 'string' ? translate(data.message) : `Fehler ${res.status}`, fields, data?.details);
+  }
+  if (uiLanguage !== 'de' && (options.method ?? 'GET') === 'GET') {
+    const texts = SERVER_TEXTS.find((s) => s.url.test(path.split('?')[0]!));
+    if (texts) localize(data, texts.keys);
   }
   return data as T;
 }

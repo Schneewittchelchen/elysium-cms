@@ -277,6 +277,57 @@ Ein Agent-Token handelt **als das Konto, das ihn angelegt hat** – mit dessen h
 
 Werkzeuge: `site_info`, `list_pages`, `get_page`, `list_content_types`, `search`, `list_records`, `get_record`, `list_media`, `get_page_translation` (lesen) · `create_page`, `update_page`, `move_page`, `publish_page`, `unpublish_page`, `delete_page`, `add_element`, `update_element`, `move_element`, `delete_element`, `create_record`, `update_record`, `publish_record`, `unpublish_record`, `delete_record`, `update_media`, `set_page_translation`, `set_element_translation` (schreiben).
 
+### Sprache der Oberfläche
+
+Jede Person sieht das Backend in ihrer Sprache: Deutsch, English, Français, Español, Italiano, Nederlands, 中文 oder 日本語. Gewählt wird unter **Mein Konto → Sprache der Oberfläche** – oder für andere in der Benutzerverwaltung (Benutzer bearbeiten). Die Wahl wird am Benutzer gespeichert und gilt auf jedem Gerät; mit den Sprachen der Website hat sie nichts zu tun. Geladen wird nur das Wörterbuch der gewählten Sprache.
+
+**So funktioniert es:** Im Quelltext der Oberfläche stehen die Texte weiter auf Deutsch. Beim Bauen macht ein Vite-Plugin (`admin/i18n/`) sie übersetzbar – fester Text in Vorlagen, Beschriftungs-Attribute und Texte in Zeichenketten –, ohne dass etwas von Hand markiert wird. Der deutsche Text ist der Schlüssel: Steht er im Wörterbuch der gewählten Sprache, erscheint die Übersetzung, sonst der deutsche Text.
+
+| Datei | Inhalt |
+| --- | --- |
+| `admin/src/locales/<kürzel>.json` | Texte der Oberfläche: deutsch → Zielsprache (`en`, `fr`, `es`, `it`, `nl`, `zh`, `ja`) |
+| `admin/src/locales/<kürzel>.server.json` | Texte, die der Server mitliefert: Rechte, Menüpunkte und Einstellungen der Extensions |
+| `admin/src/locales/<kürzel>.docs.json` | Texte der Dokumentation im Backend (`admin/src/lib/docs.ts`) |
+| `admin/i18n/transform.mjs` | Erkennung der Texte (was übersetzt wird und was nicht) |
+
+- **Neue Texte:** `npm run i18n -- --missing` (im Ordner `admin`) zeigt, was noch keine Übersetzung hat. Fehlende Texte erscheinen deutsch – nichts geht kaputt.
+- **Neue Sprache:** Wörterbücher `admin/src/locales/<kürzel>.json` und `<kürzel>.server.json` anlegen, in `admin/src/lib/i18n.ts` und in `server/src/auth/session.ts` (jeweils `UI_LANGUAGES`) eintragen.
+- **Qualität:** Alle Übersetzungen sind maschinell erstellt und nicht von Muttersprachlern geprüft. Sätze, die um einen eingesetzten Wert herum gebaut sind, können holprig klingen – besonders auf Chinesisch und Japanisch.
+- **Regeln der Erkennung:** Zeichenketten zählen als Text, wenn sie einen Großbuchstaben oder Umlaut enthalten; kleingeschriebene Wörter ohne Umlaut („keine“, „mehr“) stehen in einer Liste in `transform.mjs`. Was mit `===` verglichen wird, bleibt wörtlich – sichtbare Texte deshalb nie als Kennung vergleichen.
+- **Noch deutsch:** Fehlermeldungen des Servers und die Ansichten der Extensions (z. B. der Seiten-Assistent). Die Dokumentation im Backend ist mitübersetzt (`<kürzel>.docs.json`).
+
+### Statistiken (Besucher und Aufrufe)
+
+Unter **Statistiken** zeigt das Backend für 7/30/90 Tage oder 12 Monate: Besucher, Aufrufe, Seiten je Besuch, den Anteil der Besuche mit nur einer Seite und die Dauer je Besuch – dazu, wie viele gerade auf der Website sind, die meistbesuchten Seiten und Einstiegsseiten, Herkunft (Websites, Kampagnen über `utm_campaign`), Geräte (Geräteart, Browser, System, Sprache) und Ereignisse. Gezählt wird, was die Website meldet – ohne Cookies:
+
+```html
+<script src="https://cms.example.com/visits.js" defer></script>
+```
+
+Das Skript meldet den ersten Aufruf und jeden Seitenwechsel (auch ohne Neuladen) an `POST /api/delivery/visit`, dazu Downloads und Klicks auf externe Links als Ereignis; in der Vorschau des Backends bleibt es stumm. Eigene Ereignisse: `data-mediend-event="Angebot angefragt"` an einem Knopf oder `mediendVisits.event('Name')`. Ohne fremdes Skript geht es genauso (freiwillig zusätzlich `w` = Fensterbreite, `c` = Kampagne; ein Ereignis ist `{ "e": "Name" }`):
+
+```js
+navigator.sendBeacon('https://cms.example.com/api/delivery/visit', JSON.stringify({ p: location.pathname, r: 'woher.example' }));
+```
+
+- **Was gespeichert wird:** Summen je Tag (gesamt, je Adresse und je Wert: Herkunft, Kampagne, Geräteart, Browser, System, Sprache, Einstiegsseite, Ereignis). Dauer und „nur eine Seite“ ergeben sich aus den Aufrufen eines Besuchers am selben Tag; Pausen über 30 Minuten zählen nicht zur Dauer. Für „Besucher“ entsteht aus IP-Adresse und Browser ein Fingerabdruck mit einem täglich wechselnden Zufallswert; er wird am Folgetag gelöscht. Besucher zählen deshalb je Tag.
+- **Was nicht zählt:** Suchmaschinen und Werkzeuge (am Browser-Namen erkannt), die Vorschau im Backend, Adressen über 300 Zeichen. Eigene Besuche auf der Website zählen mit – auch wenn man im selben Browser im Backend angemeldet ist. Je Absender sind 120 Meldungen pro Minute erlaubt.
+- **Unbekannte Adressen** (Seiten, die das Frontend selbst erzeugt) werden mitgezählt – höchstens 300 verschiedene je Tag, der Rest landet in einer Sammelzeile. Einzelne Seiten werden 25 Monate aufbewahrt, die Tagessummen dauerhaft.
+- Die Antwort ist immer `204`, egal ob gezählt wurde. Hinter einem Proxy muss `MEDIEND_TRUST_PROXY` stimmen, sonst sehen alle Besucher gleich aus.
+
+### Live-Updates
+
+Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Mediend meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Am einfachsten mit dem mitgelieferten Skript:
+
+```html
+<script src="https://cms.example.com/live.js"></script>
+<script>
+  mediendLive.onChange((change) => ladeSeiteNeu());
+</script>
+```
+
+Den Kanal gibt es nur bei öffentlicher Auslieferung; je Absender sind acht Verbindungen erlaubt. Hinter einem CDN muss zusätzlich dessen Cache geleert werden (z. B. per Webhook).
+
 ### Weitere Endpunkte
 
 | Endpunkt | Inhalt |

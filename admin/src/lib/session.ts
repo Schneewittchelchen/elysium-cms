@@ -2,6 +2,7 @@ import { reactive } from 'vue';
 import { http, onUnauthorized } from './api';
 import type { Frontend, Language, User } from './types';
 import { applyBrand } from './theme';
+import { applyUiLanguage } from './i18n';
 
 export const session = reactive({
   ready: false,
@@ -46,6 +47,8 @@ export async function loadSession(force = false) {
   if (session.installed) {
     const me = await http.get<{ user: User }>('/api/auth/me').catch(() => null);
     session.user = me?.user ?? null;
+    // Die Oberfläche folgt der Sprache, die diese Person gewählt hat – auch in einem neuen Browser
+    applyUiLanguage(session.user?.uiLanguage);
     if (session.user) await loadSite();
   }
   session.ready = true;

@@ -20,7 +20,12 @@ export interface AuthUser {
   permissions: string[];
   /** Erlaubte Teilbäume des Seitenbaums; null = ganzer Baum */
   pageMounts: number[] | null;
+  /** Sprache der Oberfläche, die diese Person gewählt hat (Kürzel); null = Standard (Deutsch) */
+  uiLanguage: string | null;
 }
+
+/** Sprachen, in denen es die Oberfläche gibt */
+export const UI_LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'nl', 'zh', 'ja'] as const;
 
 export interface AuthContext {
   user: AuthUser;
@@ -31,8 +36,8 @@ export interface AuthContext {
 }
 
 export function loadAuthUser(db: DB, userId: number): AuthUser | null {
-  const user = db.prepare('SELECT id, email, name, is_active FROM users WHERE id = ?').get(userId) as
-    | { id: number; email: string; name: string; is_active: number }
+  const user = db.prepare('SELECT id, email, name, is_active, ui_language FROM users WHERE id = ?').get(userId) as
+    | { id: number; email: string; name: string; is_active: number; ui_language: string | null }
     | undefined;
   if (!user || !user.is_active) return null;
   const roles = db
@@ -56,6 +61,7 @@ export function loadAuthUser(db: DB, userId: number): AuthUser | null {
     roles: roles.map((r) => ({ id: r.id, name: r.name })),
     permissions: [...permissions].sort(),
     pageMounts,
+    uiLanguage: user.ui_language,
   };
 }
 

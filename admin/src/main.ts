@@ -4,6 +4,7 @@ import '@fontsource-variable/geist-mono';
 import './styles/main.css';
 import App from './App.vue';
 import { router } from './router';
+import { t } from './lib/i18n';
 
 try {
   const theme = localStorage.getItem('mediend:theme');
@@ -12,4 +13,7 @@ try {
   /* ignore */
 }
 
-createApp(App).use(router).mount('#app');
+const app = createApp(App);
+// Die Vorlagen rufen $t auf – beim Bauen eingesetzt (admin/i18n/transform.mjs)
+app.config.globalProperties.$t = t;
+app.use(router).mount('#app');
