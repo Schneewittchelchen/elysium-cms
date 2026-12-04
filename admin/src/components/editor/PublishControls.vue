@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { PhArrowCounterClockwise, PhCaretDown, PhCloudSlash, PhRocketLaunch } from '@phosphor-icons/vue';
+import { PhArrowCounterClockwise, PhCaretDown, PhCheck, PhCloudSlash, PhCalendarCheck, PhRocketLaunch } from '@phosphor-icons/vue';
 import PopMenu from '../PopMenu.vue';
+import Modal from '../Modal.vue';
 import { errorMessage, http } from '../../lib/api';
 import { loadPages, patchPageInStore } from '../../lib/stores';
 import { can } from '../../lib/session';
 import { confirmDialog, relativeTime, toast } from '../../lib/ui';
-import type { Page } from '../../lib/types';
+import type { Page, Release } from '../../lib/types';
 
 /**
  * Status & Veröffentlichen einer Seite.
@@ -72,6 +73,36 @@ async function discard() {
   }
 }
 
+// ---------------------------------------------------------------- Veröffentlichungen: mit anderen Seiten gemeinsam veröffentlichen
+const releases = ref<{ open: boolean; list: Release[]; name: string }>({ open: false, list: [], name: '' });
+const openReleases = computed(() => releases.value.list.filter((r) => r.status === 'open'));
+const inRelease = (r: Release) => r.items.some((i) => i.kind === 'page' && i.id === props.page.id);
+async function showReleases() {
+  releases.value = { open: true, list: [], name: '' };
+  try {
+    releases.value.list = await http.get<Release[]>('/api/admin/releases');
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+async function toggleRelease(r: Release) {
+  const item = { kind: 'page', id: props.page.id };
+  const updated = await run(
+    () => http.post<Release>(`/api/admin/releases/${r.id}/items${inRelease(r) ? '/remove' : ''}`, item),
+    inRelease(r) ? `Aus „${r.name}“ genommen` : `Zu „${r.name}“ hinzugefügt`,
+  );
+  if (updated) releases.value.list = releases.value.list.map((x) => (x.id === updated.id ? updated : x));
+}
+async function createRelease() {
+  const name = releases.value.name.trim();
+  if (!name) return;
+  const created = await run(async () => {
+    const r = await http.post<Release>('/api/admin/releases', { name });
+    return http.post<Release>(`/api/admin/releases/${r.id}/items`, { kind: 'page', id: props.page.id });
+  }, `Veröffentlichung „${name}“ angelegt – diese Seite ist dabei`);
+  if (created) releases.value = { ...releases.value, list: [created, ...releases.value.list], name: '' };
+}
+
 async function unpublish() {
   const updated = await run(() => http.patch<Page>(`/api/admin/pages/${props.page.id}`, { status: 'draft' }), 'Seite zurückgezogen');
   if (updated) {
@@ -131,5 +162,34 @@ async function unpublish() {
     >
       <PhRocketLaunch :size="15" weight="fill" /> Veröffentlichen
     </button>
+
+    <Modal :open="releases.open" title="Gemeinsam veröffentlichen" subtitle="Diese Seite zusammen mit anderen online stellen – sofort oder zum Termin. Wähle, wozu sie gehört." :width="480" @close="releases.open = false">
+      <ul v-if="openReleases.length" class="mb-4 flex flex-col gap-1.5">
+        <li v-for="r in openReleases" :key="r.id">
+          <button
+            type="button"
+            class="flex w-full items-center gap-3 rounded-[10px] border px-3.5 py-2.5 text-left transition-colors"
+            :class="inRelease(r) ? 'border-brand bg-brand-softer' : 'border-line hover:border-line-strong'"
+            :disabled="busy"
+            :aria-pressed="inRelease(r)"
+            @click="toggleRelease(r)"
+          >
+            <span class="grid size-5 shrink-0 place-items-center rounded-full border" :class="inRelease(r) ? 'border-brand bg-brand text-on-brand' : 'border-line-strong'"><PhCheck v-if="inRelease(r)" :size="12" weight="bold" /></span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-[14.5px] font-medium">{{ r.name }}</span>
+              <span class="block text-[12.5px] text-ink-3">{{ r.items.length === 1 ? '1 Eintrag' : `${r.items.length} Einträge` }}<template v-if="r.publishAt"> · geplant für {{ new Date(r.publishAt).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) }}</template></span>
+            </span>
+          </button>
+        </li>
+      </ul>
+      <form class="flex gap-2" @submit.prevent="createRelease">
+        <input v-model="releases.name" class="input flex-1" placeholder="Name, z. B. „Frühjahrskampagne“" maxlength="120" />
+        <button class="btn" :disabled="busy || !releases.name.trim()">Neu anlegen</button>
+      </form>
+      <template #footer>
+        <RouterLink to="/releases" class="mr-auto text-[14px] text-ink-3 hover:text-ink">Alle Veröffentlichungen</RouterLink>
+        <button class="btn btn-primary" @click="releases.open = false">Fertig</button>
+      </template>
+    </Modal>
   </div>
 </template>
