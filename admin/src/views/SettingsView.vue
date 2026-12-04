@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { PhArrowSquareOut, PhPlus, PhX, PhArrowLineDown, PhCheck, PhArrowUp, PhDownloadSimple, PhUploadSimple, PhStar } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
+import SectionTabs from '../components/SectionTabs.vue';
+import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import FieldWrap from '../components/FieldWrap.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
@@ -144,6 +146,7 @@ async function save() {
 
 <template>
   <ViewFrame width="narrow">
+    <SectionTabs :tabs="SECTIONS.settings" />
     <PageHeader title="Einstellungen" description="Gilt für die gesamte Installation.">
       <button class="btn btn-primary" :disabled="!dirty || saving" @click="save">Speichern</button>
     </PageHeader>

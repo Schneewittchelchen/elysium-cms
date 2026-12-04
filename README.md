@@ -687,7 +687,7 @@ Einschalten unter **Extensions → Installiert**, danach steht im Menü **Seiten
 | Seiten überarbeiten | Elemente umschreiben, ergänzen, löschen, umsortieren |
 | Beispielbilder zeichnen | flächige Illustrationen; landen als WebP in der Medienverwaltung und lassen sich in Bildfelder einsetzen |
 | Vorhandene Bilder einsetzen | aus der Medienverwaltung |
-| Elementtypen anlegen | wie unter „Inhaltstypen“ – dort später bearbeitbar; im selben Auftrag gleich benutzbar |
+| Elementtypen anlegen | wie unter „Bausteine → Inhaltstypen“ – dort später bearbeitbar; im selben Auftrag gleich benutzbar |
 | Datensätze anlegen | in vorhandenen Sammlungen, als Entwurf |
 | Seiten löschen | nur unveröffentlichte (samt Unterseiten) – zum Aufräumen von Beispielen |
 

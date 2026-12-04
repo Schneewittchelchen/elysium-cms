@@ -2,6 +2,8 @@
 import { onMounted, reactive, ref } from 'vue';
 import { PhDotsThree, PhKey, PhLockSimpleOpen, PhPencilSimple, PhPlus, PhShieldCheck, PhShieldSlash, PhTrash, PhUsers } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
+import SectionTabs from '../components/SectionTabs.vue';
+import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import Modal from '../components/Modal.vue';
 import FieldWrap from '../components/FieldWrap.vue';
@@ -135,6 +137,7 @@ function toggleRole(id: number) {
 
 <template>
   <ViewFrame>
+    <SectionTabs :tabs="SECTIONS.users" />
     <PageHeader title="Benutzer" description="Wer Zugriff auf das Backend hat – und mit welcher Rolle.">
       <button class="btn btn-primary" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Benutzer anlegen</button>
     </PageHeader>

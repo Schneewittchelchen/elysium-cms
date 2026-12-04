@@ -250,7 +250,7 @@ export function buildDocs(origin: string): DocChapter[] {
           blocks: [
             { table: [['Seite', 'hat eine Adresse und Inhalte'], ['Ordner', 'gliedert den Baum, hat selbst keine Inhalte'], ['Link', 'Eintrag in der Navigation, der woandershin führt']] },
           ],
-          more: { label: 'Woher kommen die Elemente?', blocks: [{ p: 'Welche Bausteine es gibt und welche Felder sie haben, legt ein **Inhaltstyp** fest (Menüpunkt „Inhaltstypen“). Wie ein Baustein auf der Website aussieht, bestimmt das Frontend.' }] },
+          more: { label: 'Woher kommen die Elemente?', blocks: [{ p: 'Welche Bausteine es gibt und welche Felder sie haben, legt ein **Inhaltstyp** fest (Menüpunkt „Bausteine“). Wie ein Baustein auf der Website aussieht, bestimmt das Frontend.' }] },
         },
         {
           title: 'Zwei Wege zu bearbeiten',
@@ -343,7 +343,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Typen und Vorlagen',
           lead: 'Nicht von Hand tippen.',
-          blocks: [{ code: `curl ${origin}/api/delivery/types.ts -o mediend.d.ts`, title: 'TypeScript-Typen aller Inhaltstypen' }, { p: 'Unter „Inhaltstypen“ erzeugt Mediend je Typ ein **Vue-Gerüst**, das die Felder ausgibt und für den visuellen Editor markiert.' }],
+          blocks: [{ code: `curl ${origin}/api/delivery/types.ts -o mediend.d.ts`, title: 'TypeScript-Typen aller Inhaltstypen' }, { p: 'Unter „Bausteine → Inhaltstypen“ erzeugt Mediend je Typ ein **Vue-Gerüst**, das die Felder ausgibt und für den visuellen Editor markiert.' }],
         },
         {
           title: 'Bilder',

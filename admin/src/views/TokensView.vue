@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { PhCheckCircle, PhCopy, PhKey, PhPlus, PhTrash, PhWarning } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
+import SectionTabs from '../components/SectionTabs.vue';
+import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import Modal from '../components/Modal.vue';
 import FieldWrap from '../components/FieldWrap.vue';
@@ -91,7 +93,8 @@ const example = computed(() => {
 </script>
 
 <template>
-  <ViewFrame>
+  <ViewFrame width="narrow">
+    <SectionTabs :tabs="SECTIONS.settings" />
     <PageHeader title="API-Zugriff" description="Tokens für Frontends und Build-Prozesse. Veröffentlichte Seiten sind standardmäßig auch ohne Token abrufbar – das lässt sich unter Einstellungen ändern.">
       <button class="btn btn-primary" @click="openForm"><PhPlus :size="15" weight="bold" /> Token erstellen</button>
     </PageHeader>
