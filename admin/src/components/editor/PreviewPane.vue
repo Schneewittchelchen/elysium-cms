@@ -19,14 +19,16 @@ const props = defineProps<{
   closable?: boolean;
   /** Elemente direkt in der Vorschau anlegen, verschieben, duplizieren, löschen */
   structure?: boolean;
+  /** Am Element einen KI-Knopf anbieten (es gibt eine KI-Aktion für Elemente) */
+  ai?: boolean;
 }>();
 export type StructureAction =
   | { action: 'insert'; beforeId?: number; afterId?: number }
   | { action: 'up' | 'down' | 'duplicate' | 'remove'; id: number };
-/** Fläche im Browserfenster, neben der das kleine Fenster eines Elements aufgeht (das Element oder der angeklickte Button) */
+/** Stelle im Browserfenster, an der das kleine Fenster aufgeht: dort, wo geklickt wurde (ein Punkt hat links = rechts, oben = unten) */
 export type Anchor = { left: number; top: number; right: number; bottom: number };
 /** Was im Element angeklickt wurde: ein Button/Link, ein Bild – oder das Element an sich */
-export type Hit = { kind: 'element' | 'link' | 'image'; field: string | null; exact: boolean; key: string | null; src: string | null };
+export type Hit = { kind: 'element' | 'link' | 'image' | 'ai'; field: string | null; exact: boolean; key: string | null; src: string | null };
 const emit = defineEmits<{ select: [id: number, anchor: Anchor | null, hit: Hit]; pointer: []; close: []; edit: [id: number, field: string, value: string]; save: []; structure: [action: StructureAction] }>();
 
 const frontends = computed(() => [...session.frontends, { name: 'Demo', url: `${deliveryOrigin}/demo` }]);
@@ -96,11 +98,19 @@ watch(
 );
 
 /** Die Vorschau ist verkleinert dargestellt: Koordinaten aus dem Frontend auf das Browserfenster umrechnen */
-function anchorOf(rect: unknown): Anchor | null {
-  if (!frame.value || !rect || typeof rect !== 'object') return null;
-  const r = rect as Record<string, unknown>;
+function anchorOf(rect: unknown, point?: unknown): Anchor | null {
+  if (!frame.value) return null;
   const box = frame.value.getBoundingClientRect();
   const px = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+  // Der Klickpunkt hat Vorrang: Das Fenster soll dort aufgehen, wo die Maus war
+  const p = point && typeof point === 'object' ? (point as Record<string, unknown>) : null;
+  if (p && typeof p.x === 'number' && typeof p.y === 'number') {
+    const cx = box.left + Math.min(Math.max(p.x, 0), deviceWidth.value) * scale.value;
+    const cy = Math.min(Math.max(box.top + p.y * scale.value, box.top), box.bottom);
+    return { left: cx, right: cx, top: cy, bottom: cy };
+  }
+  if (!rect || typeof rect !== 'object') return null;
+  const r = rect as Record<string, unknown>;
   // … und auf den sichtbaren Rahmen begrenzen (ein hohes Element ragt oben oder unten hinaus)
   const x = (v: number) => box.left + Math.min(Math.max(v, 0), deviceWidth.value) * scale.value;
   const y = (v: number) => Math.min(Math.max(box.top + v * scale.value, box.top), box.bottom);
@@ -114,7 +124,7 @@ function onMessage(e: MessageEvent) {
   if (e.data.type === 'ready') {
     connected.value = true;
     // Handschlag: erst danach nimmt die Bridge Klicks/Eingaben an und schickt Daten zurück
-    frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'hello', structure: !!props.structure }, origin.value);
+    frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'hello', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
     push();
   }
   if (e.data.type === 'structure' && props.structure) {
@@ -126,8 +136,8 @@ function onMessage(e: MessageEvent) {
   }
   if (e.data.type === 'select' && Number.isInteger(e.data.id) && e.data.id > 0) {
     const text = (v: unknown, max: number) => (typeof v === 'string' && v ? v.slice(0, max) : null);
-    const kind = e.data.kind === 'link' || e.data.kind === 'image' ? e.data.kind : 'element';
-    emit('select', e.data.id, anchorOf(e.data.rect), { kind, field: text(e.data.field, 200), exact: e.data.exact === true, key: text(e.data.key, 60), src: text(e.data.src, 2000) });
+    const kind = e.data.kind === 'link' || e.data.kind === 'image' || e.data.kind === 'ai' ? e.data.kind : 'element';
+    emit('select', e.data.id, anchorOf(e.data.rect, e.data.point), { kind, field: text(e.data.field, 200), exact: e.data.exact === true, key: text(e.data.key, 60), src: text(e.data.src, 2000) });
   }
   if (e.data.type === 'pointer') emit('pointer');
   if (e.data.type === 'save') emit('save');
@@ -137,10 +147,11 @@ function onMessage(e: MessageEvent) {
   }
 }
 
+// Ändert sich, was die Person darf (Sprache gewechselt) oder kommt die KI erst nach dem Laden dazu: der Bridge sagen
 watch(
-  () => props.structure,
-  (on) => {
-    if (connected.value && origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'mode', structure: !!on }, origin.value);
+  () => [props.structure, props.ai, scale.value],
+  () => {
+    if (connected.value && origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'mode', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
   },
 );
 defineExpose({
