@@ -280,6 +280,6 @@ Please do not report security issues in public issues – see [SECURITY.md](SECU
 
 ### Spread the word
 
-Not required, but appreciated: if Elysium CMS powers your website, a small "Built with Elysium CMS" link or a ⭐ on GitHub helps the project grow.
+Not required, but appreciated: if Elysium CMS powers your website, a small "Built with Elysium CMS" link or a ⭐ on GitHub helps the project grow. And if it saves you time, you can [buy me a coffee](https://buymeacoffee.com/schneewittelchen) ☕
 
 Elysium CMS uses open-source dependencies under their own licenses (MIT, ISC, Apache-2.0, BSD, OFL-1.1 for the bundled fonts, LGPL-3.0 for the image library libvips used by sharp). An overview is shown in the admin under **Info → License**.
