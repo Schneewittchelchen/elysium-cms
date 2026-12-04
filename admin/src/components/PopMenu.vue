@@ -14,8 +14,15 @@ const props = withDefaults(
     matchWidth?: boolean;
     /** Abstand zum Auslöser in px (ohne Angabe: 4 unten, 6 oben, 8 rechts) */
     offset?: number;
+    /**
+     * Das Menü richtet sich an einem umgebenden Element aus statt am Auslöser (CSS-Selektor, gesucht nach außen) und
+     * ist so breit wie dieses – z. B. das Punkte-Menü im schmalen Seitenbaum: Es bleibt im Baum, statt daneben hineinzuragen.
+     */
+    anchor?: string;
+    /** Rand zum Anker links und rechts in px */
+    anchorInset?: number;
   }>(),
-  { align: 'right', width: 220, placement: 'bottom', matchWidth: false, offset: undefined },
+  { align: 'right', width: 220, placement: 'bottom', matchWidth: false, offset: undefined, anchor: undefined, anchorInset: 0 },
 );
 const open = ref(false);
 const pos = ref({ top: 0, left: 0 });
@@ -26,10 +33,11 @@ const menu = ref<HTMLElement | null>(null);
 async function toggle() {
   if (open.value) return close();
   const rect = trigger.value!.getBoundingClientRect();
-  const width = props.matchWidth && props.placement !== 'right' ? rect.width : props.width;
+  const box = props.anchor ? trigger.value!.closest(props.anchor)?.getBoundingClientRect() : undefined;
+  const width = box ? box.width - 2 * props.anchorInset : props.matchWidth && props.placement !== 'right' ? rect.width : props.width;
   menuWidth.value = width;
   const gap = (fallback: number) => props.offset ?? fallback;
-  const left = props.placement === 'right' ? rect.right + gap(8) : props.matchWidth ? rect.left : props.align === 'right' ? rect.right - width : rect.left;
+  const left = box ? box.left + props.anchorInset : props.placement === 'right' ? rect.right + gap(8) : props.matchWidth ? rect.left : props.align === 'right' ? rect.right - width : rect.left;
   pos.value = { top: rect.bottom + gap(4), left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) };
   open.value = true;
   await nextTick();

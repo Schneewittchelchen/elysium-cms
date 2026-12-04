@@ -441,7 +441,7 @@ export default defineExtension({
             );
             store.save(run);
           })();
-          return { message: `Gestartet – ${batch.length} ${batch.length === 1 ? 'Übersetzung' : 'Übersetzungen'}. Das Ergebnis erscheint gleich hier.` };
+          return { message: `Gestartet – ${batch.length} ${batch.length === 1 ? 'Übersetzung' : 'Übersetzungen'}. Den Stand zeigt der Seiten-Assistent.` };
         },
 
         bestaetigen: ({ user }) => answer(user, true),
