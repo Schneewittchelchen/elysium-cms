@@ -20,6 +20,11 @@ import { authRoutes } from './routes/auth';
 import { securityRoutes } from './routes/security';
 import { mcpRoutes } from './routes/mcp';
 import { collabRoutes } from './routes/collab';
+import { qualityRoutes } from './routes/quality';
+import { libraryRoutes } from './routes/library';
+import { releaseRoutes } from './routes/releases';
+import { visitRoutes } from './routes/visits';
+import { liveRoutes } from './routes/live';
 import { userRoutes } from './routes/users';
 import { contentRoutes } from './routes/content';
 import { recordRoutes } from './routes/records';
@@ -114,7 +119,8 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
         origin: origins.length ? origins : '*',
         // Schreiben dürfen fremde Ursprünge nur an öffentliche Routen von Extensions (z. B. ein Formular absenden).
         // Ohne Cookies (credentials: false) und ohne den Header des Backends – der CSRF-Schutz bleibt, wie er ist.
-        methods: pathOf(url).startsWith('/api/ext/') ? ['GET', 'HEAD', 'OPTIONS', 'POST'] : ['GET', 'HEAD', 'OPTIONS'],
+        // … und die Meldung eines Seitenaufrufs für die Besucherstatistik.
+        methods: pathOf(url).startsWith('/api/ext/') || pathOf(url) === '/api/delivery/visit' ? ['GET', 'HEAD', 'OPTIONS', 'POST'] : ['GET', 'HEAD', 'OPTIONS'],
         allowedHeaders: ['Authorization', 'Content-Type'],
         credentials: false,
         maxAge: 86_400,
@@ -151,7 +157,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
     // CSRF: Zustandsändernde Requests mit Cookie-Auth müssen den eigenen Header mitsenden.
     // Fremde Seiten können diesen Header nicht ohne CORS-Freigabe setzen.
-    if (UNSAFE_METHODS.has(req.method) && (token || isAdminArea(url))) {
+    // Ausnahme: die Meldung eines Seitenaufrufs. Sie kommt vom Browser der Website – ist dort jemand im Backend
+    // angemeldet, hängt das Cookie zwar an, aber die Meldung tut nichts in seinem Namen.
+    if (UNSAFE_METHODS.has(req.method) && (token || isAdminArea(url)) && pathOf(url) !== '/api/delivery/visit') {
       if (req.headers['x-requested-with'] !== 'mediend') {
         throw new HttpError(403, 'CSRF', 'Anfrage abgelehnt (CSRF-Schutz).');
       }
@@ -201,6 +209,10 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await trashRoutes(app, ctx);
   await systemRoutes(app, ctx);
   await collabRoutes(app, ctx);
+  await qualityRoutes(app, ctx);
+  await libraryRoutes(app, ctx);
+  await releaseRoutes(app, ctx);
+  await visitRoutes(app, ctx);
   await mcpRoutes(app, ctx);
   await ctx.extensions.mountRoutes(app);
 

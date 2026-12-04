@@ -59,6 +59,7 @@ const staticItems = computed<Item[]>(() =>
     { id: 'new-type', group: 'Aktionen', label: 'Neuen Inhaltstyp anlegen', icon: PhPlus, run: go('/content-types/new'), perm: 'contentTypes.manage' },
     { id: 'upload', group: 'Aktionen', label: 'Dateien hochladen', icon: PhImages, run: go('/media'), perm: 'media.manage' },
     { id: 'nav-home', group: 'Bereiche', label: 'Übersicht', icon: PhSquaresFour, run: go('/') },
+    { id: 'nav-visits', group: 'Bereiche', label: 'Statistiken – wie oft die Website aufgerufen wird', icon: PhChartBar, run: go('/visits'), perm: 'pages.view' },
     { id: 'nav-pages', group: 'Bereiche', label: 'Seiten', icon: PhTreeStructure, run: go('/pages'), perm: 'pages.view' },
     { id: 'nav-visual', group: 'Bereiche', label: 'Visuell bearbeiten', icon: PhMonitorPlay, run: go('/visual'), perm: 'pages.view' },
     { id: 'nav-types', group: 'Bereiche', label: 'Inhaltstypen', icon: PhShapes, run: go('/content-types'), perm: 'pages.view' },
