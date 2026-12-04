@@ -1387,7 +1387,6 @@
  "extensions/": "extensions/",
  "externe Links aufgerufen": "liens externes testés",
  "fehlgeschlagen": "échec",
- "fehlt": "manquant",
  "fügt ein Element ein": "insère un élément",
  "ganzer Seitenbaum": "toute l’arborescence",
  "geht online": "passe en ligne",
@@ -1604,5 +1603,9 @@
  "„{0}“ wird entfernt. Was daraus schon eingefügt wurde, bleibt unverändert.": "« {0} » sera retiré. Ce qui en a déjà été inséré reste inchangé.",
  "„{0}“ wird gelöscht.": "« {0} » sera supprimé.",
  "„{0}“ wird gelöscht. Das geht nur, wenn er auf keiner Seite mehr verwendet wird.": "« {0} » sera supprimé. Cela n’est possible que s’il n’est plus utilisé sur aucune page.",
- "„{0}“ wird von dieser Seite entfernt.": "« {0} » sera retiré de cette page."
+ "„{0}“ wird von dieser Seite entfernt.": "« {0} » sera retiré de cette page.",
+ "Content-Elemente": "Éléments de contenu",
+ "Titel und Beschreibung fehlen": "Titre et description manquants",
+ "Titel fehlt": "Titre manquant",
+ "Beschreibung fehlt": "Description manquante"
 }
