@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import * as p from '@clack/prompts';
 
@@ -94,6 +95,21 @@ async function askPassword() {
   }
 }
 
+/** Ist der Port auf diesem Rechner frei? (Läuft dort schon etwas – z. B. ein anderes Elysium CMS –, startet der Server nicht.) */
+function portFree(port) {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', () => resolve(false));
+    probe.once('listening', () => probe.close(() => resolve(true)));
+    probe.listen(Number(port), '127.0.0.1');
+  });
+}
+/** Der nächste freie Port ab `start` */
+async function nextFreePort(start) {
+  for (let port = Number(start); port <= 65535; port++) if (await portFree(port)) return port;
+  return Number(start);
+}
+
 function openBrowser(url) {
   const cmd = process.platform === 'darwin' ? 'open' : isWin ? 'start' : 'xdg-open';
   spawn(cmd, [url], { shell: isWin, stdio: 'ignore', detached: true }).unref();
@@ -154,13 +170,21 @@ if (configFile) {
 
   p.log.step('Website');
   const siteName = bail(await p.text({ message: 'Name der Website', initialValue: titleCase(path.basename(dir)), validate: required }));
-  const port = bail(
-    await p.text({
-      message: 'Port des Backends',
-      initialValue: '4000',
-      validate: (v) => (/^\d+$/.test(v) && +v >= 1024 && +v <= 65535 ? undefined : 'Port zwischen 1024 und 65535'),
-    }),
-  );
+  // Vorschlag: 4000 – oder der nächste freie Port, falls dort schon etwas läuft
+  let port = String(await nextFreePort(4000));
+  for (;;) {
+    port = bail(
+      await p.text({
+        message: 'Port des Backends',
+        initialValue: port,
+        validate: (v) => (/^\d+$/.test(v) && +v >= 1024 && +v <= 65535 ? undefined : 'Port zwischen 1024 und 65535'),
+      }),
+    );
+    if (await portFree(port)) break;
+    const free = await nextFreePort(Number(port) + 1);
+    p.log.warn(`Auf Port ${port} läuft schon etwas. Frei wäre zum Beispiel ${free}.`);
+    port = String(free);
+  }
 
   p.log.step('Frontends (optional – Enter überspringt)');
   const frontends = [];
@@ -343,6 +367,13 @@ const startNow = configFile ? !flag('--no-start') && flag('--start') : bail(awai
 
 if (!startNow) {
   p.outro(`Fertig. Viel Spaß mit ${answers.siteName}!`);
+  process.exit(0);
+}
+
+// Ist der Port inzwischen belegt, nicht starten – sonst bricht der Server mit einer Fehlerspur ab
+if (!(await portFree(answers.port))) {
+  p.log.warn(`Auf Port ${answers.port} läuft schon etwas – Elysium CMS kann dort nicht starten.`);
+  p.outro(`Fertig installiert. Ändere PORT und ELYSIUM_PUBLIC_URL in ${path.join(path.relative(process.cwd(), target) || '.', '.env')} und starte dann mit „npm start“.`);
   process.exit(0);
 }
 
