@@ -15,8 +15,8 @@ import {
   PhMonitorPlay,
   PhPlus,
   PhSliders,
+  PhSparkle,
   PhStack,
-  PhTranslate,
 } from '@phosphor-icons/vue';
 import ElementsPanel from '../components/editor/ElementsPanel.vue';
 import PropertiesPanel from '../components/editor/PropertiesPanel.vue';
@@ -27,8 +27,10 @@ import CollabBar from '../components/editor/CollabBar.vue';
 import VersionsPanel from '../components/editor/VersionsPanel.vue';
 import PopMenu from '../components/PopMenu.vue';
 import EditorActions from '../components/editor/EditorActions.vue';
+import LanguageMenu, { type LanguageState } from '../components/LanguageMenu.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
-import { EDITOR_RELOAD, loadEditorActions, loadPages, loadTypes, markPageChanged, syncPageWithTree } from '../lib/stores';
+import { EDITOR_RELOAD, editorActionBusy, loadEditorActions, loadPages, loadTypes, markPageChanged, syncPageWithTree } from '../lib/stores';
+import { autoTranslate, canAutoTranslate } from '../lib/translate';
 import { can, session } from '../lib/session';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
@@ -67,20 +69,56 @@ async function loadTranslation() {
 syncPageWithTree(page, () => void loadTranslation().catch(() => {}));
 
 async function switchLang(code: string) {
+  if (code === lang.value) return;
   if (dirtyCount.value) {
     const ok = await confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Beim Sprachwechsel gehen ungespeicherte Änderungen verloren.', confirmLabel: 'Wechseln', danger: true });
     if (!ok) return;
+    dirtyCount.value = 0;
   }
+  translation.value = null;
+  translationPath.value = null;
+  elementTranslations.value = {};
   lang.value = code;
-    if (tab.value === 'seo' && translating.value) tab.value = 'props';
-  await loadTranslation().catch((e) => toast.error(errorMessage(e)));
+  if (tab.value === 'seo' && translating.value) tab.value = 'props';
+  try {
+    await loadTranslation();
+  } catch (e) {
+    return void toast.error(errorMessage(e));
+  }
 }
 
-const langState = (code: string) => {
+const langState = (code: string): LanguageState => {
   if (code === defaultLang.value) return 'default';
   const t = page.value?.translations.find((x) => x.lang === code);
   return t ? t.status : 'missing';
 };
+
+// ---------------------------------------------------------------- Mit KI übersetzen
+/** Kann die KI diese Seite in die Sprache übersetzen (Extension an, Recht vorhanden)? */
+const aiFor = (code: string) => code !== defaultLang.value && page.value?.kind === 'page' && can('pages.edit') && canAutoTranslate(code);
+const hasTranslation = computed(() => !!translation.value || Object.keys(elementTranslations.value).length > 0);
+const hasElementTranslations = computed(() => Object.keys(elementTranslations.value).length > 0);
+const aiTranslating = ref(false);
+
+async function translateWithAi() {
+  if (!page.value || !translating.value || aiTranslating.value || editorActionBusy.value) return;
+  if (dirtyCount.value) return void toast.error('Bitte erst speichern – übersetzt wird der gespeicherte Stand.');
+  if (hasTranslation.value) {
+    const ok = await confirmDialog({ title: 'Neu übersetzen?', message: `Die KI übersetzt die Seite neu aus dem Original. Was bisher in ${langName.value} steht, wird ersetzt.`, confirmLabel: 'Neu übersetzen' });
+    if (!ok) return;
+  }
+  aiTranslating.value = true;
+  try {
+    const message = await autoTranslate(page.value.id, lang.value);
+    await reloadContent();
+    void loadPages().catch(() => undefined);
+    toast.success(message);
+  } catch (e) {
+    toast.error(errorMessage(e));
+  } finally {
+    aiTranslating.value = false;
+  }
+}
 
 // ---------------------------------------------------------------- Laden
 
@@ -89,9 +127,9 @@ const panelKey = ref(0);
 async function reloadContent() {
   const detail = await http.get<PageDetail>(`/api/admin/pages/${id.value}`);
   page.value = detail;
+  await loadTranslation();
   elements.value = detail.elements;
   panelKey.value++;
-  await loadTranslation();
 }
 
 provide(EDITOR_RELOAD, reloadContent);
@@ -277,25 +315,7 @@ const kindIcon = computed(() =>
                 </PopMenu>
               </template>
               <!-- Sprachumschalter -->
-              <div v-if="multilingual && page.kind !== 'folder'" class="seg seg-sm" role="tablist" aria-label="Sprache">
-                <PhTranslate :size="15" class="mx-1.5 text-ink-3" />
-                <button
-                  v-for="l in session.languages"
-                  :key="l.code"
-                  type="button"
-                  class="seg-item px-2.5 text-[13px] font-semibold uppercase"
-                  :aria-pressed="lang === l.code"
-                  :title="l.name"
-                  @click="switchLang(l.code)"
-                >
-                  {{ l.code }}
-                  <span
-                    v-if="langState(l.code) !== 'default'"
-                    class="size-1.5 rounded-full"
-                    :class="{ 'bg-published': langState(l.code) === 'published', 'shadow-[inset_0_0_0_1.5px_var(--draft)]': langState(l.code) === 'draft', 'bg-line-strong': langState(l.code) === 'missing' }"
-                  />
-                </button>
-              </div>
+              <LanguageMenu v-if="multilingual && page.kind !== 'folder'" :current="lang" :state="langState" :disabled="aiTranslating" @select="switchLang" />
             </div>
 
             <nav class="-mb-px mt-5 flex gap-2" role="tablist">
@@ -316,12 +336,35 @@ const kindIcon = computed(() =>
         </header>
 
         <div class="mx-auto max-w-[1000px] px-12 pt-8 pb-24">
-          <div v-if="translating && tab === 'content'" class="mb-2 rounded-[12px] bg-brand-softer px-5 py-3.5 text-[14px] text-ink-2">
-            Du bearbeitest die <strong>{{ langName }}</strong>-Fassung. Reihenfolge und Elemente legst du in der Standardsprache fest – hier übersetzt du nur die Inhalte.
-            <template v-if="!translation"> Die Seite selbst ist noch nicht übersetzt: <button type="button" class="font-medium text-brand hover:underline" @click="tab = 'props'">Titel & URL übersetzen</button>.</template>
+          <!-- Übersetzen: was hier geht, steht als Knöpfe über dem Hinweis – direkt über den Inhalten -->
+          <template v-if="translating && tab === 'content'">
+            <div class="mb-3 flex flex-wrap items-center gap-2">
+              <button
+                v-if="aiFor(lang)"
+                type="button"
+                class="btn btn-sm btn-ai"
+                :class="aiTranslating && 'ai-working'"
+                :disabled="!!editorActionBusy"
+                title="Titel, SEO-Angaben und alle Elemente von der KI übersetzen lassen"
+                @click="translateWithAi"
+              >
+                <PhSparkle :size="15" weight="fill" class="ai-icon" /> {{ aiTranslating ? 'Übersetzt …' : 'Mit KI übersetzen' }}
+              </button>
+              <button type="button" class="btn btn-sm" :disabled="aiTranslating" @click="tab = 'props'"><PhSliders :size="15" /> Titel und Adresse übersetzen</button>
+            </div>
+            <div class="mb-2 rounded-[12px] bg-brand-softer px-5 py-3.5 text-[14px] text-ink-2">
+              <template v-if="aiTranslating">Die KI übersetzt diese Seite gerade (<strong>{{ langName }}</strong>). Das dauert einen Moment – danach kannst du alles prüfen und ändern.</template>
+              <template v-else>
+                Du bearbeitest die <strong>{{ langName }}</strong>-Fassung. Reihenfolge und Elemente legst du in der Standardsprache fest – hier übersetzt du nur die Inhalte: Element aufklappen und den Text ändern.
+                <template v-if="!hasElementTranslations"> Die Inhalte stehen noch im Original.</template>
+              </template>
+            </div>
+          </template>
+          <div v-if="aiTranslating && tab === 'content'" class="mt-3 flex flex-col gap-3" aria-hidden="true">
+            <div v-for="i in Math.min(Math.max(elements.length, 1), 6)" :key="i" class="h-[60px] animate-pulse rounded-md bg-sunk" />
           </div>
           <ElementsPanel
-            v-if="tab === 'content' && page.kind === 'page'"
+            v-else-if="tab === 'content' && page.kind === 'page'"
             ref="elementsPanel"
             :key="`${lang}-${panelKey}`"
             v-model:elements="elements"

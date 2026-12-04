@@ -74,6 +74,11 @@ const translating = computed(() => !!props.lang);
 /** Was gerade bearbeitet wird: Übersetzung (oder Kopie der Standardsprache als Startpunkt) bzw. Original */
 const baseData = computed(() => (translating.value ? (props.translation ?? props.element.data) : props.element.data));
 
+/** Globaler Block: Inhalt und Übersetzung kommen von dort und werden dort gepflegt */
+const linked = computed(() => !!props.element.settings?.blockId);
+const block = computed(() => blockById(props.element.settings?.blockId));
+const canPublish = can('pages.publish');
+
 const open = ref(props.startOpen ?? false);
 const draft = ref<Record<string, unknown>>(clone(baseData.value));
 const draftSettings = ref<ElementSettings>(clone(props.element.settings ?? {}));
@@ -442,7 +447,17 @@ defineExpose({
           <button type="button" class="btn btn-sm" @click="takeTheirs">{{ conflict.self ? 'Gespeicherte Fassung laden' : 'Deren Fassung laden' }}</button>
           <button type="button" class="btn btn-sm btn-danger" :disabled="saving" @click="save(false, true)">Meine trotzdem speichern</button>
         </div>
-        <fieldset v-if="tab === 'content' || translating" class="px-7 py-7" :disabled="!editable">
+        <div v-if="linked && (tab === 'content' || translating)" class="px-7 py-6 text-[14.5px] leading-relaxed text-ink-2">
+          <p>
+            <strong class="text-ink">Globaler Block<template v-if="block"> „{{ block.name }}“</template>.</strong>
+            Sein Inhalt wird an einer Stelle gepflegt und erscheint auf jeder Seite, die ihn zeigt – Änderungen sind sofort überall sichtbar.
+          </p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <RouterLink v-if="canPublish" class="btn btn-sm hover:no-underline" :to="`/library?tab=blocks&block=${element.settings.blockId}`"><PhLinkSimple :size="15" /> Block bearbeiten</RouterLink>
+            <button v-if="editable && !translating" type="button" class="btn btn-ghost btn-sm" title="Das Element behält den Inhalt und wird wieder auf dieser Seite gepflegt" @click="detach">Vom Block lösen</button>
+          </div>
+        </div>
+        <fieldset v-else-if="tab === 'content' || translating" class="px-7 py-7" :disabled="!editable">
           <FieldForm v-model="draft" :fields="type.fields" :errors="errors" />
         </fieldset>
         <ElementSettingsPanel

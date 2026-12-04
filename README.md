@@ -421,6 +421,32 @@ Außerhalb des Editors tut das Skript nichts. Ohne Bridge funktioniert die Vorsc
 
 Platz sparen: Die Hauptnavigation lässt sich auf Icons einklappen (Knopf neben dem Logo oder ⌘.). Die Breite des Seitenbaums ziehst du am Trenner zur Vorschau; Doppelklick setzt sie zurück.
 
+### Qualitätssicherung
+
+Der Menüpunkt **Qualitätssicherung** geht alle Seiten durch (im eigenen Seitenbereich) und sammelt, was vor dem Veröffentlichen auffallen sollte: Links zu gelöschten oder unveröffentlichten Seiten, leere Pflichtfelder, vergessene Platzhaltertexte, Bilder ohne Alt-Text, fehlende SEO-Angaben, veröffentlichte Seiten ohne Inhalt, fehlende Übersetzungen und Änderungen, die seit über zwei Wochen unveröffentlicht liegen. Oben steht, wovon es wie viel gibt (ein Klick filtert), darunter je Seite die Hinweise mit Knöpfen zur Seite und zum visuellen Editor. Geprüft wird der Arbeitsstand. **Externe Links** ruft die Prüfung auf Knopfdruck wirklich auf (höchstens 80 je Lauf, mit denselben Sperren für interne Adressen wie bei Webhooks).
+
+### Vorlagen & globale Blöcke
+
+Beides liegt unter **Bausteine** und wird dort eingefügt, wo man auch neue Elemente hinzufügt („Element hinzufügen“ → Reiter „Vorlagen“ / „Globale Blöcke“).
+
+- **Vorlagen** sind gespeicherte Elemente – einzelne (Menü ··· am Element → „Als Vorlage speichern“) oder der Inhalt einer ganzen Seite (Menü ··· im Seitenbaum). Beim Einfügen entstehen **eigenständige Kopien** samt Einstellungen und Übersetzungen; die Vorlage hängt nicht an ihrer Quelle. Neue Seiten können mit einer Seiten-Vorlage starten. Gibt es einen Inhaltstyp nicht mehr, wird nur dieses Element übersprungen.
+- **Globale Blöcke** werden an **einer** Stelle gepflegt und erscheinen auf jeder Seite, die sie zeigt (z. B. ein Kontakt-Band). Auf der Seite steht dafür ein gewöhnliches Element, das auf den Block zeigt (`settings.blockId`); Typ und Inhalt nimmt die Auslieferung vom Block – auch bei bereits veröffentlichten Seiten, ohne dass sie neu veröffentlicht werden müssen. Frontends merken davon nichts: Sie bekommen ein normales Element. Sichtbarkeit, Zeitfenster und Sprungmarke bleiben je Seite einstellbar.
+
+Weil ein Block sofort überall wirkt, ändert ihn nur, wer veröffentlichen darf (`pages.publish`) – und wer auf Seitenbereiche beschränkt ist, nur solange der Block nirgends außerhalb davon steht. Einfügen darf ihn jeder, der Seiten bearbeitet. „Vom Block lösen“ macht aus dem Element wieder ein eigenständiges mit demselben Inhalt; wird ein Block gelöscht, passiert das auf allen Seiten.
+
+API: `GET/POST /api/admin/templates`, `POST /api/admin/pages/:id/elements/from-template`, `GET/POST/PATCH/DELETE /api/admin/blocks`, `POST /api/admin/pages/:id/elements/from-block`.
+
+### Veröffentlichungen – mehrere Seiten gemeinsam
+
+Eine **Veröffentlichung** bündelt Seiten und Datensätze, die zusammen online gehen sollen – etwa alle Seiten einer Kampagne. Hinzufügen kann man unter **Veröffentlichungen** oder direkt im Editor (Status der Seite → „Gemeinsam veröffentlichen“). Im Code und in der API heißt das `releases`. Die Liste zeigt vorab, was das Veröffentlichen bewirkt: *geht online*, *wird aktualisiert* oder *keine Änderung*.
+
+- **Jetzt veröffentlichen** oder einen **Termin** setzen. Veröffentlicht wird der Arbeitsstand, den die Einträge in dem Moment haben.
+- **Ganz oder gar nicht:** Erst wird alles geprüft (Rechte, Seitenbereiche, Pflichtfelder der Datensätze, Einsprüche von Extensions), dann in einer Transaktion geschrieben. Scheitert ein Eintrag, geht nichts online.
+- **Rechte:** Sammeln darf, wer Seiten bearbeitet (im eigenen Bereich). Veröffentlichen und planen braucht `pages.publish`, mit Datensätzen zusätzlich `records.publish`. Eine geplante Veröffentlichung ändert oder löscht nur, wer veröffentlichen darf.
+- **Termine** prüft der Server alle 20 Sekunden (und beim Start). Sie laufen mit den Rechten des Kontos, das den Termin gesetzt hat – so, wie sie *dann* sind. Klappt es nicht (Konto deaktiviert, Recht entzogen, Pflichtfeld fehlt), bleibt die Veröffentlichung offen, der Termin wird entfernt und der Grund steht dort und im Verlauf.
+
+Jede Seite bekommt dabei eine Version mit dem Vermerk „Veröffentlichung „Name““; Webhooks und Live-Updates feuern wie beim einzelnen Veröffentlichen.
+
 ### Gemeinsam arbeiten: Anwesenheit & Kommentare
 
 Im Kopf beider Editoren siehst du, **wer die Seite gerade auch offen hat** (Kürzel der Personen, Name beim Darüberfahren). Speichert jemand ein Element, das du gerade bearbeitest, fragt Mediend beim Speichern nach, statt still zu überschreiben.
@@ -581,7 +607,7 @@ Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werd
 |---------|-------|
 | `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | **Eigener Bereich im Backend**: Menüpunkt unter „Erweiterungen“. `view()` liefert Bausteine, die das Backend im eigenen Design darstellt – ganz ohne Frontend-Code |
 | `ctx.registerDashboardWidget({ key, title, description, size, permission, view })` | **Widget für die Übersicht**: `view()` liefert Bausteine (Kennzahlen, Text, Tabelle) und optional einen Link in den eigenen Bereich. Ob und wo es auf der Übersicht steht, entscheidet jeder Benutzer selbst |
-| `ctx.registerEditorAction({ key, target, label, hint, input, run })` | **Aktion im Seiten-Editor**: Eintrag im Menü „Assistent“ der Seite (`target: 'page'`) oder Knopf an jedem Element (`target: 'element'`). Optional mit Eingabe (Freitext oder Auswahl). `run({ user, pageId, elementId, input })` gibt eine Meldung zurück; danach lädt der Editor die Seite neu. Geprüft werden immer „Seiten bearbeiten“ und der Seitenbereich |
+| `ctx.registerEditorAction({ key, target, label, hint, input, purpose, run })` | **Aktion im Seiten-Editor**: Eintrag im Menü „Assistent“ der Seite (`target: 'page'`) oder Knopf an jedem Element (`target: 'element'`). Optional mit Eingabe (Freitext oder Auswahl). `run({ user, pageId, elementId, input })` gibt eine Meldung zurück; danach lädt der Editor die Seite neu. Mit `purpose: 'translate'` (Eingabe = Sprachkürzel) steht die Aktion zusätzlich als Knopf in jeder Übersetzung. Geprüft werden immer „Seiten bearbeiten“ und der Seitenbereich |
 | `ctx.registerBackendModule({ key, label, page: '/ui/index.html' })` + `ctx.serveFiles('ui')` | **Komplett eigene Backend-Seite** (eigenes HTML/JS aus `extensions/<name>/ui/`), im Backend eingebettet |
 | `ctx.registerRecordType({ key, name, fields })` | **Eigene Datensätze** als Datenablage – erscheinen unter „Datensätze“ und in der Delivery-API |
 | `ctx.registerContentType({ key, name, fields })` | Eigenes Content-Element |

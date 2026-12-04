@@ -180,6 +180,7 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
           hint: action.hint?.slice(0, 200) ?? null,
           icon: action.icon ?? 'Sparkle',
           ai: action.ai === true,
+          purpose: action.purpose === 'translate' ? ('translate' as const) : null,
           input: action.input ? { label: action.input.label.slice(0, 120), placeholder: action.input.placeholder?.slice(0, 300) ?? null, required: !!action.input.required, options } : null,
         };
       })

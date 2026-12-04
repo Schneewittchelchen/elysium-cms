@@ -214,6 +214,8 @@ export interface EditorAction {
   icon: string;
   /** KI-Funktion – wird mit dem KI-Farbverlauf hervorgehoben */
   ai: boolean;
+  /** `translate`: übersetzt die Seite in die Sprache aus `input` – steht auch am Sprachumschalter */
+  purpose: 'translate' | null;
   input: { label: string; placeholder: string | null; required: boolean; options: { value: string; label: string }[] | null } | null;
 }
 

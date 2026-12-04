@@ -90,12 +90,13 @@ const page = (title: string, parent = '', elements: unknown[] = []) => ({ title,
 const change = { title: '', seoTitle: '', seoDescription: '', rewrite: [], add: [], remove: [], order: [] };
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><defs><linearGradient id="g"><stop offset="0" stop-color="#336699"/><stop offset="1" stop-color="#99ccff"/></linearGradient></defs><rect width="1600" height="900" fill="url(#g)"/><circle cx="800" cy="450" r="200" fill="#fff"/></svg>';
 
-describe('KI-Seiten: Aktionen im Seiten-Editor', () => {
+describe('Seiten-Assistent: Aktionen im Seiten-Editor', () => {
   interface Action {
     extension: string;
     key: string;
     target: string;
     label: string;
+    purpose: string | null;
     input: { required: boolean; options: { value: string; label: string }[] | null } | null;
   }
   const actions = async (cookie = t.token) => (await api('GET', '/api/admin/editor-actions', undefined, cookie)).json() as Action[];
@@ -196,6 +197,46 @@ describe('KI-Seiten: Aktionen im Seiten-Editor', () => {
     expect(tr.elements[els[0]!.id]!.headline).toBe('Our products');
     // Das Original bleibt, wie es war
     expect((await elementsOf(produkte.id))[0]!.data.headline).toBe(els[0]!.data.headline);
+  });
+
+  it('übersetzt eine Seite in alle Sprachen und die ganze Website in einem Auftrag', async () => {
+    await start();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    const languages = [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }, { code: 'fr', name: 'Français' }];
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages })).statusCode).toBe(200);
+    // Am Zweck erkennt das Backend die Aktion und bietet sie am Sprachumschalter an
+    expect((await actions()).filter((a) => a.purpose === 'translate').map((a) => a.key)).toEqual(['uebersetzen']);
+    // Mit mehr als einer Fremdsprache steht „Alle Sprachen“ zur Wahl
+    expect((await actions()).find((a) => a.key === 'uebersetzen')!.input).toMatchObject({ options: [{ value: '*', label: 'Alle Sprachen' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' }] });
+    const calls = reply((input) => ({ title: `T:${/"zielsprache": "([^"]+)"/.exec(JSON.stringify(input).replace(/\\"/g, '"'))?.[1] ?? '?'}`, seoTitle: '', seoDescription: '', elements: [] }));
+    const tr = async (id: number, lang: string) => {
+      const res = await api('GET', `/api/admin/pages/${id}/translations/${lang}`);
+      return (res.json() as { translation: { title: string; status: string } | null }).translation;
+    };
+
+    const kontakt = await byPath('/kontakt');
+    const one = await editor('uebersetzen', { pageId: kontakt.id, input: '*' });
+    expect(one.statusCode).toBe(200);
+    expect((one.json() as { message: string }).message).toContain('In 2 Sprachen übersetzt (English, Français)');
+    expect(calls).toHaveLength(2);
+    expect(await tr(kontakt.id, 'en')).toMatchObject({ title: 'T:English (en)', status: 'draft' });
+    expect(await tr(kontakt.id, 'fr')).toMatchObject({ title: 'T:Français (fr)', status: 'draft' });
+
+    // Ganze Website: nur was fehlt – „Kontakt“ ist schon übersetzt und kostet keine Anfrage mehr
+    const form = (await view()).blocks.find((b) => b.type === 'form' && b.title === 'Website übersetzen');
+    expect(form).toBeTruthy();
+    const pages = ((await api('GET', '/api/admin/pages')).json() as { id: number; kind: string }[]).filter((p) => p.kind === 'page');
+    expect((await api('POST', `${MODULE}/actions/uebersetzen`, { values: { lang: '*', scope: 'missing' } })).statusCode).toBe(200);
+    const done = await finished();
+    expect(done.text).toContain(`${(pages.length - 1) * 2} Übersetzungen gespeichert`);
+    expect(calls).toHaveLength(2 + (pages.length - 1) * 2);
+    for (const p of pages) for (const lang of ['en', 'fr']) expect((await tr(p.id, lang))?.status).toBe('draft');
+    // Noch einmal: nichts mehr zu tun, keine Anfrage
+    expect(((await api('POST', `${MODULE}/actions/uebersetzen`, { values: { lang: 'en', scope: 'missing' } })).json() as { message: string }).message).toContain('nichts zu übersetzen');
+    expect(calls).toHaveLength(2 + (pages.length - 1) * 2);
+    // „Alle neu“ für eine Sprache übersetzt jede Seite noch einmal
+    expect((await api('POST', `${MODULE}/actions/uebersetzen`, { values: { lang: 'fr', scope: 'all' } })).statusCode).toBe(200);
+    expect((await finished()).text).toContain(`${pages.length} Übersetzungen gespeichert`);
   });
 
   it('beachtet Rechte und Seitenbereiche', async () => {

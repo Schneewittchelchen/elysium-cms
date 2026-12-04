@@ -143,8 +143,12 @@ async function unpublish() {
           <template v-if="page.contentChanged"><br />Gespeicherte Änderungen sind noch nicht veröffentlicht.</template>
         </template>
       </div>
-      <template v-if="live">
+      <template v-if="canEdit && !translating">
         <div class="mx-1 mb-[5px] h-px bg-line" />
+        <button class="menu-item" title="Mit anderen Seiten gemeinsam veröffentlichen – sofort oder zum Termin" @click="showReleases"><PhCalendarCheck :size="17" /> Gemeinsam veröffentlichen</button>
+      </template>
+      <template v-if="live">
+        <div class="mx-1 my-[5px] h-px bg-line" />
         <button v-if="page.contentChanged && canEdit" class="menu-item" :disabled="busy" @click="discard">
           <PhArrowCounterClockwise :size="17" /> Änderungen verwerfen
         </button>
