@@ -233,12 +233,42 @@ describe('Seiten-Assistent: Aktionen im Seiten-Editor', () => {
     expect(done.text).toContain(`${(pages.length - 1) * 2} Übersetzungen gespeichert`);
     expect(calls).toHaveLength(2 + (pages.length - 1) * 2);
     for (const p of pages) for (const lang of ['en', 'fr']) expect((await tr(p.id, lang))?.status).toBe('draft');
+    // Dieselbe Adresse gibt es je Ebene nur einmal: Wo sie schon vergeben ist, bleibt die bisherige – nichts scheitert
+    const slugs = await Promise.all(pages.map(async (p) => (await tr(p.id, 'en'))!.slug));
+    expect(slugs.filter((s) => s === 'get-in-touch').length).toBeGreaterThanOrEqual(1);
+    expect(slugs.some((s) => s !== 'get-in-touch')).toBe(true);
     // Noch einmal: nichts mehr zu tun, keine Anfrage
     expect(((await api('POST', `${MODULE}/actions/uebersetzen`, { values: { lang: 'en', scope: 'missing' } })).json() as { message: string }).message).toContain('nichts zu übersetzen');
     expect(calls).toHaveLength(2 + (pages.length - 1) * 2);
     // „Alle neu“ für eine Sprache übersetzt jede Seite noch einmal
     expect((await api('POST', `${MODULE}/actions/uebersetzen`, { values: { lang: 'fr', scope: 'all' } })).statusCode).toBe(200);
     expect((await finished()).text).toContain(`${pages.length} Übersetzungen gespeichert`);
+    // Ist eine Übersetzung online, ändert ein neuer Lauf ihre Adresse nicht mehr
+    const en = (await tr(kontakt.id, 'en'))!;
+    expect((await api('PUT', `/api/admin/pages/${kontakt.id}/translations/en`, { title: en.title, slug: 'contact-us', status: 'published', meta: {} })).statusCode).toBe(200);
+    expect((await editor('uebersetzen', { pageId: kontakt.id, input: 'en' })).statusCode).toBe(200);
+    expect(await tr(kontakt.id, 'en')).toMatchObject({ slug: 'contact-us', status: 'published' });
+    // Ein einzelnes Element übersetzen: steht als eigene Aktion bereit und speichert nur dessen Übersetzung
+    expect((await actions()).filter((a) => a.purpose === 'translate').map((a) => `${a.target}:${a.key}`).sort()).toEqual(['element:element-uebersetzen', 'page:uebersetzen']);
+    const ueber = await byPath('/produkte');
+    const el = (await elementsOf(ueber.id))[0]!;
+    reply(() => ({ element: { type: el.type, data: { ...Object.fromEntries(Object.keys(el.data).map((k) => [k, ''])), headline: 'Our workshop', body: body('Fast and fair.') } } }));
+    const single = await editor('element-uebersetzen', { pageId: ueber.id, elementId: el.id, input: 'en' });
+    expect(single.statusCode).toBe(200);
+    expect((single.json() as { message: string }).message).toContain('nach English übersetzt');
+    const saved = ((await api('GET', `/api/admin/pages/${ueber.id}/translations/en`)).json() as { elements: Record<string, unknown> }).elements;
+    expect(saved[el.id]).toMatchObject({ headline: 'Our workshop' });
+    expect((await editor('element-uebersetzen', { pageId: ueber.id, elementId: el.id, input: 'xx' })).statusCode).toBe(400);
+
+    // Eigenschaften fürs Formular: Die KI schlägt vor, gespeichert wird dabei nichts
+    reply(() => ({ title: 'Contact', slug: 'Get in touch', navTitle: 'Contact us', seoTitle: 'SEO', seoDescription: 'Text' }));
+    const before = await tr(kontakt.id, 'en');
+    const proposal = await api('POST', '/api/ext/ai-pages/translate-properties', { pageId: kontakt.id, lang: 'en' });
+    expect(proposal.statusCode).toBe(200);
+    // Navigationstitel und SEO-Angaben nur, wenn die Seite selbst welche hat
+    expect(proposal.json()).toMatchObject({ title: 'Contact', slug: 'Get in touch', navTitle: '' });
+    expect(await tr(kontakt.id, 'en')).toEqual(before);
+    expect((await api('POST', '/api/ext/ai-pages/translate-properties', { pageId: kontakt.id, lang: 'xx' })).statusCode).toBe(422);
   });
 
   it('beachtet Rechte und Seitenbereiche', async () => {

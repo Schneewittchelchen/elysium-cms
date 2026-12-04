@@ -279,15 +279,91 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
           ctx.log.warn({ err, element: el.id }, 'Seiten-Assistent: Übersetzung eines Elements passte nicht zu seinem Typ');
         }
       }
-      content.translations.setPage(
-        pageId,
-        lang.code,
-        { title: str(answer.title, 200) || p.title, seoTitle: p.meta.seoTitle ? str(answer.seoTitle, 120) : '', seoDescription: p.meta.seoDescription ? str(answer.seoDescription, 320) : '' },
-        { userId: userId },
-      );
+      const texts = {
+        title: str(answer.title, 200) || p.title,
+        navTitle: p.meta.navTitle ? str(answer.navTitle, 200) : '',
+        seoTitle: p.meta.seoTitle ? str(answer.seoTitle, 120) : '',
+        seoDescription: p.meta.seoDescription ? str(answer.seoDescription, 320) : '',
+      };
+      // Adresse: nicht mehr, sobald die Übersetzung online ist (sonst brechen Links). Bei der Startseite steht sie
+      // nicht im Pfad und darf sich deshalb immer ändern.
+      const slug = p.isHome || content.translations.page(pageId, lang.code)?.status !== 'published' ? str(answer.slug, 120) || texts.title : '';
+      try {
+        content.translations.setPage(pageId, lang.code, { ...texts, slug }, { userId: userId });
+        address = !!slug;
+      } catch (err) {
+        if (!slug) throw err;
+        // Die Adresse gibt es in dieser Sprache schon – dann bleibt die bisherige
+        content.translations.setPage(pageId, lang.code, texts, { userId: userId });
+      }
     })();
-    return { done, total: all.length };
+    return { done, total: all.length, address };
   }
+
+  /**
+   * Übersetzt nur die Eigenschaften einer Seite (Titel, Adresse, Navigationstitel, SEO-Angaben) und gibt sie zurück.
+   * Gespeichert wird hier nichts: Die Oberfläche setzt die Werte ins Formular, der Mensch prüft und speichert –
+   * so gelten dieselben Regeln wie beim Tippen (Rechte, Weiterleitung bei geänderter Adresse).
+   */
+  async function translateProperties(pageId: number, lang: { code: string; name: string }) {
+    const p = page(pageId);
+    const answer = await query(
+      'Übersetze die Angaben zu dieser Seite in die Zielsprache – natürlich und idiomatisch. slug ist die Adresse der Seite in der Zielsprache: zwei bis fünf Wörter aus dem übersetzten Titel, nur Kleinbuchstaben a–z, Ziffern und Bindestriche (bei anderen Schriften eine Umschrift oder englische Wörter). Felder, die leer sind, bleiben leer.',
+      { zielsprache: `${lang.name} (${lang.code})`, titel: p.title, adresse: p.slug, navigationstitel: p.meta.navTitle ?? '', seoTitle: p.meta.seoTitle ?? '', seoDescription: p.meta.seoDescription ?? '' },
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['title', 'slug', 'navTitle', 'seoTitle', 'seoDescription'],
+        properties: { title: { type: 'string' }, slug: { type: 'string' }, navTitle: { type: 'string' }, seoTitle: { type: 'string' }, seoDescription: { type: 'string' } },
+      },
+    );
+    return {
+      title: str(answer.title, 200) || p.title,
+      // Auch bei der Startseite: Ihre Adresse steht nicht im Pfad, aber im Formular – dort soll sie zur Sprache passen
+      slug: str(answer.slug, 120),
+      navTitle: p.meta.navTitle ? str(answer.navTitle, 200) : '',
+      seoTitle: p.meta.seoTitle ? str(answer.seoTitle, 120) : '',
+      seoDescription: p.meta.seoDescription ? str(answer.seoDescription, 320) : '',
+    };
+  }
+
+  /** Übersetzt ein einzelnes Element – für alle, die Stück für Stück übersetzen oder nur eine Stelle erneuern wollen */
+  async function translateElement(pageId: number, elementId: number | null, lang: { code: string; name: string }, userId: number) {
+    const p = page(pageId);
+    const types = usable();
+    const el = content.elements.forPage(pageId).find((e) => e.id === elementId);
+    const type = el ? types.get(el.type) : undefined;
+    if (!el || !type) throw ctx.reject('Dieses Element kann die KI nicht übersetzen – es enthält nur Felder, die sie nicht schreibt.');
+    if (el.settings?.blockId) throw ctx.reject('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Bausteine → Globale Blöcke).');
+    const answer = await query(
+      'Übersetze das Element vollständig in die Zielsprache – natürlich und idiomatisch, nicht Wort für Wort – und gib das ganze Element zurück. Unverändert bleiben: Verweise („seite:…“, „medien:…“), Adressen, Zahlen, Datumsangaben, Auswahlwerte und Eigennamen. Leere Felder bleiben leer.',
+      { zielsprache: `${lang.name} (${lang.code})`, seite: p.title, element: describeElement(el, types) },
+      { type: 'object', additionalProperties: false, required: ['element'], properties: { element: elementSchema([type]) } },
+    );
+    const raw = answer.element && typeof answer.element === 'object' ? (answer.element as Json).data : undefined;
+    // Was die KI nicht schreibt (verschachtelte Elemente, Verweise auf Datensätze), kommt aus dem bisherigen Stand
+    const existing = content.translations.elements(pageId, lang.code);
+    content.translations.setElement(el.id, lang.code, toElementData(type, raw, fill(), existing[el.id] ?? el.data), { userId });
+    return type.name;
+  }
+
+  ctx.registerEditorAction({
+    key: 'element-uebersetzen',
+    target: 'element',
+    label: 'Element übersetzen',
+    icon: 'Globe',
+    permission: deps.permission,
+    ai: true,
+    purpose: 'translate',
+    hint: 'Nur dieses Element in eine andere Sprache übertragen. Eine vorhandene Übersetzung des Elements wird überschrieben.',
+    input: { label: 'Zielsprache', required: true, options: () => content.translations.languages().slice(1).map((l) => ({ value: l.code, label: l.name })) },
+    async run({ user, pageId, elementId, input }) {
+      const lang = content.translations.languages().slice(1).find((l) => l.code === input);
+      if (!lang) throw ctx.reject('Diese Sprache ist nicht eingerichtet.');
+      const name = await translateElement(pageId, elementId, lang, user.id);
+      return { message: `${name} nach ${lang.name} übersetzt. Bitte prüfen – online geht es mit dem Veröffentlichen der Übersetzung.` };
+    },
+  });
 
   ctx.registerEditorAction({
     key: 'uebersetzen',
