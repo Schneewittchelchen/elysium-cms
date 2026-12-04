@@ -171,7 +171,11 @@ curl http://localhost:4000/page/en/products     # englische Fassung
 
 **Elemente nur in bestimmten Sprachen:** Jedes Element lässt sich auf Sprachen beschränken (Reiter „Einstellungen“ am Element → „Sprachen“), z. B. wenn etwas in einem Land nicht erscheinen darf oder nur dort. In einer Übersetzung geht es direkt am Element: „…“ → „In English ausblenden“. Die Delivery-API lässt solche Elemente in den anderen Sprachen weg.
 
-Im Seiten-Editor wählst du oben rechts die Sprache (eine Auswahlliste, die zu jeder Sprache sagt, wie weit sie ist). Sind die KI-Funktionen eingeschaltet, steht in jeder Übersetzung über den Inhalten „Mit KI übersetzen“. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
+**Mit KI übersetzen** (Seiten-Assistent eingeschaltet): In einer Übersetzung steht über den Inhalten „Mit KI übersetzen“ – Titel, Adresse (Slug), Navigationstitel, SEO-Angaben und alle Elemente auf einmal. Jedes Element hat denselben Knopf für sich allein, und im Reiter „Eigenschaften“ füllt er nur Titel, Adresse, Navigationstitel und SEO-Angaben ins Formular (gespeichert wird von Hand). Die Adresse einer schon veröffentlichten Übersetzung ändert die KI beim Übersetzen der Seite nicht. Alle Seiten auf einmal: im Seitenbaum über „…“ → „Alle Seiten übersetzen“.
+
+**Veraltete Übersetzungen:** Mediend merkt sich beim Speichern einer Element-Übersetzung, aus welchem Original sie entstand. Ändert sich der Inhalt des Originals später, zeigt die Übersetzung am Element „Original geändert“ (auch in der Sprach-Auswahl und als Zahl über den Inhalten). Neu übersetzen oder mit „Passt noch“ bestätigen setzt den Hinweis zurück; geänderte Einstellungen eines Elements zählen nicht.
+
+Die gewählte Sprache bleibt beim Wechsel der Seite erhalten. Im Seiten-Editor wählst du oben rechts die Sprache (eine Auswahlliste, die zu jeder Sprache sagt, wie weit sie ist). Sind die KI-Funktionen eingeschaltet, steht in jeder Übersetzung über den Inhalten „Mit KI übersetzen“. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
 
 ### Weiterleitungen
 
@@ -792,7 +796,7 @@ Gezeichnete Bilder legt der Assistent in der Medienverwaltung im Ordner „KI-As
 | Funken-Knopf an jedem Element | **Mit KI füllen** | Du beschreibst, worum es in dem Block gehen soll („Unser Werkstatt-Service: schnell, fair, mit Leihwagen – dazu ein passendes Bild“). Claude schreibt die Texte und zeichnet auf Wunsch ein Bild dazu. Bei vorhandenem Inhalt sagst du, was anders werden soll; ohne Eingabe wird der Text sprachlich geglättet |
 | „Assistent“ an der Seite | **SEO-Angaben ergänzen** | SEO-Titel und -Beschreibung aus dem Inhalt der Seite – ergänzt nur, was fehlt |
 | „Assistent“ an der Seite | **Seite übersetzen** | Titel, SEO-Angaben und alle Elemente in eine der eingerichteten Sprachen – oder mit „Alle Sprachen“ in jede; die Übersetzung ist ein Entwurf. Erscheint nur, wenn mehr als eine Sprache eingerichtet ist |
-| Seiten-Assistent | **Website übersetzen** | Alle Seiten (im eigenen Bereich) in eine oder alle Sprachen: nur fehlende, zusätzlich veraltete oder alle neu. Läuft im Hintergrund, höchstens 40 Übersetzungen je Auftrag; alles bleibt Entwurf. |
+| Seiten-Assistent | **Website übersetzen** | Alle Seiten (im eigenen Bereich) in eine oder alle Sprachen: nur fehlende, zusätzlich veraltete oder alle neu. Auch im Seitenbaum über „…“ → „Alle Seiten übersetzen“. Läuft im Hintergrund, höchstens 40 Übersetzungen je Auftrag; alles bleibt Entwurf. |
 
 Füllen und SEO-Angaben stehen im Verlauf unter **Seiten-Assistent** und lassen sich dort zurücknehmen. Die Aktionen arbeiten mit dem gespeicherten Stand – ungespeicherte Änderungen bitte vorher speichern.
 
