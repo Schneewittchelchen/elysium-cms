@@ -19,6 +19,9 @@ import { RedirectService } from '../content/redirects';
 import { VersionService } from '../content/versions';
 import { RecordService } from '../content/records';
 import { TrashService } from '../content/trash';
+import { LibraryService } from '../content/library';
+import { ReleaseService } from '../content/releases';
+import { VisitService } from '../content/visits';
 import { normalizeData, type ValueContext } from '../content/fields';
 import { HttpError, badRequest, notFound } from '../lib/errors';
 import { slugify } from '../lib/text';
@@ -41,6 +44,12 @@ export interface AppContext {
   versions: VersionService;
   records: RecordService;
   trash: TrashService;
+  /** Vorlagen und globale Blöcke */
+  library: LibraryService;
+  releases: ReleaseService;
+  visits: VisitService;
+  /** Wiederkehrende Aufgaben des Kerns (z. B. geplante Veröffentlichungen) – beim Namen, damit Tests sie direkt auslösen können */
+  jobs: Map<string, () => Promise<void>>;
   webhooks: WebhookService;
   loginGuard: LoginGuard;
   backups: BackupService;
@@ -286,6 +295,14 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     versions,
     records,
     trash,
+    library,
+    releases: new ReleaseService(db),
+    visits: new VisitService(
+      db,
+      (path) => delivery.findByPath(path, false)?.page.id ?? null,
+      (id) => (pages.exists(id) ? { title: pages.require(id).title, path: pages.pathOf(id) } : null),
+    ),
+    jobs: new Map(),
     webhooks,
     loginGuard: new LoginGuard(),
     backups: new BackupService(db, settings, config, log),

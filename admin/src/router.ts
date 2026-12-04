@@ -18,6 +18,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./components/AppShell.vue'),
     children: [
       { path: '', name: 'dashboard', component: () => import('./views/DashboardView.vue'), meta: { title: 'Übersicht' } },
+      { path: 'visits', name: 'visits', component: () => import('./views/VisitsView.vue'), meta: { perm: 'pages.view', title: 'Statistiken' } },
       {
         path: 'pages',
         component: () => import('./views/PagesLayout.vue'),

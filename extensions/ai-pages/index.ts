@@ -216,8 +216,9 @@ export default defineExtension({
         }
 
         return {
-          title: 'KI-Assistent für Seiten',
-          description: `Beschreibe, was du brauchst: Seiten anlegen oder überarbeiten, Beispielbilder, neue Elementtypen, Entwürfe aufräumen. Alles landet im Arbeitsstand – neue Seiten sind Entwürfe, Änderungen an veröffentlichten Seiten gehen erst mit „Veröffentlichen“ live.${via ? ` Zugang: ${via.label}.` : ''}`,
+          title: 'Seiten-Assistent',
+          // In einfachen Worten, was hier passiert – und dass nichts ungefragt live geht
+          description: `Beschreib in eigenen Worten, was du brauchst. Der Assistent legt die Seiten an oder überarbeitet sie – ${settings().confirm === false ? 'du kannst alles zurücknehmen' : 'du siehst vorher, was er vorhat, und kannst alles zurücknehmen'}. Für Besucher sichtbar wird etwas erst, wenn du es veröffentlichst.${via ? ` Zugang: ${via.label}.` : ''}`,
           blocks,
           refresh: running ? 3 : undefined,
         };

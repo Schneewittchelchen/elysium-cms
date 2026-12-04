@@ -357,6 +357,27 @@ export function buildDocs(origin: string): DocChapter[] {
           blocks: [{ code: `curl "${origin}/page/produkte?preview=1" \\\n  -H "Authorization: Bearer mdt_…"` }],
         },
         {
+          title: 'Statistiken einbinden',
+          lead: 'Die Website meldet jeden Seitenaufruf – eine Zeile genügt.',
+          blocks: [
+            { code: `<script src="${origin}/visits.js" defer></script>`, title: 'Im Kopf der Website' },
+            { p: 'Das Skript meldet den ersten Aufruf und jeden Seitenwechsel, auch ohne Neuladen – dazu Downloads und Klicks auf externe Links als Ereignis. Es setzt keine Cookies und speichert nichts im Browser. In der Vorschau des Backends bleibt es stumm.' },
+            { code: `<button data-mediend-event="Angebot angefragt">Anfragen</button>\n\n<script>\n  mediendVisits.event('Newsletter abonniert');\n</script>`, title: 'Eigene Ereignisse' },
+            { code: `navigator.sendBeacon('${origin}/api/delivery/visit', JSON.stringify({ p: location.pathname, r: 'woher.example' }));`, title: 'Oder selbst melden – ohne fremdes Skript' },
+            { p: '`p` ist der Pfad der Seite. Freiwillig: `r` (Rechnername, von dem der Besuch kam), `w` (Breite des Fensters – daraus wird die Geräteart) und `c` (Name der Kampagne). Ein Ereignis schickt stattdessen nur `{ "e": "Name" }`. Die Antwort ist immer `204`, egal ob gezählt wurde.' },
+            { note: 'Gespeichert werden nur Summen je Tag. Um Besucher von Aufrufen zu unterscheiden, bildet Mediend aus IP-Adresse und Browser einen Fingerabdruck mit einem Zufallswert, der täglich wechselt; er wird am Folgetag gelöscht und lässt sich nicht zurückrechnen. Ob das für eure Datenschutzerklärung reicht, klärt bitte mit der zuständigen Person.' },
+          ],
+        },
+        {
+          title: 'Live-Updates',
+          lead: 'Veröffentlicht jemand etwas, erfährt es das Frontend sofort.',
+          blocks: [
+            { p: 'Ein kleines Skript hält eine Verbindung zum Backend offen und meldet, was sich für Besucher geändert hat – nur dass, nicht was. Das Frontend lädt dann die Daten der offenen Seite neu.' },
+            { code: `<script src="${origin}/live.js"></script>\n<script>\n  mediendLive.onChange((change) => {\n    // change = { event: 'publish' | 'unpublish' | 'update' | 'move' | 'delete', pageId, path }\n    ladeSeiteNeu();\n  });\n</script>` },
+          ],
+          more: { label: 'Gut zu wissen', blocks: [{ list: ['Ohne Skript geht es auch: `new EventSource("' + origin + '/api/delivery/events")` und auf das Ereignis `change` hören.', 'Gibt es nur, wenn die Auslieferung öffentlich ist (Einstellungen).', 'Entwürfe lösen nichts aus – gemeldet wird nur, was Besucher betrifft.', 'Hinter einem CDN zusätzlich dessen Cache leeren, z. B. über einen Webhook.'] }] },
+        },
+        {
           title: 'Mehrere Sprachen',
           lead: 'Übersetzungen haben die Sprache vorn im Pfad.',
           blocks: [{ code: `curl ${origin}/page/en/products` }, { p: 'In der Antwort stehen unter `page.alternates` die Adressen derselben Seite in den anderen Sprachen.' }],
@@ -463,6 +484,8 @@ export function buildDocs(origin: string): DocChapter[] {
                 ['/api/delivery/records/<typ>/<id>', 'ein Datensatz'],
                 ['/api/delivery/search?q=…', 'Volltextsuche'],
                 ['/api/delivery/redirects', 'Weiterleitungen'],
+                ['/api/delivery/events', 'Live-Updates als Ereignis-Strom'],
+                ['/api/delivery/visit', 'Seitenaufruf melden (POST) – für die Statistiken'],
                 ['/api/delivery/types.ts', 'TypeScript-Typen'],
                 ['/sitemap.xml · /robots.txt', 'für Suchmaschinen'],
               ],
