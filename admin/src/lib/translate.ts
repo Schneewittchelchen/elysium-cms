@@ -1,6 +1,19 @@
 import { computed } from 'vue';
 import { http } from './api';
 import { editorActionBusy, editorActions } from './stores';
+import { session } from './session';
+import { storage } from './ui';
+
+/**
+ * Die Sprache, in der zuletzt bearbeitet wurde: Wer gerade Englisch pflegt, bleibt beim Wechsel der Seite in Englisch
+ * (gibt es die Sprache nicht mehr, gilt die Standardsprache).
+ */
+const lastLanguage = storage<string>('editor-language', '');
+export function rememberedLanguage(fallback: string): string {
+  const code = lastLanguage.get();
+  return session.languages.some((l) => l.code === code) ? code : fallback;
+}
+export const rememberLanguage = (code: string) => lastLanguage.set(code);
 
 /**
  * Seiten übersetzen lassen: Bietet eine Extension eine Aktion mit dem Zweck „translate“ an (z. B. der Seiten-Assistent

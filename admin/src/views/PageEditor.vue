@@ -30,7 +30,7 @@ import EditorActions from '../components/editor/EditorActions.vue';
 import LanguageMenu, { type LanguageState } from '../components/LanguageMenu.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
 import { EDITOR_RELOAD, editorActionBusy, loadEditorActions, loadPages, loadTypes, markPageChanged, syncPageWithTree } from '../lib/stores';
-import { autoTranslate, canAutoTranslate } from '../lib/translate';
+import { autoTranslate, canAutoTranslate, rememberLanguage, rememberedLanguage } from '../lib/translate';
 import { can, session } from '../lib/session';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
