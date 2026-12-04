@@ -1,0 +1,141 @@
+import type { DB } from '../db/connection';
+import { now } from '../db/connection';
+import { notFound } from '../lib/errors';
+
+/**
+ * Veröffentlichungen (im Code „releases“): Änderungen an mehreren Seiten und Datensätzen bündeln und gemeinsam veröffentlichen – sofort oder zu
+ * einem Termin („Kampagne geht Montag um 9 live“). Eine Veröffentlichung merkt sich nur, *was* dazugehört; veröffentlicht
+ * wird der Arbeitsstand, den die Einträge in dem Moment haben.
+ */
+
+export type ReleaseItemKind = 'page' | 'record';
+
+export interface ReleaseRecord {
+  id: number;
+  name: string;
+  note: string;
+  status: 'open' | 'published';
+  /** Geplanter Zeitpunkt (ISO), null = ohne Termin */
+  publishAt: string | null;
+  scheduledBy: { id: number; name: string } | null;
+  publishedAt: string | null;
+  publishedBy: { id: number; name: string } | null;
+  /** Warum die geplante Veröffentlichung nicht geklappt hat */
+  error: string;
+  createdAt: string;
+  createdBy: { id: number; name: string } | null;
+  items: { kind: ReleaseItemKind; id: number }[];
+}
+
+interface Row {
+  id: number;
+  name: string;
+  note: string;
+  status: string;
+  publish_at: string | null;
+  scheduled_by: number | null;
+  scheduled_by_name: string | null;
+  published_at: string | null;
+  published_by: number | null;
+  published_by_name: string | null;
+  error: string;
+  created_at: string;
+  created_by: number | null;
+  created_by_name: string | null;
+}
+
+const SELECT = `SELECT r.*, s.name AS scheduled_by_name, p.name AS published_by_name, c.name AS created_by_name
+  FROM releases r LEFT JOIN users s ON s.id = r.scheduled_by LEFT JOIN users p ON p.id = r.published_by LEFT JOIN users c ON c.id = r.created_by`;
+const person = (id: number | null, name: string | null) => (id ? { id, name: name ?? 'Gelöschter Benutzer' } : null);
+
+export const MAX_RELEASE_ITEMS = 200;
+
+export class ReleaseService {
+  constructor(private readonly db: DB) {}
+
+  private toRelease(r: Row): ReleaseRecord {
+    const items = this.db.prepare('SELECT kind, item_id AS id FROM release_items WHERE release_id = ? ORDER BY added_at, kind, item_id').all(r.id) as { kind: ReleaseItemKind; id: number }[];
+    return {
+      id: r.id,
+      name: r.name,
+      note: r.note,
+      status: r.status === 'published' ? 'published' : 'open',
+      publishAt: r.publish_at,
+      scheduledBy: person(r.scheduled_by, r.scheduled_by_name),
+      publishedAt: r.published_at,
+      publishedBy: person(r.published_by, r.published_by_name),
+      error: r.error,
+      createdAt: r.created_at,
+      createdBy: person(r.created_by, r.created_by_name),
+      items,
+    };
+  }
+
+  /** Offene zuerst (geplante nach Termin), danach die veröffentlichten, neueste oben */
+  list(): ReleaseRecord[] {
+    const rows = this.db.prepare(`${SELECT} ORDER BY r.status = 'published', COALESCE(r.published_at, '') DESC, r.publish_at IS NULL, r.publish_at, r.id DESC LIMIT 200`).all() as Row[];
+    return rows.map((r) => this.toRelease(r));
+  }
+
+  get(id: number): ReleaseRecord | null {
+    const row = this.db.prepare(`${SELECT} WHERE r.id = ?`).get(id) as Row | undefined;
+    return row ? this.toRelease(row) : null;
+  }
+
+  require(id: number): ReleaseRecord {
+    const r = this.get(id);
+    if (!r) throw notFound('Veröffentlichung nicht gefunden.');
+    return r;
+  }
+
+  create(name: string, note: string, userId: number | null): ReleaseRecord {
+    const res = this.db.prepare('INSERT INTO releases (name, note, created_by, created_at) VALUES (?, ?, ?, ?)').run(name, note, userId, now());
+    return this.require(Number(res.lastInsertRowid));
+  }
+
+  update(id: number, patch: { name?: string; note?: string }): ReleaseRecord {
+    const r = this.require(id);
+    this.db.prepare('UPDATE releases SET name = ?, note = ? WHERE id = ?').run(patch.name ?? r.name, patch.note ?? r.note, id);
+    return this.require(id);
+  }
+
+  /** Termin setzen oder (mit null) wieder entfernen – ein früherer Fehler ist damit erledigt */
+  schedule(id: number, publishAt: string | null, userId: number | null): ReleaseRecord {
+    this.db.prepare("UPDATE releases SET publish_at = ?, scheduled_by = ?, error = '' WHERE id = ?").run(publishAt, publishAt ? userId : null, id);
+    return this.require(id);
+  }
+
+  delete(id: number) {
+    this.db.prepare('DELETE FROM releases WHERE id = ?').run(id);
+  }
+
+  addItem(id: number, kind: ReleaseItemKind, itemId: number, userId: number | null) {
+    this.db.prepare('INSERT OR IGNORE INTO release_items (release_id, kind, item_id, added_by, added_at) VALUES (?, ?, ?, ?, ?)').run(id, kind, itemId, userId, now());
+  }
+
+  removeItem(id: number, kind: ReleaseItemKind, itemId: number) {
+    this.db.prepare('DELETE FROM release_items WHERE release_id = ? AND kind = ? AND item_id = ?').run(id, kind, itemId);
+  }
+
+  markPublished(id: number, userId: number | null) {
+    this.db.prepare("UPDATE releases SET status = 'published', published_at = ?, published_by = ?, publish_at = NULL, error = '' WHERE id = ?").run(now(), userId, id);
+  }
+
+  /** Geplante Veröffentlichung gescheitert: Termin entfernen und den Grund festhalten – sonst liefe sie alle paar Sekunden erneut an */
+  markFailed(id: number, error: string) {
+    this.db.prepare('UPDATE releases SET publish_at = NULL, error = ? WHERE id = ?').run(error.slice(0, 500), id);
+  }
+
+  /** Offene Veröffentlichungen, deren Termin erreicht ist */
+  due(at: string): ReleaseRecord[] {
+    const rows = this.db.prepare(`${SELECT} WHERE r.status = 'open' AND r.publish_at IS NOT NULL AND r.publish_at <= ? ORDER BY r.publish_at`).all(at) as Row[];
+    return rows.map((r) => this.toRelease(r));
+  }
+
+  /** In welchen offenen Veröffentlichungen steckt ein Eintrag? (für den Hinweis im Editor) */
+  openFor(kind: ReleaseItemKind, itemId: number): { id: number; name: string; publishAt: string | null }[] {
+    return this.db
+      .prepare("SELECT r.id, r.name, r.publish_at AS publishAt FROM releases r JOIN release_items i ON i.release_id = r.id WHERE r.status = 'open' AND i.kind = ? AND i.item_id = ? ORDER BY r.id")
+      .all(kind, itemId) as { id: number; name: string; publishAt: string | null }[];
+  }
+}
