@@ -725,20 +725,30 @@ Einschalten unter **Extensions → Installiert**, danach steht im Menü **Seiten
 
 Gezeichnete Bilder legt der Assistent in der Medienverwaltung im Ordner „KI-Assistent“ ab.
 
+**Bestehende Website übernehmen.** Unter dem Eingabefeld steht ein zweites Formular: Adresse der alten Website eingeben, Obergrenze wählen (5 bis 20 Seiten) – der Assistent liest die Startseite und was sie verlinkt, und baut die Seiten hier als Entwürfe nach: Hierarchie nach den Pfaden, Texte möglichst wörtlich auf passende Elemente verteilt, Titel und Beschreibung als SEO-Angaben. Es ist ein gewöhnlicher Auftrag – mit Plan vorab, Eintrag im Verlauf und „Zurücknehmen“.
+
+- Gelesen wird der Text des Hauptbereichs (`<main>`/`<article>`, sonst der Rumpf ohne Kopf, Navigation und Fuß): Überschriften, Absätze, Listen, Buttons, Alt-Texte von Bildern. Skripte werden nicht ausgeführt – Inhalte, die erst im Browser nachgeladen werden, fehlen.
+- Nicht übernommen werden Bilddateien, Formulare, eingebettete Karten/Videos und die Gestaltung. Vorhandene Seiten bleiben unberührt; der Import löscht und überschreibt nichts.
+- Der Abruf läuft über `ctx.get` der Extension-API: gleiche Sperren wie bei Webhooks (im Produktivbetrieb keine internen Adressen), höchstens 2 MB je Seite, Weiterleitungen nur innerhalb derselben Website, insgesamt höchstens eine Minute.
+- Nötig sind die Rechte, Seiten anzulegen und zu bearbeiten.
+
 **Direkt im Seiten-Editor** steckt derselbe Assistent für einzelne Handgriffe:
 
 | Wo | Aktion | Was passiert |
 |----|--------|--------------|
 | Funken-Knopf an jedem Element | **Mit KI füllen** | Du beschreibst, worum es in dem Block gehen soll („Unser Werkstatt-Service: schnell, fair, mit Leihwagen – dazu ein passendes Bild“). Claude schreibt die Texte und zeichnet auf Wunsch ein Bild dazu. Bei vorhandenem Inhalt sagst du, was anders werden soll; ohne Eingabe wird der Text sprachlich geglättet |
 | „Assistent“ an der Seite | **SEO-Angaben ergänzen** | SEO-Titel und -Beschreibung aus dem Inhalt der Seite – ergänzt nur, was fehlt |
-| „Assistent“ an der Seite | **Seite übersetzen** | Titel, SEO-Angaben und alle Elemente in eine der eingerichteten Sprachen; die Übersetzung ist ein Entwurf. Erscheint nur, wenn mehr als eine Sprache eingerichtet ist |
+| „Assistent“ an der Seite | **Seite übersetzen** | Titel, SEO-Angaben und alle Elemente in eine der eingerichteten Sprachen – oder mit „Alle Sprachen“ in jede; die Übersetzung ist ein Entwurf. Erscheint nur, wenn mehr als eine Sprache eingerichtet ist |
+| Seiten-Assistent | **Website übersetzen** | Alle Seiten (im eigenen Bereich) in eine oder alle Sprachen: nur fehlende, zusätzlich veraltete oder alle neu. Läuft im Hintergrund, höchstens 40 Übersetzungen je Auftrag; alles bleibt Entwurf. |
 
-Füllen und SEO-Angaben stehen im Verlauf unter **KI-Seiten** und lassen sich dort zurücknehmen. Die Aktionen arbeiten mit dem gespeicherten Stand – ungespeicherte Änderungen bitte vorher speichern.
+Füllen und SEO-Angaben stehen im Verlauf unter **Seiten-Assistent** und lassen sich dort zurücknehmen. Die Aktionen arbeiten mit dem gespeicherten Stand – ungespeicherte Änderungen bitte vorher speichern.
 
 **Zugang – zwei Wege:**
 
+Alles zur KI steht im Backend unter **Einstellungen → KI**: ein- und ausschalten, Zugang, Schlüssel, Modell und Ablauf. Welcher Zugang gilt, legst du dort unter **„Zugang zur KI“** fest. Ohne Auswahl entscheidet der Assistent selbst: mit eingetragenem Schlüssel die API, sonst Claude Code. Fehlt der gewählte Zugang, nimmt er nicht still den anderen, sondern sagt, was fehlt.
+
 - **Claude Code (Standard, kein Schlüssel nötig):** Die Extension nutzt das auf dem Rechner des Servers installierte und angemeldete [Claude Code](https://claude.com/claude-code) – also dein vorhandenes Konto (z. B. ein Team- oder Enterprise-Konto). Voraussetzung: `claude` ist installiert und du hast dich einmal im Terminal angemeldet. Gedacht für die lokale Entwicklung; auf einem Produktivserver ist in der Regel kein Claude Code angemeldet. Liegt das Programm an einem ungewöhnlichen Ort, nennt `MEDIEND_CLAUDE_BIN` den Pfad.
-- **Anthropic-API:** Trägst du in den Einstellungen der Extension einen API-Schlüssel ein (oder hat der Server `ANTHROPIC_API_KEY`), läuft es stattdessen über die API und wird dort nach Verbrauch abgerechnet. Der Schlüssel wird wie alle geheimen Einstellungen nie im Klartext ans Backend zurückgegeben.
+- **Anthropic-API:** Trägst du unter „Einstellungen → KI“ einen API-Schlüssel ein (oder hat der Server `ANTHROPIC_API_KEY`), läuft es stattdessen über die API und wird dort nach Verbrauch abgerechnet. Der Schlüssel wird wie alle geheimen Einstellungen nie im Klartext ans Backend zurückgegeben.
 
 **Wie es arbeitet:** Die KI führt selbst nichts aus. Sie arbeitet in bis zu sechs Schritten: In jedem bekommt sie den Auftrag, den aktuellen Stand (Seitenbaum, Bilder, Inhaltstypen, die Seiten, die sie lesen wollte) und das Protokoll ihrer bisherigen Schritte – und antwortet mit Aktionen in festem Format. Die Extension prüft jede Aktion, führt sie aus und meldet zurück, was geklappt hat; so kann die KI erst lesen, dann handeln, einen neuen Elementtyp im nächsten Schritt benutzen und Fehler selbst korrigieren.
 

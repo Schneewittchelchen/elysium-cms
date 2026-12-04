@@ -61,11 +61,12 @@ const routes: RouteRecordRaw[] = [
       // Eigene Bereiche von Extensions (Rechte prüft der Server je Modul)
       { path: 'ext/:ext/:key', name: 'extension-module', component: () => import('./views/ExtensionModuleView.vue'), meta: { title: 'Erweiterung' } },
       { path: 'extensions', name: 'extensions', component: () => import('./views/ExtensionsView.vue'), meta: { perm: 'extensions.manage', title: 'Extensions' } },
+      { path: 'ki', name: 'ai-settings', component: () => import('./views/AiSettingsView.vue'), meta: { perm: 'extensions.manage', title: 'KI' } },
       { path: 'settings', name: 'settings', component: () => import('./views/SettingsView.vue'), meta: { perm: 'settings.manage', title: 'Einstellungen' } },
       { path: 'activity', name: 'activity', component: () => import('./views/ActivityView.vue'), meta: { perm: 'audit.view', title: 'Aktivität' } },
       { path: 'account', name: 'account', component: () => import('./views/AccountView.vue'), meta: { title: 'Mein Konto' } },
       { path: 'docs/:chapter?', name: 'docs', component: () => import('./views/DocsView.vue'), meta: { title: 'Dokumentation' } },
-      { path: 'assistant', name: 'assistant', component: () => import('./views/AssistantView.vue'), meta: { title: 'Hilfe-Assistent' } },
+      { path: 'assistant', name: 'assistant', component: () => import('./views/AssistantView.vue'), meta: { title: 'Hilfs-Assistent' } },
       { path: 'license', name: 'license', component: () => import('./views/LicenseView.vue'), meta: { title: 'Lizenz' } },
     ],
   },

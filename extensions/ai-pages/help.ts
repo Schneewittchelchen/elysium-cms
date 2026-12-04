@@ -59,13 +59,18 @@ ${doc}
 
 export interface HelpDeps {
   access(): { label: string; request: ModelRequest } | null;
+  /** Warum kein Zugang da ist (mit dem, was zu tun ist); leer, wenn es einen gibt */
+  noAccess(): string;
   model(): string;
 }
 
 export function registerHelp(ctx: ExtensionContext, deps: HelpDeps) {
   ctx.routes((app, { guard }) => {
     /** Gibt es einen Zugang zur KI? (Die Oberfläche zeigt sonst, was zu tun ist) */
-    app.get('/help', { preHandler: guard() }, async () => ({ available: !!deps.access(), via: deps.access()?.label ?? null }));
+    app.get('/help', { preHandler: guard() }, async () => {
+      const via = deps.access();
+      return { available: !!via, via: via?.label ?? null, reason: via ? null : deps.noAccess() || null };
+    });
 
     // Jede Frage kostet Rechenzeit bzw. Geld – deshalb eng begrenzt: Länge, Verlauf, Anfragen je Absender
     app.post('/help', { preHandler: guard(), bodyLimit: 64 * 1024, config: { rateLimit: { max: 15, timeWindow: '5 minutes' } } }, async (req, reply) => {
@@ -80,7 +85,7 @@ export function registerHelp(ctx: ExtensionContext, deps: HelpDeps) {
 
       const via = deps.access();
       if (!via) {
-        return reply.code(409).send({ error: 'NO_ACCESS', message: 'Es ist kein Zugang zur KI eingerichtet. Unter „Extensions“ → „KI-Seiten“ einen API-Schlüssel eintragen – oder auf dem Server Claude Code installieren.' });
+        return reply.code(409).send({ error: 'NO_ACCESS', message: deps.noAccess() || 'Es ist kein Zugang zur KI eingerichtet – siehe „Einstellungen → KI“.' });
       }
       const user = req.auth!.user;
       const types = ctx.content.contentTypes.list();
