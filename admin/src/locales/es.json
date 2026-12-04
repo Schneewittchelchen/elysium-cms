@@ -1387,7 +1387,6 @@
  "extensions/": "extensions/",
  "externe Links aufgerufen": "enlaces externos consultados",
  "fehlgeschlagen": "fallido",
- "fehlt": "falta",
  "fügt ein Element ein": "inserta un elemento",
  "ganzer Seitenbaum": "todo el árbol de páginas",
  "geht online": "sale en línea",
@@ -1604,5 +1603,9 @@
  "„{0}“ wird entfernt. Was daraus schon eingefügt wurde, bleibt unverändert.": "“{0}” se quitará. Lo que ya se haya insertado a partir de él no cambia.",
  "„{0}“ wird gelöscht.": "«{0}» se eliminará.",
  "„{0}“ wird gelöscht. Das geht nur, wenn er auf keiner Seite mehr verwendet wird.": "“{0}” se eliminará. Solo es posible si ya no se usa en ninguna página.",
- "„{0}“ wird von dieser Seite entfernt.": "“{0}” se quitará de esta página."
+ "„{0}“ wird von dieser Seite entfernt.": "“{0}” se quitará de esta página.",
+ "Content-Elemente": "Elementos de contenido",
+ "Titel und Beschreibung fehlen": "Faltan título y descripción",
+ "Titel fehlt": "Falta el título",
+ "Beschreibung fehlt": "Falta la descripción"
 }

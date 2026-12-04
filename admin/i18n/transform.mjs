@@ -62,7 +62,8 @@ export function isText(raw) {
     if (/^[A-Z][A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*$/.test(s)) return false; // PascalCase mit Binnen-Großbuchstaben (ArrowUp, PhSparkle)
     if (/^[\w.-]+\/[\w.+-]+$/.test(s)) return false; // image/png
     if (/^[A-Za-z0-9+/=_-]{24,}$/.test(s)) return false; // Schlüssel, Kodiertes
-    if (/^[A-Z][a-z]+(-[A-Z][a-z]+)+$/.test(s) && /^(Content|X|Accept|Cache|If|Set)-/.test(s)) return false; // HTTP-Kopfzeilen
+    // HTTP-Kopfzeilen – nur echte, sonst fielen Wörter wie „Content-Elemente“ heraus
+    if (/^(Content-(Type|Length|Disposition|Encoding|Language|Security-Policy)|X-[\w-]+|Accept(-[A-Z][a-z]+)*|Cache-Control|If-[\w-]+|Set-Cookie)$/.test(s)) return false;
   }
   return true;
 }

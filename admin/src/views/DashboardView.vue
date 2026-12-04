@@ -75,7 +75,7 @@ interface WidgetData {
   recent: { total: number; pages: PageRow[] };
   changes: { total: number; pages: PageRow[] };
   scheduled: { id: number; title: string; path: string; at: string; what: 'online' | 'offline' }[];
-  seo: { total: number; pages: { id: number; title: string; path: string; missing: string }[] };
+  seo: { total: number; pages: { id: number; title: string; path: string; missing: string; lacks?: ('title' | 'description')[] }[] };
   activity: AuditEntry[];
   media: { id: number; url: string; name: string; mime: string; alt: string }[];
   alt: { missing: number; images: number };
@@ -335,6 +335,13 @@ const greeting = computed(() => {
   return `${h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend'}, ${name}.`;
 });
 
+/** Was einer Seite an SEO-Angaben fehlt – als ganzer Satz, damit er sich übersetzen lässt */
+function seoGap(p: { missing: string; lacks?: ('title' | 'description')[] }): string {
+  const lacks = p.lacks ?? [...(p.missing.includes('Titel') ? ['title' as const] : []), ...(p.missing.includes('Beschreibung') ? ['description' as const] : [])];
+  if (lacks.length === 2) return 'Titel und Beschreibung fehlen';
+  return lacks[0] === 'title' ? 'Titel fehlt' : 'Beschreibung fehlt';
+}
+
 const figures = computed<{ label: string; value: number; of?: number }[]>(() => {
   const s = d('stats');
   return s
@@ -455,7 +462,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
               <dd class="text-[34px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
                 {{ s.value }}<span v-if="s.of !== undefined" class="text-[17px] font-medium tracking-normal text-ink-3"> / {{ s.of }}</span>
               </dd>
-              <dt class="mt-2.5 text-[14px] text-ink-3">{{ s.label }}</dt>
+              <dt class="mt-2.5 text-[14px] text-ink-3 first-letter:uppercase">{{ s.label }}</dt>
             </div>
           </dl>
 
@@ -518,7 +525,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
                     <span class="block truncate text-[15px] font-medium">{{ p.title }}</span>
                     <span v-if="item.size === 'l'" class="block truncate font-mono text-[12.5px] text-ink-3">{{ p.path }}</span>
                   </span>
-                  <span class="shrink-0 text-[13px] text-ink-3">{{ p.missing }} fehlt</span>
+                  <span class="shrink-0 text-[13px] text-ink-3">{{ seoGap(p) }}</span>
                 </RouterLink>
               </li>
             </ul>
