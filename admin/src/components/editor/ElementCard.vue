@@ -122,9 +122,9 @@ watch(
   { immediate: true },
 );
 /** Miniatur nur eingeklappt, für sichtbare Elemente und solange das Frontend mitspielt */
-const showThumb = computed(() => !!props.preview && !open.value && !!props.type && !props.element.hidden && thumbs.enabled && !thumbs.unavailable);
+const showThumb = computed(() => !!props.preview && !open.value && !!props.type && !props.element.hidden && !hiddenHere.value && thumbs.enabled && !thumbs.unavailable);
 /** Gibt es unter dem Titel etwas zu melden? (sonst bleibt die Zeile zweizeilig) */
-const badges = computed(() => props.element.hidden || hints.value.length > 0 || translating.value || summary.value.missing.length > 0 || dirty.value);
+const badges = computed(() => linked.value || props.element.hidden || hints.value.length > 0 || translating.value || summary.value.missing.length > 0 || dirty.value);
 
 /** Kurz-Hinweise im Kopf: geplant, abgelaufen, nur in bestimmten Umgebungen */
 const hints = computed(() => {
@@ -137,16 +137,32 @@ const hints = computed(() => {
   if (s.visibleUntil && Date.parse(s.visibleUntil) <= now) out.push({ label: 'abgelaufen', tone: 'badge-danger', icon: PhCalendarBlank });
   else if (s.visibleUntil) out.push({ label: `bis ${new Date(s.visibleUntil).toLocaleDateString('de-DE')}`, tone: '', icon: PhCalendarBlank });
   if (s.environments?.length) out.push({ label: `nur ${s.environments.join(', ')}`, tone: 'badge-brand', icon: PhGlobeHemisphereWest });
+  if (s.languages?.length && !hiddenHere.value) {
+    out.push({ label: `nur ${session.languages.filter((l) => s.languages!.includes(l.code)).map((l) => l.name).join(', ') || s.languages.join(', ')}`, tone: 'badge-brand', icon: PhTranslate });
+  }
   return out;
 });
 watch(dirty, (d) => emit('dirty', d));
-watch(baseData, (data) => {
-  if (!dirty.value) draft.value = clone(data);
+// Kommt von außen ein neuer Stand (Übersetzung geladen, KI hat übersetzt, neu geladen), übernimmt ihn der Entwurf –
+// solange er noch dem bisherigen Stand entsprach. Nur wirklich Geändertes bleibt stehen (und gilt als ungespeichert).
+watch(baseData, (data, old) => {
+  if (JSON.stringify(draft.value) === JSON.stringify(old)) draft.value = clone(data);
 });
 watch(
   () => props.element.settings,
-  (settings) => {
-    if (!dirty.value) draftSettings.value = clone(settings ?? {});
+  (settings, old) => {
+    if (JSON.stringify(draftSettings.value) === JSON.stringify(old ?? {})) draftSettings.value = clone(settings ?? {});
+  },
+);
+
+// Die Verknüpfung mit einem globalen Block ist kein Entwurf: Sie entsteht und endet außerhalb des Formulars
+watch(
+  () => props.element.settings?.blockId,
+  (id) => {
+    const next = { ...draftSettings.value };
+    if (id) next.blockId = id;
+    else delete next.blockId;
+    draftSettings.value = next;
   },
 );
 
@@ -250,6 +266,30 @@ async function save(quiet = false, force = false): Promise<boolean> {
     return false;
   } finally {
     saving.value = false;
+  }
+}
+
+// ---------------------------------------------------------------- Nur in bestimmten Sprachen zeigen
+/** In der Sprache, die gerade bearbeitet wird, ausgeblendet? */
+const hiddenHere = computed(() => {
+  const only = props.element.settings?.languages ?? [];
+  return !!props.lang && only.length > 0 && !only.includes(props.lang);
+});
+/** Blendet das Element nur in dieser Sprache aus bzw. wieder ein – die anderen Sprachen bleiben, wie sie sind */
+async function toggleLanguage() {
+  if (!props.lang) return;
+  const all = session.languages.map((l) => l.code);
+  const only = props.element.settings?.languages?.length ? props.element.settings.languages : all;
+  const next = hiddenHere.value ? [...only, props.lang] : only.filter((c) => c !== props.lang);
+  if (!next.length) return void toast.error('In mindestens einer Sprache muss das Element sichtbar bleiben – sonst blende es ganz aus.');
+  try {
+    const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, {
+      settings: { ...(props.element.settings ?? {}), languages: all.every((c) => next.includes(c)) ? [] : next },
+    });
+    emit('saved', el);
+    toast.success(hiddenHere.value ? `Erscheint wieder in ${props.langName ?? props.lang}` : `In ${props.langName ?? props.lang} ausgeblendet – gilt nach dem Veröffentlichen`);
+  } catch (err) {
+    toast.error(errorMessage(err));
   }
 }
 
@@ -370,7 +410,9 @@ defineExpose({
         </template>
         <!-- Nur wenn es etwas zu sagen gibt: versteckt, geplant, fehlende Pflichtfelder, ungespeichert -->
         <span v-if="badges" class="mt-1.5 flex flex-wrap gap-1.5">
+          <span v-if="linked" class="badge badge-brand h-[22px]"><PhLinkSimple :size="12" /> Globaler Block<template v-if="block"> · {{ block.name }}</template></span>
           <span v-if="element.hidden" class="badge h-[22px]"><PhEyeSlash :size="12" /> versteckt</span>
+          <span v-if="hiddenHere" class="badge h-[22px]"><PhEyeSlash :size="12" /> in {{ langName ?? lang }} ausgeblendet</span>
           <span v-for="h in hints" :key="h.label" class="badge h-[22px]" :class="h.tone"><component :is="h.icon" :size="12" /> {{ h.label }}</span>
           <template v-if="translating">
             <span v-if="translation" class="badge badge-live h-[22px]"><PhTranslate :size="12" /> übersetzt</span>
@@ -402,6 +444,19 @@ defineExpose({
         </button>
         <div class="mx-1 my-[5px] h-px bg-line" />
         <button class="menu-item menu-item-danger" @click="emit('remove')"><PhTrash :size="16" /> Löschen</button>
+      </PopMenu>
+      <!-- In einer Übersetzung: dasselbe Menü, mit dem einen, was hier geht – nur für diese Sprache ein- und ausblenden -->
+      <PopMenu v-else-if="editable && translating" :width="270">
+        <template #trigger>
+          <button class="icon-btn" aria-label="Aktionen für dieses Element" title="Aktionen"><PhDotsThree :size="18" weight="bold" /></button>
+        </template>
+        <button class="menu-item h-auto py-2" @click="toggleLanguage">
+          <PhEye v-if="hiddenHere" :size="16" /><PhEyeSlash v-else :size="16" />
+          <span class="min-w-0">
+            <span class="block font-medium">{{ hiddenHere ? `In ${langName ?? lang} wieder zeigen` : `In ${langName ?? lang} ausblenden` }}</span>
+            <span class="block text-[12px] leading-snug text-ink-3">Die anderen Sprachen bleiben, wie sie sind.</span>
+          </span>
+        </button>
       </PopMenu>
       <span class="icon-btn pointer-events-none" aria-hidden="true">
         <PhCaretUp v-if="open" :size="16" />
