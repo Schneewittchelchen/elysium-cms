@@ -82,7 +82,7 @@ export function undoRun(ctx: Pick<ExtensionContext, 'content' | 'db' | 'log'>, j
         const e = err as { statusCode?: unknown; message?: unknown } | null;
         if (typeof e?.statusCode === 'number' && e.statusCode < 500) kept.push(String(e.message ?? 'Ein Schritt ließ sich nicht zurücknehmen.'));
         else {
-          ctx.log.error({ err, step: entry.t }, 'KI-Seiten: Schritt ließ sich nicht zurücknehmen');
+          ctx.log.error({ err, step: entry.t }, 'Seiten-Assistent: Schritt ließ sich nicht zurücknehmen');
           kept.push('Ein Schritt ließ sich nicht zurücknehmen (Details im Server-Protokoll).');
         }
       }

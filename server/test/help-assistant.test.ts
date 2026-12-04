@@ -3,7 +3,7 @@ import { createTestApp, type TestApp } from './helpers';
 import aiPages, { setModelRequestForTests } from '../../extensions/ai-pages/index';
 import type { ModelRequestInput } from '../../extensions/ai-pages/access';
 
-/** Hilfe-Assistent unter „Infos“: beantwortet Fragen zum Backend aus der Dokumentation */
+/** Hilfs-Assistent unter „Infos“: beantwortet Fragen zum Backend aus der Dokumentation */
 let t: TestApp;
 afterEach(async () => {
   setModelRequestForTests(null);
@@ -26,11 +26,11 @@ function fakeModel(answer: Record<string, unknown>) {
   return seen;
 }
 
-describe('Hilfe-Assistent', () => {
+describe('Hilfs-Assistent', () => {
   it('beantwortet eine Frage aus der Dokumentation und nennt das passende Kapitel', async () => {
     await setup();
     const seen = fakeModel({ answer: 'Unter **Seiten** auf „Veröffentlichen“ klicken.', chapter: 'redaktion' });
-    expect((await api('GET', HELP)).json()).toEqual({ available: true, via: 'Test' });
+    expect((await api('GET', HELP)).json()).toEqual({ available: true, via: 'Test', reason: null });
 
     const res = await api('POST', HELP, { question: '  Wie veröffentliche ich eine Seite?  ', history: [{ role: 'user', text: 'Hallo' }, { role: 'assistant', text: 'Hallo! Wobei kann ich helfen?' }] });
     expect(res.statusCode, res.body).toBe(200);

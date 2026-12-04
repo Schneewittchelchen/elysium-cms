@@ -68,7 +68,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     icon: 'Sparkle',
     permission: deps.permission,
     ai: true,
-    hint: 'Beschreibe, worum es in diesem Block gehen soll – Claude schreibt die Texte und zeichnet auf Wunsch ein Bild dazu. Oder sag, was am vorhandenen Inhalt anders werden soll. Lässt sich unter „KI-Seiten“ zurücknehmen.',
+    hint: 'Beschreibe, worum es in diesem Block gehen soll – die KI schreibt die Texte und zeichnet auf Wunsch ein Bild dazu. Oder sag, was am vorhandenen Inhalt anders werden soll. Lässt sich unter „Seiten-Assistent“ zurücknehmen.',
     input: {
       label: 'Worum soll es in diesem Block gehen?',
       placeholder: 'z. B. Unser Werkstatt-Service: schnell, fair, mit Leihwagen – dazu ein passendes Bild. Oder: kürzer und persönlicher. Leer lassen für: sprachlich glätten.',
@@ -151,7 +151,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
           newImageIds[newImageIds.length - 1] = file.id;
           journal.push({ t: 'image.create', id: file.id });
         } catch (err) {
-          ctx.log.warn({ err }, 'KI-Seiten: Bild ließ sich nicht umrechnen');
+          ctx.log.warn({ err }, 'Seiten-Assistent: Bild ließ sich nicht umrechnen');
           skipped++;
         }
       }
@@ -176,7 +176,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
         [{ label: p.title, note: what, to: `/pages/${p.id}` }],
         journal,
       );
-      return { message: `${what}${skipped ? ' (ein Bild ließ sich nicht darstellen)' : ''}. Zurücknehmen geht unter „KI-Seiten“.` };
+      return { message: `${what}${skipped ? ' (ein Bild ließ sich nicht darstellen)' : ''}. Zurücknehmen geht unter „Seiten-Assistent“.` };
     },
   });
 

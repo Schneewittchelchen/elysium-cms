@@ -128,7 +128,7 @@ export default defineExtension({
         const already = report.changed ? ` Bis dahin ausgeführt: ${report.text}` : ' Es wurde nichts geändert.';
         if (err instanceof GenerateError) keep('failed', err.message + already);
         else {
-          ctx.log.error({ err }, 'KI-Seiten: Lauf fehlgeschlagen');
+          ctx.log.error({ err }, 'Seiten-Assistent: Lauf fehlgeschlagen');
           keep('failed', `Unerwarteter Fehler – Details stehen im Server-Protokoll.${already}`);
         }
       }
@@ -140,7 +140,7 @@ export default defineExtension({
     ctx.registerBackendModule({
       key: 'assistent',
       ai: true,
-      label: 'KI-Seiten',
+      label: 'Seiten-Assistent',
       icon: 'Sparkle',
       permission,
       view: ({ user }) => {
@@ -282,7 +282,7 @@ export default defineExtension({
     // Widget für die Übersicht: die letzten Aufträge
     ctx.registerDashboardWidget({
       key: 'auftraege',
-      title: 'KI-Assistent',
+      title: 'Seiten-Assistent',
       description: 'Die letzten Aufträge an den Assistenten und was daraus geworden ist.',
       permission,
       view: ({ user }) => ({

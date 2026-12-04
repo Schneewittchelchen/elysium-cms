@@ -5,7 +5,7 @@ import type { ExtensionContext } from '@mediend/server/extension';
 import { GenerateError, ask, type Json, type ModelRequest } from './access';
 
 /**
- * Hilfe-Assistent (Menü „Infos“): beantwortet Fragen zur Bedienung und Anbindung von Mediend.
+ * Hilfs-Assistent (Menü „Infos“): beantwortet Fragen zur Bedienung und Anbindung von Mediend.
  *
  * Er weiß, was in der Dokumentation des Projekts steht (README) und ein paar Eckdaten dieser Installation – mehr nicht.
  * Er kann nichts im Backend lesen oder ändern: Er bekommt nur die Frage und antwortet mit Text.
@@ -39,7 +39,7 @@ const SCHEMA: Json = {
   },
 };
 
-const system = (doc: string) => `Du bist der Hilfe-Assistent im Backend von Mediend, einem Headless-CMS. Menschen, die gerade im Backend arbeiten, fragen dich, wie etwas geht: Redakteurinnen, die eine Seite pflegen, Entwickler, die ein Frontend anbinden, Leute, die die Installation betreiben.
+const system = (doc: string) => `Du bist der Hilfs-Assistent im Backend von Mediend, einem Headless-CMS. Menschen, die dort gerade arbeiten, fragen dich, wie etwas geht: Redakteurinnen, die eine Seite pflegen, Entwickler, die ein Frontend anbinden, Leute, die die Installation betreiben.
 
 Was dir zur Verfügung steht: die vollständige Dokumentation des Projekts (unten) und ein paar Angaben zu dieser Installation und zur fragenden Person, die mit jeder Frage mitkommen. Du siehst weder Inhalte noch Einstellungen des Backends, und du kannst dort nichts ändern – du erklärst, die Person klickt selbst.
 

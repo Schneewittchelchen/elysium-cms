@@ -18,7 +18,7 @@ const thirdParty: { name: string; use: string; license: string }[] = [
   { name: 'image-size', use: 'Bildmaße lesen', license: 'MIT' },
   { name: 'tsx', use: 'TypeScript ausführen', license: 'MIT' },
   { name: '@clack/prompts', use: 'Installation im Terminal', license: 'MIT' },
-  { name: '@anthropic-ai/sdk', use: 'KI-Assistent (Extension)', license: 'Apache-2.0' },
+  { name: '@anthropic-ai/sdk', use: 'Seiten-Assistent und Hilfs-Assistent (Extension)', license: 'Apache-2.0' },
   { name: 'Vue und Vue Router', use: 'Oberfläche', license: 'MIT' },
   { name: 'Tailwind CSS', use: 'Gestaltung', license: 'MIT' },
   { name: 'Tiptap', use: 'Rich-Text-Editor', license: 'MIT' },
