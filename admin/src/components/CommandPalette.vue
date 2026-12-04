@@ -26,6 +26,7 @@ import {
   PhArrowsSplit,
   PhShapes,
   PhShieldCheck,
+  PhSparkle,
   PhSquaresFour,
   PhTreeStructure,
   PhUserCircle,
