@@ -586,23 +586,52 @@ export function buildDocs(origin: string): DocChapter[] {
       icon: 'puzzle',
       audience: 'Entwicklung',
       intro: 'Das Backend um eigene Funktionen erweitern.',
-      summary: ['Eine Extension ist ein Ordner mit einer `index.ts` unter `extensions/`.', 'Sie kann Inhaltstypen, Routen, Aufgaben, Menüpunkte und Rechte mitbringen.', 'Ein- und ausschalten unter „Extensions“.'],
+      summary: ['Eine Extension ist ein Ordner mit einer `index.ts` unter `extensions/`.', 'Sie kann Inhaltstypen, Routen, Aufgaben, Menüpunkte und Rechte mitbringen.', 'Ein- und ausschalten unter „Einstellungen → Extensions“.'],
       sections: [
         {
           title: 'Was eine Extension kann',
           lead: 'Alles, was über Inhalte pflegen hinausgeht.',
           blocks: [
-            { table: [['Inhaltstypen', 'eigene Elemente und Datensatz-Typen mitbringen'], ['Routen', 'eigene Adressen unter `/api/ext/<name>/…`'], ['Aufgaben', 'regelmäßig oder auf Knopfdruck etwas erledigen'], ['Bereiche', 'eigene Menüpunkte im Backend'], ['Rechte', 'eigene Berechtigungen für Rollen'], ['Einstellungen', 'eigene Felder unter „Extensions“'], ['Ereignisse', 'vor und nach dem Speichern eingreifen']] },
+            { table: [['Inhaltstypen', 'eigene Elemente und Datensatz-Typen mitbringen'], ['Routen', 'eigene Adressen unter `/api/ext/<name>/…`'], ['Aufgaben', 'regelmäßig oder auf Knopfdruck etwas erledigen'], ['Bereiche', 'eigene Menüpunkte im Backend'], ['Rechte', 'eigene Berechtigungen für Rollen'], ['Einstellungen', 'eigene Felder unter „Einstellungen → Extensions“'], ['Ereignisse', 'vor und nach dem Speichern eingreifen']] },
           ],
         },
         {
           title: 'Mitgeliefert',
           lead: 'Vier Extensions als Beispiel und zum Benutzen.',
-          blocks: [{ table: [['Formulare', 'Element „Formular“ samt Einsendungen im Backend'], ['Webhooks', 'Änderungen an fremde Adressen melden'], ['KI-Seiten', 'Assistent, der Seiten anlegt und füllt'], ['Lesezeit', 'kleines Beispiel: rechnet die Lesezeit einer Seite aus']] }],
+          blocks: [{ table: [['Formulare', 'Element „Formular“ samt Einsendungen im Backend'], ['Webhooks', 'Änderungen an fremde Adressen melden'], ['Seiten-Assistent', 'KI, die Seiten anlegt, füllt und übersetzt – eingerichtet unter Einstellungen → KI'], ['Lesezeit', 'kleines Beispiel: rechnet die Lesezeit einer Seite aus']] }],
+        },
+        {
+          title: 'KI einrichten',
+          lead: 'Alles zur KI steht an einem Ort: Einstellungen → KI.',
+          blocks: [
+            { list: ['**KI-Funktionen:** ein Schalter für alles, was mit KI arbeitet – Seiten-Assistent, Hilfs-Assistent, „Mit KI füllen“ und „Mit KI übersetzen“.', '**Zugang:** welcher Anbieter die KI liefert. Oben steht, worüber sie gerade läuft – oder was noch fehlt.', '**Modell:** eine Auswahl aus der Liste, die der Anbieter selbst liefert. Sie lädt neu, sobald du Zugang oder Schlüssel änderst.', '**Ablauf:** ob der Seiten-Assistent erst seinen Plan zeigt, bevor er etwas ausführt.'] },
+            { table: [['Claude Code', 'das Programm auf dem Server, angemeldet mit deinem Konto – braucht nichts weiter'], ['Codex', 'ebenso: das Programm auf dem Server, ohne Schlüssel'], ['Anthropic (Claude)', 'braucht einen API-Schlüssel'], ['Google (Gemini)', 'braucht einen API-Schlüssel und ein Modell'], ['OpenAI (GPT)', 'braucht einen API-Schlüssel und ein Modell'], ['Anderer Anbieter', 'alles mit OpenAI-kompatibler Schnittstelle (Mistral, OpenRouter, Ollama …) – braucht Adresse und Modell']], head: ['Zugang', 'Was er braucht'] },
+            { p: 'Ohne Auswahl gilt, was eingerichtet ist: ein eingetragener Schlüssel (Anthropic), sonst Claude Code oder Codex auf dem Server. Fehlt dem gewählten Zugang etwas, nimmt Mediend nicht still einen anderen, sondern sagt, was fehlt.' },
+            { note: 'Mit Schlüssel rechnet der Anbieter nach Verbrauch ab; über Claude Code oder Codex zählt es zum Kontingent des angemeldeten Kontos. Bei Anbietern außer Claude ist das Antwortformat nicht garantiert – mit kleinen Modellen kann öfter die Meldung „Antwort nicht lesbar“ kommen.' },
+          ],
+          more: { label: 'Für den Betrieb', blocks: [{ p: 'Claude Code und Codex werden ohne Werkzeuge und in einem leeren Ordner aufgerufen – sie liefern nur Text. Liegt ein Programm an einem ungewöhnlichen Ort, nennen `MEDIEND_CLAUDE_BIN` bzw. `MEDIEND_CODEX_BIN` den Pfad. Schlüssel lassen sich statt in den Einstellungen auch als `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` oder `GEMINI_API_KEY` in der Umgebung des Servers hinterlegen.' }] },
+        },
+        {
+          title: 'Mit KI übersetzen',
+          lead: 'Bei mehreren Sprachen übersetzt der Seiten-Assistent – eine Seite oder gleich die ganze Website.',
+          blocks: [
+            { list: ['**In der Übersetzung:** Im Editor wählst du oben rechts die Sprache. Über den Inhalten steht dann „Mit KI übersetzen“ – ein Klick, und die KI übersetzt Titel, SEO-Angaben und alle Elemente. Was schon in dieser Sprache steht, wird nach einer Rückfrage ersetzt.', '**In mehrere Sprachen auf einmal:** in der Standardsprache unter „Assistent“ → „Seite übersetzen“ → „Alle Sprachen“.', '**Die ganze Website:** im **Seiten-Assistenten** unter „Website übersetzen“. Sprache wählen (oder alle) und welche Seiten: nur die ohne Übersetzung, zusätzlich die veralteten oder alle neu.', 'Der Auftrag läuft im Hintergrund, Seite für Seite; der Stand steht in der Ansicht.'] },
+            { p: 'Übersetzt werden Titel, SEO-Angaben und die Inhalte der Elemente. Verweise, Adressen, Zahlen und Bilder bleiben, wie sie sind.' },
+            { note: 'Neue Übersetzungen sind Entwürfe: Online gehen sie erst, wenn du sie geprüft und veröffentlicht hast. Eine vorhandene Übersetzung wird überschrieben. Ein Auftrag erledigt höchstens 40 Übersetzungen – für den Rest startest du ihn noch einmal.' },
+          ],
+        },
+        {
+          title: 'Bestehende Website übernehmen',
+          lead: 'Der Seiten-Assistent liest eine alte Website und baut sie hier nach.',
+          blocks: [
+            { list: ['Im **Seiten-Assistenten** unter „Bestehende Website übernehmen“ die Adresse eingeben und wählen, wie viele Seiten höchstens.', 'Der Assistent liest die Startseite und was sie verlinkt, zeigt seinen Plan und legt die Seiten als **Entwürfe** an – mit Hierarchie, Texten und SEO-Angaben.', 'Danach durchsehen, Bilder einsetzen, veröffentlichen. Passt es nicht: „Diesen Auftrag zurücknehmen“.'] },
+            { table: [['Wird übernommen', 'Titel, Überschriften, Texte, Listen, Buttons, Beschreibung'], ['Wird nicht übernommen', 'Bilddateien, Formulare, eingebettete Karten und Videos, Gestaltung'], ['Bleibt unberührt', 'alle vorhandenen Seiten – der Import legt nur an']], head: ['', ''] },
+            { note: 'Gelesen wird nur, was öffentlich im Netz steht. Wie gut der Nachbau wird, hängt von der alten Website ab: Sauber gegliederte Seiten gelingen besser als solche, deren Inhalt erst ein Skript nachlädt.' },
+          ],
         },
         {
           title: 'Eigene Extension anlegen',
-          lead: 'Unter „Extensions“ → „Eigene erstellen“ entsteht das Grundgerüst.',
+          lead: 'Unter „Einstellungen → Extensions“ → „Eigene erstellen“ entsteht das Grundgerüst.',
           blocks: [{ p: 'In der Entwicklung legt das Backend den Ordner selbst an. In Produktion gehört der Code ins Deployment. Die vollständige Beschreibung der Schnittstelle steht in der `README.md` des Projekts.' }],
           more: { label: 'Nach außen telefonieren', blocks: [{ p: 'Für Anfragen an fremde Adressen gibt es `ctx.post(url, body)`. Es lässt keine internen Adressen zu – so kann eine Extension nicht versehentlich ins eigene Netz greifen.' }] },
         },

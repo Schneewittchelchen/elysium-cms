@@ -1,14 +1,15 @@
 import { defineExtension, type ModuleBlock } from '@mediend/server/extension';
-import { GenerateError, MODELS, anthropicRequest, claudeCodeRequest, findClaudeCode, type ModelRequest } from './access';
+import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, listModels, openAiRequest, type ModelRequest } from './access';
 import { registerHelp } from './help';
 import { runAgent, type Capabilities } from './agent';
 import { createExecutor } from './execute';
-import { registerEditorActions } from './editor';
+import { ALL_LANGUAGES, registerEditorActions } from './editor';
 import { createStore, type Run, type RunStatus } from './store';
 import { undoRun } from './undo';
+import { IMPORT_LIMITS, crawlSite, importPrompt } from './import';
 
 /**
- * KI-Assistent für Seiten: Im eigenen Bereich „KI-Seiten“ gibt man einen frei formulierten Auftrag ein – Claude legt
+ * Seiten-Assistent (KI): Im eigenen Bereich „Seiten-Assistent“ gibt man einen frei formulierten Auftrag ein – Claude legt
  * dazu Seiten an, überarbeitet vorhandene, zeichnet Beispielbilder, legt neue Elementtypen oder Datensätze an und
  * räumt unveröffentlichte Seiten wieder auf. Alles landet im Arbeitsstand: Neue Seiten sind Entwürfe, Änderungen an
  * veröffentlichten Seiten gehen erst mit „Veröffentlichen“ live. Von selbst wird nichts öffentlich.
@@ -154,17 +155,17 @@ export default defineExtension({
           blocks.push({
             type: 'text',
             tone: 'warning',
-            text: 'Auf diesem Rechner wurde kein Claude Code gefunden. Installiere es und melde dich an (im Terminal „claude“ starten) – oder trage unter Extensions → Installiert → „KI-Seiten“ → Einstellungen einen API-Schlüssel ein.',
+            text: noAccess(),
           });
         }
         if (latest && running) {
           blocks.push({
             type: 'text',
             tone: 'info',
-            text: `Claude arbeitet gerade an: „${shorten(latest.prompt, 200)}“. Das dauert meist ein bis zwei Minuten, mit Bildern länger – diese Ansicht aktualisiert sich von selbst.`,
+            text: `Die KI arbeitet gerade an: „${shorten(latest.prompt, 200)}“.${latest.result ? ` ${latest.result}` : ''} Das dauert meist ein bis zwei Minuten, mit Bildern oder vielen Seiten länger – diese Ansicht aktualisiert sich von selbst.`,
           });
         } else if (latest && waiting) {
-          blocks.push({ type: 'text', tone: 'info', text: `Zu „${shorten(latest.prompt, 200)}“ schlägt Claude Folgendes vor. Ausgeführt wird erst, wenn du bestätigst – und auch dann landet alles nur im Arbeitsstand.` });
+          blocks.push({ type: 'text', tone: 'info', text: `Zu „${shorten(latest.prompt, 200)}“ schlägt die KI Folgendes vor. Ausgeführt wird erst, wenn du bestätigst – und auch dann landet alles nur im Arbeitsstand.` });
           blocks.push({ type: 'table', title: 'Geplant', columns: [{ key: 'step', label: 'Schritt' }], rows: waiting.plan.map((step, i) => ({ id: i, step })) });
           blocks.push({ type: 'actions', items: [{ action: 'bestaetigen', label: 'Ausführen', primary: true }, { action: 'verwerfen', label: 'Verwerfen' }] });
         } else if (latest) {
@@ -227,7 +228,7 @@ export default defineExtension({
         ausfuehren: ({ values, user }) => {
           if (!user.can('pages.edit')) throw ctx.reject('Dafür brauchst du das Recht, Seiten zu bearbeiten.');
           const via = access();
-          if (!via) throw ctx.reject('Weder Claude Code noch ein API-Schlüssel gefunden.');
+          if (!via) throw ctx.reject(noAccess());
           const [latest] = store.list(1);
           if (latest?.status === 'running' || latest?.status === 'waiting') throw ctx.reject('Es läuft bereits ein Auftrag – bitte erst abschließen.');
 
@@ -292,30 +293,48 @@ export default defineExtension({
             type: 'table',
             columns: [{ key: 'prompt', label: 'Auftrag' }, { key: 'status', label: 'Stand' }],
             rows: visibleRuns(user, 4).map((r) => ({ id: r.id, prompt: shorten(r.prompt, 140), status: STATUS[r.status] })),
-            empty: 'Noch keine Aufträge. Beschreibe unter „KI-Seiten“, was du brauchst.',
+            empty: 'Noch keine Aufträge. Beschreibe unter „Seiten-Assistent“, was du brauchst.',
           },
         ],
-        link: { label: 'KI-Seiten', to: '/ext/ai-pages/assistent' },
+        link: { label: 'Seiten-Assistent', to: '/ext/ai-pages/assistent' },
       }),
     });
 
-    // Hilfe-Assistent (Menü „Infos“): beantwortet Fragen zum Backend – über denselben Zugang, für alle Angemeldeten
+    // Einstellungen → KI: die Modelle des gewählten Anbieters zur Auswahl. Zugang, Schlüssel und Adresse dürfen noch
+    // ungespeichert sein (so sieht man die Liste, bevor man speichert); ein leerer Schlüssel meint den gespeicherten.
+    ctx.routes((app, { guard }) => {
+      app.post('/models', { preHandler: guard('extensions.manage'), config: { rateLimit: { max: 40, timeWindow: '5 minutes' } } }, async (req) => {
+        const body = (req.body ?? {}) as { via?: unknown; apiKey?: unknown; baseUrl?: unknown };
+        const saved = settings();
+        const via = typeof body.via === 'string' ? body.via : (saved.via ?? '');
+        const typed = typeof body.apiKey === 'string' && body.apiKey.trim() && !/^•+$/.test(body.apiKey.trim()) ? body.apiKey.trim() : '';
+        const apiKey = typed || saved.apiKey?.trim() || envKey(via) || undefined;
+        const baseUrl = typeof body.baseUrl === 'string' ? body.baseUrl.trim().slice(0, 300) : saved.baseUrl;
+        // Ein Modell muss für die Liste noch nicht gewählt sein
+        const choice = chooseAccess({ via, hasKey: !!apiKey, findBin: findClaudeCode, findCodex, modelName: '-', baseUrl });
+        if (choice.kind === null) return { kind: null, models: [], error: choice.reason };
+        try {
+          return { kind: choice.kind, models: await listModels(choice.kind, { apiKey, baseUrl: choice.kind === 'compatible' ? baseUrl : undefined }), error: null };
+        } catch (err) {
+          if (err instanceof GenerateError) return { kind: choice.kind, models: [], error: err.message };
+          throw err;
+        }
+      });
+    });
+
+    // Hilfs-Assistent (Menü „Infos“): beantwortet Fragen zum Backend – über denselben Zugang, für alle Angemeldeten
     registerHelp(ctx, {
       access,
-      model: () => {
-        const { model } = settings();
-        return MODELS.some((m) => m.value === model) ? model! : '';
-      },
+      noAccess,
+      model: () => settings().model?.trim() ?? '',
     });
 
     // Derselbe Assistent direkt im Seiten-Editor (Menü „Assistent“ an der Seite und an jedem Element)
-    registerEditorActions(ctx, {
+    const editor = registerEditorActions(ctx, {
       permission,
       access,
-      model: () => {
-        const { model } = settings();
-        return MODELS.some((m) => m.value === model) ? model! : '';
-      },
+      noAccess,
+      model: () => settings().model?.trim() ?? '',
       busy: () => {
         const [latest] = store.list(1);
         return latest?.status === 'running' || latest?.status === 'waiting';

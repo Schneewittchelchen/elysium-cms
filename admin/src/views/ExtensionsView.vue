@@ -3,12 +3,15 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { PhCaretDown, PhDotsThree, PhHammer, PhPlugs, PhPuzzlePiece, PhTrash, PhWarningCircle } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
+import SectionTabs from '../components/SectionTabs.vue';
+import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
 import PopMenu from '../components/PopMenu.vue';
 import EmptyState from '../components/EmptyState.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import ExtensionBuilder from '../components/extensions/ExtensionBuilder.vue';
+import { AI_EXTENSION } from '../lib/ai';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadTypes } from '../lib/stores';
 import { loadModules } from '../lib/session';
@@ -230,7 +233,14 @@ const EVENT_LABELS: Record<string, string> = {
           </li>
         </ul>
 
-        <template v-if="ext.settingsFields.length">
+        <RouterLink
+          v-if="ext.name === AI_EXTENSION"
+          to="/ki"
+          class="flex w-full items-center gap-2 border-t border-line bg-surface-2 px-5 py-2.5 text-[14px] font-medium text-ink-2 hover:text-ink hover:no-underline"
+        >
+          Einstellungen stehen unter „KI“
+        </RouterLink>
+        <template v-else-if="ext.settingsFields.length">
           <button
             class="flex w-full items-center gap-2 border-t border-line bg-surface-2 px-5 py-2.5 text-left text-[14px] font-medium text-ink-2 hover:text-ink"
             @click="open = open === ext.name ? null : ext.name"

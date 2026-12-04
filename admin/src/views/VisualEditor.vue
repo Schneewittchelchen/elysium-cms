@@ -134,6 +134,9 @@ const displayPath = computed(() => (translating.value ? (translationPath.value ?
  */
 async function onSelect(elementId: number, anchor: Anchor | null, hit: Hit) {
   const api = elementsPanel.value?.quick(elementId);
+  // Globaler Block: Sein Inhalt wird zentral gepflegt – das Fenster sagt das und führt dorthin
+  if (api?.blockId()) return openQuick(elementId, anchor);
+  if (hit.kind === 'ai') return openAi(elementId, anchor);
   if (!api) return;
   if (hit.kind === 'link') {
     const part = containerOf(api.fields(), api.getDraft(), hit.field);
@@ -277,23 +280,50 @@ function openQuick(elementId: number, where: Anchor | null, opts: { only?: { pat
   quick.all = !!opts.all;
   quick.tab = 'fields';
   quick.id = elementId;
-  // Ohne Angabe (z. B. nach einem Fehler beim Speichern): mittig über der Vorschau
-  const anchor = where ?? { left: window.innerWidth / 2 - QUICK_WIDTH / 2, right: window.innerWidth / 2 + QUICK_WIDTH / 2, top: 96, bottom: 96 };
-  // Neben das Element, nicht darüber: Was man hier einstellt (z. B. der Button), soll dabei zu sehen sein.
-  // Unter dem Element, wenn dort Platz ist – sonst darüber; nur bei sehr hohen Elementen liegt es notgedrungen darauf.
-  const gap = 10;
-  // Ein einzelnes Feld gehört zu dem, was angeklickt wurde: bündig mit dessen linker Kante. Die Sammlung hängt rechts am Element.
-  const wanted = quick.only ? anchor.left : anchor.right - QUICK_WIDTH;
-  const left = `${Math.round(Math.min(Math.max(8, wanted), window.innerWidth - QUICK_WIDTH - 8))}px`;
-  const below = window.innerHeight - anchor.bottom - gap;
-  const above = anchor.top - gap - 72; // unter der Kopfleiste des Editors bleiben
-  const need = quick.only ? 150 : 280;
-  if (below >= need) quick.style = { left, top: `${Math.round(anchor.bottom + gap)}px`, maxHeight: `${Math.round(below - 12)}px` };
-  else if (above >= need) quick.style = { left, bottom: `${Math.round(window.innerHeight - anchor.top + gap)}px`, maxHeight: `${Math.round(above)}px` };
-  else quick.style = { left, bottom: '88px', maxHeight: `${Math.round(window.innerHeight - 180)}px` };
+  quick.style = spot(where, QUICK_WIDTH);
+  quick.seq++;
   quick.open = true;
+  settle();
   if (!hintSeen.value) dismissHint();
 }
+// ---------------------------------------------------------------- KI am Element: sagen, was anders werden soll
+/** Die KI-Aktion für einzelne Elemente (kommt von der Extension „Seiten-Assistent“; ohne sie gibt es den Knopf nicht) */
+const aiAction = computed(() => (structural.value ? (editorActions.value.find((a) => a.target === 'element' && a.ai) ?? null) : null));
+const AI_IDEAS = ['Kürzer fassen', 'Verständlicher schreiben', 'Mehr Schwung', 'Rechtschreibung prüfen'];
+const ai = reactive({ open: false, id: 0, text: '', busy: false, seq: 0, style: {} as Record<string, string> });
+const aiInput = ref<HTMLTextAreaElement>();
+function openAi(elementId: number, where: Anchor | null) {
+  if (!aiAction.value || ai.busy) return;
+  quick.open = false;
+  ai.style = spot(where, 380);
+  Object.assign(ai, { open: true, id: elementId, text: '', seq: ai.seq + 1 });
+  settle();
+  requestAnimationFrame(() => aiInput.value?.focus());
+}
+async function runAi(instruction = ai.text) {
+  const action = aiAction.value;
+  const text = instruction.trim();
+  if (!action || !text || ai.busy || editorActionBusy.value) return;
+  ai.busy = true;
+  editorActionBusy.value = `${action.extension}/${action.key}`;
+  try {
+    // Die KI arbeitet mit dem gespeicherten Stand – offene Änderungen deshalb zuerst sichern
+    if (dirtyCount.value && !(await saveAll())) return;
+    const res = await http.post<{ message: string | null }>(`/api/admin/editor-actions/${action.extension}/${action.key}`, { pageId: id.value, elementId: ai.id, input: text });
+    await onDiscarded();
+    onContentChanged();
+    void loadPages().catch(() => undefined);
+    ai.open = false;
+    toast.success(res.message ?? 'Die KI hat das Element überarbeitet');
+    preview.value?.focusElement(ai.id);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    ai.busy = false;
+    editorActionBusy.value = null;
+  }
+}
+
 /** Aus einem Kommentar zum Element springen: in der Vorschau zeigen */
 function showElement(elementId: number) {
   preview.value?.focusElement(elementId);
