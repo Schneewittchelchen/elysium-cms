@@ -49,7 +49,7 @@ describe('Sicherheit (Ergänzungen)', () => {
     const mode = (p: string) => fs.statSync(p).mode & 0o777;
     expect(mode(view.dir)).toBe(0o700);
     expect(mode(dir)).toBe(0o700);
-    expect(mode(path.join(dir, 'mediend.sqlite'))).toBe(0o600);
+    expect(mode(path.join(dir, 'elysium.sqlite'))).toBe(0o600);
   });
 
   it('erzeugt aus feindseligen Beschriftungen trotzdem sauberen Code', () => {

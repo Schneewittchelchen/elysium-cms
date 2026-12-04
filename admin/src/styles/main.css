@@ -2,7 +2,7 @@
 @import './tokens.css';
 
 /*
- * Tailwind-Theme von Mediend.
+ * Tailwind-Theme von Elysium CMS.
  * Alle Farben zeigen auf CSS-Variablen aus tokens.css – dadurch schaltet
  * der Dark Mode automatisch um, ohne überall `dark:`-Varianten zu brauchen.
  */

@@ -1,4 +1,4 @@
-/* Mediend Demo-Frontend – zeigt, wie ein Frontend die Delivery-API nutzt. Kein Framework, kein Build. */
+/* Elysium CMS Demo-Frontend – zeigt, wie ein Frontend die Delivery-API nutzt. Kein Framework, kein Build. */
 (function () {
   var BASE = '/demo';
   var app = document.getElementById('app');
@@ -19,7 +19,7 @@
   function rich(node, field, path) {
     if (!node) return null;
     if (node.type === 'text') {
-      var t = field ? h('span', { 'data-mediend-field': field + '.' + path, text: node.text || '' }) : document.createTextNode(node.text || '');
+      var t = field ? h('span', { 'data-elysium-field': field + '.' + path, text: node.text || '' }) : document.createTextNode(node.text || '');
       var out = t;
       (node.marks || []).forEach(function (m) {
         var tag = { bold: 'strong', italic: 'em', underline: 'u', strike: 's', code: 'code', link: 'a' }[m.type];
@@ -54,9 +54,9 @@
     return link.type === 'page' ? BASE + (link.path === '/' ? '/' : link.path) : safeUrl(link.url);
   }
 
-  // f(p, key): Feldpfad für die Inline-Bearbeitung im Editor (data-mediend-field), p = Präfix bei verschachtelten Elementen
+  // f(p, key): Feldpfad für die Inline-Bearbeitung im Editor (data-elysium-field), p = Präfix bei verschachtelten Elementen
   function f(p, key) { return (p || '') + key; }
-  var F = 'data-mediend-field';
+  var F = 'data-elysium-field';
   function attrs(base, p, key) { base[F] = f(p, key); return base; }
 
   var R = {
@@ -97,7 +97,7 @@
         ? h('section', { class: 'cols' }, nestedLists.map(function (k) { return h('div', {}, blocks(el.data[k], (prefix || '') + k + '.')); }))
         : h('div', { class: 'generic', text: 'Element „' + el.type + '“ – für diesen Typ gibt es im Demo-Frontend noch keine Vorlage.' });
     }
-    if (!nested) node.setAttribute('data-mediend-element', el.id);
+    if (!nested) node.setAttribute('data-elysium-element', el.id);
     if (el.anchor) node.id = el.anchor;
     return node;
   }
@@ -134,7 +134,7 @@
         // Externe Weiterleitungen stehen im JSON (kein Location-Header) – der Browser wechselt selbst dorthin
         var to = res.json && res.json.redirect && safeUrl(res.json.redirect.to);
         if (to && /^https?:\/\//i.test(to)) {
-          if (!(window.mediend && window.mediend.inEditor)) location.href = to;
+          if (!(window.elysium && window.elysium.inEditor)) location.href = to;
           app.innerHTML = '';
           app.appendChild(h('p', { class: 'loading', text: 'Weiterleitung nach ' + to }));
           return;
@@ -147,7 +147,7 @@
   // Interne Links ohne Neuladen
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[data-nav]');
-    if (!a || (window.mediend && window.mediend.inEditor)) return;
+    if (!a || (window.elysium && window.elysium.inEditor)) return;
     e.preventDefault();
     history.pushState({}, '', a.getAttribute('href'));
     load();
@@ -157,6 +157,6 @@
 
   // Live-Vorschau: Backend schickt die Seite mit ungespeicherten Änderungen
   var live = false;
-  if (window.mediend) window.mediend.onUpdate(function (json) { live = true; render(json); });
+  if (window.elysium) window.elysium.onUpdate(function (json) { live = true; render(json); });
   load();
 })();

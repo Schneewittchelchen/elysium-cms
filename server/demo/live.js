@@ -1,9 +1,9 @@
 /**
- * Mediend Live – meldet dem Frontend, sobald sich für Besucher etwas geändert hat.
+ * Elysium CMS Live – meldet dem Frontend, sobald sich für Besucher etwas geändert hat.
  *
  *   <script src="https://cms.example.com/live.js"></script>
  *   <script>
- *     mediendLive.onChange(function (change) {
+ *     elysiumLive.onChange(function (change) {
  *       // change = { event: 'publish' | 'unpublish' | 'update' | 'move' | 'delete', pageId, path }
  *       location.reload(); // oder gezielt die Daten der Seite neu laden
  *     });
@@ -13,7 +13,7 @@
  * Im Editor (Vorschau im Backend) bleibt das Skript stumm – dort kommen die Änderungen über die Bridge.
  */
 (function () {
-  if (window.mediendLive) return;
+  if (window.elysiumLive) return;
   var script = document.currentScript instanceof HTMLScriptElement ? document.currentScript : null;
   var base = script && script.src ? new URL(script.src, location.href).origin : location.origin;
   var listeners = [];
@@ -31,7 +31,7 @@
       listeners.slice().forEach(function (fn) { fn(change); });
     });
   }
-  window.mediendLive = {
+  window.elysiumLive = {
     onChange: function (cb) {
       listeners.push(cb);
       connect();

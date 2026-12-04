@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * create-mediend – richtet ein neues Mediend-Projekt komplett im Terminal ein.
+ * create-elysium-cms – richtet ein neues Elysium-CMS-Projekt komplett im Terminal ein.
  *
- *   npx github:Schneewittchelchen/mediend meine-seite     (direkt von GitHub, ohne npm-Paket)
- *   node packages/create-mediend/index.mjs meine-seite     (aus einem geklonten Repo)
+ *   npx github:Schneewittchelchen/elysium-cms meine-seite     (direkt von GitHub, ohne npm-Paket)
+ *   node packages/create-elysium-cms/index.mjs meine-seite     (aus einem geklonten Repo)
  *
  * Unbeaufsichtigt (CI/Deployment):
- *   npx github:Schneewittchelchen/mediend meine-seite --config install.json [--no-start]
+ *   npx github:Schneewittchelchen/elysium-cms meine-seite --config install.json [--no-start]
  *
- * Die Vorlage ist das Mediend-Repo selbst: Von GitHub geladen, liegt der Installer darin unter
- * packages/create-mediend – zwei Ebenen darüber steht das ganze Projekt.
+ * Die Vorlage ist das Elysium-CMS-Repo selbst: Von GitHub geladen, liegt der Installer darin unter
+ * packages/create-elysium-cms – zwei Ebenen darüber steht das ganze Projekt.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,10 +32,10 @@ const isWin = process.platform === 'win32';
 // ---------------------------------------------------------------- Hilfen
 
 function findTemplate() {
-  if (process.env.MEDIEND_TEMPLATE) return path.resolve(process.env.MEDIEND_TEMPLATE);
+  if (process.env.ELYSIUM_TEMPLATE) return path.resolve(process.env.ELYSIUM_TEMPLATE);
   const bundled = path.join(here, 'template');
   if (fs.existsSync(path.join(bundled, 'server', 'package.json'))) return bundled;
-  const repo = path.resolve(here, '..', '..'); // lokale Entwicklung im Mediend-Repo
+  const repo = path.resolve(here, '..', '..'); // lokale Entwicklung im Elysium-CMS-Repo
   if (fs.existsSync(path.join(repo, 'server', 'package.json'))) return repo;
   return null;
 }
@@ -103,7 +103,7 @@ function openBrowser(url) {
 
 const template = findTemplate();
 if (!template) {
-  console.error('Mediend-Vorlage nicht gefunden. Starte den Installer mit „npx github:Schneewittchelchen/mediend“ oder setze MEDIEND_TEMPLATE auf den Pfad eines Mediend-Repos.');
+  console.error('Elysium-CMS-Vorlage nicht gefunden. Starte den Installer mit „npx github:Schneewittchelchen/elysium-cms“ oder setze ELYSIUM_TEMPLATE auf den Pfad eines Elysium-CMS-Repos.');
   process.exit(1);
 }
 
@@ -121,7 +121,7 @@ if (configFile) {
     process.exit(1);
   }
   answers = {
-    dir: positional[0] ?? cfg.dir ?? 'mediend-site',
+    dir: positional[0] ?? cfg.dir ?? 'elysium-site',
     siteName: cfg.site?.name ?? 'Meine Website',
     port: String(cfg.port ?? 4000),
     frontends: cfg.site?.frontends ?? [],
@@ -140,14 +140,14 @@ if (configFile) {
   }
 } else {
   console.log();
-  p.intro(' Mediend · neues Projekt ');
+  p.intro(' Elysium CMS · neues Projekt ');
 
   const dir = positional[0] ??
     bail(
       await p.text({
         message: 'Wie soll der Projektordner heißen?',
         placeholder: 'meine-seite',
-        defaultValue: 'mediend-site',
+        defaultValue: 'elysium-site',
         validate: (v) => (v && !/^[\w.-]+$/.test(v) ? 'Nur Buchstaben, Ziffern, Punkt, Binde- und Unterstrich' : undefined),
       }),
     );
@@ -244,7 +244,7 @@ if (!fs.existsSync(path.join(target, '.gitignore'))) {
 const rootPkgPath = path.join(target, 'package.json');
 const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, 'utf8'));
 rootPkg.name = path.basename(target).toLowerCase().replace(/[^a-z0-9._-]/g, '-');
-// Das neue Projekt ist eine eigene Website, nicht das Mediend-Repo: ohne dessen Installer-Eintrag und Repo-Angaben
+// Das neue Projekt ist eine eigene Website, nicht das Elysium-CMS-Repo: ohne dessen Installer-Eintrag und Repo-Angaben
 delete rootPkg.bin;
 delete rootPkg.repository;
 delete rootPkg.homepage;
@@ -259,20 +259,20 @@ fs.writeFileSync(rootPkgPath, `${JSON.stringify(rootPkg, null, 2)}\n`);
 fs.writeFileSync(
   path.join(target, '.env'),
   [
-    '# Mediend – Konfiguration (wird beim Start automatisch geladen)',
+    '# Elysium CMS – Konfiguration (wird beim Start automatisch geladen)',
     `PORT=${answers.port}`,
     'HOST=127.0.0.1',
-    `MEDIEND_PUBLIC_URL=http://localhost:${answers.port}`,
+    `ELYSIUM_PUBLIC_URL=http://localhost:${answers.port}`,
     '# Hinter einem Reverse Proxy (Produktion):',
     '# HOST=0.0.0.0',
-    '# MEDIEND_TRUST_PROXY=true',
-    '# MEDIEND_PUBLIC_URL=https://cms.example.com',
+    '# ELYSIUM_TRUST_PROXY=true',
+    '# ELYSIUM_PUBLIC_URL=https://cms.example.com',
     '',
     '# KI-Funktionen (Extension „Seiten-Assistent“): Anbieter und Schlüssel stellst du im Backend unter',
-    '# Einstellungen → KI ein. Ohne Auswahl nutzt Mediend Claude Code oder Codex auf diesem Rechner.',
+    '# Einstellungen → KI ein. Ohne Auswahl nutzt Elysium CMS Claude Code oder Codex auf diesem Rechner.',
     '# Liegt ein Programm an einem ungewöhnlichen Ort, oder sollen Schlüssel hier statt im Backend stehen:',
-    '# MEDIEND_CLAUDE_BIN=/pfad/zu/claude',
-    '# MEDIEND_CODEX_BIN=/pfad/zu/codex',
+    '# ELYSIUM_CLAUDE_BIN=/pfad/zu/claude',
+    '# ELYSIUM_CODEX_BIN=/pfad/zu/codex',
     '# ANTHROPIC_API_KEY=…',
     '# OPENAI_API_KEY=…',
     '# GEMINI_API_KEY=…',
@@ -303,7 +303,7 @@ if (res.code !== 0) {
 s.stop('Backend-Oberfläche gebaut');
 
 // 4. Installation (Passwort geht über stdin, nie über Kommandozeile oder Datei)
-s.start('Mediend installieren');
+s.start('Elysium CMS installieren');
 res = await run('npm', ['run', '--silent', 'cli', '--', 'install', '--json'], {
   cwd: target,
   input: JSON.stringify({
@@ -318,7 +318,7 @@ if (res.code !== 0 || !res.output.includes('"ok":true')) {
   console.error(res.output.slice(-3000));
   process.exit(1);
 }
-s.stop('Mediend installiert');
+s.stop('Elysium CMS installiert');
 
 const adminUrl = `http://localhost:${answers.port}/admin/`;
 p.note(
@@ -346,7 +346,7 @@ if (!startNow) {
   process.exit(0);
 }
 
-p.outro(`Starte Mediend … (beenden mit Strg+C)`);
+p.outro(`Starte Elysium CMS … (beenden mit Strg+C)`);
 const server = spawn('npm', ['start'], { cwd: target, stdio: 'inherit', shell: isWin });
 setTimeout(() => openBrowser(`${adminUrl}login`), 2500);
 server.on('close', (code) => process.exit(code ?? 0));

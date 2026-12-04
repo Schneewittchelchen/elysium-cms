@@ -5,7 +5,7 @@ import PageHeader from '../components/PageHeader.vue';
 import licenseText from '../../../LICENSE?raw';
 import { session } from '../lib/session';
 
-/** Lizenz von Mediend (MIT) – in einem Satz, im Wortlaut, und was an fremder Software mitgeliefert wird */
+/** Lizenz von Elysium CMS (MIT) – in einem Satz, im Wortlaut, und was an fremder Software mitgeliefert wird */
 const allowed = ['Benutzen – privat und geschäftlich', 'Ändern und erweitern', 'Weitergeben und verkaufen', 'In eigene Projekte einbauen'];
 const conditions = [
   { text: 'Der Lizenztext und der Hinweis auf die Urheber bleiben erhalten.', excluded: false },
@@ -33,12 +33,12 @@ const thirdParty: { name: string; use: string; license: string }[] = [
 
 <template>
   <ViewFrame width="narrow">
-    <PageHeader title="Lizenz" :description="`Mediend${session.version ? ` ${session.version}` : ''} ist freie Software unter der MIT-Lizenz.`" />
+    <PageHeader title="Lizenz" :description="`Elysium CMS${session.version ? ` ${session.version}` : ''} ist freie Software unter der MIT-Lizenz.`" />
 
     <div class="flex flex-col gap-6">
       <section class="card px-6 py-5">
         <h2 class="text-[17px]">In einem Satz</h2>
-        <p class="mt-1 text-[15px] leading-relaxed text-ink-2">Du darfst mit Mediend praktisch alles tun – solange der Lizenztext dabei bleibt.</p>
+        <p class="mt-1 text-[15px] leading-relaxed text-ink-2">Du darfst mit Elysium CMS praktisch alles tun – solange der Lizenztext dabei bleibt.</p>
         <div class="mt-4 grid gap-5 sm:grid-cols-2">
           <div>
             <p class="text-[12.5px] font-semibold tracking-wide text-ink-3 uppercase">Erlaubt</p>
@@ -64,7 +64,7 @@ const thirdParty: { name: string; use: string; license: string }[] = [
       <section class="card overflow-hidden">
         <header class="px-6 pt-5 pb-3">
           <h2 class="text-[17px]">Mitgelieferte Software</h2>
-          <p class="mt-1 text-[15px] text-ink-3">Mediend baut auf freier Software auf. Ihre Lizenzen gelten für den jeweiligen Teil weiter.</p>
+          <p class="mt-1 text-[15px] text-ink-3">Elysium CMS baut auf freier Software auf. Ihre Lizenzen gelten für den jeweiligen Teil weiter.</p>
         </header>
         <table class="table">
           <thead>

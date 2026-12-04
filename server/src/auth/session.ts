@@ -7,7 +7,7 @@ import { grants } from './permissions';
  * Cookies gelten pro Host, nicht pro Port. Damit sich mehrere Instanzen auf localhost
  * (z. B. Dev + Vorschau) nicht gegenseitig abmelden, enthält der Name den Port.
  */
-export const SESSION_COOKIE = process.env.MEDIEND_COOKIE_NAME || `mediend_session_${process.env.PORT ?? 4000}`;
+export const SESSION_COOKIE = process.env.ELYSIUM_COOKIE_NAME || `elysium_session_${process.env.PORT ?? 4000}`;
 const IDLE_MS = 12 * 60 * 60 * 1000; // 12 h Inaktivität
 const ABSOLUTE_MS = 7 * 24 * 60 * 60 * 1000; // spätestens nach 7 Tagen neu anmelden
 const TOUCH_MS = 5 * 60 * 1000;

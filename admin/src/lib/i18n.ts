@@ -28,7 +28,7 @@ async function loadDictionary(code: UiLanguage): Promise<Record<string, string> 
   return ui || server || docs ? { ...(docs?.default ?? {}), ...(server?.default ?? {}), ...(ui?.default ?? {}) } : null;
 }
 
-const KEY = 'mediend:ui-language';
+const KEY = 'elysium:ui-language';
 const known = (code: unknown): code is UiLanguage => UI_LANGUAGES.some((l) => l.code === code);
 
 /** Beim Start gilt, was sich der Browser von der letzten Anmeldung gemerkt hat – maßgeblich ist die Einstellung am Benutzer */

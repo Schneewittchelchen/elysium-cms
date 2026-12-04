@@ -86,7 +86,7 @@ const example = computed(() => {
   const token = created.value ?? 'mdt_…';
   if (isAgent.value) {
     // MCP-Adresse des Backends – in Claude Code mit einem Befehl eingebunden, überall sonst als „HTTP“-Server mit diesem Header
-    return `claude mcp add --transport http mediend ${deliveryOrigin}/api/mcp \\\n  --header "Authorization: Bearer ${token}"`;
+    return `claude mcp add --transport http elysium ${deliveryOrigin}/api/mcp \\\n  --header "Authorization: Bearer ${token}"`;
   }
   return `curl ${deliveryOrigin}/page/produkte \\\n  -H "Authorization: Bearer ${token}"${form.scope === 'preview' ? '\n\n# Entwürfe: ?preview=1 anhängen' : ''}`;
 });

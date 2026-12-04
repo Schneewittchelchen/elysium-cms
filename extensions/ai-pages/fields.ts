@@ -1,4 +1,4 @@
-import type { ContentTypeDef, FieldDef } from '@mediend/server/extension';
+import type { ContentTypeDef, FieldDef } from '@elysium/server/extension';
 import type { Json } from './access';
 
 /**

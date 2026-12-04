@@ -72,7 +72,7 @@ const box = 'rounded-[10px] border border-line bg-surface';
     <div v-else-if="name === 'headless'" class="mx-auto w-max">
       <div class="flex items-center gap-3">
         <div class="w-[150px] rounded-[10px] border border-brand bg-brand-softer px-4 py-3">
-          <p class="text-[14px] font-semibold text-brand">Mediend</p>
+          <p class="text-[14px] font-semibold text-brand">Elysium CMS</p>
           <p class="mt-0.5 text-[12.5px] leading-snug text-ink-2">Inhalte, Rechte, Versionen</p>
         </div>
         <div class="flex flex-col items-center gap-1"><span :class="chip">JSON</span><PhArrowRight :size="18" class="text-ink-3" /></div>
@@ -96,8 +96,8 @@ const box = 'rounded-[10px] border border-line bg-surface';
       <div :class="box" class="flex w-[470px] flex-col gap-3 p-3">
         <p class="rounded-[6px] bg-sunk px-3 py-2 text-[12px] text-ink-3">Kopfzeile, Navigation – gehört zu keinem Element</p>
         <div class="relative rounded-[6px] px-4 pt-7 pb-4 outline-2 outline-brand">
-          <span :class="chip" class="absolute -top-[10px] left-3 !bg-brand !text-on-brand">data-mediend-element="42"</span>
-          <p class="flex items-center gap-2"><span class="text-[17px] font-semibold tracking-[-0.02em]">Schluss mit Maske.</span><span :class="chip">data-mediend-field="headline"</span></p>
+          <span :class="chip" class="absolute -top-[10px] left-3 !bg-brand !text-on-brand">data-elysium-element="42"</span>
+          <p class="flex items-center gap-2"><span class="text-[17px] font-semibold tracking-[-0.02em]">Schluss mit Maske.</span><span :class="chip">data-elysium-field="headline"</span></p>
           <p class="mt-2.5 h-2 w-[75%] rounded-full bg-sunk" />
           <p class="mt-1.5 h-2 w-[55%] rounded-full bg-sunk" />
         </div>
@@ -107,7 +107,7 @@ const box = 'rounded-[10px] border border-line bg-surface';
       <p class="mt-3 w-[470px] text-[12.5px] leading-snug text-ink-3">Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, „+“-Knöpfe und den Ausschnitt der Vorschau.</p>
     </div>
 
-    <!-- Agent → Token → Mediend -->
+    <!-- Agent → Token → Elysium CMS -->
     <div v-else-if="name === 'mcp'" class="mx-auto w-max">
       <div class="flex items-center gap-3">
         <div :class="box" class="w-[150px] px-4 py-3">
@@ -116,7 +116,7 @@ const box = 'rounded-[10px] border border-line bg-surface';
         </div>
         <div class="flex flex-col items-center gap-1"><span :class="chip">Werkzeug + Token</span><PhArrowRight :size="18" class="text-ink-3" /></div>
         <div class="w-[170px] rounded-[10px] border border-brand bg-brand-softer px-4 py-3">
-          <p class="text-[14px] font-semibold text-brand">Mediend</p>
+          <p class="text-[14px] font-semibold text-brand">Elysium CMS</p>
           <p class="mt-0.5 text-[12.5px] leading-snug text-ink-2">prüft die Rechte des Kontos hinter dem Token</p>
         </div>
         <PhArrowRight :size="18" class="shrink-0 text-ink-3" />

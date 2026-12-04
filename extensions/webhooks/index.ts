@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { defineExtension } from '@mediend/server/extension';
+import { defineExtension } from '@elysium/server/extension';
 
 /**
  * Schickt bei Änderungen einen signierten POST an eine URL –
@@ -10,10 +10,10 @@ export default defineExtension({
   title: 'Webhooks',
   version: '1.0.0',
   description: 'Benachrichtigt externe Dienste (z. B. Deploy-Hooks), wenn Seiten veröffentlicht, geändert oder gelöscht werden.',
-  author: 'Mediend',
+  author: 'Elysium CMS',
   settings: [
     { key: 'url', label: 'Webhook-URL', type: 'text', placeholder: 'https://api.vercel.com/v1/integrations/deploy/…', required: true },
-    { key: 'secret', label: 'Signatur-Secret', type: 'text', secret: true, help: 'Wird als HMAC-SHA256 im Header X-Mediend-Signature mitgeschickt.' },
+    { key: 'secret', label: 'Signatur-Secret', type: 'text', secret: true, help: 'Wird als HMAC-SHA256 im Header X-Elysium-Signature mitgeschickt.' },
     {
       key: 'events',
       label: 'Auslösen bei',
@@ -40,9 +40,9 @@ export default defineExtension({
       if (!(settings.events ?? ['publish']).includes(event)) return;
 
       const body = JSON.stringify({ event, ...payload, sentAt: new Date().toISOString() });
-      const headers: Record<string, string> = { 'content-type': 'application/json', 'user-agent': 'Mediend-Webhooks/1.0' };
+      const headers: Record<string, string> = { 'content-type': 'application/json', 'user-agent': 'Elysium-Webhooks/1.0' };
       if (settings.secret) {
-        headers['x-mediend-signature'] = `sha256=${createHmac('sha256', settings.secret).update(body).digest('hex')}`;
+        headers['x-elysium-signature'] = `sha256=${createHmac('sha256', settings.secret).update(body).digest('hex')}`;
       }
       try {
         // ctx.post statt fetch: keine internen Adressen im Produktivbetrieb, keine Weiterleitungen

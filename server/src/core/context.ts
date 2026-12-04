@@ -63,7 +63,7 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
   const settings = new SettingsService(db);
   const permissions = new PermissionRegistry();
   // Im Produktivbetrieb erreichen Webhooks und Extensions keine internen Adressen (außer ausdrücklich freigegeben)
-  const allowPrivateTargets = !config.production || process.env.MEDIEND_WEBHOOKS_ALLOW_PRIVATE === 'true';
+  const allowPrivateTargets = !config.production || process.env.ELYSIUM_WEBHOOKS_ALLOW_PRIVATE === 'true';
   const extensions = new ExtensionManager(db, log, permissions, allowPrivateTargets);
   const contentTypes = new ContentTypeService(db, extensions);
   const pages = new PageService(db);

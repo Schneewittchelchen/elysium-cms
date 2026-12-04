@@ -1,11 +1,11 @@
 /**
- * Läuft vor `npm publish`/`npm pack`: kopiert das Mediend-Projekt nach ./template,
- * damit `npx create-mediend` es ohne Git-Zugriff anlegen kann.
+ * Läuft vor `npm publish`/`npm pack`: kopiert das Elysium-CMS-Projekt nach ./template,
+ * damit `npx create-elysium-cms` es ohne Git-Zugriff anlegen kann.
  *
  * Kopiert wird nur, was Git verwaltet. So landet nichts im Paket, was zufällig im Ordner liegt – ein Export
  * (`sicherung.json` mit allen Inhalten), eine Installations-Datei mit Passwort, eine alte Datenbank.
  * Gibt es Dateien, die Git noch nicht kennt, oder nicht eingecheckte Änderungen, bricht das Skript ab; mit
- * MEDIEND_PACK_DIRTY=1 packt es trotzdem (dann mit den neuen, nicht ignorierten Dateien) und listet sie auf.
+ * ELYSIUM_PACK_DIRTY=1 packt es trotzdem (dann mit den neuen, nicht ignorierten Dateien) und listet sie auf.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ const skip = (name) =>
   /^data\..+/.test(name) ||
   /\.(sqlite|sqlite3|db)(-shm|-wal|-journal)?(\..*)?$/i.test(name) ||
   /\.(tgz|log|bak|sql|dump|pem|key|p12)$/i.test(name) ||
-  /^mediend-export.*\.json$/i.test(name) ||
+  /^elysium-export.*\.json$/i.test(name) ||
   /^id_(rsa|dsa|ecdsa|ed25519)/.test(name);
 
 const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -42,10 +42,10 @@ try {
 }
 const untracked = list('--others', '--exclude-standard');
 const dirty = git('status', '--porcelain').trim() !== '';
-const allowDirty = process.env.MEDIEND_PACK_DIRTY === '1';
+const allowDirty = process.env.ELYSIUM_PACK_DIRTY === '1';
 if (dirty && !allowDirty) {
   console.error('Vorlage nicht erstellt: Es gibt nicht eingecheckte Änderungen oder Dateien, die Git noch nicht kennt.');
-  console.error('Erst committen (dann enthält das Paket genau diesen Stand) – oder bewusst mit MEDIEND_PACK_DIRTY=1 packen.');
+  console.error('Erst committen (dann enthält das Paket genau diesen Stand) – oder bewusst mit ELYSIUM_PACK_DIRTY=1 packen.');
   process.exit(1);
 }
 

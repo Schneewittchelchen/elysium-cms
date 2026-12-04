@@ -269,7 +269,7 @@ async function save() {
         <p v-if="form.environments.length" class="text-[13px] leading-relaxed text-ink-3">
           Beschränkte Seiten bekommt nur ein Frontend, das sich ausweist:
           <code class="rounded-xs bg-sunk px-1">?env={{ form.environments[0] }}</code> oder Header
-          <code class="rounded-xs bg-sunk px-1">X-Mediend-Env: {{ form.environments[0] }}</code>.
+          <code class="rounded-xs bg-sunk px-1">X-Elysium-Env: {{ form.environments[0] }}</code>.
         </p>
         <p v-if="errors.environments || errors._" class="text-xs text-danger">{{ errors.environments || errors._ }}</p>
       </template>

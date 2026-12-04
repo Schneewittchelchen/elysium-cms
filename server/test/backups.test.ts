@@ -26,7 +26,7 @@ interface View {
   dir: string;
 }
 async function upload(name: string) {
-  const boundary = '----mediend';
+  const boundary = '----elysium';
   const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#3a7' } }).png().toBuffer();
   return t.req({
     method: 'POST',
@@ -50,7 +50,7 @@ describe('Sicherungen', () => {
     expect(first).toMatchObject({ kind: 'manual', files: 1 });
     expect(first.pages).toBeGreaterThan(5);
     expect(first.dbBytes).toBeGreaterThan(10_000);
-    expect(fs.existsSync(path.join(view.dir, first.name, 'mediend.sqlite'))).toBe(true);
+    expect(fs.existsSync(path.join(view.dir, first.name, 'elysium.sqlite'))).toBe(true);
     expect(fs.existsSync(path.join(view.dir, first.name, 'uploads', file.filename))).toBe(true);
     // Keine halbfertigen Ordner
     expect(fs.readdirSync(view.dir).filter((n) => n.endsWith('.tmp'))).toEqual([]);
@@ -88,7 +88,7 @@ describe('Sicherungen', () => {
     const res = restoreBackup(config, name);
     expect(res.filesRestored).toBe(1);
     expect(res.previous && fs.existsSync(res.previous)).toBe(true);
-    expect(() => restoreBackup(config, 'mediend-19990101-000000')).toThrow(/gibt es nicht/);
+    expect(() => restoreBackup(config, 'elysium-19990101-000000')).toThrow(/gibt es nicht/);
     expect(() => restoreBackup(config, '../x')).toThrow(/Unbekannte Sicherung/);
 
     // Neu starten: alles ist wieder da, die Anmeldung von vorher gilt weiter

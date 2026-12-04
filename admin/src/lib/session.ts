@@ -12,7 +12,7 @@ export const session = reactive({
   user: null as User | null,
   frontends: [] as Frontend[],
   brandColor: 'green',
-  /** Eigenes Logo/Favicon des Projekts (fertige Bild-Adressen); null = Mediend-Standard */
+  /** Eigenes Logo/Favicon des Projekts (fertige Bild-Adressen); null = Elysium-CMS-Standard */
   /** Eigene Bereiche eingeschalteter Extensions (Menüpunkte unter „Erweiterungen“) */
   modules: [] as { extension: string; extensionTitle: string; key: string; label: string; icon: string; ai?: boolean }[],
   logoUrl: null as string | null,
@@ -22,7 +22,7 @@ export const session = reactive({
 
 const DEFAULT_FAVICON = { href: '/admin/favicon.svg', type: 'image/svg+xml' };
 
-/** Logo & Favicon übernehmen; das Favicon wird direkt im Dokument getauscht (ohne Einstellung: Mediend-Standard). */
+/** Logo & Favicon übernehmen; das Favicon wird direkt im Dokument getauscht (ohne Einstellung: Elysium-CMS-Standard). */
 function applyBranding(logoUrl?: string | null, faviconUrl?: string | null) {
   session.logoUrl = logoUrl ?? null;
   session.faviconUrl = faviconUrl ?? null;

@@ -6,7 +6,7 @@ import { emptyDraft, generateExtension, validateDraft, type ExtensionDraft } fro
 
 /**
  * Der Baukasten im Backend erzeugt Code – hier wird er wirklich als Extension geladen und benutzt.
- * (Der Ordner liegt im Repo, damit `@mediend/server/extension` wie bei echten Extensions auflösbar ist.)
+ * (Der Ordner liegt im Repo, damit `@elysium/server/extension` wie bei echten Extensions auflösbar ist.)
  */
 let t: TestApp | undefined;
 let dir: string | undefined;
@@ -215,7 +215,7 @@ describe('Extension auf dem Server anlegen', () => {
     await api('POST', '/api/admin/users', { name: 'E', email: 'e@example.com', password: 'auch-geheim-456', roleIds: [role.id] });
     const cookie = await t!.login('e@example.com', 'auch-geheim-456');
     expect((await api('POST', '/api/admin/extensions/scaffold', draft(), cookie)).statusCode).toBe(403);
-    expect((await t!.app.inject({ method: 'POST', url: '/api/admin/extensions/scaffold', headers: { 'x-requested-with': 'mediend' }, payload: draft() })).statusCode).toBe(401);
+    expect((await t!.app.inject({ method: 'POST', url: '/api/admin/extensions/scaffold', headers: { 'x-requested-with': 'elysium' }, payload: draft() })).statusCode).toBe(401);
     expect(fs.readdirSync(dir!)).toEqual([]);
 
     await t!.close();
@@ -283,7 +283,7 @@ describe('Extension deinstallieren', () => {
     await api('POST', '/api/admin/users', { name: 'E', email: 'e@example.com', password: 'auch-geheim-456', roleIds: [role.id] });
     const cookie = await t!.login('e@example.com', 'auch-geheim-456');
     expect((await t!.req({ method: 'DELETE', url: '/api/admin/extensions/weg-damit', cookie })).statusCode).toBe(403);
-    expect((await t!.app.inject({ method: 'DELETE', url: '/api/admin/extensions/weg-damit', headers: { 'x-requested-with': 'mediend' } })).statusCode).toBe(401);
+    expect((await t!.app.inject({ method: 'DELETE', url: '/api/admin/extensions/weg-damit', headers: { 'x-requested-with': 'elysium' } })).statusCode).toBe(401);
     for (const name of ['..', '.papierkorb', '%2e%2e', 'gibt-es-nicht']) {
       const res = await t!.req({ method: 'DELETE', url: `/api/admin/extensions/${name}`, cookie: t!.token });
       expect([404, 422], name).toContain(res.statusCode);

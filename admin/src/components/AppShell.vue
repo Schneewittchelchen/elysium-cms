@@ -91,7 +91,7 @@ const groups = computed(() => {
         { to: '/activity', label: 'Verlauf', icon: PhClockCounterClockwise, perm: 'audit.view' },
       ],
     },
-    // Für alle sichtbar: nachlesen, wie etwas geht – und unter welcher Lizenz Mediend steht
+    // Für alle sichtbar: nachlesen, wie etwas geht – und unter welcher Lizenz Elysium CMS steht
     {
       label: 'Infos',
       items: [
@@ -157,7 +157,7 @@ async function signOut() {
           <!-- Eigenes Schriftzug-Logo steht für sich; eine eigene Bildmarke bekommt den Projektnamen daneben -->
           <span v-if="!collapsed && logoShape !== 'wide'" class="min-w-0">
             <template v-if="logoShape === 'default'">
-              <span class="block text-[16px] leading-tight font-semibold tracking-[-0.025em]">Mediend</span>
+              <span class="block text-[16px] leading-tight font-semibold tracking-[-0.025em]">Elysium CMS</span>
               <span class="block truncate text-[13px] leading-tight text-ink-3">{{ session.siteName }}</span>
             </template>
             <span v-else class="block truncate text-[15.5px] leading-tight font-semibold tracking-[-0.02em]">{{ session.siteName }}</span>

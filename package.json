@@ -1,19 +1,19 @@
 {
-  "name": "mediend",
+  "name": "elysium-cms",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Schneewittchelchen/mediend.git"
+    "url": "git+https://github.com/Schneewittchelchen/elysium-cms.git"
   },
-  "homepage": "https://github.com/Schneewittchelchen/mediend#readme",
+  "homepage": "https://github.com/Schneewittchelchen/elysium-cms#readme",
   "bugs": {
-    "url": "https://github.com/Schneewittchelchen/mediend/issues"
+    "url": "https://github.com/Schneewittchelchen/elysium-cms/issues"
   },
   "type": "module",
   "bin": {
-    "create-mediend": "packages/create-mediend/index.mjs"
+    "create-elysium-cms": "packages/create-elysium-cms/index.mjs"
   },
   "description": "Headless CMS with a page tree, content elements, roles, translations and extensions",
   "workspaces": [
@@ -24,13 +24,13 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "concurrently -k -n server,admin -c auto \"npm:dev -w @mediend/server\" \"npm:dev -w @mediend/admin\"",
-    "build": "npm run build -w @mediend/admin",
-    "start": "npm run start -w @mediend/server",
-    "test": "npm test -w @mediend/server",
-    "typecheck": "npm run typecheck -w @mediend/server && npm run typecheck -w @mediend/admin",
-    "cli": "npm run --silent cli -w @mediend/server --",
-    "pack:installer": "cd packages/create-mediend && npm pack --pack-destination ../.. && rm -rf template"
+    "dev": "concurrently -k -n server,admin -c auto \"npm:dev -w @elysium/server\" \"npm:dev -w @elysium/admin\"",
+    "build": "npm run build -w @elysium/admin",
+    "start": "npm run start -w @elysium/server",
+    "test": "npm test -w @elysium/server",
+    "typecheck": "npm run typecheck -w @elysium/server && npm run typecheck -w @elysium/admin",
+    "cli": "npm run --silent cli -w @elysium/server --",
+    "pack:installer": "cd packages/create-elysium-cms && npm pack --pack-destination ../.. && rm -rf template"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

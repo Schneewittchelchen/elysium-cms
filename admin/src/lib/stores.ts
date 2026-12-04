@@ -191,5 +191,5 @@ export async function loadMediaFolders() {
 export const pickerFolder = ref<number | null>(null);
 
 /** Kennungen fürs Ziehen von Dateien und Ordnern innerhalb der Medienverwaltung */
-export const MEDIA_DRAG = 'application/x-mediend-media';
-export const FOLDER_DRAG = 'application/x-mediend-folder';
+export const MEDIA_DRAG = 'application/x-elysium-media';
+export const FOLDER_DRAG = 'application/x-elysium-folder';

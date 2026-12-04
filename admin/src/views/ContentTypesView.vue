@@ -32,7 +32,7 @@ onMounted(async () => {
       eyebrow="Bausteine"
       description="Inhaltstypen legen fest, welche Felder ein Content-Element hat. Redakteure setzen daraus ihre Seiten zusammen."
     >
-      <a :href="`${deliveryOrigin}/api/delivery/types.ts`" target="_blank" rel="noopener" class="btn hover:no-underline" title="Typen für alles, was die Delivery-API liefert – als types/mediend.ts ins Frontend legen">
+      <a :href="`${deliveryOrigin}/api/delivery/types.ts`" target="_blank" rel="noopener" class="btn hover:no-underline" title="Typen für alles, was die Delivery-API liefert – als types/elysium.ts ins Frontend legen">
         <PhBracketsCurly :size="16" /> TypeScript-Typen
       </a>
       <RouterLink v-if="can('contentTypes.manage')" to="/content-types/new" class="btn btn-primary hover:no-underline">

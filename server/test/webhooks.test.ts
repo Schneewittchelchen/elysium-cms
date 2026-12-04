@@ -66,8 +66,8 @@ describe('Webhooks', () => {
 
     const msg = JSON.parse(got[0]!.body) as { event: string; data: { page: { id: number; title: string }; path: string } };
     expect(msg).toMatchObject({ event: 'page:afterPublish', data: { page: { id: page.id, title: 'Kontakt & Anfahrt' }, path: '/kontakt' } });
-    expect(got[0]!.headers['x-mediend-event']).toBe('page:afterPublish');
-    expect(got[0]!.headers['x-mediend-signature']).toBe(`sha256=${createHmac('sha256', hook.secret).update(got[0]!.body).digest('hex')}`);
+    expect(got[0]!.headers['x-elysium-event']).toBe('page:afterPublish');
+    expect(got[0]!.headers['x-elysium-signature']).toBe(`sha256=${createHmac('sha256', hook.secret).update(got[0]!.body).digest('hex')}`);
     await until(async () => (await hooks())[0]!.last !== null);
     expect((await hooks())[0]!.last).toMatchObject({ ok: true, status: 200, event: 'page:afterPublish' });
 

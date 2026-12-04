@@ -117,7 +117,7 @@ export function storage<T>(key: string, fallback: T): { get(): T; set(v: T): voi
   return {
     get() {
       try {
-        const raw = localStorage.getItem(`mediend:${key}`);
+        const raw = localStorage.getItem(`elysium:${key}`);
         return raw ? (JSON.parse(raw) as T) : fallback;
       } catch {
         return fallback;
@@ -125,7 +125,7 @@ export function storage<T>(key: string, fallback: T): { get(): T; set(v: T): voi
     },
     set(v) {
       try {
-        localStorage.setItem(`mediend:${key}`, JSON.stringify(v));
+        localStorage.setItem(`elysium:${key}`, JSON.stringify(v));
       } catch {
         /* privat / blockiert */
       }

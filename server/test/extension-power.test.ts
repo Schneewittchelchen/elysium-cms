@@ -241,7 +241,7 @@ describe('Eigene Backend-Seite', () => {
     fs.writeFileSync(path.join(dir, 'eigene-seite', 'ui', 'app.js'), 'document.title = "ok";');
     fs.writeFileSync(
       path.join(dir, 'eigene-seite', 'index.ts'),
-      `import { defineExtension } from '@mediend/server/extension';
+      `import { defineExtension } from '@elysium/server/extension';
 export default defineExtension({
   name: 'eigene-seite',
   version: '1.0.0',

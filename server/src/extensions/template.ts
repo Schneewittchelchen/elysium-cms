@@ -242,7 +242,7 @@ export function generateExtension(d: ExtensionDraft): string {
   const title = d.title.trim() || d.name;
 
   const hasRecords = d.records.enabled;
-  out.push(`import { defineExtension${hasRecords ? ', type FieldDef' : ''} } from '@mediend/server/extension';`, '');
+  out.push(`import { defineExtension${hasRecords ? ', type FieldDef' : ''} } from '@elysium/server/extension';`, '');
   out.push('/**');
   // Titel und Beschreibung stehen in einem Kommentar: Ein „*/“ darin würde ihn beenden – alles danach wäre Code,
   // der beim nächsten Serverstart läuft. Deshalb entschärfen (und Zeilenumbrüche entfernen).

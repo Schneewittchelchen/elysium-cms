@@ -14,6 +14,6 @@ withDefaults(defineProps<{ width?: number }>(), { width: 400 });
       <BrandMark :size="44" class="mb-6" />
       <slot />
     </div>
-    <p class="relative mt-10 text-[13px] text-ink-3">Mediend · Headless CMS</p>
+    <p class="relative mt-10 text-[13px] text-ink-3">Elysium CMS · Headless CMS</p>
   </div>
 </template>
