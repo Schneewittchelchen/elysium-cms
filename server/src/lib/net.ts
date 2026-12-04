@@ -189,17 +189,44 @@ async function guardedRequest(
     const request = (target.protocol === 'https:' ? https : http).request(
       target,
       {
-        method: 'POST',
-        headers: { ...options.headers, 'content-length': String(Buffer.byteLength(options.body)) },
+        method,
+        headers: { ...options.headers, ...(options.body !== undefined ? { 'content-length': String(Buffer.byteLength(options.body)) } : {}) },
         // eigene Verbindung je Anfrage: Eine wiederverwendete Verbindung wäre an der Prüfung vorbei
         agent: false,
         lookup: checkedLookup as unknown as net.LookupFunction,
       },
       (response) => {
-        clearTimeout(timer);
-        resolve({ status: response.statusCode ?? 0 });
-        // Der Inhalt der Antwort interessiert nicht
-        response.destroy();
+        if (!options.read) {
+          clearTimeout(timer);
+          resolve({ status: response.statusCode ?? 0 });
+          // Der Inhalt der Antwort interessiert nicht
+          response.destroy();
+          return;
+        }
+        // Inhalt lesen – aber nie mehr als erlaubt; die Zeitgrenze gilt bis zum letzten Byte
+        const type = String(response.headers['content-type'] ?? '');
+        const chunks: Buffer[] = [];
+        let size = 0;
+        const finish = () => {
+          clearTimeout(timer);
+          const raw = Buffer.concat(chunks).subarray(0, options.read);
+          resolve({
+            status: response.statusCode ?? 0,
+            type,
+            location: typeof response.headers.location === 'string' ? response.headers.location : undefined,
+            body: raw.toString(/charset\s*=\s*["']?(iso-8859-1|latin1|windows-1252)/i.test(type) ? 'latin1' : 'utf8'),
+          });
+        };
+        response.on('data', (chunk: Buffer) => {
+          chunks.push(chunk);
+          size += chunk.length;
+          if (size >= options.read!) {
+            finish();
+            response.destroy();
+          }
+        });
+        response.on('end', finish);
+        response.on('error', finish);
       },
     );
     const timer = setTimeout(() => request.destroy(Object.assign(new Error('Zeitüberschreitung'), { name: 'TimeoutError' })), options.timeoutMs);
