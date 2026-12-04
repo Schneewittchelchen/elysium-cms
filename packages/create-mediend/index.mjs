@@ -2,11 +2,14 @@
 /**
  * create-mediend – richtet ein neues Mediend-Projekt komplett im Terminal ein.
  *
- *   npx create-mediend meine-seite
- *   npm create mediend@latest
+ *   npx github:Schneewittchelchen/mediend meine-seite     (direkt von GitHub, ohne npm-Paket)
+ *   node packages/create-mediend/index.mjs meine-seite     (aus einem geklonten Repo)
  *
  * Unbeaufsichtigt (CI/Deployment):
- *   npx create-mediend meine-seite --config install.json [--no-start]
+ *   npx github:Schneewittchelchen/mediend meine-seite --config install.json [--no-start]
+ *
+ * Die Vorlage ist das Mediend-Repo selbst: Von GitHub geladen, liegt der Installer darin unter
+ * packages/create-mediend – zwei Ebenen darüber steht das ganze Projekt.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -78,7 +81,7 @@ const titleCase = (s) => s.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUp
 /** Mitgelieferte Extensions, die der Installer zum Einschalten anbietet (sofern die Vorlage sie enthält) */
 const EXTENSIONS = [
   { value: 'forms', label: 'Formulare', hint: 'Element „Formular“ (Kontakt, Anfrage …) – Einsendungen landen im Backend' },
-  { value: 'ai-pages', label: 'Seiten-Assistent (KI)', hint: 'Seiten und Inhalte per Auftrag – braucht Claude Code auf diesem Rechner oder einen Anthropic-API-Schlüssel' },
+  { value: 'ai-pages', label: 'Seiten-Assistent (KI)', hint: 'Seiten anlegen, füllen und übersetzen – über Claude Code oder Codex auf diesem Rechner oder einen API-Schlüssel (Anthropic, OpenAI, Gemini …)' },
 ];
 const validName = (v) => typeof v === 'string' && /^[a-z][a-z0-9-]{1,40}$/.test(v);
 
@@ -100,7 +103,7 @@ function openBrowser(url) {
 
 const template = findTemplate();
 if (!template) {
-  console.error('Mediend-Vorlage nicht gefunden. Setze MEDIEND_TEMPLATE auf den Pfad eines Mediend-Repos.');
+  console.error('Mediend-Vorlage nicht gefunden. Starte den Installer mit „npx github:Schneewittchelchen/mediend“ oder setze MEDIEND_TEMPLATE auf den Pfad eines Mediend-Repos.');
   process.exit(1);
 }
 
@@ -231,9 +234,27 @@ fs.mkdirSync(target, { recursive: true });
 // Ohne lokale Reste: Abhängigkeiten, Daten, gepackte Installer, Datenbanken
 fs.cpSync(template, target, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) && !/\.(tgz|log|sqlite|sqlite3)(-shm|-wal)?$/i.test(path.basename(src)) });
 if (fs.existsSync(path.join(target, '_gitignore'))) fs.renameSync(path.join(target, '_gitignore'), path.join(target, '.gitignore'));
+// npm lässt .gitignore beim Laden von GitHub weg – ohne sie landeten Datenbank und Uploads leicht in Git
+if (!fs.existsSync(path.join(target, '.gitignore'))) {
+  fs.writeFileSync(
+    path.join(target, '.gitignore'),
+    ['node_modules/', 'dist/', 'data/', '*.sqlite', '*.sqlite-*', '.DS_Store', '.env', '.env.*', 'coverage/', '*.tgz', 'extensions/.papierkorb/', ''].join('\n'),
+  );
+}
 const rootPkgPath = path.join(target, 'package.json');
 const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, 'utf8'));
 rootPkg.name = path.basename(target).toLowerCase().replace(/[^a-z0-9._-]/g, '-');
+// Das neue Projekt ist eine eigene Website, nicht das Mediend-Repo: ohne dessen Installer-Eintrag und Repo-Angaben
+delete rootPkg.bin;
+delete rootPkg.repository;
+delete rootPkg.homepage;
+delete rootPkg.bugs;
+if (rootPkg.dependencies) {
+  delete rootPkg.dependencies['@clack/prompts'];
+  if (!Object.keys(rootPkg.dependencies).length) delete rootPkg.dependencies;
+}
+rootPkg.private = true;
+if (rootPkg.scripts) delete rootPkg.scripts['pack:installer']; // der Installer selbst wird nicht mitkopiert
 fs.writeFileSync(rootPkgPath, `${JSON.stringify(rootPkg, null, 2)}\n`);
 fs.writeFileSync(
   path.join(target, '.env'),
@@ -247,10 +268,14 @@ fs.writeFileSync(
     '# MEDIEND_TRUST_PROXY=true',
     '# MEDIEND_PUBLIC_URL=https://cms.example.com',
     '',
-    '# Seiten-Assistent (Extension, KI): nutzt das angemeldete Claude Code dieses Rechners.',
-    '# Liegt das Programm an einem ungewöhnlichen Ort, oder soll es über die Anthropic-API laufen:',
+    '# KI-Funktionen (Extension „Seiten-Assistent“): Anbieter und Schlüssel stellst du im Backend unter',
+    '# Einstellungen → KI ein. Ohne Auswahl nutzt Mediend Claude Code oder Codex auf diesem Rechner.',
+    '# Liegt ein Programm an einem ungewöhnlichen Ort, oder sollen Schlüssel hier statt im Backend stehen:',
     '# MEDIEND_CLAUDE_BIN=/pfad/zu/claude',
-    '# ANTHROPIC_API_KEY=sk-ant-…',
+    '# MEDIEND_CODEX_BIN=/pfad/zu/codex',
+    '# ANTHROPIC_API_KEY=…',
+    '# OPENAI_API_KEY=…',
+    '# GEMINI_API_KEY=…',
     '',
   ].join('\n'),
   { mode: 0o600 },

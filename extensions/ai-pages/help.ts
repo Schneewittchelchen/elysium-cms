@@ -7,7 +7,8 @@ import { GenerateError, ask, type Json, type ModelRequest } from './access';
 /**
  * Hilfs-Assistent (Menü „Infos“): beantwortet Fragen zur Bedienung und Anbindung von Mediend.
  *
- * Er weiß, was in der Dokumentation des Projekts steht (README) und ein paar Eckdaten dieser Installation – mehr nicht.
+ * Er weiß, was in der ausführlichen Referenz des Projekts steht (docs/referenz.md, sonst README) und ein paar Eckdaten
+ * dieser Installation – mehr nicht.
  * Er kann nichts im Backend lesen oder ändern: Er bekommt nur die Frage und antwortet mit Text.
  */
 export const HELP_CHAPTERS = ['start', 'redaktion', 'medien', 'datensaetze', 'seo', 'frontend', 'editor', 'typen', 'api', 'mcp', 'extensions', 'benutzer', 'betrieb', 'sicherheit'] as const;
@@ -16,17 +17,22 @@ const MAX_QUESTION = 2000;
 const MAX_TURNS = 8;
 const MAX_TURN_LENGTH = 4000;
 
-const README = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'README.md');
-let manual: { mtime: number; text: string } | null = null;
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+/** Die ausführliche Referenz (deutsch) – die README ist nur der Einstieg; fehlt die Referenz, gilt die README */
+const SOURCES = [path.join(ROOT, 'docs', 'referenz.md'), path.join(ROOT, 'README.md')];
+let manual: { file: string; mtime: number; text: string } | null = null;
 /** Die Dokumentation des Projekts; neu gelesen, wenn sich die Datei ändert */
 function readManual(): string {
-  try {
-    const mtime = fs.statSync(README).mtimeMs;
-    if (!manual || manual.mtime !== mtime) manual = { mtime, text: fs.readFileSync(README, 'utf8') };
-    return manual.text;
-  } catch {
-    return '';
+  for (const file of SOURCES) {
+    try {
+      const mtime = fs.statSync(file).mtimeMs;
+      if (!manual || manual.file !== file || manual.mtime !== mtime) manual = { file, mtime, text: fs.readFileSync(file, 'utf8') };
+      return manual.text;
+    } catch {
+      /* nächste Quelle */
+    }
   }
+  return '';
 }
 
 const SCHEMA: Json = {
