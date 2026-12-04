@@ -1,0 +1,38 @@
+# Baut bei jedem Tag `v*` das Release-Paket und hängt es an das GitHub-Release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tag und Version prüfen
+        run: |
+          VERSION="v$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Der Tag $GITHUB_REF_NAME passt nicht zur Version in package.json ($VERSION). Version anpassen oder den Tag neu setzen."
+            exit 1
+          fi
+      - name: Paket bauen
+        run: node scripts/build-release.mjs out
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          else
+            PRERELEASE=false
+            case "$GITHUB_REF_NAME" in *-*) PRERELEASE=true ;; esac
+            gh release create "$GITHUB_REF_NAME" out/* --draft --prerelease="$PRERELEASE" --title "$GITHUB_REF_NAME"
+          fi

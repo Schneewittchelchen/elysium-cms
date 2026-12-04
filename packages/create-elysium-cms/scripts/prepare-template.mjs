@@ -10,37 +10,21 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.resolve(here, '..');
 const repo = path.resolve(pkg, '..', '..');
 const target = path.join(pkg, 'template');
-const SKIP = new Set(['node_modules', 'data', 'uploads', 'backups', '.papierkorb', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', 'coverage', 'packages', '.DS_Store', '.mcp.json']);
-/**
- * Zweites Netz, falls so etwas doch einmal eingecheckt wird: jede .env-Variante, SQLite-Dateien (Benutzer,
- * Passwort-Hashes), Archive, Logs, Exporte, Sicherungskopien, Schlüssel.
- */
-const skip = (name) =>
-  SKIP.has(name) ||
-  /^\.env(\..*)?$/.test(name) ||
-  /^data\..+/.test(name) ||
-  /\.(sqlite|sqlite3|db)(-shm|-wal|-journal)?(\..*)?$/i.test(name) ||
-  /\.(tgz|log|bak|sql|dump|pem|key|p12)$/i.test(name) ||
-  /^elysium-export.*\.json$/i.test(name) ||
-  /^id_(rsa|dsa|ecdsa|ed25519)/.test(name);
-
-const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const list = (...args) => git('ls-files', '-z', ...args).split('\0').filter(Boolean);
-
-let tracked;
+// Die Regeln, was ins Paket gehört, liegen in scripts/release-files.mjs (gemeinsam mit dem Release-Paket)
+const { releaseFiles, untrackedFiles } = await import(pathToFileURL(path.join(repo, 'scripts', 'release-files.mjs')).href);
+const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
 try {
-  tracked = list('--cached');
+  git('rev-parse', '--git-dir');
 } catch {
   console.error('Vorlage nicht erstellt: Dafür wird Git gebraucht (das Paket enthält nur, was Git verwaltet).');
   process.exit(1);
 }
-const untracked = list('--others', '--exclude-standard');
 const dirty = git('status', '--porcelain').trim() !== '';
 const allowDirty = process.env.ELYSIUM_PACK_DIRTY === '1';
 if (dirty && !allowDirty) {
@@ -49,11 +33,10 @@ if (dirty && !allowDirty) {
   process.exit(1);
 }
 
-const wanted = (file) => !file.split('/').some(skip);
-const files = [...tracked, ...(allowDirty ? untracked : [])].filter(wanted);
-if (allowDirty && untracked.filter(wanted).length) {
+const files = releaseFiles(repo, { includeUntracked: allowDirty });
+if (allowDirty && untrackedFiles(repo).length) {
   console.warn('Achtung – diese Dateien kennt Git noch nicht, sie kommen mit ins Paket:');
-  for (const f of untracked.filter(wanted)) console.warn(`  ${f}`);
+  for (const f of untrackedFiles(repo)) console.warn(`  ${f}`);
 }
 
 fs.rmSync(target, { recursive: true, force: true });
