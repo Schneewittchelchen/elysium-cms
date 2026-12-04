@@ -153,6 +153,11 @@ export interface EditorAction {
   /** KI-Funktion: Das Backend hebt die Aktion mit dem KI-Farbverlauf hervor */
   ai?: boolean;
   /**
+   * `'translate'`: Die Aktion übersetzt die Seite in die Sprache, deren Kürzel als `input` kommt (`input.options` nennt
+   * die möglichen Sprachen). Das Backend bietet sie dann auch direkt in der Übersetzung an – als Knopf über den Inhalten.
+   */
+  purpose?: 'translate';
+  /**
    * Eingabe vor dem Ausführen: Freitext oder – mit `options` – eine Auswahl. `options` darf eine Funktion sein
    * (z. B. die eingerichteten Sprachen); ist die Liste leer, wird die Aktion nicht angeboten.
    */

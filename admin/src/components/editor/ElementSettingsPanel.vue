@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { PhCalendarCheck, PhGlobeHemisphereWest, PhHash, PhX } from '@phosphor-icons/vue';
+import { PhCalendarCheck, PhGlobeHemisphereWest, PhHash, PhTranslate, PhX } from '@phosphor-icons/vue';
 import FieldWrap from '../FieldWrap.vue';
 import ToggleSwitch from '../ToggleSwitch.vue';
 import { can, session } from '../../lib/session';

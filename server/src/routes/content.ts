@@ -180,6 +180,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const el = elements.require(parseId(req));
     assertPage(req, el.pageId);
     const lang = langParam(req);
+    if (el.settings.blockId && ctx.library.block(el.settings.blockId)) throw badRequest('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Vorlagen → Globale Blöcke).');
     const { data } = z.object({ data: z.unknown() }).parse(req.body);
     const normalized = normalizeData(fieldsOf(el.type), data, ctx.values);
     ctx.translations.upsertElement(el.id, lang, normalized, uid(req));
