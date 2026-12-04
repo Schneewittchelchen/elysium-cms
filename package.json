@@ -3,8 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Schneewittchelchen/mediend.git"
+  },
+  "homepage": "https://github.com/Schneewittchelchen/mediend#readme",
+  "bugs": {
+    "url": "https://github.com/Schneewittchelchen/mediend/issues"
+  },
   "type": "module",
-  "description": "Headless CMS mit Seitenbaum, Content-Elementen, Rollen und Extensions",
+  "bin": {
+    "create-mediend": "packages/create-mediend/index.mjs"
+  },
+  "description": "Headless CMS with a page tree, content elements, roles, translations and extensions",
   "workspaces": [
     "server",
     "admin"
@@ -28,5 +39,8 @@
     "better-sqlite3@13.2.0": true,
     "esbuild@0.28.2": true,
     "sharp@0.35.5": true
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0"
   }
 }
