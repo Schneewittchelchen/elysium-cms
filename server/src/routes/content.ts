@@ -542,6 +542,11 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       const unknown = input.settings.environments.filter((e) => !known.has(e.toLowerCase()));
       if (unknown.length) throw badRequest(`Unbekannte Umgebung: ${unknown.join(', ')}. Lege sie unter Einstellungen → Frontends an.`);
     }
+    if (input.settings?.languages?.length) {
+      const known = new Set(ctx.settings.site().languages.map((l) => l.code));
+      const unknown = input.settings.languages.filter((code) => !known.has(code));
+      if (unknown.length) throw badRequest(`Unbekannte Sprache: ${unknown.join(', ')}. Sprachen legst du unter Einstellungen an.`);
+    }
     const element = elements.update(id, { data, hidden: input.hidden, settings: input.settings }, uid(req));
     void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
     return element;

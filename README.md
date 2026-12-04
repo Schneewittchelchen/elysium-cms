@@ -169,7 +169,9 @@ Sprachen legst du unter **Einstellungen → Sprachen** an; die erste ist die Sta
 curl http://localhost:4000/page/en/products     # englische Fassung
 ```
 
-Im Seiten-Editor schaltest du oben rechts zwischen den Sprachen um. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
+**Elemente nur in bestimmten Sprachen:** Jedes Element lässt sich auf Sprachen beschränken (Reiter „Einstellungen“ am Element → „Sprachen“), z. B. wenn etwas in einem Land nicht erscheinen darf oder nur dort. In einer Übersetzung geht es direkt am Element: „…“ → „In English ausblenden“. Die Delivery-API lässt solche Elemente in den anderen Sprachen weg.
+
+Im Seiten-Editor wählst du oben rechts die Sprache (eine Auswahlliste, die zu jeder Sprache sagt, wie weit sie ist). Sind die KI-Funktionen eingeschaltet, steht in jeder Übersetzung über den Inhalten „Mit KI übersetzen“. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
 
 ### Weiterleitungen
 
