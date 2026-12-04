@@ -173,8 +173,28 @@ Details for each are in the built-in documentation (**Connect the website** and 
 ```bash
 npm install
 npm run build                                   # builds the admin interface
-NODE_ENV=production HOST=127.0.0.1 PORT=4000 npm start
+HOST=127.0.0.1 PORT=4000 npm start
 ```
+
+`npm start` runs Elysium CMS under a small launcher (`server/launcher.mjs`, no dependencies): it starts the server in production mode, passes Ctrl+C and stop signals on, and restarts it when asked. One-click updates in the admin need it – the launcher swaps the files after the server has stopped, checks that the new version comes up and switches back to the previous version (files and database) if it does not. So start Elysium CMS with `npm start`, also in a service manager. A systemd example:
+
+```ini
+# /etc/systemd/system/elysium.service
+[Unit]
+Description=Elysium CMS
+After=network.target
+
+[Service]
+WorkingDirectory=/srv/elysium
+ExecStart=/usr/bin/npm start
+Restart=on-failure
+User=elysium
+
+[Install]
+WantedBy=multi-user.target
+```
+
+With pm2: `pm2 start npm --name elysium -- start`.
 
 One process serves everything: the admin at `/admin/`, pages at `/page/…`, the API at `/api/` and uploads at `/uploads/`. Put it behind a reverse proxy with HTTPS (Caddy, nginx, Traefik) and set `ELYSIUM_TRUST_PROXY` so cookies are marked secure and client IPs are detected correctly.
 

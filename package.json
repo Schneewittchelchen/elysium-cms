@@ -26,7 +26,7 @@
   "scripts": {
     "dev": "concurrently -k -n server,admin -c auto \"npm:dev -w @elysium/server\" \"npm:dev -w @elysium/admin\"",
     "build": "npm run build -w @elysium/admin",
-    "start": "npm run start -w @elysium/server",
+    "start": "node server/launcher.mjs",
     "test": "npm test -w @elysium/server",
     "typecheck": "npm run typecheck -w @elysium/server && npm run typecheck -w @elysium/admin",
     "cli": "npm run --silent cli -w @elysium/server --",

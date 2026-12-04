@@ -1,0 +1,571 @@
+#!/usr/bin/env node
+/**
+ * Wächter für Elysium CMS – das ist `npm start`.
+ *
+ * Startet den Server als Kindprozess und reicht Strg+C/SIGTERM an ihn weiter. Endet der Server mit dem
+ * Neustart-Code 75, liest der Wächter `data/updates/handover.json` und tauscht erst jetzt – der Server ist beendet,
+ * keine Datei ist gesperrt (auch unter Windows) – die Programmdateien aus. Danach startet er die neue Version und
+ * wartet, bis sie unter `/api/meta` antwortet. Kommt sie nicht hoch, stellt er Dateien und Datenbank zurück und
+ * startet wieder die alte Version. Das Ergebnis steht in `data/updates/result.json`.
+ *
+ * Bewusst nur Node-Bordmittel (`node:`): Der Wächter lädt nichts aus node_modules, hält also keine nativen Module
+ * offen und läuft weiter, wenn die neue Version oder ihr node_modules kaputt ist.
+ *
+ * Aufbewahrt wird die alte Version in `data/updates/previous/`: die Dateien in ihrer Ordnerstruktur, `.version`
+ * (Versionsnummer) und `.swap.json` (was wohin verschoben wurde – damit lässt sich jeder Stand zurückdrehen, auch ein
+ * unterbrochener).
+ */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
+
+/** Mit diesem Code bittet der Server um einen Neustart (mit oder ohne Update) */
+export const RESTART_CODE = 75;
+/** So lange darf eine neue Version brauchen, bis sie antwortet */
+export const HEALTH_TIMEOUT_MS = 60_000;
+/** So lange bekommt der Server nach SIGTERM, bevor er hart beendet wird */
+const STOP_GRACE_MS = 10_000;
+
+const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const RECORD = '.swap.json';
+const VERSION_FILE = '.version';
+
+// ---------------------------------------------------------------------------------------------------------------
+// Umgebung – gleiche Regeln wie server/src/config.ts
+
+/** Elysium CMS hieß früher „Mediend“: alte Variablen (MEDIEND_…) gelten weiter, solange keine neue gesetzt ist */
+function adoptLegacyEnv(env) {
+  for (const [key, value] of Object.entries(env)) {
+    const renamed = key.startsWith('MEDIEND_') ? `ELYSIUM_${key.slice('MEDIEND_'.length)}` : null;
+    if (renamed && env[renamed] === undefined) env[renamed] = value;
+  }
+}
+
+/** Umgebung, wie der Server sie sieht: `env` plus `.env` im Projektordner (bereits gesetzte Variablen gewinnen) */
+export function serverEnv(root, env = process.env) {
+  const view = { ...env };
+  adoptLegacyEnv(view);
+  const envFile = path.join(root, '.env');
+  if (view.ELYSIUM_SKIP_ENV_FILE !== '1' && fs.existsSync(envFile)) {
+    try {
+      for (const [key, value] of Object.entries(parseEnv(fs.readFileSync(envFile, 'utf8')))) {
+        if (view[key] === undefined) view[key] = value;
+      }
+    } catch {
+      // Unlesbare .env: wie ohne – der Server meldet das selbst
+    }
+  }
+  adoptLegacyEnv(view);
+  return view;
+}
+
+/** Adresse, unter der der Server antwortet (für die Gesundheitsprüfung) */
+export function serverUrl(root, env = process.env) {
+  const view = serverEnv(root, env);
+  let host = view.HOST ?? '127.0.0.1';
+  // Lauscht er auf allen Adressen, ist er jedenfalls lokal erreichbar
+  if (host === '' || host === '0.0.0.0' || host === '::') host = '127.0.0.1';
+  if (host.includes(':')) host = `[${host}]`;
+  return `http://${host}:${Number(view.PORT ?? 4000)}`;
+}
+
+/** Datenordner wie beim Server – relative Angaben gelten wie dort ab `<root>/server` */
+export function dataDir(root, env = process.env) {
+  const view = serverEnv(root, env);
+  return path.resolve(root, 'server', view.ELYSIUM_DATA_DIR ?? path.join(root, 'data'));
+}
+
+/** `data/updates/` – hier liegen Übergabe, Ergebnis und die aufbewahrte vorherige Version */
+export const updatesDir = (root, env = process.env) => path.join(dataDir(root, env), 'updates');
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dateien tauschen
+
+const exists = (file) => fs.lstatSync(file, { throwIfNoEntry: false }) ?? null;
+
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** Schreibt über eine Zwischendatei – wer mitliest, sieht nie eine halbe Datei */
+function writeJson(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`);
+  fs.renameSync(tmp, file);
+}
+
+/** Relativer POSIX-Pfad innerhalb des Projekts – sonst null (absolut, `..`, Laufwerk) */
+function safeRel(rel) {
+  if (typeof rel !== 'string' || !rel) return null;
+  const norm = path.posix.normalize(rel.replaceAll('\\', '/'));
+  if (norm === '.' || norm === '..' || norm.startsWith('../') || norm.startsWith('/') || /^[a-zA-Z]:/.test(norm)) return null;
+  return norm.replace(/\/+$/, '');
+}
+
+/** Was der Wächter nie anfasst: Daten, `.env`, Git – egal, was in Übergabe oder Nebenordner steht */
+function guardFor(root, env) {
+  const blocked = ['data', '.git'];
+  const data = path.relative(root, dataDir(root, env)).split(path.sep).join('/');
+  if (data && !data.startsWith('..') && !path.isAbsolute(data)) blocked.push(data);
+  return (rel) => /^\.env(\..*)?$/.test(rel.split('/')[0]) || blocked.some((b) => rel === b || rel.startsWith(`${b}/`));
+}
+
+const inModules = (rel) => rel.split('/').includes('node_modules');
+
+/** Verschieben; über Laufwerksgrenzen kopieren. Unter Windows kurz nachfassen, wenn ein Virenscanner die Datei hält. */
+function move(from, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (err) {
+      if (err.code === 'EXDEV') {
+        fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
+        fs.rmSync(from, { recursive: true, force: true, maxRetries: 3 });
+        return;
+      }
+      if (process.platform !== 'win32' || attempt >= 5 || !['EPERM', 'EBUSY', 'EACCES'].includes(err.code)) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (attempt + 1));
+    }
+  }
+}
+
+const remove = (file) => fs.rmSync(file, { recursive: true, force: true, maxRetries: 3 });
+
+/** Leer gewordene Ordner über `rel` wegräumen (bis zum Projektordner) */
+function pruneEmptyDirs(root, rel) {
+  for (let dir = path.posix.dirname(rel); dir && dir !== '.'; dir = path.posix.dirname(dir)) {
+    const abs = path.join(root, dir);
+    try {
+      if (fs.readdirSync(abs).length) return;
+      fs.rmdirSync(abs);
+    } catch {
+      return;
+    }
+  }
+}
+
+/** Alle Dateien eines Ordners (relativ, POSIX); `node_modules`-Ordner werden nur als Ganzes gemeldet */
+function listTree(dir) {
+  const files = [];
+  const modules = [];
+  const walk = (rel) => {
+    for (const entry of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const child = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory() && entry.name === 'node_modules') modules.push(child);
+      else if (entry.isDirectory()) walk(child);
+      else files.push(child);
+    }
+  };
+  walk('');
+  return { files, modules };
+}
+
+/** Gleiche Datei, gleicher Inhalt? (Kopien von .env oder eigenen Extensions im Nebenordner) */
+function sameContent(a, b) {
+  const sa = exists(a);
+  const sb = exists(b);
+  if (!sa?.isFile() || !sb?.isFile() || sa.size !== sb.size) return false;
+  return fs.readFileSync(a).equals(fs.readFileSync(b));
+}
+
+const previousDir = (root, env) => path.join(updatesDir(root, env), 'previous');
+
+/** Was der letzte Tausch aufgezeichnet hat – oder null */
+export function readSwapRecord(root, env = process.env) {
+  const record = readJson(path.join(previousDir(root, env), RECORD));
+  return record && typeof record.version === 'string' && Array.isArray(record.moved) && Array.isArray(record.installed) ? record : null;
+}
+
+/**
+ * Tauscht die Programmdateien: `files` der laufenden Version nach `previous/` (vorher geleert), dann alles aus
+ * `staged` an ihren Platz; `node_modules` als Ganzes. Dateien außerhalb von `files` bleiben liegen – außer der
+ * Nebenordner bringt eine andere Fassung mit, dann wandert die bisherige mit nach `previous/`.
+ */
+export function swap(root, handover, env = process.env) {
+  root = path.resolve(root);
+  const staged = path.resolve(handover.staged);
+  if (!fs.statSync(staged).isDirectory()) throw new Error(`Nebenordner fehlt: ${staged}`);
+  const guard = guardFor(root, env);
+  const previous = previousDir(root, env);
+
+  // Erst planen, dann anfassen – Fehler hier ändern nichts
+  const tree = listTree(staged);
+  const oldFiles = new Set(handover.files.map(safeRel).filter((rel) => rel && !guard(rel) && !inModules(rel)));
+  const moved = [...oldFiles].filter((rel) => exists(path.join(root, rel)));
+  const installed = [];
+  for (const rel of tree.files) {
+    if (guard(rel)) continue;
+    if (oldFiles.has(rel) || !exists(path.join(root, rel))) installed.push(rel);
+    else if (!sameContent(path.join(root, rel), path.join(staged, rel))) {
+      moved.push(rel);
+      installed.push(rel);
+    }
+  }
+  // node_modules liegt neben jeder package.json (Workspaces) – auch alte ohne Gegenstück müssen weg
+  const candidates = new Set(['node_modules', ...tree.modules]);
+  for (const rel of [...oldFiles, ...tree.files]) {
+    if (path.posix.basename(rel) === 'package.json') candidates.add(path.posix.join(path.posix.dirname(rel), 'node_modules'));
+  }
+  const modulesOld = [...candidates].filter((rel) => !guard(rel) && exists(path.join(root, rel))?.isDirectory());
+  const modulesNew = tree.modules.filter((rel) => !guard(rel));
+
+  const record = { version: handover.version, previousVersion: handover.previousVersion ?? null, state: 'swapping', moved, installed, modulesOld, modulesNew };
+  remove(previous);
+  fs.mkdirSync(previous, { recursive: true });
+  writeJson(path.join(previous, RECORD), record);
+
+  for (const rel of moved) {
+    move(path.join(root, rel), path.join(previous, rel));
+    pruneEmptyDirs(root, rel);
+  }
+  for (const rel of modulesOld) move(path.join(root, rel), path.join(previous, rel));
+  for (const rel of installed) move(path.join(staged, rel), path.join(root, rel));
+  for (const rel of modulesNew) move(path.join(staged, rel), path.join(root, rel));
+
+  record.state = 'swapped';
+  writeJson(path.join(previous, RECORD), record);
+  fs.writeFileSync(path.join(previous, VERSION_FILE), String(handover.previousVersion ?? ''));
+}
+
+/**
+ * Gegenstück zu `swap`: Dateien der neuen Version weg, die aus `previous/` zurück, `previous/` danach gelöscht.
+ * Klappt auch nach einem unterbrochenen Tausch oder einer unterbrochenen Rückkehr: Zurückgeholt wird nur, was in
+ * `previous/` liegt; was dort fehlt, wurde nie weggeräumt (oder ist schon zurück).
+ */
+export function restorePrevious(root, env = process.env) {
+  root = path.resolve(root);
+  const previous = previousDir(root, env);
+  const record = readSwapRecord(root, env);
+  if (!record) throw new Error('Es ist keine vorherige Version aufbewahrt.');
+  const kept = (rel) => exists(path.join(previous, rel)) !== null;
+  const moved = new Set(record.moved);
+  const modulesOld = new Set(record.modulesOld ?? []);
+
+  for (const rel of record.installed) {
+    if (moved.has(rel) && !kept(rel)) continue;
+    remove(path.join(root, rel));
+    pruneEmptyDirs(root, rel);
+  }
+  for (const rel of record.modulesNew ?? []) {
+    if (modulesOld.has(rel) && !kept(rel)) continue;
+    remove(path.join(root, rel));
+  }
+  for (const rel of [...record.moved, ...modulesOld]) {
+    if (!kept(rel)) continue;
+    remove(path.join(root, rel));
+    move(path.join(previous, rel), path.join(root, rel));
+  }
+  remove(previous);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Gesundheit
+
+/** Eine Anfrage: true bei 200 */
+function probe(url, timeoutMs, signal) {
+  return new Promise((resolve) => {
+    const req = http.get(url, { agent: false, timeout: timeoutMs, signal }, (res) => {
+      res.resume();
+      resolve(res.statusCode === 200);
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(false));
+  });
+}
+
+/** Fragt `GET <url>/api/meta`, bis 200 kommt (true) oder die Zeit um ist (false) */
+export async function waitHealthy(url, timeoutMs, { signal, intervalMs = 250 } = {}) {
+  const target = `${url.replace(/\/+$/, '')}/api/meta`;
+  const end = Date.now() + timeoutMs;
+  while (!signal?.aborted) {
+    const left = end - Date.now();
+    if (left <= 0) return false;
+    if (await probe(target, Math.min(left, 5_000), signal)) return true;
+    const pause = Math.min(intervalMs, end - Date.now());
+    if (pause > 0) await sleep(pause, undefined, { signal }).catch(() => {});
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Hauptschleife
+
+/** Exit-Code eines beendeten Kindes; durch ein Signal beendet → 128 + Signalnummer (wie die Shell) */
+function exitCode({ code, signal }) {
+  if (code !== null && code !== undefined) return code;
+  return signal ? 128 + (os.constants.signals[signal] ?? 0) : 1;
+}
+
+function readHandover(file) {
+  if (!fs.existsSync(file)) return { handover: null, problem: null };
+  const data = readJson(file);
+  if (!data || typeof data !== 'object') return { handover: null, problem: 'nicht lesbar' };
+  const version = typeof data.version === 'string' ? data.version : null;
+  if (!version || !['update', 'rollback'].includes(data.mode)) return { handover: null, problem: 'unvollständig', version };
+  if (data.mode === 'update' && (typeof data.staged !== 'string' || !path.isAbsolute(data.staged) || !Array.isArray(data.files))) {
+    return { handover: null, problem: 'unvollständig', version };
+  }
+  return {
+    handover: {
+      mode: data.mode,
+      version,
+      staged: data.staged,
+      backup: typeof data.backup === 'string' && data.backup ? data.backup : undefined,
+      files: Array.isArray(data.files) ? data.files : [],
+      previousVersion: typeof data.previousVersion === 'string' ? data.previousVersion : undefined,
+    },
+    problem: null,
+  };
+}
+
+/**
+ * Startet den Server und wacht über ihn. Löst mit dem Exit-Code auf, mit dem der Wächter enden soll.
+ * Alle Optionen sind für Tests; ohne sie gilt der Produktivbetrieb.
+ */
+export async function run(opts = {}) {
+  const root = path.resolve(opts.root ?? DEFAULT_ROOT);
+  const cwd = opts.cwd ?? path.join(root, 'server');
+  const [command, args] = opts.command ?? [process.execPath, ['--import', 'tsx', 'src/index.ts']];
+  const [restoreCommand, restoreArgs] = opts.restoreCommand ?? [process.execPath, ['--import', 'tsx', 'src/cli.ts', 'restore']];
+  const env = opts.env ?? process.env;
+  const healthTimeoutMs = opts.healthTimeoutMs ?? HEALTH_TIMEOUT_MS;
+  const stdio = opts.stdio ?? 'inherit';
+  const say = opts.log ?? ((line, isError) => (isError ? console.error : console.log)(`[Wächter] ${line}`));
+  const childEnv = { ...env, NODE_ENV: 'production', ELYSIUM_LAUNCHER: '1' };
+  const handoverFile = () => path.join(updatesDir(root, env), 'handover.json');
+  const resultFile = () => path.join(updatesDir(root, env), 'result.json');
+
+  /** Laufender Prozess als { proc, done, exited } */
+  let current = null;
+  let stopping = null;
+
+  const launch = (cmd, cmdArgs) => {
+    const proc = spawn(cmd, cmdArgs, { cwd, env: childEnv, stdio });
+    const child = { proc, exited: false, done: null };
+    child.done = new Promise((resolve) => {
+      proc.once('exit', (code, signal) => resolve({ code, signal }));
+      proc.once('error', (err) => {
+        if (proc.pid !== undefined) return; // Fehler beim Senden eines Signals – der Prozess läuft weiter
+        say(`Konnte nicht starten: ${err.message}`, true);
+        resolve({ code: 1, signal: null });
+      });
+    }).then((exit) => {
+      child.exited = true;
+      return exit;
+    });
+    return child;
+  };
+  const start = () => {
+    say('Starte Elysium CMS …');
+    current = launch(command, args);
+    return current;
+  };
+  /** Steht für „nichts läuft mehr“, wenn der Wächter mitten im Update beendet werden soll */
+  const finished = () => ({ proc: null, exited: true, done: Promise.resolve({ code: 0, signal: null }) });
+
+  const stopChild = async (child) => {
+    if (child.exited) return;
+    child.proc.kill('SIGTERM');
+    const hard = setTimeout(() => child.proc.kill('SIGKILL'), STOP_GRACE_MS);
+    await child.done;
+    clearTimeout(hard);
+  };
+
+  const onSignal = (signal) => {
+    if (!stopping) say('Beende Elysium CMS …');
+    stopping ??= signal;
+    if (current && !current.exited) current.proc.kill(signal);
+  };
+  const onSigint = () => onSignal('SIGINT');
+  const onSigterm = () => onSignal('SIGTERM');
+  const onAbort = () => onSignal('SIGTERM');
+  if (opts.signal) {
+    if (opts.signal.aborted) stopping = 'SIGTERM';
+    else opts.signal.addEventListener('abort', onAbort, { once: true });
+  } else {
+    process.on('SIGINT', onSigint);
+    process.on('SIGTERM', onSigterm);
+  }
+
+  const writeResult = (result) => writeJson(resultFile(), { ...result, at: new Date().toISOString() });
+  const dropHandover = () => remove(handoverFile());
+
+  /** Läuft das Kind und antwortet es? Endet es vorher, ist die Antwort sofort nein. */
+  const healthy = async (child) => {
+    const ac = new AbortController();
+    const ok = await Promise.race([waitHealthy(serverUrl(root, env), healthTimeoutMs, { signal: ac.signal }), child.done.then(() => false)]);
+    ac.abort();
+    return ok && !child.exited;
+  };
+
+  const restoreDatabase = async (backup) => {
+    say(`Spiele Sicherung ${backup} zurück …`);
+    const { code, signal } = await launch(restoreCommand, [...restoreArgs, backup, '--yes']).done;
+    if (code === 0) return true;
+    say(`Sicherung ${backup} ließ sich nicht zurückspielen (${exitCode({ code, signal })}).`, true);
+    return false;
+  };
+
+  /** Zurück zur vorherigen Version, Datenbank (falls nötig) zurück, alte Version starten, Ergebnis festhalten */
+  const fallBack = async (handover, message, { database }) => {
+    let text = message;
+    const record = readSwapRecord(root, env);
+    try {
+      // Nur den eigenen Tausch zurückdrehen – nie eine ältere aufbewahrte Version
+      if (record && record.version === handover.version) restorePrevious(root, env);
+    } catch (err) {
+      say(`Zurückstellen fehlgeschlagen: ${err.message}`, true);
+      text += ' Die vorherige Version ließ sich nicht vollständig wiederherstellen.';
+    }
+    if (database && handover.backup && !(await restoreDatabase(handover.backup))) {
+      text += ` Die Sicherung „${handover.backup}“ muss von Hand zurückgespielt werden: npm run cli -- restore ${handover.backup}`;
+    }
+    writeResult({ ok: false, version: handover.version, message: text });
+    dropHandover();
+    if (stopping) return finished();
+    return start();
+  };
+
+  /** Neue Version starten und bestätigen – oder zurückfallen */
+  const confirm = async (handover) => {
+    const child = start();
+    if (await healthy(child)) {
+      say(`Version ${handover.version} läuft.`);
+      writeResult({ ok: true, version: handover.version });
+      dropHandover();
+      return child;
+    }
+    // Wird der Wächter gerade beendet, bleibt die Übergabe liegen: Beim nächsten Start wird erneut geprüft
+    if (stopping) return child;
+    const exit = child.exited ? await child.done : null;
+    say(`Version ${handover.version} startet nicht${exit ? ` (Code ${exitCode(exit)})` : ''} – stelle ${handover.previousVersion ?? 'die vorherige Version'} wieder her …`, true);
+    await stopChild(child);
+    const message = exit
+      ? 'Die neue Version hat sich beim Start sofort wieder beendet.'
+      : `Die neue Version hat nach ${Math.round(healthTimeoutMs / 1000)} Sekunden noch nicht geantwortet.`;
+    return fallBack(handover, message, { database: true });
+  };
+
+  const update = async (handover) => {
+    say(`Tausche Dateien: ${handover.previousVersion ?? '?'} → ${handover.version} …`);
+    try {
+      swap(root, handover, env);
+    } catch (err) {
+      say(`Tauschen fehlgeschlagen: ${err.message}`, true);
+      return fallBack(handover, 'Die Dateien der neuen Version ließen sich nicht einsetzen.', { database: false });
+    }
+    if (stopping) return finished(); // Übergabe bleibt: Der nächste Start prüft die neue Version
+    return confirm(handover);
+  };
+
+  /** Von Hand gewünscht: zurück zur aufbewahrten Version */
+  const rollback = async (handover) => {
+    say(`Kehre zurück zu Version ${handover.version} …`);
+    try {
+      restorePrevious(root, env);
+    } catch (err) {
+      say(`Zurückkehren fehlgeschlagen: ${err.message}`, true);
+      writeResult({ ok: false, version: handover.version, message: 'Die vorherige Version ließ sich nicht wiederherstellen.' });
+      dropHandover();
+      return stopping ? finished() : start();
+    }
+    if (handover.backup) await restoreDatabase(handover.backup);
+    if (stopping) {
+      dropHandover();
+      return finished();
+    }
+    const child = start();
+    const ok = await healthy(child);
+    say(ok ? `Version ${handover.version} läuft.` : `Version ${handover.version} startet nicht.`, !ok);
+    writeResult(ok ? { ok: true, version: handover.version } : { ok: false, version: handover.version, message: 'Die vorherige Version startet nicht.' });
+    dropHandover();
+    return child;
+  };
+
+  /** Server hat mit 75 um Neustart gebeten */
+  const restart = async () => {
+    const { handover, problem, version } = readHandover(handoverFile());
+    if (!handover) {
+      if (problem) {
+        say(`Übergabe-Datei ${problem} – starte ohne Update neu.`, true);
+        if (version) writeResult({ ok: false, version, message: 'Die Angaben zum Update waren unvollständig. Es wurde nichts verändert.' });
+        dropHandover();
+      } else say('Neustart …');
+      return start();
+    }
+    return handover.mode === 'rollback' ? rollback(handover) : update(handover);
+  };
+
+  /** Beim Start: Liegt noch eine Übergabe, wurde der Wächter mitten in einem Update beendet */
+  const resume = async () => {
+    const { handover } = readHandover(handoverFile());
+    if (!handover) return start();
+    const record = readSwapRecord(root, env);
+    if (handover.mode === 'update' && record?.version === handover.version) {
+      if (record.state === 'swapping') {
+        say('Ein Update wurde beim Tauschen unterbrochen – stelle die vorherige Version wieder her …', true);
+        return fallBack(handover, 'Das Update wurde unterbrochen. Es wurde nichts verändert.', { database: false });
+      }
+      say(`Prüfe Version ${handover.version} nach einer Unterbrechung …`);
+      return confirm(handover);
+    }
+    if (handover.mode === 'rollback' && record) return rollback(handover);
+    say('Alte Übergabe-Datei gefunden – wird verworfen.');
+    if (handover.mode === 'update') writeResult({ ok: false, version: handover.version, message: 'Das Update wurde unterbrochen. Es wurde nichts verändert.' });
+    dropHandover();
+    return start();
+  };
+
+  try {
+    let child = stopping ? finished() : await resume();
+    for (;;) {
+      const exit = await child.done;
+      if (stopping) return exit.code === RESTART_CODE ? 0 : exitCode(exit);
+      if (exit.code !== RESTART_CODE) {
+        say(`Elysium CMS wurde beendet (Code ${exitCode(exit)}).`, exitCode(exit) !== 0);
+        return exitCode(exit);
+      }
+      child = await restart();
+    }
+  } catch (err) {
+    say(`Unerwarteter Fehler: ${err?.stack ?? err}`, true);
+    if (current) await stopChild(current);
+    return 1;
+  } finally {
+    opts.signal?.removeEventListener('abort', onAbort);
+    process.off('SIGINT', onSigint);
+    process.off('SIGTERM', onSigterm);
+  }
+}
+
+/** Direkt aufgerufen (`node server/launcher.mjs`)? Verknüpfungen auflösen, sonst wird der Wächter nie aktiv. */
+function isMain() {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
+  run().then(
+    (code) => process.exit(code),
+    (err) => {
+      console.error(`[Wächter] ${err?.stack ?? err}`);
+      process.exit(1);
+    },
+  );
+}

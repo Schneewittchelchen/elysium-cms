@@ -1,0 +1,53 @@
+/** Typen zu `launcher.mjs` (der Wächter selbst ist reines JavaScript ohne Abhängigkeiten) */
+
+/** `data/updates/handover.json`: schreibt der Server, bevor er mit 75 endet */
+export type Handover = {
+  mode: 'update' | 'rollback';
+  version: string;
+  /** Absoluter Pfad zur vorbereiteten neuen Version (vollständiger Baum inkl. node_modules) */
+  staged: string;
+  /** Name der Sicherung von vor dem Update */
+  backup?: string;
+  /** Programmdateien der laufenden Version, relativ zum Projektordner (POSIX) */
+  files: string[];
+  previousVersion?: string;
+};
+
+export type SwapRecord = {
+  version: string;
+  previousVersion: string | null;
+  state: 'swapping' | 'swapped';
+  moved: string[];
+  installed: string[];
+  modulesOld: string[];
+  modulesNew: string[];
+};
+
+export type RunOptions = {
+  /** Projektordner (Standard: Ordner über `server/`) */
+  root?: string;
+  /** Server-Befehl (Standard: `node --import tsx src/index.ts`) */
+  command?: [string, string[]];
+  /** Arbeitsordner des Servers (Standard: `<root>/server`) */
+  cwd?: string;
+  /** Befehl zum Zurückspielen einer Sicherung; Name und `--yes` werden angehängt (Standard: `node --import tsx src/cli.ts restore`) */
+  restoreCommand?: [string, string[]];
+  env?: NodeJS.ProcessEnv;
+  healthTimeoutMs?: number;
+  /** Statt SIGINT/SIGTERM: Abbruch beendet Server und Wächter */
+  signal?: AbortSignal;
+  stdio?: 'inherit' | 'ignore' | 'pipe';
+  log?: (line: string, isError?: boolean) => void;
+};
+
+export const RESTART_CODE: 75;
+export const HEALTH_TIMEOUT_MS: number;
+export function serverEnv(root: string, env?: NodeJS.ProcessEnv): NodeJS.ProcessEnv;
+export function serverUrl(root: string, env?: NodeJS.ProcessEnv): string;
+export function dataDir(root: string, env?: NodeJS.ProcessEnv): string;
+export function updatesDir(root: string, env?: NodeJS.ProcessEnv): string;
+export function readSwapRecord(root: string, env?: NodeJS.ProcessEnv): SwapRecord | null;
+export function swap(root: string, handover: Handover, env?: NodeJS.ProcessEnv): void;
+export function restorePrevious(root: string, env?: NodeJS.ProcessEnv): void;
+export function waitHealthy(url: string, timeoutMs: number, opts?: { signal?: AbortSignal; intervalMs?: number }): Promise<boolean>;
+export function run(opts?: RunOptions): Promise<number>;
