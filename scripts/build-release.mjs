@@ -39,6 +39,20 @@ try {
     fs.copyFileSync(from, path.join(staging, file));
   }
   fs.writeFileSync(path.join(staging, 'package.json'), `${JSON.stringify(cleanPackageJson(pkg), null, 2)}\n`);
+  // Die Lock-Datei muss zur bereinigten package.json passen, sonst kann `npm ci` abbrechen: Wurzel-Eintrag angleichen
+  const lockPath = path.join(staging, 'package-lock.json');
+  if (fs.existsSync(lockPath)) {
+    const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    const clean = cleanPackageJson(pkg);
+    const root = lock.packages?.[''];
+    if (root) {
+      for (const key of ['bin', 'dependencies']) {
+        if (clean[key]) root[key] = clean[key];
+        else delete root[key];
+      }
+      fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+    }
+  }
 
   if (process.env.ELYSIUM_SKIP_ADMIN_BUILD !== '1') {
     execFileSync('npm', ['ci'], { cwd: staging, stdio: 'inherit' });
