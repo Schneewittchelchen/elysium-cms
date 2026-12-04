@@ -12,6 +12,15 @@ GET https://cms.example.com/page/products   →   the page "Products" as JSON
 
 It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.js process – no external database, no cloud service required.
 
+### Built with AI in mind
+
+Elysium CMS was designed from the start for a world where people and AI work on content together:
+
+- **AI agents are first-class users.** The built-in MCP server lets Claude, Cursor or your own agent read and edit content – with exactly the permissions of the user who created the token, and every change in the activity log.
+- **Content is structured, never HTML soup.** Pages, elements and rich text are plain JSON with typed fields, so models can read and write them reliably.
+- **AI where editors need it:** create or revise pages from a plain-language request, fill single elements, translate a page, an element or the whole site – always as a proposal you confirm or undo.
+- **Your choice of provider:** Claude Code or Codex on your server (no API key), or Anthropic, OpenAI, Google Gemini or any OpenAI-compatible service. Without AI, everything works just the same.
+
 > **Status: beta – ready for production use.** Elysium CMS is covered by tests, security-hardened and backs itself up daily. It is still young: until 1.0, updates may contain breaking changes, so read the release notes before updating and keep backups.
 
 ---
