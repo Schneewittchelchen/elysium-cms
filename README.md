@@ -644,7 +644,7 @@ Mitgeliefert:
 
 - **`webhooks`** – schickt bei Veröffentlichung/Änderung einen HMAC-signierten POST an eine URL, z. B. einen Deploy-Hook von Vercel oder Netlify.
 - **`reading-time`** – ergänzt jede Seite um `readingTime`, bringt den Inhaltstyp „Zitat“ und die Route `/api/ext/reading-time/stats` mit.
-- **`ai-pages`** („KI-Seiten“) – KI-Assistent, der auf Zuruf Seiten, Beispielbilder und Elementtypen anlegt, vorhandene Seiten überarbeitet und Entwürfe aufräumt. Siehe unten.
+- **`ai-pages`** („Seiten-Assistent“) – KI, die auf Zuruf Seiten, Beispielbilder und Elementtypen anlegt, vorhandene Seiten überarbeitet und Entwürfe aufräumt. Siehe unten.
 
 ### Formulare (`forms`)
 
@@ -667,7 +667,7 @@ Antwort: `{ "ok": true, "message": "<Dankesmeldung>" }` – oder `422` mit `fiel
 - **Benachrichtigung:** In den Einstellungen der Extension lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine E-Mail oder Chat-Nachricht macht. (E-Mails verschickt Mediend selbst nicht.)
 - Eine fertige Vue-Komponente steckt im Nuxt-Beispiel (`components/mediend/elements/Formular.vue`). Das Formular gehört direkt auf die Seite, nicht in Spalten.
 
-### KI-Assistent für Seiten (`ai-pages`)
+### Seiten-Assistent (`ai-pages`)
 
 Ein Eingabefeld, ein Auftrag in eigenen Worten – Claude erledigt ihn im CMS:
 
@@ -677,7 +677,7 @@ Ein Eingabefeld, ein Auftrag in eigenen Worten – Claude erledigt ihn im CMS:
 - „Mach fünf Sample-Bilder zum Thema Handwerk.“
 - „Lösch die Beispielseiten unter /test wieder.“
 
-Einschalten unter **Extensions → Installiert**, danach steht im Menü **KI-Seiten**.
+Einschalten unter **Extensions → Installiert**, danach steht im Menü **Seiten-Assistent**.
 
 **Was der Assistent kann**
 

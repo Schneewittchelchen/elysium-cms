@@ -224,7 +224,7 @@ describe('KI-Seiten: Aktionen im Seiten-Editor', () => {
   });
 });
 
-describe('KI-Seiten: Antwortformat, Umrechnung und Bilder', () => {
+describe('Seiten-Assistent: Antwortformat, Umrechnung und Bilder', () => {
   it('baut ein Antwortformat, das die KI-Schnittstellen annehmen', async () => {
     await start();
     const all = await types();
@@ -334,7 +334,7 @@ describe('KI-Seiten: Antwortformat, Umrechnung und Bilder', () => {
   });
 });
 
-describe('KI-Seiten: Auftrag ausführen', () => {
+describe('Seiten-Assistent: Auftrag ausführen', () => {
   it('hat nur ein Eingabefeld', async () => {
     await start();
     script({});

@@ -20,7 +20,7 @@ import { can } from '../lib/session';
 import { buildDocs } from '../lib/docs';
 
 /**
- * Hilfe-Assistent: Fragen zum Backend in eigenen Worten stellen. Er stützt sich auf die Dokumentation, sieht keine Inhalte
+ * Hilfs-Assistent (Menü „Infos“): Fragen zum Backend in eigenen Worten stellen. Er stützt sich auf die Dokumentation, sieht keine Inhalte
  * und ändert nichts – deshalb steht unter jeder Antwort, wo man es nachlesen kann.
  *
  * Gestaltet wie alle KI-Funktionen im Backend: Funken im Verlauf, 1px-Verlaufsrand, keine gefüllten Flächen.
@@ -31,11 +31,13 @@ const titleOf = (id: string) => chapters.find((c) => c.id === id)?.title ?? null
 /** null = wird geprüft; 'off' = Extension aus; 'no-access' = kein Schlüssel und kein Claude Code */
 const state = ref<null | 'ready' | 'off' | 'no-access'>(null);
 const via = ref<string | null>(null);
+const reason = ref<string | null>(null);
 onMounted(async () => {
   try {
-    const res = await http.get<{ available: boolean; via: string | null }>('/api/ext/ai-pages/help');
+    const res = await http.get<{ available: boolean; via: string | null; reason: string | null }>('/api/ext/ai-pages/help');
     state.value = res.available ? 'ready' : 'no-access';
     via.value = res.via;
+    reason.value = res.reason;
   } catch {
     state.value = 'off';
   }
@@ -122,7 +124,7 @@ Answer.props = ['text'];
 
 <template>
   <ViewFrame width="narrow">
-    <PageHeader title="Hilfe-Assistent" description="Frag in eigenen Worten, wie etwas im Backend geht.">
+    <PageHeader title="Hilfs-Assistent" description="Frag in eigenen Worten, wie etwas im Backend geht – die Antwort kommt aus der Dokumentation.">
       <button v-if="talk.turns.length" class="btn" @click="reset"><PhBroom :size="15" /> Neues Gespräch</button>
     </PageHeader>
 
@@ -157,7 +159,7 @@ Answer.props = ['text'];
         <li v-for="(t, i) in talk.turns" :key="i" class="flex" :class="t.role === 'user' && 'justify-end'">
           <p v-if="t.role === 'user'" class="max-w-[80%] rounded-[16px] rounded-br-[5px] bg-sunk px-4 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-line text-ink">{{ t.text }}</p>
           <div v-else class="card ai-ring max-w-[92%] px-5 py-4">
-            <p class="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold tracking-wide text-ink-3 uppercase"><PhSparkle :size="14" weight="fill" class="ai-icon" /> Assistent</p>
+            <p class="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold tracking-wide text-ink-3 uppercase"><PhSparkle :size="14" weight="fill" class="ai-icon" /> Hilfs-Assistent</p>
             <div class="flex flex-col gap-2 text-[15px] leading-relaxed break-words text-ink"><Answer :text="t.text" /></div>
             <RouterLink v-if="t.chapter && titleOf(t.chapter)" :to="`/docs/${t.chapter}`" class="mt-3 inline-flex items-center gap-1.5 text-[14px] font-medium text-brand">
               Nachlesen: {{ titleOf(t.chapter) }} <PhArrowRight :size="14" />
@@ -165,7 +167,7 @@ Answer.props = ['text'];
           </div>
         </li>
         <li v-if="busy" class="flex">
-          <!-- Die KI arbeitet: der Verlauf wandert im Rand – wie bei „KI-Seiten“ -->
+          <!-- Die KI arbeitet: der Verlauf wandert im Rand – wie bei „Seiten-Assistent“ -->
           <p class="ai-working flex items-center gap-2.5 rounded-md bg-surface px-5 py-3.5 text-[14.5px] text-ink-2">
             <PhSparkle :size="16" weight="fill" class="ai-icon" /> Sucht in der Dokumentation …
           </p>
@@ -182,14 +184,14 @@ Answer.props = ['text'];
             maxlength="2000"
             class="max-h-40 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 text-[15px] leading-relaxed outline-none placeholder:text-ink-3 focus-visible:ring-0"
             placeholder="Frage stellen …"
-            aria-label="Frage an den Hilfe-Assistenten"
+            aria-label="Frage an den Hilfs-Assistenten"
             autofocus
             @keydown.enter.exact.prevent="send()"
           />
           <button class="btn btn-ai shrink-0" :disabled="busy || !question.trim()" title="Senden (Enter)"><PhSparkle :size="15" weight="fill" class="ai-icon" /> Fragen</button>
         </div>
         <p class="mt-2 text-center text-[12.5px] text-ink-3">
-          Antworten kommen von einer KI{{ via ? ` (${via})` : '' }} und stützen sich auf die Dokumentation. Der Assistent sieht keine Inhalte und ändert nichts.
+          Antworten kommen von einer KI{{ via ? ` (${via})` : '' }} und stützen sich auf die Dokumentation. Der Hilfs-Assistent sieht keine Inhalte und ändert nichts.
         </p>
       </form>
       <span ref="end" />
