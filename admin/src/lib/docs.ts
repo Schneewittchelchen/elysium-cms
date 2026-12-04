@@ -54,7 +54,9 @@ export function buildDocs(origin: string): DocChapter[] {
           title: 'Wo finde ich was?',
           lead: 'Das Menü links, von oben nach unten.',
           blocks: [
-            { table: [['Übersicht', 'was zuletzt geändert wurde und was noch nicht live ist'], ['Seiten', 'Seitenbaum und Inhalte als Liste'], ['Visuell bearbeiten', 'direkt in der Website arbeiten'], ['Datensätze', 'Sammlungen wie Produkte oder Team'], ['Inhaltstypen', 'welche Bausteine es gibt'], ['Medien', 'Bilder und Dateien'], ['Weiterleitungen', 'alte Adressen umleiten'], ['Papierkorb', 'Gelöschtes zurückholen']] },
+            { table: [['Übersicht', 'was zuletzt geändert wurde und was noch nicht live ist'], ['Seiten', 'Seitenbaum und Inhalte als Liste'], ['Visuell bearbeiten', 'direkt in der Website arbeiten'], ['Datensätze', 'Sammlungen wie Produkte oder Team'], ['Bausteine', 'Inhaltstypen, Vorlagen und globale Blöcke'], ['Medien', 'Bilder und Dateien'], ['Weiterleitungen', 'alte Adressen umleiten'], ['Veröffentlichungen', 'mehrere Seiten gemeinsam online stellen – sofort oder zum Termin'], ['Qualitätssicherung', 'Qualität prüfen: tote Links, fehlende Angaben, vergessene Platzhalter'], ['Statistiken', 'wie die Website besucht wird: Besucher, Seiten, Herkunft, Geräte, Ereignisse'], ['Papierkorb', 'Gelöschtes zurückholen']] },
+            { p: 'Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions).' },
+            { p: 'Dein eigenes Konto – Name, Passwort, Anmeldeschutz und die **Sprache der Oberfläche** – erreichst du unten links über deinen Namen.' },
           ],
         },
         {
@@ -334,7 +336,26 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Mehrere Sprachen',
           lead: 'Jede Seite hat eine Standardsprache und beliebig viele Übersetzungen.',
-          blocks: [{ list: ['Sprachen richtest du unter Einstellungen ein.', 'Im Editor schaltest du oben zwischen den Sprachen um.', 'Was nicht übersetzt ist, wird in der Standardsprache ausgeliefert.'] }],
+          blocks: [
+            { list: ['Sprachen richtest du unter Einstellungen ein.', 'Im Editor wählst du oben rechts die Sprache. Die Liste sagt zu jeder Sprache, wie weit sie ist: Original, übersetzt, veröffentlicht – oder noch nicht übersetzt.', 'In einer Übersetzung stehen über den Inhalten zwei Knöpfe: **Mit KI übersetzen** (Titel, SEO-Angaben und alle Elemente auf einmal) und **Titel und Adresse übersetzen**. Von Hand geht es am Element: aufklappen, Text ändern, speichern.', 'Reihenfolge und Elemente legst du in der Standardsprache fest – in einer Übersetzung änderst du nur die Inhalte.', 'Was nicht übersetzt ist, wird in der Standardsprache ausgeliefert.'] },
+          ],
+        },
+        {
+          title: 'Elemente nur in bestimmten Sprachen',
+          lead: 'Wenn etwas in einem Land nicht erscheinen darf – oder nur dort.',
+          blocks: [
+            { list: ['**In einer Übersetzung:** am Element „…“ → „In English ausblenden“. Die anderen Sprachen bleiben, wie sie sind.', '**In der Standardsprache:** am Element unter „Einstellungen“ → „Sprachen“. „Alle Sprachen“ oder einzelne anwählen.', 'Das Element zeigt, was gilt: „nur Deutsch“ oder „in English ausgeblendet“.'] },
+            { note: 'Wie jede Änderung an der Seite gilt das erst nach dem Veröffentlichen. Ein auf Sprachen beschränktes Element erscheint in einer später angelegten Sprache nicht von selbst – dort schaltest du es bewusst ein.' },
+          ],
+        },
+        {
+          title: 'Sprache der Oberfläche',
+          lead: 'Jede Person sieht das Backend in ihrer Sprache.',
+          blocks: [
+            { list: ['**Selbst wählen:** unten links auf deinen Namen → „Mein Konto“ → „Sprache der Oberfläche“. Nach dem Speichern lädt die Oberfläche neu.', '**Für andere festlegen:** unter Benutzer die Person bearbeiten – dort steht dasselbe Feld.', 'Die Wahl hängt am Benutzer und gilt auf jedem Gerät. Mit den Sprachen der Website hat sie nichts zu tun: Inhalte bleiben, wie sie sind.'] },
+            { table: [['Deutsch', 'Ausgangssprache'], ['English · Français · Español · Italiano · Nederlands', 'übersetzt'], ['中文 · 日本語', 'übersetzt']], head: ['Sprache', 'Stand'] },
+            { note: 'Die Übersetzungen sind maschinell erstellt. Noch deutsch bleiben vorerst Fehlermeldungen des Servers und die Ansichten der Extensions. Fehlt irgendwo eine Übersetzung, steht dort der deutsche Text.' },
+          ],
         },
         {
           title: 'Konto schützen',

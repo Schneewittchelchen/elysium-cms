@@ -4,7 +4,7 @@ import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { getDummyHash, hashPassword, verifyPassword } from '../lib/crypto';
 import { HttpError, badRequest, conflict } from '../lib/errors';
-import { createSession, destroySession, destroyUserSessions } from '../auth/session';
+import { UI_LANGUAGES, createSession, destroySession, destroyUserSessions } from '../auth/session';
 import { LoginGuard, MAX_PER_ACCOUNT, MAX_PER_SOURCE } from '../auth/login-guard';
 import { authOf, guard } from '../auth/guard';
 import { useSecondFactor } from '../auth/totp';
@@ -126,7 +126,9 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.patch('/api/auth/me', { preHandler: guard() }, async (req) => {
     const auth = authOf(req);
-    const body = z.object({ name: z.string().trim().min(1).max(120), email: emailSchema, currentPassword: z.string().max(200).optional() }).parse(req.body);
+    const body = z
+      .object({ name: z.string().trim().min(1).max(120), email: emailSchema, currentPassword: z.string().max(200).optional(), uiLanguage: z.enum(UI_LANGUAGES).optional() })
+      .parse(req.body);
     // Die E-Mail-Adresse ist der Anmeldename: Sie zu ändern braucht – wie ein neues Passwort – das aktuelle Passwort.
     // Sonst ließe sich ein Konto mit einer gekaperten Sitzung dauerhaft übernehmen.
     if (body.email.toLowerCase() !== auth.user.email.toLowerCase()) {
@@ -135,7 +137,9 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     const taken = ctx.db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(body.email, auth.user.id);
     if (taken) throw conflict('Diese E-Mail-Adresse wird bereits verwendet.');
-    ctx.db.prepare('UPDATE users SET name = ?, email = ?, updated_at = ? WHERE id = ?').run(body.name, body.email, now(), auth.user.id);
+    ctx.db
+      .prepare('UPDATE users SET name = ?, email = ?, ui_language = ?, updated_at = ? WHERE id = ?')
+      .run(body.name, body.email, body.uiLanguage ?? auth.user.uiLanguage, now(), auth.user.id);
     return { ok: true };
   });
 

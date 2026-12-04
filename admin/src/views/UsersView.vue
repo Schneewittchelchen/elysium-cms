@@ -14,6 +14,7 @@ import { errorMessage, fieldErrors, http } from '../lib/api';
 import { session } from '../lib/session';
 import { confirmDialog, initials, relativeTime, toast } from '../lib/ui';
 import type { AdminUser, Role } from '../lib/types';
+import { UI_LANGUAGES, applyUiLanguage } from '../lib/i18n';
 
 const users = ref<AdminUser[]>([]);
 const roles = ref<Role[]>([]);
@@ -38,6 +39,7 @@ const editor = reactive({
   password: '',
   roleIds: [] as number[],
   isActive: true,
+  uiLanguage: 'de' as string,
   errors: {} as Record<string, string>,
   busy: false,
 });
@@ -51,6 +53,7 @@ function openEditor(user?: AdminUser) {
     password: '',
     roleIds: user?.roles.map((r) => r.id) ?? roles.value.filter((r) => r.name === 'Redaktion').map((r) => r.id),
     isActive: user?.isActive ?? true,
+    uiLanguage: user?.uiLanguage ?? 'de',
     errors: {},
   });
 }
@@ -65,13 +68,15 @@ function generatePassword() {
 async function save() {
   editor.busy = true;
   editor.errors = {};
-  const body: Record<string, unknown> = { name: editor.name, email: editor.email, roleIds: editor.roleIds, isActive: editor.isActive };
+  const body: Record<string, unknown> = { name: editor.name, email: editor.email, roleIds: editor.roleIds, isActive: editor.isActive, uiLanguage: editor.uiLanguage };
   if (editor.password || !editor.id) body.password = editor.password;
   try {
     if (editor.id) await http.patch(`/api/admin/users/${editor.id}`, body);
     else await http.post('/api/admin/users', body);
     editor.open = false;
     toast.success(editor.id ? 'Benutzer gespeichert' : 'Benutzer angelegt');
+    // Die eigene Sprache geändert: Die Oberfläche lädt neu und erscheint in der neuen Sprache
+    if (editor.id === session.user?.id) applyUiLanguage(editor.uiLanguage);
     await load();
   } catch (err) {
     editor.errors = fieldErrors(err);
@@ -237,6 +242,11 @@ function toggleRole(id: number) {
               </span>
             </label>
           </div>
+        </FieldWrap>
+        <FieldWrap label="Sprache der Oberfläche" hint="In dieser Sprache sieht die Person das Backend. Mit den Sprachen der Website hat das nichts zu tun." for="user-ui-language">
+          <select id="user-ui-language" v-model="editor.uiLanguage" class="select">
+            <option v-for="l in UI_LANGUAGES" :key="l.code" :value="l.code" translate="no">{{ l.name }}</option>
+          </select>
         </FieldWrap>
         <ToggleSwitch v-model="editor.isActive" label="Aktiv" description="Deaktivierte Benutzer können sich nicht anmelden." :disabled="editor.id === session.user?.id" />
       </form>
