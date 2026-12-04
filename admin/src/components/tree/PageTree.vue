@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, provide, reactive, ref, toRef, watch } from 'vue';
-import { PhArrowsInSimple, PhFileText, PhFolderSimple, PhHouseLine, PhLinkSimple, PhMagnifyingGlass, PhPlus, PhX } from '@phosphor-icons/vue';
+import { PhFileText, PhFolderSimple, PhHouseLine, PhLinkSimple, PhMagnifyingGlass, PhPlus, PhX } from '@phosphor-icons/vue';
 import PageTreeNode from './PageTreeNode.vue';
+import TranslateAllButton from './TranslateAllButton.vue';
 import { TREE_KEY, indentFor, type DragState, type DropZone, type TreeAction } from './treeContext';
 import { buildTree } from '../../lib/stores';
 import { can } from '../../lib/session';
@@ -49,11 +50,6 @@ watch(
   },
   { immediate: true },
 );
-
-function collapseAll() {
-  expanded.clear();
-  persist();
-}
 
 // ---------------------------------------------------------------- Hilfen
 
@@ -315,14 +311,13 @@ const ghostIcon = computed(() => {
 
 <template>
   <div class="flex h-full flex-col">
-    <header class="flex items-center gap-2 px-5 pt-7 pb-4">
+    <header data-tree-head class="flex items-center gap-2 px-5 pt-7 pb-4">
       <h2 class="text-[22px] font-semibold tracking-[-0.03em]">Seiten</h2>
       <span class="mt-1 text-[13px] text-ink-3 tabular-nums">{{ pages.length }}</span>
       <span class="flex-1" />
       <slot name="header-actions" />
-      <button class="icon-btn" title="Alle zuklappen" aria-label="Alle zuklappen" @click="collapseAll">
-        <PhArrowsInSimple :size="17" />
-      </button>
+      <!-- Punkte-Menü für den ganzen Baum (bei mehreren Sprachen: alle Seiten von der KI übersetzen lassen) -->
+      <TranslateAllButton />
       <button v-if="can('pages.create')" class="btn btn-primary btn-sm" @click="emit('create')">
         <PhPlus :size="14" weight="bold" /> Neu
       </button>
