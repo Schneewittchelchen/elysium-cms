@@ -181,7 +181,34 @@ const quick = reactive({
   /** Nur ein einzelnes Feld (der Link des angeklickten Buttons, das angeklickte Bild) – samt Weg dorthin */
   only: null as { path: Path; field: string } | null,
   style: {} as Record<string, string>,
+  /** Zählt mit jedem Öffnen hoch – so blendet sich das Fenster auch dann neu ein, wenn es schon offen war */
+  seq: 0,
 });
+
+/**
+ * Eine Regel für alle kleinen Fenster: Sie hängen am Klickpunkt – und nur dort.
+ *  - waagerecht: rechts neben dem Mauszeiger; reicht der Platz nicht, links davon
+ *  - senkrecht: darunter; ist dort zu wenig Platz (und darüber mehr), darüber – dann wächst das Fenster nach oben
+ *  - Höhe: höchstens der Platz bis zum Fensterrand; mehr Inhalt scrollt innen. So wird nie etwas abgeschnitten,
+ *    und das Fenster muss nachträglich nicht verschoben werden.
+ * Ohne Klick (z. B. nach einem Fehler beim Speichern) mittig oben über der Vorschau.
+ */
+function spot(where: Anchor | null, width: number): Record<string, string> {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const gap = 14;
+  const edge = 12;
+  const x = where ? where.left : W / 2 - width / 2 - gap;
+  const y = where ? where.top : 96;
+  let left = x + gap;
+  if (left + width > W - edge) left = x - gap - width;
+  left = Math.round(Math.min(Math.max(edge, left), W - width - edge));
+  const below = H - y - gap - edge;
+  const above = y - gap - 76; // unter der Kopfleiste des Editors bleiben
+  if (below >= 320 || below >= above) return { left: `${left}px`, top: `${Math.round(y + gap)}px`, maxHeight: `${Math.round(Math.max(160, below))}px`, transformOrigin: 'top left' };
+  return { left: `${left}px`, bottom: `${Math.round(H - y + gap)}px`, maxHeight: `${Math.round(above)}px`, transformOrigin: 'bottom left' };
+}
+function settle() {}
 const quickApi = computed(() => (quick.open ? (elementsPanel.value?.quick(quick.id) ?? null) : null));
 /** Der Teil des Elements, den das Fenster bearbeitet: das Element selbst oder z. B. ein Eintrag eines Wiederholfeldes */
 const quickPart = computed(() => {
@@ -299,7 +326,9 @@ function discardAll() {
 /** Klick neben das kleine Fenster schließt es – Dialoge, die aus ihm heraus aufgehen (Bild wählen, Seite verlinken), zählen dazu */
 function onPointerDown(e: MouseEvent) {
   const target = e.target as HTMLElement | null;
-  if (quick.open && !target?.closest?.('[data-quick-popup], [class*="z-[1"]')) quick.open = false;
+  const inside = !!target?.closest?.('[data-quick-popup], [class*="z-[1"]');
+  if (quick.open && !inside) quick.open = false;
+  if (ai.open && !ai.busy && !inside) ai.open = false;
 }
 function onKey(e: KeyboardEvent) {
   // Escape schließt das kleine Fenster – außer es liegt gerade ein Dialog darüber (Bild wählen, Seite verlinken)
@@ -371,8 +400,9 @@ onBeforeUnmount(() => {
         :drafts="drafts"
         :selected-id="null"
         :structure="structural"
+        :ai="!!aiAction"
         @select="onSelect"
-        @pointer="quick.open = false"
+        @pointer="((quick.open = false), ai.busy || (ai.open = false))"
         @edit="onInlineEdit"
         @structure="onStructure"
         @save="dirtyCount && !busy && save()"
@@ -381,13 +411,15 @@ onBeforeUnmount(() => {
            alles Übrige. Ein Klick daneben schließt es; die Vorschau zeigt jede Änderung sofort, gespeichert wird unten. -->
       <section
         v-if="quick.open && quickApi && quickPart"
+        :key="`quick-${quick.seq}`"
         data-quick-popup
-        class="fixed z-50 flex flex-col overflow-hidden rounded-[16px] border border-line bg-paper shadow-pop"
+        class="fixed z-50 flex max-w-[calc(100vw-24px)] animate-pop flex-col overflow-hidden rounded-[16px] border border-line bg-paper shadow-pop"
         :style="{ ...quick.style, width: `${QUICK_WIDTH}px` }"
         role="dialog"
         :aria-label="`${quickApi.typeName()} bearbeiten`"
       >
-        <!-- Ein einzelnes Feld braucht keinen Kopf: Es trägt seine Beschriftung selbst -->
+        <!-- Ein einzelnes Feld braucht keinen Kopf: Es trägt seine Beschriftung selbst – nur das „X“ zum Schließen ist immer da -->
+        <button v-if="quick.only" type="button" class="icon-btn icon-btn-sm absolute top-2 right-2 z-10" title="Schließen" @click="quick.open = false"><PhX :size="15" /></button>
         <header v-if="!quick.only" class="flex h-12 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
           <p class="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{{ quickApi.typeName() }}</p>
           <span v-if="quickApi.isHidden()" class="badge h-[22px]"><PhEyeSlash :size="12" /> versteckt</span>
@@ -445,6 +477,37 @@ onBeforeUnmount(() => {
           <button class="btn btn-sm" @click="quick.all = !quick.all">{{ quick.all ? 'Nur das Nötige' : 'Alle Felder' }}</button>
         </footer>
       </section>
+      <!-- KI am Element: in eigenen Worten sagen, was anders werden soll – das Ergebnis erscheint gleich in der Vorschau -->
+      <!-- (Der Verlaufsrand setzt seine eigene Positionierung – deshalb sitzt er auf einer inneren Fläche, nicht auf dem schwebenden Rahmen) -->
+      <section v-if="ai.open && aiAction" :key="`ai-${ai.seq}`" data-quick-popup class="fixed z-50 flex w-[400px] max-w-[calc(100vw-24px)] animate-pop flex-col" :style="ai.style" role="dialog" aria-label="Element mit KI überarbeiten">
+       <div class="min-h-0 overflow-y-auto rounded-[16px] bg-paper p-3 shadow-pop" :class="ai.busy ? 'ai-working' : 'ai-ring'">
+        <div class="flex items-center gap-2 pb-2 pl-1">
+          <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-semibold"><PhSparkle :size="16" weight="fill" class="ai-icon" /> {{ ai.busy ? 'Die KI schreibt …' : 'Was soll anders werden?' }}</p>
+          <!-- Schließen geht immer sichtbar – nicht nur über Escape oder einen Klick daneben -->
+          <button type="button" class="icon-btn icon-btn-sm relative z-[2]" title="Schließen" :disabled="ai.busy" @click="ai.open = false"><PhX :size="15" /></button>
+        </div>
+        <form @submit.prevent="runAi()">
+          <textarea
+            ref="aiInput"
+            v-model="ai.text"
+            rows="2"
+            maxlength="600"
+            class="textarea min-h-[64px] w-full resize-none text-[14.5px]"
+            :disabled="ai.busy"
+            placeholder="z. B. kürzer und lockerer, mit einem Beispiel aus der Praxis"
+            @keydown.enter.exact.prevent="runAi()"
+          />
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            <button v-for="idea in AI_IDEAS" :key="idea" type="button" class="badge hover:border-line-strong hover:text-ink" :disabled="ai.busy" @click="runAi(idea)">{{ idea }}</button>
+          </div>
+          <div class="mt-3 flex items-center gap-2">
+            <p class="min-w-0 flex-1 text-[12.5px] leading-snug text-ink-3">Offene Änderungen werden vorher gespeichert. Zurücknehmen geht unter „Seiten-Assistent“.</p>
+            <button class="btn btn-ai shrink-0" :disabled="ai.busy || !ai.text.trim()"><PhSparkle :size="15" weight="fill" class="ai-icon" /> Los</button>
+          </div>
+        </form>
+       </div>
+      </section>
+
       <!-- Leere Seite: In der Vorschau gibt es noch nichts zum Anklicken -->
       <div v-if="structural && elements.length === 0" class="pointer-events-none absolute inset-0 z-10 grid place-items-center">
         <div class="pointer-events-auto flex flex-col items-center gap-3 rounded-[18px] border border-line bg-paper px-8 py-7 text-center shadow-pop">

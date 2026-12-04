@@ -51,7 +51,15 @@
   --animate-fade: fade 0.15s ease-out;
   --animate-flash: flash 1.4s ease-out;
   --animate-drop-in: drop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Kleines Fenster am Klickpunkt: wächst kurz aus der Ecke heraus, an der es hängt (transform-origin setzt die Ansicht) */
+  --animate-pop: pop 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
   @keyframes rise {
     from {
       opacity: 0;

@@ -87,13 +87,14 @@
     // Knöpfe der Bridge: unabhängig vom Stylesheet des Frontends (all:initial), immer über dem Inhalt
     '.mediend-ui{all:initial;position:absolute;top:0;left:0;z-index:2147483000;pointer-events:none}' +
     '.mediend-ui div{all:initial;position:absolute;display:flex;gap:2px;padding:3px;border-radius:10px;background:#18181b;box-shadow:0 0 0 1px rgba(255,255,255,.22),0 4px 14px rgba(0,0,0,.25);pointer-events:auto}' +
-    '.mediend-ui button{all:initial;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:#fff;cursor:pointer}' +
+    '.mediend-ui button{all:initial;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:#fff;cursor:pointer}' +
     '.mediend-ui button:hover{background:rgba(255,255,255,.16)}' +
     '.mediend-ui button[disabled]{opacity:.3;cursor:default;background:none}' +
-    '.mediend-ui button.mediend-labeled{display:flex;align-items:center;gap:6px;width:auto;padding:0 10px 0 8px;margin-right:2px;font:500 12.5px/1 system-ui,-apple-system,sans-serif;color:#fff;white-space:nowrap}' +
+    '.mediend-ui button.mediend-labeled{display:flex;align-items:center;gap:6px;width:auto;padding:0 11px 0 9px;margin-right:2px;font:600 13.5px/1 system-ui,-apple-system,sans-serif;color:#fff;white-space:nowrap}' +
+    '.mediend-ui button.mediend-ai{color:#e9b8ff}' +
     '.mediend-ui .mediend-add{padding:0;border-radius:999px;background:#12a150;transform:translate(-50%,-50%)}' +
-    '.mediend-ui .mediend-add button{width:26px;height:26px;border-radius:999px}' +
-    '.mediend-ui svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}';
+    '.mediend-ui .mediend-add button{width:28px;height:28px;border-radius:999px}' +
+    '.mediend-ui svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}';
 
   /** Nachrichten gehen nur an den verbundenen Editor – nie an eine beliebige einbettende Seite. */
   function post(msg) {
@@ -109,12 +110,15 @@
 
   // ---------------------------------------------------------------- Aufbau der Seite direkt in der Vorschau
   var structure = false; // darf die Person hier Elemente anlegen, verschieben, löschen? (sagt der Editor)
+  var aiOn = false; // bietet der Editor eine KI für Elemente an?
+  var uiScale = 1; // Ausgleich für die verkleinerte Darstellung der Vorschau (1 = unverkleinert)
   var ui = null; // Knöpfe am Element unter der Maus
   var uiFor = null;
   var placed = ''; // zuletzt gesetzte Position – nur schreiben, wenn sie sich ändert
   var hideTimer = null;
   var ICONS = {
     add: 'M12 5v14M5 12h14',
+    ai: 'M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9zM19 16v4M17 18h4',
     fields: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
     up: 'M12 19V5M6 11l6-6 6 6',
     down: 'M12 5v14M6 13l6 6 6-6',
@@ -141,7 +145,7 @@
     b.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
-      if (!b.disabled) onClick();
+      if (!b.disabled) onClick(e);
     });
     return b;
   }
@@ -152,14 +156,22 @@
     var id = function () { return Number(uiFor.getAttribute('data-mediend-element')); };
     var tools = document.createElement('div');
     // Was sich nicht direkt im Bild tippen lässt (Link eines Buttons, Bild, Auswahl …): kleines Fenster im Editor, gleich hier am Element
-    var fields = button('fields', 'Alles, was sich nicht direkt anklicken lässt: Auswahlen, Listen, leere Felder, Einstellungen', function () {
-      select(uiFor, uiFor, { kind: 'element' });
+    var fields = button('fields', 'Alles, was sich nicht direkt anklicken lässt: Auswahlen, Listen, leere Felder, Einstellungen', function (e) {
+      select(uiFor, uiFor, { kind: 'element' }, e);
       hideUi();
     });
     // Beschriftet: ein Symbol allein verrät nicht, was dahinter liegt
     fields.className = 'mediend-labeled';
     fields.appendChild(document.createTextNode('Felder'));
     tools.appendChild(fields);
+    // KI am Element (nur wenn der Editor sie anbietet): beschreiben, was anders werden soll – gleich hier
+    var ai = button('ai', 'Mit KI überarbeiten: beschreiben, was anders werden soll', function (e) {
+      select(uiFor, uiFor, { kind: 'ai' }, e);
+      hideUi();
+    });
+    ai.className = 'mediend-labeled mediend-ai';
+    ai.appendChild(document.createTextNode('KI'));
+    tools.appendChild(ai);
     ['up', 'down', 'duplicate', 'remove'].forEach(function (action) {
       tools.appendChild(button(action, LABELS[action], function () { post({ type: 'structure', action: action, id: id() }); hideUi(); }));
     });
@@ -212,11 +224,13 @@
     uiFor = el;
     var list = topLevelList();
     var i = list.indexOf(el);
-    var tools = ui.children[0].children; // Felder, hoch, runter, duplizieren, löschen
-    tools[1].disabled = i <= 0;
-    tools[2].disabled = i === list.length - 1;
+    var tools = ui.children[0].children; // Felder, KI, hoch, runter, duplizieren, löschen
+    tools[1].style.display = aiOn ? '' : 'none';
+    tools[2].disabled = i <= 0;
+    tools[3].disabled = i === list.length - 1;
     ui.style.display = '';
     placed = '';
+    measureInset();
     placeUi();
     if (!following) requestAnimationFrame(follow);
   }
@@ -320,11 +334,13 @@
    * Dem Editor melden: Dieses Element wurde angeklickt – er öffnet daneben ein kleines Fenster für alles, was sich
    * nicht direkt im Bild tippen lässt. `near` ist die Stelle des Klicks (z. B. der Button), `field` das Feld dazu.
    */
-  function select(el, near, hit) {
+  function select(el, near, hit, click) {
     var top = topLevel(el);
     if (!top) return;
     var r = (near || top).getBoundingClientRect();
     var msg = { type: 'select', id: Number(top.getAttribute('data-mediend-element')), rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } };
+    // Wo geklickt wurde: Genau dort geht im Editor das kleine Fenster auf
+    if (click && typeof click.clientX === 'number') msg.point = { x: click.clientX, y: click.clientY };
     for (var k in hit || {}) msg[k] = hit[k];
     post(msg);
   }
@@ -372,7 +388,8 @@
         if (d < bestDist) { bestDist = d; best = f; }
       });
     });
-    return best;
+    // Nur wirklich „daneben“: Ein Klick weit links oder rechts in derselben Zeile meint das Element, nicht diesen Text
+    return bestDist <= 48 ? best : null;
   }
 
   function caretToEnd(field) {
@@ -418,7 +435,7 @@
             exact: !!label,
             // Frontends können das Link-Feld ausdrücklich nennen: <a data-mediend-link="ctaLink">
             key: link.getAttribute('data-mediend-link'),
-          });
+          }, e);
           return;
         }
       }
@@ -430,7 +447,7 @@
         e.stopPropagation();
         clearTimeout(selectTimer);
         stopEdit();
-        select(el, image, { kind: 'image', field: fieldNearby(image, el), src: img ? img.currentSrc || img.src : '' });
+        select(el, image, { kind: 'image', field: fieldNearby(image, el), src: img ? img.currentSrc || img.src : '' }, e);
         return;
       }
       var field = target.closest('[data-mediend-field]');
@@ -460,7 +477,8 @@
       var wasEditing = !!editing;
       stopEdit();
       if (wasEditing || e.detail > 1) return; // Doppel-/Dreifachklick öffnet nie das Panel
-      selectTimer = setTimeout(function () { select(el, el, { kind: 'element' }); }, 260);
+      var at = { clientX: e.clientX, clientY: e.clientY };
+      selectTimer = setTimeout(function () { select(el, el, { kind: 'element' }, at); }, 260);
     },
     true,
   );
@@ -495,6 +513,8 @@
         post({ type: 'save' });
         return;
       }
+      // Escape ohne offene Eingabe: Der Editor schließt damit ein offenes kleines Fenster (die Tasten landen hier, nicht bei ihm)
+      if (!editing && e.key === 'Escape') post({ type: 'pointer' });
       if (!editing) return;
       // Enter beendet die Eingabe (Shift+Enter für Zeilenumbruch in mehrzeiligen Feldern)
       if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') {
@@ -538,6 +558,9 @@
     }
     if (d.type === 'hello' || d.type === 'mode') {
       structure = !!d.structure;
+      aiOn = !!d.ai;
+      if (typeof d.scale === 'number' && d.scale > 0) uiScale = Math.min(2.5, Math.max(1, 1 / d.scale));
+      placed = '';
       if (!structure) hideUi();
     }
     if (d.type === 'highlight') highlight(Number(d.id), !!d.edit, 0);
