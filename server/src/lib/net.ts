@@ -129,10 +129,44 @@ export class ForbiddenTargetError extends Error {
  * Verbindung aufgebaut wird: Eine vorab geprüfte Adresse könnte beim eigentlichen Senden schon auf etwas anderes
  * zeigen (der Name wird dann ein zweites Mal aufgelöst – „DNS-Rebinding“). Weiterleitungen werden nicht verfolgt.
  */
-export async function guardedPost(
+export function guardedPost(url: string, options: { headers?: Record<string, string>; body: string; timeoutMs: number; allowPrivate: boolean }): Promise<{ status: number }> {
+  return guardedRequest('POST', url, options);
+}
+
+/**
+ * Antwortet diese Adresse? Liefert den Status (erst mit HEAD; lehnt der Server das ab, mit GET – der Inhalt wird nie gelesen).
+ * Für die Prüfung externer Links in der Qualitätssicherung; es gelten dieselben Sperren wie bei Webhooks.
+ */
+export async function guardedStatus(url: string, options: { timeoutMs: number; allowPrivate: boolean }): Promise<number> {
+  const headers = { 'user-agent': 'Mediend-Linkpruefung', accept: '*/*' };
+  const head = await guardedRequest('HEAD', url, { ...options, headers });
+  if (![400, 403, 404, 405, 501].includes(head.status)) return head.status;
+  return (await guardedRequest('GET', url, { ...options, headers })).status;
+}
+
+/** Antwort von `guardedGet`: Status, Content-Type, Ziel einer Weiterleitung und der (gekürzte) Inhalt als Text */
+export interface GuardedPage {
+  status: number;
+  type: string;
+  location: string | null;
+  body: string;
+}
+
+/**
+ * Eine Seite von einer im Backend eingegebenen Adresse lesen (z. B. um eine bestehende Website zu übernehmen).
+ * Es gelten dieselben Sperren wie bei `guardedPost`; Weiterleitungen werden nicht verfolgt (`location` nennt das Ziel),
+ * und gelesen wird höchstens `maxBytes`.
+ */
+export async function guardedGet(url: string, options: { headers?: Record<string, string>; timeoutMs: number; allowPrivate: boolean; maxBytes: number }): Promise<GuardedPage> {
+  const res = await guardedRequest('GET', url, { ...options, read: options.maxBytes });
+  return { status: res.status, type: res.type ?? '', location: res.location ?? null, body: res.body ?? '' };
+}
+
+async function guardedRequest(
+  method: 'POST' | 'HEAD' | 'GET',
   url: string,
-  options: { headers?: Record<string, string>; body: string; timeoutMs: number; allowPrivate: boolean },
-): Promise<{ status: number }> {
+  options: { headers?: Record<string, string>; body?: string; timeoutMs: number; allowPrivate: boolean; read?: number },
+): Promise<{ status: number; type?: string; location?: string; body?: string }> {
   // Adressen, die direkt als IP dastehen, werden nicht aufgelöst – sie prüft diese Vorabprüfung
   const reason = await forbiddenTarget(url, options.allowPrivate);
   if (reason) throw new ForbiddenTargetError(reason);
