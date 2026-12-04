@@ -72,7 +72,7 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
       if (fields && Object.keys(fields).length) return Object.entries(fields).slice(0, 6).map(([k, v]) => `${k}: ${v}`).join('; ');
       return shorten(String(e.message ?? 'ungültig'), 200);
     }
-    ctx.log.error({ err }, 'KI-Seiten: Aktion fehlgeschlagen');
+    ctx.log.error({ err }, 'Seiten-Assistent: Aktion fehlgeschlagen');
     return 'interner Fehler';
   };
 
@@ -115,7 +115,7 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
         journal.push({ t: 'image.create', id: file.id });
         lines.push(`Bild ${i + 1} angelegt: medien:${file.id}`);
       } catch (err) {
-        ctx.log.warn({ err }, 'KI-Seiten: Bild ließ sich nicht umrechnen');
+        ctx.log.warn({ err }, 'Seiten-Assistent: Bild ließ sich nicht umrechnen');
         fail(`Bild ${i + 1} nicht angelegt: das SVG ließ sich nicht darstellen (fehlerhaft oder zu aufwendig)`);
       }
     }

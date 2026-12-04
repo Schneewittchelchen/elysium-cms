@@ -78,7 +78,7 @@ const titleCase = (s) => s.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUp
 /** Mitgelieferte Extensions, die der Installer zum Einschalten anbietet (sofern die Vorlage sie enthält) */
 const EXTENSIONS = [
   { value: 'forms', label: 'Formulare', hint: 'Element „Formular“ (Kontakt, Anfrage …) – Einsendungen landen im Backend' },
-  { value: 'ai-pages', label: 'KI-Assistent', hint: 'Seiten und Inhalte per Auftrag – braucht Claude Code auf diesem Rechner oder einen Anthropic-API-Schlüssel' },
+  { value: 'ai-pages', label: 'Seiten-Assistent (KI)', hint: 'Seiten und Inhalte per Auftrag – braucht Claude Code auf diesem Rechner oder einen Anthropic-API-Schlüssel' },
 ];
 const validName = (v) => typeof v === 'string' && /^[a-z][a-z0-9-]{1,40}$/.test(v);
 
@@ -247,7 +247,7 @@ fs.writeFileSync(
     '# MEDIEND_TRUST_PROXY=true',
     '# MEDIEND_PUBLIC_URL=https://cms.example.com',
     '',
-    '# KI-Assistent (Extension „KI-Seiten“): nutzt das angemeldete Claude Code dieses Rechners.',
+    '# Seiten-Assistent (Extension, KI): nutzt das angemeldete Claude Code dieses Rechners.',
     '# Liegt das Programm an einem ungewöhnlichen Ort, oder soll es über die Anthropic-API laufen:',
     '# MEDIEND_CLAUDE_BIN=/pfad/zu/claude',
     '# ANTHROPIC_API_KEY=sk-ant-…',
