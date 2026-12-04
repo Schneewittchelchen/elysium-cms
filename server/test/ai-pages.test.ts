@@ -675,7 +675,7 @@ describe('Seiten-Assistent: Auftrag ausführen', () => {
     // Verwerfen: nichts passiert
     expect((await run('Bau Referenzen auf')).json()).toMatchObject({ message: expect.stringContaining('was geplant ist') });
     const proposal = await finished();
-    expect(proposal.text).toContain('schlägt Claude Folgendes vor');
+    expect(proposal.text).toContain('schlägt die KI Folgendes vor');
     const waiting = await view();
     expect(waiting.blocks.find((b) => b.title === 'Geplant')!.rows!.map((r) => r.step)).toEqual([
       'Seite „Referenzen“ unter /produkte anlegen – Text',

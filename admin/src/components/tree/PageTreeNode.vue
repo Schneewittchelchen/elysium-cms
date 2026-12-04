@@ -6,6 +6,7 @@ import {
   PhCaretRight,
   PhCloudSlash,
   PhCopy,
+  PhBookmarkSimple,
   PhDotsThree,
   PhEyeSlash,
   PhFileText,

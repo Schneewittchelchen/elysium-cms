@@ -21,7 +21,6 @@ import {
   PhTrash,
   PhShapes,
   PhSidebarSimple,
-  PhShieldCheck,
   PhSignOut,
   PhSquaresFour,
   PhSun,

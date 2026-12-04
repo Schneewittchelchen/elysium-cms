@@ -285,7 +285,7 @@ export class DeliveryService {
 
     const elements = this.deliveredElements(page, snap, opts).map(({ el, type, data, settings }) => ({
       id: el.id,
-      type: el.type,
+      type: type.key,
       ...(settings.anchor ? { anchor: settings.anchor } : {}),
       data: this.resolveFields(type.fields, data, snap, opts, mediaCache),
     }));

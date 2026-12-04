@@ -60,6 +60,7 @@ function onTranslated(id: number, data: Record<string, unknown> | null) {
   if (data) next[id] = data;
   else delete next[id];
   emit('update:translations', next);
+  revision.value++;
   emit('changed');
 }
 const picker = ref<{ open: boolean; index: number }>({ open: false, index: 0 });
