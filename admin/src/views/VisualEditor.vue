@@ -34,21 +34,26 @@ const dirtyCount = ref(0);
 
 // ---------------------------------------------------------------- Sprachen
 const defaultLang = computed(() => session.languages[0]?.code ?? 'de');
-const lang = ref(defaultLang.value);
+// Beginnt in der Sprache, in der zuletzt bearbeitet wurde
+const lang = ref(rememberedLanguage(defaultLang.value));
 const translating = computed(() => lang.value !== defaultLang.value);
 const langName = computed(() => session.languages.find((l) => l.code === lang.value)?.name ?? lang.value);
 const translation = ref<PageTranslation | null>(null);
 const translationPath = ref<string | null>(null);
 const elementTranslations = ref<Record<number, Record<string, unknown>>>({});
+/** Elemente, deren Original nach dem Übersetzen geändert wurde */
+const outdatedIds = ref<number[]>([]);
+const langOutdated = (code: string) => (page.value?.translations.find((t) => t.lang === code)?.outdated ?? 0) > 0;
 
 async function loadTranslation() {
   if (!translating.value || !page.value) return;
-  const res = await http.get<{ translation: PageTranslation | null; path: string | null; elements: Record<number, Record<string, unknown>> }>(
+  const res = await http.get<{ translation: PageTranslation | null; path: string | null; elements: Record<number, Record<string, unknown>>; outdated?: number[] }>(
     `/api/admin/pages/${page.value.id}/translations/${lang.value}`,
   );
   translation.value = res.translation;
   translationPath.value = res.path;
   elementTranslations.value = res.elements;
+  outdatedIds.value = res.outdated ?? [];
 }
 
 async function switchLang(code: string) {
@@ -57,7 +62,9 @@ async function switchLang(code: string) {
   translation.value = null;
   translationPath.value = null;
   elementTranslations.value = {};
+  outdatedIds.value = [];
   lang.value = code;
+  rememberLanguage(code);
   drafts.value = [];
   dirtyCount.value = 0;
   try {
@@ -434,12 +441,12 @@ onBeforeUnmount(() => {
         class="btn"
         :class="aiTranslating && 'ai-working'"
         :disabled="!!editorActionBusy"
-        title="Titel, SEO-Angaben und alle Elemente von der KI übersetzen lassen"
+        title="Titel, Adresse, SEO-Angaben und alle Elemente von der KI übersetzen lassen"
         @click="translateWithAi"
       >
         <PhSparkle :size="16" weight="fill" class="ai-icon" /> {{ aiTranslating ? 'Übersetzt …' : 'Mit KI übersetzen' }}
       </button>
-      <LanguageMenu v-if="session.languages.length > 1" :current="lang" :state="langState" :disabled="aiTranslating" button-class="btn" @select="switchLang" />
+      <LanguageMenu v-if="session.languages.length > 1" :current="lang" :state="langState" :outdated="langOutdated" :disabled="aiTranslating" button-class="btn" @select="switchLang" />
 
       <CollabBar :page-id="page.id" :elements="elements" @focus="showElement" />
       <RouterLink :to="`/pages/${page.id}`" class="btn hover:no-underline" title="Eigenschaften, SEO und Formular-Ansicht">
@@ -583,6 +590,7 @@ onBeforeUnmount(() => {
           :key="`${lang}-${panelKey}`"
           v-model:elements="elements"
           v-model:translations="elementTranslations"
+          v-model:outdated="outdatedIds"
           :page-id="page.id"
           :lang="translating ? lang : null"
           :lang-name="langName"

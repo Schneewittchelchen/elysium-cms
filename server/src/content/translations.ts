@@ -1,6 +1,7 @@
 import type { DB } from '../db/connection';
 import { now, parseJson } from '../db/connection';
 import { conflict } from '../lib/errors';
+import { sourceHash } from '../lib/hash';
 import { computePaths, type PageService } from './pages';
 import type { PageMeta, PageRecord, PageStatus, PageTranslation } from '../core/types';
 
@@ -122,6 +123,22 @@ export class TranslationService {
     return new Map(rows.map((r) => [r.element_id, parseJson<Record<string, unknown>>(r.data, {})]));
   }
 
+  /**
+   * Übersetzungen, deren Original seitdem geändert wurde: Sprache → IDs der Elemente. Ohne gemerkten Ausgangsstand
+   * (z. B. wiederhergestellt oder importiert) gilt eine Übersetzung nicht als veraltet.
+   */
+  outdatedElements(pageId: number): Map<string, number[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT t.element_id, t.lang, t.source_hash, e.data FROM element_translations t
+           JOIN content_elements e ON e.id = t.element_id WHERE e.page_id = ? AND t.source_hash IS NOT NULL ORDER BY e.sorting`,
+      )
+      .all(pageId) as { element_id: number; lang: string; source_hash: string; data: string }[];
+    const out = new Map<string, number[]>();
+    for (const r of rows) if (sourceHash(r.data) !== r.source_hash) out.set(r.lang, [...(out.get(r.lang) ?? []), r.element_id]);
+    return out;
+  }
+
   /** Welche Sprachen sind für ein Element übersetzt? */
   elementLanguages(elementIds: number[]): Map<number, string[]> {
     if (!elementIds.length) return new Map();
@@ -134,12 +151,14 @@ export class TranslationService {
   }
 
   upsertElement(elementId: number, lang: string, data: Record<string, unknown>, userId: number | null) {
+    // Wer eine Übersetzung speichert, hat sie am jetzigen Original ausgerichtet – das merken wir uns
+    const original = this.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(elementId) as { data: string } | undefined;
     this.db
       .prepare(
-        `INSERT INTO element_translations (element_id, lang, data, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(element_id, lang) DO UPDATE SET data = excluded.data, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+        `INSERT INTO element_translations (element_id, lang, data, source_hash, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(element_id, lang) DO UPDATE SET data = excluded.data, source_hash = excluded.source_hash, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
       )
-      .run(elementId, lang, JSON.stringify(data), userId, now());
+      .run(elementId, lang, JSON.stringify(data), original ? sourceHash(original.data) : null, userId, now());
     this.markElementPage(elementId);
   }
 

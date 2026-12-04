@@ -51,6 +51,8 @@ const props = defineProps<{
   lang?: string | null;
   langName?: string;
   translation?: Record<string, unknown> | null;
+  /** Das Original wurde geändert, seit dieses Element übersetzt wurde */
+  outdated?: boolean;
   /** Von außen öffnen (Klick in der Live-Vorschau) */
   focused?: boolean;
 }>();
@@ -415,6 +417,7 @@ defineExpose({
           <span v-if="linked" class="badge badge-brand h-[22px]"><PhLinkSimple :size="12" /> Globaler Block<template v-if="block"> · {{ block.name }}</template></span>
           <span v-if="element.hidden" class="badge h-[22px]"><PhEyeSlash :size="12" /> versteckt</span>
           <span v-if="hiddenHere" class="badge h-[22px]"><PhEyeSlash :size="12" /> in {{ langName ?? lang }} ausgeblendet</span>
+          <span v-if="translating && outdated && translation" class="badge badge-draft h-[22px]"><PhWarning :size="12" /> Original geändert</span>
           <span v-for="h in hints" :key="h.label" class="badge h-[22px]" :class="h.tone"><component :is="h.icon" :size="12" /> {{ h.label }}</span>
           <template v-if="translating">
             <span v-if="translation" class="badge badge-live h-[22px]"><PhTranslate :size="12" /> übersetzt</span>
@@ -494,6 +497,12 @@ defineExpose({
           <button v-if="translation" type="button" class="inline-flex items-center gap-1 font-medium text-danger hover:underline" @click="removeTranslation">
             <PhArrowCounterClockwise :size="13" /> Übersetzung entfernen
           </button>
+        </div>
+        <!-- Das Original wurde nach dem Übersetzen geändert: prüfen und bestätigen – oder oben neu übersetzen lassen -->
+        <div v-if="translating && outdated && translation" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-draft-soft px-7 py-3 text-[14px] text-ink-2">
+          <PhWarning :size="17" class="shrink-0 text-draft" />
+          <span class="min-w-0 flex-1">Das Original wurde nach dieser Übersetzung geändert. Prüfe, ob sie noch passt.</span>
+          <button type="button" class="btn btn-sm" :disabled="saving" @click="save()">Passt noch</button>
         </div>
         <div v-if="conflict" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-draft-soft px-7 py-3.5 text-[14px]">
           <PhWarning :size="18" class="shrink-0 text-draft" />
