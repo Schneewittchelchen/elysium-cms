@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import PageTree from '../components/tree/PageTree.vue';
 import NewPageModal from '../components/NewPageModal.vue';
+import NameModal from '../components/NameModal.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
 import { loadPages, pageStore } from '../lib/stores';
 import { confirmDialog, storage, toast } from '../lib/ui';
@@ -116,6 +117,19 @@ async function onMove(payload: { id: number; parentId: number | null; index: num
   }
 }
 
+/** Seite, deren Inhalt gerade als Vorlage gespeichert wird */
+const templateFor = ref<Page | null>(null);
+async function saveTemplate(name: string) {
+  if (!templateFor.value) return;
+  try {
+    await http.post('/api/admin/templates', { name, pageId: templateFor.value.id });
+    templateFor.value = null;
+    toast.success('Als Vorlage gespeichert – wählbar beim Anlegen neuer Seiten');
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
+
 async function onAction(action: TreeAction, page: Page) {
   try {
     switch (action) {
@@ -132,6 +146,9 @@ async function onAction(action: TreeAction, page: Page) {
         router.push(`${base.value}/${copy.id}`);
         break;
       }
+      case 'template':
+        templateFor.value = page;
+        break;
       case 'publish':
       case 'unpublish':
         await http.patch(`/api/admin/pages/${page.id}`, { status: action === 'publish' ? 'published' : 'draft' });
@@ -214,6 +231,14 @@ async function onCreated(page: Page) {
       :index="newPage.index"
       @close="newPage.open = false"
       @created="onCreated"
+    />
+    <NameModal
+      :open="!!templateFor"
+      title="Seite als Vorlage speichern"
+      subtitle="Gespeichert wird der Inhalt der Seite, wie er jetzt ist. Neue Seiten können damit starten."
+      :initial="templateFor?.title"
+      @close="templateFor = null"
+      @submit="saveTemplate"
     />
   </div>
 </template>

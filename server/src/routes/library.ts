@@ -1,0 +1,215 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { AppContext } from '../core/context';
+import { authOf, guard } from '../auth/guard';
+import { badRequest, forbidden } from '../lib/errors';
+import { emptyData, normalizeData, normalizeDataLoose } from '../content/fields';
+import type { BlockRecord } from '../content/library';
+import { parseId } from './helpers';
+
+const nameSchema = z.string().trim().min(1, 'Name fehlt').max(120);
+
+/** Vorlagen (gespeicherte Elemente oder Seiten) und globale Blöcke (einmal gepflegt, auf vielen Seiten) */
+export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
+  const { pages, elements, contentTypes, library } = ctx;
+  const uid = (req: FastifyRequest) => authOf(req).user.id;
+
+  const assertPage = (req: FastifyRequest, pageId: number) => {
+    const page = pages.require(pageId);
+    if (!pages.isWithin(page.id, authOf(req).user.pageMounts)) throw forbidden('Diese Seite liegt außerhalb deines Bereichs.');
+    return page;
+  };
+  const contentPage = (req: FastifyRequest, pageId: number) => {
+    const page = assertPage(req, pageId);
+    if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
+    return page;
+  };
+  const otherLanguages = () => {
+    const def = ctx.settings.defaultLanguage();
+    return ctx.settings.site().languages.map((l) => l.code).filter((c) => c !== def);
+  };
+  const withLanguages = (list: ReturnType<typeof elements.forPage>) => {
+    const langs = ctx.translations.elementLanguages(list.map((e) => e.id));
+    return list.map((e) => ({ ...e, translatedLanguages: langs.get(e.id) ?? [] }));
+  };
+
+  // ---------------------------------------------------------------- Vorlagen
+
+  app.get('/api/admin/templates', { preHandler: guard('pages.view') }, async () => library.templates());
+
+  /** Elemente einer Seite als Vorlage ablegen – einzelne (`elementIds`) oder die ganze Seite */
+  app.post('/api/admin/templates', { preHandler: guard('pages.edit') }, async (req) => {
+    const input = z
+      .object({ name: nameSchema, pageId: z.number().int().positive(), elementIds: z.array(z.number().int().positive()).min(1).max(100).optional() })
+      .parse(req.body);
+    const page = assertPage(req, input.pageId);
+    const captured = library.capture(page.id, input.elementIds);
+    if (captured.length === 0) throw badRequest(input.elementIds ? 'Diese Elemente gibt es auf der Seite nicht (mehr).' : 'Diese Seite hat noch keine Inhalte, die sich als Vorlage speichern ließen.');
+    const template = library.createTemplate(input.name, input.elementIds ? 'element' : 'page', captured, uid(req));
+    ctx.audit(req, 'template.create', 'template', template.id, `Vorlage „${template.name}“ gespeichert (${captured.length} Element(e) von „${page.title}“)`);
+    return template;
+  });
+
+  app.patch('/api/admin/templates/:id', { preHandler: guard('pages.edit') }, async (req) => {
+    const { name } = z.object({ name: nameSchema }).parse(req.body);
+    return library.renameTemplate(parseId(req), name);
+  });
+
+  app.delete('/api/admin/templates/:id', { preHandler: guard('pages.edit') }, async (req) => {
+    const t = library.deleteTemplate(parseId(req));
+    ctx.audit(req, 'template.delete', 'template', t.id, `Vorlage „${t.name}“ gelöscht`);
+    return { ok: true };
+  });
+
+  /** Vorlage einfügen: Aus jedem Eintrag wird ein eigenständiges Element (Typen, die es nicht mehr gibt, werden übersprungen) */
+  app.post('/api/admin/pages/:id/elements/from-template', { preHandler: guard('pages.edit') }, async (req) => {
+    const page = contentPage(req, parseId(req));
+    const input = z.object({ templateId: z.number().int().positive(), index: z.number().int().min(0).optional() }).parse(req.body);
+    const template = library.template(input.templateId);
+    const langs = otherLanguages();
+    const usable = template.elements.flatMap((e) => {
+      const type = contentTypes.get(e.type);
+      if (!type || type.kind !== 'element') return [];
+      // Der Block einer Vorlage kann inzwischen gelöscht sein – dann bleibt ein gewöhnliches Element
+      const settings = { ...e.settings };
+      if (settings.blockId && !library.block(settings.blockId)) delete settings.blockId;
+      return [{ type, entry: e, settings }];
+    });
+    if (usable.length === 0) throw badRequest('Die Inhaltstypen dieser Vorlage gibt es nicht mehr.');
+    const created = ctx.db.transaction(() => {
+      const list = elements.insertMany(
+        page.id,
+        usable.map(({ type, entry, settings }) => ({ type: type.key, data: normalizeDataLoose(type.fields, entry.data, ctx.values), hidden: entry.hidden, settings })),
+        input.index,
+        uid(req),
+      );
+      list.forEach((el, i) => {
+        const { type, entry } = usable[i]!;
+        for (const lang of langs) {
+          const tr = entry.translations?.[lang];
+          if (tr) ctx.translations.upsertElement(el.id, lang, normalizeDataLoose(type.fields, tr, ctx.values), uid(req));
+        }
+      });
+      library.resync(page.id);
+      return list.map((el) => elements.get(el.id)!);
+    })();
+    for (const element of created) void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
+    ctx.audit(req, 'element.copy', 'page', page.id, `Vorlage „${template.name}“ auf „${page.title}“ eingefügt (${created.length} Element(e))`);
+    return { elements: withLanguages(created), skipped: template.elements.length - usable.length };
+  });
+
+  // ---------------------------------------------------------------- Globale Blöcke
+
+  /** Seiten, auf denen ein Block steht – nur die, die man selbst sehen darf, aber die Anzahl aller */
+  const describe = (req: FastifyRequest, block: BlockRecord, pageIds: number[]) => {
+    const mounts = authOf(req).user.pageMounts;
+    const visible = pageIds.filter((id) => pages.isWithin(id, mounts));
+    return { ...block, usage: pageIds.length, pages: visible.map((id) => ({ id, title: pages.get(id)?.title ?? '' })) };
+  };
+
+  /**
+   * Ein Block wirkt sofort auf jeder Seite, die ihn zeigt – auch auf veröffentlichten. Ändern darf ihn deshalb nur,
+   * wer veröffentlichen darf, und wer auf Seitenbereiche beschränkt ist, nur solange er nirgends außerhalb davon steht.
+   */
+  const assertBlockScope = (req: FastifyRequest, blockId: number) => {
+    const mounts = authOf(req).user.pageMounts;
+    if (mounts === null) return;
+    if (library.usage(blockId).some((u) => !pages.isWithin(u.pageId, mounts))) {
+      throw forbidden('Dieser Block steht auch auf Seiten außerhalb deines Bereichs – ändern kann ihn nur, wer auf alle Seiten zugreifen darf.');
+    }
+  };
+
+  /** Besuchern melden, dass sich Seiten geändert haben (Live-Updates, Webhooks) */
+  const announce = (req: FastifyRequest, pageIds: number[]) => {
+    for (const id of new Set(pageIds)) {
+      const page = pages.get(id);
+      if (page?.status === 'published') void ctx.extensions.emit('page:afterUpdate', { page, userId: uid(req) });
+    }
+  };
+
+  app.get('/api/admin/blocks', { preHandler: guard('pages.view') }, async (req) => {
+    const counts = library.usageCounts();
+    return library.blocks().map((b) => describe(req, b, counts.get(b.id) ?? []));
+  });
+
+  /** Neuer Block – leer (`type`) oder aus einem Element, das danach auf den Block zeigt (`elementId`) */
+  app.post('/api/admin/blocks', { preHandler: guard('pages.publish') }, async (req) => {
+    const input = z
+      .object({ name: nameSchema, type: z.string().max(60).optional(), elementId: z.number().int().positive().optional() })
+      .refine((v) => (v.type === undefined) !== (v.elementId === undefined), { message: 'Entweder ein Inhaltstyp oder ein Element.', path: ['type'] })
+      .parse(req.body);
+    if (input.elementId !== undefined) {
+      const el = elements.require(input.elementId);
+      assertPage(req, el.pageId);
+      if (el.settings.blockId && library.block(el.settings.blockId)) throw badRequest('Dieses Element ist bereits ein globaler Block.');
+      if (!contentTypes.get(el.type)) throw badRequest(`Inhaltstyp „${el.type}“ ist nicht verfügbar.`);
+      const block = ctx.db.transaction(() => {
+        const [captured] = library.capture(el.pageId, [el.id]);
+        const created = library.createBlock(input.name, el.type, el.data, captured?.translations ?? {}, uid(req));
+        elements.update(el.id, { settings: { ...el.settings, blockId: created.id } }, uid(req));
+        return created;
+      })();
+      ctx.audit(req, 'block.create', 'block', block.id, `Globalen Block „${block.name}“ aus einem Element angelegt`);
+      return describe(req, block, [el.pageId]);
+    }
+    const type = contentTypes.require(input.type!);
+    if (type.kind !== 'element') throw badRequest(`„${type.key}“ ist ein Datensatz-Typ und kein Seitenelement.`);
+    const block = library.createBlock(input.name, type.key, emptyData(type.fields), {}, uid(req));
+    ctx.audit(req, 'block.create', 'block', block.id, `Globalen Block „${block.name}“ angelegt`);
+    return describe(req, block, []);
+  });
+
+  app.patch('/api/admin/blocks/:id', { preHandler: guard('pages.publish') }, async (req) => {
+    const id = parseId(req);
+    const block = library.requireBlock(id);
+    assertBlockScope(req, id);
+    const input = z
+      .object({
+        name: nameSchema.optional(),
+        data: z.unknown().optional(),
+        /** Übersetzungen je Sprache; `null` entfernt eine */
+        translations: z.record(z.string().max(10), z.unknown()).optional(),
+      })
+      .parse(req.body);
+    const fields = contentTypes.require(block.type).fields;
+    const data = input.data === undefined ? undefined : normalizeData(fields, input.data, ctx.values);
+    let translations: Record<string, Record<string, unknown>> | undefined;
+    if (input.translations) {
+      const known = otherLanguages();
+      translations = { ...block.translations };
+      for (const [lang, value] of Object.entries(input.translations)) {
+        if (!known.includes(lang)) throw badRequest(`Sprache „${lang}“ ist nicht eingerichtet.`);
+        if (value === null) delete translations[lang];
+        else translations[lang] = normalizeData(fields, value, ctx.values);
+      }
+    }
+    const updated = library.updateBlock(id, { name: input.name, data, translations }, uid(req));
+    const pageIds = library.usage(id).map((u) => u.pageId);
+    ctx.audit(req, 'block.update', 'block', id, `Globalen Block „${updated.name}“ geändert (auf ${new Set(pageIds).size} Seite(n))`);
+    if (data !== undefined || translations !== undefined) announce(req, pageIds);
+    return describe(req, updated, [...new Set(pageIds)]);
+  });
+
+  app.delete('/api/admin/blocks/:id', { preHandler: guard('pages.publish') }, async (req) => {
+    const id = parseId(req);
+    assertBlockScope(req, id);
+    const block = library.deleteBlock(id);
+    ctx.audit(req, 'block.delete', 'block', id, `Globalen Block „${block.name}“ gelöscht – die Elemente auf den Seiten bleiben mit dem letzten Inhalt stehen`);
+    return { ok: true };
+  });
+
+  /** Block auf einer Seite einfügen: ein Element, das auf den Block zeigt */
+  app.post('/api/admin/pages/:id/elements/from-block', { preHandler: guard('pages.edit') }, async (req) => {
+    const page = contentPage(req, parseId(req));
+    const input = z.object({ blockId: z.number().int().positive(), index: z.number().int().min(0).optional() }).parse(req.body);
+    const block = library.requireBlock(input.blockId);
+    if (!contentTypes.get(block.type)) throw badRequest(`Inhaltstyp „${block.type}“ ist nicht verfügbar.`);
+    const element = ctx.db.transaction(() => {
+      const [el] = elements.insertMany(page.id, [{ type: block.type, data: block.data, hidden: false, settings: { blockId: block.id } }], input.index, uid(req));
+      library.write(el!.id, block);
+      return elements.get(el!.id)!;
+    })();
+    void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
+    return withLanguages([element])[0];
+  });
+}
