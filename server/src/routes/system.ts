@@ -19,8 +19,8 @@ import { WEBHOOK_EVENTS } from '../core/webhooks';
 import { widgetViewSchema } from './modules';
 import { exportContent, importContent } from '../content/transfer';
 import { parseId } from './helpers';
+import { APP_VERSION } from '../lib/version';
 
-export const API_VERSION = '0.1.0';
 export const SECRET_PLACEHOLDER = '••••••••';
 
 export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -50,7 +50,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     siteName: ctx.settings.isInstalled() ? ctx.settings.site().name : null,
     brandColor: ctx.settings.site().brandColor,
     ...branding(),
-    version: API_VERSION,
+    version: APP_VERSION,
   }));
 
   // Für alle Angemeldeten: Basisinfos zur Website (z. B. Frontend-Links im Editor)
