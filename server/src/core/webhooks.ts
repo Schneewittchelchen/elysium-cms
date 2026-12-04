@@ -7,10 +7,10 @@ import { randomToken } from '../lib/crypto';
 import { ForbiddenTargetError, forbiddenTarget, guardedPost } from '../lib/net';
 
 /**
- * Webhooks: Bei gewählten Ereignissen schickt Mediend eine kleine JSON-Nachricht an eine Adresse – typisch, um nach
+ * Webhooks: Bei gewählten Ereignissen schickt Elysium CMS eine kleine JSON-Nachricht an eine Adresse – typisch, um nach
  * dem Veröffentlichen den Build des Frontends anzustoßen oder einen Cache zu leeren.
  *
- * Jede Nachricht ist mit dem Geheimnis des Webhooks signiert (Header `X-Mediend-Signature: sha256=<HMAC des Texts>`),
+ * Jede Nachricht ist mit dem Geheimnis des Webhooks signiert (Header `X-Elysium-Signature: sha256=<HMAC des Texts>`),
  * damit der Empfänger prüfen kann, dass sie wirklich von hier kommt. Zugestellt wird im Hintergrund mit bis zu drei
  * Versuchen; das Ergebnis steht im Zustellprotokoll.
  */
@@ -121,7 +121,7 @@ export class WebhookService {
 
   /**
    * `allowPrivate`: Dürfen Webhooks Adressen im internen Netz (localhost, 10.x, 192.168.x …) erreichen? In der
-   * Entwicklung ja (lokale Build-Hooks), in Produktion nur mit MEDIEND_WEBHOOKS_ALLOW_PRIVATE=true.
+   * Entwicklung ja (lokale Build-Hooks), in Produktion nur mit ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true.
    */
   constructor(
     private readonly db: DB,
@@ -202,17 +202,17 @@ export class WebhookService {
   async test(id: number): Promise<WebhookDelivery> {
     const row = this.db.prepare('SELECT * FROM webhooks WHERE id = ?').get(id) as Row | undefined;
     if (!row) throw notFound('Diesen Webhook gibt es nicht (mehr).');
-    return this.send(row, 'ping', { message: 'Testnachricht von Mediend' }, 1);
+    return this.send(row, 'ping', { message: 'Testnachricht von Elysium CMS' }, 1);
   }
 
   private async send(hook: Row, event: string, data: Record<string, unknown>, maxAttempts: number = RETRY_DELAYS_MS.length + 1): Promise<WebhookDelivery> {
     const body = JSON.stringify({ event, sentAt: new Date().toISOString(), data });
     const headers = {
       'content-type': 'application/json',
-      'user-agent': 'Mediend-Webhook/1',
-      'x-mediend-event': event,
-      'x-mediend-delivery': randomUUID(),
-      'x-mediend-signature': `sha256=${createHmac('sha256', hook.secret).update(body).digest('hex')}`,
+      'user-agent': 'Elysium-Webhook/1',
+      'x-elysium-event': event,
+      'x-elysium-delivery': randomUUID(),
+      'x-elysium-signature': `sha256=${createHmac('sha256', hook.secret).update(body).digest('hex')}`,
     };
     let status: number | null = null;
     let error = '';

@@ -90,7 +90,7 @@ async function withPasskey() {
 <template>
   <AuthLayout>
     <h1 class="text-center">Anmelden</h1>
-    <p class="mt-1.5 mb-8 text-center text-ink-3">bei {{ session.siteName || 'Mediend' }}</p>
+    <p class="mt-1.5 mb-8 text-center text-ink-3">bei {{ session.siteName || 'Elysium CMS' }}</p>
 
     <form class="w-full rounded-lg border border-line bg-surface p-6 shadow-float" @submit.prevent="submit">
       <div class="flex flex-col gap-4">

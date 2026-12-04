@@ -35,13 +35,13 @@ export type InstallInput = z.infer<typeof installInputSchema>;
 
 /** Führt die Installation aus und gibt die ID des ersten Administrators zurück. */
 export async function performInstall(ctx: AppContext, input: InstallInput): Promise<number> {
-  if (ctx.settings.isInstalled()) throw conflict('Mediend ist bereits installiert.');
+  if (ctx.settings.isInstalled()) throw conflict('Elysium CMS ist bereits installiert.');
   const passwordHash = await hashPassword(input.admin.password);
   const frontends =
     input.site.frontends ?? (input.site.frontendUrl ? [{ name: 'Live', url: input.site.frontendUrl.replace(/\/+$/, '') }] : []);
 
   const userId = ctx.db.transaction(() => {
-    if (ctx.settings.isInstalled()) throw conflict('Mediend ist bereits installiert.');
+    if (ctx.settings.isInstalled()) throw conflict('Elysium CMS ist bereits installiert.');
     const ts = now();
     const adminRoleId = seedRoles(ctx.db);
     const res = ctx.db

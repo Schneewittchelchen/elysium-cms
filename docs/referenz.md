@@ -1,4 +1,4 @@
-# Mediend – ausführliche Referenz (Deutsch)
+# Elysium CMS – ausführliche Referenz (Deutsch)
 
 > Installation, Überblick und Einstieg stehen in der [README](../README.md) (Englisch). Diese Seite beschreibt
 > Delivery-API, Backend, Extensions, Betrieb und Sicherheit im Detail. Für Redakteure gibt es zusätzlich die
@@ -77,7 +77,7 @@ curl http://localhost:4000/page/en/products     # englische Fassung
 
 **Mit KI übersetzen** (Seiten-Assistent eingeschaltet): In einer Übersetzung steht über den Inhalten „Mit KI übersetzen“ – Titel, Adresse (Slug), Navigationstitel, SEO-Angaben und alle Elemente auf einmal. Jedes Element hat denselben Knopf für sich allein, und im Reiter „Eigenschaften“ füllt er nur Titel, Adresse, Navigationstitel und SEO-Angaben ins Formular (gespeichert wird von Hand). Die Adresse einer schon veröffentlichten Übersetzung ändert die KI beim Übersetzen der Seite nicht. Alle Seiten auf einmal: im Seitenbaum über „…“ → „Alle Seiten übersetzen“.
 
-**Veraltete Übersetzungen:** Mediend merkt sich beim Speichern einer Element-Übersetzung, aus welchem Original sie entstand. Ändert sich der Inhalt des Originals später, zeigt die Übersetzung am Element „Original geändert“ (auch in der Sprach-Auswahl und als Zahl über den Inhalten). Neu übersetzen oder mit „Passt noch“ bestätigen setzt den Hinweis zurück; geänderte Einstellungen eines Elements zählen nicht.
+**Veraltete Übersetzungen:** Elysium CMS merkt sich beim Speichern einer Element-Übersetzung, aus welchem Original sie entstand. Ändert sich der Inhalt des Originals später, zeigt die Übersetzung am Element „Original geändert“ (auch in der Sprach-Auswahl und als Zahl über den Inhalten). Neu übersetzen oder mit „Passt noch“ bestätigen setzt den Hinweis zurück; geänderte Einstellungen eines Elements zählen nicht.
 
 **Alle veröffentlichen:** Im Seitenbaum über „…“ → „Alle veröffentlichen“ gehen alle Seiten mit offenen Änderungen (im eigenen Bereich) auf einmal online, Übersetzungs-Entwürfe auf Wunsch mit. Seiten mit festem Termin bleiben unberührt (`GET`/`POST /api/admin/pages/publish-all`).
 
@@ -85,9 +85,9 @@ Die gewählte Sprache bleibt beim Wechsel der Seite erhalten. Im Seiten-Editor w
 
 ### Weiterleitungen
 
-Wird eine Seite verschoben oder umbenannt, legt Mediend automatisch eine **301** von der alten URL an (auch pro Sprache). Die Weiterleitung zeigt auf die Seite, nicht auf einen Pfad – nach mehrfachem Verschieben entstehen also keine Ketten. Eigene Weiterleitungen pflegst du unter **Weiterleitungen**.
+Wird eine Seite verschoben oder umbenannt, legt Elysium CMS automatisch eine **301** von der alten URL an (auch pro Sprache). Die Weiterleitung zeigt auf die Seite, nicht auf einen Pfad – nach mehrfachem Verschieben entstehen also keine Ketten. Eigene Weiterleitungen pflegst du unter **Weiterleitungen**.
 
-Ruft das Frontend eine alte URL ab, antwortet die API mit `301`/`302`, dem Header `X-Mediend-Redirect: <ziel>` und dem JSON `{ "redirect": { "from", "to", "status" } }`. Zeigt die Weiterleitung auf eine andere Seite, kommt zusätzlich `Location: /page/neuer-pfad` – ein Client, der Weiterleitungen folgt, bekommt also direkt das JSON der neuen Seite. Bei **externen** Zielen gibt es bewusst keinen `Location`-Header: Das Frontend liest das Ziel aus dem JSON und schickt den Browser dorthin, statt die fremde Adresse selbst abzurufen. Alle Weiterleitungen auf einmal (z. B. für `next.config.js`): `GET /api/delivery/redirects`.
+Ruft das Frontend eine alte URL ab, antwortet die API mit `301`/`302`, dem Header `X-Elysium-Redirect: <ziel>` und dem JSON `{ "redirect": { "from", "to", "status" } }`. Zeigt die Weiterleitung auf eine andere Seite, kommt zusätzlich `Location: /page/neuer-pfad` – ein Client, der Weiterleitungen folgt, bekommt also direkt das JSON der neuen Seite. Bei **externen** Zielen gibt es bewusst keinen `Location`-Header: Das Frontend liest das Ziel aus dem JSON und schickt den Browser dorthin, statt die fremde Adresse selbst abzurufen. Alle Weiterleitungen auf einmal (z. B. für `next.config.js`): `GET /api/delivery/redirects`.
 
 ### Sitemap & robots.txt
 
@@ -111,7 +111,7 @@ Unter **Eigenschaften → Zeitplan** legst du „Online ab“ und „Offline ab�
 
 ### Seiten nur in bestimmten Umgebungen
 
-Unter **Eigenschaften → Umgebungen** beschränkst du eine Seite auf einzelne Frontends – z. B. „nur Staging“, um einen neuen Bereich erst dort zu testen. Das gilt auch für alle Unterseiten. Eine beschränkte Seite bekommt nur ein Frontend, das sich ausweist (`?env=Staging` oder Header `X-Mediend-Env: Staging`); für alle anderen existiert sie nicht (404, nicht in `navigation`, `routes` und Sitemap). Ändern darf das nur, wer veröffentlichen darf. Im Seitenbaum zeigt ein kleiner Globus die Beschränkung an.
+Unter **Eigenschaften → Umgebungen** beschränkst du eine Seite auf einzelne Frontends – z. B. „nur Staging“, um einen neuen Bereich erst dort zu testen. Das gilt auch für alle Unterseiten. Eine beschränkte Seite bekommt nur ein Frontend, das sich ausweist (`?env=Staging` oder Header `X-Elysium-Env: Staging`); für alle anderen existiert sie nicht (404, nicht in `navigation`, `routes` und Sitemap). Ändern darf das nur, wer veröffentlichen darf. Im Seitenbaum zeigt ein kleiner Globus die Beschränkung an.
 
 > Der Umgebungsname ist kein Geheimnis: Wer ihn kennt, kann beschränkte Seiten und Elemente abrufen. Für wirklich Vertrauliches die Seite als Entwurf lassen oder die Auslieferung auf Tokens umstellen.
 
@@ -133,53 +133,53 @@ Im Backend sucht die Befehlspalette (**⌘K**) genauso: neben Seitentiteln auch 
 
 Öffentliche Antworten der Delivery-API tragen ein **ETag**. Wer die aktuelle Fassung schon hat – Browser, CDN, Build-Werkzeug –, bekommt auf die Nachfrage (`If-None-Match`) nur `304 Not Modified` statt noch einmal das ganze JSON. Das passiert von selbst; Browser machen es ohne Zutun.
 
-Steht ein CDN oder Proxy vor Mediend, lässt sich unter **Einstellungen → Auslieferung → Zwischenspeichern in CDNs** eine Dauer wählen (1 Minute bis 1 Stunde). Dann antworten CDNs so lange aus ihrem Speicher und frischen im Hintergrund auf (`s-maxage` + `stale-while-revalidate`) – Änderungen kommen dort entsprechend später an. Antworten, die von einem Token, der Anmeldung oder `?preview=1` abhängen, werden nie zwischengespeichert. Das wirkt nur, wenn `MEDIEND_PUBLIC_URL` gesetzt ist: Ohne feste Adresse stammen die Medien-URLs in den Antworten aus dem Host-Header der Anfrage – so etwas darf kein CDN für alle festhalten.
+Steht ein CDN oder Proxy vor Elysium CMS, lässt sich unter **Einstellungen → Auslieferung → Zwischenspeichern in CDNs** eine Dauer wählen (1 Minute bis 1 Stunde). Dann antworten CDNs so lange aus ihrem Speicher und frischen im Hintergrund auf (`s-maxage` + `stale-while-revalidate`) – Änderungen kommen dort entsprechend später an. Antworten, die von einem Token, der Anmeldung oder `?preview=1` abhängen, werden nie zwischengespeichert. Das wirkt nur, wenn `ELYSIUM_PUBLIC_URL` gesetzt ist: Ohne feste Adresse stammen die Medien-URLs in den Antworten aus dem Host-Header der Anfrage – so etwas darf kein CDN für alle festhalten.
 
 ### TypeScript-Typen & Vue-Gerüst
 
 `GET /api/delivery/types.ts` liefert eine fertige Typ-Datei für alles, was die Delivery-API ausgibt – erzeugt aus deinen Inhaltstypen (im Backend: **Inhaltstypen → TypeScript-Typen**):
 
 ```bash
-curl http://localhost:4000/api/delivery/types.ts > types/mediend.ts
+curl http://localhost:4000/api/delivery/types.ts > types/elysium.ts
 ```
 
 ```ts
-import type { MediendPageResponse, MediendElement } from '~/types/mediend';
+import type { ElysiumPageResponse, ElysiumElement } from '~/types/elysium';
 
-const { page } = await $fetch<MediendPageResponse>('/page/produkte');
-function render(el: MediendElement) {
+const { page } = await $fetch<ElysiumPageResponse>('/page/produkte');
+function render(el: ElysiumElement) {
   if (el.type === 'text-image') el.data.image?.url; // data hat genau die Felder dieses Typs
 }
 ```
 
-Jeder Inhaltstyp bekommt ein Interface (`TextImageData`), Auswahlfelder werden zu ihren erlaubten Werten (`"left" | "right" | null`), Datensätze zu `MediendRecord<'news'>`. Nach Änderungen an den Inhaltstypen einfach neu abrufen.
+Jeder Inhaltstyp bekommt ein Interface (`TextImageData`), Auswahlfelder werden zu ihren erlaubten Werten (`"left" | "right" | null`), Datensätze zu `ElysiumRecord<'news'>`. Nach Änderungen an den Inhaltstypen einfach neu abrufen.
 
 Für einen neuen Elementtyp gibt es im Backend außerdem **Inhaltstyp → Vue-Gerüst**: eine Vue-Komponente als Startpunkt, in der schon alle Felder angebunden sind – samt der Pfade für die Inline-Bearbeitung in der Vorschau. Aufbau und Gestaltung machst du danach selbst.
 
 ### Webhooks
 
-Unter **API-Zugriff → Webhooks** trägst du Adressen ein, bei denen sich Mediend meldet, sobald etwas passiert – typisch: der Build-Hook des Hosters bei „Seite veröffentlicht“. Auswählbar sind dieselben Ereignisse, auf die auch Extensions reagieren können (Seite veröffentlicht/zurückgezogen/angelegt/geändert/verschoben/gelöscht, Element gespeichert/gelöscht, Datei hochgeladen).
+Unter **API-Zugriff → Webhooks** trägst du Adressen ein, bei denen sich Elysium CMS meldet, sobald etwas passiert – typisch: der Build-Hook des Hosters bei „Seite veröffentlicht“. Auswählbar sind dieselben Ereignisse, auf die auch Extensions reagieren können (Seite veröffentlicht/zurückgezogen/angelegt/geändert/verschoben/gelöscht, Element gespeichert/gelöscht, Datei hochgeladen).
 
 ```http
 POST https://api.example.com/build-hook
-X-Mediend-Event: page:afterPublish
-X-Mediend-Signature: sha256=<HMAC-SHA256 des Nachrichtentexts mit dem Geheimnis des Webhooks>
+X-Elysium-Event: page:afterPublish
+X-Elysium-Signature: sha256=<HMAC-SHA256 des Nachrichtentexts mit dem Geheimnis des Webhooks>
 
 { "event": "page:afterPublish", "sentAt": "2026-12-02T06:48:56.000Z",
   "data": { "page": { "id": 6, "title": "Kontakt", "slug": "kontakt", "kind": "page", "status": "published" }, "path": "/kontakt" } }
 ```
 
-Zugestellt wird im Hintergrund – das Speichern im Backend wartet nicht darauf. Antwortet der Empfänger nicht oder mit einem Serverfehler, versucht Mediend es noch zweimal (nach 2 und 15 Sekunden); Weiterleitungen werden nicht verfolgt. **Testnachricht senden** schickt sofort ein `ping`, das **Zustellprotokoll** zeigt die letzten 50 Nachrichten je Webhook mit Ergebnis und Dauer. Anlegen dürfen Webhooks nur Benutzer mit dem Recht „Einstellungen verwalten“.
+Zugestellt wird im Hintergrund – das Speichern im Backend wartet nicht darauf. Antwortet der Empfänger nicht oder mit einem Serverfehler, versucht Elysium CMS es noch zweimal (nach 2 und 15 Sekunden); Weiterleitungen werden nicht verfolgt. **Testnachricht senden** schickt sofort ein `ping`, das **Zustellprotokoll** zeigt die letzten 50 Nachrichten je Webhook mit Ergebnis und Dauer. Anlegen dürfen Webhooks nur Benutzer mit dem Recht „Einstellungen verwalten“.
 
 ### KI-Agenten (MCP)
 
-Mediend ist selbst ein Werkzeug für KI-Agenten: Über das [Model Context Protocol](https://modelcontextprotocol.io) lesen und pflegen Claude, Cursor oder eigene Agenten Seiten, Elemente, Datensätze, Alt-Texte und Übersetzungen.
+Elysium CMS ist selbst ein Werkzeug für KI-Agenten: Über das [Model Context Protocol](https://modelcontextprotocol.io) lesen und pflegen Claude, Cursor oder eigene Agenten Seiten, Elemente, Datensätze, Alt-Texte und Übersetzungen.
 
 1. Unter **API-Zugriff** einen Token vom Typ **Agent** (oder **Agent · nur lesen**) anlegen.
 2. Im Agenten als MCP-Server vom Typ „HTTP“ eintragen – Adresse `https://cms.example.com/api/mcp`, Header `Authorization: Bearer mdt_…`. In Claude Code:
 
 ```bash
-claude mcp add --transport http mediend https://cms.example.com/api/mcp \
+claude mcp add --transport http elysium https://cms.example.com/api/mcp \
   --header "Authorization: Bearer mdt_…"
 ```
 
@@ -214,7 +214,7 @@ Unter **Statistiken** zeigt das Backend für 7/30/90 Tage oder 12 Monate: Besuch
 <script src="https://cms.example.com/visits.js" defer></script>
 ```
 
-Das Skript meldet den ersten Aufruf und jeden Seitenwechsel (auch ohne Neuladen) an `POST /api/delivery/visit`, dazu Downloads und Klicks auf externe Links als Ereignis; in der Vorschau des Backends bleibt es stumm. Eigene Ereignisse: `data-mediend-event="Angebot angefragt"` an einem Knopf oder `mediendVisits.event('Name')`. Ohne fremdes Skript geht es genauso (freiwillig zusätzlich `w` = Fensterbreite, `c` = Kampagne; ein Ereignis ist `{ "e": "Name" }`):
+Das Skript meldet den ersten Aufruf und jeden Seitenwechsel (auch ohne Neuladen) an `POST /api/delivery/visit`, dazu Downloads und Klicks auf externe Links als Ereignis; in der Vorschau des Backends bleibt es stumm. Eigene Ereignisse: `data-elysium-event="Angebot angefragt"` an einem Knopf oder `elysiumVisits.event('Name')`. Ohne fremdes Skript geht es genauso (freiwillig zusätzlich `w` = Fensterbreite, `c` = Kampagne; ein Ereignis ist `{ "e": "Name" }`):
 
 ```js
 navigator.sendBeacon('https://cms.example.com/api/delivery/visit', JSON.stringify({ p: location.pathname, r: 'woher.example' }));
@@ -223,16 +223,16 @@ navigator.sendBeacon('https://cms.example.com/api/delivery/visit', JSON.stringif
 - **Was gespeichert wird:** Summen je Tag (gesamt, je Adresse und je Wert: Herkunft, Kampagne, Geräteart, Browser, System, Sprache, Einstiegsseite, Ereignis). Dauer und „nur eine Seite“ ergeben sich aus den Aufrufen eines Besuchers am selben Tag; Pausen über 30 Minuten zählen nicht zur Dauer. Für „Besucher“ entsteht aus IP-Adresse und Browser ein Fingerabdruck mit einem täglich wechselnden Zufallswert; er wird am Folgetag gelöscht. Besucher zählen deshalb je Tag.
 - **Was nicht zählt:** Suchmaschinen und Werkzeuge (am Browser-Namen erkannt), die Vorschau im Backend, Adressen über 300 Zeichen. Eigene Besuche auf der Website zählen mit – auch wenn man im selben Browser im Backend angemeldet ist. Je Absender sind 120 Meldungen pro Minute erlaubt.
 - **Unbekannte Adressen** (Seiten, die das Frontend selbst erzeugt) werden mitgezählt – höchstens 300 verschiedene je Tag, der Rest landet in einer Sammelzeile. Einzelne Seiten werden 25 Monate aufbewahrt, die Tagessummen dauerhaft.
-- Die Antwort ist immer `204`, egal ob gezählt wurde. Hinter einem Proxy muss `MEDIEND_TRUST_PROXY` stimmen, sonst sehen alle Besucher gleich aus.
+- Die Antwort ist immer `204`, egal ob gezählt wurde. Hinter einem Proxy muss `ELYSIUM_TRUST_PROXY` stimmen, sonst sehen alle Besucher gleich aus.
 
 ### Live-Updates
 
-Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Mediend meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Am einfachsten mit dem mitgelieferten Skript:
+Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Elysium CMS meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Am einfachsten mit dem mitgelieferten Skript:
 
 ```html
 <script src="https://cms.example.com/live.js"></script>
 <script>
-  mediendLive.onChange((change) => ladeSeiteNeu());
+  elysiumLive.onChange((change) => ladeSeiteNeu());
 </script>
 ```
 
@@ -259,7 +259,7 @@ Speichern ändert immer nur den **Arbeitsstand**. Die Delivery-API liefert live 
 - Der Tab **Versionen** listet jede Veröffentlichung (wer, wann, wie viele Elemente) zum Ansehen und **Wiederherstellen**. Wiederherstellen lädt eine Version in den Arbeitsstand – live geht sie erst mit „Veröffentlichen“. Ungesicherter Arbeitsstand wird vorher automatisch als *Sicherung* abgelegt.
 - Titel, Slug, SEO und Position im Baum sind bewusst nicht versioniert – sie wirken sofort, weil sie Pfade und Navigation aller Seiten betreffen.
 
-**Gleichzeitiges Bearbeiten:** Speichert jemand ein Element oder einen Datensatz, den du gerade offen hast, meldet Mediend das beim Speichern („… hat dieses Element gespeichert, während du es bearbeitet hast“) – du kannst dann deren Fassung laden oder deine bewusst darüberschreiben. Nichts wird mehr still überschrieben.
+**Gleichzeitiges Bearbeiten:** Speichert jemand ein Element oder einen Datensatz, den du gerade offen hast, meldet Elysium CMS das beim Speichern („… hat dieses Element gespeichert, während du es bearbeitet hast“) – du kannst dann deren Fassung laden oder deine bewusst darüberschreiben. Nichts wird mehr still überschrieben.
 
 ### Entwürfe & Vorschau
 
@@ -331,7 +331,7 @@ Jedes Element hat neben **Inhalt** einen Tab **Einstellungen**:
 |-------------|---------|
 | Sichtbarkeit | Versteckte Elemente werden nicht ausgeliefert |
 | Zeitraum (ab / bis) | Element erscheint bzw. verschwindet automatisch – geprüft bei jedem Abruf, kein Cronjob nötig. In der Vorschau (`?preview=1`) sieht man es trotzdem |
-| Umgebungen | Nur in bestimmten Frontends (Live, Staging, Dev …, je nachdem was unter Einstellungen gepflegt ist). Das Frontend weist sich per `?env=Staging` oder Header `X-Mediend-Env: Staging` aus; Elemente ohne Beschränkung bekommt jeder |
+| Umgebungen | Nur in bestimmten Frontends (Live, Staging, Dev …, je nachdem was unter Einstellungen gepflegt ist). Das Frontend weist sich per `?env=Staging` oder Header `X-Elysium-Env: Staging` aus; Elemente ohne Beschränkung bekommt jeder |
 | Sprungmarke | Erscheint im JSON als `anchor` (z. B. für `/seite#kontakt`) |
 
 Im eingeklappten Element zeigen kleine Hinweise, ob es geplant, abgelaufen oder auf Umgebungen beschränkt ist.
@@ -348,7 +348,7 @@ Kopiert wird der gespeicherte Stand inklusive Einstellungen, Sichtbarkeit, Über
 
 ### Live-Vorschau & Inline-Bearbeitung
 
-Unter **Visuell bearbeiten** in der Navigation läuft dein Frontend groß in der Mitte (Live, Staging, Dev – oder das mitgelieferte Demo-Frontend unter `/demo`), links der Seitenbaum. Texte klickst du direkt an und tippst los. Alles andere erscheint in einem kleinen Fenster direkt am Klickpunkt (darunter, bei wenig Platz darüber; großer Inhalt scrollt im Fenster) – eine Seitenleiste gibt es hier bewusst nicht: Ein Klick auf einen **Button** lässt dich in ihm schreiben und zeigt daneben nur sein Link-Ziel, ein Klick auf ein **Bild** zeigt nur dieses Bild zum Tauschen. Was sich nicht anklicken lässt (Auswahlen, Listen-Einträge, noch leere Felder, Einstellungen wie Ausblenden oder Zeitraum), liegt hinter **Felder** am Element. Daneben sitzt **KI** (wenn die Extension „Seiten-Assistent“ eingeschaltet ist): in eigenen Worten sagen, was anders werden soll, und das Element wird überarbeitet – zurücknehmen geht unter „Seiten-Assistent“. Welches Link-Feld zu einem Button gehört, erkennt Mediend am Namen (`ctaLabel` → `ctaLink`); wer es genau festlegen will, schreibt `data-mediend-link="ctaLink"` an den Link. Änderungen sammeln sich unten in einer Leiste:
+Unter **Visuell bearbeiten** in der Navigation läuft dein Frontend groß in der Mitte (Live, Staging, Dev – oder das mitgelieferte Demo-Frontend unter `/demo`), links der Seitenbaum. Texte klickst du direkt an und tippst los. Alles andere erscheint in einem kleinen Fenster direkt am Klickpunkt (darunter, bei wenig Platz darüber; großer Inhalt scrollt im Fenster) – eine Seitenleiste gibt es hier bewusst nicht: Ein Klick auf einen **Button** lässt dich in ihm schreiben und zeigt daneben nur sein Link-Ziel, ein Klick auf ein **Bild** zeigt nur dieses Bild zum Tauschen. Was sich nicht anklicken lässt (Auswahlen, Listen-Einträge, noch leere Felder, Einstellungen wie Ausblenden oder Zeitraum), liegt hinter **Felder** am Element. Daneben sitzt **KI** (wenn die Extension „Seiten-Assistent“ eingeschaltet ist): in eigenen Worten sagen, was anders werden soll, und das Element wird überarbeitet – zurücknehmen geht unter „Seiten-Assistent“. Welches Link-Feld zu einem Button gehört, erkennt Elysium CMS am Namen (`ctaLabel` → `ctaLink`); wer es genau festlegen will, schreibt `data-elysium-link="ctaLink"` an den Link. Änderungen sammeln sich unten in einer Leiste:
 
 - **Verwerfen**: setzt alle Änderungen zurück.
 - **Speichern** (⌘S): bei einer Entwurfsseite bleibt die Seite Entwurf.
@@ -362,23 +362,23 @@ Damit das klappt, bindet das Frontend ein kleines Skript ein und markiert seine 
 ```html
 <script src="https://cms.example.com/bridge.js"></script>
 
-<section data-mediend-element="42">
-  <h2 data-mediend-field="headline">…</h2>
+<section data-elysium-element="42">
+  <h2 data-elysium-field="headline">…</h2>
   <!-- Repeater: Index im Pfad -->
-  <summary data-mediend-field="items.0.question">…</summary>
+  <summary data-elysium-field="items.0.question">…</summary>
   <!-- Verschachtelte Elemente: Feld.<id>.data.<feld> -->
-  <h2 data-mediend-field="left.k3j9x2.data.headline">…</h2>
+  <h2 data-elysium-field="left.k3j9x2.data.headline">…</h2>
   <!-- Richtext: Pfad zum Textknoten im TipTap-JSON -->
-  <p><span data-mediend-field="body.content.0.content.0">…</span></p>
+  <p><span data-elysium-field="body.content.0.content.0">…</span></p>
 </section>
 
 <script>
   // Ungespeicherte Änderungen aus dem Editor sofort anzeigen
-  mediend.onUpdate((json) => render(json));
+  elysium.onUpdate((json) => render(json));
 </script>
 ```
 
-Inline bearbeitbar sind Text-, Mehrzeilig- und Richtext-Felder. Bei Richtext ändert man nur den vorhandenen Text: Absätze, Überschriften und Listenpunkte behalten ihre Struktur und Formatierung wie fett oder Links. Neue Absätze oder Listenpunkte legt man im Panel an. Der Nuxt-Beispiel-Renderer (`MediendRichText` mit `field`-Prop) und das Demo-Frontend setzen die Pfade automatisch.
+Inline bearbeitbar sind Text-, Mehrzeilig- und Richtext-Felder. Bei Richtext ändert man nur den vorhandenen Text: Absätze, Überschriften und Listenpunkte behalten ihre Struktur und Formatierung wie fett oder Links. Neue Absätze oder Listenpunkte legt man im Panel an. Der Nuxt-Beispiel-Renderer (`ElysiumRichText` mit `field`-Prop) und das Demo-Frontend setzen die Pfade automatisch.
 
 Außerhalb des Editors tut das Skript nichts. Ohne Bridge funktioniert die Vorschau trotzdem, nur eben mit Neuladen. Das Frontend muss sich im Admin einrahmen lassen (kein `X-Frame-Options: DENY`).
 
@@ -412,7 +412,7 @@ Jede Seite bekommt dabei eine Version mit dem Vermerk „Veröffentlichung „Na
 
 ### Gemeinsam arbeiten: Anwesenheit & Kommentare
 
-Im Kopf beider Editoren siehst du, **wer die Seite gerade auch offen hat** (Kürzel der Personen, Name beim Darüberfahren). Speichert jemand ein Element, das du gerade bearbeitest, fragt Mediend beim Speichern nach, statt still zu überschreiben.
+Im Kopf beider Editoren siehst du, **wer die Seite gerade auch offen hat** (Kürzel der Personen, Name beim Darüberfahren). Speichert jemand ein Element, das du gerade bearbeitest, fragt Elysium CMS beim Speichern nach, statt still zu überschreiben.
 
 Über **Kommentare** hinterlässt du dem Team Notizen – zur ganzen Seite oder zu einem einzelnen Element (ein Klick auf das Element im Kommentar springt dorthin). Kommentare lassen sich abhaken und wieder öffnen; löschen kann sie, wer sie geschrieben hat (oder ein Administrator). Sehen und schreiben darf, wer die Seite sehen darf – Seitenbereiche gelten auch hier. Kommentare sind rein intern und erscheinen nie in der Delivery-API. Landet eine Seite im Papierkorb, gehen ihre Kommentare mit ihr verloren.
 
@@ -425,7 +425,7 @@ Unter **Medien** liegen alle Dateien (JPG, PNG, GIF, WebP, AVIF, PDF, MP4). Sort
 - **Ordner löschen** löscht nie Dateien: Was darin lag, liegt danach eine Ebene höher.
 - Die **Suche** geht immer über alle Ordner. Der Dialog „Datei wählen“ im Editor zeigt dieselben Ordner und merkt sich, wo du zuletzt gewählt hast.
 
-**Verwendet in:** Der Detaildialog einer Datei zeigt, wo sie eingesetzt ist – Seiten (mit Link, auch wenn sie nur noch im veröffentlichten Stand steckt), Datensätze, Social-Media-Bild, Logo/Favicon. Beim Löschen warnt Mediend, wenn die Datei noch verwendet wird.
+**Verwendet in:** Der Detaildialog einer Datei zeigt, wo sie eingesetzt ist – Seiten (mit Link, auch wenn sie nur noch im veröffentlichten Stand steckt), Datensätze, Social-Media-Bild, Logo/Favicon. Beim Löschen warnt Elysium CMS, wenn die Datei noch verwendet wird.
 
 Ordner sind reine Ordnung fürs Backend: Adressen der Dateien und die Delivery-API ändern sich dadurch nicht. Beim Export mit Dateien wandern die Ordner mit.
 
@@ -489,8 +489,8 @@ Mitgelieferte Rollen:
 
 **Anmeldeschutz (freiwillig):** Unter „Mein Konto“ kann jede Person für sich zwei Dinge einschalten – nichts davon ist Pflicht:
 
-- **Authenticator-App:** Beim Anmelden fragt Mediend nach dem Passwort zusätzlich einen sechsstelligen Code ab (Google Authenticator, 1Password, Authy …). Beim Einrichten gibt es zehn Wiederherstellungscodes für den Fall, dass das Gerät weg ist – sie werden nur einmal angezeigt.
-- **Passkeys:** Anmelden ohne Passwort, mit Fingerabdruck, Gesicht oder Geräte-PIN („Mit Passkey anmelden“ auf der Anmeldeseite). Ein Passkey ersetzt Passwort und Code. Passkeys brauchen https (oder localhost) und einen Domainnamen; hinter einem Reverse Proxy muss `MEDIEND_PUBLIC_URL` gesetzt sein, weil der Passkey an genau diese Adresse gebunden wird.
+- **Authenticator-App:** Beim Anmelden fragt Elysium CMS nach dem Passwort zusätzlich einen sechsstelligen Code ab (Google Authenticator, 1Password, Authy …). Beim Einrichten gibt es zehn Wiederherstellungscodes für den Fall, dass das Gerät weg ist – sie werden nur einmal angezeigt.
+- **Passkeys:** Anmelden ohne Passwort, mit Fingerabdruck, Gesicht oder Geräte-PIN („Mit Passkey anmelden“ auf der Anmeldeseite). Ein Passkey ersetzt Passwort und Code. Passkeys brauchen https (oder localhost) und einen Domainnamen; hinter einem Reverse Proxy muss `ELYSIUM_PUBLIC_URL` gesetzt sein, weil der Passkey an genau diese Adresse gebunden wird.
 
 Einrichten, Ausschalten und neue Codes verlangen jeweils das aktuelle Passwort. Hat jemand sein Gerät verloren, setzt ein Administrator den Schutz in der Benutzerliste zurück („Anmeldeschutz zurücksetzen“) – oder du per CLI: `npm run cli -- reset-2fa`. In der Benutzerliste zeigt ein Schild-Symbol, wer zusätzlich geschützt ist.
 
@@ -522,12 +522,12 @@ Im Backend unter **Extensions** gibt es zwei Bereiche:
 - **Eigene erstellen** – das Grundgerüst in drei Schritten: Titel eingeben, per Schalter wählen, womit sie startet (eigener Bereich im Backend mit eigenen Datensätzen, eigenes Content-Element, auf Ereignisse reagieren, Einstellungen), **„Extension anlegen“** drücken. Ordner und `extensions/<name>/index.ts` entstehen von selbst, die Extension ist **direkt installiert und eingeschaltet**; in der Entwicklung (`npm run dev`) startet der Server daraufhin neu und ihr Bereich erscheint im Menü. Der Baukasten bleibt bewusst klein – alles Weitere geht per Code, und am Ende der erzeugten Datei steht ein Spickzettel mit allen Möglichkeiten.
 - **Deinstallieren** (Papierkorb-Symbol unter „Installiert“): Die Extension wird sofort abgeschaltet, ihr Ordner wandert nach `extensions/.papierkorb/` (zum Zurückholen einfach zurückschieben), ihre Einstellungen werden gelöscht. Inhalte, die ihre Typen verwenden, bleiben gespeichert.
 
-  Weil Extensions mit vollen Rechten auf dem Server laufen, ist das Anlegen eng gefasst: nur für Administratoren, der Server erzeugt die Datei selbst aus den geprüften Angaben (Code aus dem Browser nimmt er nicht an), Vorhandenes wird nie überschrieben. In Produktion ist es ausgeschaltet, bis `MEDIEND_ALLOW_SCAFFOLD=true` gesetzt ist – dort gehört Code ins Deployment.
+  Weil Extensions mit vollen Rechten auf dem Server laufen, ist das Anlegen eng gefasst: nur für Administratoren, der Server erzeugt die Datei selbst aus den geprüften Angaben (Code aus dem Browser nimmt er nicht an), Vorhandenes wird nie überschrieben. In Produktion ist es ausgeschaltet, bis `ELYSIUM_ALLOW_SCAFFOLD=true` gesetzt ist – dort gehört Code ins Deployment.
 
 Eine Extension ist ein Ordner in `extensions/` mit einer `index.ts`:
 
 ```ts
-import { defineExtension } from '@mediend/server/extension';
+import { defineExtension } from '@elysium/server/extension';
 
 export default defineExtension({
   name: 'hallo-welt',
@@ -639,7 +639,7 @@ Mitgeliefert:
 
 Einschalten unter **Extensions → Installiert**. Danach gibt es das Element **Formular** (Kontakt, Anfrage, Rückruf …): Die Redaktion stellt die Felder direkt im Element zusammen – einzeilig, E-Mail, Telefon, mehrzeilig, Kästchen zum Ankreuzen, jeweils wahlweise als Pflichtfeld – und legt Knopftext und Dankesmeldung fest. Was Besucher abschicken, steht im Backend unter **Formulare** (neu/gelesen, löschen).
 
-Das Frontend schickt die Eingaben in der Reihenfolge der Felder an Mediend:
+Das Frontend schickt die Eingaben in der Reihenfolge der Felder an Elysium CMS:
 
 ```http
 POST /api/ext/forms/submit/42          ← ID des Formular-Elements
@@ -651,10 +651,10 @@ Content-Type: application/json
 Antwort: `{ "ok": true, "message": "<Dankesmeldung>" }` – oder `422` mit `fields: { "1": "Das ist keine gültige E-Mail-Adresse." }` (Schlüssel = Position des Felds).
 
 - **Geprüft wird auf dem Server:** Pflichtfelder, Form der E-Mail-Adresse, Längen. Angenommen wird nur für Formulare auf veröffentlichten Seiten.
-- **Spam-Schutz ohne Captcha:** `website` ist ein Feld, das Menschen nicht sehen und leer lassen – ist es ausgefüllt, oder kommt die Einsendung schneller als nach 1,5 Sekunden (`elapsedMs`), antwortet Mediend freundlich und speichert nichts. Dazu höchstens 6 Einsendungen pro Minute je Absender. `elapsedMs` muss mitkommen – fehlt es ganz, lehnt Mediend mit 400 ab, damit ein Frontend das Vergessen bemerkt.
+- **Spam-Schutz ohne Captcha:** `website` ist ein Feld, das Menschen nicht sehen und leer lassen – ist es ausgefüllt, oder kommt die Einsendung schneller als nach 1,5 Sekunden (`elapsedMs`), antwortet Elysium CMS freundlich und speichert nichts. Dazu höchstens 6 Einsendungen pro Minute je Absender. `elapsedMs` muss mitkommen – fehlt es ganz, lehnt Elysium CMS mit 400 ab, damit ein Frontend das Vergessen bemerkt.
 - **Datenschutz:** Gespeichert werden nur die Eingaben und die Seite – keine IP-Adresse. Einsendungen werden nach 180 Tagen von selbst gelöscht (einstellbar).
-- **Benachrichtigung:** In den Einstellungen der Extension lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine E-Mail oder Chat-Nachricht macht. (E-Mails verschickt Mediend selbst nicht.)
-- Eine fertige Vue-Komponente steckt im Nuxt-Beispiel (`components/mediend/elements/Formular.vue`). Das Formular gehört direkt auf die Seite, nicht in Spalten.
+- **Benachrichtigung:** In den Einstellungen der Extension lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine E-Mail oder Chat-Nachricht macht. (E-Mails verschickt Elysium CMS selbst nicht.)
+- Eine fertige Vue-Komponente steckt im Nuxt-Beispiel (`components/elysium/elements/Formular.vue`). Das Formular gehört direkt auf die Seite, nicht in Spalten.
 
 ### Seiten-Assistent (`ai-pages`)
 
@@ -710,7 +710,7 @@ Füllen und SEO-Angaben stehen im Verlauf unter **Seiten-Assistent** und lassen 
 
 Alles zur KI steht im Backend unter **Einstellungen → KI**: ein- und ausschalten, Zugang, Schlüssel, Modell und Ablauf. Welcher Zugang gilt, legst du dort unter **„Zugang zur KI“** fest. Ohne Auswahl entscheidet der Assistent selbst: mit eingetragenem Schlüssel die API, sonst Claude Code. Fehlt der gewählte Zugang, nimmt er nicht still den anderen, sondern sagt, was fehlt.
 
-- **Claude Code (Standard, kein Schlüssel nötig):** Die Extension nutzt das auf dem Rechner des Servers installierte und angemeldete [Claude Code](https://claude.com/claude-code) – also dein vorhandenes Konto (z. B. ein Team- oder Enterprise-Konto). Voraussetzung: `claude` ist installiert und du hast dich einmal im Terminal angemeldet. Gedacht für die lokale Entwicklung; auf einem Produktivserver ist in der Regel kein Claude Code angemeldet. Liegt das Programm an einem ungewöhnlichen Ort, nennt `MEDIEND_CLAUDE_BIN` den Pfad.
+- **Claude Code (Standard, kein Schlüssel nötig):** Die Extension nutzt das auf dem Rechner des Servers installierte und angemeldete [Claude Code](https://claude.com/claude-code) – also dein vorhandenes Konto (z. B. ein Team- oder Enterprise-Konto). Voraussetzung: `claude` ist installiert und du hast dich einmal im Terminal angemeldet. Gedacht für die lokale Entwicklung; auf einem Produktivserver ist in der Regel kein Claude Code angemeldet. Liegt das Programm an einem ungewöhnlichen Ort, nennt `ELYSIUM_CLAUDE_BIN` den Pfad.
 - **Anthropic-API:** Trägst du unter „Einstellungen → KI“ einen API-Schlüssel ein (oder hat der Server `ANTHROPIC_API_KEY`), läuft es stattdessen über die API und wird dort nach Verbrauch abgerechnet. Der Schlüssel wird wie alle geheimen Einstellungen nie im Klartext ans Backend zurückgegeben.
 
 **Wie es arbeitet:** Die KI führt selbst nichts aus. Sie arbeitet in bis zu sechs Schritten: In jedem bekommt sie den Auftrag, den aktuellen Stand (Seitenbaum, Bilder, Inhaltstypen, die Seiten, die sie lesen wollte) und das Protokoll ihrer bisherigen Schritte – und antwortet mit Aktionen in festem Format. Die Extension prüft jede Aktion, führt sie aus und meldet zurück, was geklappt hat; so kann die KI erst lesen, dann handeln, einen neuen Elementtyp im nächsten Schritt benutzen und Fehler selbst korrigieren.
@@ -741,28 +741,28 @@ Einstellungen wie Port oder öffentliche URL können in einer `.env` im Projekto
 ## Installer an Kollegen weitergeben (ohne npm-Veröffentlichung)
 
 ```bash
-npm run pack:installer        # erzeugt create-mediend-<version>.tgz im Projektordner
+npm run pack:installer        # erzeugt create-elysium-cms-<version>.tgz im Projektordner
 ```
 
 Diese eine Datei verschicken. Der Empfänger braucht nur Node.js 22+ und Internet für die Abhängigkeiten und folgt der Anleitung unter [Schnellstart → aus der Installer-Datei](#variante-a-ohne-npm-aus-der-installer-datei-tgz):
 
 ```bash
-npx ./create-mediend-<version>.tgz meine-seite
+npx ./create-elysium-cms-<version>.tgz meine-seite
 ```
 
-In die Datei kommt nur, was Git verwaltet. Gibt es nicht eingecheckte Änderungen, bricht das Packen ab, damit nichts Lokales hineingerät – erst committen, oder bewusst mit `MEDIEND_PACK_DIRTY=1 npm run pack:installer` packen.
+In die Datei kommt nur, was Git verwaltet. Gibt es nicht eingecheckte Änderungen, bricht das Packen ab, damit nichts Lokales hineingerät – erst committen, oder bewusst mit `ELYSIUM_PACK_DIRTY=1 npm run pack:installer` packen.
 
-## create-mediend auf npm veröffentlichen
+## create-elysium-cms auf npm veröffentlichen
 
-Das Paket liegt in `packages/create-mediend`. Beim Veröffentlichen kopiert ein `prepack`-Skript das aktuelle Projekt als Vorlage hinein:
+Das Paket liegt in `packages/create-elysium-cms`. Beim Veröffentlichen kopiert ein `prepack`-Skript das aktuelle Projekt als Vorlage hinein:
 
 ```bash
-cd packages/create-mediend
+cd packages/create-elysium-cms
 npm login
-npm publish            # danach: npx github:Schneewittchelchen/mediend … bzw. npm create mediend@latest
+npm publish            # danach: npx github:Schneewittchelchen/elysium-cms … bzw. npm create elysium@latest
 ```
 
-Vorher Name/Version in `packages/create-mediend/package.json` prüfen – `create-mediend` muss auf npm noch frei sein.
+Vorher Name/Version in `packages/create-elysium-cms/package.json` prüfen – `create-elysium-cms` muss auf npm noch frei sein.
 
 ## Produktion
 
@@ -774,14 +774,14 @@ NODE_ENV=production HOST=0.0.0.0 PORT=4000 npm start
 
 Dann liefert ein einziger Prozess alles aus: Admin unter `/admin/`, Seiten-JSON unter `/page/…`, API unter `/api/`, Dateien unter `/uploads/`.
 
-Betreibe Mediend hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) und setze `MEDIEND_TRUST_PROXY=true`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden. Läuft der Proxy auf demselben Rechner, lass `HOST=127.0.0.1` – dann ist der Port von außen gar nicht erreichbar.
+Betreibe Elysium CMS hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) und setze `ELYSIUM_TRUST_PROXY=true`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden. Läuft der Proxy auf demselben Rechner, lass `HOST=127.0.0.1` – dann ist der Port von außen gar nicht erreichbar.
 
-`MEDIEND_TRUST_PROXY=true` glaubt den `X-Forwarded-*`-Headern nur von Proxys auf demselben Rechner oder im privaten Netz (Loopback, 10.x, 172.16–31.x, 192.168.x). Steht dein Proxy woanders, trag seine Adresse(n) ein, z. B. `MEDIEND_TRUST_PROXY=203.0.113.10`. Clients aus dem Internet können ihre IP oder den Hostnamen so nicht fälschen.
+`ELYSIUM_TRUST_PROXY=true` glaubt den `X-Forwarded-*`-Headern nur von Proxys auf demselben Rechner oder im privaten Netz (Loopback, 10.x, 172.16–31.x, 192.168.x). Steht dein Proxy woanders, trag seine Adresse(n) ein, z. B. `ELYSIUM_TRUST_PROXY=203.0.113.10`. Clients aus dem Internet können ihre IP oder den Hostnamen so nicht fälschen.
 
 Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit die Bremse für Anmeldeversuche und die Limits pro Adresse umgehen):
 
 - Der Proxy muss `X-Forwarded-For` selbst setzen. Ein nacktes `proxy_pass` in nginx reicht den Header des Besuchers unverändert durch – dort `proxy_set_header X-Forwarded-For $remote_addr;` (und `X-Forwarded-Proto`/`X-Forwarded-Host`) ergänzen. Caddy und Traefik setzen ihn von sich aus.
-- Können Rechner im selben privaten Netz den Port direkt erreichen (Intranet, VPN, Container-Netz), statt `true` genau den Proxy eintragen: `MEDIEND_TRUST_PROXY=loopback` (Proxy auf demselben Rechner) oder seine Adresse.
+- Können Rechner im selben privaten Netz den Port direkt erreichen (Intranet, VPN, Container-Netz), statt `true` genau den Proxy eintragen: `ELYSIUM_TRUST_PROXY=loopback` (Proxy auf demselben Rechner) oder seine Adresse.
 
 ### Umgebungsvariablen
 
@@ -789,18 +789,18 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 |----------|----------|-----------|
 | `PORT` | `4000` | Port des Servers |
 | `HOST` | `127.0.0.1` | Bind-Adresse (bewusst nur lokal; für Server `0.0.0.0`) |
-| `MEDIEND_DATA_DIR` | `./data` | SQLite-Datei + Uploads |
-| `MEDIEND_EXTENSIONS_DIR` | `./extensions` | Extension-Ordner |
-| `MEDIEND_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
-| `MEDIEND_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
-| `MEDIEND_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
-| `MEDIEND_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs – in Produktion setzen |
-| `MEDIEND_COOKIE_NAME` | `mediend_session_<PORT>` | Name des Session-Cookies |
+| `ELYSIUM_DATA_DIR` | `./data` | SQLite-Datei + Uploads |
+| `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension-Ordner |
+| `ELYSIUM_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
+| `ELYSIUM_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
+| `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
+| `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs – in Produktion setzen |
+| `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name des Session-Cookies |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 ### Backup
 
-Mediend sichert sich selbst: **täglich** eine Sicherung der ganzen Installation (Datenbank und hochgeladene Dateien) nach `MEDIEND_DATA_DIR/backups/`, die letzten 7 bleiben erhalten. Einstellen, abschalten oder sofort sichern unter **Einstellungen → Sicherungen**.
+Elysium CMS sichert sich selbst: **täglich** eine Sicherung der ganzen Installation (Datenbank und hochgeladene Dateien) nach `ELYSIUM_DATA_DIR/backups/`, die letzten 7 bleiben erhalten. Einstellen, abschalten oder sofort sichern unter **Einstellungen → Sicherungen**.
 
 - Die Datenbank wird im laufenden Betrieb konsistent kopiert. Hochgeladene Dateien werden verknüpft statt kopiert (Hardlinks) – eine weitere Sicherung kostet so nur den Platz der Datenbank.
 - **Jede Sicherung wird geprüft**, bevor sie zählt: Die kopierte Datenbank muss vollständig sein, und jede darin verzeichnete Datei muss in der Sicherung liegen. Abgebrochene Sicherungen tauchen nie in der Liste auf.
@@ -808,13 +808,13 @@ Mediend sichert sich selbst: **täglich** eine Sicherung der ganzen Installation
 
 ```bash
 npm run cli -- backups                          # was gibt es?
-npm run cli -- restore mediend-20261202-031500  # zurückspielen
+npm run cli -- restore elysium-20261202-031500  # zurückspielen
 npm run cli -- backup                           # sofort eine anlegen, z. B. vor einem Update
 ```
 
 Beim Zurückspielen bleibt der bisherige Stand der Datenbank als Datei daneben liegen; fehlende Dateien kommen zurück.
 
-Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung und missglückten Updates, nicht vor einem Ausfall des Servers. Dafür den Ordner `backups/` (oder gleich ganz `MEDIEND_DATA_DIR`) regelmäßig woanders hin kopieren.
+Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung und missglückten Updates, nicht vor einem Ausfall des Servers. Dafür den Ordner `backups/` (oder gleich ganz `ELYSIUM_DATA_DIR`) regelmäßig woanders hin kopieren.
 
 ---
 
@@ -824,18 +824,18 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions.
 - **Anmeldeschutz (freiwillig je Konto):** zweiter Faktor per Authenticator-App (TOTP; jeder Code gilt einmal, falsche Codes zählen wie falsche Passwörter, Wiederherstellungscodes liegen nur als Hash in der Datenbank) und Passkeys (WebAuthn, immer mit Prüfung der Person am Gerät, gebunden an die Adresse des Backends – eine nachgebaute Anmeldeseite unter fremder Adresse bekommt keine gültige Antwort). Einrichten und Entfernen brauchen das aktuelle Passwort. Das Geheimnis der Authenticator-App steht in der Datenbank (und damit in Sicherungen) – die Datei ist nur für den Dienst lesbar.
 - **KI-Agenten (MCP):** nur mit Agent-Token; der Agent hat genau die Rechte des Kontos hinter dem Token, alle Prüfungen laufen über dieselben Routen wie in der Oberfläche. Webseiten fremder Adressen werden abgewiesen.
-- **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: mediend`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
+- **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: elysium`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
 - **Rechte** werden serverseitig bei jedem Request geprüft; Schutz gegen Rechteausweitung (siehe Rollen). Was öffentlich sichtbar wird, entscheidet nur, wer veröffentlichen darf – auch Umwandeln in Ordner oder Verschieben veröffentlichter Seiten in andere Bereiche. Preview-Tokens (zeigen Entwürfe) gibt es nur mit Leserecht auf Seiten.
 - **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Der Seitenbaum ist höchstens 60 Ebenen tief.
 - **Preview-Token** gelten nur, solange das Konto, das sie angelegt hat, selbst alle Entwürfe sehen dürfte: aktiv, mit dem Recht „Seiten ansehen“ und ohne Beschränkung auf Seitenbereiche. Sonst zeigen seine Token keine Entwürfe mehr (dann einen neuen anlegen).
 - **Ausgehende Anfragen** (Webhooks, Benachrichtigungen von Extensions über `ctx.post`) erreichen im Produktivbetrieb keine internen Adressen. Geprüft wird die Adresse, zu der die Verbindung tatsächlich aufgebaut wird (auch IPv6-Schreibweisen mit eingebetteter IPv4-Adresse); Weiterleitungen werden nicht verfolgt. Extensions sollten für im Backend einstellbare Adressen `ctx.post` statt `fetch` verwenden.
 - **Bild-Varianten** sind begrenzt: pro Bild 60 Varianten bzw. 48 MB, alle zusammen 2 GB – verdrängt wird, was am längsten niemand abgerufen hat.
 - **Anmeldung:** Fünf falsche Passwörter pausieren nur den Absender (IP-Adresse bzw. IPv6-/64-Netz) für 15 Minuten – das Konto selbst lässt sich so nicht aussperren. Erst 50 Fehlversuche in 15 Minuten von vielen Absendern sperren das Konto für alle. E-Mail-Adresse und Passwort ändert man nur mit dem aktuellen Passwort.
-- **Fotos** werden ohne Standort gespeichert: GPS-Angaben in JPEGs entfernt Mediend beim Hochladen (ohne das Bild neu zu kodieren).
+- **Fotos** werden ohne Standort gespeichert: GPS-Angaben in JPEGs entfernt Elysium CMS beim Hochladen (ohne das Bild neu zu kodieren).
 - **Extensions:** Einstellungen ändern und Aufgaben von Hand starten darf nur, wer neben „Extensions verwalten“ auch die Rechte hat, die die Extension selbst vergibt. Antworten von Extension-Routen werden nicht zwischengespeichert, solange die Extension das nicht selbst festlegt.
 - **Weiterleitungen:** Wer auf Seitenbereiche beschränkt ist, sieht und legt nur Weiterleitungen zu Seiten in seinem Bereich an.
 - **Import „Ersetzen“** legt vorher automatisch eine Sicherung an.
-- **Dateirechte:** Die Datenbank (samt -wal/-shm) ist nur für den Benutzer lesbar, unter dem Mediend läuft (0600).
+- **Dateirechte:** Die Datenbank (samt -wal/-shm) ist nur für den Benutzer lesbar, unter dem Elysium CMS läuft (0600).
 - **Caching:** Antworten mit Token oder Session sind `private, no-store` mit `Vary: Authorization, Cookie` – nichts Geschütztes landet in einem CDN.
 - **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext („secret“ gibt es nur für Felder der obersten Ebene). In eigenen Routen filtert `pageAllowed(req, pageId)` nach den Seitenbereichen des Benutzers.
 - **Eingaben** werden mit Zod bzw. gegen die Felddefinitionen validiert; unbekannte Felder werden verworfen. Richtext wird gegen eine Whitelist neu aufgebaut, `javascript:`-Links fliegen raus.
@@ -891,7 +891,7 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 - Schriften: Geist (UI) und Geist Mono (Pfade, Schlüssel) – lokal eingebunden, kein Google-Fonts-Request
 - Dark Mode automatisch oder per Schalter im Benutzermenü
 - **Primärfarbe wählbar** unter Einstellungen (16 Paletten im Tailwind-Stil, gilt für alle Benutzer, auch im Dark Mode). Der Status „live“ bleibt immer grün.
-- **Eigenes Logo & Favicon** unter Einstellungen → Logo & Favicon (Bild aus der Medienverwaltung). Das Logo erscheint in der Navigation und auf der Anmeldeseite, das Favicon im Browser-Tab und in der eingeklappten Navigation. Ohne Auswahl – oder wenn die Datei gelöscht wurde – gilt das Mediend-Zeichen. SVG ist als Upload gesperrt, also PNG/WebP verwenden.
+- **Eigenes Logo & Favicon** unter Einstellungen → Logo & Favicon (Bild aus der Medienverwaltung). Das Logo erscheint in der Navigation und auf der Anmeldeseite, das Favicon im Browser-Tab und in der eingeklappten Navigation. Ohne Auswahl – oder wenn die Datei gelöscht wurde – gilt das Elysium-CMS-Zeichen. SVG ist als Upload gesperrt, also PNG/WebP verwenden.
 
 ---
 
@@ -914,4 +914,4 @@ Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail, D
 
 ## Lizenz
 
-Mediend steht unter der [MIT-Lizenz](../LICENSE): benutzen, ändern und weitergeben ist erlaubt, solange der Lizenztext erhalten bleibt. Eine Gewähr gibt es nicht.
+Elysium CMS steht unter der [MIT-Lizenz](../LICENSE): benutzen, ändern und weitergeben ist erlaubt, solange der Lizenztext erhalten bleibt. Eine Gewähr gibt es nicht.

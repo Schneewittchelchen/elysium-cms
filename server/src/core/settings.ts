@@ -42,7 +42,7 @@ export const siteSettingsSchema = z.object({
   robotsTxt: z.string().max(5000).default('User-agent: *\nAllow: /\n\nSitemap: {sitemap}\n'),
   /** Primärfarbe der Backend-Oberfläche */
   brandColor: z.enum(BRAND_COLORS).default('green'),
-  /** Eigenes Logo bzw. Favicon des Projekts (Datei aus der Medienverwaltung); null = Mediend-Standard */
+  /** Eigenes Logo bzw. Favicon des Projekts (Datei aus der Medienverwaltung); null = Elysium-CMS-Standard */
   logo: z.number().int().positive().nullable().default(null),
   favicon: z.number().int().positive().nullable().default(null),
   /** Seitennavigation in jede Seitenantwort einbetten. */
@@ -57,7 +57,7 @@ export const siteSettingsSchema = z.object({
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 
 const DEFAULT_SITE: SiteSettings = {
-  name: 'Mediend',
+  name: 'Elysium CMS',
   frontends: [],
   deliveryPublic: true,
   corsOrigins: [],

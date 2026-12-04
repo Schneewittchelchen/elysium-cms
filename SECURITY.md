@@ -10,8 +10,8 @@ You will get an answer as soon as possible. Once a fix is available, the issue w
 
 ## Supported versions
 
-Mediend is in alpha. Security fixes are made on the `main` branch only – please always run the latest version.
+Elysium CMS is in alpha. Security fixes are made on the `main` branch only – please always run the latest version.
 
 ## Scope
 
-Mediend runs extensions with full rights on the server, and the preview trusts the frontends you configure. Problems that require installing a malicious extension or configuring a malicious frontend are out of scope. Everything else – authentication, permissions, page areas, the delivery and admin APIs, uploads, the installer – is in scope.
+Elysium CMS runs extensions with full rights on the server, and the preview trusts the frontends you configure. Problems that require installing a malicious extension or configuring a malicious frontend are out of scope. Everything else – authentication, permissions, page areas, the delivery and admin APIs, uploads, the installer – is in scope.

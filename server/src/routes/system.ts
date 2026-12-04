@@ -28,7 +28,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   /**
    * Eigenes Logo/Favicon als fertige Bild-Adressen (Uploads sind ohnehin öffentlich). Gibt es die Datei nicht
-   * mehr, gilt wieder der Mediend-Standard. Das Favicon wird immer als PNG ausgeliefert, das Logo verkleinert.
+   * mehr, gilt wieder der Elysium-CMS-Standard. Das Favicon wird immer als PNG ausgeliefert, das Logo verkleinert.
    */
   const branding = () => {
     const site = ctx.settings.site();
@@ -546,7 +546,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
   const scaffoldState = () =>
     ctx.config.allowScaffold
       ? { allowed: true as const }
-      : { allowed: false as const, reason: 'In Produktion ausgeschaltet (MEDIEND_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.' };
+      : { allowed: false as const, reason: 'In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.' };
 
   app.get('/api/admin/extensions/scaffold', { preHandler: guard('extensions.manage') }, async (req) => ({
     ...scaffoldState(),
@@ -626,7 +626,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
   app.delete('/api/admin/extensions/:name', { preHandler: guard('extensions.manage') }, async (req) => {
     if (!authOf(req).can(ALL)) throw forbidden('Extensions deinstallieren dürfen nur Administratoren.');
     const state = scaffoldState();
-    if (!state.allowed) throw forbidden('In Produktion ausgeschaltet (MEDIEND_ALLOW_SCAFFOLD=true schaltet es ein). Entferne den Ordner über das Deployment.');
+    if (!state.allowed) throw forbidden('In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Entferne den Ordner über das Deployment.');
     const { name } = z.object({ name: z.string().regex(/^[a-z][a-z0-9-]{1,40}$/) }).parse(req.params);
     const ext = ctx.extensions.list().find((e) => e.name === name);
     if (!ext) throw notFound('Extension nicht gefunden.');
@@ -703,7 +703,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     const bundle = exportContent(ctx, { withFiles: files === '1' });
     ctx.audit(req, 'system.export', 'system', null, `Inhalte exportiert${files === '1' ? ' (mit Dateien)' : ''}`);
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    reply.header('Content-Disposition', `attachment; filename="mediend-export-${stamp}.json"`);
+    reply.header('Content-Disposition', `attachment; filename="elysium-export-${stamp}.json"`);
     return bundle;
   });
 
@@ -732,7 +732,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         await ctx.backups.create('auto');
       } catch (err) {
         req.log.error({ err }, 'Sicherung vor dem Import fehlgeschlagen');
-        throw new HttpError(409, 'CONFLICT', 'Vor dem Ersetzen legt Mediend eine Sicherung an – das hat nicht geklappt. Es wurde nichts geändert.');
+        throw new HttpError(409, 'CONFLICT', 'Vor dem Ersetzen legt Elysium CMS eine Sicherung an – das hat nicht geklappt. Es wurde nichts geändert.');
       }
     }
     const result = importContent(ctx, raw, { mode: opts.mode, parentId: opts.parentId ?? null, userId: authOf(req).user.id });

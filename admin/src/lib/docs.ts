@@ -72,12 +72,12 @@ export function buildDocs(origin: string): DocChapter[] {
       icon: 'image',
       audience: 'Redaktion',
       intro: 'Bilder und Dateien hochladen, ordnen, beschreiben.',
-      summary: ['Jede Datei liegt einmal in der Medienverwaltung und wird von Elementen nur verlinkt.', 'Alt-Text und Fokuspunkt pflegst du an der Datei – sie gelten überall.', 'Mediend zeigt, wo eine Datei verwendet wird, bevor du sie löschst.'],
+      summary: ['Jede Datei liegt einmal in der Medienverwaltung und wird von Elementen nur verlinkt.', 'Alt-Text und Fokuspunkt pflegst du an der Datei – sie gelten überall.', 'Elysium CMS zeigt, wo eine Datei verwendet wird, bevor du sie löschst.'],
       sections: [
         {
           title: 'Hochladen und ordnen',
           lead: 'Per Knopf oder durch Hineinziehen; Ordner halten die Übersicht.',
-          blocks: [{ list: ['Dateien lassen sich zwischen Ordnern verschieben, ohne dass Verweise brechen.', 'Beim Hochladen von Fotos entfernt Mediend die GPS-Koordinaten.'] }],
+          blocks: [{ list: ['Dateien lassen sich zwischen Ordnern verschieben, ohne dass Verweise brechen.', 'Beim Hochladen von Fotos entfernt Elysium CMS die GPS-Koordinaten.'] }],
         },
         {
           title: 'Alt-Text und Fokuspunkt',
@@ -123,12 +123,12 @@ export function buildDocs(origin: string): DocChapter[] {
           title: 'SEO-Angaben',
           lead: 'Im Reiter „SEO“ einer Seite.',
           blocks: [{ table: [['SEO-Titel', 'steht im Suchergebnis und im Tab des Browsers'], ['Beschreibung', 'der kurze Text unter dem Titel im Suchergebnis'], ['Nicht indexieren', 'bittet Suchmaschinen, die Seite auszulassen'], ['Vorschaubild', 'für geteilte Links in sozialen Netzwerken']] }],
-          more: { label: 'Sitemap und robots.txt', blocks: [{ p: `Beides erzeugt Mediend selbst: \`${origin}/sitemap.xml\` und \`${origin}/robots.txt\`. Der Inhalt der robots.txt steht unter Einstellungen.` }] },
+          more: { label: 'Sitemap und robots.txt', blocks: [{ p: `Beides erzeugt Elysium CMS selbst: \`${origin}/sitemap.xml\` und \`${origin}/robots.txt\`. Der Inhalt der robots.txt steht unter Einstellungen.` }] },
         },
         {
           title: 'Weiterleitungen',
           lead: 'Alte Adressen führen nicht ins Leere.',
-          blocks: [{ list: ['**Automatisch**: Wird eine veröffentlichte Seite verschoben oder umbenannt, legt Mediend eine dauerhafte Weiterleitung von der alten Adresse an.', '**Manuell**: Unter „Weiterleitungen“ ergänzt du eigene – auf eine Seite oder eine fremde Adresse.', 'Die Liste zeigt, wie oft jede Weiterleitung aufgerufen wurde.'] }],
+          blocks: [{ list: ['**Automatisch**: Wird eine veröffentlichte Seite verschoben oder umbenannt, legt Elysium CMS eine dauerhafte Weiterleitung von der alten Adresse an.', '**Manuell**: Unter „Weiterleitungen“ ergänzt du eigene – auf eine Seite oder eine fremde Adresse.', 'Die Liste zeigt, wie oft jede Weiterleitung aufgerufen wurde.'] }],
         },
         {
           title: 'Planen',
@@ -143,7 +143,7 @@ export function buildDocs(origin: string): DocChapter[] {
       icon: 'shapes',
       audience: 'Entwicklung',
       intro: 'Bausteine definieren: welche Felder, welche Regeln.',
-      summary: ['Ein Inhaltstyp ist entweder ein Element (Baustein einer Seite) oder ein Datensatz-Typ.', 'Zwölf Feldtypen – von Text über Bild bis zu verschachtelten Elementen.', 'Zu jedem Typ erzeugt Mediend TypeScript-Typen und ein Vue-Gerüst.'],
+      summary: ['Ein Inhaltstyp ist entweder ein Element (Baustein einer Seite) oder ein Datensatz-Typ.', 'Zwölf Feldtypen – von Text über Bild bis zu verschachtelten Elementen.', 'Zu jedem Typ erzeugt Elysium CMS TypeScript-Typen und ein Vue-Gerüst.'],
       sections: [
         {
           title: 'Feldtypen',
@@ -170,7 +170,7 @@ export function buildDocs(origin: string): DocChapter[] {
         },
         {
           title: 'Regeln je Feld',
-          lead: 'Mediend prüft sie beim Speichern.',
+          lead: 'Elysium CMS prüft sie beim Speichern.',
           blocks: [{ list: ['**Pflichtfeld** – ohne Wert lässt sich nicht speichern.', '**Höchstlänge** bei Texten, **Minimum/Maximum** bei Zahlen.', '**Höchstzahl** an Einträgen bei Wiederholfeldern.', '**Erlaubte Typen** bei verschachtelten Elementen.'] }],
         },
         {
@@ -235,7 +235,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Deine Aufgabe',
           lead: 'Vier Dinge für den Betrieb im Netz.',
-          blocks: [{ steps: ['Über **https** ausliefern – am einfachsten mit einem Reverse Proxy davor.', '`MEDIEND_PUBLIC_URL` auf die öffentliche Adresse setzen.', '`MEDIEND_TRUST_PROXY` setzen, damit die Adressen der Besucher stimmen.', 'Für Administratoren **Authenticator-App oder Passkey** einrichten.'] }],
+          blocks: [{ steps: ['Über **https** ausliefern – am einfachsten mit einem Reverse Proxy davor.', '`ELYSIUM_PUBLIC_URL` auf die öffentliche Adresse setzen.', '`ELYSIUM_TRUST_PROXY` setzen, damit die Adressen der Besucher stimmen.', 'Für Administratoren **Authenticator-App oder Passkey** einrichten.'] }],
         },
         {
           title: 'Öffentlich oder nur mit Token?',
@@ -325,7 +325,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Zusammen arbeiten',
           lead: 'Sehen, wer da ist – und Notizen hinterlassen.',
-          blocks: [{ list: ['Im Kopf des Editors steht, wer die Seite gerade auch offen hat.', '**Kommentare** zur Seite oder zu einem Element, zum Abhaken.', 'Speichert jemand dasselbe Element, fragt Mediend nach, statt zu überschreiben.'] }],
+          blocks: [{ list: ['Im Kopf des Editors steht, wer die Seite gerade auch offen hat.', '**Kommentare** zur Seite oder zu einem Element, zum Abhaken.', 'Speichert jemand dasselbe Element, fragt Elysium CMS nach, statt zu überschreiben.'] }],
           more: {
             label: 'Rollen und Seitenbereiche',
             blocks: [
@@ -371,7 +371,7 @@ export function buildDocs(origin: string): DocChapter[] {
       icon: 'plug',
       audience: 'Entwicklung',
       intro: 'Inhalte als JSON abrufen und darstellen.',
-      summary: ['Mediend liefert JSON – wie es aussieht, entscheidet dein Frontend.', '`GET /page/<pfad>` liefert Seite, Elemente und Navigation in einem Abruf.', 'TypeScript-Typen und Vue-Gerüste erzeugt Mediend für dich.'],
+      summary: ['Elysium CMS liefert JSON – wie es aussieht, entscheidet dein Frontend.', '`GET /page/<pfad>` liefert Seite, Elemente und Navigation in einem Abruf.', 'TypeScript-Typen und Vue-Gerüste erzeugt Elysium CMS für dich.'],
       sections: [
         {
           title: 'So hängt es zusammen',
@@ -407,7 +407,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Typen und Vorlagen',
           lead: 'Nicht von Hand tippen.',
-          blocks: [{ code: `curl ${origin}/api/delivery/types.ts -o mediend.d.ts`, title: 'TypeScript-Typen aller Inhaltstypen' }, { p: 'Unter „Bausteine → Inhaltstypen“ erzeugt Mediend je Typ ein **Vue-Gerüst**, das die Felder ausgibt und für den visuellen Editor markiert.' }],
+          blocks: [{ code: `curl ${origin}/api/delivery/types.ts -o elysium.d.ts`, title: 'TypeScript-Typen aller Inhaltstypen' }, { p: 'Unter „Bausteine → Inhaltstypen“ erzeugt Elysium CMS je Typ ein **Vue-Gerüst**, das die Felder ausgibt und für den visuellen Editor markiert.' }],
         },
         {
           title: 'Bilder',
@@ -426,10 +426,10 @@ export function buildDocs(origin: string): DocChapter[] {
           blocks: [
             { code: `<script src="${origin}/visits.js" defer></script>`, title: 'Im Kopf der Website' },
             { p: 'Das Skript meldet den ersten Aufruf und jeden Seitenwechsel, auch ohne Neuladen – dazu Downloads und Klicks auf externe Links als Ereignis. Es setzt keine Cookies und speichert nichts im Browser. In der Vorschau des Backends bleibt es stumm.' },
-            { code: `<button data-mediend-event="Angebot angefragt">Anfragen</button>\n\n<script>\n  mediendVisits.event('Newsletter abonniert');\n</script>`, title: 'Eigene Ereignisse' },
+            { code: `<button data-elysium-event="Angebot angefragt">Anfragen</button>\n\n<script>\n  elysiumVisits.event('Newsletter abonniert');\n</script>`, title: 'Eigene Ereignisse' },
             { code: `navigator.sendBeacon('${origin}/api/delivery/visit', JSON.stringify({ p: location.pathname, r: 'woher.example' }));`, title: 'Oder selbst melden – ohne fremdes Skript' },
             { p: '`p` ist der Pfad der Seite. Freiwillig: `r` (Rechnername, von dem der Besuch kam), `w` (Breite des Fensters – daraus wird die Geräteart) und `c` (Name der Kampagne). Ein Ereignis schickt stattdessen nur `{ "e": "Name" }`. Die Antwort ist immer `204`, egal ob gezählt wurde.' },
-            { note: 'Gespeichert werden nur Summen je Tag. Um Besucher von Aufrufen zu unterscheiden, bildet Mediend aus IP-Adresse und Browser einen Fingerabdruck mit einem Zufallswert, der täglich wechselt; er wird am Folgetag gelöscht und lässt sich nicht zurückrechnen. Ob das für eure Datenschutzerklärung reicht, klärt bitte mit der zuständigen Person.' },
+            { note: 'Gespeichert werden nur Summen je Tag. Um Besucher von Aufrufen zu unterscheiden, bildet Elysium CMS aus IP-Adresse und Browser einen Fingerabdruck mit einem Zufallswert, der täglich wechselt; er wird am Folgetag gelöscht und lässt sich nicht zurückrechnen. Ob das für eure Datenschutzerklärung reicht, klärt bitte mit der zuständigen Person.' },
           ],
         },
         {
@@ -437,7 +437,7 @@ export function buildDocs(origin: string): DocChapter[] {
           lead: 'Veröffentlicht jemand etwas, erfährt es das Frontend sofort.',
           blocks: [
             { p: 'Ein kleines Skript hält eine Verbindung zum Backend offen und meldet, was sich für Besucher geändert hat – nur dass, nicht was. Das Frontend lädt dann die Daten der offenen Seite neu.' },
-            { code: `<script src="${origin}/live.js"></script>\n<script>\n  mediendLive.onChange((change) => {\n    // change = { event: 'publish' | 'unpublish' | 'update' | 'move' | 'delete', pageId, path }\n    ladeSeiteNeu();\n  });\n</script>` },
+            { code: `<script src="${origin}/live.js"></script>\n<script>\n  elysiumLive.onChange((change) => {\n    // change = { event: 'publish' | 'unpublish' | 'update' | 'move' | 'delete', pageId, path }\n    ladeSeiteNeu();\n  });\n</script>` },
           ],
           more: { label: 'Gut zu wissen', blocks: [{ list: ['Ohne Skript geht es auch: `new EventSource("' + origin + '/api/delivery/events")` und auf das Ereignis `change` hören.', 'Gibt es nur, wenn die Auslieferung öffentlich ist (Einstellungen).', 'Entwürfe lösen nichts aus – gemeldet wird nur, was Besucher betrifft.', 'Hinter einem CDN zusätzlich dessen Cache leeren, z. B. über einen Webhook.'] }] },
         },
@@ -457,8 +457,8 @@ export function buildDocs(origin: string): DocChapter[] {
       summary: ['Drei Dinge, einmal eingebaut: Bridge laden, Elemente markieren, Änderungen annehmen.', 'Das gilt dann für alle Inhaltstypen – auch für neue.', 'Dieselbe Markierung nutzt die Vorschau in der Seitenansicht.'],
       sections: [
         {
-          title: 'Woran Mediend ein Element erkennt',
-          lead: 'Am Knoten mit `data-mediend-element` – seine Kanten sind Anfang und Ende.',
+          title: 'Woran Elysium CMS ein Element erkennt',
+          lead: 'Am Knoten mit `data-elysium-element` – seine Kanten sind Anfang und Ende.',
           figure: 'marker',
           blocks: [],
         },
@@ -466,7 +466,7 @@ export function buildDocs(origin: string): DocChapter[] {
           title: '1 · Bridge laden',
           lead: 'Ein Skript, das Frontend und Editor verbindet. Außerhalb des Editors tut es nichts.',
           blocks: [{ code: `<script src="${origin}/bridge.js"></script>` }],
-          more: { label: 'Gut zu wissen', blocks: [{ list: ['Am besten nur laden, wenn die Adresse `?mediend-preview` enthält.', 'Die Adresse des Frontends muss unter Einstellungen eingetragen sein – der Editor lädt es von dort.', 'Liegt der Editor unter einer anderen Adresse als das Skript: `data-admin-origin="https://…"` am Skript angeben.'] }] },
+          more: { label: 'Gut zu wissen', blocks: [{ list: ['Am besten nur laden, wenn die Adresse `?elysium-preview` enthält.', 'Die Adresse des Frontends muss unter Einstellungen eingetragen sein – der Editor lädt es von dort.', 'Liegt der Editor unter einer anderen Adresse als das Skript: `data-admin-origin="https://…"` am Skript angeben.'] }] },
         },
         {
           title: '2 · Elemente markieren',
@@ -478,7 +478,7 @@ export function buildDocs(origin: string): DocChapter[] {
   :key="el.id"
   :is="componentFor(el.type)"
   :data="el.data"
-  :data-mediend-element="el.id"
+  :data-elysium-element="el.id"
 />`,
               title: 'Vue / Nuxt',
             },
@@ -488,23 +488,23 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: '3 · Änderungen annehmen',
           lead: 'Der Editor schickt die Seite im selben Format wie `/page` – samt allem, was gerade getippt wird.',
-          blocks: [{ code: `onMounted(() => {\n  window.mediend?.onUpdate((json) => {\n    page.value = json; // dieselbe Struktur wie die Antwort von /page\n  });\n});`, title: 'Vue / Nuxt' }],
+          blocks: [{ code: `onMounted(() => {\n  window.elysium?.onUpdate((json) => {\n    page.value = json; // dieselbe Struktur wie die Antwort von /page\n  });\n});`, title: 'Vue / Nuxt' }],
         },
         {
           title: 'Texte direkt bearbeitbar machen',
           lead: 'Jedes Textfeld bekommt seinen Feldschlüssel.',
-          blocks: [{ code: `<h1 data-mediend-field="headline">{{ data.headline }}</h1>` }, { p: 'Das erzeugte Vue-Gerüst eines Inhaltstyps enthält diese Markierungen bereits.' }],
+          blocks: [{ code: `<h1 data-elysium-field="headline">{{ data.headline }}</h1>` }, { p: 'Das erzeugte Vue-Gerüst eines Inhaltstyps enthält diese Markierungen bereits.' }],
           more: {
             label: 'Listen und verschachtelte Elemente',
             blocks: [
               {
                 code: `<!-- Wiederholfeld: Feld, Position, Unterfeld -->
 <li v-for="(item, i) in data.items">
-  <span :data-mediend-field="\`items.\${i}.question\`">{{ item.question }}</span>
+  <span :data-elysium-field="\`items.\${i}.question\`">{{ item.question }}</span>
 </li>
 
 <!-- Verschachteltes Element (z. B. in Spalten): Feld, Position, „data“, Unterfeld -->
-<h2 :data-mediend-field="\`left.\${i}.data.headline\`">…</h2>`,
+<h2 :data-elysium-field="\`left.\${i}.data.headline\`">…</h2>`,
               },
             ],
           },
@@ -515,13 +515,13 @@ export function buildDocs(origin: string): DocChapter[] {
           blocks: [
             { table: [['Button', 'Link mit Textfeld: Klick lässt im Button schreiben und zeigt das Link-Ziel'], ['Bild', '`<img>` wird am Dateinamen seinem Bild-Feld zugeordnet'], ['Hintergrundbild', 'per CSS gesetzt: erreichbar über „Felder“ am Element']] },
           ],
-          more: { label: 'Wenn der falsche Link aufgeht', blocks: [{ p: 'Welches Link-Feld zu einem Button gehört, erkennt Mediend am Namen (`ctaLabel` gehört zu `ctaLink`). Passt das nicht, nenne es ausdrücklich:' }, { code: `<a :href="href" data-mediend-field="ctaLabel" data-mediend-link="ctaLink">{{ data.ctaLabel }}</a>` }] },
+          more: { label: 'Wenn der falsche Link aufgeht', blocks: [{ p: 'Welches Link-Feld zu einem Button gehört, erkennt Elysium CMS am Namen (`ctaLabel` gehört zu `ctaLink`). Passt das nicht, nenne es ausdrücklich:' }, { code: `<a :href="href" data-elysium-field="ctaLabel" data-elysium-link="ctaLink">{{ data.ctaLabel }}</a>` }] },
         },
         {
           title: 'Wenn etwas nicht geht',
           lead: 'Die häufigsten Ursachen.',
           blocks: [
-            { table: [['„ohne Bridge“ über der Vorschau', 'das Frontend lädt `bridge.js` nicht'], ['kein Rahmen beim Überfahren', '`data-mediend-element` fehlt'], ['Änderungen erst nach dem Veröffentlichen', '`mediend.onUpdate` fehlt'], ['„keine Vorlage“ in der Vorschau', 'das Frontend kennt den Inhaltstyp noch nicht'], ['Element erscheint leer', 'blendet sich erst beim Scrollen ein'], ['Akkordeon öffnet nicht', 'neben den Text klicken, nicht in ihn']], head: ['Was du siehst', 'Woran es liegt'] },
+            { table: [['„ohne Bridge“ über der Vorschau', 'das Frontend lädt `bridge.js` nicht'], ['kein Rahmen beim Überfahren', '`data-elysium-element` fehlt'], ['Änderungen erst nach dem Veröffentlichen', '`elysium.onUpdate` fehlt'], ['„keine Vorlage“ in der Vorschau', 'das Frontend kennt den Inhaltstyp noch nicht'], ['Element erscheint leer', 'blendet sich erst beim Scrollen ein'], ['Akkordeon öffnet nicht', 'neben den Text klicken, nicht in ihn']], head: ['Was du siehst', 'Woran es liegt'] },
           ],
         },
       ],
@@ -564,7 +564,7 @@ export function buildDocs(origin: string): DocChapter[] {
         },
         {
           title: 'Webhooks',
-          lead: 'Mediend meldet sich bei einer Adresse, wenn sich etwas ändert.',
+          lead: 'Elysium CMS meldet sich bei einer Adresse, wenn sich etwas ändert.',
           blocks: [{ p: 'Typischer Einsatz: das Frontend nach dem Veröffentlichen neu bauen oder seinen Cache leeren. Anlegen unter „Einstellungen → API-Zugriff“; dort steht auch, ob die Zustellung geklappt hat.' }],
         },
       ],
@@ -579,7 +579,7 @@ export function buildDocs(origin: string): DocChapter[] {
       sections: [
         {
           title: 'So funktioniert es',
-          lead: 'Der Agent ruft Werkzeuge auf, Mediend prüft jedes Mal die Rechte.',
+          lead: 'Der Agent ruft Werkzeuge auf, Elysium CMS prüft jedes Mal die Rechte.',
           figure: 'mcp',
           blocks: [],
         },
@@ -588,7 +588,7 @@ export function buildDocs(origin: string): DocChapter[] {
           lead: 'Zwei Schritte.',
           blocks: [
             { steps: ['Unter „Einstellungen → API-Zugriff“ einen Token vom Typ **Agent** anlegen.', 'Im Agenten einen MCP-Server vom Typ „HTTP“ eintragen – Adresse und Token wie unten.'] },
-            { code: `claude mcp add --transport http mediend ${origin}/api/mcp \\\n  --header "Authorization: Bearer mdt_…"`, title: 'Claude Code' },
+            { code: `claude mcp add --transport http elysium ${origin}/api/mcp \\\n  --header "Authorization: Bearer mdt_…"`, title: 'Claude Code' },
           ],
         },
         {
@@ -635,10 +635,10 @@ export function buildDocs(origin: string): DocChapter[] {
           blocks: [
             { list: ['**KI-Funktionen:** ein Schalter für alles, was mit KI arbeitet – Seiten-Assistent, Hilfs-Assistent, „Mit KI füllen“ und „Mit KI übersetzen“.', '**Zugang:** welcher Anbieter die KI liefert. Oben steht, worüber sie gerade läuft – oder was noch fehlt.', '**Modell:** eine Auswahl aus der Liste, die der Anbieter selbst liefert. Sie lädt neu, sobald du Zugang oder Schlüssel änderst.', '**Ablauf:** ob der Seiten-Assistent erst seinen Plan zeigt, bevor er etwas ausführt.'] },
             { table: [['Claude Code', 'das Programm auf dem Server, angemeldet mit deinem Konto – braucht nichts weiter'], ['Codex', 'ebenso: das Programm auf dem Server, ohne Schlüssel'], ['Anthropic (Claude)', 'braucht einen API-Schlüssel'], ['Google (Gemini)', 'braucht einen API-Schlüssel und ein Modell'], ['OpenAI (GPT)', 'braucht einen API-Schlüssel und ein Modell'], ['Anderer Anbieter', 'alles mit OpenAI-kompatibler Schnittstelle (Mistral, OpenRouter, Ollama …) – braucht Adresse und Modell']], head: ['Zugang', 'Was er braucht'] },
-            { p: 'Ohne Auswahl gilt, was eingerichtet ist: ein eingetragener Schlüssel (Anthropic), sonst Claude Code oder Codex auf dem Server. Fehlt dem gewählten Zugang etwas, nimmt Mediend nicht still einen anderen, sondern sagt, was fehlt.' },
+            { p: 'Ohne Auswahl gilt, was eingerichtet ist: ein eingetragener Schlüssel (Anthropic), sonst Claude Code oder Codex auf dem Server. Fehlt dem gewählten Zugang etwas, nimmt Elysium CMS nicht still einen anderen, sondern sagt, was fehlt.' },
             { note: 'Mit Schlüssel rechnet der Anbieter nach Verbrauch ab; über Claude Code oder Codex zählt es zum Kontingent des angemeldeten Kontos. Bei Anbietern außer Claude ist das Antwortformat nicht garantiert – mit kleinen Modellen kann öfter die Meldung „Antwort nicht lesbar“ kommen.' },
           ],
-          more: { label: 'Für den Betrieb', blocks: [{ p: 'Claude Code und Codex werden ohne Werkzeuge und in einem leeren Ordner aufgerufen – sie liefern nur Text. Liegt ein Programm an einem ungewöhnlichen Ort, nennen `MEDIEND_CLAUDE_BIN` bzw. `MEDIEND_CODEX_BIN` den Pfad. Schlüssel lassen sich statt in den Einstellungen auch als `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` oder `GEMINI_API_KEY` in der Umgebung des Servers hinterlegen.' }] },
+          more: { label: 'Für den Betrieb', blocks: [{ p: 'Claude Code und Codex werden ohne Werkzeuge und in einem leeren Ordner aufgerufen – sie liefern nur Text. Liegt ein Programm an einem ungewöhnlichen Ort, nennen `ELYSIUM_CLAUDE_BIN` bzw. `ELYSIUM_CODEX_BIN` den Pfad. Schlüssel lassen sich statt in den Einstellungen auch als `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` oder `GEMINI_API_KEY` in der Umgebung des Servers hinterlegen.' }] },
         },
         {
           title: 'Mit KI übersetzen',
@@ -649,7 +649,7 @@ export function buildDocs(origin: string): DocChapter[] {
             { p: 'Alle Seiten auf einmal: im Seitenbaum oben über „…“ → „Alle Seiten übersetzen“. Das startet denselben Auftrag wie „Website übersetzen“ im Seiten-Assistenten; „veraltet“ zählt dabei auch Seiten, bei denen ein Text im Original nach dem Übersetzen geändert wurde.' },
             { p: 'Nur die Eigenschaften übersetzen lassen: In der Übersetzung im Reiter „Eigenschaften“ füllt „Mit KI übersetzen“ Titel, Adresse, Navigationstitel und SEO-Angaben aus – du prüfst und speicherst.' },
             { p: 'Nur ein einzelnes Element übersetzen lassen: In der Übersetzung steht an jedem Element der Knopf „Mit KI übersetzen“. Der Rest der Seite bleibt, wie er ist.' },
-            { p: 'Änderst du später den Text im Original, merkt Mediend das: In der Übersetzung steht am Element „Original geändert“. Lass es dort neu übersetzen – oder bestätige mit „Passt noch“, dass die Übersetzung weiter stimmt.' },
+            { p: 'Änderst du später den Text im Original, merkt Elysium CMS das: In der Übersetzung steht am Element „Original geändert“. Lass es dort neu übersetzen – oder bestätige mit „Passt noch“, dass die Übersetzung weiter stimmt.' },
             { note: 'Neue Übersetzungen sind Entwürfe: Online gehen sie erst, wenn du sie geprüft und veröffentlicht hast. Eine vorhandene Übersetzung wird überschrieben. Ein Auftrag erledigt höchstens 40 Übersetzungen – für den Rest startest du ihn noch einmal.' },
           ],
         },
@@ -670,7 +670,7 @@ export function buildDocs(origin: string): DocChapter[] {
         },
         {
           title: 'Formulare im Frontend',
-          lead: 'Abgeschickt wird direkt an Mediend.',
+          lead: 'Abgeschickt wird direkt an Elysium CMS.',
           blocks: [{ code: `POST ${origin}/api/ext/forms/submit/<element-id>\n\n{ "values": ["Ada", "ada@example.com"], "website": "", "elapsedMs": 8200 }` }],
           more: { label: 'Die drei Angaben', blocks: [{ table: [['values', 'die Antworten, in der Reihenfolge der Felder'], ['website', 'unsichtbares Feld gegen Spam – muss leer bleiben'], ['elapsedMs', 'Zeit seit dem Laden des Formulars in Millisekunden (Pflicht)']] }] },
         },
@@ -682,7 +682,7 @@ export function buildDocs(origin: string): DocChapter[] {
       icon: 'server',
       audience: 'Betrieb',
       intro: 'Terminal, Server-Einstellungen, Sicherungen.',
-      summary: ['Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.', 'Mediend sichert täglich Datenbank und Dateien.', 'Hinter einem Proxy `MEDIEND_PUBLIC_URL` und `MEDIEND_TRUST_PROXY` setzen.'],
+      summary: ['Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.', 'Elysium CMS sichert täglich Datenbank und Dateien.', 'Hinter einem Proxy `ELYSIUM_PUBLIC_URL` und `ELYSIUM_TRUST_PROXY` setzen.'],
       sections: [
         {
           title: 'Befehle im Terminal',
@@ -699,8 +699,8 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Einstellungen des Servers',
           lead: 'Als Umgebungsvariablen oder in einer `.env` im Projektordner.',
-          blocks: [{ table: [['HOST, PORT', 'Adresse und Port (Standard: 127.0.0.1:4000)'], ['MEDIEND_PUBLIC_URL', 'öffentliche Adresse – nötig für Passkeys hinter einem Proxy und für CDN-Caching'], ['MEDIEND_TRUST_PROXY', 'welchem Proxy geglaubt wird, z. B. `loopback`'], ['MEDIEND_DATA_DIR', 'Ordner für Datenbank, Uploads und Sicherungen']] }],
-          more: { label: 'Hinter einem Reverse Proxy', blocks: [{ p: '`MEDIEND_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen.' }] },
+          blocks: [{ table: [['HOST, PORT', 'Adresse und Port (Standard: 127.0.0.1:4000)'], ['ELYSIUM_PUBLIC_URL', 'öffentliche Adresse – nötig für Passkeys hinter einem Proxy und für CDN-Caching'], ['ELYSIUM_TRUST_PROXY', 'welchem Proxy geglaubt wird, z. B. `loopback`'], ['ELYSIUM_DATA_DIR', 'Ordner für Datenbank, Uploads und Sicherungen']] }],
+          more: { label: 'Hinter einem Reverse Proxy', blocks: [{ p: '`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen.' }] },
         },
         {
           title: 'Sicherungen',

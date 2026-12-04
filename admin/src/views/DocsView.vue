@@ -53,7 +53,7 @@ const ICONS: Record<DocChapter['icon'], Component> = {
 };
 const GROUPS = [
   { audience: 'Redaktion', title: 'Inhalte pflegen', text: 'Für alle, die Seiten bauen und Texte ändern.' },
-  { audience: 'Entwicklung', title: 'Entwickeln', text: 'Für alle, die ein Frontend anbinden oder Mediend erweitern.' },
+  { audience: 'Entwicklung', title: 'Entwickeln', text: 'Für alle, die ein Frontend anbinden oder Elysium CMS erweitern.' },
   { audience: 'Betrieb', title: 'Betreiben', text: 'Für alle, die die Installation verwalten.' },
 ] as const;
 

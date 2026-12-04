@@ -123,8 +123,8 @@ function findProgram(name: string, envVar: string): string | null {
   cliLookup.set(name, { at: Date.now(), bin });
   return bin;
 }
-export const findClaudeCode = (): string | null => findProgram('claude', 'MEDIEND_CLAUDE_BIN');
-export const findCodex = (): string | null => findProgram('codex', 'MEDIEND_CODEX_BIN');
+export const findClaudeCode = (): string | null => findProgram('claude', 'ELYSIUM_CLAUDE_BIN');
+export const findCodex = (): string | null => findProgram('codex', 'ELYSIUM_CODEX_BIN');
 
 /** Antwort von `claude -p --output-format json`; null, wenn die Ausgabe nicht lesbar ist */
 function readEnvelope(out: string): { is_error?: boolean; result?: unknown; structured_output?: unknown } | null {
@@ -147,7 +147,7 @@ const looksLikeSignIn = (s: string) => /\/login|not logged in|log in|invalid api
 export function claudeCodeRequest(bin: string): ModelRequest {
   return ({ model, system, user, schema }) =>
     new Promise((resolve, reject) => {
-      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mediend-ki-'));
+      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-ki-'));
       const cleanup = () => fs.rmSync(cwd, { recursive: true, force: true });
       const args = [
         '-p',
@@ -339,7 +339,7 @@ const CODEX_OFF = ['shell_tool', 'unified_exec', 'browser_use', 'browser_use_ext
 export function codexRequest(bin: string, model = ''): ModelRequest {
   return ({ system, user, schema }) =>
     new Promise((resolve, reject) => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mediend-ki-'));
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-ki-'));
       const work = path.join(dir, 'leer');
       fs.mkdirSync(work);
       const answerFile = path.join(dir, 'antwort.txt');

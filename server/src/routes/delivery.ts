@@ -83,8 +83,8 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
       throw new HttpError(403, 'PREVIEW_FORBIDDEN', 'Für die Vorschau wird ein Preview-Token benötigt.');
     }
     const personalized = !!scope || !!req.auth || !ctx.settings.site().deliveryPublic;
-    reply.header('Vary', 'Authorization, Cookie, X-Mediend-Env');
-    // Ohne MEDIEND_PUBLIC_URL stammen die Medien-Adressen in der Antwort aus dem Host-Header der Anfrage. Hielte ein
+    reply.header('Vary', 'Authorization, Cookie, X-Elysium-Env');
+    // Ohne ELYSIUM_PUBLIC_URL stammen die Medien-Adressen in der Antwort aus dem Host-Header der Anfrage. Hielte ein
     // CDN so eine Antwort fest, könnte jemand mit einem gefälschten Host fremde Adressen an alle Besucher verteilen.
     const shared = ctx.config.publicUrl ? ctx.settings.site().deliveryCacheSeconds : 0;
     reply.header(
@@ -96,7 +96,7 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
             `public, max-age=0, s-maxage=${shared}, stale-while-revalidate=${shared}`
           : 'public, max-age=0, must-revalidate',
     );
-    const envRaw = (typeof query.env === 'string' ? query.env : undefined) ?? req.headers['x-mediend-env'];
+    const envRaw = (typeof query.env === 'string' ? query.env : undefined) ?? req.headers['x-elysium-env'];
     const env = typeof envRaw === 'string' && envRaw.length <= 40 ? envRaw : undefined;
     const lang = typeof query.lang === 'string' && /^[a-z]{2}(-[a-z]{2})?$/.test(query.lang) ? query.lang : undefined;
     // Vorschau über die Anmeldung (ohne Preview-Token): Wer auf Seitenbereiche beschränkt ist, sieht nur dort Entwürfe.
@@ -198,11 +198,11 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
       if (to) {
         ctx.redirects.hit(redirect.id);
         // Nur interne Ziele bekommen einen Location-Header (dieselbe API, der Client landet beim neuen Seiten-JSON).
-        // Externe Ziele stehen ausschließlich im JSON/X-Mediend-Redirect: Ein Frontend, das Weiterleitungen automatisch
+        // Externe Ziele stehen ausschließlich im JSON/X-Elysium-Redirect: Ein Frontend, das Weiterleitungen automatisch
         // folgt, würde sonst die Antwort eines fremden Servers als Seite rendern (und serverseitig beliebige Adressen abrufen).
         // Header vertragen nur ASCII – alles andere wird kodiert (im JSON steht das Ziel unverändert)
         const headerSafe = to.replace(/[^\x21-\x7e]/g, (c) => encodeURIComponent(c));
-        reply.code(redirect.statusCode).header('X-Mediend-Redirect', headerSafe);
+        reply.code(redirect.statusCode).header('X-Elysium-Redirect', headerSafe);
         if (to.startsWith('/')) reply.header('Location', `/page${headerSafe === '/' ? '' : headerSafe}`);
         return { redirect: { from: redirect.fromPath, to, status: redirect.statusCode } };
       }

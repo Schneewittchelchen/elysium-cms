@@ -1,4 +1,4 @@
-import type { ElementSnapshot, ExtensionContext } from '@mediend/server/extension';
+import type { ElementSnapshot, ExtensionContext } from '@elysium/server/extension';
 import type { Json } from './access';
 
 /**

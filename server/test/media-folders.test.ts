@@ -25,7 +25,7 @@ interface File {
 
 const png = () => sharp({ create: { width: 8, height: 8, channels: 3, background: '#3a7' } }).png().toBuffer();
 async function upload(name: string, folder?: number) {
-  const boundary = '----mediend';
+  const boundary = '----elysium';
   const res = await t.req({
     method: 'POST',
     url: `/api/admin/media${folder ? `?folder=${folder}` : ''}`,

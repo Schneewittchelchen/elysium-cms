@@ -178,7 +178,7 @@ export function seedDemoPages(ctx: AppContext, userId: number) {
   const home = pages.create({ parentId: null, title: 'Startseite', slug: 'start', kind: 'page' }, userId);
   publish(home.id, { isHome: true, meta: { seoTitle: 'Willkommen', seoDescription: 'Unsere neue Website.' } });
   add(home.id, 'hero',
-    { headline: 'Schön, dass du da bist.', subline: 'Diese Seite kommt aus Mediend – headless ausgeliefert als JSON.', image: null, ctaLabel: 'Zu den Produkten', ctaLink: null },
+    { headline: 'Schön, dass du da bist.', subline: 'Diese Seite kommt aus Elysium CMS – headless ausgeliefert als JSON.', image: null, ctaLabel: 'Zu den Produkten', ctaLink: null },
   );
   add(home.id, 'text', { headline: 'Was wir machen', body: doc('Hier steht ein Einleitungstext. Bearbeite ihn im Backend unter Seiten → Startseite.') });
 

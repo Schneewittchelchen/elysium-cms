@@ -1,4 +1,4 @@
-import type { ExtensionContext } from '@mediend/server/extension';
+import type { ExtensionContext } from '@elysium/server/extension';
 import type { JournalEntry } from './store';
 
 /**
