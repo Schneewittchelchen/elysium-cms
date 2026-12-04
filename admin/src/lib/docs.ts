@@ -283,6 +283,7 @@ export function buildDocs(origin: string): DocChapter[] {
           figure: 'publish',
           blocks: [
             { table: [['Änderungen offen', 'dein Arbeitsstand weicht vom Live-Stand ab'], ['Verwerfen', 'setzt den Arbeitsstand auf den Live-Stand zurück'], ['Versionen', 'jeder veröffentlichte Stand, wiederherstellbar'], ['Papierkorb', 'gelöschte Seiten und Datensätze']] },
+            { p: 'Alle auf einmal: im Seitenbaum oben über „…“ → „Alle veröffentlichen“. Der Dialog zeigt, welche Seiten online gehen; Übersetzungs-Entwürfe gehen nur mit, wenn du es anschaltest. Seiten mit festem Termin bleiben, wie sie sind.' },
             { note: 'Titel, Adresse und SEO-Angaben einer veröffentlichten Seite gelten sofort – dafür brauchst du das Veröffentlichungsrecht.' },
           ],
         },

@@ -43,6 +43,7 @@
  "Alle Adressen beginnen mit {0}": "すべてのアドレスは {0} で始まります",
  "Alle Seiten auf einmal: im Seitenbaum oben über „…“ → „Alle Seiten übersetzen“. Das startet denselben Auftrag wie „Website übersetzen“ im Seiten-Assistenten; „veraltet“ zählt dabei auch Seiten, bei denen ein Text im Original nach dem Übersetzen geändert wurde.": "すべてのページをまとめて翻訳するには、ページツリー上部の「…」→「すべてのページを翻訳」を選びます。ページアシスタントの「ウェブサイトを翻訳」と同じ処理が始まります。「古い翻訳」には、翻訳後に原文のテキストが変更されたページも含まれます。",
  "Alle Werkzeuge": "すべてのツール",
+ "Alle auf einmal: im Seitenbaum oben über „…“ → „Alle veröffentlichen“. Der Dialog zeigt, welche Seiten online gehen; Übersetzungs-Entwürfe gehen nur mit, wenn du es anschaltest. Seiten mit festem Termin bleiben, wie sie sind.": "まとめて公開するには、ページツリー上部の「…」→「すべて公開」を選びます。どのページが公開されるかがダイアログに表示されます。下書きの翻訳は、オンにした場合だけ一緒に公開されます。公開日時が決まっているページはそのままです。",
  "Alle öffentlichen Adressen und Tokens.": "すべての公開アドレスとトークン。",
  "Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.": "大事な操作はブラウザなしでもできます：`npm run cli -- <befehl>`。",
  "Alles zur KI steht an einem Ort: Einstellungen → KI.": "AIに関することはすべて1か所にまとまっています：設定 → AI。",

@@ -43,6 +43,7 @@
  "Alle Adressen beginnen mit {0}": "All addresses start with {0}",
  "Alle Seiten auf einmal: im Seitenbaum oben über „…“ → „Alle Seiten übersetzen“. Das startet denselben Auftrag wie „Website übersetzen“ im Seiten-Assistenten; „veraltet“ zählt dabei auch Seiten, bei denen ein Text im Original nach dem Übersetzen geändert wurde.": "All pages at once: in the page tree, at the top via “…” → “Translate all pages”. This starts the same run as “Translate website” in the Page assistant; “outdated” also counts pages where a text in the original was changed after translating.",
  "Alle Werkzeuge": "All tools",
+ "Alle auf einmal: im Seitenbaum oben über „…“ → „Alle veröffentlichen“. Der Dialog zeigt, welche Seiten online gehen; Übersetzungs-Entwürfe gehen nur mit, wenn du es anschaltest. Seiten mit festem Termin bleiben, wie sie sind.": "All at once: in the page tree, at the top via “…” → “Publish all”. The dialog shows which pages go online; translation drafts only go along if you turn that on. Pages with a fixed date stay as they are.",
  "Alle öffentlichen Adressen und Tokens.": "All public addresses and tokens.",
  "Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.": "Everything important also works without a browser: `npm run cli -- <befehl>`.",
  "Alles zur KI steht an einem Ort: Einstellungen → KI.": "Everything about AI is in one place: Settings → AI.",
