@@ -9,3 +9,9 @@ data/
 coverage/
 *.tgz
 extensions/.papierkorb/
+
+# Editor- und Werkzeug-Ordner
+.idea/
+.vscode/
+.claude/
+graphify-out/
