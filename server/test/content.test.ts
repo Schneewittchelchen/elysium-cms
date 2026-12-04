@@ -415,6 +415,30 @@ describe('Element-Einstellungen', () => {
     expect(await outdated()).toEqual([]);
   });
 
+  it('veröffentlicht auf einmal alle Seiten mit offenen Änderungen', async () => {
+    const { el } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] });
+    await api('PUT', `/api/admin/pages/${el.pageId}/translations/en`, { title: 'Products', slug: 'products', status: 'draft', meta: {} });
+    // Geplante Seite: bleibt außen vor
+    const later = new Date(Date.now() + 86_400_000).toISOString();
+    const planned = (await api('POST', '/api/admin/pages', { title: 'Später', slug: 'spaeter', parentId: null })).json() as { id: number };
+    await api('PATCH', `/api/admin/pages/${planned.id}`, { publishAt: later });
+
+    const preview = (await api('GET', '/api/admin/pages/publish-all')).json() as { pages: { id: number }[]; translations: number };
+    expect(preview.pages.some((p) => p.id === el.pageId)).toBe(true);
+    expect(preview.pages.some((p) => p.id === planned.id)).toBe(false);
+    expect(preview.translations).toBe(1);
+
+    const res = (await api('POST', '/api/admin/pages/publish-all', {})).json() as { published: number; translations: number; failed: unknown[] };
+    expect(res.published).toBe(preview.pages.length);
+    expect(res).toMatchObject({ translations: 0, failed: [] });
+    // Danach ist nichts mehr offen – außer der Übersetzung, die nur auf Wunsch mitgeht
+    expect((await api('GET', '/api/admin/pages/publish-all')).json()).toEqual({ pages: [], translations: 1 });
+    expect(((await api('POST', '/api/admin/pages/publish-all', { translations: true })).json() as { translations: number }).translations).toBe(1);
+    expect((await api('GET', '/api/admin/pages/publish-all')).json()).toEqual({ pages: [], translations: 0 });
+  });
+
   it('liefert auf Sprachen beschränkte Elemente nur in diesen Sprachen', async () => {
     const { el, ids } = await setup();
     const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;

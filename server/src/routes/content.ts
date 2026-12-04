@@ -365,6 +365,62 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ...page, path };
   });
 
+  // ---------------------------------------------------------------- Alle veröffentlichen (Seitenbaum → „…“)
+  //   GET  /api/admin/pages/publish-all  → was veröffentlicht würde
+  //   POST /api/admin/pages/publish-all  → veröffentlichen ({ translations?: boolean })
+  // Nur Seiten im eigenen Bereich mit offenen Änderungen. Geplante Seiten (online ab einem späteren Zeitpunkt) bleiben,
+  // wie sie sind – ihr Termin gilt weiter.
+
+  const openPages = (req: FastifyRequest) => {
+    const mounts = authOf(req).user.pageMounts;
+    const now = Date.now();
+    return pages
+      .all()
+      .filter((p) => p.kind === 'page' && pages.isWithin(p.id, mounts))
+      .filter((p) => p.status !== 'published' || p.contentChanged)
+      .filter((p) => !(p.publishAt && Date.parse(p.publishAt) > now));
+  };
+  const draftTranslations = (req: FastifyRequest) => {
+    const mounts = authOf(req).user.pageMounts;
+    return pages
+      .all()
+      .filter((p) => p.kind === 'page' && pages.isWithin(p.id, mounts))
+      .flatMap((p) => ctx.translations.forPage(p.id).filter((t) => t.status === 'draft').map((t) => ({ page: p, t })));
+  };
+
+  app.get('/api/admin/pages/publish-all', { preHandler: guard('pages.publish') }, async (req) => ({
+    pages: openPages(req).map((p) => ({ id: p.id, title: p.title, path: pages.pathOf(p.id), status: p.status })),
+    translations: draftTranslations(req).length,
+  }));
+
+  app.post('/api/admin/pages/publish-all', { preHandler: guard('pages.publish') }, async (req) => {
+    const auth = authOf(req);
+    const { translations } = z.object({ translations: z.boolean().default(false) }).parse(req.body ?? {});
+    const done: number[] = [];
+    const failed: { title: string; message: string }[] = [];
+    for (const before of openPages(req)) {
+      try {
+        // Dieselben Regeln wie beim einzelnen Veröffentlichen – eine Extension darf eine Seite ablehnen
+        await ctx.extensions.runBefore('page:beforePublish', { page: before, userId: auth.user.id });
+        ctx.versions.publish(before.id, auth.user.id, 'Alle veröffentlicht');
+        const page = before.status === 'published' ? pages.get(before.id)! : pages.update(before.id, { status: 'published' }, auth.user.id);
+        void ctx.extensions.emit('page:afterPublish', { page, path: pages.pathOf(page.id), userId: auth.user.id });
+        done.push(page.id);
+      } catch (err) {
+        failed.push({ title: before.title, message: err instanceof Error ? err.message.slice(0, 200) : 'Unbekannter Fehler' });
+      }
+    }
+    let translated = 0;
+    if (translations) {
+      for (const { page, t } of draftTranslations(req)) {
+        ctx.translations.upsertPage(page.id, t.lang, { title: t.title, slug: t.slug, meta: t.meta, status: 'published' }, auth.user.id);
+        translated++;
+      }
+    }
+    ctx.audit(req, 'page.publish', 'page', null, `Alle veröffentlicht: ${done.length} Seiten${translated ? `, ${translated} Übersetzungen` : ''}`);
+    return { published: done.length, translations: translated, failed };
+  });
+
   /** Unveröffentlichte Änderungen verwerfen → zurück auf den Live-Stand (vorher Sicherung) */
   app.post('/api/admin/pages/:id/discard', { preHandler: guard('pages.edit') }, async (req) => {
     const id = parseId(req);
