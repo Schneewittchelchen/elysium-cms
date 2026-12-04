@@ -273,7 +273,7 @@ export function buildDocs(origin: string): DocChapter[] {
           lead: 'Anklicken, was du ändern willst.',
           figure: 'visual',
           blocks: [
-            { table: [['Text', 'anklicken und tippen'], ['Button', 'anklicken: im Button schreiben, daneben das Link-Ziel wählen'], ['Bild', 'anklicken: tauschen oder entfernen'], ['„+“ an den Kanten', 'neues Element davor oder danach'], ['Leiste oben rechts', 'Felder, verschieben, duplizieren, löschen']] },
+            { table: [['Text', 'anklicken und tippen'], ['Button', 'anklicken: im Button schreiben, daneben das Link-Ziel wählen'], ['Bild', 'anklicken: tauschen oder entfernen'], ['„+“ an den Kanten', 'neues Element davor oder danach'], ['Leiste oben rechts', 'Felder, KI, verschieben, duplizieren, löschen'], ['„KI“ in der Leiste', 'sagen, was anders werden soll („kürzer“, „lockerer“) – die KI überarbeitet das Element']] },
           ],
           more: { label: 'Was liegt hinter „Felder“?', blocks: [{ p: 'Alles, was sich nicht anklicken lässt: Auswahlen, Einträge von Listen, noch leere Felder – und über das Regler-Symbol die Einstellungen eines Elements (ausblenden, Zeitraum, Sprungmarke).' }] },
         },
@@ -558,13 +558,13 @@ export function buildDocs(origin: string): DocChapter[] {
         },
         {
           title: 'Tokens',
-          lead: 'Anlegen unter „API-Zugriff“. Mitschicken als `Authorization: Bearer mdt_…`.',
+          lead: 'Anlegen unter „Einstellungen → API-Zugriff“. Mitschicken als `Authorization: Bearer mdt_…`.',
           blocks: [{ table: [['Delivery', 'veröffentlichte Inhalte'], ['Preview', 'zusätzlich Entwürfe mit `?preview=1`'], ['Agent', 'KI-Agenten lesen und pflegen über MCP'], ['Agent · nur lesen', 'KI-Agenten lesen über MCP']], head: ['Typ', 'Wofür'] }, { note: 'Ein Token wird nur einmal beim Anlegen angezeigt.' }],
         },
         {
           title: 'Webhooks',
           lead: 'Mediend meldet sich bei einer Adresse, wenn sich etwas ändert.',
-          blocks: [{ p: 'Typischer Einsatz: das Frontend nach dem Veröffentlichen neu bauen oder seinen Cache leeren. Anlegen unter „API-Zugriff“; dort steht auch, ob die Zustellung geklappt hat.' }],
+          blocks: [{ p: 'Typischer Einsatz: das Frontend nach dem Veröffentlichen neu bauen oder seinen Cache leeren. Anlegen unter „Einstellungen → API-Zugriff“; dort steht auch, ob die Zustellung geklappt hat.' }],
         },
       ],
     },
@@ -586,7 +586,7 @@ export function buildDocs(origin: string): DocChapter[] {
           title: 'Einrichten',
           lead: 'Zwei Schritte.',
           blocks: [
-            { steps: ['Unter „API-Zugriff“ einen Token vom Typ **Agent** anlegen.', 'Im Agenten einen MCP-Server vom Typ „HTTP“ eintragen – Adresse und Token wie unten.'] },
+            { steps: ['Unter „Einstellungen → API-Zugriff“ einen Token vom Typ **Agent** anlegen.', 'Im Agenten einen MCP-Server vom Typ „HTTP“ eintragen – Adresse und Token wie unten.'] },
             { code: `claude mcp add --transport http mediend ${origin}/api/mcp \\\n  --header "Authorization: Bearer mdt_…"`, title: 'Claude Code' },
           ],
         },
