@@ -1387,7 +1387,6 @@
  "extensions/": "extensions/",
  "externe Links aufgerufen": "个外部链接已访问",
  "fehlgeschlagen": "失败",
- "fehlt": "缺少",
  "fügt ein Element ein": "插入一个元素",
  "ganzer Seitenbaum": "整个页面树",
  "geht online": "即将上线",
@@ -1604,5 +1603,9 @@
  "„{0}“ wird entfernt. Was daraus schon eingefügt wurde, bleibt unverändert.": "“{0}”将被移除。已插入的内容保持不变。",
  "„{0}“ wird gelöscht.": "“{0}”将被删除。",
  "„{0}“ wird gelöscht. Das geht nur, wenn er auf keiner Seite mehr verwendet wird.": "“{0}”将被删除。只有在没有任何页面使用它时才能删除。",
- "„{0}“ wird von dieser Seite entfernt.": "“{0}”将从此页面移除。"
+ "„{0}“ wird von dieser Seite entfernt.": "“{0}”将从此页面移除。",
+ "Content-Elemente": "内容元素",
+ "Titel und Beschreibung fehlen": "缺少标题和描述",
+ "Titel fehlt": "缺少标题",
+ "Beschreibung fehlt": "缺少描述"
 }

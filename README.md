@@ -12,6 +12,15 @@ GET https://cms.example.com/page/products   →   the page "Products" as JSON
 
 It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.js process – no external database, no cloud service required.
 
+### Built with AI in mind
+
+Elysium CMS was designed from the start for a world where people and AI work on content together:
+
+- **AI agents are first-class users.** The built-in MCP server lets Claude, Cursor or your own agent read and edit content – with exactly the permissions of the user who created the token, and every change in the activity log.
+- **Content is structured, never HTML soup.** Pages, elements and rich text are plain JSON with typed fields, so models can read and write them reliably.
+- **AI where editors need it:** create or revise pages from a plain-language request, fill single elements, translate a page, an element or the whole site – always as a proposal you confirm or undo.
+- **Your choice of provider:** Claude Code or Codex on your server (no API key), or Anthropic, OpenAI, Google Gemini or any OpenAI-compatible service. Without AI, everything works just the same.
+
 > **Status: beta – ready for production use.** Elysium CMS is covered by tests, security-hardened and backs itself up daily. It is still young: until 1.0, updates may contain breaking changes, so read the release notes before updating and keep backups.
 
 ---
@@ -263,6 +272,14 @@ Please do not report security issues in public issues – see [SECURITY.md](SECU
 
 ## License
 
-[MIT](LICENSE) © 2026 Nico Pabst. You may use, change and distribute Elysium CMS, also commercially, as long as the license notice is kept. It comes without warranty.
+[MIT](LICENSE) © 2026 Nico Pabst. You may use, change and distribute Elysium CMS, also commercially, as long as the license notice – including the link to this repository – is kept. It comes without warranty.
+
+### Name and logo
+
+"Elysium CMS" and the Elysium logo identify the official project. The license covers the code, not the name: if you publish a modified version, give it a different name and logo. Saying that it is *based on Elysium CMS* (with a link to this repository) is welcome.
+
+### Spread the word
+
+Not required, but appreciated: if Elysium CMS powers your website, a small "Built with Elysium CMS" link or a ⭐ on GitHub helps the project grow. And if it saves you time, you can [buy me a coffee](https://buymeacoffee.com/schneewittelchen) ☕
 
 Elysium CMS uses open-source dependencies under their own licenses (MIT, ISC, Apache-2.0, BSD, OFL-1.1 for the bundled fonts, LGPL-3.0 for the image library libvips used by sharp). An overview is shown in the admin under **Info → License**.
