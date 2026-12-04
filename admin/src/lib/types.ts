@@ -96,6 +96,8 @@ export interface PageTranslation {
   meta: PageMeta;
   status: PageStatus;
   updatedAt: string;
+  /** Bei wie vielen Elementen das Original nach dem Übersetzen geändert wurde (nur in der Seitenansicht) */
+  outdated?: number;
 }
 
 export interface ElementSettings {

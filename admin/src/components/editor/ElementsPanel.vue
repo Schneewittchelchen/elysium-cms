@@ -25,6 +25,8 @@ const props = defineProps<{
   lang?: string | null;
   langName?: string;
   translations?: Record<number, Record<string, unknown>>;
+  /** Elemente, deren Original nach dem Übersetzen geändert wurde */
+  outdated?: number[];
   /** Element, das in der Live-Vorschau angeklickt wurde */
   focusId?: number | null;
   /** Neue Elemente mit Platzhaltertexten anlegen (visueller Editor: sofort sichtbar und dort überschreibbar) */
@@ -35,6 +37,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:elements': [elements: Element[]];
   'update:translations': [value: Record<number, Record<string, unknown>>];
+  'update:outdated': [ids: number[]];
   dirty: [count: number];
   drafts: [drafts: ElementDraft[]];
   /** Inhalt wurde gespeichert (Element geändert, angelegt, gelöscht, verschoben) */
@@ -60,6 +63,8 @@ function onTranslated(id: number, data: Record<string, unknown> | null) {
   if (data) next[id] = data;
   else delete next[id];
   emit('update:translations', next);
+  // Gespeichert oder entfernt: Die Übersetzung ist wieder am Original ausgerichtet
+  if (props.outdated?.includes(id)) emit('update:outdated', props.outdated.filter((x) => x !== id));
   revision.value++;
   emit('changed');
 }
@@ -396,6 +401,7 @@ function onDrop() {
           :lang="lang"
           :lang-name="langName"
           :translation="lang ? (translations?.[el.id] ?? null) : null"
+          :outdated="!!lang && !!outdated?.includes(el.id)"
           :focused="focusId === el.id"
           :first="i === 0"
           :last="i === elements.length - 1"

@@ -250,6 +250,7 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
         languages: () => settings.site().languages.map((l) => ({ code: l.code, name: l.name })),
         page: (pageId, code) => translations.page(pageId, code),
         elements: (pageId, code) => Object.fromEntries(translations.elementsFor(code, elements.forPage(pageId).map((e) => e.id))),
+        outdated: (pageId, code) => translations.outdatedElements(pageId).get(code) ?? [],
         setPage: (pageId, code, input, opts) => {
           const page = pages.get(pageId);
           if (!page) throw notFound('Seite nicht gefunden.');

@@ -401,7 +401,9 @@ export default defineExtension({
             if (p.kind !== 'page' || !user.pageAllowed(p.id)) continue;
             for (const lang of targets) {
               const existing = ctx.content.translations.page(p.id, lang.code);
-              if (scope.value === 'all' || !existing || (scope.value === 'outdated' && existing.updatedAt < p.updatedAt)) jobs.push({ pageId: p.id, title: p.title, lang });
+              // Veraltet: die Seite wurde nach ihrer Übersetzung geändert – oder der Text eines schon übersetzten Elements
+              const outdated = !!existing && (existing.updatedAt < p.updatedAt || ctx.content.translations.outdated(p.id, lang.code).length > 0);
+              if (scope.value === 'all' || !existing || (scope.value === 'outdated' && outdated)) jobs.push({ pageId: p.id, title: p.title, lang });
             }
           }
           if (!jobs.length) return { message: 'Es gibt nichts zu übersetzen – für diese Auswahl ist schon alles übersetzt.' };

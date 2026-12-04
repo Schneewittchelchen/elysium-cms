@@ -393,6 +393,28 @@ describe('Element-Einstellungen', () => {
     expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { environments: ['Mars'] } })).statusCode).toBe(400);
   });
 
+  it('merkt, wenn das Original nach dem Übersetzen geändert wurde', async () => {
+    const { el } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] });
+    const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] };
+    const outdated = async () => ((await api('GET', `/api/admin/pages/${el.pageId}/translations/en`)).json() as { outdated: number[] }).outdated;
+    expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'New', body } })).statusCode).toBe(200);
+    expect(await outdated()).toEqual([]);
+    // Nur eine Einstellung geändert: der Text ist derselbe, die Übersetzung bleibt aktuell
+    await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { anchor: 'neu' } });
+    expect(await outdated()).toEqual([]);
+    // Der deutsche Text ändert sich → die englische Fassung ist veraltet, die Seite zählt mit
+    await api('PATCH', `/api/admin/elements/${el.id}`, { data: { headline: 'Ganz neu', body } });
+    expect(await outdated()).toEqual([el.id]);
+    await api('PUT', `/api/admin/pages/${el.pageId}/translations/en`, { title: 'Products', slug: 'products', status: 'draft', meta: {} });
+    const detail = (await api('GET', `/api/admin/pages/${el.pageId}`)).json() as { translations: { lang: string; outdated: number }[] };
+    expect(detail.translations.find((t) => t.lang === 'en')?.outdated).toBe(1);
+    // Übersetzung noch einmal gespeichert (angepasst oder für gut befunden) → wieder aktuell
+    await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'Brand new', body } });
+    expect(await outdated()).toEqual([]);
+  });
+
   it('liefert auf Sprachen beschränkte Elemente nur in diesen Sprachen', async () => {
     const { el, ids } = await setup();
     const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;

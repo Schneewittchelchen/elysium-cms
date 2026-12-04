@@ -119,10 +119,12 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const page = assertPage(req, parseId(req));
     const list = elements.forPage(page.id);
     const elLangs = ctx.translations.elementLanguages(list.map((e) => e.id));
+    const outdated = ctx.translations.outdatedElements(page.id);
     return {
       ...page,
       path: pages.pathOf(page.id),
-      translations: ctx.translations.forPage(page.id),
+      // `outdated`: bei wie vielen Elementen das Original nach dem Übersetzen geändert wurde
+      translations: ctx.translations.forPage(page.id).map((t) => ({ ...t, outdated: outdated.get(t.lang)?.length ?? 0 })),
       elements: list.map((e) => ({ ...e, translatedLanguages: elLangs.get(e.id) ?? [] })),
     };
   });
@@ -137,6 +139,8 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       translation: ctx.translations.page(page.id, lang),
       path: ctx.delivery.pathIndex().get(lang)?.get(page.id) ?? null,
       elements: Object.fromEntries(data),
+      // Elemente, deren Original seit dem Übersetzen geändert wurde
+      outdated: ctx.translations.outdatedElements(page.id).get(lang) ?? [],
     };
   });
 

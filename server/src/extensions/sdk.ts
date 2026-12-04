@@ -311,11 +311,19 @@ export interface ContentApi {
     page(pageId: number, lang: string): PageTranslation | null;
     /** Übersetzte Inhalte der Elemente einer Seite: Element-ID → Daten */
     elements(pageId: number, lang: string): Record<number, Record<string, unknown>>;
+    /** Elemente, deren Original geändert wurde, seit sie in diese Sprache übersetzt wurden (IDs) */
+    outdated(pageId: number, lang: string): number[];
     /**
-     * Titel und SEO-Angaben einer Übersetzung speichern. Eine neue Übersetzung ist ein Entwurf (mit dem Slug der
-     * Standardsprache, wenn keiner angegeben ist); bei einer vorhandenen bleiben Stand und Slug erhalten.
+     * Titel, Adresse (Slug), Navigationstitel und SEO-Angaben einer Übersetzung speichern. Eine neue Übersetzung ist
+     * ein Entwurf; ohne `slug` gilt der bisherige bzw. der der Standardsprache. Ist die Adresse in dieser Sprache
+     * schon vergeben, wird die Übersetzung abgelehnt (Fehler) – dann ohne `slug` noch einmal speichern.
      */
-    setPage(pageId: number, lang: string, input: { title: string; slug?: string; seoTitle?: string; seoDescription?: string }, opts?: { userId?: number | null }): PageTranslation;
+    setPage(
+      pageId: number,
+      lang: string,
+      input: { title: string; slug?: string; navTitle?: string; seoTitle?: string; seoDescription?: string },
+      opts?: { userId?: number | null },
+    ): PageTranslation;
     /** Übersetzten Inhalt eines Elements speichern – geprüft gegen die Felder seines Typs */
     setElement(elementId: number, lang: string, data: Record<string, unknown>, opts?: { userId?: number | null }): Record<string, unknown>;
   };
