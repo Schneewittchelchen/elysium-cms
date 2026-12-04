@@ -55,7 +55,15 @@ onMounted(() => {
   if (stage.value) observer.observe(stage.value);
 });
 onBeforeUnmount(() => observer?.disconnect());
-const deviceWidth = computed(() => DEVICE_WIDTH[device.value]);
+/** Ecken des Rahmens: wo die Abdeckung sitzt und wo der Mittelpunkt ihrer Rundung liegt */
+const CORNERS = [
+  { pos: 'top-0 left-0', at: '100% 100%' },
+  { pos: 'top-0 right-0', at: '0% 100%' },
+  { pos: 'bottom-0 left-0', at: '100% 0%' },
+  { pos: 'right-0 bottom-0', at: '0% 0%' },
+];
+// Am Computer nutzt die Website die ganze Breite, die da ist – erst unter 1280 px wird sie verkleinert gezeigt
+const deviceWidth = computed(() => (device.value === 'desktop' ? Math.max(DEVICE_WIDTH.desktop, Math.floor(stageSize.value.w)) : DEVICE_WIDTH[device.value]));
 const scale = computed(() => (stageSize.value.w ? Math.min(1, stageSize.value.w / deviceWidth.value) : 1));
 const frameHeight = computed(() => Math.max(300, stageSize.value.h / scale.value));
 
@@ -170,7 +178,7 @@ watch(src, () => (connected.value = false));
 </script>
 
 <template>
-  <div class="flex h-full flex-col bg-sunk/60">
+  <div class="flex h-full flex-col bg-sunk/60 [--preview-bg:color-mix(in_srgb,var(--color-sunk)_60%,var(--color-paper))]">
     <header class="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-paper px-3">
       <select v-model="frontend" class="select h-9 min-h-9 w-auto py-1 text-[14px]">
         <option v-for="f in frontends" :key="f.name" :value="f.name">{{ f.name }}</option>
@@ -203,22 +211,33 @@ watch(src, () => (connected.value = false));
       <slot name="actions" />
       <button v-if="closable" class="icon-btn" title="Vorschau schließen" @click="emit('close')"><PhX :size="17" /></button>
     </header>
+    <!-- Rundum derselbe Abstand (1rem); die Website nimmt die ganze übrige Breite -->
     <div class="min-h-0 flex-1 p-4">
       <div ref="stage" class="relative flex h-full w-full justify-center overflow-hidden">
         <!-- Rahmen in skalierter Größe, darin das iframe in echter Gerätebreite -->
-        <div
-          class="overflow-hidden rounded-[12px] border border-line bg-white shadow-float"
-          :style="{ width: `${deviceWidth * scale}px`, height: `${frameHeight * scale}px` }"
-        >
-          <!-- sandbox ohne „allow-top-navigation“: Die eingebettete Seite kann das Backend-Fenster nicht auf eine andere Adresse umleiten -->
-          <iframe
-            ref="frame"
-            :key="src"
-            :src="src"
-            class="block origin-top-left border-0"
-            :style="{ width: `${deviceWidth}px`, height: `${frameHeight}px`, transform: `scale(${scale})` }"
-            title="Live-Vorschau"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+        <div class="relative shrink-0" :style="{ width: `${deviceWidth * scale}px`, height: `${frameHeight * scale}px` }">
+          <div class="size-full overflow-hidden rounded-[12px] border border-line bg-white [clip-path:inset(0_round_12px)]">
+            <!-- sandbox ohne „allow-top-navigation“: Die eingebettete Seite kann das Backend-Fenster nicht auf eine andere Adresse umleiten -->
+            <iframe
+              ref="frame"
+              :key="src"
+              :src="src"
+              class="block origin-top-left border-0"
+              :style="{ width: `${deviceWidth}px`, height: `${frameHeight}px`, transform: `scale(${scale})`, borderRadius: `${11 / scale}px` }"
+              title="Live-Vorschau"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+            />
+          </div>
+          <!-- Runde Ecken, auf die Verlass ist: Eine eingebettete fremde Seite lässt sich vom Browser nicht zuverlässig rund
+               beschneiden (ihr Hintergrund bleibt eckig stehen). Deshalb decken vier kleine Flächen in der Farbe des
+               Hintergrunds genau das ab, was außerhalb der Rundung liegt. -->
+          <span
+            v-for="c in CORNERS"
+            :key="c.at"
+            class="pointer-events-none absolute size-3"
+            :class="c.pos"
+            :style="{ background: `radial-gradient(circle at ${c.at}, transparent 12px, var(--preview-bg) 12.5px)` }"
+            aria-hidden="true"
           />
         </div>
         <span
