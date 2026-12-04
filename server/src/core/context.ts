@@ -260,7 +260,9 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
           const meta = { ...(existing?.meta ?? {}) };
           if (input.seoTitle?.trim()) meta.seoTitle = input.seoTitle.trim().slice(0, 120);
           if (input.seoDescription?.trim()) meta.seoDescription = input.seoDescription.trim().slice(0, 320);
-          const slug = input.slug?.trim() || existing?.slug || page.slug;
+          if (input.navTitle?.trim()) meta.navTitle = input.navTitle.trim().slice(0, 200);
+          // Eine mitgegebene Adresse wird wie überall in Kleinbuchstaben, Ziffern und Bindestriche umgeschrieben
+          const slug = (input.slug?.trim() ? slugify(input.slug).slice(0, 70) : '') || existing?.slug || page.slug;
           return translations.upsertPage(pageId, code, { title, slug, meta, status: existing?.status ?? 'draft' }, opts?.userId ?? null);
         },
         setElement: (elementId, code, data, opts) => {

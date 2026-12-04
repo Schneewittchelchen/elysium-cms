@@ -517,6 +517,18 @@ export default defineExtension({
       });
     });
 
+    // Eigenschaften einer Übersetzung (Titel, Adresse, Navigationstitel, SEO) von der KI vorschlagen lassen – fürs Formular
+    ctx.routes((app, { guard, pageAllowed }) => {
+      app.post('/translate-properties', { preHandler: guard(permission, 'pages.edit'), config: { rateLimit: { max: 30, timeWindow: '5 minutes' } } }, async (req) => {
+        const body = (req.body ?? {}) as { pageId?: unknown; lang?: unknown };
+        const pageId = Number(body.pageId);
+        const lang = ctx.content.translations.languages().slice(1).find((l) => l.code === body.lang);
+        if (!lang) throw ctx.reject('Diese Sprache ist nicht eingerichtet.');
+        if (!Number.isInteger(pageId) || !pageAllowed(req, pageId)) throw ctx.reject('Diese Seite gibt es nicht – oder sie liegt außerhalb deines Bereichs.');
+        return editor.translateProperties(pageId, lang);
+      });
+    });
+
     // Hilfs-Assistent (Menü „Infos“): beantwortet Fragen zum Backend – über denselben Zugang, für alle Angemeldeten
     registerHelp(ctx, {
       access,

@@ -206,14 +206,14 @@ describe('Seiten-Assistent: Aktionen im Seiten-Editor', () => {
     const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
     const languages = [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }, { code: 'fr', name: 'Français' }];
     expect((await api('PUT', '/api/admin/settings', { ...site, languages })).statusCode).toBe(200);
-    // Am Zweck erkennt das Backend die Aktion und bietet sie am Sprachumschalter an
-    expect((await actions()).filter((a) => a.purpose === 'translate').map((a) => a.key)).toEqual(['uebersetzen']);
+    // Am Zweck erkennt das Backend die Aktionen und bietet sie direkt in der Übersetzung an
+    expect((await actions()).filter((a) => a.purpose === 'translate' && a.target === 'page').map((a) => a.key)).toEqual(['uebersetzen']);
     // Mit mehr als einer Fremdsprache steht „Alle Sprachen“ zur Wahl
     expect((await actions()).find((a) => a.key === 'uebersetzen')!.input).toMatchObject({ options: [{ value: '*', label: 'Alle Sprachen' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' }] });
-    const calls = reply((input) => ({ title: `T:${/"zielsprache": "([^"]+)"/.exec(JSON.stringify(input).replace(/\\"/g, '"'))?.[1] ?? '?'}`, seoTitle: '', seoDescription: '', elements: [] }));
+    const calls = reply((input) => ({ title: `T:${/"zielsprache": "([^"]+)"/.exec(JSON.stringify(input).replace(/\\"/g, '"'))?.[1] ?? '?'}`, slug: 'Get in Touch!', navTitle: 'Nav', seoTitle: '', seoDescription: '', elements: [] }));
     const tr = async (id: number, lang: string) => {
       const res = await api('GET', `/api/admin/pages/${id}/translations/${lang}`);
-      return (res.json() as { translation: { title: string; status: string } | null }).translation;
+      return (res.json() as { translation: { title: string; slug: string; status: string; meta: { navTitle?: string } } | null }).translation;
     };
 
     const kontakt = await byPath('/kontakt');
@@ -221,8 +221,11 @@ describe('Seiten-Assistent: Aktionen im Seiten-Editor', () => {
     expect(one.statusCode).toBe(200);
     expect((one.json() as { message: string }).message).toContain('In 2 Sprachen übersetzt (English, Français)');
     expect(calls).toHaveLength(2);
-    expect(await tr(kontakt.id, 'en')).toMatchObject({ title: 'T:English (en)', status: 'draft' });
-    expect(await tr(kontakt.id, 'fr')).toMatchObject({ title: 'T:Français (fr)', status: 'draft' });
+    // Auch die Adresse wird übersetzt (sauber umgeschrieben); ein Navigationstitel nur, wenn die Seite einen hat
+    expect((one.json() as { message: string }).message).not.toContain('undefined');
+    expect(await tr(kontakt.id, 'en')).toMatchObject({ title: 'T:English (en)', slug: 'get-in-touch', status: 'draft' });
+    expect((await tr(kontakt.id, 'en'))!.meta.navTitle).toBeUndefined();
+    expect(await tr(kontakt.id, 'fr')).toMatchObject({ title: 'T:Français (fr)', slug: 'get-in-touch', status: 'draft' });
 
     // Ganze Website: nur was fehlt – „Kontakt“ ist schon übersetzt und kostet keine Anfrage mehr
     const form = (await view()).blocks.find((b) => b.type === 'form' && b.title === 'Website übersetzen');
