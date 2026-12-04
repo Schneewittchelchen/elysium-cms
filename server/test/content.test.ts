@@ -293,7 +293,7 @@ describe('Extensions', () => {
 describe('Medien', () => {
   it('akzeptiert nur echte Bilder/Dokumente (Magic Bytes)', async () => {
     t = await createTestApp();
-    const boundary = '----mediend';
+    const boundary = '----elysium';
     const upload = (name: string, content: Buffer) =>
       t.req({
         method: 'POST',
@@ -389,7 +389,7 @@ describe('Element-Einstellungen', () => {
     expect((await ids('/page/produkte?env=Live')).some((e) => e.id === el.id)).toBe(false);
     const staging = await ids('/page/produkte?env=staging');
     expect(staging.find((e) => e.id === el.id)?.anchor).toBe('neuigkeiten');
-    expect((await ids('/page/produkte', { 'x-mediend-env': 'Staging' })).some((e) => e.id === el.id)).toBe(true);
+    expect((await ids('/page/produkte', { 'x-elysium-env': 'Staging' })).some((e) => e.id === el.id)).toBe(true);
     expect((await api('PATCH', `/api/admin/elements/${el.id}`, { settings: { environments: ['Mars'] } })).statusCode).toBe(400);
   });
 
@@ -488,7 +488,7 @@ describe('Seiten nur in bestimmten Umgebungen', () => {
     expect((await get(`/api/delivery/pages/${produkte.id}`)).statusCode).toBe(404);
     // Mit passender Umgebung (Parameter oder Header, Groß-/Kleinschreibung egal)
     expect((await get('/page/produkte?env=staging')).statusCode).toBe(200);
-    expect((await get('/page/produkte', { 'x-mediend-env': 'Staging' })).statusCode).toBe(200);
+    expect((await get('/page/produkte', { 'x-elysium-env': 'Staging' })).statusCode).toBe(200);
     expect((await get(`/page${alpha.path}?env=Staging`)).statusCode).toBe(200);
 
     // Navigation, Routen und Sitemap folgen derselben Regel

@@ -1,7 +1,7 @@
 /**
  * Öffentliche API für Extensions.
  *
- *   import { defineExtension } from '@mediend/server/extension';
+ *   import { defineExtension } from '@elysium/server/extension';
  *
  *   export default defineExtension({
  *     name: 'my-extension',

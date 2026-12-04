@@ -304,7 +304,7 @@ describe('Passkeys', () => {
     const device = new Authenticator();
     await register(device);
     // Der Browser trägt die Adresse der Seite ein, auf der die Person wirklich ist
-    expect((await passkeyLogin(device, { origin: 'https://mediend.example.net' })).statusCode).toBe(401);
+    expect((await passkeyLogin(device, { origin: 'https://elysium.example.net' })).statusCode).toBe(401);
     expect((await passkeyLogin(device, { rpId: 'example.net' })).statusCode).toBe(401);
     expect((await passkeyLogin(device, { type: 'webauthn.create' })).statusCode).toBe(401);
     // Eine fremde Seite kann sich auch keine Aufgabe für ihre Adresse holen
@@ -343,8 +343,8 @@ describe('Passkeys', () => {
     // Unbekannter Passkey
     expect((await passkeyLogin(new Authenticator())).statusCode).toBe(401);
     // Passkey eines anderen Kontos vorgeben
-    expect((await passkeyLogin(device, { userHandle: Buffer.from('mediend-user-2').toString('base64url') })).statusCode).toBe(401);
-    expect((await passkeyLogin(device, { userHandle: Buffer.from('mediend-user-1').toString('base64url') })).statusCode).toBe(200);
+    expect((await passkeyLogin(device, { userHandle: Buffer.from('elysium-user-2').toString('base64url') })).statusCode).toBe(401);
+    expect((await passkeyLogin(device, { userHandle: Buffer.from('elysium-user-1').toString('base64url') })).statusCode).toBe(200);
   });
 
   it('verlangt, dass das Gerät die Person geprüft hat', async () => {

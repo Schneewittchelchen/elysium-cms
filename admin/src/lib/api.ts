@@ -41,7 +41,7 @@ export function onUnauthorized(fn: () => void) {
 }
 
 export async function api<T = unknown>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
-  const headers: Record<string, string> = { 'x-requested-with': 'mediend', accept: 'application/json' };
+  const headers: Record<string, string> = { 'x-requested-with': 'elysium', accept: 'application/json' };
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) body = options.body;
   else if (options.body !== undefined) {

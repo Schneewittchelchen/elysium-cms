@@ -2,7 +2,7 @@ import { createHash, createPublicKey, timingSafeEqual, verify as verifySignature
 import { randomToken } from '../lib/crypto';
 
 /**
- * Passkeys (WebAuthn) – bewusst nur der Teil, den Mediend braucht: Passkeys ohne Herstellernachweis („attestation: none“),
+ * Passkeys (WebAuthn) – bewusst nur der Teil, den Elysium CMS braucht: Passkeys ohne Herstellernachweis („attestation: none“),
  * immer mit Prüfung der Person am Gerät (Fingerabdruck, Gesicht, PIN). Damit ersetzt ein Passkey Passwort und Code.
  *
  * Geprüft wird bei jeder Anmeldung: Stammt die Antwort von genau dieser Adresse (origin), gehört sie zu genau dieser

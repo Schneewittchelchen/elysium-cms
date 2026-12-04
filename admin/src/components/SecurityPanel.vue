@@ -123,7 +123,7 @@ const codes = reactive({ open: false, list: [] as string[] });
 function showCodes(list: string[]) {
   Object.assign(codes, { open: true, list });
 }
-const codesText = () => `Wiederherstellungscodes für ${session.siteName || 'Mediend'} (${session.user?.email})\nJeder Code gilt einmal.\n\n${codes.list.join('\n')}\n`;
+const codesText = () => `Wiederherstellungscodes für ${session.siteName || 'Elysium CMS'} (${session.user?.email})\nJeder Code gilt einmal.\n\n${codes.list.join('\n')}\n`;
 async function copyCodes() {
   try {
     await navigator.clipboard.writeText(codes.list.join('\n'));
@@ -135,7 +135,7 @@ async function copyCodes() {
 function downloadCodes() {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([codesText()], { type: 'text/plain' }));
-  link.download = 'mediend-wiederherstellungscodes.txt';
+  link.download = 'elysium-wiederherstellungscodes.txt';
   link.click();
   URL.revokeObjectURL(link.href);
 }
@@ -173,7 +173,7 @@ async function removePasskey(p: Security['passkeys'][number]) {
           <p v-if="security.totp.enabled" class="text-[13.5px] text-ink-3">
             Seit {{ formatDate(security.totp.enabledAt) }} · {{ security.totp.recoveryCodesLeft }} Wiederherstellungscodes übrig
           </p>
-          <p v-else class="text-[13.5px] text-ink-3">Beim Anmelden fragt Mediend zusätzlich nach einem Code aus einer App wie Google Authenticator oder 1Password.</p>
+          <p v-else class="text-[13.5px] text-ink-3">Beim Anmelden fragt Elysium CMS zusätzlich nach einem Code aus einer App wie Google Authenticator oder 1Password.</p>
         </div>
         <div v-if="security.totp.enabled" class="flex flex-wrap gap-2">
           <button class="btn" @click="open('codes')">Neue Codes</button>

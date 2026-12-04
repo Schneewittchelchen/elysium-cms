@@ -161,7 +161,7 @@ export class ExtensionManager {
         }),
       get: (url, options) =>
         guardedGet(url, {
-          headers: { 'user-agent': 'Mediend', accept: 'text/html,application/xhtml+xml', ...options?.headers },
+          headers: { 'user-agent': 'Elysium CMS', accept: 'text/html,application/xhtml+xml', ...options?.headers },
           timeoutMs: Math.min(Math.max(options?.timeoutMs ?? 8000, 500), 30_000),
           allowPrivate: this.allowPrivateTargets,
           maxBytes: 2 * 1024 * 1024,

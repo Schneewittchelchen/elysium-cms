@@ -1,8 +1,8 @@
-# Mediend
+# Elysium CMS
 
 **A headless CMS for editors who are not developers – and for developers who want a simple API.**
 
-Mediend gives editors a page tree, reusable content elements and a visual editor that works right inside your own website. Your frontend fetches each page as plain JSON:
+Elysium CMS gives editors a page tree, reusable content elements and a visual editor that works right inside your own website. Your frontend fetches each page as plain JSON:
 
 ```
 GET https://cms.example.com/page/products   →   the page "Products" as JSON
@@ -10,7 +10,7 @@ GET https://cms.example.com/page/products   →   the page "Products" as JSON
 
 It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.js process – no external database, no cloud service required.
 
-> **Status: alpha.** Mediend is feature-rich and covered by tests, but it is young. Expect breaking changes until 1.0, and keep backups.
+> **Status: alpha.** Elysium CMS is feature-rich and covered by tests, but it is young. Expect breaking changes until 1.0, and keep backups.
 
 ---
 
@@ -49,7 +49,7 @@ It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.j
 
 - **Node.js 22** or newer
 - macOS, Linux or Windows
-- No database server – Mediend uses SQLite (a single file in `data/`)
+- No database server – Elysium CMS uses SQLite (a single file in `data/`)
 
 ---
 
@@ -58,15 +58,15 @@ It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.j
 ### Option 1: Installer (recommended)
 
 ```bash
-npx github:Schneewittchelchen/mediend my-site
+npx github:Schneewittchelchen/elysium-cms my-site
 ```
 
-The installer asks for the site name, port, frontend URLs (optional), your admin account, whether to add example pages, and which bundled extensions to turn on. It then copies the project into `my-site`, installs dependencies, builds the admin interface, sets up the database and – if you like – starts Mediend and opens it in your browser.
+The installer asks for the site name, port, frontend URLs (optional), your admin account, whether to add example pages, and which bundled extensions to turn on. It then copies the project into `my-site`, installs dependencies, builds the admin interface, sets up the database and – if you like – starts Elysium CMS and opens it in your browser.
 
 Unattended (CI, servers):
 
 ```bash
-npx github:Schneewittchelchen/mediend my-site --config install.json --no-start
+npx github:Schneewittchelchen/elysium-cms my-site --config install.json --no-start
 ```
 
 ```json
@@ -82,8 +82,8 @@ npx github:Schneewittchelchen/mediend my-site --config install.json --no-start
 ### Option 2: Clone the repository
 
 ```bash
-git clone https://github.com/Schneewittchelchen/mediend.git
-cd mediend
+git clone https://github.com/Schneewittchelchen/elysium-cms.git
+cd elysium
 npm install
 npm run dev
 ```
@@ -145,8 +145,8 @@ Published pages are public by default; you can require a token under **Settings 
 ```html
 <!-- Visual editing: lets the editor show and edit your real site -->
 <script src="https://cms.example.com/bridge.js"></script>
-<section data-mediend-element="42">
-  <h2 data-mediend-field="headline">…</h2>
+<section data-elysium-element="42">
+  <h2 data-elysium-field="headline">…</h2>
 </section>
 
 <!-- Live updates: react when a page is published -->
@@ -168,7 +168,7 @@ npm run build                                   # builds the admin interface
 NODE_ENV=production HOST=127.0.0.1 PORT=4000 npm start
 ```
 
-One process serves everything: the admin at `/admin/`, pages at `/page/…`, the API at `/api/` and uploads at `/uploads/`. Put it behind a reverse proxy with HTTPS (Caddy, nginx, Traefik) and set `MEDIEND_TRUST_PROXY` so cookies are marked secure and client IPs are detected correctly.
+One process serves everything: the admin at `/admin/`, pages at `/page/…`, the API at `/api/` and uploads at `/uploads/`. Put it behind a reverse proxy with HTTPS (Caddy, nginx, Traefik) and set `ELYSIUM_TRUST_PROXY` so cookies are marked secure and client IPs are detected correctly.
 
 Settings can live in a `.env` file in the project folder; it is loaded on start.
 
@@ -176,17 +176,17 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | --- | --- | --- |
 | `PORT` | `4000` | Server port |
 | `HOST` | `127.0.0.1` | Bind address (local only by default) |
-| `MEDIEND_PUBLIC_URL` | – | Public URL of the backend, e.g. `https://cms.example.com` – set it in production |
-| `MEDIEND_TRUST_PROXY` | `false` | `true` for proxies on the same machine or private network, or a list of proxy addresses |
-| `MEDIEND_DATA_DIR` | `./data` | Database, uploads and backups |
-| `MEDIEND_EXTENSIONS_DIR` | `./extensions` | Extension folder |
-| `MEDIEND_INSTALL_TOKEN` | random | Fixed token for the setup wizard |
-| `MEDIEND_ALLOW_SCAFFOLD` | dev: on, prod: off | Allow creating extension skeletons from the admin |
-| `MEDIEND_CLAUDE_BIN`, `MEDIEND_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features |
+| `ELYSIUM_PUBLIC_URL` | – | Public URL of the backend, e.g. `https://cms.example.com` – set it in production |
+| `ELYSIUM_TRUST_PROXY` | `false` | `true` for proxies on the same machine or private network, or a list of proxy addresses |
+| `ELYSIUM_DATA_DIR` | `./data` | Database, uploads and backups |
+| `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension folder |
+| `ELYSIUM_INSTALL_TOKEN` | random | Fixed token for the setup wizard |
+| `ELYSIUM_ALLOW_SCAFFOLD` | dev: on, prod: off | Allow creating extension skeletons from the admin |
+| `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | – | API keys (alternatively set in the admin under **Settings → AI**) |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
-**Backups:** Mediend backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). Copy that folder to another machine regularly – local backups do not protect against a failed server.
+**Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). Copy that folder to another machine regularly – local backups do not protect against a failed server.
 
 ```bash
 npm run cli -- backup            # back up now, e.g. before an update
@@ -203,7 +203,7 @@ npm run cli -- help              # all commands
 An extension is a folder in `extensions/` with an `index.ts`:
 
 ```ts
-import { defineExtension } from '@mediend/server/extension';
+import { defineExtension } from '@elysium/server/extension';
 
 export default defineExtension({
   name: 'hello-world',
@@ -237,7 +237,7 @@ admin/       Admin interface (Vue 3, Tailwind CSS 4)
   i18n/      Build step that makes the German UI texts translatable
   src/locales/  Dictionaries for the interface languages
 extensions/  Bundled extensions
-packages/create-mediend/   The installer
+packages/create-elysium-cms/   The installer
 docs/        Detailed reference (German)
 ```
 
@@ -255,6 +255,6 @@ Please do not report security issues in public issues – see [SECURITY.md](SECU
 
 ## License
 
-[MIT](LICENSE) © 2026 Nico Pabst. You may use, change and distribute Mediend, also commercially, as long as the license notice is kept. It comes without warranty.
+[MIT](LICENSE) © 2026 Nico Pabst. You may use, change and distribute Elysium CMS, also commercially, as long as the license notice is kept. It comes without warranty.
 
-Mediend uses open-source dependencies under their own licenses (MIT, ISC, Apache-2.0, BSD, OFL-1.1 for the bundled fonts, LGPL-3.0 for the image library libvips used by sharp). An overview is shown in the admin under **Info → License**.
+Elysium CMS uses open-source dependencies under their own licenses (MIT, ISC, Apache-2.0, BSD, OFL-1.1 for the bundled fonts, LGPL-3.0 for the image library libvips used by sharp). An overview is shown in the admin under **Info → License**.

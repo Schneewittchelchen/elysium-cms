@@ -15,7 +15,7 @@
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "paths": {
-      "@mediend/server/extension": ["./src/extensions/sdk.ts"]
+      "@elysium/server/extension": ["./src/extensions/sdk.ts"]
     }
   },
   "include": ["src", "test", "../extensions"]

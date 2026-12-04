@@ -274,7 +274,7 @@ const TOOLS: Tool[] = [
 ];
 
 const INSTRUCTIONS = [
-  'Mediend ist ein Headless-CMS. Inhalte liegen in einem Seitenbaum; jede Seite besteht aus Elementen (Bausteinen) eines Inhaltstyps.',
+  'Elysium CMS ist ein Headless-CMS. Inhalte liegen in einem Seitenbaum; jede Seite besteht aus Elementen (Bausteinen) eines Inhaltstyps.',
   'Zuerst list_pages und list_content_types lesen: Die Felder eines Inhaltstyps bestimmen, wie „data“ eines Elements aussehen muss.',
   'Änderungen an Elementen landen im Arbeitsstand und sind für Besucher erst nach publish_page sichtbar. Veröffentliche nur, wenn das ausdrücklich gewünscht ist.',
   'Gelöschte Seiten und Datensätze liegen im Papierkorb des Backends. Was du darfst, bestimmen die Rechte des Kontos, zu dem dein Token gehört – ein abgelehnter Aufruf nennt den Grund.',
@@ -289,7 +289,7 @@ export async function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
 
   function authenticate(req: FastifyRequest, reply: FastifyReply): { auth: AuthContext; readOnly: boolean } {
     const refuse = (message: string) => {
-      reply.header('WWW-Authenticate', 'Bearer realm="mediend"');
+      reply.header('WWW-Authenticate', 'Bearer realm="elysium"');
       return new HttpError(401, 'INVALID_TOKEN', message);
     };
     const header = req.headers.authorization;
@@ -322,7 +322,7 @@ export async function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
         method: call.method,
         url: call.url,
         remoteAddress: ip,
-        headers: { 'x-requested-with': 'mediend', [AGENT_CALL_HEADER]: pass, ...(call.body !== undefined ? { 'content-type': 'application/json' } : {}) },
+        headers: { 'x-requested-with': 'elysium', [AGENT_CALL_HEADER]: pass, ...(call.body !== undefined ? { 'content-type': 'application/json' } : {}) },
         ...(call.body !== undefined ? { payload: JSON.stringify(call.body) } : {}),
       });
       if (res.statusCode >= 400) {
@@ -355,7 +355,7 @@ export async function mcpRoutes(app: FastifyInstance, ctx: AppContext) {
         return result({
           protocolVersion: typeof wanted === 'string' && PROTOCOL_VERSIONS.includes(wanted) ? wanted : PROTOCOL_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'mediend', title: `${ctx.settings.site().name || 'Mediend'} (Mediend)`, version: '1.0.0' },
+          serverInfo: { name: 'elysium', title: `${ctx.settings.site().name || 'Elysium CMS'} (Elysium CMS)`, version: '1.0.0' },
           instructions: INSTRUCTIONS,
         });
       }

@@ -26,7 +26,7 @@ export async function installRoutes(app: FastifyInstance, ctx: AppContext) {
   const limit = { rateLimit: { max: 20, timeWindow: '1 minute' } };
 
   const assertToken = (token: string) => {
-    if (ctx.settings.isInstalled()) throw conflict('Mediend ist bereits installiert.');
+    if (ctx.settings.isInstalled()) throw conflict('Elysium CMS ist bereits installiert.');
     if (!ctx.install.token || !safeEqual(token, ctx.install.token)) {
       throw new HttpError(403, 'INVALID_INSTALL_TOKEN', 'Der Installations-Token stimmt nicht. Du findest ihn in der Server-Konsole.');
     }

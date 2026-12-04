@@ -1,11 +1,11 @@
 {
-  "name": "create-mediend",
+  "name": "create-elysium-cms",
   "version": "0.5.0",
   "license": "MIT",
-  "description": "Neues Mediend-Projekt (Headless CMS) im Terminal einrichten",
+  "description": "Neues Elysium-CMS-Projekt (Headless CMS) im Terminal einrichten",
   "type": "module",
   "bin": {
-    "create-mediend": "index.mjs"
+    "create-elysium-cms": "index.mjs"
   },
   "files": [
     "index.mjs",
@@ -23,7 +23,7 @@
   "keywords": [
     "cms",
     "headless",
-    "mediend",
+    "elysium",
     "create"
   ]
 }

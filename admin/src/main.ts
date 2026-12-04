@@ -1,3 +1,5 @@
+// Zuerst: Einstellungen aus der Zeit, als das Projekt noch „Mediend“ hieß, übernehmen
+import './lib/legacy-storage';
 import { createApp } from 'vue';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
@@ -7,7 +9,7 @@ import { router } from './router';
 import { t } from './lib/i18n';
 
 try {
-  const theme = localStorage.getItem('mediend:theme');
+  const theme = localStorage.getItem('elysium:theme');
   if (theme === '"light"' || theme === '"dark"') document.documentElement.dataset.theme = JSON.parse(theme);
 } catch {
   /* ignore */

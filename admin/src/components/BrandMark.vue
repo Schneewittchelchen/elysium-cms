@@ -3,11 +3,11 @@ import { computed, ref, watch } from 'vue';
 import { session } from '../lib/session';
 
 /**
- * Logo oben links und auf der Anmeldeseite: das eigene Logo aus den Einstellungen, sonst das Mediend-Zeichen.
+ * Logo oben links und auf der Anmeldeseite: das eigene Logo aus den Einstellungen, sonst das Elysium-CMS-Zeichen.
  * `compact` (eingeklappte Navigation): quadratischer Platz – dort erscheint das Favicon bzw. das verkleinerte Logo.
  */
 const props = withDefaults(defineProps<{ size?: number; wordmark?: boolean; compact?: boolean }>(), { size: 28, wordmark: false, compact: false });
-/** Form des gezeigten Zeichens: „wide“ = Schriftzug-Logo (braucht keinen Namen daneben), „square“ = Bildmarke, „default“ = Mediend */
+/** Form des gezeigten Zeichens: „wide“ = Schriftzug-Logo (braucht keinen Namen daneben), „square“ = Bildmarke, „default“ = Elysium CMS */
 const emit = defineEmits<{ shape: [shape: 'default' | 'square' | 'wide'] }>();
 
 // Eingeklappt ist nur Platz für ein Quadrat: dort das Favicon zeigen (falls gesetzt), sonst das verkleinerte Logo
@@ -54,6 +54,6 @@ function onError() {
         stroke-linecap="round"
       />
     </svg>
-    <span v-if="wordmark" class="text-[18px] leading-none font-semibold tracking-[-0.03em] text-ink">Mediend</span>
+    <span v-if="wordmark" class="text-[18px] leading-none font-semibold tracking-[-0.03em] text-ink">Elysium CMS</span>
   </span>
 </template>

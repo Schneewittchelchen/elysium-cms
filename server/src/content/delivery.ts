@@ -50,7 +50,7 @@ export interface ElementDraft {
 
 export interface DeliveryOptions {
   preview: boolean;
-  /** Frontend-Umgebung des Aufrufers (?env= oder X-Mediend-Env), z. B. „Staging“ */
+  /** Frontend-Umgebung des Aufrufers (?env= oder X-Elysium-Env), z. B. „Staging“ */
   env?: string;
   /** z. B. https://backend.example.com – für absolute Medien-URLs */
   baseUrl: string;

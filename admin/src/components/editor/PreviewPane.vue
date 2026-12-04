@@ -71,7 +71,7 @@ const frame = ref<HTMLIFrameElement | null>(null);
 const nonce = ref(0);
 const src = computed(() => {
   const path = props.path === '/' ? '/' : props.path;
-  return `${current.value.url.replace(/\/+$/, '')}${path}?mediend-preview=1&r=${nonce.value}`;
+  return `${current.value.url.replace(/\/+$/, '')}${path}?elysium-preview=1&r=${nonce.value}`;
 });
 /** Herkunft des Frontends – lässt sie sich nicht bestimmen, wird nichts gesendet und nichts angenommen (nie „*“). */
 const origin = computed<string | null>(() => {
@@ -90,7 +90,7 @@ async function push() {
   const payload = await http
     .post(`/api/admin/pages/${props.pageId}/preview`, { lang: props.lang ?? undefined, env: current.value.name, drafts: props.drafts })
     .catch(() => null);
-  if (payload && origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'update', payload }, origin.value);
+  if (payload && origin.value) frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', type: 'update', payload }, origin.value);
 }
 function schedulePush() {
   clearTimeout(timer);
@@ -101,7 +101,7 @@ watch(() => [props.drafts, props.lang], schedulePush, { deep: true });
 watch(
   () => props.selectedId,
   (id) => {
-    if (id != null && origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'highlight', id }, origin.value);
+    if (id != null && origin.value) frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', type: 'highlight', id }, origin.value);
   },
 );
 
@@ -126,13 +126,13 @@ function anchorOf(rect: unknown, point?: unknown): Anchor | null {
 }
 
 function onMessage(e: MessageEvent) {
-  if (e.source !== frame.value?.contentWindow || e.data?.source !== 'mediend-bridge') return;
+  if (e.source !== frame.value?.contentWindow || e.data?.source !== 'elysium-bridge') return;
   // Nur das eingestellte Frontend darf steuern – nicht eine fremde Seite, zu der im iframe navigiert wurde
   if (!origin.value || e.origin !== origin.value) return;
   if (e.data.type === 'ready') {
     connected.value = true;
     // Handschlag: erst danach nimmt die Bridge Klicks/Eingaben an und schickt Daten zurück
-    frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'hello', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
+    frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', type: 'hello', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
     push();
   }
   if (e.data.type === 'structure' && props.structure) {
@@ -159,7 +159,7 @@ function onMessage(e: MessageEvent) {
 watch(
   () => [props.structure, props.ai, scale.value],
   () => {
-    if (connected.value && origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'mode', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
+    if (connected.value && origin.value) frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', type: 'mode', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
   },
 );
 defineExpose({
@@ -169,7 +169,7 @@ defineExpose({
   focusElement(id: number, edit = false) {
     // Die Tastatur gehört bis eben dem Backend (z. B. der Typ-Auswahl) – zum Weiterschreiben muss sie in die Vorschau
     if (edit) frame.value?.focus();
-    if (origin.value) frame.value?.contentWindow?.postMessage({ source: 'mediend-admin', type: 'highlight', id, edit }, origin.value);
+    if (origin.value) frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', type: 'highlight', id, edit }, origin.value);
   },
 });
 onMounted(() => window.addEventListener('message', onMessage));
