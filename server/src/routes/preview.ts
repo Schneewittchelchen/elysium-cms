@@ -8,6 +8,8 @@ const FILES: Record<string, string> = { 'app.js': 'application/javascript', 'sty
 
 /**
  * /bridge.js – Skript für Frontends (Live-Vorschau im Editor)
+ * /live.js   – Skript für Frontends (meldet Besuchern, wenn etwas veröffentlicht wurde)
+ * /visits.js – Skript für Frontends (meldet Seitenaufrufe für die Besucherstatistik)
  * /demo/…    – kleines Demo-Frontend, das die Delivery-API nutzt
  *
  * Beide dürfen im Editor-iframe laufen (frame-ancestors), alles andere bleibt unrahmbar.
@@ -28,6 +30,10 @@ export async function previewRoutes(app: FastifyInstance) {
   };
 
   app.get('/bridge.js', async (_req, reply) => send(reply, 'bridge.js'));
+  // Live-Updates für Besucher (siehe routes/live.ts) – das kleine Skript dazu
+  app.get('/live.js', async (_req, reply) => send(reply, 'live.js'));
+  // Besucherstatistik (siehe routes/visits.ts)
+  app.get('/visits.js', async (_req, reply) => send(reply, 'visits.js'));
   app.get('/demo', async (_req, reply) => reply.redirect('/demo/'));
   app.get('/demo/*', async (req, reply) => {
     const name = (req.params as { '*': string })['*'];

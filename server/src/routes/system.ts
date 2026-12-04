@@ -226,6 +226,32 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       data: () => ctx.media.list({ limit: 12, offset: 0 }).items.map((m) => ({ id: m.id, url: m.url, name: m.originalName, mime: m.mime, alt: m.alt })),
     },
     {
+      key: 'visits',
+      title: 'Besucher',
+      description: 'Wie viele Besucher die Website in den letzten 30 Tagen hatte – mittel und groß mit dem Verlauf je Tag.',
+      size: 'm',
+      sizes: ['s', 'm', 'l'],
+      allowed: (auth) => auth.can('pages.view'),
+      data: () => {
+        const s = ctx.visits.summary('30d');
+        return { hasData: s.hasData, totals: s.totals, previous: s.previous, series: s.series };
+      },
+    },
+    {
+      key: 'visitPages',
+      title: 'Meistbesuchte Seiten',
+      description: 'Welche Seiten in den letzten 30 Tagen am häufigsten aufgerufen wurden.',
+      size: 's',
+      sizes: ['s', 'm'],
+      allowed: (auth) => auth.can('pages.view'),
+      data: (req) => {
+        const mounts = authOf(req).user.pageMounts;
+        const s = ctx.visits.summary('30d');
+        // In den Editor führt nur, was im eigenen Bereich liegt – die Zahlen der öffentlichen Website sieht jeder
+        return { hasData: s.hasData, pages: s.pages.slice(0, 6).map((p) => ({ ...p, pageId: p.pageId !== null && ctx.pages.isWithin(p.pageId, mounts) ? p.pageId : null })) };
+      },
+    },
+    {
       key: 'alt',
       title: 'Bilder ohne Alt-Text',
       description: 'Wie viele Bilder noch keine Beschreibung für Screenreader und Suchmaschinen haben.',

@@ -339,7 +339,7 @@ Die Übersicht besteht aus **Widgets**, und jeder Benutzer stellt sich seine eig
 - **Größe ändern:** an der Ecke unten rechts ziehen. Welche Formate es gibt, hängt vom Widget ab.
 - **Hinzufügen und entfernen:** unten unter „Widget hinzufügen“ bzw. mit × am Widget. „Standard wiederherstellen“ setzt alles zurück.
 
-Mitgeliefert werden: Kennzahlen, Schnellzugriff, Zuletzt bearbeitet, Noch nicht veröffentlicht, Geplant, Ohne SEO-Angaben, Aktivität, Neueste Dateien, Bilder ohne Alt-Text, Sammlungen, Papierkorb, Sicherung, Webhooks, Team, Notiz (ein Zettel nur für dich) und Inhalte abrufen. Angeboten wird jeweils nur, wofür der Benutzer die Rechte hat; Listen zeigen nur Seiten aus dem eigenen Seitenbereich. Extensions können eigene Widgets beisteuern (siehe `registerDashboardWidget`).
+Mitgeliefert werden: Kennzahlen, Schnellzugriff, Zuletzt bearbeitet, Noch nicht veröffentlicht, Geplant, Ohne SEO-Angaben, Aktivität, Neueste Dateien, Bilder ohne Alt-Text, Besucher, Meistbesuchte Seiten, Sammlungen, Papierkorb, Sicherung, Webhooks, Team, Notiz (ein Zettel nur für dich) und Inhalte abrufen. Angeboten wird jeweils nur, wofür der Benutzer die Rechte hat; Listen zeigen nur Seiten aus dem eigenen Seitenbereich. Extensions können eigene Widgets beisteuern (siehe `registerDashboardWidget`).
 
 ### Seitenbaum
 
@@ -904,9 +904,11 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 | Installations-Wizard, Login | ✅ |
 | Seitenbaum (Drag & Drop) & Seiten-Editor (Inhalte, Eigenschaften, SEO) | ✅ |
 | Admin-Ansichten: Übersicht, Inhaltstypen-Baukasten, Medien, Benutzer, Rollen, API-Zugriff, Extensions, Verlauf, Einstellungen, Konto | ✅ |
+| Vorlagen & globale Blöcke, mehrere Seiten gemeinsam und zum Termin veröffentlichen, Qualitätssicherung, Live-Updates, Website-Import | ✅ |
 | ⌘K-Spotlight-Suche, Inhaltsvorschau der Elemente, mehrere Frontends | ✅ |
 | Mehrsprachigkeit, Live-Vorschau, verschachtelte Elemente, Weiterleitungen, Sitemap/robots, Bild-Varianten, Seiten planen, Seitenrechte, Export/Import, Typ-Gruppen | ✅ |
 | Arbeitsstand vs. Live, Versionen & Wiederherstellen, Konflikterkennung, Datensätze mit Verweis-Feld | ✅ |
+| Statistiken ohne Cookies (Besucher, Aufrufe, meistbesuchte Seiten, Herkunft) | ✅ |
 
 Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail und 2FA, Docker-Image & automatische Backups, TypeScript-Typen fürs Frontend aus den Inhaltstypen, mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
 
