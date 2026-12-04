@@ -2,11 +2,11 @@
 /**
  * create-elysium-cms – richtet ein neues Elysium-CMS-Projekt komplett im Terminal ein.
  *
- *   npx github:Schneewittchelchen/elysium-cms meine-seite     (direkt von GitHub, ohne npm-Paket)
+ *   npx --allow-git=all github:Schneewittchelchen/elysium-cms meine-seite   (direkt von GitHub; npm 12 verlangt --allow-git)
  *   node packages/create-elysium-cms/index.mjs meine-seite     (aus einem geklonten Repo)
  *
  * Unbeaufsichtigt (CI/Deployment):
- *   npx github:Schneewittchelchen/elysium-cms meine-seite --config install.json [--no-start]
+ *   npx --allow-git=all github:Schneewittchelchen/elysium-cms meine-seite --config install.json [--no-start]
  *
  * Die Vorlage ist das Elysium-CMS-Repo selbst: Von GitHub geladen, liegt der Installer darin unter
  * packages/create-elysium-cms – zwei Ebenen darüber steht das ganze Projekt.
@@ -103,7 +103,7 @@ function openBrowser(url) {
 
 const template = findTemplate();
 if (!template) {
-  console.error('Elysium-CMS-Vorlage nicht gefunden. Starte den Installer mit „npx github:Schneewittchelchen/elysium-cms“ oder setze ELYSIUM_TEMPLATE auf den Pfad eines Elysium-CMS-Repos.');
+  console.error('Elysium-CMS-Vorlage nicht gefunden. Starte den Installer mit „npx --allow-git=all github:Schneewittchelchen/elysium-cms“ oder setze ELYSIUM_TEMPLATE auf den Pfad eines Elysium-CMS-Repos.');
   process.exit(1);
 }
 
