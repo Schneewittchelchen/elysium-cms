@@ -99,5 +99,21 @@
  "Die Adresse der Delivery-API zum Kopieren – für die Entwicklung des Frontends.": "The delivery API address to copy – for building the frontend.",
  "Die letzten Aufträge an den Assistenten und was daraus geworden ist.": "The latest requests to the assistant and what came of them.",
  "Formular-Einsendungen": "Form submissions",
- "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "How many new submissions there are – with the latest four."
+ "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "How many new submissions there are – with the latest four.",
+ "Elysium CMS wird gerade aktualisiert – bitte versuche es in einer Minute noch einmal.": "Elysium CMS is being updated right now – please try again in a minute.",
+ "Es läuft gerade schon ein Update.": "An update is already running.",
+ "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "A one-click update isn’t possible on this server.",
+ "Diese Version gibt es nicht (mehr). Bitte sieh zuerst nach neuen Versionen.": "This version isn’t available (anymore). Please check for new versions first.",
+ "Diese Version bringt größere Änderungen mit. Bitte lies die Hinweise und bestätige, dass du sie gelesen hast.": "This version brings bigger changes. Please read the notes and confirm that you have read them.",
+ "Es ist keine vorherige Version aufbewahrt.": "No previous version has been kept.",
+ "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "The backup from before the update no longer exists. Without it, the previous version can’t be brought back safely.",
+ "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "The downloaded update is incomplete or damaged. Nothing was changed – please try again later.",
+ "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "The update couldn’t be downloaded. Nothing was changed – please try again later.",
+ "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "There isn’t enough free storage space on the server. Nothing was changed.",
+ "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "There isn’t enough free storage space on the server: the update needs about {0}, {1} is free. Nothing was changed.",
+ "Version {0} braucht eine neuere Node.js-Version ({1}), auf dem Server läuft {2}. Bitte zuerst Node.js aktualisieren – es wurde nichts verändert.": "Version {0} needs a newer Node.js version ({1}), the server runs {2}. Please update Node.js first – nothing was changed.",
+ "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "The new version couldn’t be set up completely. Nothing was changed – please try again later.",
+ "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "The new version couldn’t be started in a test run. Nothing was changed.",
+ "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "The extension “{0}” doesn’t start with version {1}: {2}",
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "No backup could be created before the update. Nothing was changed."
 }

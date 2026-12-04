@@ -36,6 +36,7 @@ import { deliveryRoutes } from './routes/delivery';
 import { uploadRoutes } from './routes/uploads';
 import { previewRoutes } from './routes/preview';
 import type { ExtensionDefinition } from './extensions/sdk';
+import { MESSAGES as UPDATE_MESSAGES, type UpdateRunnerOptions } from './core/update-runner';
 
 export interface BuildOptions {
   logger?: boolean;
@@ -43,7 +44,14 @@ export interface BuildOptions {
   extensions?: ExtensionDefinition[];
   /** Ersetzt die Abfrage der Releases bei GitHub (für Tests). */
   fetchReleases?: () => Promise<unknown[]>;
+  /** Installierte Version (für Tests; Standard: aus der package.json) */
+  installedVersion?: string;
+  /** Teile des Update-Ablaufs austauschen – Download, npm, Probelauf, Beenden (für Tests) */
+  updateRunner?: Partial<UpdateRunnerOptions>;
 }
+
+/** Diese Anfragen ändern nichts – sie gehen auch während eines Updates durch */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** Pfad so, wie ihn der Router sieht (einmal dekodiert) – sonst ließen sich die Präfix-Prüfungen mit „/api/%61dmin“ umgehen */
@@ -75,8 +83,22 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   const app: FastifyInstance = Fastify(serverOptions);
 
   const db = openDatabase(config.dbFile);
-  const ctx = createContext(db, config, app.log, { fetchReleases: options.fetchReleases });
+  /** Für das Update: sauber herunterfahren und mit dem Neustart-Code enden (hängt etwas, nach 5 s trotzdem) */
+  const exitForUpdate = (code: number) => {
+    setTimeout(() => process.exit(code), 5_000).unref();
+    void app
+      .close()
+      .catch((err) => app.log.error({ err }, 'Beenden vor dem Update nicht sauber'))
+      .finally(() => process.exit(code));
+  };
+  const ctx = createContext(db, config, app.log, {
+    fetchReleases: options.fetchReleases,
+    installed: options.installedVersion,
+    updateRunner: { exit: exitForUpdate, ...options.updateRunner },
+  });
   app.addHook('onClose', async () => {
+    ctx.updateRunner.close();
+    await ctx.updateRunner.idle();
     ctx.webhooks.close();
     ctx.backups.stop();
     ctx.updates.close();
@@ -86,9 +108,14 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
   await ctx.extensions.loadFrom(config.extensionsDir);
   for (const def of options.extensions ?? []) await ctx.extensions.register(def);
-  ctx.extensions.startScheduler(); // regelmäßige Aufgaben (laufen nur für eingeschaltete Extensions)
-  ctx.backups.start(); // tägliche Sicherung (abschaltbar unter Einstellungen)
-  ctx.updates.start(); // täglich nach neuen Versionen sehen (abschaltbar mit ELYSIUM_UPDATE_CHECK=false)
+  // Im Probelauf eines Updates (ELYSIUM_TRIAL=1, an einer Kopie der Datenbank) läuft nichts von selbst
+  if (!config.trial) {
+    ctx.extensions.startScheduler(); // regelmäßige Aufgaben (laufen nur für eingeschaltete Extensions)
+    ctx.backups.start(); // tägliche Sicherung (abschaltbar unter Einstellungen)
+    ctx.updates.start(); // täglich nach neuen Versionen sehen (abschaltbar mit ELYSIUM_UPDATE_CHECK=false)
+    ctx.updates.report(); // Ergebnis eines Updates von eben ins Protokoll
+    void ctx.updateRunner.cleanup(); // Reste abgebrochener Updates wegräumen
+  }
 
   // ---------------------------------------------------------------- Sicherheit
 
@@ -138,6 +165,13 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await app.register(multipart);
 
   app.decorateRequest('auth', null);
+
+  // Während des Updates (Sicherung bis Neustart, wenige Sekunden) wird nichts gespeichert – sonst fehlte es in der
+  // Sicherung bzw. ginge beim automatischen Rückfall verloren. Lesen, Anmelden und Abmelden gehen weiter.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!ctx.updateRunner.locked || READ_METHODS.has(req.method) || pathOf(req.url).startsWith('/api/auth/')) return;
+    return reply.code(503).header('retry-after', '30').send({ error: 'UPDATING', message: UPDATE_MESSAGES.locked });
+  });
 
   app.addHook('onRequest', async (req) => {
     req.auth = null;

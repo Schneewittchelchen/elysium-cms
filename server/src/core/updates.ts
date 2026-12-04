@@ -19,6 +19,8 @@ import type { SettingsService } from './settings';
 
 export const RELEASES_URL = 'https://api.github.com/repos/Schneewittchelchen/elysium-cms/releases';
 const CACHE_KEY = 'updates.cache';
+/** Zeitpunkt des zuletzt protokollierten Update-Ergebnisses */
+const REPORTED_KEY = 'updates.reported';
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 /** Release-Notizen werden gekürzt gespeichert – sie landen in den Einstellungen */
@@ -42,12 +44,16 @@ export type Blocker = 'docker' | 'git' | 'no-launcher' | 'readonly' | 'check-dis
 
 export type UpdateStep = 'check' | 'download' | 'prepare' | 'trial' | 'backup' | 'handover';
 
-/** Fortschritt eines laufenden Updates (gefüllt vom Update-Ablauf) */
+/** Fortschritt eines laufenden Updates (gefüllt vom Update-Ablauf, siehe `update-runner.ts`) */
 export type UpdateProgress = {
   version: string;
   step: UpdateStep;
   startedAt: string;
-  error: { code: UpdateErrorCode; message: string } | null;
+  /**
+   * Abgebrochen: `message` ist der fertige deutsche Text. Enthält er eingesetzte Werte, stehen Vorlage (mit `{0}` …)
+   * und Werte zusätzlich in `template`/`args` – damit übersetzt die Oberfläche die Meldung (Schlüssel = Vorlage).
+   */
+  error: { code: UpdateErrorCode; message: string; template?: string; args?: string[] } | null;
 };
 
 export type UpdateStatus = {
@@ -67,6 +73,21 @@ export type UpdateStatus = {
 
 type Cache = { checkedAt: string; releases: ReleaseInfo[] };
 
+/**
+ * `data/updates/last-run.json`: schreibt der Update-Ablauf kurz vor der Übergabe an den Wächter – wer was angestoßen
+ * hat, mit welcher Sicherung und welchem Stand der Datenbank (für Protokoll und „Zurück zur vorherigen Version“).
+ */
+export type LastRun = {
+  mode: 'update' | 'rollback';
+  version: string;
+  previousVersion: string;
+  backup: string | null;
+  /** Höchste angewandte Migration beim Anlegen der Sicherung */
+  schema: number;
+  userId: number | null;
+  at: string;
+};
+
 export interface UpdateServiceDeps {
   settings: SettingsService;
   log: FastifyBaseLogger;
@@ -75,6 +96,8 @@ export interface UpdateServiceDeps {
   fetchReleases?: () => Promise<unknown[]>;
   /** Installierte Version (Standard: aus der package.json) */
   installed?: string;
+  /** Eintrag ins Aktivitätsprotokoll (für das Ergebnis eines Updates nach dem Neustart) */
+  audit?: (userId: number | null, action: string, summary: string) => void;
 }
 
 /** Steht unter `### Breaking changes` (Groß/Klein egal) mindestens eine Zeile, bevor die nächste Überschrift kommt? */
@@ -91,6 +114,31 @@ export function hasBreakingChanges(notes: string): boolean {
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
+
+function readJson(file: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/** `data/updates/` – dieselbe Regel wie im Wächter (`updatesDir` in launcher.mjs): unter dem Datenordner */
+export const updatesDirOf = (config: Pick<AppConfig, 'dataDir'>) => path.join(config.dataDir, 'updates');
+
+export function readLastRun(config: Pick<AppConfig, 'dataDir'>): LastRun | null {
+  const raw = readJson(path.join(updatesDirOf(config), 'last-run.json')) as Partial<LastRun> | null;
+  if (!raw || (raw.mode !== 'update' && raw.mode !== 'rollback') || typeof raw.version !== 'string') return null;
+  return {
+    mode: raw.mode,
+    version: raw.version,
+    previousVersion: typeof raw.previousVersion === 'string' ? raw.previousVersion : '',
+    backup: typeof raw.backup === 'string' && raw.backup ? raw.backup : null,
+    schema: typeof raw.schema === 'number' ? raw.schema : 0,
+    userId: typeof raw.userId === 'number' ? raw.userId : null,
+    at: typeof raw.at === 'string' ? raw.at : '',
+  };
+}
 
 /** Ein Release-Objekt der GitHub-API → `ReleaseInfo`; Entwürfe, fremde Tags und Releases ohne Paket → null */
 export function toReleaseInfo(raw: unknown): ReleaseInfo | null {
@@ -145,6 +193,8 @@ export class UpdateService {
   private readonly log: FastifyBaseLogger;
   private readonly config: AppConfig;
   private readonly fetchReleases: () => Promise<unknown[]>;
+  private readonly audit: (userId: number | null, action: string, summary: string) => void;
+  private progressOf: () => UpdateProgress | null = () => null;
   readonly installed: string;
   private running: Promise<void> | null = null;
   private first: ReturnType<typeof setTimeout> | null = null;
@@ -160,6 +210,7 @@ export class UpdateService {
     this.log = deps.log;
     this.config = deps.config;
     this.installed = deps.installed ?? APP_VERSION;
+    this.audit = deps.audit ?? (() => {});
     const feed = !deps.config.production ? deps.config.updateFeed : null;
     this.fetchReleases = deps.fetchReleases ?? (feed ? async () => fromFeed(feed) : () => fetchFromGitHub(this.abort.signal));
   }
@@ -205,6 +256,11 @@ export class UpdateService {
       .sort((a, b) => compareVersions(b.version, a.version));
   }
 
+  /** Eine in Frage kommende neuere Version (aus der letzten Prüfung) – oder null */
+  release(version: string): ReleaseInfo | null {
+    return this.newer().find((r) => r.version === version) ?? null;
+  }
+
   /** Für Seitenleiste und Übersicht: gibt es eine neuere Version? (ohne Dateien zu lesen) */
   available(): { available: boolean; version: string | null } {
     const latest = this.newer()[0];
@@ -226,9 +282,63 @@ export class UpdateService {
     return out;
   }
 
-  /** Fortschritt eines laufenden Updates – kommt mit dem Update-Ablauf; bis dahin läuft nie eins */
+  /** Der Update-Ablauf meldet hier seinen Fortschritt an (siehe context.ts) */
+  setProgressSource(fn: () => UpdateProgress | null): void {
+    this.progressOf = fn;
+  }
+
+  /** Fortschritt des Update-Ablaufs (auch ein abgebrochener, mit Fehler) */
   private progress(): UpdateProgress | null {
-    return null;
+    return this.progressOf();
+  }
+
+  /** Läuft gerade ein Update (ohne Fehler abgebrochene zählen nicht)? */
+  private updating(): boolean {
+    const p = this.progress();
+    return !!p && !p.error;
+  }
+
+  /** Ergebnis des letzten Updates bzw. der letzten Rückkehr, vom Wächter in `data/updates/result.json` geschrieben */
+  lastResult(): UpdateStatus['lastResult'] {
+    const raw = readJson(path.join(updatesDirOf(this.config), 'result.json')) as Record<string, unknown> | null;
+    if (!raw || typeof raw.ok !== 'boolean' || typeof raw.version !== 'string' || typeof raw.at !== 'string') return null;
+    return { ok: raw.ok, version: raw.version, message: typeof raw.message === 'string' ? raw.message : '', at: raw.at };
+  }
+
+  /** Aufbewahrte vorherige Version (`data/updates/previous/.version`) – dahin führt „Zurück zur vorherigen Version“ */
+  previous(): string | null {
+    try {
+      const version = fs.readFileSync(path.join(updatesDirOf(this.config), 'previous', '.version'), 'utf8').trim();
+      return version && parseTag(version) ? version : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Schreibt das Ergebnis des letzten Updates (oder der Rückkehr) einmal ins Aktivitätsprotokoll – beim Start und bei
+   * jeder Statusabfrage aufgerufen; gemerkt wird der Zeitpunkt des Ergebnisses. Wirft nie.
+   */
+  report(): void {
+    try {
+      const result = this.lastResult();
+      if (!result || this.settings.get<string | null>(REPORTED_KEY, null) === result.at) return;
+      this.settings.set(REPORTED_KEY, result.at);
+      const run = readLastRun(this.config);
+      const rollback = run?.mode === 'rollback' && run.version === result.version;
+      const userId = run && run.version === result.version ? run.userId : null;
+      const why = result.message ? `: ${result.message}` : '';
+      const summary = rollback
+        ? result.ok
+          ? `Zurück zu Version ${result.version}`
+          : `Zurück zu Version ${result.version} hat nicht geklappt${why}`
+        : result.ok
+          ? `Update auf Version ${result.version} abgeschlossen`
+          : `Update auf Version ${result.version} hat nicht geklappt, die vorherige Version läuft wieder${why}`;
+      this.audit(userId, rollback ? 'system.rollback' : result.ok ? 'system.update' : 'system.update.failed', summary);
+    } catch (err) {
+      this.log.warn({ err }, 'Ergebnis des Updates ließ sich nicht protokollieren');
+    }
   }
 
   /**
@@ -238,6 +348,8 @@ export class UpdateService {
    * Wirft nie: Im Zweifel bleibt der letzte Stand.
    */
   private async changedFiles(): Promise<string[]> {
+    // Während eines Updates nie neu berechnen – auch nicht, wenn das Manifest gerade erst auftaucht
+    if (this.updating()) return this.changed?.files ?? [];
     const file = path.join(this.config.projectDir, '.elysium', 'manifest.json');
     let key: string | null;
     try {
@@ -247,7 +359,6 @@ export class UpdateService {
       return this.changed?.files ?? [];
     }
     if (!key) return [];
-    if (this.changed && this.progress()) return this.changed.files;
     if (this.changed?.key === key && Date.now() - this.changed.at < CHANGED_FILES_TTL) return this.changed.files;
     if (this.changing) return this.changing;
     this.changing = (async () => {
@@ -267,6 +378,7 @@ export class UpdateService {
   }
 
   async status(): Promise<UpdateStatus> {
+    this.report();
     const newer = this.newer();
     return {
       installed: this.installed,
@@ -276,8 +388,8 @@ export class UpdateService {
       blockers: this.blockers(),
       changedFiles: await this.changedFiles(),
       progress: this.progress(),
-      lastResult: null,
-      previous: null,
+      lastResult: this.lastResult(),
+      previous: this.previous(),
     };
   }
 

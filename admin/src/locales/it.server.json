@@ -99,5 +99,21 @@
  "Die Adresse der Delivery-API zum Kopieren – für die Entwicklung des Frontends.": "L’indirizzo della Delivery API da copiare – per sviluppare il frontend.",
  "Die letzten Aufträge an den Assistenten und was daraus geworden ist.": "Le ultime richieste all’assistente e com’è andata.",
  "Formular-Einsendungen": "Invii dei moduli",
- "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "Quanti nuovi invii ci sono – con gli ultimi quattro."
+ "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "Quanti nuovi invii ci sono – con gli ultimi quattro.",
+ "Elysium CMS wird gerade aktualisiert – bitte versuche es in einer Minute noch einmal.": "Elysium CMS è in fase di aggiornamento – riprova tra un minuto.",
+ "Es läuft gerade schon ein Update.": "È già in corso un aggiornamento.",
+ "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "Su questo server non è possibile aggiornare con un clic.",
+ "Diese Version gibt es nicht (mehr). Bitte sieh zuerst nach neuen Versionen.": "Questa versione non esiste (più). Cerca prima le nuove versioni.",
+ "Diese Version bringt größere Änderungen mit. Bitte lies die Hinweise und bestätige, dass du sie gelesen hast.": "Questa versione porta modifiche importanti. Leggi le note e conferma di averle lette.",
+ "Es ist keine vorherige Version aufbewahrt.": "Non è stata conservata nessuna versione precedente.",
+ "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "Il backup di prima dell’aggiornamento non esiste più. Senza di esso la versione precedente non può essere ripristinata in modo sicuro.",
+ "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "L’aggiornamento scaricato è incompleto o danneggiato. Non è stato modificato nulla – riprova più tardi.",
+ "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "Non è stato possibile scaricare l’aggiornamento. Non è stato modificato nulla – riprova più tardi.",
+ "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "Sul server non c’è abbastanza spazio libero. Non è stato modificato nulla.",
+ "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "Sul server non c’è abbastanza spazio libero: l’aggiornamento richiede circa {0}, liberi sono {1}. Non è stato modificato nulla.",
+ "Version {0} braucht eine neuere Node.js-Version ({1}), auf dem Server läuft {2}. Bitte zuerst Node.js aktualisieren – es wurde nichts verändert.": "La versione {0} richiede una versione più recente di Node.js ({1}), sul server gira {2}. Aggiorna prima Node.js – non è stato modificato nulla.",
+ "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "Non è stato possibile completare l’installazione della nuova versione. Non è stato modificato nulla – riprova più tardi.",
+ "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "Non è stato possibile avviare la nuova versione in prova. Non è stato modificato nulla.",
+ "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "L’estensione «{0}» non si avvia con la versione {1}: {2}",
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Non è stato possibile creare un backup prima dell’aggiornamento. Non è stato modificato nulla."
 }

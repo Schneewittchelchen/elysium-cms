@@ -1,13 +1,19 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
 
 /**
  * Update-Assistent:
- *   GET  /api/admin/update        → Stand (installierte und neue Versionen, Gründe gegen ein Ein-Klick-Update)
- *   POST /api/admin/update/check  → jetzt bei GitHub nachsehen, dann der Stand
- *   GET  /api/admin/update/badge  → nur „gibt es etwas Neues?“ für Seitenleiste und Übersicht (für alle Angemeldeten,
- *                                   aber nur wer Einstellungen verwalten darf, bekommt `available: true`)
+ *   GET  /api/admin/update          → Stand (installierte und neue Versionen, Gründe gegen ein Ein-Klick-Update,
+ *                                     Fortschritt eines laufenden Updates, Ergebnis des letzten)
+ *   POST /api/admin/update/check    → jetzt bei GitHub nachsehen, dann der Stand
+ *   GET  /api/admin/update/badge    → nur „gibt es etwas Neues?“ für Seitenleiste und Übersicht (für alle Angemeldeten,
+ *                                     aber nur wer Einstellungen verwalten darf, bekommt `available: true`)
+ *   POST /api/admin/update/start    → { version, acceptBreaking } Update anstoßen → 202; läuft im Hintergrund
+ *                                     (409 `busy` / `not-allowed`, 422 `breaking` ohne Bestätigung)
+ *   POST /api/admin/update/rollback → zurück zur aufbewahrten vorherigen Version → 202
+ *   GET  /api/trial/health          → nur im Probelauf (ELYSIUM_TRIAL=1): laden alle eingeschalteten Extensions?
  */
 export async function updateRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/admin/update', { preHandler: guard('settings.manage') }, async () => ctx.updates.status());
@@ -22,4 +28,32 @@ export async function updateRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!authOf(req).can('settings.manage')) return { available: false, version: null };
     return ctx.updates.available();
   });
+
+  const startBody = z.object({ version: z.string().trim().min(1).max(64), acceptBreaking: z.boolean().optional().default(false) });
+  app.post('/api/admin/update/start', { preHandler: guard('settings.manage') }, async (req, reply) => {
+    const { version, acceptBreaking } = startBody.parse(req.body ?? {});
+    ctx.updateRunner.start(version, { acceptBreaking, userId: authOf(req).user.id });
+    return reply.code(202).send({ progress: ctx.updateRunner.progress });
+  });
+
+  app.post('/api/admin/update/rollback', { preHandler: guard('settings.manage') }, async (req, reply) => {
+    ctx.updateRunner.rollback(authOf(req).user.id);
+    return reply.code(202).send({ progress: ctx.updateRunner.progress });
+  });
+
+  // Gesundheit im Probelauf: Navigation aus der (kopierten) Datenbank lesbar, eingeschaltete Extensions geladen.
+  // Den Server des Probelaufs erreicht nur der Update-Ablauf (lauscht nur lokal, auf einem zufälligen Port).
+  if (ctx.config.trial) {
+    app.get('/api/trial/health', async () => {
+      let ok = true;
+      try {
+        await ctx.delivery.navigation({ preview: false, baseUrl: 'http://127.0.0.1', mounts: null });
+      } catch (err) {
+        ctx.log.error({ err }, 'Probelauf: Navigation lässt sich nicht lesen');
+        ok = false;
+      }
+      const extensionErrors = ctx.extensions.failures();
+      return { ok: ok && extensionErrors.length === 0, extensionErrors };
+    });
+  }
 }

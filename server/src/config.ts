@@ -55,6 +55,11 @@ export interface AppConfig {
   updateCheck: boolean;
   /** Releases aus dieser JSON-Datei statt von GitHub (ELYSIUM_UPDATE_FEED, nur außerhalb des Produktivbetriebs) */
   updateFeed: string | null;
+  /**
+   * Probelauf einer neuen Version vor dem Update (ELYSIUM_TRIAL=1, setzt der Update-Ablauf): an einer Kopie der
+   * Datenbank, ohne Seiteneffekte – keine Sicherungen, keine geplanten Aufgaben, keine Webhooks, kein `ctx.post`.
+   */
+  trial: boolean;
 }
 
 /**
@@ -96,6 +101,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     projectDir: ROOT_DIR,
     updateCheck: env.ELYSIUM_UPDATE_CHECK !== 'false',
     updateFeed: env.ELYSIUM_UPDATE_FEED && env.NODE_ENV !== 'production' ? path.resolve(env.ELYSIUM_UPDATE_FEED) : null,
+    trial: env.ELYSIUM_TRIAL === '1',
     ...overrides,
   };
 }

@@ -102,9 +102,12 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
       running = false;
     }
   }
-  const timer = setInterval(() => void runDue().catch((err) => ctx.log.error(err)), CHECK_MS);
-  timer.unref();
-  app.addHook('onClose', async () => clearInterval(timer));
+  // Im Probelauf eines Updates geht nichts von selbst online (Kopie der Datenbank, keine Seiteneffekte)
+  if (!ctx.config.trial) {
+    const timer = setInterval(() => void runDue().catch((err) => ctx.log.error(err)), CHECK_MS);
+    timer.unref();
+    app.addHook('onClose', async () => clearInterval(timer));
+  }
 
   // ---------------------------------------------------------------- Routen
   const mountsOf = (req: FastifyRequest) => authOf(req).user.pageMounts;

@@ -99,5 +99,21 @@
  "Die Adresse der Delivery-API zum Kopieren – für die Entwicklung des Frontends.": "L’adresse de l’API de diffusion à copier – pour développer le frontend.",
  "Die letzten Aufträge an den Assistenten und was daraus geworden ist.": "Les dernières demandes à l’assistant et leur résultat.",
  "Formular-Einsendungen": "Envois de formulaires",
- "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "Nombre de nouveaux envois – avec les quatre derniers."
+ "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "Nombre de nouveaux envois – avec les quatre derniers.",
+ "Elysium CMS wird gerade aktualisiert – bitte versuche es in einer Minute noch einmal.": "Elysium CMS est en cours de mise à jour – merci de réessayer dans une minute.",
+ "Es läuft gerade schon ein Update.": "Une mise à jour est déjà en cours.",
+ "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "Une mise à jour en un clic n’est pas possible sur ce serveur.",
+ "Diese Version gibt es nicht (mehr). Bitte sieh zuerst nach neuen Versionen.": "Cette version n’est pas (ou plus) disponible. Recherche d’abord les nouvelles versions.",
+ "Diese Version bringt größere Änderungen mit. Bitte lies die Hinweise und bestätige, dass du sie gelesen hast.": "Cette version apporte des changements importants. Lis les notes et confirme que tu les as lues.",
+ "Es ist keine vorherige Version aufbewahrt.": "Aucune version précédente n’a été conservée.",
+ "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "La sauvegarde d’avant la mise à jour n’existe plus. Sans elle, la version précédente ne peut pas être restaurée en toute sécurité.",
+ "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "La mise à jour téléchargée est incomplète ou endommagée. Rien n’a été modifié – réessaie plus tard.",
+ "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "La mise à jour n’a pas pu être téléchargée. Rien n’a été modifié – réessaie plus tard.",
+ "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "Il n’y a pas assez d’espace libre sur le serveur. Rien n’a été modifié.",
+ "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "Il n’y a pas assez d’espace libre sur le serveur : la mise à jour a besoin d’environ {0}, {1} sont libres. Rien n’a été modifié.",
+ "Version {0} braucht eine neuere Node.js-Version ({1}), auf dem Server läuft {2}. Bitte zuerst Node.js aktualisieren – es wurde nichts verändert.": "La version {0} nécessite une version plus récente de Node.js ({1}), le serveur utilise {2}. Mets d’abord Node.js à jour – rien n’a été modifié.",
+ "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "La nouvelle version n’a pas pu être entièrement installée. Rien n’a été modifié – réessaie plus tard.",
+ "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "La nouvelle version n’a pas pu démarrer lors de l’essai. Rien n’a été modifié.",
+ "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "L’extension « {0} » ne démarre pas avec la version {1} : {2}",
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Aucune sauvegarde n’a pu être créée avant la mise à jour. Rien n’a été modifié."
 }

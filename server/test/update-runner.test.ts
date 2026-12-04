@@ -1,0 +1,548 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createTestApp, type TestApp } from './helpers';
+import { ROOT_DIR } from '../src/config';
+import { APP_VERSION } from '../src/lib/version';
+import { BackupService } from '../src/core/backups';
+import { ExtensionManager } from '../src/extensions/manager';
+import { UpdateService } from '../src/core/updates';
+import { defaultDownload, nodeSatisfies, runTrialServer, type UpdateRunnerOptions } from '../src/core/update-runner';
+import { UpdateError } from '../src/core/update-files';
+import { defineExtension, type ExtensionDefinition } from '../src/extensions/sdk';
+
+/**
+ * Update ausführen: Herunterladen (hier: aus einem im Test gebauten Release-Paket), prüfen, im Nebenordner
+ * vorbereiten, Probelauf, Sicherung, Übergabe an den Wächter – und die Sperre für schreibende Anfragen.
+ */
+const V = APP_VERSION;
+const INSTALLED = '0.0.1';
+
+const temps: string[] = [];
+const tmp = (prefix = 'elysium-runner-') => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temps.push(dir);
+  return dir;
+};
+const write = (file: string, content: string) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+};
+const readJson = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+let t: TestApp | undefined;
+let receiver: http.Server | null = null;
+const cleanups: (() => unknown)[] = [];
+afterEach(async () => {
+  for (const fn of cleanups.splice(0).reverse()) await fn();
+  // Ein Update, das noch läuft (z. B. bei einem fehlgeschlagenen Test), erst ausklingen lassen
+  await t?.ctx.updateRunner.idle();
+  await t?.close();
+  t = undefined;
+  await new Promise((r) => (receiver ? receiver.close(r) : r(null)));
+  receiver = null;
+  vi.restoreAllMocks();
+  for (const dir of temps.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// Das Release-Paket der aktuellen Version, einmal für alle Tests gebaut (ohne Oberfläche)
+let releaseDir = '';
+beforeAll(() => {
+  releaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-runner-release-'));
+  execFileSync('node', [path.join(ROOT_DIR, 'scripts', 'build-release.mjs'), releaseDir], {
+    cwd: ROOT_DIR,
+    env: { ...process.env, ELYSIUM_SKIP_ADMIN_BUILD: '1' },
+    stdio: 'pipe',
+  });
+}, 120_000);
+afterAll(() => fs.rmSync(releaseDir, { recursive: true, force: true }));
+
+/** Release, wie es die GitHub-API liefert */
+function feedRelease(body = `Neu in ${V}`) {
+  const base = `https://github.com/Schneewittchelchen/elysium-cms/releases/download/v${V}`;
+  const files = [`elysium-cms-${V}.tar.gz`, `elysium-cms-${V}.tar.gz.sha256`, 'manifest.json'];
+  return {
+    tag_name: `v${V}`,
+    name: `Elysium CMS ${V}`,
+    body,
+    draft: false,
+    prerelease: V.includes('-'),
+    published_at: '2026-12-01T10:00:00Z',
+    assets: files.map((name) => ({ name, browser_download_url: `${base}/${name}` })),
+  };
+}
+
+/** Download-Attrappe: holt die Datei aus dem lokal gebauten Paket (statt von GitHub) */
+const fromRelease = async (url: string, file: string) => {
+  fs.copyFileSync(path.join(releaseDir, path.basename(new URL(url).pathname)), file);
+};
+
+/** Öffentliches Formular einer Extension (wie das Absenden bei „forms“) */
+const formExtension: ExtensionDefinition = defineExtension({
+  name: 'testform',
+  version: '1.0.0',
+  setup(ctx) {
+    ctx.routes(async (app) => {
+      app.post('/submit', async () => ({ ok: true }));
+      app.get('/send', async () => {
+        await ctx.post('http://127.0.0.1:9/hook', { hallo: 1 });
+        return { sent: true };
+      });
+    });
+  },
+});
+
+async function setup(opts: { runner?: Partial<UpdateRunnerOptions>; body?: string; config?: Record<string, unknown>; projectManifest?: Record<string, string> } = {}) {
+  const project = tmp();
+  // Eigene Extension (mit eigenem node_modules) neben dem Programm, dazu .env
+  write(path.join(project, 'extensions/own/README.md'), 'eigene Extension\n');
+  write(path.join(project, 'extensions/own/node_modules/dep/index.js'), 'module.exports = 1;\n');
+  write(path.join(project, '.env'), 'LOG_LEVEL=warn\n');
+  if (opts.projectManifest) write(path.join(project, '.elysium/manifest.json'), JSON.stringify({ version: INSTALLED, createdAt: '2026-01-01T00:00:00Z', files: opts.projectManifest }));
+  const exit = vi.fn();
+  const trial = vi.fn(async () => ({ ok: true, extensionErrors: [] as { name: string; error: string }[] }));
+  t = await createTestApp({
+    config: { projectDir: project, launcher: true, extensionsDir: path.join(project, 'extensions'), ...opts.config },
+    fetchReleases: async () => [feedRelease(opts.body)],
+    installedVersion: INSTALLED,
+    extensions: [formExtension],
+    updateRunner: { download: fromRelease, install: async () => {}, trial, exit, ...opts.runner },
+  });
+  // Die Test-Extension einschalten
+  await t.req({ method: 'POST', url: '/api/admin/extensions/testform/enable', cookie: t.token });
+  await t.ctx.updates.check(true);
+  const updates = path.join(t.ctx.config.dataDir, 'updates');
+  return { project, exit, trial, updates };
+}
+
+const start = (payload: Record<string, unknown> = { version: V }) => t!.req({ method: 'POST', url: '/api/admin/update/start', payload, cookie: t!.token });
+
+/** Wartet, bis das Update fertig ist: Fehler gesetzt oder Neustart angefordert */
+async function settle(exit: ReturnType<typeof vi.fn>) {
+  for (let i = 0; i < 600; i++) {
+    const p = t!.ctx.updateRunner.progress;
+    if (p?.error || exit.mock.calls.length) return p!;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  throw new Error('Update wurde nicht fertig');
+}
+
+describe('Update ausführen', () => {
+  it('Erfolg: Nebenordner vorbereitet, Sicherung „update“, Übergabe an den Wächter, Neustart mit 75', async () => {
+    const { exit, trial, updates, project } = await setup();
+    const res = await start();
+    expect(res.statusCode).toBe(202);
+    const p = await settle(exit);
+    expect(p).toMatchObject({ version: V, step: 'handover', error: null });
+    expect(exit).toHaveBeenCalledWith(75);
+
+    const handover = readJson(path.join(updates, 'handover.json'));
+    const manifest = readJson(path.join(releaseDir, 'manifest.json')) as { files: Record<string, string> };
+    expect(handover).toMatchObject({ mode: 'update', version: V, previousVersion: INSTALLED });
+    expect(path.isAbsolute(handover.staged)).toBe(true);
+    expect(handover.staged).toBe(path.join(updates, V, `elysium-cms-${V}`));
+    // Ohne Manifest der Installation gelten die Dateien des neuen Manifests als Programmdateien
+    expect([...handover.files].sort()).toEqual(Object.keys(manifest.files).sort());
+    // Neues Manifest liegt für die nächste Version bereit, eigene Extension ohne node_modules, .env kopiert
+    expect(readJson(path.join(handover.staged, '.elysium/manifest.json')).version).toBe(V);
+    expect(fs.existsSync(path.join(handover.staged, 'extensions/own/README.md'))).toBe(true);
+    expect(fs.existsSync(path.join(handover.staged, 'extensions/own/node_modules'))).toBe(false);
+    expect(fs.existsSync(path.join(handover.staged, '.env'))).toBe(true);
+    // node_modules der eigenen Extension bleibt, wo es ist
+    expect(fs.existsSync(path.join(project, 'extensions/own/node_modules/dep/index.js'))).toBe(true);
+
+    // Sicherung vor dem Update – von der Aufräumung ausgenommen, mit Kennzeichnung
+    const backup = t!.ctx.backups.list().find((b) => b.name === handover.backup);
+    expect(backup).toMatchObject({ kind: 'update', label: `vor Update auf ${V}` });
+
+    // Probelauf mit Kopie der Datenbank im Probeordner und eigenem Extension-Ordner
+    expect(trial).toHaveBeenCalledTimes(1);
+    const trialOpts = (trial.mock.calls[0] as unknown as [{ staged: string; dataDir: string; extensionsDir: string }])[0];
+    expect(trialOpts.staged).toBe(handover.staged);
+    expect(trialOpts.dataDir).toBe(path.join(updates, 'trial'));
+    expect(trialOpts.extensionsDir).toBe(path.join(handover.staged, 'extensions'));
+    // Probeordner ist danach weg
+    expect(fs.existsSync(path.join(updates, 'trial'))).toBe(false);
+
+    const audit = t!.ctx.db.prepare("SELECT action, summary FROM audit_log WHERE action LIKE 'system.update%'").all() as { action: string; summary: string }[];
+    expect(audit.some((a) => a.summary.includes(V))).toBe(true);
+  }, 60_000);
+
+  it('mit Manifest der Installation: Programmdateien der laufenden Version kommen aus .elysium/manifest.json', async () => {
+    const hash = 'a'.repeat(64);
+    const { exit, updates } = await setup({ projectManifest: { 'package.json': hash, 'server/src/alt.ts': hash } });
+    expect((await start()).statusCode).toBe(202);
+    await settle(exit);
+    expect(readJson(path.join(updates, 'handover.json')).files.sort()).toEqual(['package.json', 'server/src/alt.ts']);
+  }, 60_000);
+
+  it('falsche Prüfsumme → checksum, Download-Ordner weg, keine Übergabe', async () => {
+    const download = async (url: string, file: string) => {
+      if (file.endsWith('.sha256')) fs.writeFileSync(file, `${'0'.repeat(64)}  elysium-cms-${V}.tar.gz\n`);
+      else await fromRelease(url, file);
+    };
+    const { exit, updates } = await setup({ runner: { download } });
+    expect((await start()).statusCode).toBe(202);
+    const p = await settle(exit);
+    expect(p.error?.code).toBe('checksum');
+    expect(p.error?.message).toMatch(/beschädigt/);
+    expect(fs.existsSync(path.join(updates, V))).toBe(false);
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+    expect(t!.ctx.updateRunner.locked).toBe(false);
+    expect(exit).not.toHaveBeenCalled();
+    // Fehler steht auch im Stand für die Oberfläche
+    expect((await t!.req({ method: 'GET', url: '/api/admin/update', cookie: t!.token })).json().progress.error.code).toBe('checksum');
+  }, 60_000);
+
+  it('Probelauf meldet eine kaputte Extension → trial mit Namen, alles aufgeräumt', async () => {
+    const trial = async () => ({ ok: false, extensionErrors: [{ name: 'newsletter', error: 'boom' }] });
+    const { exit, updates, project } = await setup({ runner: { trial } });
+    expect((await start()).statusCode).toBe(202);
+    const p = await settle(exit);
+    expect(p.error?.code).toBe('trial');
+    expect(p.error?.message).toContain('newsletter');
+    expect(p.error?.message).toBe(`Die Extension „newsletter“ startet mit Version ${V} nicht: boom`);
+    expect(p.error).toMatchObject({ template: 'Die Extension „{0}“ startet mit Version {1} nicht: {2}', args: ['newsletter', V, 'boom'] });
+    expect(fs.existsSync(path.join(updates, V))).toBe(false);
+    expect(fs.existsSync(path.join(updates, 'trial'))).toBe(false);
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+    expect(t!.ctx.backups.list().some((b) => b.kind === 'update')).toBe(false);
+    const audit = t!.ctx.db.prepare("SELECT summary FROM audit_log WHERE action = 'system.update.failed'").all() as { summary: string }[];
+    expect(audit).toHaveLength(1);
+    // Beim Aufräumen wurde nur die Verknüpfung entfernt – das node_modules der eigenen Extension ist unversehrt
+    expect(fs.readFileSync(path.join(project, 'extensions/own/node_modules/dep/index.js'), 'utf8')).toBe('module.exports = 1;\n');
+    // Danach lässt sich sofort neu starten
+    expect(t!.ctx.updateRunner.locked).toBe(false);
+    expect((await start()).statusCode).toBe(202);
+    await settle(exit);
+  }, 60_000);
+
+  it('Probelauf ohne Antwort → trial mit allgemeiner Meldung', async () => {
+    const { exit } = await setup({ runner: { trial: async () => ({ ok: false, extensionErrors: [] }) } });
+    await start();
+    const p = await settle(exit);
+    expect(p.error).toMatchObject({ code: 'trial', message: 'Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.' });
+  }, 60_000);
+
+  it('Installation der Bausteine scheitert → install, ohne Technik-Details in der Meldung', async () => {
+    const install = async () => {
+      throw new Error('npm ERR! code ENOENT exit code 1');
+    };
+    const { exit, updates } = await setup({ runner: { install } });
+    await start();
+    const p = await settle(exit);
+    expect(p.error?.code).toBe('install');
+    expect(p.error?.message).not.toMatch(/npm|ENOENT|exit code/);
+    expect(fs.existsSync(path.join(updates, V))).toBe(false);
+  }, 60_000);
+
+  it('zu wenig Speicherplatz → space, nichts heruntergeladen', async () => {
+    const download = vi.fn(fromRelease);
+    const { exit, updates } = await setup({ runner: { freeBytes: () => 0, download } });
+    await start();
+    const p = await settle(exit);
+    expect(p.error?.code).toBe('space');
+    expect(p.error?.message).toMatch(/Speicherplatz/);
+    expect(download).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(updates, V))).toBe(false);
+  }, 60_000);
+
+  it('zu alte Node-Version → node', async () => {
+    const { exit } = await setup({ runner: { nodeVersion: '18.0.0' } });
+    await start();
+    const p = await settle(exit);
+    expect(p.error?.code).toBe('node');
+    expect(p.error?.message).toContain('18.0.0');
+  }, 60_000);
+
+  it('zweiter Start während des ersten → 409 busy', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const download = async (url: string, file: string) => {
+      await gate;
+      await fromRelease(url, file);
+    };
+    const { exit } = await setup({ runner: { download } });
+    cleanups.push(release); // auch wenn eine Erwartung scheitert: Download freigeben, damit das Update endet
+    expect((await start()).statusCode).toBe(202);
+    const second = await start();
+    expect(second.statusCode).toBe(409);
+    expect(second.json().error).toBe('busy');
+    for (let i = 0; i < 200 && t!.ctx.updateRunner.progress?.step !== 'download'; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(t!.ctx.updateRunner.progress?.step).toBe('download');
+    expect((await start()).statusCode).toBe(409);
+    // Auch direkt am Ablauf (nicht nur in der Route): nur einer zur Zeit
+    expect(() => t!.ctx.updateRunner.start(V, { acceptBreaking: false, userId: 1 })).toThrow();
+    expect((await t!.req({ method: 'POST', url: '/api/admin/update/rollback', cookie: t!.token })).statusCode).toBe(409);
+    release();
+    expect((await settle(exit)).error).toBeNull();
+  }, 60_000);
+
+  it('Breaking Changes ohne Bestätigung → 422, mit Bestätigung → 202', async () => {
+    const { exit } = await setup({ body: '### Breaking changes\n- Alles neu' });
+    const res = await start({ version: V });
+    expect(res.statusCode).toBe(422);
+    expect(t!.ctx.updateRunner.progress).toBeNull();
+    expect((await start({ version: V, acceptBreaking: true })).statusCode).toBe(202);
+    await settle(exit);
+  }, 60_000);
+
+  it('Gründe gegen ein Ein-Klick-Update → 409 not-allowed; unbekannte Version → 404', async () => {
+    await setup({ config: { launcher: false } });
+    const res = await start();
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('not-allowed');
+    await t!.close();
+    t = undefined;
+    await setup();
+    expect((await start({ version: '9.9.9' })).statusCode).toBe(404);
+  }, 60_000);
+
+  it('nur mit settings.manage', async () => {
+    await setup();
+    expect((await t!.req({ method: 'POST', url: '/api/admin/update/start', payload: { version: V } })).statusCode).toBe(401);
+  }, 60_000);
+});
+
+describe('Sperre während des Updates', () => {
+  it('schreibende Anfragen → 503 UPDATING; Lesen, Anmeldung und Abmelden gehen weiter', async () => {
+    const { exit } = await setup();
+    await start();
+    await settle(exit);
+    expect(t!.ctx.updateRunner.locked).toBe(true);
+
+    const put = await t!.req({ method: 'PUT', url: '/api/admin/pages/1', payload: { title: 'x' }, cookie: t!.token });
+    expect(put.statusCode).toBe(503);
+    expect(put.headers['retry-after']).toBe('30');
+    expect(put.json()).toEqual({ error: 'UPDATING', message: 'Elysium CMS wird gerade aktualisiert – bitte versuche es in einer Minute noch einmal.' });
+
+    // Öffentliches Formular-Absenden (Extension-Route, ohne Anmeldung)
+    const form = await t!.app.inject({ method: 'POST', url: '/api/ext/testform/submit', payload: { name: 'x' } });
+    expect(form.statusCode).toBe(503);
+    expect(form.json().error).toBe('UPDATING');
+
+    expect((await t!.req({ method: 'GET', url: '/api/admin/update', cookie: t!.token })).statusCode).toBe(200);
+    expect((await t!.app.inject({ method: 'HEAD', url: '/api/meta' })).statusCode).not.toBe(503);
+    expect((await t!.req({ method: 'POST', url: '/api/auth/logout', cookie: t!.token })).statusCode).not.toBe(503);
+  }, 60_000);
+
+  it('ohne Update keine Sperre', async () => {
+    await setup();
+    expect(t!.ctx.updateRunner.locked).toBe(false);
+    const form = await t!.app.inject({ method: 'POST', url: '/api/ext/testform/submit', payload: { name: 'x' } });
+    expect(form.statusCode).toBe(200);
+  }, 60_000);
+});
+
+describe('Zurück zur vorherigen Version', () => {
+  const keepPrevious = (updates: string, version = '0.0.1') => {
+    write(path.join(updates, 'previous/.version'), version);
+    write(path.join(updates, 'previous/.swap.json'), JSON.stringify({ version: V, previousVersion: version, state: 'swapped', moved: [], installed: [], modulesOld: [], modulesNew: [] }));
+  };
+
+  it('ohne aufbewahrte Version → 409 not-allowed', async () => {
+    await setup();
+    const res = await t!.req({ method: 'POST', url: '/api/admin/update/rollback', cookie: t!.token });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('not-allowed');
+  }, 60_000);
+
+  it('mit aufbewahrter Version → Übergabe „rollback“ und Neustart; Datenbank nur zurück, wenn sich ihr Aufbau geändert hat', async () => {
+    const { exit, updates } = await setup();
+    keepPrevious(updates);
+    // Das Update hat die Datenbank umgebaut: Stand bei der Sicherung war älter
+    const backup = await t!.ctx.backups.create('update', `vor Update auf ${INSTALLED}`);
+    write(path.join(updates, 'last-run.json'), JSON.stringify({ mode: 'update', version: INSTALLED, previousVersion: '0.0.0', backup: backup.name, schema: 0, userId: 1, at: '2026-12-01T10:00:00Z' }));
+    expect(t!.ctx.updates.installed).toBe(INSTALLED);
+    const status = (await t!.req({ method: 'GET', url: '/api/admin/update', cookie: t!.token })).json();
+    expect(status.previous).toBe('0.0.1');
+
+    const res = await t!.req({ method: 'POST', url: '/api/admin/update/rollback', cookie: t!.token });
+    expect(res.statusCode).toBe(202);
+    await settle(exit);
+    expect(exit).toHaveBeenCalledWith(75);
+    const handover = readJson(path.join(updates, 'handover.json'));
+    expect(handover).toMatchObject({ mode: 'rollback', version: '0.0.1', files: [], backup: backup.name, previousVersion: INSTALLED });
+    expect(t!.ctx.updateRunner.locked).toBe(true);
+    expect(readJson(path.join(updates, 'last-run.json'))).toMatchObject({ mode: 'rollback', version: '0.0.1', userId: 1 });
+  }, 60_000);
+
+  it('müsste die Datenbank zurück, aber die Sicherung fehlt → 409, nichts angestoßen', async () => {
+    const { updates } = await setup();
+    keepPrevious(updates);
+    write(path.join(updates, 'last-run.json'), JSON.stringify({ mode: 'update', version: INSTALLED, previousVersion: '0.0.0', backup: 'elysium-20261201-100000', schema: 0, userId: 1, at: '2026-12-01T10:00:00Z' }));
+    const res = await t!.req({ method: 'POST', url: '/api/admin/update/rollback', cookie: t!.token });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('not-allowed');
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+    expect(t!.ctx.updateRunner.locked).toBe(false);
+  }, 60_000);
+
+  it('ohne Umbau der Datenbank bleibt sie, wie sie ist (keine Sicherung in der Übergabe)', async () => {
+    const { exit, updates } = await setup();
+    keepPrevious(updates);
+    const schema = (t!.ctx.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v;
+    write(path.join(updates, 'last-run.json'), JSON.stringify({ mode: 'update', version: INSTALLED, previousVersion: '0.0.0', backup: 'elysium-20261201-100000', schema, userId: 1, at: '2026-12-01T10:00:00Z' }));
+    expect((await t!.req({ method: 'POST', url: '/api/admin/update/rollback', cookie: t!.token })).statusCode).toBe(202);
+    await settle(exit);
+    expect(readJson(path.join(updates, 'handover.json')).backup).toBeUndefined();
+  }, 60_000);
+});
+
+describe('Ergebnis nach dem Neustart', () => {
+  it('liest result.json, schreibt genau einmal ins Protokoll', async () => {
+    const { updates } = await setup();
+    write(path.join(updates, 'last-run.json'), JSON.stringify({ mode: 'update', version: '0.6.0', previousVersion: '0.5.0', backup: 'elysium-20261201-100000', schema: 1, userId: 1, at: '2026-12-01T10:00:00Z' }));
+    write(path.join(updates, 'result.json'), JSON.stringify({ ok: false, version: '0.6.0', message: 'Die neue Version hat sich beim Start sofort wieder beendet.', at: '2026-12-01T10:01:00Z' }));
+    const s1 = await t!.ctx.updates.status();
+    expect(s1.lastResult).toEqual({ ok: false, version: '0.6.0', message: 'Die neue Version hat sich beim Start sofort wieder beendet.', at: '2026-12-01T10:01:00Z' });
+    await t!.ctx.updates.status();
+    const rows = t!.ctx.db.prepare("SELECT user_id, summary FROM audit_log WHERE action LIKE 'system.update%'").all() as { user_id: number; summary: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.summary).toContain('0.6.0');
+    expect(rows[0]!.summary).toContain('sofort wieder beendet');
+    expect(rows[0]!.user_id).toBe(1);
+
+    // Erfolg eines späteren Updates: wieder genau ein Eintrag
+    write(path.join(updates, 'result.json'), JSON.stringify({ ok: true, version: '0.6.1', at: '2026-12-02T10:01:00Z' }));
+    const s2 = await t!.ctx.updates.status();
+    expect(s2.lastResult).toMatchObject({ ok: true, version: '0.6.1', message: '' });
+    await t!.ctx.updates.status();
+    expect((t!.ctx.db.prepare("SELECT COUNT(*) AS c FROM audit_log WHERE action LIKE 'system.update%'").get() as { c: number }).c).toBe(2);
+  }, 60_000);
+});
+
+describe('Probelauf-Modus (ELYSIUM_TRIAL=1)', () => {
+  it('keine geplanten Aufgaben, keine Sicherungen, keine Webhooks, kein ctx.post; Gesundheit unter /api/trial/health', async () => {
+    const backupStart = vi.spyOn(BackupService.prototype, 'start');
+    const updatesStart = vi.spyOn(UpdateService.prototype, 'start');
+    const scheduler = vi.spyOn(ExtensionManager.prototype, 'startScheduler');
+    t = await createTestApp({ demo: true, config: { trial: true, projectDir: tmp() }, extensions: [formExtension] });
+    expect(backupStart).not.toHaveBeenCalled();
+    expect(updatesStart).not.toHaveBeenCalled();
+    expect(scheduler).not.toHaveBeenCalled();
+
+    // Webhook auf einen Empfänger: im Probelauf geht nichts raus
+    const got: string[] = [];
+    receiver = http.createServer((req, res) => {
+      got.push(req.url ?? '');
+      res.end('ok');
+    });
+    await new Promise<void>((r) => receiver!.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(receiver.address() as AddressInfo).port}/hook`;
+    const api = (method: 'GET' | 'POST' | 'PUT', u: string, payload?: unknown) => t!.req({ method, url: u, payload: payload as object, cookie: t!.token });
+    expect((await api('POST', '/api/admin/webhooks', { name: 'Build', url, events: ['page:afterPublish'] })).statusCode).toBe(200);
+    const page = ((await api('GET', '/api/admin/pages')).json() as { id: number }[])[0]!;
+    expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(got).toEqual([]);
+
+    // Extensions können nichts verschicken
+    await api('POST', '/api/admin/extensions/testform/enable');
+    const send = await api('GET', '/api/ext/testform/send');
+    expect(send.statusCode).toBe(500);
+    expect(got).toEqual([]);
+
+    const health = await t!.app.inject({ method: 'GET', url: '/api/trial/health' });
+    expect(health.statusCode).toBe(200);
+    expect(health.json()).toEqual({ ok: true, extensionErrors: [] });
+  }, 60_000);
+
+  it('ohne Probelauf-Modus gibt es /api/trial/health nicht', async () => {
+    t = await createTestApp({ config: { projectDir: tmp() } });
+    expect((await t.app.inject({ method: 'GET', url: '/api/trial/health' })).statusCode).toBe(404);
+  });
+});
+
+describe('Probelauf mit echtem Server', () => {
+  it('startet die vorbereitete Version an einer Kopie der Datenbank, prüft sie und beendet sie wieder', async () => {
+    // „npm ci“ ersetzt: Die Abhängigkeiten des Repos werden verknüpft statt installiert
+    const install = async (dir: string) => {
+      fs.symlinkSync(path.join(ROOT_DIR, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
+    };
+    const trial = vi.fn(runTrialServer);
+    const { exit, updates } = await setup({ runner: { install, trial } });
+    const before = fs.statSync(t!.ctx.config.dbFile).mtimeMs;
+    expect((await start()).statusCode).toBe(202);
+    const p = await settle(exit);
+    expect(p.error).toBeNull();
+    expect(exit).toHaveBeenCalledWith(75);
+    // Der echte Server des Probelaufs lief mit eigenem Datenordner und eigenem Extension-Ordner
+    const opts = trial.mock.calls[0]![0];
+    expect(opts.env).toMatchObject({ ELYSIUM_TRIAL: '1', ELYSIUM_DATA_DIR: path.join(updates, 'trial'), ELYSIUM_SKIP_ENV_FILE: '1', ELYSIUM_UPDATE_CHECK: 'false' });
+    expect(opts.env.ELYSIUM_LAUNCHER).toBeUndefined();
+    expect(await trial.mock.results[0]!.value).toEqual({ ok: true, extensionErrors: [] });
+    expect(fs.existsSync(path.join(updates, 'trial'))).toBe(false);
+    // Verknüpfung zum node_modules der eigenen Extension ist nach dem Probelauf wieder weg
+    const staged = readJson(path.join(updates, 'handover.json')).staged as string;
+    expect(fs.lstatSync(path.join(staged, 'extensions/own/node_modules'), { throwIfNoEntry: false })).toBeUndefined();
+    // Die echte Datenbank hat der Probelauf nicht angefasst (nur die Sicherung liest sie)
+    expect(fs.statSync(t!.ctx.config.dbFile).mtimeMs).toBeGreaterThanOrEqual(before);
+    expect(fs.readdirSync(path.join(t!.ctx.config.dataDir)).filter((f) => f.endsWith('.bak.sqlite'))).toEqual([]);
+  }, 120_000);
+});
+
+describe('Sicherungen vor Updates', () => {
+  it('die der letzten beiden Updates bleiben, auch über die eingestellte Anzahl hinaus', async () => {
+    t = await createTestApp({ config: { projectDir: tmp() } });
+    t.ctx.backups.setSettings({ auto: true, keep: 1 });
+    // Jede Sicherung zu ihrer eigenen Zeit (der Name ist der Zeitpunkt)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    cleanups.push(() => vi.useRealTimers());
+    let at = Date.parse('2026-12-01T10:00:00Z');
+    const create = (kind: 'update' | 'manual', label?: string) => {
+      vi.setSystemTime((at += 60_000));
+      return t!.ctx.backups.create(kind, label);
+    };
+    const u1 = await create('update', 'vor Update auf 0.6.0');
+    const u2 = await create('update', 'vor Update auf 0.7.0');
+    const m1 = await create('manual');
+    const u3 = await create('update', 'vor Update auf 0.8.0');
+    const m2 = await create('manual');
+    const names = t.ctx.backups.list().map((b) => b.name);
+    expect(names).toContain(u2.name);
+    expect(names).toContain(u3.name);
+    expect(names).toContain(m2.name);
+    expect(names).not.toContain(u1.name);
+    expect(names).not.toContain(m1.name);
+    expect(t.ctx.backups.list().find((b) => b.name === u3.name)).toMatchObject({ kind: 'update', label: 'vor Update auf 0.8.0' });
+  });
+});
+
+describe('Herunterladen', () => {
+  it('nur https, im Produktivbetrieb nur von den Releases auf GitHub', async () => {
+    const file = path.join(tmp(), 'x');
+    const signal = new AbortController().signal;
+    const fails = async (production: boolean, url: string) => {
+      const err = await defaultDownload(production)(url, file, signal).then(() => null, (e: unknown) => e);
+      expect(err).toBeInstanceOf(UpdateError);
+      expect((err as UpdateError).code).toBe('download');
+    };
+    await fails(true, 'https://example.com/elysium-cms-1.0.0.tar.gz');
+    await fails(true, 'https://github.com/someone-else/elysium-cms/releases/download/v1.0.0/x.tar.gz');
+    await fails(true, `file://${file}`);
+    await fails(false, `file://${file}`);
+    await fails(false, 'http://127.0.0.1:9/x');
+    expect(fs.existsSync(file)).toBe(false);
+  });
+});
+
+describe('Node-Version', () => {
+  it('prüft gängige Angaben aus engines.node', () => {
+    expect(nodeSatisfies('>=22', '22.1.0')).toBe(true);
+    expect(nodeSatisfies('>=22', '20.11.1')).toBe(false);
+    expect(nodeSatisfies('>=22.12.0', '22.11.0')).toBe(false);
+    expect(nodeSatisfies('^22 || >=24', '23.0.0')).toBe(false);
+    expect(nodeSatisfies('^22 || >=24', '24.1.0')).toBe(true);
+    expect(nodeSatisfies('>=20 <23', '22.0.0')).toBe(true);
+    expect(nodeSatisfies('>=20 <23', '23.0.0')).toBe(false);
+    expect(nodeSatisfies('~22.3', '22.3.9')).toBe(true);
+    expect(nodeSatisfies('22.x', '22.5.0')).toBe(true);
+    expect(nodeSatisfies('', '22.5.0')).toBe(true);
+    expect(nodeSatisfies('etwas Unbekanntes', '22.5.0')).toBe(true);
+  });
+});

@@ -13,6 +13,7 @@ import { WebhookService } from './webhooks';
 import { LoginGuard } from '../auth/login-guard';
 import { BackupService } from './backups';
 import { UpdateService } from './updates';
+import { UpdateRunner, type UpdateRunnerOptions } from './update-runner';
 import { mediaUsage } from '../content/usage';
 import { DeliveryService } from '../content/delivery';
 import { TranslationService } from '../content/translations';
@@ -56,6 +57,8 @@ export interface AppContext {
   backups: BackupService;
   /** Neue Versionen von Elysium CMS erkennen */
   updates: UpdateService;
+  /** Update ausführen (Download, Probelauf, Sperre, Übergabe an den Wächter) */
+  updateRunner: UpdateRunner;
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
   install: { token: string | null };
@@ -66,13 +69,20 @@ export function createContext(
   db: DB,
   config: AppConfig,
   log: FastifyBaseLogger,
-  opts: { fetchReleases?: () => Promise<unknown[]> } = {},
+  opts: {
+    fetchReleases?: () => Promise<unknown[]>;
+    /** Installierte Version (für Tests; Standard: aus der package.json) */
+    installed?: string;
+    /** Teile des Update-Ablaufs austauschen (für Tests) */
+    updateRunner?: Partial<UpdateRunnerOptions>;
+  } = {},
 ): AppContext {
   const settings = new SettingsService(db);
   const permissions = new PermissionRegistry();
   // Im Produktivbetrieb erreichen Webhooks und Extensions keine internen Adressen (außer ausdrücklich freigegeben)
   const allowPrivateTargets = !config.production || process.env.ELYSIUM_WEBHOOKS_ALLOW_PRIVATE === 'true';
-  const extensions = new ExtensionManager(db, log, permissions, allowPrivateTargets);
+  // Im Probelauf eines Updates (Kopie der Datenbank) verschicken weder Extensions noch Webhooks etwas
+  const extensions = new ExtensionManager(db, log, permissions, allowPrivateTargets, !config.trial);
   const contentTypes = new ContentTypeService(db, extensions);
   const pages = new PageService(db);
   extensions.setPageAccess((req, pageId) => !!req.auth && pages.exists(pageId) && pages.isWithin(pageId, req.auth.user.pageMounts));
@@ -84,7 +94,7 @@ export function createContext(
   // Bestand/Import: veröffentlichte Seiten ohne Live-Version einfrieren
   if (settings.isInstalled()) versions.ensureLive();
   const trash = new TrashService(db, pages, records);
-  const webhooks = new WebhookService(db, log, allowPrivateTargets);
+  const webhooks = new WebhookService(db, log, allowPrivateTargets, !config.trial);
   extensions.onAny((event, payload) => webhooks.dispatch(event, payload));
   const library = new LibraryService(db);
   const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions, records, library);
@@ -289,6 +299,13 @@ export function createContext(
   const auditStmt = db.prepare(
     'INSERT INTO audit_log (user_id, action, entity, entity_id, summary, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
+  /** Einträge des Update-Ablaufs: Er läuft im Hintergrund, ohne Anfrage – wer ihn angestoßen hat, kommt mit */
+  const auditSystem = (userId: number | null, action: string, summary: string) =>
+    void auditStmt.run(userId, action, 'system', null, summary.slice(0, 500), null, now());
+  const backups = new BackupService(db, settings, config, log);
+  const updates = new UpdateService({ settings, log, config, fetchReleases: opts.fetchReleases, installed: opts.installed, audit: auditSystem });
+  const updateRunner = new UpdateRunner({ config, log, db, backups, updates, extensions, audit: auditSystem }, opts.updateRunner);
+  updates.setProgressSource(() => updateRunner.progress);
 
   return {
     db,
@@ -317,8 +334,9 @@ export function createContext(
     jobs: new Map(),
     webhooks,
     loginGuard: new LoginGuard(),
-    backups: new BackupService(db, settings, config, log),
-    updates: new UpdateService({ settings, log, config, fetchReleases: opts.fetchReleases }),
+    backups,
+    updates,
+    updateRunner,
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {

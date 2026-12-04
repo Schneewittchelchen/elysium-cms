@@ -217,7 +217,7 @@ function backupsCmd() {
   const list = listBackups(config);
   if (!list.length) return console.log('Noch keine Sicherungen. Anlegen: npm run cli -- backup');
   for (const b of list) {
-    console.log(`  ${b.name}   ${new Date(b.createdAt).toLocaleString('de-DE')}   ${b.kind === 'auto' ? 'automatisch' : 'von Hand   '}   ${b.pages} Seiten, ${b.files} Dateien, ${size(b.dbBytes + b.fileBytes)}`);
+    console.log(`  ${b.name}   ${new Date(b.createdAt).toLocaleString('de-DE')}   ${b.kind === 'auto' ? 'automatisch' : b.kind === 'update' ? 'vor Update ' : 'von Hand   '}   ${b.pages} Seiten, ${b.files} Dateien, ${size(b.dbBytes + b.fileBytes)}`);
   }
   console.log('\n  Zurückspielen (Server vorher stoppen): npm run cli -- restore <name>');
 }
