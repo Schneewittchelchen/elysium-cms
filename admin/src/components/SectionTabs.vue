@@ -1,0 +1,30 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+import { can } from '../lib/session';
+import type { SectionTab } from '../lib/sections';
+
+/** Reiter eines Bereichs (z. B. Benutzer | Rollen) – oben in jeder Ansicht, die dazugehört */
+const props = defineProps<{ tabs: SectionTab[] }>();
+const route = useRoute();
+const visible = computed(() => props.tabs.filter((t) => !t.perm || can(t.perm)));
+
+const parts = (to: string) => {
+  const [path = '', query = ''] = to.split('?');
+  return { path, tab: new URLSearchParams(query).get('tab') };
+};
+const onPath = (path: string) => route.path === path || (path !== '/' && route.path.startsWith(`${path}/`));
+function active(t: SectionTab) {
+  const { path, tab } = parts(t.to);
+  if (!onPath(path)) return false;
+  if (tab) return route.query.tab === tab;
+  // Der Reiter ohne Zusatz gilt, solange kein Geschwister mit Zusatz gemeint ist
+  return !visible.value.some((o) => parts(o.to).path === path && parts(o.to).tab && route.query.tab === parts(o.to).tab);
+}
+</script>
+
+<template>
+  <nav v-if="visible.length > 1" class="seg mb-7" aria-label="Bereich">
+    <RouterLink v-for="t in visible" :key="t.to" :to="t.to" class="seg-item hover:no-underline" :aria-pressed="active(t)" :aria-current="active(t) ? 'page' : undefined">{{ t.label }}</RouterLink>
+  </nav>
+</template>

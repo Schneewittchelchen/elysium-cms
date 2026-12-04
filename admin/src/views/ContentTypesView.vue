@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue';
 import { PhBracketsCurly, PhPlus, PhPuzzlePiece, PhShapes } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
+import SectionTabs from '../components/SectionTabs.vue';
+import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import EmptyState from '../components/EmptyState.vue';
 import { typeIcon, FIELD_TYPE_META } from '../lib/icons';
@@ -24,9 +26,10 @@ onMounted(async () => {
 
 <template>
   <ViewFrame>
+    <SectionTabs :tabs="SECTIONS.kit" />
     <PageHeader
       title="Inhaltstypen"
-      eyebrow="Baukasten"
+      eyebrow="Bausteine"
       description="Inhaltstypen legen fest, welche Felder ein Content-Element hat. Redakteure setzen daraus ihre Seiten zusammen."
     >
       <a :href="`${deliveryOrigin}/api/delivery/types.ts`" target="_blank" rel="noopener" class="btn hover:no-underline" title="Typen für alles, was die Delivery-API liefert – als types/mediend.ts ins Frontend legen">

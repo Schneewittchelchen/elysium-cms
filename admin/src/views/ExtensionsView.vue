@@ -133,7 +133,8 @@ const EVENT_LABELS: Record<string, string> = {
 </script>
 
 <template>
-  <ViewFrame>
+  <ViewFrame width="narrow">
+    <SectionTabs :tabs="SECTIONS.settings" />
     <PageHeader
       title="Extensions"
       description="Erweiterungen liegen als TypeScript-Module im Ordner extensions/ und werden beim Serverstart gefunden. Ein- und Ausschalten wirkt sofort."

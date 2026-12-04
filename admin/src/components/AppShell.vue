@@ -6,11 +6,13 @@ import {
   PhClockCounterClockwise,
   PhDatabase,
   PhBookOpen,
+  PhSealCheck,
+  PhCalendarCheck,
+  PhChartBar,
   PhChatCircleDots,
   PhScales,
   PhGearSix,
   PhImages,
-  PhKey,
   PhMagnifyingGlass,
   PhMoon,
   PhPuzzlePiece,
@@ -31,6 +33,7 @@ import BrandMark from './BrandMark.vue';
 import PopMenu from './PopMenu.vue';
 import CommandPalette from './CommandPalette.vue';
 import { can, logout, session } from '../lib/session';
+import { SECTIONS, type SectionTab } from '../lib/sections';
 import { openPalette } from '../lib/palette';
 import { initials, storage } from '../lib/ui';
 import { TYPE_ICONS } from '../lib/icons';
@@ -47,10 +50,16 @@ interface NavItem {
   perm?: string;
   /** Funktion mit KI: das Symbol bekommt deren Farbe */
   ai?: boolean;
+  /** Bereich aus mehreren Ansichten: Der Eintrag führt zur ersten, die man sehen darf, und gilt für alle */
+  tabs?: SectionTab[];
 }
 
 /** Ist dieser Menüpunkt gerade offen? Zählt auch, was darunter liegt – etwa ein Kapitel der Dokumentation. */
-const on = (item: NavItem, isActive: boolean, isExactActive: boolean) => (item.exact ? isExactActive : isActive || route.path.startsWith(`${item.to}/`));
+const on = (item: NavItem, isActive: boolean, isExactActive: boolean) => {
+  if (item.exact && !item.tabs) return isExactActive;
+  if (item.tabs) return item.tabs.some((t) => route.path === t.to.split('?')[0] || (t.to !== '/' && route.path.startsWith(`${t.to.split('?')[0]}/`)));
+  return isActive || route.path.startsWith(`${item.to}/`);
+};
 
 const groups = computed(() => {
   const all: { label: string; items: NavItem[] }[] = [
@@ -75,25 +84,28 @@ const groups = computed(() => {
     {
       label: 'Verwaltung',
       items: [
-        { to: '/users', label: 'Benutzer', icon: PhUsers, perm: 'users.manage' },
-        { to: '/roles', label: 'Rollen', icon: PhShieldCheck, perm: 'roles.manage' },
-        { to: '/api', label: 'API-Zugriff', icon: PhKey, perm: 'tokens.manage' },
-        { to: '/extensions', label: 'Extensions', icon: PhPuzzlePiece, perm: 'extensions.manage' },
+        { to: '/settings', label: 'Einstellungen', icon: PhGearSix, tabs: SECTIONS.settings },
+        { to: '/users', label: 'Benutzer', icon: PhUsers, tabs: SECTIONS.users },
         { to: '/activity', label: 'Verlauf', icon: PhClockCounterClockwise, perm: 'audit.view' },
-        { to: '/settings', label: 'Einstellungen', icon: PhGearSix, perm: 'settings.manage' },
       ],
     },
     // Für alle sichtbar: nachlesen, wie etwas geht – und unter welcher Lizenz Mediend steht
     {
       label: 'Infos',
       items: [
+        { to: '/assistant', label: 'Hilfs-Assistent', icon: PhChatCircleDots, ai: true },
         { to: '/docs', label: 'Dokumentation', icon: PhBookOpen },
-        { to: '/assistant', label: 'Hilfe-Assistent', icon: PhChatCircleDots, ai: true },
         { to: '/license', label: 'Lizenz', icon: PhScales },
       ],
     },
   ];
-  return all.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) })).filter((g) => g.items.length);
+  // Bereiche: zur ersten Ansicht führen, die man sehen darf – ohne eine einzige entfällt der Eintrag
+  const resolve = (i: NavItem): NavItem | null => {
+    if (!i.tabs) return !i.perm || can(i.perm) ? i : null;
+    const first = i.tabs.find((t) => !t.perm || can(t.perm));
+    return first ? { ...i, to: first.to } : null;
+  };
+  return all.map((g) => ({ ...g, items: g.items.flatMap((i) => resolve(i) ?? []) })).filter((g) => g.items.length);
 });
 
 const themeStore = storage<'light' | 'dark' | null>('theme', null);
