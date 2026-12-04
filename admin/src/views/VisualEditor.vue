@@ -9,7 +9,7 @@ import CollabBar from '../components/editor/CollabBar.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import ElementSettingsPanel from '../components/editor/ElementSettingsPanel.vue';
 import LanguageMenu, { type LanguageState } from '../components/LanguageMenu.vue';
-import { autoTranslate, canAutoTranslate } from '../lib/translate';
+import { autoTranslate, canAutoTranslate, rememberLanguage, rememberedLanguage } from '../lib/translate';
 import { errorMessage, http } from '../lib/api';
 import { EDITOR_RELOAD, editorActionBusy, editorActions, loadEditorActions, loadPages, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
