@@ -249,7 +249,7 @@ const kindIcon = computed(() =>
 <template>
   <div class="flex h-full">
     <div class="relative h-full min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-      <div v-if="loading" class="mx-auto max-w-[1000px] px-12 pt-12">
+      <div v-if="loading" class="mx-auto w-full max-w-[1500px] px-12 pt-12">
         <div class="h-4 w-40 animate-pulse rounded-xs bg-sunk" />
         <div class="mt-3 h-9 w-80 animate-pulse rounded-sm bg-sunk" />
         <div class="mt-10 flex flex-col gap-3">
@@ -259,7 +259,7 @@ const kindIcon = computed(() =>
 
       <template v-else-if="page">
         <header class="sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur-xl">
-          <div class="mx-auto max-w-[1000px] px-12 pt-10">
+          <div class="mx-auto w-full max-w-[1500px] p-4">
             <div class="flex items-center gap-1.5 font-mono text-[13px] text-ink-3">
               <component :is="kindIcon" :size="14" />
               <span>/</span>
@@ -345,7 +345,7 @@ const kindIcon = computed(() =>
           </div>
         </header>
 
-        <div class="mx-auto max-w-[1000px] px-12 pt-8 pb-24">
+        <div class="mx-auto w-full max-w-[1500px] p-4">
           <!-- Übersetzen: was hier geht, steht als Knöpfe über dem Hinweis – direkt über den Inhalten -->
           <template v-if="translating && tab === 'content'">
             <div class="mb-3 flex flex-wrap items-center gap-2">
