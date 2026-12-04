@@ -43,6 +43,7 @@
  "Alle Adressen beginnen mit {0}": "Todas las direcciones empiezan por {0}",
  "Alle Seiten auf einmal: im Seitenbaum oben über „…“ → „Alle Seiten übersetzen“. Das startet denselben Auftrag wie „Website übersetzen“ im Seiten-Assistenten; „veraltet“ zählt dabei auch Seiten, bei denen ein Text im Original nach dem Übersetzen geändert wurde.": "Todas las páginas de una vez: en el árbol de páginas, arriba en «…» → «Traducir todas las páginas». Inicia el mismo encargo que «Traducir sitio web» en el Asistente de páginas; «desactualizada» incluye también las páginas en las que se cambió un texto del original después de traducir.",
  "Alle Werkzeuge": "Todas las herramientas",
+ "Alle auf einmal: im Seitenbaum oben über „…“ → „Alle veröffentlichen“. Der Dialog zeigt, welche Seiten online gehen; Übersetzungs-Entwürfe gehen nur mit, wenn du es anschaltest. Seiten mit festem Termin bleiben, wie sie sind.": "Todo de una vez: en el árbol de páginas, arriba en «…» → «Publicar todo». El diálogo muestra qué páginas se publican; los borradores de traducción solo se publican si lo activas. Las páginas con fecha fija se quedan como están.",
  "Alle öffentlichen Adressen und Tokens.": "Todas las direcciones públicas y tokens.",
  "Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.": "Todo lo importante también funciona sin navegador: `npm run cli -- <befehl>`.",
  "Alles zur KI steht an einem Ort: Einstellungen → KI.": "Todo lo relacionado con la IA está en un solo lugar: Ajustes → IA.",

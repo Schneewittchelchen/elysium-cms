@@ -43,6 +43,7 @@
  "Alle Adressen beginnen mit {0}": "所有地址都以 {0} 开头",
  "Alle Seiten auf einmal: im Seitenbaum oben über „…“ → „Alle Seiten übersetzen“. Das startet denselben Auftrag wie „Website übersetzen“ im Seiten-Assistenten; „veraltet“ zählt dabei auch Seiten, bei denen ein Text im Original nach dem Übersetzen geändert wurde.": "一次翻译所有页面：在页面树顶部点击“…”→“翻译所有页面”。这会启动与页面助手中“翻译网站”相同的任务；“过期”也包括原文在翻译后被修改过的页面。",
  "Alle Werkzeuge": "所有工具",
+ "Alle auf einmal: im Seitenbaum oben über „…“ → „Alle veröffentlichen“. Der Dialog zeigt, welche Seiten online gehen; Übersetzungs-Entwürfe gehen nur mit, wenn du es anschaltest. Seiten mit festem Termin bleiben, wie sie sind.": "一次全部发布：在页面树顶部点击“…”→“全部发布”。对话框会显示哪些页面将上线；只有开启相应选项时，草稿翻译才会一起发布。设定了固定时间的页面保持不变。",
  "Alle öffentlichen Adressen und Tokens.": "所有公开地址和令牌。",
  "Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.": "所有重要操作也可以不用浏览器完成：`npm run cli -- <befehl>`。",
  "Alles zur KI steht an einem Ort: Einstellungen → KI.": "AI 相关的设置都集中在一处：设置 → AI。",
