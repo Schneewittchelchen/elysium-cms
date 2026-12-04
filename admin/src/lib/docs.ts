@@ -187,6 +187,13 @@ export function buildDocs(origin: string): DocChapter[] {
       summary: ['Rechte hängen an Rollen, Personen bekommen Rollen.', 'Eine Rolle lässt sich auf Teile des Seitenbaums beschränken.', 'Niemand kann Rechte vergeben, die er selbst nicht hat.'],
       sections: [
         {
+          title: 'Rolle anlegen oder ändern',
+          lead: 'Unter Benutzer → Rollen. Der Dialog zeigt je Gruppe eine Zeile.',
+          blocks: [
+            { list: ['Neben jeder Gruppe steht, wie viel erlaubt ist: „alle“, „keine“ oder „3 von 9“.', '„Alle“ bzw. „Keine“ rechts schaltet die ganze Gruppe; ein Klick auf die Zeile klappt die einzelnen Rechte auf.', 'Hat die Rolle Seitenrechte, steht als letzte Zeile der **Seitenbereich** – dort beschränkst du sie auf Teile des Seitenbaums.'] },
+          ],
+        },
+        {
           title: 'Mitgelieferte Rollen',
           lead: 'Drei für den Anfang – eigene baust du aus Einzelrechten.',
           blocks: [{ table: [['Administrator', 'alles; nicht änderbar, nicht löschbar'], ['Redaktion', 'Seiten anlegen, bearbeiten, veröffentlichen, löschen; Medien'], ['Autor', 'Seiten anlegen und bearbeiten, Medien – nicht veröffentlichen oder löschen']], head: ['Rolle', 'Darf'] }],
