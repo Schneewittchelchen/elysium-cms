@@ -228,6 +228,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
   // Zuletzt: Pfad-basierte Delivery (fängt alle übrigen GET-Requests).
   await deliveryRoutes(app, ctx);
+  await liveRoutes(app, ctx);
 
   return { app, ctx };
 }
