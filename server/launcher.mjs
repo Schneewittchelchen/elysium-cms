@@ -112,13 +112,47 @@ function safeRel(rel) {
   return norm.replace(/\/+$/, '');
 }
 
-/** Was der Wächter nie anfasst: Daten, `.env`, Git – egal, was in Übergabe oder Nebenordner steht */
-function guardFor(root, env) {
-  const blocked = ['data', '.git'];
-  const data = path.relative(root, dataDir(root, env)).split(path.sep).join('/');
-  if (data && !data.startsWith('..') && !path.isAbsolute(data)) blocked.push(data);
-  return (rel) => /^\.env(\..*)?$/.test(rel.split('/')[0]) || blocked.some((b) => rel === b || rel.startsWith(`${b}/`));
+/** macOS und Windows unterscheiden Groß-/Kleinschreibung in Pfaden meist nicht: `Data/` ist dort `data/` */
+const fold = (p) => (process.platform === 'darwin' || process.platform === 'win32' ? p.toLowerCase() : p);
+const within = (p, dir) => fold(p) === fold(dir) || fold(p).startsWith(fold(dir.endsWith(path.sep) ? dir : dir + path.sep));
+
+/** Echter Pfad (Verknüpfungen aufgelöst), auch wenn das Ziel noch nicht existiert: ab dem nächsten vorhandenen Vorfahren */
+function realPath(abs) {
+  const rest = [];
+  for (let dir = abs; ; ) {
+    try {
+      return path.join(fs.realpathSync(dir), ...rest);
+    } catch {
+      const parent = path.dirname(dir);
+      if (parent === dir) return abs;
+      rest.unshift(path.basename(dir));
+      dir = parent;
+    }
+  }
 }
+
+/**
+ * Was der Wächter nie anfasst: Daten, `.env`, Git – egal, was in Übergabe oder Nebenordner steht. Auch keine Ordner,
+ * die so etwas enthalten, und nichts, was über eine Verknüpfung im Datenordner landet. Groß-/Kleinschreibung zählt
+ * hier bewusst nie (lieber eine Datei zu wenig tauschen als die Datenbank verschieben).
+ */
+function guardFor(root, env) {
+  const data = dataDir(root, env);
+  const realData = realPath(data);
+  const blocked = ['data', '.git'];
+  const relData = path.relative(root, data).split(path.sep).join('/');
+  if (relData && !relData.startsWith('..') && !path.isAbsolute(relData)) blocked.push(relData.toLowerCase());
+  return (rel) => {
+    const lower = rel.toLowerCase();
+    if (/^\.env(\..*)?$/.test(lower.split('/')[0])) return true;
+    if (blocked.some((b) => lower === b || lower.startsWith(`${b}/`) || b.startsWith(`${lower}/`))) return true;
+    const real = realPath(path.join(root, rel));
+    return within(real, realData) || within(realData, real);
+  };
+}
+
+/** Datei oder Verknüpfung – Ordner werden nie als Ganzes verschoben (außer node_modules) */
+const fileLike = (stat) => Boolean(stat && (stat.isFile() || stat.isSymbolicLink()));
 
 const inModules = (rel) => rel.split('/').includes('node_modules');
 
@@ -202,24 +236,36 @@ export function swap(root, handover, env = process.env) {
 
   // Erst planen, dann anfassen – Fehler hier ändern nichts
   const tree = listTree(staged);
-  const oldFiles = new Set(handover.files.map(safeRel).filter((rel) => rel && !guard(rel) && !inModules(rel)));
+  // Nur Dateien (keine Ordner) aus der Liste; was im Projektordner als Ordner dasteht, gilt als „im Weg“ (unten)
+  const oldFiles = new Set(
+    handover.files
+      .map(safeRel)
+      .filter((rel) => rel && !inModules(rel) && !guard(rel))
+      .filter((rel) => {
+        const stat = exists(path.join(root, rel));
+        return !stat || fileLike(stat);
+      }),
+  );
   const moved = [...oldFiles].filter((rel) => exists(path.join(root, rel)));
   const installed = [];
   for (const rel of tree.files) {
     if (guard(rel)) continue;
-    if (oldFiles.has(rel) || !exists(path.join(root, rel))) installed.push(rel);
+    const there = exists(path.join(root, rel));
+    if (oldFiles.has(rel) || !there) installed.push(rel);
+    else if (!fileLike(there)) throw new Error(`Im Weg: ${rel}`);
     else if (!sameContent(path.join(root, rel), path.join(staged, rel))) {
       moved.push(rel);
       installed.push(rel);
     }
   }
-  // node_modules liegt neben jeder package.json (Workspaces) – auch alte ohne Gegenstück müssen weg
-  const candidates = new Set(['node_modules', ...tree.modules]);
-  for (const rel of [...oldFiles, ...tree.files]) {
+  // node_modules liegt neben jeder package.json des Programms (Workspaces) – auch alte ohne Gegenstück müssen weg.
+  // Nur Programm-package.json zählen: Eigene Extensions (im Nebenordner nur als unveränderte Kopie) behalten ihr node_modules.
+  const candidates = new Set(['node_modules']);
+  for (const rel of [...oldFiles, ...installed]) {
     if (path.posix.basename(rel) === 'package.json') candidates.add(path.posix.join(path.posix.dirname(rel), 'node_modules'));
   }
   const modulesOld = [...candidates].filter((rel) => !guard(rel) && exists(path.join(root, rel))?.isDirectory());
-  const modulesNew = tree.modules.filter((rel) => !guard(rel));
+  const modulesNew = tree.modules.filter((rel) => candidates.has(rel) && !guard(rel));
 
   const record = { version: handover.version, previousVersion: handover.previousVersion ?? null, state: 'swapping', moved, installed, modulesOld, modulesNew };
   remove(previous);
@@ -240,25 +286,29 @@ export function swap(root, handover, env = process.env) {
 }
 
 /**
- * Gegenstück zu `swap`: Dateien der neuen Version weg, die aus `previous/` zurück, `previous/` danach gelöscht.
- * Klappt auch nach einem unterbrochenen Tausch oder einer unterbrochenen Rückkehr: Zurückgeholt wird nur, was in
- * `previous/` liegt; was dort fehlt, wurde nie weggeräumt (oder ist schon zurück).
+ * Gegenstück zu `swap`, erster Teil: Dateien der neuen Version weg, die aus `previous/` zurück. `previous/` bleibt
+ * liegen (samt Aufzeichnung), damit ein unterbrochener Rückfall erneut ansetzen kann. Beliebig oft wiederholbar:
+ * Zurückgeholt wird nur, was in `previous/` liegt; was dort fehlt, wurde nie weggeräumt (oder ist schon zurück).
  */
-export function restorePrevious(root, env = process.env) {
+export function restoreFiles(root, env = process.env) {
   root = path.resolve(root);
   const previous = previousDir(root, env);
-  const record = readSwapRecord(root, env);
-  if (!record) throw new Error('Es ist keine vorherige Version aufbewahrt.');
+  const raw = readSwapRecord(root, env);
+  if (!raw) throw new Error('Es ist keine vorherige Version aufbewahrt.');
+  // Auch die eigene Aufzeichnung nur innerhalb der Grenzen befolgen
+  const guard = guardFor(root, env);
+  const clean = (list) => (Array.isArray(list) ? list.map(safeRel).filter((rel) => rel && !guard(rel)) : []);
+  const record = { installed: clean(raw.installed), moved: clean(raw.moved), modulesOld: clean(raw.modulesOld), modulesNew: clean(raw.modulesNew) };
   const kept = (rel) => exists(path.join(previous, rel)) !== null;
   const moved = new Set(record.moved);
-  const modulesOld = new Set(record.modulesOld ?? []);
+  const modulesOld = new Set(record.modulesOld);
 
   for (const rel of record.installed) {
     if (moved.has(rel) && !kept(rel)) continue;
     remove(path.join(root, rel));
     pruneEmptyDirs(root, rel);
   }
-  for (const rel of record.modulesNew ?? []) {
+  for (const rel of record.modulesNew) {
     if (modulesOld.has(rel) && !kept(rel)) continue;
     remove(path.join(root, rel));
   }
@@ -267,7 +317,12 @@ export function restorePrevious(root, env = process.env) {
     remove(path.join(root, rel));
     move(path.join(previous, rel), path.join(root, rel));
   }
-  remove(previous);
+}
+
+/** Gegenstück zu `swap`: alte Dateien zurück, danach `previous/` löschen */
+export function restorePrevious(root, env = process.env) {
+  restoreFiles(root, env);
+  remove(previousDir(root, env));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -325,6 +380,8 @@ function readHandover(file) {
       backup: typeof data.backup === 'string' && data.backup ? data.backup : undefined,
       files: Array.isArray(data.files) ? data.files : [],
       previousVersion: typeof data.previousVersion === 'string' ? data.previousVersion : undefined,
+      // Fortschritt des Wächters (Rückfall/Rückkehr), damit er nach einer Unterbrechung weitermachen kann
+      launcher: data.launcher && typeof data.launcher === 'object' ? data.launcher : undefined,
     },
     problem: null,
   };
@@ -401,6 +458,8 @@ export async function run(opts = {}) {
 
   const writeResult = (result) => writeJson(resultFile(), { ...result, at: new Date().toISOString() });
   const dropHandover = () => remove(handoverFile());
+  /** Fortschritt in der Übergabe festhalten – ab hier setzt ein neuer Start nach einer Unterbrechung wieder an */
+  const saveHandover = (handover) => writeJson(handoverFile(), handover);
 
   /** Läuft das Kind und antwortet es? Endet es vorher, ist die Antwort sofort nein. */
   const healthy = async (child) => {
@@ -418,21 +477,38 @@ export async function run(opts = {}) {
     return false;
   };
 
-  /** Zurück zur vorherigen Version, Datenbank (falls nötig) zurück, alte Version starten, Ergebnis festhalten */
+  /**
+   * Zurück zur vorherigen Version, Datenbank (falls nötig) zurück, alte Version starten, Ergebnis festhalten.
+   * Der Schritt steht vorher in der Übergabe; `previous/` und Übergabe verschwinden erst ganz am Ende – so setzt ein
+   * neuer Start nach einer Unterbrechung genau hier wieder an (auch mit dem Zurückspielen der Datenbank).
+   */
   const fallBack = async (handover, message, { database }) => {
-    let text = message;
+    const step = { phase: 'fallback', message, database: Boolean(database && handover.backup), databaseRestored: false, ...handover.launcher };
+    handover.launcher = step;
+    saveHandover(handover);
+    let text = step.message;
     const record = readSwapRecord(root, env);
+    // Nur den eigenen Tausch zurückdrehen – nie eine ältere aufbewahrte Version
+    const own = record && record.version === handover.version;
+    let filesBack = true;
     try {
-      // Nur den eigenen Tausch zurückdrehen – nie eine ältere aufbewahrte Version
-      if (record && record.version === handover.version) restorePrevious(root, env);
+      if (own) restoreFiles(root, env);
     } catch (err) {
+      filesBack = false;
       say(`Zurückstellen fehlgeschlagen: ${err.message}`, true);
       text += ' Die vorherige Version ließ sich nicht vollständig wiederherstellen.';
     }
-    if (database && handover.backup && !(await restoreDatabase(handover.backup))) {
-      text += ` Die Sicherung „${handover.backup}“ muss von Hand zurückgespielt werden: npm run cli -- restore ${handover.backup}`;
+    if (step.database && !step.databaseRestored) {
+      if (await restoreDatabase(handover.backup)) {
+        step.databaseRestored = true;
+        saveHandover(handover);
+      } else {
+        text += ` Die Sicherung „${handover.backup}“ muss von Hand zurückgespielt werden: npm run cli -- restore ${handover.backup}`;
+      }
     }
     writeResult({ ok: false, version: handover.version, message: text });
+    // Klappte das Zurückstellen nicht, bleibt die alte Version in previous/ liegen
+    if (own && filesBack) remove(previousDir(root, env));
     dropHandover();
     if (stopping) return finished();
     return start();
@@ -470,22 +546,49 @@ export async function run(opts = {}) {
     return confirm(handover);
   };
 
-  /** Von Hand gewünscht: zurück zur aufbewahrten Version */
+  /** Von Hand gewünscht: zurück zur aufbewahrten Version. Fortschritt steht in der Übergabe (wie beim Rückfall). */
   const rollback = async (handover) => {
-    say(`Kehre zurück zu Version ${handover.version} …`);
-    try {
-      restorePrevious(root, env);
-    } catch (err) {
-      say(`Zurückkehren fehlgeschlagen: ${err.message}`, true);
-      writeResult({ ok: false, version: handover.version, message: 'Die vorherige Version ließ sich nicht wiederherstellen.' });
+    const resumed = handover.launcher?.phase === 'rollback';
+    const record = readSwapRecord(root, env);
+    if (!record && !resumed) {
+      say('Es ist keine vorherige Version aufbewahrt.', true);
+      writeResult({ ok: false, version: handover.version, message: 'Die vorherige Version ist nicht mehr vorhanden. Es wurde nichts verändert.' });
       dropHandover();
       return stopping ? finished() : start();
     }
-    if (handover.backup) await restoreDatabase(handover.backup);
-    if (stopping) {
-      dropHandover();
-      return finished();
+    say(`Kehre zurück zu Version ${handover.version} …`);
+    const step = { databaseRestored: false, ...handover.launcher, phase: 'rollback' };
+    handover.launcher = step;
+    saveHandover(handover);
+    if (record) {
+      try {
+        restoreFiles(root, env);
+      } catch (err) {
+        say(`Zurückkehren fehlgeschlagen: ${err.message}`, true);
+        writeResult({ ok: false, version: handover.version, message: 'Die vorherige Version ließ sich nicht vollständig wiederherstellen.' });
+        dropHandover();
+        return stopping ? finished() : start();
+      }
     }
+    if (handover.backup && !step.databaseRestored) {
+      if (await restoreDatabase(handover.backup)) {
+        step.databaseRestored = true;
+        saveHandover(handover);
+      } else {
+        // Alte Programmdateien liegen schon wieder da – sie laufen, aber auf dem neueren Stand der Inhalte
+        writeResult({
+          ok: false,
+          version: handover.version,
+          message: `Die Inhalte ließen sich nicht auf den Stand vor dem Update zurücksetzen. Bitte die Sicherung von Hand zurückspielen: npm run cli -- restore ${handover.backup}`,
+        });
+        remove(previousDir(root, env));
+        dropHandover();
+        return stopping ? finished() : start();
+      }
+    }
+    remove(previousDir(root, env));
+    // Übergabe bleibt: Der nächste Start prüft die zurückgeholte Version
+    if (stopping) return finished();
     const child = start();
     const ok = await healthy(child);
     say(ok ? `Version ${handover.version} läuft.` : `Version ${handover.version} startet nicht.`, !ok);
@@ -512,6 +615,11 @@ export async function run(opts = {}) {
   const resume = async () => {
     const { handover } = readHandover(handoverFile());
     if (!handover) return start();
+    if (handover.launcher?.phase === 'fallback') {
+      say('Ein Zurückstellen wurde unterbrochen – setze es fort …', true);
+      return fallBack(handover, handover.launcher.message ?? 'Das Update wurde unterbrochen.', { database: handover.launcher.database });
+    }
+    if (handover.mode === 'rollback') return rollback(handover);
     const record = readSwapRecord(root, env);
     if (handover.mode === 'update' && record?.version === handover.version) {
       if (record.state === 'swapping') {
@@ -521,7 +629,6 @@ export async function run(opts = {}) {
       say(`Prüfe Version ${handover.version} nach einer Unterbrechung …`);
       return confirm(handover);
     }
-    if (handover.mode === 'rollback' && record) return rollback(handover);
     say('Alte Übergabe-Datei gefunden – wird verworfen.');
     if (handover.mode === 'update') writeResult({ ok: false, version: handover.version, message: 'Das Update wurde unterbrochen. Es wurde nichts verändert.' });
     dropHandover();

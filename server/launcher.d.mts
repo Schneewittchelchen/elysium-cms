@@ -11,6 +11,8 @@ export type Handover = {
   /** Programmdateien der laufenden Version, relativ zum Projektordner (POSIX) */
   files: string[];
   previousVersion?: string;
+  /** Vom Wächter selbst ergänzt: wie weit ein Rückfall bzw. eine Rückkehr gekommen ist */
+  launcher?: { phase: 'fallback' | 'rollback'; message?: string; database?: boolean; databaseRestored?: boolean };
 };
 
 export type SwapRecord = {
@@ -48,6 +50,8 @@ export function dataDir(root: string, env?: NodeJS.ProcessEnv): string;
 export function updatesDir(root: string, env?: NodeJS.ProcessEnv): string;
 export function readSwapRecord(root: string, env?: NodeJS.ProcessEnv): SwapRecord | null;
 export function swap(root: string, handover: Handover, env?: NodeJS.ProcessEnv): void;
+/** Alte Dateien zurück, `previous/` bleibt liegen (wiederholbar) */
+export function restoreFiles(root: string, env?: NodeJS.ProcessEnv): void;
 export function restorePrevious(root: string, env?: NodeJS.ProcessEnv): void;
 export function waitHealthy(url: string, timeoutMs: number, opts?: { signal?: AbortSignal; intervalMs?: number }): Promise<boolean>;
 export function run(opts?: RunOptions): Promise<number>;

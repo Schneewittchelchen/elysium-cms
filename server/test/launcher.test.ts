@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -182,6 +183,70 @@ describe('Wächter: Dateien tauschen', () => {
     expect(hashTree(root, ['data'])).toEqual(before);
   });
 
+  it('eigene Extensions behalten ihr node_modules – auch wenn der Nebenordner eine Kopie mitbringt', () => {
+    for (const copyWithModules of [false, true]) {
+      const { root, files } = oldProject();
+      write(path.join(root, 'extensions/own/package.json'), '{ "name": "own" }');
+      write(path.join(root, 'extensions/own/node_modules/dep/index.js'), 'eigene Abhängigkeit');
+      const staged = stagedProject(root);
+      write(path.join(staged, 'extensions/own/package.json'), '{ "name": "own" }');
+      if (copyWithModules) write(path.join(staged, 'extensions/own/node_modules/dep/index.js'), 'eigene Abhängigkeit');
+      const before = hashTree(root, ['data']);
+
+      swap(root, { mode: 'update', version: '0.6.0', staged, files, previousVersion: '0.5.0' }, {});
+      expect(read(path.join(root, 'extensions/own/node_modules/dep/index.js'))).toBe('eigene Abhängigkeit');
+      const record = JSON.parse(read(path.join(root, 'data/updates/previous/.swap.json')));
+      expect([...record.moved, ...record.installed, ...record.modulesOld, ...record.modulesNew].filter((rel: string) => rel.startsWith('extensions/own'))).toEqual([]);
+
+      restorePrevious(root, {});
+      expect(hashTree(root, ['data'])).toEqual(before);
+    }
+  });
+
+  it('feindliche Einträge in `files` verschieben nichts außerhalb der Programmdateien', () => {
+    const { root, files } = oldProject();
+    const outside = path.join(path.dirname(root), `${path.basename(root)}-draussen.txt`);
+    write(outside, 'draußen');
+    cleanups.push(() => fs.rmSync(outside, { force: true }));
+    write(path.join(root, '.git/config'), '[core]');
+    const symlinks = process.platform !== 'win32';
+    if (symlinks) fs.symlinkSync(path.join(root, 'data'), path.join(root, 'verweis'));
+    const hostile = [
+      `../${path.basename(outside)}`,
+      'data/elysium.sqlite',
+      'Data/elysium.sqlite',
+      'DATA',
+      'data',
+      '.env',
+      '.ENV',
+      './.env',
+      'server/../data/elysium.sqlite',
+      '.git/config',
+      '.Git/config',
+      outside,
+      'extensions',
+      'verweis/elysium.sqlite',
+    ];
+    swap(root, { mode: 'update', version: '0.6.0', staged: stagedProject(root), files: [...files, ...hostile], previousVersion: '0.5.0' }, {});
+
+    expect(read(path.join(root, 'data/elysium.sqlite'))).toBe('datenbank');
+    expect(read(outside)).toBe('draußen');
+    expect(read(path.join(root, '.env'))).toBe('LOG_LEVEL=warn\n');
+    expect(read(path.join(root, '.git/config'))).toBe('[core]');
+    expect(read(path.join(root, 'extensions/own/index.ts'))).toBe('// eigene Extension\n');
+    const kept = Object.keys(hashTree(path.join(root, 'data/updates/previous'))).filter((rel) => !rel.startsWith('node_modules/') && !rel.startsWith('server/node_modules/'));
+    expect(kept.sort()).toEqual([...files, '.swap.json', '.version'].sort());
+  });
+
+  it('ein Programm-Ordner, der den Datenordner enthält, wird nicht verschoben', () => {
+    const { root, files } = oldProject();
+    write(path.join(root, 'server/data/elysium.sqlite'), 'datenbank woanders');
+    const env = { ELYSIUM_DATA_DIR: 'data' }; // relativ zu <root>/server → <root>/server/data
+    swap(root, { mode: 'update', version: '0.6.0', staged: stagedProject(root), files: [...files, 'server', 'server/data/elysium.sqlite', 'SERVER/Data/elysium.sqlite'], previousVersion: '0.5.0' }, env);
+    expect(read(path.join(root, 'server/data/elysium.sqlite'))).toBe('datenbank woanders');
+    expect(fs.existsSync(path.join(root, 'server/data/updates/previous/server/src/index.ts'))).toBe(true);
+  });
+
   it('swap leert previous/ vorher', () => {
     const { root, files } = oldProject();
     write(path.join(root, 'data/updates/previous/uralt.txt'), 'von früher');
@@ -245,45 +310,69 @@ server.listen(Number(process.env.PORT), '127.0.0.1');
 process.on('SIGTERM', () => process.exit(0));
 `;
 
-/** `beforeStart`: Zustand herstellen, den der Wächter beim Start vorfindet */
-async function launcherProject(newVersionBroken: boolean, beforeStart?: (ctx: { root: string; env: NodeJS.ProcessEnv; handover: Handover }) => void) {
+/**
+ * Temp-Projekt mit Attrappen-Server 0.5.0 und vorbereiteter 0.6.0. Die Attrappe für `npm run cli -- restore <name>`
+ * zählt ihre Aufrufe und merkt sich, welche Version sie ausgeführt hat; `data/restore-mode` steuert sie:
+ * `fail` → Exit 1, `slow` → meldet sich in `data/restore-started` und hängt (einmalig).
+ */
+async function makeProject(newVersionBroken: boolean) {
   const { root, files } = oldProject();
   write(path.join(root, 'server/src/index.ts'), fakeServer('0.5.0'));
   const staged = stagedProject(root);
   write(path.join(staged, 'server/src/index.ts'), newVersionBroken ? "throw new Error('kaputt');\n" : fakeServer('0.6.0'));
-  // Attrappe für `npm run cli -- restore <name>`: merkt sich Aufruf und Version, die sie ausführt
   const tools = tmp('elysium-launcher-tools-');
   const restoreScript = path.join(tools, 'restore.mjs');
   write(
     restoreScript,
     `import fs from 'node:fs';
-fs.writeFileSync('../data/restore.json', JSON.stringify({ args: process.argv.slice(2), index: fs.readFileSync('src/index.ts', 'utf8') }));
+const mode = fs.existsSync('../data/restore-mode') ? fs.readFileSync('../data/restore-mode', 'utf8').trim() : '';
+if (mode === 'fail') process.exit(1);
+if (mode === 'slow') {
+  fs.rmSync('../data/restore-mode');
+  fs.writeFileSync('../data/restore-started', '1');
+  setTimeout(() => {}, 60_000);
+} else {
+  const before = fs.existsSync('../data/restore.json') ? JSON.parse(fs.readFileSync('../data/restore.json', 'utf8')).calls : 0;
+  fs.writeFileSync('../data/restore.json', JSON.stringify({ calls: before + 1, args: process.argv.slice(2), index: fs.readFileSync('src/index.ts', 'utf8') }));
+}
 `,
   );
   const port = await freePort();
-  const url = `http://127.0.0.1:${port}`;
   const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port), HOST: '127.0.0.1', ELYSIUM_SKIP_ENV_FILE: '1' };
   delete env.ELYSIUM_DATA_DIR;
   delete env.MEDIEND_DATA_DIR;
   const handover: Handover = { mode: 'update', version: '0.6.0', staged, backup: 'vor-update-0.6.0', files, previousVersion: '0.5.0' };
-  beforeStart?.({ root, env, handover });
-  const ac = new AbortController();
-  const done = run({
+  const options = {
     root,
-    command: [process.execPath, ['--import', TSX, 'src/index.ts']],
-    restoreCommand: [process.execPath, [restoreScript]],
+    command: [process.execPath, ['--import', TSX, 'src/index.ts']] as [string, string[]],
+    restoreCommand: [process.execPath, [restoreScript]] as [string, string[]],
     env,
     healthTimeoutMs: 15_000,
-    signal: ac.signal,
-    stdio: 'ignore',
-    log: (l: string) => process.env.LAUNCHER_DEBUG && console.log(l),
-  });
+  };
+  return { root, env, handover, tools, options, url: `http://127.0.0.1:${port}`, updates: path.join(root, 'data/updates') };
+}
+type Project = Awaited<ReturnType<typeof makeProject>>;
+
+/** Wächter im Testprozess starten; wird nach dem Test beendet */
+function startLauncher(project: Project) {
+  const ac = new AbortController();
+  const done = run({ ...project.options, signal: ac.signal, stdio: 'ignore', log: (l: string) => process.env.LAUNCHER_DEBUG && console.log(l) });
   cleanups.push(async () => {
     ac.abort();
     await done;
   });
-  return { root, url, done, ac, handover, updates: path.join(root, 'data/updates') };
+  return { done, ac };
 }
+
+/** `beforeStart`: Zustand herstellen, den der Wächter beim Start vorfindet */
+async function launcherProject(newVersionBroken: boolean, beforeStart?: (ctx: { root: string; env: NodeJS.ProcessEnv; handover: Handover }) => void) {
+  const project = await makeProject(newVersionBroken);
+  beforeStart?.(project);
+  const { done, ac } = startLauncher(project);
+  return { ...project, done, ac };
+}
+
+const restoreCalls = (root: string) => (fs.existsSync(path.join(root, 'data/restore.json')) ? JSON.parse(read(path.join(root, 'data/restore.json'))) : { calls: 0 });
 
 describe('Wächter: Ende zu Ende', () => {
   it('neue Version startet nicht → Rückfall: alte läuft wieder, Datenbank mit alter Version zurück, result.ok === false', async () => {
@@ -392,5 +481,104 @@ describe('Wächter: Ende zu Ende', () => {
     expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
     expect(fs.existsSync(path.join(root, 'data/restore.json'))).toBe(false);
     expect(fs.existsSync(path.join(updates, 'previous'))).toBe(false);
+  });
+  it('Wächter wurde während des Rückfalls beendet → neuer Start stellt fertig zurück statt die neue Version zu bestätigen', async () => {
+    // Zustand direkt nach dem Festhalten des Rückfalls: Dateien noch neu, Aufzeichnung noch „swapped“
+    const { root, url, updates } = await launcherProject(false, ({ root, env, handover }) => {
+      swap(root, handover, env);
+      write(path.join(root, 'data/updates/handover.json'), JSON.stringify({ ...handover, launcher: { phase: 'fallback', message: 'Grund X.', database: true, databaseRestored: false } }));
+    });
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: false, version: '0.6.0' });
+    expect(result.message).toMatch(/^Grund X\./);
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(restoreCalls(root)).toMatchObject({ calls: 1, args: ['vor-update-0.6.0', '--yes'] });
+    expect(restoreCalls(root).index).toBe(read(path.join(root, 'server/src/index.ts')));
+    expect(fs.existsSync(path.join(updates, 'previous'))).toBe(false);
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+  });
+
+  // Prozessgruppen hart beenden geht so nur unter POSIX
+  it.skipIf(process.platform === 'win32')('Wächter wird beim Zurückspielen der Datenbank hart beendet → neuer Start spielt sie zurück', async () => {
+    const project = await makeProject(true);
+    const { root, url, updates, handover, tools } = project;
+    const driver = path.join(tools, 'driver.mjs');
+    write(
+      driver,
+      `import { run } from ${JSON.stringify(pathToFileURL(path.join(REPO, 'server/launcher.mjs')).href)};
+run({ ...JSON.parse(process.argv[2]), stdio: 'ignore', log: () => {} }).then((code) => process.exit(code));
+`,
+    );
+    const proc = spawn(process.execPath, [driver, JSON.stringify(project.options)], { detached: true, stdio: 'ignore' });
+    const killGroup = () => {
+      try {
+        process.kill(-proc.pid!, 'SIGKILL');
+      } catch {
+        // schon beendet
+      }
+    };
+    cleanups.push(killGroup);
+    await waitFor(() => getJson(`${url}/api/meta`));
+    write(path.join(root, 'data/restore-mode'), 'slow');
+    write(path.join(updates, 'handover.json'), JSON.stringify(handover));
+    await getJson(`${url}/restart`);
+    await waitFor(() => fs.existsSync(path.join(root, 'data/restore-started')));
+    killGroup();
+    await new Promise((r) => proc.once('exit', r));
+    // Dateien sind schon zurück, Datenbank nicht – das steht in der Übergabe
+    expect(JSON.parse(read(path.join(updates, 'handover.json'))).launcher).toMatchObject({ phase: 'fallback', databaseRestored: false });
+    expect(fs.existsSync(path.join(updates, 'result.json'))).toBe(false);
+
+    startLauncher(project);
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: false, version: '0.6.0', message: 'Die neue Version hat sich beim Start sofort wieder beendet.' });
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(restoreCalls(root)).toMatchObject({ calls: 1, args: ['vor-update-0.6.0', '--yes'] });
+    expect(fs.existsSync(path.join(updates, 'previous'))).toBe(false);
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+  });
+
+  it('Rückkehr von Hand, Datenbank lässt sich nicht zurückspielen → result.ok === false mit Hinweis', async () => {
+    const { root, url, handover, updates } = await launcherProject(false);
+    await waitFor(() => getJson(`${url}/api/meta`));
+    write(path.join(updates, 'handover.json'), JSON.stringify(handover));
+    await getJson(`${url}/restart`);
+    await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))).ok === true);
+    fs.rmSync(path.join(updates, 'result.json'));
+
+    write(path.join(root, 'data/restore-mode'), 'fail');
+    write(path.join(updates, 'handover.json'), JSON.stringify({ mode: 'rollback', version: '0.5.0', staged: '', backup: 'vor-update-0.6.0', files: [], previousVersion: '0.6.0' }));
+    await getJson(`${url}/restart`);
+
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: false, version: '0.5.0' });
+    expect(result.message).toContain('npm run cli -- restore vor-update-0.6.0');
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+  });
+
+  it('Rückkehr von Hand wurde nach dem Zurücklegen der Dateien unterbrochen → neuer Start spielt die Datenbank zurück', async () => {
+    const { root, url, updates } = await launcherProject(false, ({ root, env, handover }) => {
+      swap(root, handover, env);
+      restorePrevious(root, env);
+      write(
+        path.join(root, 'data/updates/handover.json'),
+        JSON.stringify({ mode: 'rollback', version: '0.5.0', staged: '', backup: 'vor-update-0.6.0', files: [], previousVersion: '0.6.0', launcher: { phase: 'rollback', databaseRestored: false } }),
+      );
+    });
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: true, version: '0.5.0' });
+    expect((await getJson(`${url}/api/meta`)).body.version).toBe('0.5.0');
+    expect(restoreCalls(root)).toMatchObject({ calls: 1, args: ['vor-update-0.6.0', '--yes'] });
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+  });
+
+  it('Rückkehr gewünscht, aber keine vorherige Version aufbewahrt → nichts geändert, keine Datenbank zurück', async () => {
+    const { root, url, updates } = await launcherProject(false, ({ root }) => {
+      write(path.join(root, 'data/updates/handover.json'), JSON.stringify({ mode: 'rollback', version: '0.4.0', staged: '', backup: 'alt', files: [], previousVersion: '0.5.0' }));
+    });
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: false, version: '0.4.0' });
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(restoreCalls(root).calls).toBe(0);
   });
 });
