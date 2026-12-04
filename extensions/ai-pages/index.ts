@@ -41,45 +41,101 @@ const STATUS: Record<RunStatus, string> = {
 // Ein Auftrag, der auf die Bestätigung wartet, hält alle anderen auf – deshalb nicht zu lange
 const CONFIRM_TIMEOUT_MS = 10 * 60_000;
 
+/** So viele Übersetzungen (Seite × Sprache) erledigt ein Auftrag höchstens – der Rest folgt mit dem nächsten */
+const TRANSLATE_LIMIT = 40;
+const TRANSLATE_SCOPES = [
+  { value: 'missing', label: 'Nur Seiten ohne Übersetzung' },
+  { value: 'outdated', label: 'Fehlende und veraltete Übersetzungen' },
+  { value: 'all', label: 'Alle Seiten neu übersetzen' },
+] as const;
+
 export default defineExtension({
   name: 'ai-pages',
-  title: 'KI-Seiten',
-  version: '1.4.0',
-  description: 'KI-Assistent für Seiten: legt auf Zuruf Seiten, Bilder und Elementtypen an, überarbeitet vorhandene Seiten und räumt Entwürfe auf – mit Vorschau, Verlauf und Rückgängig. Nutzt das lokal angemeldete Claude Code, wahlweise die Anthropic-API.',
+  title: 'Seiten-Assistent',
+  version: '1.9.0',
+  description: 'Legt auf Zuruf Seiten, Bilder und Elementtypen an, überarbeitet vorhandene Seiten und räumt Entwürfe auf – mit Vorschau, Verlauf und Rückgängig. Läuft über Claude, Codex, OpenAI, Gemini oder einen anderen Anbieter – einstellbar unter „Einstellungen → KI“.',
   author: 'Mediend',
   settings: [
     { key: 'confirm', label: 'Vor dem Ausführen zeigen, was geplant ist', type: 'boolean', help: 'Der Assistent führt erst aus, wenn du seinen Plan bestätigt hast. Ohne Einstellung: an.' },
     {
+      key: 'via',
+      label: 'Zugang zur KI',
+      type: 'select',
+      options: [
+        { value: 'claude-code', label: 'Claude Code – auf diesem Server, ohne Schlüssel' },
+        { value: 'codex', label: 'Codex – auf diesem Server, ohne Schlüssel' },
+        { value: 'api', label: 'Anthropic (Claude) – mit API-Schlüssel' },
+        { value: 'gemini', label: 'Google (Gemini) – mit API-Schlüssel' },
+        { value: 'openai', label: 'OpenAI (GPT) – mit API-Schlüssel' },
+        { value: 'compatible', label: 'Anderer Anbieter – z. B. Mistral, OpenRouter, Ollama' },
+      ],
+      help: 'Welcher Anbieter die KI liefert. Ohne Auswahl gilt, was eingerichtet ist: ein eingetragener Schlüssel (Anthropic), sonst Claude Code oder Codex auf dem Server.',
+    },
+    {
       key: 'apiKey',
-      label: 'API-Schlüssel (Anthropic)',
+      label: 'API-Schlüssel',
       type: 'text',
       secret: true,
-      help: 'Nur nötig, wenn auf dem Server kein Claude Code installiert ist. Mit Schlüssel läuft es über die Anthropic-API und wird dort nach Verbrauch abgerechnet.',
+      help: 'Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch.',
     },
-    { key: 'model', label: 'Modell', type: 'select', options: MODELS, help: 'Ohne Auswahl: bei Claude Code dessen Standardmodell, über die API Claude Opus 5.5.' },
+    {
+      key: 'baseUrl',
+      label: 'Adresse der Schnittstelle',
+      type: 'text',
+      help: 'Nur für „Anderer Anbieter“: die Adresse seiner OpenAI-kompatiblen Schnittstelle, z. B. https://api.mistral.ai/v1 – oder http://localhost:11434/v1 für Ollama auf diesem Server.',
+    },
+    { key: 'model', label: 'Modell', type: 'text', help: 'Der Name des Modells, wie ihn der Anbieter nennt. Unter „Einstellungen → KI“ steht die Liste des Anbieters zur Auswahl.' },
   ],
   setup(ctx) {
     const permission = ctx.registerPermission('generate', 'Seiten per KI anlegen und überarbeiten');
-    const settings = () => ctx.settings<{ apiKey?: string; model?: string; confirm?: boolean | null }>();
+    const settings = () => ctx.settings<{ via?: string | null; apiKey?: string; baseUrl?: string; model?: string; confirm?: boolean | null }>();
     const store = createStore(ctx.db);
     /** Der Auftrag, der gerade auf „Ausführen“ wartet (nur im Arbeitsspeicher – ein Neustart beendet ihn) */
     let pending: { runId: number; plan: string[]; answer: (ok: boolean) => void } | null = null;
 
-    /** Worüber gefragt wird: ein eingetragener Schlüssel wählt die API, sonst das lokale Claude Code */
+    /** Worüber gefragt wird: die Einstellung „Zugang zur KI“ – ohne Auswahl wählt ein eingetragener Schlüssel die Anthropic-API, sonst das lokale Claude Code */
+    const envKey = (via: string) =>
+      via === 'openai' ? process.env.OPENAI_API_KEY : via === 'gemini' ? (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY) : via === 'compatible' ? undefined : (process.env.ANTHROPIC_API_KEY ?? process.env.ANTHROPIC_AUTH_TOKEN);
+    const chosen = () => {
+      const { via, apiKey, model, baseUrl } = settings();
+      return chooseAccess({ via, hasKey: !!(apiKey?.trim() || envKey(via ?? '')), findBin: findClaudeCode, findCodex, modelName: model, baseUrl });
+    };
     const access = (): { label: string; request: ModelRequest } | null => {
       if (requestOverride) return { label: 'Test', request: requestOverride };
-      const apiKey = settings().apiKey?.trim();
-      if (apiKey || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return { label: 'Anthropic-API', request: anthropicRequest(apiKey || undefined) };
-      const bin = findClaudeCode();
-      return bin ? { label: 'Claude Code auf diesem Rechner', request: claudeCodeRequest(bin) } : null;
+      const choice = chosen();
+      const s = settings();
+      const key = s.apiKey?.trim() || undefined;
+      const model = s.model?.trim() ?? '';
+      switch (choice.kind) {
+        case 'api':
+          return { label: 'Claude von Anthropic', request: anthropicRequest(key) };
+        case 'claude-code':
+          return { label: 'Claude Code auf diesem Rechner', request: claudeCodeRequest(choice.bin) };
+        case 'codex':
+          return { label: 'Codex auf diesem Rechner', request: codexRequest(choice.bin, model) };
+        case 'openai':
+          return { label: 'OpenAI', request: openAiRequest({ apiKey: key ?? envKey('openai'), model, label: 'OpenAI' }) };
+        case 'gemini':
+          return { label: 'Google Gemini', request: geminiRequest({ apiKey: key ?? envKey('gemini') ?? '', model }) };
+        case 'compatible':
+          return { label: `${model} (anderer Anbieter)`, request: openAiRequest({ apiKey: key, baseUrl: s.baseUrl, model, label: 'Der Anbieter' }) };
+        default:
+          return null;
+      }
+    };
+    /** Warum gerade kein Zugang da ist – mit dem, was zu tun ist */
+    const noAccess = (): string => {
+      const choice = chosen();
+      return choice.kind === null ? choice.reason : '';
     };
 
-    async function produce(run: Run, job: { userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean }) {
+    async function produce(run: Run, job: { userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean; prompt?: string; note?: string }) {
       const executor = createExecutor(ctx, job);
       /** Hält fest, was bisher geschehen ist – auch wenn der Auftrag später scheitert, bleibt er so zurücknehmbar */
       const keep = (status: RunStatus, result: string) => {
         run.status = status;
-        run.result = shorten(result, 1800);
+        // Beim Website-Import gehört dazu, was gelesen wurde
+        run.result = shorten(result && job.note ? `${job.note} ${result}` : result, 1800);
         run.changes = executor.changes();
         run.journal = executor.journal;
         store.save(run);
