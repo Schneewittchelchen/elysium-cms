@@ -47,6 +47,14 @@ export interface AppConfig {
    * In der Entwicklung ja; in Produktion nur mit ELYSIUM_ALLOW_SCAFFOLD=true (Code gehört dort ins Deployment).
    */
   allowScaffold: boolean;
+  /** Läuft der Server unter dem Wächter (`npm start`)? Nur dann ist ein Update mit einem Klick möglich. */
+  launcher: boolean;
+  /** Projektordner der Installation (hier liegen Programmdateien, `.git`, `.elysium/manifest.json`) */
+  projectDir: string;
+  /** Nach neuen Versionen sehen (ELYSIUM_UPDATE_CHECK=false schaltet jede Anfrage nach außen ab) */
+  updateCheck: boolean;
+  /** Releases aus dieser JSON-Datei statt von GitHub (ELYSIUM_UPDATE_FEED, nur außerhalb des Produktivbetriebs) */
+  updateFeed: string | null;
 }
 
 /**
@@ -84,6 +92,10 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     installToken: env.ELYSIUM_INSTALL_TOKEN || undefined,
     allowScaffold: env.ELYSIUM_ALLOW_SCAFFOLD ? env.ELYSIUM_ALLOW_SCAFFOLD === 'true' : env.NODE_ENV !== 'production',
     publicUrl: env.ELYSIUM_PUBLIC_URL ? env.ELYSIUM_PUBLIC_URL.replace(/\/+$/, '') : undefined,
+    launcher: env.ELYSIUM_LAUNCHER === '1',
+    projectDir: ROOT_DIR,
+    updateCheck: env.ELYSIUM_UPDATE_CHECK !== 'false',
+    updateFeed: env.ELYSIUM_UPDATE_FEED && env.NODE_ENV !== 'production' ? path.resolve(env.ELYSIUM_UPDATE_FEED) : null,
     ...overrides,
   };
 }

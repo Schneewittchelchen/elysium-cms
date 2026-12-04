@@ -12,6 +12,7 @@ import { MediaService } from '../content/media';
 import { WebhookService } from './webhooks';
 import { LoginGuard } from '../auth/login-guard';
 import { BackupService } from './backups';
+import { UpdateService } from './updates';
 import { mediaUsage } from '../content/usage';
 import { DeliveryService } from '../content/delivery';
 import { TranslationService } from '../content/translations';
@@ -53,13 +54,20 @@ export interface AppContext {
   webhooks: WebhookService;
   loginGuard: LoginGuard;
   backups: BackupService;
+  /** Neue Versionen von Elysium CMS erkennen */
+  updates: UpdateService;
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
   install: { token: string | null };
   audit(req: FastifyRequest | null, action: string, entity: string, entityId: string | number | null, summary: string): void;
 }
 
-export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger): AppContext {
+export function createContext(
+  db: DB,
+  config: AppConfig,
+  log: FastifyBaseLogger,
+  opts: { fetchReleases?: () => Promise<unknown[]> } = {},
+): AppContext {
   const settings = new SettingsService(db);
   const permissions = new PermissionRegistry();
   // Im Produktivbetrieb erreichen Webhooks und Extensions keine internen Adressen (außer ausdrücklich freigegeben)
@@ -310,6 +318,7 @@ export function createContext(db: DB, config: AppConfig, log: FastifyBaseLogger)
     webhooks,
     loginGuard: new LoginGuard(),
     backups: new BackupService(db, settings, config, log),
+    updates: new UpdateService({ settings, log, config, fetchReleases: opts.fetchReleases }),
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {

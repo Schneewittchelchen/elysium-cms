@@ -31,6 +31,7 @@ import { recordRoutes } from './routes/records';
 import { moduleRoutes } from './routes/modules';
 import { trashRoutes } from './routes/trash';
 import { systemRoutes } from './routes/system';
+import { updateRoutes } from './routes/updates';
 import { deliveryRoutes } from './routes/delivery';
 import { uploadRoutes } from './routes/uploads';
 import { previewRoutes } from './routes/preview';
@@ -40,6 +41,8 @@ export interface BuildOptions {
   logger?: boolean;
   /** Zusätzliche Extensions (z. B. für Tests) – werden neben dem Extension-Ordner geladen. */
   extensions?: ExtensionDefinition[];
+  /** Ersetzt die Abfrage der Releases bei GitHub (für Tests). */
+  fetchReleases?: () => Promise<unknown[]>;
 }
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -72,10 +75,11 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   const app: FastifyInstance = Fastify(serverOptions);
 
   const db = openDatabase(config.dbFile);
-  const ctx = createContext(db, config, app.log);
+  const ctx = createContext(db, config, app.log, { fetchReleases: options.fetchReleases });
   app.addHook('onClose', async () => {
     ctx.webhooks.close();
     ctx.backups.stop();
+    ctx.updates.close();
     ctx.extensions.stopScheduler();
     db.close();
   });
@@ -84,6 +88,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   for (const def of options.extensions ?? []) await ctx.extensions.register(def);
   ctx.extensions.startScheduler(); // regelmäßige Aufgaben (laufen nur für eingeschaltete Extensions)
   ctx.backups.start(); // tägliche Sicherung (abschaltbar unter Einstellungen)
+  ctx.updates.start(); // täglich nach neuen Versionen sehen (abschaltbar mit ELYSIUM_UPDATE_CHECK=false)
 
   // ---------------------------------------------------------------- Sicherheit
 
@@ -208,6 +213,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await moduleRoutes(app, ctx);
   await trashRoutes(app, ctx);
   await systemRoutes(app, ctx);
+  await updateRoutes(app, ctx);
   await collabRoutes(app, ctx);
   await qualityRoutes(app, ctx);
   await libraryRoutes(app, ctx);

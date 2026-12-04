@@ -34,7 +34,7 @@ export async function createTestApp(
     logLevel: 'silent',
     ...opts.config,
   });
-  const { app, ctx } = await buildApp(config, { logger: false, extensions: opts.extensions });
+  const { app, ctx } = await buildApp(config, { logger: false, extensions: opts.extensions, fetchReleases: opts.fetchReleases });
   await app.ready();
 
   const req: TestApp['req'] = ({ cookie, headers, ...rest }) =>

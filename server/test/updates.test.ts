@@ -1,0 +1,258 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { FastifyBaseLogger } from 'fastify';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createTestApp, type TestApp } from './helpers';
+import { UpdateService, type UpdateStatus } from '../src/core/updates';
+
+/** Updates erkennen: Releases von GitHub (hier: Attrappe), Regeln für Pre-Releases, Gründe gegen ein Ein-Klick-Update, API. */
+let t: TestApp | undefined;
+const dirs: string[] = [];
+afterEach(async () => {
+  await t?.close();
+  t = undefined;
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const tmpDir = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-updates-'));
+  dirs.push(dir);
+  return dir;
+};
+
+/** Release so, wie es die GitHub-API liefert – mit den drei Dateien des Release-Pakets */
+function release(tag: string, opts: { draft?: boolean; prerelease?: boolean; body?: string; assets?: boolean } = {}) {
+  const v = tag.replace(/^v/, '');
+  const base = `https://github.com/Schneewittchelchen/elysium-cms/releases/download/${tag}`;
+  const files = [`elysium-cms-${v}.tar.gz`, `elysium-cms-${v}.tar.gz.sha256`, 'manifest.json'];
+  return {
+    tag_name: tag,
+    name: `Elysium CMS ${v}`,
+    body: opts.body ?? `Neu in ${v}`,
+    draft: opts.draft ?? false,
+    prerelease: opts.prerelease ?? v.includes('-'),
+    published_at: '2026-12-01T10:00:00Z',
+    assets: opts.assets === false ? [] : files.map((name) => ({ name, browser_download_url: `${base}/${name}` })),
+  };
+}
+
+const silentLog = () => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }) as unknown as FastifyBaseLogger & { warn: ReturnType<typeof vi.fn> };
+
+/** Dienst direkt, mit frei gewählter installierter Version */
+async function service(installed: string, releases: unknown[] | (() => Promise<unknown[]>), log = silentLog()) {
+  t = await createTestApp({ config: { projectDir: tmpDir() } });
+  const fetchReleases = vi.fn(typeof releases === 'function' ? releases : async () => releases);
+  const updates = new UpdateService({ settings: t.ctx.settings, log, config: t.ctx.config, fetchReleases, installed });
+  return { updates, fetchReleases, log };
+}
+
+describe('Updates erkennen', () => {
+  it('nimmt das neueste Release – Pre-Releases zählen vor 1.0, Entwürfe nie', async () => {
+    const { updates } = await service('0.5.0', [release('v0.5.0'), release('v0.6.0-beta'), release('v0.7.0', { draft: true }), release('latest')]);
+    await updates.check(true);
+    const status = await updates.status();
+    expect(status.installed).toBe('0.5.0');
+    expect(status.latest).toMatchObject({ version: '0.6.0-beta', tag: 'v0.6.0-beta', prerelease: true, breaking: false, notes: 'Neu in 0.6.0-beta' });
+    expect(status.latest?.assets).toEqual({
+      tarball: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz',
+      sha256: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz.sha256',
+      manifest: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/manifest.json',
+    });
+    expect(status.newer).toHaveLength(1);
+    expect(status.checkedAt).not.toBeNull();
+    expect(status).toMatchObject({ progress: null, lastResult: null, previous: null, changedFiles: [] });
+  });
+
+  it('ab 1.0 zählen Pre-Releases nur, wenn auch die installierte Version eins ist', async () => {
+    let { updates } = await service('1.2.0', [release('v1.3.0-beta')]);
+    await updates.check(true);
+    expect((await updates.status()).latest).toBeNull();
+    await t!.close();
+
+    ({ updates } = await service('1.3.0-alpha', [release('v1.3.0-beta')]));
+    await updates.check(true);
+    expect((await updates.status()).latest?.version).toBe('1.3.0-beta');
+  });
+
+  it('sortiert neuere Versionen absteigend und ignoriert Releases ohne Paket', async () => {
+    const { updates } = await service('0.5.0', [release('v0.6.0'), release('v0.8.0', { assets: false }), release('v0.7.1'), release('v0.4.0')]);
+    await updates.check(true);
+    const status = await updates.status();
+    expect(status.newer.map((r) => r.version)).toEqual(['0.7.1', '0.6.0']);
+    expect(status.latest?.version).toBe('0.7.1');
+  });
+
+  it('erkennt Breaking Changes an der Überschrift mit Inhalt darunter', async () => {
+    const { updates } = await service('0.5.0', [
+      release('v0.6.0', { body: 'Einiges neu.\n\n### Breaking changes\n- Foo' }),
+      release('v0.7.0', { body: '### BREAKING CHANGES\r\n\r\n* Bar\r\n' }),
+      release('v0.8.0', { body: '### Breaking changes\n\n### Fixes\n- nichts' }),
+    ]);
+    await updates.check(true);
+    const breaking = Object.fromEntries((await updates.status()).newer.map((r) => [r.version, r.breaking]));
+    expect(breaking).toEqual({ '0.6.0': true, '0.7.0': true, '0.8.0': false });
+  });
+
+  it('fragt höchstens einmal am Tag – außer auf Knopfdruck', async () => {
+    const { updates, fetchReleases } = await service('0.5.0', [release('v0.6.0')]);
+    await updates.check(false);
+    await updates.check(false);
+    expect(fetchReleases).toHaveBeenCalledTimes(1);
+    await updates.check(true);
+    expect(fetchReleases).toHaveBeenCalledTimes(2);
+    // Der Zwischenspeicher steht in den Einstellungen
+    expect(t!.ctx.settings.get<{ checkedAt?: string } | null>('updates.cache', null)?.checkedAt).toBeTruthy();
+  });
+
+  it('übersteht einen Netzfehler: wirft nicht, behält den letzten Stand und schreibt ins Log', async () => {
+    let fail = false;
+    const { updates, log } = await service('0.5.0', async () => {
+      if (fail) throw new Error('getaddrinfo ENOTFOUND api.github.com');
+      return [release('v0.6.0')];
+    });
+    await updates.check(true);
+    const before = await updates.status();
+    fail = true;
+    await expect(updates.check(true)).resolves.toBeUndefined();
+    const after = await updates.status();
+    expect(after.checkedAt).toBe(before.checkedAt);
+    expect(after.latest?.version).toBe('0.6.0');
+    expect(log.warn).toHaveBeenCalled();
+  });
+
+  it('mit ELYSIUM_UPDATE_CHECK=false geht keine Anfrage nach außen', async () => {
+    t = await createTestApp({ config: { updateCheck: false, projectDir: tmpDir() } });
+    const fetchReleases = vi.fn(async () => [release('v9.0.0')]);
+    const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases });
+    await updates.check(true);
+    await updates.check(false);
+    updates.start();
+    updates.close();
+    expect(fetchReleases).not.toHaveBeenCalled();
+    expect((await updates.status()).blockers).toContain('check-disabled');
+  });
+
+  it('fragt GitHub ohne Daten der Installation', async () => {
+    t = await createTestApp({ config: { projectDir: tmpDir(), publicUrl: 'https://geheim.example.com' } });
+    const fetch = vi.fn(async () => new Response(JSON.stringify([release('v0.6.0')]), { status: 200, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, installed: '0.5.0' });
+      await updates.check(true);
+      expect((await updates.status()).latest?.version).toBe('0.6.0');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.github.com/repos/Schneewittchelchen/elysium-cms/releases');
+    expect(init.headers).toEqual({ accept: 'application/vnd.github+json', 'user-agent': 'elysium-cms' });
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.body).toBeUndefined();
+    expect(init.method ?? 'GET').toBe('GET');
+  });
+
+  it('antwortet GitHub mit einem Fehler, bleibt der letzte Stand', async () => {
+    t = await createTestApp({ config: { projectDir: tmpDir() } });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"API rate limit exceeded"}', { status: 403 })));
+    const log = silentLog();
+    try {
+      const updates = new UpdateService({ settings: t.ctx.settings, log, config: t.ctx.config, installed: '0.5.0' });
+      await updates.check(true);
+      expect((await updates.status()).checkedAt).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(log.warn).toHaveBeenCalled();
+  });
+
+  it('ELYSIUM_UPDATE_FEED liest Releases aus einer Datei – nicht im Produktivbetrieb', async () => {
+    const feed = path.join(tmpDir(), 'feed.json');
+    fs.writeFileSync(feed, JSON.stringify([release('v0.6.0')]));
+    const fetch = vi.fn(async () => new Response('[]', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      t = await createTestApp({ config: { projectDir: tmpDir(), updateFeed: feed } });
+      let updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, installed: '0.5.0' });
+      await updates.check(true);
+      expect((await updates.status()).latest?.version).toBe('0.6.0');
+      expect(fetch).not.toHaveBeenCalled();
+
+      updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: { ...t.ctx.config, production: true }, installed: '0.5.0' });
+      await updates.check(true);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('liest geänderte Kerndateien gegen das Manifest der Installation', async () => {
+    const projectDir = tmpDir();
+    fs.mkdirSync(path.join(projectDir, '.elysium'));
+    fs.writeFileSync(path.join(projectDir, 'a.txt'), 'geändert');
+    fs.writeFileSync(
+      path.join(projectDir, '.elysium', 'manifest.json'),
+      JSON.stringify({ version: '0.5.0', createdAt: '2026-12-01T10:00:00Z', files: { 'a.txt': '0'.repeat(64) } }),
+    );
+    t = await createTestApp({ config: { projectDir } });
+    const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases: async () => [] });
+    expect((await updates.status()).changedFiles).toEqual(['a.txt']);
+  });
+});
+
+describe('Gründe gegen ein Ein-Klick-Update', () => {
+  it('ohne Wächter: no-launcher; Projektordner mit .git: git', async () => {
+    const projectDir = tmpDir();
+    fs.writeFileSync(path.join(projectDir, '.git'), 'gitdir: /irgendwo\n');
+    t = await createTestApp({ config: { projectDir }, fetchReleases: async () => [] });
+    const status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;
+    expect(status.blockers).toContain('no-launcher');
+    expect(status.blockers).toContain('git');
+    expect(status.blockers).not.toContain('check-disabled');
+  });
+
+  it('mit Wächter und ohne .git: keiner dieser beiden Gründe', async () => {
+    t = await createTestApp({ config: { projectDir: tmpDir(), launcher: true }, fetchReleases: async () => [] });
+    const status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;
+    expect(status.blockers).not.toContain('no-launcher');
+    expect(status.blockers).not.toContain('git');
+    expect(status.blockers).not.toContain('readonly');
+  });
+});
+
+describe('Update-API', () => {
+  it('Status, Prüfen auf Knopfdruck und Hinweis für die Seitenleiste', async () => {
+    const fetchReleases = vi.fn(async () => [release('v99.0.0')]);
+    t = await createTestApp({ config: { projectDir: tmpDir() }, fetchReleases });
+
+    let status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;
+    expect(status.latest).toBeNull();
+    expect(status.checkedAt).toBeNull();
+    expect(fetchReleases).not.toHaveBeenCalled(); // Lesen fragt nicht nach außen
+
+    const res = await t.req({ method: 'POST', url: '/api/admin/update/check', cookie: t.token });
+    expect(res.statusCode).toBe(200);
+    status = res.json() as UpdateStatus;
+    expect(status.latest?.version).toBe('99.0.0');
+    expect(fetchReleases).toHaveBeenCalledTimes(1);
+
+    expect((await t.req({ method: 'GET', url: '/api/admin/update/badge', cookie: t.token })).json()).toEqual({ available: true, version: '99.0.0' });
+  });
+
+  it('Redakteure ohne settings.manage sehen nichts', async () => {
+    t = await createTestApp({ config: { projectDir: tmpDir() }, fetchReleases: async () => [release('v99.0.0')] });
+    await t.ctx.updates.check(true);
+    const roleRes = await t.req({ method: 'POST', url: '/api/admin/roles', cookie: t.token, payload: { name: 'Nur schreiben', permissions: ['pages.view', 'pages.edit'], pageMounts: [] } });
+    expect(roleRes.statusCode).toBe(200);
+    const role = (roleRes.json() as { id: number }).id;
+    const userRes = await t.req({ method: 'POST', url: '/api/admin/users', cookie: t.token, payload: { name: 'Eva Editor', email: 'eva@example.com', password: 'auch-geheim-456', roleIds: [role] } });
+    expect(userRes.statusCode).toBe(200);
+    const eva = await t.login('eva@example.com', 'auch-geheim-456');
+
+    expect((await t.req({ method: 'GET', url: '/api/admin/update', cookie: eva })).statusCode).toBe(403);
+    expect((await t.req({ method: 'POST', url: '/api/admin/update/check', cookie: eva })).statusCode).toBe(403);
+    expect((await t.req({ method: 'GET', url: '/api/admin/update/badge', cookie: eva })).json()).toEqual({ available: false, version: null });
+    expect((await t.req({ method: 'GET', url: '/api/admin/update/badge' })).statusCode).toBe(401);
+  });
+});
