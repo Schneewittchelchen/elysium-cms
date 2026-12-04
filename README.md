@@ -175,6 +175,8 @@ curl http://localhost:4000/page/en/products     # englische Fassung
 
 **Veraltete Übersetzungen:** Mediend merkt sich beim Speichern einer Element-Übersetzung, aus welchem Original sie entstand. Ändert sich der Inhalt des Originals später, zeigt die Übersetzung am Element „Original geändert“ (auch in der Sprach-Auswahl und als Zahl über den Inhalten). Neu übersetzen oder mit „Passt noch“ bestätigen setzt den Hinweis zurück; geänderte Einstellungen eines Elements zählen nicht.
 
+**Alle veröffentlichen:** Im Seitenbaum über „…“ → „Alle veröffentlichen“ gehen alle Seiten mit offenen Änderungen (im eigenen Bereich) auf einmal online, Übersetzungs-Entwürfe auf Wunsch mit. Seiten mit festem Termin bleiben unberührt (`GET`/`POST /api/admin/pages/publish-all`).
+
 Die gewählte Sprache bleibt beim Wechsel der Seite erhalten. Im Seiten-Editor wählst du oben rechts die Sprache (eine Auswahlliste, die zu jeder Sprache sagt, wie weit sie ist). Sind die KI-Funktionen eingeschaltet, steht in jeder Übersetzung über den Inhalten „Mit KI übersetzen“. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
 
 ### Weiterleitungen

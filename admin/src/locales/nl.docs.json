@@ -43,6 +43,7 @@
  "Alle Adressen beginnen mit {0}": "Alle adressen beginnen met {0}",
  "Alle Seiten auf einmal: im Seitenbaum oben über „…“ → „Alle Seiten übersetzen“. Das startet denselben Auftrag wie „Website übersetzen“ im Seiten-Assistenten; „veraltet“ zählt dabei auch Seiten, bei denen ein Text im Original nach dem Übersetzen geändert wurde.": "Alle pagina’s in één keer: in de paginaboom bovenaan via ‘…’ → ‘Alle pagina’s vertalen’. Dat start dezelfde opdracht als ‘Website vertalen’ in de Pagina-assistent; ‘verouderd’ telt ook pagina’s mee waarvan een tekst in het origineel na het vertalen is gewijzigd.",
  "Alle Werkzeuge": "Alle hulpmiddelen",
+ "Alle auf einmal: im Seitenbaum oben über „…“ → „Alle veröffentlichen“. Der Dialog zeigt, welche Seiten online gehen; Übersetzungs-Entwürfe gehen nur mit, wenn du es anschaltest. Seiten mit festem Termin bleiben, wie sie sind.": "Alles in één keer: in de paginaboom bovenaan via ‘…’ → ‘Alles publiceren’. Het venster toont welke pagina’s online gaan; conceptvertalingen gaan alleen mee als je dat aanzet. Pagina’s met een vaste datum blijven zoals ze zijn.",
  "Alle öffentlichen Adressen und Tokens.": "Alle openbare adressen en tokens.",
  "Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.": "Alles wat belangrijk is kan ook zonder browser: `npm run cli -- <commando>`.",
  "Alles zur KI steht an einem Ort: Einstellungen → KI.": "Alles over AI staat op één plek: Instellingen → AI.",
