@@ -127,6 +127,7 @@ function onInlineEdit(elementId: number, field: string, value: string) {
   const key = `${elementId}:${field}`;
   if (warnedField === key) return;
   warnedField = key;
+  if (elementsPanel.value?.quick(elementId)?.blockId()) return toast.error('Dieser Text gehört zu einem globalen Block – er wird unter „Vorlagen“ gepflegt, nicht auf der einzelnen Seite.');
   toast.error(`„${field}“ lässt sich hier nicht direkt bearbeiten – Klick neben den Text öffnet das Element.`);
 }
 
@@ -414,8 +415,15 @@ onBeforeUnmount(() => {
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto" :class="(quick.only || quick.tab === 'fields') && 'px-4 py-4'">
           <template v-if="quick.only || quick.tab === 'fields'">
+            <div v-if="quickApi.blockId()" class="text-[14px] leading-relaxed text-ink-2">
+              <p>
+                <strong class="text-ink">Globaler Block<template v-if="quickApi.blockName()"> „{{ quickApi.blockName() }}“</template>.</strong>
+                Sein Inhalt wird an einer Stelle gepflegt und erscheint auf jeder Seite, die ihn zeigt.
+              </p>
+              <RouterLink v-if="canPublish" class="btn btn-sm mt-3 hover:no-underline" :to="`/library?tab=blocks&block=${quickApi.blockId()}`">Block bearbeiten</RouterLink>
+            </div>
             <FieldForm
-              v-if="quickFields.length"
+              v-else-if="quickFields.length"
               :model-value="quickPart.data"
               :fields="quickFields"
               :errors="quickApi.getErrors()"

@@ -6,6 +6,7 @@ import type { ContentTypeService } from './content-types';
 import type { TranslationService } from './translations';
 import type { VersionService } from './versions';
 import { recordTitle, type RecordService } from './records';
+import type { LibraryService } from './library';
 import type { ExtensionManager } from '../extensions/manager';
 import type { SettingsService } from '../core/settings';
 import type {
@@ -78,6 +79,7 @@ export class DeliveryService {
     private readonly translations: TranslationService,
     private readonly versions: VersionService,
     private readonly records: RecordService,
+    private readonly library: LibraryService,
   ) {}
 
   languages() {
@@ -340,7 +342,10 @@ export class DeliveryService {
     const env = opts.env?.toLowerCase();
     const out: { el: ElementRecord; type: ContentTypeDef; data: Record<string, unknown>; settings: ElementSettings }[] = [];
     for (const el of all) {
-      const type = this.contentTypes.get(el.type);
+      // Globaler Block: Typ und Inhalt kommen vom Block – einmal gepflegt, überall aktuell (auch in eingefrorenen
+      // Versionen). Gibt es den Block nicht mehr, gilt der Inhalt, den das Element selbst zuletzt hatte.
+      const block = el.settings?.blockId ? this.library.block(el.settings.blockId) : null;
+      const type = this.contentTypes.get(block?.type ?? el.type);
       if (!type) continue; // z. B. Typ einer deaktivierten Extension
       const draft = preview ? opts.drafts?.get(el.id) : undefined;
       if (draft?.hidden ?? el.hidden) continue;
