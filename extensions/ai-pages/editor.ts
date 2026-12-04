@@ -232,8 +232,9 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
   // ---------------------------------------------------------------- Seite übersetzen
 
   /**
-   * Übersetzt Titel, SEO-Angaben und Elemente einer Seite in eine Sprache und speichert das als Übersetzung
-   * (eine neue ist ein Entwurf; veröffentlicht wird sie von Hand). Eine vorhandene Übersetzung wird überschrieben.
+   * Übersetzt Titel, Adresse (Slug), Navigationstitel, SEO-Angaben und Elemente einer Seite in eine Sprache und
+   * speichert das als Übersetzung (eine neue ist ein Entwurf; veröffentlicht wird sie von Hand). Eine vorhandene
+   * Übersetzung wird überschrieben – nur die Adresse einer schon veröffentlichten bleibt, damit keine Links brechen.
    */
   async function translatePage(pageId: number, lang: { code: string; name: string }, userId: number, background = false) {
     const p = page(pageId);
@@ -242,10 +243,12 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     const writable = all.filter((e) => types.has(e.type));
     const used = [...new Set(writable.map((e) => e.type))].map((key) => types.get(key)!);
     const answer = await query(
-      'Übersetze die Seite vollständig in die Zielsprache – natürlich und idiomatisch, nicht Wort für Wort. Gib jedes Element mit seiner id und seinem type zurück. Unverändert bleiben: Verweise („seite:…“, „medien:…“), Adressen, Zahlen, Datumsangaben, Auswahlwerte und Eigennamen. Leere Felder bleiben leer.',
+      'Übersetze die Seite vollständig in die Zielsprache – natürlich und idiomatisch, nicht Wort für Wort. Gib jedes Element mit seiner id und seinem type zurück. slug ist die Adresse der Seite in der Zielsprache: zwei bis fünf Wörter aus dem übersetzten Titel, nur Kleinbuchstaben a–z, Ziffern und Bindestriche (bei anderen Schriften eine Umschrift oder englische Wörter). Unverändert bleiben: Verweise („seite:…“, „medien:…“), Adressen, Zahlen, Datumsangaben, Auswahlwerte und Eigennamen. Leere Felder bleiben leer.',
       {
         zielsprache: `${lang.name} (${lang.code})`,
         titel: p.title,
+        adresse: p.slug,
+        navigationstitel: p.meta.navTitle ?? '',
         seoTitle: p.meta.seoTitle ?? '',
         seoDescription: p.meta.seoDescription ?? '',
         elemente: writable.map((e) => describeElement(e, types)),
@@ -253,9 +256,11 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       {
         type: 'object',
         additionalProperties: false,
-        required: ['title', 'seoTitle', 'seoDescription', 'elements'],
+        required: ['title', 'slug', 'navTitle', 'seoTitle', 'seoDescription', 'elements'],
         properties: {
           title: { type: 'string', description: 'Übersetzter Seitentitel' },
+          slug: { type: 'string', description: 'Adresse der Seite in der Zielsprache, z. B. „our-services“' },
+          navTitle: { type: 'string', description: 'Übersetzter Navigationstitel; leer, wenn die Seite keinen hat' },
           seoTitle: { type: 'string', description: 'Übersetzter SEO-Titel; leer, wenn die Seite keinen hat' },
           seoDescription: { type: 'string', description: 'Übersetzte SEO-Beschreibung; leer, wenn die Seite keine hat' },
           elements: { type: 'array', items: elementSchema(used, { id: { type: 'integer', description: 'ID des übersetzten Elements' } }) },
@@ -266,6 +271,8 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
 
     const existing = content.translations.elements(pageId, lang.code);
     let done = 0;
+    /** Wurde auch die Adresse übersetzt? */
+    let address = false;
     ctx.db.transaction(() => {
       for (const raw of Array.isArray(answer.elements) ? (answer.elements as Json[]) : []) {
         const el = writable.find((e) => e.id === raw?.id);
@@ -373,7 +380,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     permission: deps.permission,
     ai: true,
     purpose: 'translate',
-    hint: 'Titel, SEO-Angaben und alle Elemente in eine andere Sprache übertragen. Eine vorhandene Übersetzung wird überschrieben.',
+    hint: 'Titel, Adresse, SEO-Angaben und alle Elemente in eine andere Sprache übertragen. Eine vorhandene Übersetzung wird überschrieben.',
     input: {
       label: 'Zielsprache',
       required: true,
@@ -392,13 +399,13 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
         return { message: `In ${targets.length} Sprachen übersetzt (${targets.map((l) => l.name).join(', ')}). Bitte prüfen – veröffentlicht wird jede Übersetzung erst durch dich.` };
       }
       const lang = targets[0]!;
-      const { done, total } = await translatePage(pageId, lang, user.id);
+      const { done, total, address } = await translatePage(pageId, lang, user.id);
       const rest = total - done;
       return {
-        message: `Nach ${lang.name} übersetzt: Titel und ${done} von ${total} ${total === 1 ? 'Element' : 'Elementen'}${rest ? ` (${rest} ${rest === 1 ? 'bleibt' : 'bleiben'} von Hand zu übersetzen)` : ''}. Bitte prüfen – veröffentlicht wird die Übersetzung erst durch dich.`,
+        message: `Nach ${lang.name} übersetzt: Titel${address ? ', Adresse' : ''} und ${done} von ${total} ${total === 1 ? 'Element' : 'Elementen'}${rest ? ` (${rest} ${rest === 1 ? 'bleibt' : 'bleiben'} von Hand zu übersetzen)` : ''}. Bitte prüfen – veröffentlicht wird die Übersetzung erst durch dich.`,
       };
     },
   });
 
-  return { translatePage };
+  return { translatePage, translateProperties };
 }

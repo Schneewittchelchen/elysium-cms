@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { PhArrowsClockwise, PhTrash } from '@phosphor-icons/vue';
+import { PhArrowsClockwise, PhHouseLine, PhSparkle, PhTrash } from '@phosphor-icons/vue';
 import FieldWrap from '../FieldWrap.vue';
 import ToggleSwitch from '../ToggleSwitch.vue';
 import { errorMessage, fieldErrors, http } from '../../lib/api';
 import { can } from '../../lib/session';
+import { AI_EXTENSION } from '../../lib/ai';
+import { canAutoTranslate } from '../../lib/translate';
 import { confirmDialog, slugify, toast } from '../../lib/ui';
 import type { Page, PageTranslation } from '../../lib/types';
 
@@ -126,7 +128,7 @@ async function remove() {
         </template>
         <div class="flex">
           <span class="addon">/{{ lang }}/…/</span>
-          <input v-model="form.slug" class="input input-mono rounded-l-none" :disabled="page.isHome" />
+          <input v-model="form.slug" class="input input-mono rounded-l-none" />
         </div>
       </FieldWrap>
       <FieldWrap label="Navigationstitel">

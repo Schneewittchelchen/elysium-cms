@@ -330,7 +330,7 @@ const kindIcon = computed(() =>
                 <PhStack :size="16" /> Inhalte <span class="rounded-full bg-sunk px-1.5 font-mono text-[12px] font-medium text-ink-3">{{ elements.length }}</span>
               </button>
               <button class="tab" role="tab" :aria-selected="tab === 'props'" @click="tab = 'props'">
-                <PhSliders :size="16" /> {{ translating ? `Übersetzung ${langName}` : 'Eigenschaften' }}
+                <PhSliders :size="16" /> Eigenschaften
               </button>
               <button v-if="page.kind === 'page' && !translating" class="tab" role="tab" :aria-selected="tab === 'seo'" @click="tab = 'seo'">
                 <PhMagnifyingGlass :size="16" /> SEO
@@ -352,7 +352,7 @@ const kindIcon = computed(() =>
                 class="btn btn-sm btn-ai"
                 :class="aiTranslating && 'ai-working'"
                 :disabled="!!editorActionBusy"
-                title="Titel, SEO-Angaben und alle Elemente von der KI übersetzen lassen"
+                title="Titel, Adresse, SEO-Angaben und alle Elemente von der KI übersetzen lassen"
                 @click="translateWithAi"
               >
                 <PhSparkle :size="15" weight="fill" class="ai-icon" /> {{ aiTranslating ? 'Übersetzt …' : 'Mit KI übersetzen' }}
