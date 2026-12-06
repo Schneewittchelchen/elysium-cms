@@ -5,7 +5,7 @@ import { now } from '../db/connection';
 import { getDummyHash, hashPassword, verifyPassword } from '../lib/crypto';
 import { HttpError, badRequest, conflict } from '../lib/errors';
 import { UI_LANGUAGES, createSession, destroySession, destroyUserSessions } from '../auth/session';
-import { LoginGuard, MAX_PER_ACCOUNT, MAX_PER_SOURCE } from '../auth/login-guard';
+import { LoginGuard, MAX_PER_ACCOUNT, MIN_NETWORKS_FOR_LOCK } from '../auth/login-guard';
 import { authOf, guard } from '../auth/guard';
 import { useSecondFactor } from '../auth/totp';
 import { clearSessionCookie, emailSchema, passwordSchema, sessionToken, setSessionCookie } from './helpers';
@@ -76,10 +76,10 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     const countFailure = () => {
       // Gezählt wird im Speicher und ohne Unterbrechung – parallele Fehlversuche können sich nicht überschreiben.
       const { blocked, lockAccount } = ctx.loginGuard.fail(user.id, source, user.password_hash);
-      if (blocked) ctx.audit(null, 'auth.paused', 'user', user.id, `Anmeldung nach ${MAX_PER_SOURCE} Fehlversuchen von einem Anschluss für ${LOCK_MINUTES} Minuten pausiert`);
+      if (blocked) ctx.audit(null, 'auth.paused', 'user', user.id, `Anmeldung nach zu vielen Fehlversuchen von einem Anschluss für ${LOCK_MINUTES} Minuten pausiert`);
       if (lockAccount) {
         ctx.db.prepare('UPDATE users SET failed_logins = 0, locked_until = ? WHERE id = ?').run(new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString(), user.id);
-        ctx.audit(null, 'auth.locked', 'user', user.id, `Konto nach ${MAX_PER_ACCOUNT} Fehlversuchen von vielen Anschlüssen gesperrt`);
+        ctx.audit(null, 'auth.locked', 'user', user.id, `Konto nach ${MAX_PER_ACCOUNT} Fehlversuchen aus mindestens ${MIN_NETWORKS_FOR_LOCK} Netzen gesperrt`);
       }
     };
     if (!ok) {

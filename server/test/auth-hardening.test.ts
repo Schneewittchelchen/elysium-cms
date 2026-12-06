@@ -38,6 +38,40 @@ const agentWorks = async (bearer: string) => {
 const delivery = (bearer: string, preview = false) =>
   t.app.inject({ method: 'GET', url: `/api/delivery/navigation${preview ? '?preview=1' : ''}`, headers: { authorization: `Bearer ${bearer}` } });
 
+describe('AUTH-2: Anmelde-Bremse mit IPv6', () => {
+  const login = (password: string, ip: string, email = ADMIN.email) =>
+    t.app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress: ip, headers: { 'x-requested-with': 'elysium' }, payload: { email, password } });
+  const lockedUntil = () => (t.ctx.db.prepare('SELECT locked_until FROM users WHERE email = ?').get(ADMIN.email) as { locked_until: string | null }).locked_until;
+
+  it('Ein einzelner IPv6-Anschluss (viele /64-Netze) kann das Konto nicht für alle sperren', async () => {
+    t = await createTestApp();
+    for (let net = 0; net < 16; net++) {
+      for (let i = 0; i < 5; i++) expect((await login('falsch-falsch-1', `2001:db8:0:${net.toString(16)}::${i + 1}`)).statusCode).toBe(401);
+    }
+    expect(lockedUntil()).toBeNull();
+    expect((await login(ADMIN.password, '203.0.113.7')).statusCode).toBe(200);
+    // Der Anschluss selbst pausiert – auch aus einem frischen /64-Netz desselben /48
+    expect((await login(ADMIN.password, '2001:db8:0:ff::1')).statusCode).toBe(401);
+  });
+
+  it('Verteiltes Raten aus vielen Netzen sperrt das Konto weiterhin', async () => {
+    t = await createTestApp();
+    for (let net = 1; net <= 10; net++) {
+      for (let i = 0; i < 5; i++) expect((await login('falsch-falsch-1', `2001:db8:${net.toString(16)}::${i + 1}`)).statusCode).toBe(401);
+    }
+    expect(lockedUntil()).not.toBeNull();
+    expect((await login(ADMIN.password, '203.0.113.7')).statusCode).toBe(401);
+  });
+
+  it('Zugriffsbegrenzung zählt ein IPv6-/64-Netz als einen Absender', async () => {
+    t = await createTestApp();
+    const codes: number[] = [];
+    for (let i = 1; i <= 11; i++) codes.push((await login('egal-egal-1', `2001:db8:5:5::${i.toString(16)}`, 'niemand@example.com')).statusCode);
+    expect(codes.slice(0, 10).every((c) => c === 401)).toBe(true);
+    expect(codes[10]).toBe(429);
+  });
+});
+
 describe('AUTH-4: Übersetzung speichern ohne Status', () => {
   it('behält den bisherigen Status und die SEO-Angaben – über die API und über MCP', async () => {
     t = await createTestApp();

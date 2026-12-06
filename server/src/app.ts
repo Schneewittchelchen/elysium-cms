@@ -37,6 +37,7 @@ import { uploadRoutes } from './routes/uploads';
 import { previewRoutes } from './routes/preview';
 import type { ExtensionDefinition } from './extensions/sdk';
 import { MESSAGES as UPDATE_MESSAGES, type UpdateRunnerOptions } from './core/update-runner';
+import { clientNetwork } from './lib/net';
 
 export interface BuildOptions {
   logger?: boolean;
@@ -162,7 +163,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     },
   });
 
-  await app.register(rateLimit, { global: false });
+  // Zugriffsbegrenzung je Absender wie bei der Anmelde-Bremse: IPv4-Adresse bzw. IPv6-/64-Netz (ein Anschluss hat davon
+  // beliebig viele Adressen – sonst ließe sich jede Grenze durch Wechseln der Adresse umgehen)
+  await app.register(rateLimit, { global: false, keyGenerator: (req) => clientNetwork(req.ip) });
   await app.register(cookie);
   await app.register(multipart);
 
