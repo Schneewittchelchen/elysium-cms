@@ -97,6 +97,8 @@ export interface CreatePageInput {
   parentId: number | null;
   title: string;
   slug?: string;
+  /** `slug` ist nur ein Vorschlag: Ist sein Pfad (auch in einer Übersetzung) belegt, weicht er aus („…-2“) */
+  slugIsSuggestion?: boolean;
   kind: PageKind;
   index?: number;
 }
@@ -258,13 +260,14 @@ export class PageService {
       const index = Math.min(Math.max(input.index ?? siblings.length, 0), siblings.length);
       siblings.splice(index, 0, id);
       this.resequence(siblings);
-      // Ein selbst gewählter Slug, dessen Pfad (auch in einer Übersetzung) schon belegt ist, weicht aus: „team“ → „team-2“
+      // Ein automatisch vergebener (oder nur vorgeschlagener) Slug, dessen Pfad – auch in einer Übersetzung – schon belegt ist,
+      // weicht aus: „team“ → „team-2“. Einen ausdrücklich gewählten Slug lehnt die Prüfung dagegen mit 409 ab.
       for (let n = 2; ; n++) {
         try {
           this.assertPathsValid([id]);
           break;
         } catch (err) {
-          if (input.slug !== undefined || n > 30 || !(err instanceof HttpError) || err.statusCode !== 409) throw err;
+          if ((input.slug !== undefined && !input.slugIsSuggestion) || n > 30 || !(err instanceof HttpError) || err.statusCode !== 409) throw err;
           this.db.prepare('UPDATE pages SET slug = ? WHERE id = ?').run(this.freeSlug(input.parentId, `${slug}-${n}`, id), id);
         }
       }
@@ -366,6 +369,7 @@ export class PageService {
           parentId: src.parentId,
           title: `${src.title} (Kopie)`,
           slug: this.freeSlug(src.parentId, `${src.slug}-kopie`),
+          slugIsSuggestion: true,
           kind: src.kind,
           index: siblings.indexOf(id) + 1,
         },
