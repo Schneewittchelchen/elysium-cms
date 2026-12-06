@@ -368,6 +368,27 @@ describe('Sperre während des Updates', () => {
 
     expect((await t!.req({ method: 'GET', url: '/api/admin/update', cookie: t!.token })).statusCode).toBe(200);
     expect((await t!.app.inject({ method: 'HEAD', url: '/api/meta' })).statusCode).not.toBe(503);
+    // Anmelden (auch per Passkey) geht weiter …
+    const login = await t!.req({ method: 'POST', url: '/api/auth/login', payload: { email: 'nobody@example.com', password: 'falsch-falsch' } });
+    expect(login.statusCode).not.toBe(503);
+    expect((await t!.req({ method: 'POST', url: '/api/auth/passkey-login/options', payload: {} })).statusCode).not.toBe(503);
+    expect((await t!.req({ method: 'POST', url: '/api/auth/passkey-login', payload: {} })).statusCode).not.toBe(503);
+    // … Änderungen am eigenen Konto nicht: Sie gingen bei einem Rückfall still verloren
+    const blocked = [
+      { method: 'POST', url: '/api/auth/password', payload: { current: 'x', next: 'y' } },
+      { method: 'PATCH', url: '/api/auth/me', payload: { name: 'Neu' } },
+      { method: 'POST', url: '/api/auth/totp/setup', payload: {} },
+      { method: 'POST', url: '/api/auth/totp/enable', payload: {} },
+      { method: 'POST', url: '/api/auth/totp/disable', payload: {} },
+      { method: 'POST', url: '/api/auth/totp/recovery-codes', payload: {} },
+      { method: 'POST', url: '/api/auth/passkeys/options', payload: {} },
+      { method: 'POST', url: '/api/auth/passkeys', payload: {} },
+      { method: 'DELETE', url: '/api/auth/passkeys/1' },
+    ] as const;
+    for (const r of blocked) {
+      const res = await t!.req({ ...r, cookie: t!.token });
+      expect(res.statusCode, `${r.method} ${r.url}`).toBe(503);
+    }
     expect((await t!.req({ method: 'POST', url: '/api/auth/logout', cookie: t!.token })).statusCode).not.toBe(503);
   }, 60_000);
 

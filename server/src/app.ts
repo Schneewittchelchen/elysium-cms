@@ -52,6 +52,8 @@ export interface BuildOptions {
 
 /** Diese Anfragen ändern nichts – sie gehen auch während eines Updates durch */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Schreibende Anfragen, die auch während der Update-Sperre gehen: Anmelden (auch per Passkey) und Abmelden */
+const LOCK_EXEMPT = new Set(['/api/auth/login', '/api/auth/logout', '/api/auth/passkey-login', '/api/auth/passkey-login/options']);
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** Pfad so, wie ihn der Router sieht (einmal dekodiert) – sonst ließen sich die Präfix-Prüfungen mit „/api/%61dmin“ umgehen */
@@ -167,9 +169,11 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   app.decorateRequest('auth', null);
 
   // Während des Updates (Sicherung bis Neustart, wenige Sekunden) wird nichts gespeichert – sonst fehlte es in der
-  // Sicherung bzw. ginge beim automatischen Rückfall verloren. Lesen, Anmelden und Abmelden gehen weiter.
+  // Sicherung bzw. ginge beim automatischen Rückfall verloren. Lesen, Anmelden und Abmelden gehen weiter – aber nur
+  // genau die: Passwort, zweiter Faktor, Passkeys oder das eigene Konto ändern gehört zu „Speichern“ (eine solche
+  // Änderung wäre nach einem Rückfall still wieder weg).
   app.addHook('onRequest', async (req, reply) => {
-    if (!ctx.updateRunner.locked || READ_METHODS.has(req.method) || pathOf(req.url).startsWith('/api/auth/')) return;
+    if (!ctx.updateRunner.locked || READ_METHODS.has(req.method) || LOCK_EXEMPT.has(pathOf(req.url))) return;
     return reply.code(503).header('retry-after', '30').send({ error: 'UPDATING', message: UPDATE_MESSAGES.locked });
   });
 
