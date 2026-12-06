@@ -308,7 +308,7 @@ Mitgeliefert werden: Kennzahlen, Schnellzugriff, Zuletzt bearbeitet, Noch nicht 
 
 - **Verschieben:** Seite ziehen und auf eine andere fallen lassen. Oberes Drittel = davor, Mitte = hinein, unteres Drittel = dahinter. Ganz unten erscheint beim Ziehen eine Zone „Auf oberste Ebene“.
 - **Anlegen:** `+` an einer Seite (Unterseite) oder `Neu` oben. Typen: *Seite*, *Ordner* (nur Gruppierung, nicht abrufbar), *Link* (Weiterleitung).
-- **Menü `…`:** Unterseite / Seite danach anlegen, duplizieren, veröffentlichen, JSON ansehen, löschen.
+- **Menü `…`:** Unterseite / Seite danach anlegen, duplizieren, veröffentlichen, JSON ansehen, löschen. Beim Duplizieren kommen die Übersetzungen mit – die der Seite als Entwurf mit eigener Adresse („…-kopie“).
 - Grüner Punkt = live, oranger Ring = Entwurf. Durchgestrichenes Auge = in Navigation versteckt.
 
 **Seite auswählen:** Überall, wo eine Seite gewählt wird (Link-Felder, Ziel einer Weiterleitung, Ziel beim Import), öffnet sich der Seitenbaum als Dialog – aufklappbar, mit Suche nach Titel oder Pfad – statt eines langen Dropdowns.
