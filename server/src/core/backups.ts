@@ -144,6 +144,8 @@ export function restoreBackup(p: Paths, name: string): { pages: number; filesRes
       /* lässt sich nicht öffnen: dann die Dateien, wie sie sind (das Protokoll kommt unten mit) */
     }
     previous = freeName(`${p.dbFile.replace(/\.sqlite$/, '')}.vor-${name}`);
+    // Reste unter dem freien Namen (z. B. von Hand gelöschte Kopie, Protokoll blieb liegen) gehören nicht dazu
+    for (const suffix of ['-wal', '-shm']) fs.rmSync(previous + suffix, { force: true });
     fs.copyFileSync(p.dbFile, previous);
     fs.chmodSync(previous, 0o600);
     if (fs.existsSync(`${p.dbFile}-wal`)) {

@@ -121,10 +121,10 @@ export type ExportBundle = z.infer<typeof bundleSchema>;
 
 /**
  * Höchstens so viele Bytes an Dateien in einem Export mit Dateien. Er entsteht als ein einziger Text im Speicher
- * (Base64 macht ein Drittel mehr daraus): Darüber droht der Speicher bzw. die Grenze für Texte in Node überzulaufen,
- * und der Import nimmt ohnehin höchstens 512 MB an.
+ * (Base64 macht ein Drittel mehr daraus, beim Erzeugen liegen Dateien, Base64 und JSON zugleich im Speicher – grob das
+ * Vierfache, bei 150 MB also rund 600 MB). Darüber droht auf kleinen Servern der Speicher überzulaufen.
  */
-export const exportLimits = { fileBytes: 300 * 1024 * 1024 };
+export const exportLimits = { fileBytes: 150 * 1024 * 1024 };
 
 /** Wirft mit verständlichem Grund, wenn ein Export mit Dateien zu groß würde (auch vorab abfragbar) */
 export function assertExportSize(ctx: AppContext) {
@@ -133,7 +133,7 @@ export function assertExportSize(ctx: AppContext) {
     throw new HttpError(
       413,
       'EXPORT_TOO_LARGE',
-      'Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 300 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.',
+      'Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.',
     );
   }
 }

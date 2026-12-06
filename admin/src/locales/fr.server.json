@@ -129,5 +129,5 @@
  "Die Anfrage ist ungültig.": "La requête n’est pas valide.",
  "Die Datei ist zu groß (max. 25 MB).": "Le fichier est trop volumineux (max. 25 Mo).",
  "Die Datei ist zu groß (max. 512 MB).": "Le fichier est trop volumineux (max. 512 Mo).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 300 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Il y a trop de fichiers pour un export avec fichiers (plus de 300 Mo au total). Exportez sans fichiers et copiez le dossier « uploads » séparément – ou créez une sauvegarde sous Paramètres → Sauvegardes, elle contient tout."
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Il y a trop de fichiers pour un export avec fichiers (plus de 150 Mo au total). Exportez sans fichiers et copiez le dossier « uploads » séparément – ou créez une sauvegarde sous Paramètres → Sauvegardes, elle contient tout."
 }

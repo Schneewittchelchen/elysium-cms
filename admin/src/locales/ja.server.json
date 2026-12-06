@@ -129,5 +129,5 @@
  "Die Anfrage ist ungültig.": "リクエストが無効です。",
  "Die Datei ist zu groß (max. 25 MB).": "ファイルが大きすぎます（最大 25 MB）。",
  "Die Datei ist zu groß (max. 512 MB).": "ファイルが大きすぎます（最大 512 MB）。",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 300 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "ファイル付きでエクスポートするにはファイルが多すぎます（合計 300 MB 超）。ファイルなしでエクスポートし、「uploads」フォルダーを別途コピーしてください。または「設定 → バックアップ」でバックアップを作成してください。すべてが含まれます。"
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "ファイル付きでエクスポートするにはファイルが多すぎます（合計 150 MB 超）。ファイルなしでエクスポートし、「uploads」フォルダーを別途コピーしてください。または「設定 → バックアップ」でバックアップを作成してください。すべてが含まれます。"
 }

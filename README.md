@@ -33,7 +33,7 @@ Elysium CMS was designed from the start for a world where people and AI work on 
 - Records (collections such as news, team members, products) with their own delivery endpoints
 - Working copy vs. live version: save without publishing, discard, version history and restore
 - Templates and global blocks (edit once, update everywhere), publications (publish several pages together, now or on a date), "publish all"
-- Media library with folders, alt texts, focal point, on-the-fly image sizes and usage tracking; location data (GPS in EXIF and XMP) is removed from uploaded JPG, PNG, WebP and AVIF photos without re-encoding
+- Media library with folders, alt texts, focal point, on-the-fly image sizes and usage tracking; location data (GPS in EXIF and XMP) is removed from uploaded JPG, PNG, WebP and AVIF photos without re-encoding (images uploaded before 0.6.1 can be cleaned with `npm run cli -- strip-locations`)
 - Trash, redirects, sitemap and robots.txt, full-text search, quality check (broken links, missing details)
 
 | Visual editing | Page editor with translations |

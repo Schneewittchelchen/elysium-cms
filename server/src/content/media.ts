@@ -372,7 +372,8 @@ export class MediaService {
     return path.join(this.uploadsDir, '.variants');
   }
 
-  private clearVariants(filename: string) {
+  /** Zwischengespeicherte Bildgrößen eines Bildes verwerfen (z. B. nachdem die Datei bereinigt wurde) */
+  clearVariants(filename: string) {
     const dir = this.variantsDir;
     if (!fs.existsSync(dir)) return;
     const stem = filename.replace(/\.[^.]+$/, '');

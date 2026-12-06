@@ -82,6 +82,7 @@ function wipeGps(b: Buffer, tiff: number, end: number): boolean {
     const gps = tiff + u32(entry + 8);
     if (!inside(gps, 2)) return false;
     const count = u16(gps);
+    if (count === 0) return false; // schon leer – nichts zu tun
     for (let j = 0; j < count; j++) {
       const e = gps + 2 + j * 12;
       if (!inside(e, 12)) break;

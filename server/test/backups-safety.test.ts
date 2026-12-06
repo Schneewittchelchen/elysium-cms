@@ -235,3 +235,43 @@ describe('Sicherung bei verschwundenem Upload-Ordner', () => {
     expect(names).toHaveLength(3); // die beiden neuesten + die mit der Datei
   });
 });
+
+describe('Zurückspielen – Feinheiten', () => {
+  async function stopped() {
+    t = await createTestApp();
+    const name = (await t.ctx.backups.create('manual')).name;
+    const config = t.ctx.config;
+    await t.app.close();
+    return { config, name };
+  }
+
+  it('prüft nach der Rückfrage noch einmal, ob der Server inzwischen läuft', async () => {
+    const { config, name } = await stopped();
+    const answers = [false, true];
+    const lines: string[] = [];
+    const code = await restoreCommand([name], { config, say: (l) => lines.push(l), confirm: async () => true, serverRunning: async () => answers.shift()! });
+    expect(code).toBe(1);
+    expect(lines).toContain(RESTORE_MESSAGES.running);
+    expect(fs.readdirSync(config.dataDir).filter((f) => f.endsWith('.bak.sqlite'))).toEqual([]);
+  });
+
+  it('antwortet die Adresse nicht rechtzeitig, gilt das als „unklar“ – nur mit --force weiter', async () => {
+    const { config, name } = await stopped();
+    const lines: string[] = [];
+    expect(await restoreCommand([name, '--yes'], { config, say: (l) => lines.push(l), serverRunning: async () => 'unknown' })).toBe(1);
+    expect(lines).toContain(RESTORE_MESSAGES.unknown);
+    expect(await restoreCommand([name, '--yes', '--force'], { config, say: (l) => lines.push(l), serverRunning: async () => 'unknown' })).toBe(0);
+  });
+
+  it('eine liegengebliebene -wal-Datei gehört nicht zur neuen Kopie des bisherigen Stands', async () => {
+    const { config, name } = await stopped();
+    const stale = `${config.dbFile.replace(/\.sqlite$/, '')}.vor-${name}.bak.sqlite-wal`;
+    fs.writeFileSync(stale, 'alt');
+    const res = restoreBackup(config, name);
+    expect(res.previous).toBe(stale.replace(/-wal$/, ''));
+    expect(fs.existsSync(stale)).toBe(false);
+    const db = new Database(res.previous!, { readonly: true });
+    expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
+    db.close();
+  });
+});

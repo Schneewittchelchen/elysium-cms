@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, createTestApp, type TestApp } from './helpers';
-import { importFromCli, importOptions, setPasswordFromCli } from '../src/core/cli-actions';
+import { importFromCli, importOptions, setPasswordFromCli, stripLocationsFromCli } from '../src/core/cli-actions';
 import { exportContent, exportLimits } from '../src/content/transfer';
 import { hashPassword } from '../src/lib/crypto';
 
@@ -67,6 +70,7 @@ describe('Export mit Dateien', () => {
       headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
       payload: Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: application/pdf\r\n\r\n`), pdf, Buffer.from(`\r\n--${boundary}--\r\n`)]),
     });
+    expect(exportLimits.fileBytes).toBe(150 * 1024 * 1024);
     const get = (q: string) => t.req({ method: 'GET', url: `/api/admin/export${q}`, cookie: t.token });
     expect((await get('?files=1&check=1')).json()).toEqual({ ok: true });
 
@@ -76,7 +80,7 @@ describe('Export mit Dateien', () => {
       for (const q of ['?files=1', '?files=1&check=1']) {
         const res = await get(q);
         expect(res.statusCode).toBe(413);
-        expect(res.json()).toMatchObject({ error: 'EXPORT_TOO_LARGE', message: expect.stringContaining('Sicherung') });
+        expect(res.json()).toMatchObject({ error: 'EXPORT_TOO_LARGE', message: expect.stringContaining('150 MB') });
       }
       // Ohne Dateien geht es weiter
       expect((await get('?files=0')).statusCode).toBe(200);
@@ -84,5 +88,30 @@ describe('Export mit Dateien', () => {
     } finally {
       exportLimits.fileBytes = before;
     }
+  });
+});
+
+describe('cli strip-locations', () => {
+  it('entfernt den Standort aus früher hochgeladenen Bildern – ohne die Dateien in Sicherungen zu verändern', async () => {
+    t = await createTestApp();
+    const clean = await sharp({ create: { width: 30, height: 20, channels: 3, background: '#a33' } }).webp().toBuffer();
+    const withGps = await sharp({ create: { width: 30, height: 20, channels: 3, background: '#a33' } })
+      .webp()
+      .withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '51/1 13/1 4242/100' } })
+      .toBuffer();
+    // Wie vor 0.6.1: Datei mit Standort liegt schon im Upload-Ordner
+    const m = t.ctx.media.store(clean, 'alt.webp', null);
+    const file = t.ctx.media.filePath(m);
+    fs.writeFileSync(file, withGps);
+    const backup = await t.ctx.backups.create('manual');
+    const inBackup = path.join(t.ctx.backups.dir, backup.name, 'uploads', m.filename);
+
+    expect(stripLocationsFromCli(t.ctx)).toEqual({ checked: 1, cleaned: 1, failed: 0 });
+    const le = Buffer.alloc(8);
+    le.writeUInt32LE(4242, 0);
+    le.writeUInt32LE(100, 4);
+    expect(fs.readFileSync(file).includes(le)).toBe(false);
+    expect(fs.readFileSync(inBackup).includes(le)).toBe(true); // Sicherung bleibt, wie sie war (eigene Datei)
+    expect(stripLocationsFromCli(t.ctx)).toEqual({ checked: 1, cleaned: 0, failed: 0 });
   });
 });

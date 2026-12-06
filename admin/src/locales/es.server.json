@@ -129,5 +129,5 @@
  "Die Anfrage ist ungültig.": "La solicitud no es válida.",
  "Die Datei ist zu groß (max. 25 MB).": "El archivo es demasiado grande (máx. 25 MB).",
  "Die Datei ist zu groß (max. 512 MB).": "El archivo es demasiado grande (máx. 512 MB).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 300 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Hay demasiados archivos para una exportación con archivos (más de 300 MB en total). Exporta sin archivos y copia la carpeta «uploads» por separado, o crea una copia de seguridad en Ajustes → Copias de seguridad: lo contiene todo."
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Hay demasiados archivos para una exportación con archivos (más de 150 MB en total). Exporta sin archivos y copia la carpeta «uploads» por separado, o crea una copia de seguridad en Ajustes → Copias de seguridad: lo contiene todo."
 }

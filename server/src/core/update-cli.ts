@@ -92,19 +92,24 @@ export interface UpdateCliOptions {
   open?: (config: AppConfig, runner: Partial<UpdateRunnerOptions>) => AppContext;
 }
 
-/** Antwortet unter `url` ein Elysium CMS? Kurze Wartezeit – ohne Server ist der Port meist sofort zu. */
-async function answers(url: string): Promise<boolean> {
+/**
+ * Antwortet unter `url` ein Elysium CMS? Kurze Wartezeit – ohne Server ist der Port meist sofort zu.
+ * 'unknown': keine Antwort in der Wartezeit (z. B. Server überlastet) – ob er läuft, bleibt offen.
+ */
+async function answers(url: string): Promise<'running' | 'stopped' | 'unknown'> {
   try {
     const res = await fetch(`${url}/api/meta`, { signal: AbortSignal.timeout(1500) });
     await res.body?.cancel().catch(() => {});
-    return res.ok;
-  } catch {
-    return false;
+    return res.ok ? 'running' : 'stopped';
+  } catch (err) {
+    return (err as Error)?.name === 'TimeoutError' ? 'unknown' : 'stopped';
   }
 }
 
-/** Läuft Elysium CMS gerade unter der eingestellten Adresse? (auch für `restore`, das nur bei gestopptem Server darf) */
-export const serverRunning = (config: AppConfig, env: NodeJS.ProcessEnv = process.env) => answers(serverUrl(config.projectDir, env));
+/** Zustand des Servers unter der eingestellten Adresse (für `restore`, das nur bei sicher gestopptem Server darf) */
+export const serverState = (config: AppConfig, env: NodeJS.ProcessEnv = process.env) => answers(serverUrl(config.projectDir, env));
+/** Läuft Elysium CMS gerade unter der eingestellten Adresse? */
+export const serverRunning = async (config: AppConfig, env: NodeJS.ProcessEnv = process.env) => (await serverState(config, env)) === 'running';
 
 const logFileOf = (config: AppConfig) => path.join(config.dataDir, 'update-cli.log');
 

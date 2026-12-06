@@ -129,5 +129,5 @@
  "Die Anfrage ist ungültig.": "The request is invalid.",
  "Die Datei ist zu groß (max. 25 MB).": "The file is too large (max. 25 MB).",
  "Die Datei ist zu groß (max. 512 MB).": "The file is too large (max. 512 MB).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 300 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "There are too many files for an export with files (over 300 MB in total). Export without files and copy the “uploads” folder separately – or create a backup under Settings → Backups, it contains everything."
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "There are too many files for an export with files (over 150 MB in total). Export without files and copy the “uploads” folder separately – or create a backup under Settings → Backups, it contains everything."
 }

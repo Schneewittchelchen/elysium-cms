@@ -12,7 +12,7 @@
 import { loadConfig } from './config'; // zuerst: lädt .env
 import fs from 'node:fs';
 import { exportContent } from './content/transfer';
-import { importFromCli, importOptions, setPasswordFromCli } from './core/cli-actions';
+import { importFromCli, importOptions, setPasswordFromCli, stripLocationsFromCli } from './core/cli-actions';
 import Fastify from 'fastify';
 import * as p from '@clack/prompts';
 import { openDatabase } from './db/connection';
@@ -193,6 +193,15 @@ async function importCmd() {
   console.log(`Importiert: ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien, ${result.contentTypes} Inhaltstypen`);
 }
 
+/** strip-locations – Standort aus Bildern entfernen, die vor 0.6.1 hochgeladen wurden */
+function stripLocationsCmd() {
+  const ctx = context();
+  const res = stripLocationsFromCli(ctx);
+  console.log(`${res.checked} Bilder geprüft, aus ${res.cleaned} den Standort entfernt.${res.failed ? ` ${res.failed} ließen sich nicht prüfen (fehlen oder sind ungewöhnlich aufgebaut).` : ''}`);
+  if (res.cleaned) console.log('Hinweis: Browser und Zwischenspeicher (CDN) können die alte Fassung noch eine Weile ausliefern. Ältere Sicherungen enthalten weiterhin die alten Dateien.');
+  ctx.db.close();
+}
+
 function status() {
   const ctx = context();
   const count = (sql: string) => (ctx.db.prepare(sql).get() as { c: number }).c;
@@ -258,6 +267,7 @@ function help() {
   npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten;
                                     --replace legt vorher eine Sicherung an)
   npm run cli -- backup             Sicherung anlegen (Datenbank + Dateien, geprüft)
+  npm run cli -- strip-locations    Standort (GPS) aus Bildern entfernen, die vor 0.6.1 hochgeladen wurden
   npm run cli -- backups            Vorhandene Sicherungen anzeigen
   npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (nur bei gestopptem Server;
                                     --force: auch wenn unter der Adresse etwas antwortet)
@@ -278,6 +288,7 @@ const commands: Record<string, () => unknown> = {
   export: exportCmd,
   import: importCmd,
   backup: backupCmd,
+  'strip-locations': stripLocationsCmd,
   backups: backupsCmd,
   restore: restoreCmd,
   status,

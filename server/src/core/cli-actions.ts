@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { importContent } from '../content/transfer';
+import { stripLocation } from '../lib/exif';
 import { now } from '../db/connection';
 import type { DB } from '../db/connection';
 import type { AppContext } from './context';
@@ -46,4 +49,34 @@ export function setPasswordFromCli(db: DB, userId: number, hash: string, activat
   db.prepare(`UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL${activate ? ', is_active = 1' : ''}, updated_at = ? WHERE id = ?`).run(hash, now(), userId);
   const row = db.prepare('SELECT is_active FROM users WHERE id = ?').get(userId) as { is_active: number } | undefined;
   return { active: row?.is_active === 1 };
+}
+
+/**
+ * Standort aus schon gespeicherten Bildern entfernen (vor 0.6.1 nur bei JPEG-EXIF). Jede geänderte Datei wird neu
+ * geschrieben und dann ausgetauscht: Sicherungen, die sie per Hardlink enthalten, behalten ihre eigene Fassung, und
+ * wer die Datei gerade abruft, bekommt sie vollständig (alt oder neu). Mehrfaches Ausführen ändert nichts mehr.
+ */
+export function stripLocationsFromCli(ctx: AppContext): { checked: number; cleaned: number; failed: number } {
+  const rows = ctx.db.prepare("SELECT id FROM media WHERE mime IN ('image/jpeg', 'image/png', 'image/webp', 'image/avif') ORDER BY id").all() as { id: number }[];
+  let cleaned = 0;
+  let failed = 0;
+  for (const { id } of rows) {
+    const media = ctx.media.get(id);
+    if (!media) continue;
+    const file = ctx.media.filePath(media);
+    try {
+      const input = fs.readFileSync(file);
+      const { buf } = stripLocation(input);
+      if (buf === input) continue;
+      const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`;
+      fs.writeFileSync(tmp, buf, { mode: 0o640, flag: 'wx' });
+      fs.renameSync(tmp, file);
+      ctx.db.prepare('UPDATE media SET size = ? WHERE id = ?').run(buf.length, id);
+      ctx.media.clearVariants(media.filename);
+      cleaned++;
+    } catch {
+      failed++; // fehlt, unlesbar oder zu ungewöhnlich aufgebaut – bleibt, wie es ist
+    }
+  }
+  return { checked: rows.length, cleaned, failed };
 }
