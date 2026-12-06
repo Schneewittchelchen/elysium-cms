@@ -411,7 +411,7 @@
  "Was er braucht": "Ce dont il a besoin",
  "Was liegt hinter „Felder“?": "Que se cache-t-il derrière « Champs » ?",
  "Was nicht übersetzt ist, wird in der Standardsprache ausgeliefert.": "Ce qui n’est pas traduit est diffusé dans la langue par défaut.",
- "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions).": "Ce qui va ensemble partage une entrée de menu – les onglets se trouvent en haut de la vue : **Composants** (Types de contenu · Modèles · Blocs globaux), **Utilisateurs** (Utilisateurs · Rôles), **Paramètres** (Général · IA · Accès API · Extensions).",
+ "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions · Update).": "Ce qui va ensemble partage une entrée de menu – les onglets se trouvent en haut de la vue : **Composants** (Types de contenu · Modèles · Blocs globaux), **Utilisateurs** (Utilisateurs · Rôles), **Paramètres** (Général · IA · Accès API · Extensions · Mise à jour).",
  "Webhooks melden Änderungen an dein Frontend.": "Les webhooks signalent les changements à votre site web.",
  "Webhooks und Extensions erreichen keine internen Adressen": "Les webhooks et les extensions n’atteignent pas d’adresses internes",
  "Welche Bausteine es gibt und welche Felder sie haben, legt ein **Inhaltstyp** fest (Menüpunkt „Bausteine“). Wie ein Baustein auf der Website aussieht, bestimmt das Frontend.": "Les composants disponibles et leurs champs sont définis par un **type de contenu** (entrée de menu « Composants »). L’apparence d’un composant sur le site web est déterminée par le site web.",
@@ -546,5 +546,16 @@
  "„ohne Bridge“ über der Vorschau": "« sans bridge » au-dessus de l’aperçu",
  "„Überschrift“ und Beispieltexte aus neu eingefügten Elementen": "« Titre » et textes d’exemple des éléments nouvellement insérés",
  "⌘K / Strg+K": "⌘K / Ctrl+K",
- "⌘S / Strg+S": "⌘S / Ctrl+S"
+ "⌘S / Strg+S": "⌘S / Ctrl+S",
+ "**Jetzt aktualisieren**: Elysium CMS lädt die Version herunter, startet sie zur Probe mit einer Kopie deiner Inhalte und legt eine Sicherung an.": "**Mettre à jour maintenant** : Elysium CMS télécharge la version, la démarre à l’essai avec une copie de vos contenus et crée une sauvegarde.",
+ "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.": "La mise à jour en un clic nécessite un démarrage avec `npm start` (aussi dans systemd ou pm2) et des droits d’écriture sur le dossier du projet. Avec Docker, mettez plutôt à jour l’image ; dans un checkout Git, utilisez `git pull`.",
+ "Elysium CMS aktualisieren": "Mettre à jour Elysium CMS",
+ "Im Terminal": "Dans le terminal",
+ "Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.": "Lorsqu’une nouvelle version est disponible, la barre latérale affiche un point à côté de **Paramètres** et la vue d’ensemble une remarque.",
+ "Nachgesehen wird höchstens einmal am Tag bei GitHub – ohne Daten deiner Installation. `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.": "Elysium CMS consulte GitHub au plus une fois par jour – sans données de votre installation. `ELYSIUM_UPDATE_CHECK=false` désactive cela.",
+ "npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start": "npm run cli -- update --check      # Une nouvelle version est-elle disponible ?\nnpm run cli -- update              # Préparer la mise à jour (arrêter le serveur avant), puis npm start\nnpm run cli -- update --rollback   # Préparer le retour, puis npm start",
+ "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "Si la nouvelle version ne démarre pas, l’ancienne revient automatiquement – contenus compris. Avec **Retour à …**, vous pouvez aussi restaurer vous-même la version précédente.",
+ "Unter **Einstellungen → Update** mit einem Klick.": "En un clic sous **Paramètres → Mise à jour**.",
+ "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**Paramètres → Mise à jour** indique les nouveautés. Si la version apporte des changements importants, vous confirmez avoir lu les remarques.",
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "À la fin, Elysium CMS redémarre et reste inaccessible environ une minute. L’enregistrement n’est bloqué que quelques secondes."
 }

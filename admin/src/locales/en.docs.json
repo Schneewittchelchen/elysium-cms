@@ -411,7 +411,7 @@
  "Was er braucht": "What it needs",
  "Was liegt hinter „Felder“?": "What is behind “Fields”?",
  "Was nicht übersetzt ist, wird in der Standardsprache ausgeliefert.": "What isn't translated is delivered in the default language.",
- "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions).": "Things that belong together share a menu item – the tabs are at the top of the view: **Building blocks** (Content types · Templates · Global blocks), **Users** (Users · Roles), **Settings** (General · AI · API access · Extensions).",
+ "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions · Update).": "Things that belong together share a menu item – the tabs are at the top of the view: **Building blocks** (Content types · Templates · Global blocks), **Users** (Users · Roles), **Settings** (General · AI · API access · Extensions · Update).",
  "Webhooks melden Änderungen an dein Frontend.": "Webhooks report changes to your website.",
  "Webhooks und Extensions erreichen keine internen Adressen": "Webhooks and extensions can't reach internal addresses",
  "Welche Bausteine es gibt und welche Felder sie haben, legt ein **Inhaltstyp** fest (Menüpunkt „Bausteine“). Wie ein Baustein auf der Website aussieht, bestimmt das Frontend.": "Which building blocks exist and which fields they have is defined by a **content type** (menu item “Building blocks”). How a building block looks on the website is determined by the website.",
@@ -546,5 +546,16 @@
  "„ohne Bridge“ über der Vorschau": "“without bridge” above the preview",
  "„Überschrift“ und Beispieltexte aus neu eingefügten Elementen": "“Heading” and sample texts from newly inserted elements",
  "⌘K / Strg+K": "⌘K / Ctrl+K",
- "⌘S / Strg+S": "⌘S / Ctrl+S"
+ "⌘S / Strg+S": "⌘S / Ctrl+S",
+ "**Jetzt aktualisieren**: Elysium CMS lädt die Version herunter, startet sie zur Probe mit einer Kopie deiner Inhalte und legt eine Sicherung an.": "**Update now**: Elysium CMS downloads the version, starts it in a test run with a copy of your content and creates a backup.",
+ "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.": "One-click updates need Elysium CMS to be started with `npm start` (also in systemd or pm2) and write access to the project folder. In Docker, update the image instead; in a Git checkout, use `git pull`.",
+ "Elysium CMS aktualisieren": "Updating Elysium CMS",
+ "Im Terminal": "In the terminal",
+ "Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.": "When a new version is available, the sidebar shows a dot next to **Settings** and the overview shows a notice.",
+ "Nachgesehen wird höchstens einmal am Tag bei GitHub – ohne Daten deiner Installation. `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.": "Elysium CMS checks GitHub at most once a day – without sending any data about your installation. `ELYSIUM_UPDATE_CHECK=false` turns this off.",
+ "npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start": "npm run cli -- update --check      # Is there a new version?\nnpm run cli -- update              # Prepare the update (stop the server first), then npm start\nnpm run cli -- update --rollback   # Prepare going back, then npm start",
+ "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "If the new version doesn’t start, the previous one comes back automatically – including your content. With **Back to …** you can also bring back the previous version yourself.",
+ "Unter **Einstellungen → Update** mit einem Klick.": "With one click under **Settings → Update**.",
+ "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**Settings → Update** shows what’s new. If the version brings bigger changes, you confirm that you have read the notes.",
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "At the end, Elysium CMS restarts and is unavailable for about a minute. Saving is only blocked for a few seconds."
 }

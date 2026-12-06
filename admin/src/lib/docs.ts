@@ -55,7 +55,7 @@ export function buildDocs(origin: string): DocChapter[] {
           lead: 'Das Menü links, von oben nach unten.',
           blocks: [
             { table: [['Übersicht', 'was zuletzt geändert wurde und was noch nicht live ist'], ['Seiten', 'Seitenbaum und Inhalte als Liste'], ['Visuell bearbeiten', 'direkt in der Website arbeiten'], ['Datensätze', 'Sammlungen wie Produkte oder Team'], ['Bausteine', 'Inhaltstypen, Vorlagen und globale Blöcke'], ['Medien', 'Bilder und Dateien'], ['Weiterleitungen', 'alte Adressen umleiten'], ['Veröffentlichungen', 'mehrere Seiten gemeinsam online stellen – sofort oder zum Termin'], ['Qualitätssicherung', 'Qualität prüfen: tote Links, fehlende Angaben, vergessene Platzhalter'], ['Statistiken', 'wie die Website besucht wird: Besucher, Seiten, Herkunft, Geräte, Ereignisse'], ['Papierkorb', 'Gelöschtes zurückholen']] },
-            { p: 'Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions).' },
+            { p: 'Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions · Update).' },
             { p: 'Dein eigenes Konto – Name, Passwort, Anmeldeschutz und die **Sprache der Oberfläche** – erreichst du unten links über deinen Namen.' },
           ],
         },
@@ -701,6 +701,32 @@ export function buildDocs(origin: string): DocChapter[] {
           lead: 'Als Umgebungsvariablen oder in einer `.env` im Projektordner.',
           blocks: [{ table: [['HOST, PORT', 'Adresse und Port (Standard: 127.0.0.1:4000)'], ['ELYSIUM_PUBLIC_URL', 'öffentliche Adresse – nötig für Passkeys hinter einem Proxy und für CDN-Caching'], ['ELYSIUM_TRUST_PROXY', 'welchem Proxy geglaubt wird, z. B. `loopback`'], ['ELYSIUM_DATA_DIR', 'Ordner für Datenbank, Uploads und Sicherungen']] }],
           more: { label: 'Hinter einem Reverse Proxy', blocks: [{ p: '`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen.' }] },
+        },
+        {
+          title: 'Elysium CMS aktualisieren',
+          lead: 'Unter **Einstellungen → Update** mit einem Klick.',
+          blocks: [
+            {
+              steps: [
+                'Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.',
+                'Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.',
+                '**Jetzt aktualisieren**: Elysium CMS lädt die Version herunter, startet sie zur Probe mit einer Kopie deiner Inhalte und legt eine Sicherung an.',
+                'Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.',
+              ],
+            },
+            { note: 'Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.' },
+          ],
+          more: {
+            label: 'Für den Betrieb',
+            blocks: [
+              { p: 'Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.' },
+              {
+                title: 'Im Terminal',
+                code: `npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start`,
+              },
+              { p: 'Nachgesehen wird höchstens einmal am Tag bei GitHub – ohne Daten deiner Installation. `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.' },
+            ],
+          },
         },
         {
           title: 'Sicherungen',

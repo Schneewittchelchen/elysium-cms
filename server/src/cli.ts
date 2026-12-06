@@ -7,6 +7,7 @@
  *   npm run cli -- reset-password       Passwort zurücksetzen & Konto entsperren
  *   npm run cli -- reset-2fa            Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
  *   npm run cli -- status               Zustand der Installation
+ *   npm run cli -- update               Neue Version vorbereiten (Server vorher beenden); eingesetzt wird sie mit npm start
  */
 import { loadConfig } from './config'; // zuerst: lädt .env
 import fs from 'node:fs';
@@ -21,6 +22,7 @@ import { hashPassword } from './lib/crypto';
 import { destroyUserSessions } from './auth/session';
 import { now } from './db/connection';
 import { listBackups, restoreBackup } from './core/backups';
+import { updateCommand } from './core/update-cli';
 
 const [command = 'help', ...args] = process.argv.slice(2);
 const config = loadConfig();
@@ -217,7 +219,7 @@ function backupsCmd() {
   const list = listBackups(config);
   if (!list.length) return console.log('Noch keine Sicherungen. Anlegen: npm run cli -- backup');
   for (const b of list) {
-    console.log(`  ${b.name}   ${new Date(b.createdAt).toLocaleString('de-DE')}   ${b.kind === 'auto' ? 'automatisch' : 'von Hand   '}   ${b.pages} Seiten, ${b.files} Dateien, ${size(b.dbBytes + b.fileBytes)}`);
+    console.log(`  ${b.name}   ${new Date(b.createdAt).toLocaleString('de-DE')}   ${b.kind === 'auto' ? 'automatisch' : b.kind === 'update' ? 'vor Update ' : 'von Hand   '}   ${b.pages} Seiten, ${b.files} Dateien, ${size(b.dbBytes + b.fileBytes)}`);
   }
   console.log('\n  Zurückspielen (Server vorher stoppen): npm run cli -- restore <name>');
 }
@@ -231,6 +233,15 @@ async function restoreCmd() {
   }
   const res = restoreBackup(config, name);
   console.log(`Zurückgespielt: ${res.pages} Seiten, ${res.filesRestored} fehlende Dateien wiederhergestellt.${res.previous ? `\nBisheriger Stand: ${res.previous}` : ''}\nJetzt den Server wieder starten.`);
+}
+
+/** update [--check | --rollback] [--yes] – siehe core/update-cli.ts */
+async function updateCmd() {
+  process.exitCode = await updateCommand(args, {
+    config,
+    // Rückfrage nur im Terminal; in Skripten braucht es --yes
+    confirm: process.stdin.isTTY ? async (message) => bail(await p.confirm({ message, initialValue: false })) : null,
+  });
 }
 
 function help() {
@@ -248,6 +259,11 @@ function help() {
   npm run cli -- backups            Vorhandene Sicherungen anzeigen
   npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (Server vorher stoppen)
   npm run cli -- status             Zustand anzeigen
+  npm run cli -- update --check     Nachsehen, ob es eine neue Version gibt
+  npm run cli -- update             Neue Version vorbereiten und prüfen (Server vorher beenden),
+                                    danach npm start: setzt sie ein, prüft sie, holt sonst die bisherige zurück
+  npm run cli -- update --yes       Ohne Rückfrage vorbereiten, auch bei größeren Änderungen
+  npm run cli -- update --rollback [--yes]   Rückkehr zur vorherigen Version vorbereiten, danach npm start
 `);
 }
 
@@ -262,6 +278,7 @@ const commands: Record<string, () => unknown> = {
   backups: backupsCmd,
   restore: restoreCmd,
   status,
+  update: updateCmd,
   help,
 };
 

@@ -19,11 +19,16 @@ import type { SettingsService } from './settings';
 // auch Sicherungen aus der Zeit, als das Projekt noch „Mediend“ hieß
 const NAME = /^(elysium|mediend)-\d{8}-\d{6}$/;
 const HOUR = 60 * 60_000;
+/** Sicherungen vor einem Update: die der letzten so vielen Updates bleiben, egal wie viele Sicherungen es sonst gibt */
+const KEEP_UPDATE_BACKUPS = 2;
 
 export interface BackupInfo {
   name: string;
   createdAt: string;
-  kind: 'auto' | 'manual';
+  /** `update`: vom Update-Assistenten vor dem Tausch angelegt (die der letzten beiden Updates räumt niemand weg) */
+  kind: 'auto' | 'manual' | 'update';
+  /** Kennzeichnung, z. B. „vor Update auf 0.6.0“ */
+  label?: string;
   dbBytes: number;
   /** Hochgeladene Dateien in der Sicherung */
   files: number;
@@ -129,6 +134,11 @@ export class BackupService {
     return backupsDir(this.paths);
   }
 
+  /** Läuft gerade eine Sicherung? (Der Update-Ablauf wartet darauf, bevor er das Speichern sperrt.) */
+  get busy(): boolean {
+    return this.running;
+  }
+
   settings(): BackupSettings {
     const s = this.store.get<Partial<BackupSettings>>('backups', {});
     return { auto: s.auto !== false, keep: Math.min(Math.max(Math.round(Number(s.keep) || 7), 1), 60) };
@@ -142,7 +152,7 @@ export class BackupService {
     return listBackups(this.paths);
   }
 
-  async create(kind: 'auto' | 'manual'): Promise<BackupInfo> {
+  async create(kind: BackupInfo['kind'], label?: string): Promise<BackupInfo> {
     if (this.running) throw conflict('Es läuft gerade schon eine Sicherung.');
     this.running = true;
     const createdAt = new Date();
@@ -177,7 +187,15 @@ export class BackupService {
       }
 
       const { pages } = verify(path.join(tmp, 'elysium.sqlite'), path.join(tmp, 'uploads'));
-      const info: Omit<BackupInfo, 'name'> = { createdAt: createdAt.toISOString(), kind, dbBytes: fs.statSync(path.join(tmp, 'elysium.sqlite')).size, files, fileBytes, pages };
+      const info: Omit<BackupInfo, 'name'> = {
+        createdAt: createdAt.toISOString(),
+        kind,
+        ...(label ? { label: label.slice(0, 200) } : {}),
+        dbBytes: fs.statSync(path.join(tmp, 'elysium.sqlite')).size,
+        files,
+        fileBytes,
+        pages,
+      };
       fs.writeFileSync(path.join(tmp, 'backup.json'), JSON.stringify(info, null, 2), { mode: 0o600 });
       // Erst jetzt bekommt der Ordner seinen Namen – eine abgebrochene Sicherung taucht nie in der Liste auf
       fs.renameSync(tmp, path.join(this.dir, name));
@@ -198,9 +216,15 @@ export class BackupService {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  /** Über die eingestellte Anzahl hinaus weichen die ältesten */
+  /**
+   * Über die eingestellte Anzahl hinaus weichen die ältesten. Ausgenommen sind die Sicherungen vor den letzten beiden
+   * Updates: Mit ihnen stellt der Wächter bzw. „Zurück zur vorherigen Version“ die Datenbank wieder her.
+   */
   private prune() {
-    for (const old of this.list().slice(this.settings().keep)) fs.rmSync(path.join(this.dir, old.name), { recursive: true, force: true });
+    const all = this.list();
+    const kept = new Set(all.filter((b) => b.kind === 'update').slice(0, KEEP_UPDATE_BACKUPS).map((b) => b.name));
+    const rest = all.filter((b) => !kept.has(b.name));
+    for (const old of rest.slice(this.settings().keep)) fs.rmSync(path.join(this.dir, old.name), { recursive: true, force: true });
   }
 
   /** Stündlich nachsehen: Ist die neueste Sicherung älter als einen Tag, wird eine neue angelegt */

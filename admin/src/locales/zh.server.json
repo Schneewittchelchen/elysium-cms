@@ -99,5 +99,21 @@
  "Die Adresse der Delivery-API zum Kopieren – für die Entwicklung des Frontends.": "可复制的 Delivery API 地址——用于前端开发。",
  "Die letzten Aufträge an den Assistenten und was daraus geworden ist.": "最近交给助手的任务及其结果。",
  "Formular-Einsendungen": "表单提交",
- "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "新提交的数量——附最近四条。"
+ "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "新提交的数量——附最近四条。",
+ "Elysium CMS wird gerade aktualisiert – bitte versuche es in einer Minute noch einmal.": "Elysium CMS 正在更新——请一分钟后再试。",
+ "Es läuft gerade schon ein Update.": "已有一个更新正在进行。",
+ "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "此服务器无法一键更新。",
+ "Diese Version gibt es nicht (mehr). Bitte sieh zuerst nach neuen Versionen.": "此版本不存在（或已不再提供）。请先检查新版本。",
+ "Diese Version bringt größere Änderungen mit. Bitte lies die Hinweise und bestätige, dass du sie gelesen hast.": "此版本包含较大的变更。请阅读说明并确认你已阅读。",
+ "Es ist keine vorherige Version aufbewahrt.": "没有保留之前的版本。",
+ "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "更新前的备份已不存在。没有它，无法安全地恢复之前的版本。",
+ "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "下载的更新不完整或已损坏。未做任何更改——请稍后再试。",
+ "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "无法下载更新。未做任何更改——请稍后再试。",
+ "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "服务器上的可用存储空间不足。未做任何更改。",
+ "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "服务器上的可用存储空间不足：更新大约需要 {0}，可用 {1}。未做任何更改。",
+ "Version {0} braucht eine neuere Node.js-Version ({1}), auf dem Server läuft {2}. Bitte zuerst Node.js aktualisieren – es wurde nichts verändert.": "版本 {0} 需要更新的 Node.js 版本（{1}），服务器上运行的是 {2}。请先更新 Node.js——未做任何更改。",
+ "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "新版本未能完成安装。未做任何更改——请稍后再试。",
+ "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "新版本在试运行中无法启动。未做任何更改。",
+ "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "扩展“{0}”无法在版本 {1} 中启动：{2}",
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "更新前无法创建备份。未做任何更改。"
 }
