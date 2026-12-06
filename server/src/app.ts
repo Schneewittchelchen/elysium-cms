@@ -117,6 +117,18 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     ctx.updates.start(); // täglich nach neuen Versionen sehen (abschaltbar mit ELYSIUM_UPDATE_CHECK=false)
     ctx.updates.report(); // Ergebnis eines Updates von eben ins Protokoll
     void ctx.updateRunner.cleanup(); // Reste abgebrochener Updates wegräumen
+    // Einmalig nach dem Start, im Hintergrund: Maße gedrehter Fotos richtigstellen (bis 0.6.0 ohne Rücksicht auf die
+    // Ausrichtung gespeichert). Hält den Start nie auf – der Wächter wartet nach einem Update nur begrenzt.
+    app.addHook('onListen', async () => {
+      if (!ctx.settings.isInstalled() || ctx.settings.get('media_rotation_fixed', false)) return;
+      void ctx.media
+        .fixRotatedSizes()
+        .then((fixed) => {
+          if (fixed) app.log.info({ fixed }, 'Maße gedrehter Fotos korrigiert');
+          if (ctx.db.open) ctx.settings.set('media_rotation_fixed', true);
+        })
+        .catch((err: unknown) => app.log.warn({ err }, 'Maße gedrehter Fotos ließen sich nicht korrigieren'));
+    });
   }
 
   // ---------------------------------------------------------------- Sicherheit

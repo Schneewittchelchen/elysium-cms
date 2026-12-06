@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import sharp from 'sharp';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
 import { ImageTooComplexError, stripLocation } from '../src/lib/exif';
 
@@ -123,16 +123,25 @@ describe('Ausrichtung (EXIF)', () => {
     expect([avif.width, avif.height]).toEqual([20, 40]);
   });
 
-  it('korrigiert die Maße schon gespeicherter gedrehter Fotos beim Start (einmalig, wiederholbar)', async () => {
+  it('korrigiert die Maße schon gespeicherter gedrehter Fotos nach dem Start im Hintergrund (einmalig, wiederholbar)', async () => {
     t = await createTestApp();
     const m = await upload('alt.jpg', await turnedPhoto(6));
     const straight = await upload('gerade.jpg', await turnedPhoto(1));
+    // WebP trägt EXIF hinter den Bilddaten – gelesen wird nur dieser Abschnitt
+    const webp = await upload('alt.webp', await sharp({ create: { width: 60, height: 30, channels: 3, background: '#a33' } }).webp().withMetadata({ orientation: 6 }).toBuffer());
+    expect([webp.width, webp.height]).toEqual([30, 60]);
     // So hatte 0.6.0 gespeichert: Maße wie in der Datei
     t.ctx.db.prepare('UPDATE media SET width = 400, height = 200 WHERE id = ?').run(m.id);
-    expect(t.ctx.media.fixRotatedSizes()).toBe(1);
+    t.ctx.db.prepare('UPDATE media SET width = 60, height = 30 WHERE id = ?').run(webp.id);
+    t.ctx.settings.set('media_rotation_fixed', false);
+
+    // Der Start wartet nicht darauf: erst nach dem Lauschen, im Hintergrund
+    await t.app.listen({ host: '127.0.0.1', port: 0 });
+    await vi.waitFor(() => expect(t.ctx.settings.get('media_rotation_fixed', false)).toBe(true), { timeout: 5000 });
     expect(t.ctx.media.get(m.id)).toMatchObject({ width: 200, height: 400 });
+    expect(t.ctx.media.get(webp.id)).toMatchObject({ width: 30, height: 60 });
     expect(t.ctx.media.get(straight.id)).toMatchObject({ width: 400, height: 200 });
-    expect(t.ctx.media.fixRotatedSizes()).toBe(0);
+    expect(await t.ctx.media.fixRotatedSizes()).toBe(0);
   });
 });
 

@@ -333,32 +333,23 @@ export class MediaService {
   /**
    * Maße gedrehter Fotos nachträglich richtigstellen (bis 0.6.0 wurden sie so gespeichert, wie sie in der Datei liegen,
    * nicht wie sie angezeigt werden). Rechnet aus der Datei nach – mehrfaches Ausführen ändert nichts mehr.
+   * Läuft nach dem Start im Hintergrund: in kleinen Portionen, liest je Datei nur Kopf bzw. EXIF-Abschnitt und gibt
+   * zwischendurch den Server frei – auch große Mediatheken verzögern so den Start nicht.
    * Gibt zurück, wie viele Bilder korrigiert wurden.
    */
-  fixRotatedSizes(): number {
+  async fixRotatedSizes(): Promise<number> {
     const rows = this.db
       .prepare("SELECT id, filename, width, height FROM media WHERE mime IN ('image/jpeg', 'image/png', 'image/webp', 'image/avif') AND width IS NOT NULL AND height IS NOT NULL")
       .all() as { id: number; filename: string; width: number; height: number }[];
-    const set = this.db.prepare('UPDATE media SET width = ?, height = ? WHERE id = ?');
     let fixed = 0;
-    for (const row of rows) {
+    for (let i = 0; i < rows.length; i++) {
+      if (i % 20 === 0) await new Promise((resolve) => setImmediate(resolve));
+      if (!this.db.open) break; // Server wird gerade beendet
+      const row = rows[i]!;
       try {
-        const file = path.join(this.uploadsDir, row.filename);
-        // Bei JPEG steht die Ausrichtung am Dateianfang; WebP und PNG können sie auch hinter den Bilddaten tragen
-        let head: Buffer;
-        if (row.filename.endsWith('.jpg')) {
-          const fd = fs.openSync(file, 'r');
-          try {
-            head = Buffer.alloc(Math.min(fs.fstatSync(fd).size, 256 * 1024));
-            fs.readSync(fd, head, 0, head.length, 0);
-          } finally {
-            fs.closeSync(fd);
-          }
-        } else head = fs.readFileSync(file);
-        if (!swapsSides(stripLocation(head).orientation)) continue;
-        const dim = imageSize(row.filename.endsWith('.jpg') ? fs.readFileSync(file) : head);
-        if (!dim.width || !dim.height || (row.width === dim.height && row.height === dim.width)) continue;
-        set.run(dim.height, dim.width, row.id);
+        const sides = await rotatedSides(path.join(this.uploadsDir, row.filename));
+        if (!sides || (row.width === sides.width && row.height === sides.height)) continue;
+        this.db.prepare('UPDATE media SET width = ?, height = ? WHERE id = ?').run(sides.width, sides.height, row.id);
         this.clearVariants(row.filename);
         fixed++;
       } catch {
@@ -386,5 +377,51 @@ export class MediaService {
     if (!fs.existsSync(dir)) return;
     const stem = filename.replace(/\.[^.]+$/, '');
     for (const f of fs.readdirSync(dir)) if (f.startsWith(`${stem}_`)) fs.rmSync(path.join(dir, f), { force: true });
+  }
+}
+
+/** Anfang einer Datei (bzw. ab `at`), höchstens `length` Bytes */
+async function readPart(fh: fs.promises.FileHandle, at: number, length: number): Promise<Buffer> {
+  const buf = Buffer.alloc(length);
+  const { bytesRead } = await fh.read(buf, 0, length, at);
+  return buf.subarray(0, bytesRead);
+}
+
+/**
+ * Angezeigte Maße eines gedrehten Bildes (Breite und Höhe getauscht), null = nicht gedreht. Liest nur, was nötig ist:
+ * den Dateianfang, bei WebP zusätzlich den EXIF-Abschnitt (der oft hinter den Bilddaten steht).
+ */
+async function rotatedSides(file: string): Promise<{ width: number; height: number } | null> {
+  const HEAD = 256 * 1024;
+  const fh = await fs.promises.open(file, 'r');
+  try {
+    const size = (await fh.stat()).size;
+    const head = await readPart(fh, 0, Math.min(size, HEAD));
+    let probe = head;
+    if (head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WEBP') {
+      // Abschnitte von Kopf zu Kopf überspringen, nur EXIF lesen
+      probe = Buffer.alloc(0);
+      for (let pos = 12, n = 0; pos + 8 <= size && n < 1000; n++) {
+        const header = await readPart(fh, pos, 8);
+        if (header.length < 8) break;
+        const length = header.readUInt32LE(4);
+        if (header.toString('latin1', 0, 4) === 'EXIF' && length <= 1024 * 1024) {
+          const chunk = await readPart(fh, pos, 8 + length);
+          probe = Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBP', 'latin1'), chunk]);
+          break;
+        }
+        pos += 8 + length + (length & 1);
+      }
+    }
+    if (!swapsSides(stripLocation(probe).orientation)) return null;
+    let dim: { width?: number; height?: number };
+    try {
+      dim = imageSize(head);
+    } catch {
+      dim = imageSize(await readPart(fh, 0, size)); // Maße erst hinter dem Anfang (selten, nur gedrehte Bilder)
+    }
+    return dim.width && dim.height ? { width: dim.height, height: dim.width } : null;
+  } finally {
+    await fh.close();
   }
 }
