@@ -156,7 +156,8 @@ export class ReleaseService {
   assertChangeable(kind: ReleaseItemKind, itemId: number, can: (permission: string) => boolean) {
     const planned = this.scheduledFor(kind, itemId);
     if (!planned || can(kind === 'page' ? 'pages.publish' : 'records.publish')) return;
-    const when = new Date(planned.publishAt).toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short' });
+    // Mit Zeitzone (Zeit des Servers, z. B. „MEZ“ oder „UTC“) – sonst wiche sie unbemerkt von der Anzeige im Editor ab
+    const when = new Date(planned.publishAt).toLocaleString('de-DE', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
     const who = planned.scheduledBy;
     const ask = who ? `frag ${who} oder eine andere Person, die veröffentlichen darf` : 'frag eine Person, die veröffentlichen darf';
     throw forbidden(

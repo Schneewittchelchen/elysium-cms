@@ -534,11 +534,13 @@ const migrations: Migration[] = [
   },
   {
     version: 22,
-    name: 'templates: remember the page they were saved from',
+    name: 'templates: remember the page they were saved from and whether they are shared',
     up: /* sql */ `
       -- Seite, aus der die Vorlage stammt (für Seitenbereiche); leer = vor dieser Version gespeichert.
       -- Bewusst ohne Fremdschlüssel: Seiten aus dem Papierkorb kommen mit derselben ID zurück.
       ALTER TABLE templates ADD COLUMN source_page_id INTEGER;
+      -- 1 = von jemandem ohne Seitenbereich gespeichert → für alle sichtbar; 0 = nur im Bereich; leer = vor dieser Version
+      ALTER TABLE templates ADD COLUMN shared INTEGER;
     `,
   },
   {

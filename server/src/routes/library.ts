@@ -39,19 +39,24 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
   // ---------------------------------------------------------------- Vorlagen
 
   /**
-   * Vorlagen von Personen ohne Seitenbereich gelten als geteilt: Jeder sieht und verwendet sie (wie vor 0.6.1, auch
-   * ältere). Eine Vorlage von jemandem mit Seitenbereich kann Entwürfe aus diesem Bereich enthalten – wer selbst auf
-   * Seitenbereiche beschränkt ist, sieht sie nur, wenn ihre Seite in seinem Bereich liegt (oder er sie gespeichert hat).
+   * Vorlagen von Personen ohne Seitenbereich gelten als geteilt: Jeder sieht und verwendet sie (wie vor 0.6.1). Eine
+   * Vorlage von jemandem mit Seitenbereich kann Entwürfe aus diesem Bereich enthalten – wer selbst auf Seitenbereiche
+   * beschränkt ist, sieht sie nur, wenn ihre Seite in seinem Bereich liegt (oder er sie gespeichert hat).
+   * Ob geteilt, wird beim Speichern festgehalten – eine spätere Rollenänderung macht eine Bereichsvorlage nie öffentlich.
    */
-  const sharedBy = (cache: Map<number, boolean>, creatorId: number | null) => {
+  const unrestrictedEditor = (user: { pageMounts: number[] | null; permissions: string[] } | null) =>
+    !!user && user.pageMounts === null && user.permissions.some((p) => p === '*' || p.startsWith('pages.'));
+  /** Nur für Vorlagen von vor 0.6.1 (ohne Vermerk): Hat die Person, die sie gespeichert hat, *heute* keinen Seitenbereich? */
+  const legacyShared = (cache: Map<number, boolean>, creatorId: number | null) => {
     if (creatorId === null) return false;
     let shared = cache.get(creatorId);
-    if (shared === undefined) cache.set(creatorId, (shared = loadAuthUser(ctx.db, creatorId)?.pageMounts === null));
+    if (shared === undefined) cache.set(creatorId, (shared = unrestrictedEditor(loadAuthUser(ctx.db, creatorId))));
     return shared;
   };
   const templateVisible = (req: FastifyRequest, t: TemplateInfo, cache = new Map<number, boolean>()) => {
     const { user } = authOf(req);
-    if (user.pageMounts === null || t.createdById === user.id || sharedBy(cache, t.createdById)) return true;
+    if (user.pageMounts === null || t.createdById === user.id) return true;
+    if (t.shared ?? legacyShared(cache, t.createdById)) return true;
     return t.sourcePageId !== null && pages.exists(t.sourcePageId) && pages.isWithin(t.sourcePageId, user.pageMounts);
   };
   /** Umbenennen und löschen: wer die Vorlage gespeichert hat oder auf alle Seiten zugreift */
@@ -77,7 +82,7 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
     const page = assertPage(req, input.pageId);
     const captured = library.capture(page.id, input.elementIds);
     if (captured.length === 0) throw badRequest(input.elementIds ? 'Diese Elemente gibt es auf der Seite nicht (mehr).' : 'Diese Seite hat noch keine Inhalte, die sich als Vorlage speichern ließen.');
-    const template = library.createTemplate(input.name, input.elementIds ? 'element' : 'page', captured, uid(req), page.id);
+    const template = library.createTemplate(input.name, input.elementIds ? 'element' : 'page', captured, uid(req), page.id, unrestrictedEditor(authOf(req).user));
     ctx.audit(req, 'template.create', 'template', template.id, `Vorlage „${template.name}“ gespeichert (${captured.length} Element(e) von „${page.title}“)`);
     return template;
   });
@@ -136,8 +141,7 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
 
   /**
    * Seiten, auf denen ein Block steht: im Arbeitsstand und in Live-Versionen (die Auslieferung nimmt ihn auch dort).
-   * Die Live-Versionen zu durchsuchen kostet auf großen Websites Zeit – das geschieht nur einmal je Anfrage und nur,
-   * wo es zählt (Benutzer mit Seitenbereich, Meldung an Frontends nach einer Änderung).
+   * Die Live-Versionen zu durchsuchen kostet auf großen Websites Zeit – das geschieht höchstens einmal je Anfrage.
    */
   const livePagesOf = (blockId: number) => library.liveUsage(blockId).get(blockId) ?? [];
   const blockPages = (blockId: number, live: number[]) => [...new Set([...library.usage(blockId).map((u) => u.pageId), ...live])];
@@ -200,8 +204,8 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/admin/blocks', { preHandler: guard('pages.view') }, async (req) => {
     const counts = library.usageCounts();
-    // Live-Verwendung zählt für die Rechte von Benutzern mit Seitenbereich – für alle anderen genügt der Arbeitsstand
-    const live = restricted(req) ? library.liveUsage() : new Map<number, number[]>();
+    // Ein Durchgang durch alle Live-Versionen je Anfrage: Rechte (Seitenbereich) und Verwendung (z. B. vor dem Löschen)
+    const live = library.liveUsage();
     const isPublic = publicCheck();
     return library.blocks().map((b) => describe(req, b, counts.get(b.id) ?? [], live.get(b.id) ?? [], isPublic));
   });

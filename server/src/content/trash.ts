@@ -1,7 +1,7 @@
 import { MAX_PAGE_DEPTH } from './pages';
 import type { DB } from '../db/connection';
 import { now } from '../db/connection';
-import { conflict, notFound } from '../lib/errors';
+import { HttpError, conflict, notFound } from '../lib/errors';
 import type { PageRecord } from '../core/types';
 import type { PageService } from './pages';
 import type { RecordService } from './records';
@@ -249,19 +249,33 @@ export class TrashService {
       const base = String(payload.tables.pages[0]!.slug);
       const setSlug = this.db.prepare('UPDATE pages SET slug = ? WHERE id = ?');
       let slug = base;
-      // Übersetzte Adressen, die inzwischen eine andere Seite hat: Die zurückgeholte Übersetzung weicht aus (als Entwurf)
-      const translations = new Map<string, { pageId: number; lang: string; slug: string }>();
-      for (let n = 1; ; n++) {
-        slug = n === 1 ? this.pages.freeSlug(parentId, base, payload.rootId) : `${base}-${n}`;
-        setSlug.run(slug, payload.rootId);
-        for (const t of this.makeRoom(ids)) translations.set(`${t.pageId}:${t.lang}`, t);
+      const candidate = (n: number) => (n === 1 ? this.pages.freeSlug(parentId, base, payload.rootId) : `${base}-${n}`);
+      const pathsFree = (languages: boolean) => {
         try {
-          this.pages.assertPathsValid(ids);
-          break;
+          this.pages.assertPathsValid(ids, { languages });
+          return true;
         } catch (err) {
-          if (n >= 30) throw err;
+          if (err instanceof HttpError && err.statusCode === 409) return false;
+          throw err;
         }
+      };
+      // 1. Zuerst nur der Slug der Seite: Passt einer in allen Sprachen, bleiben alle Übersetzungen, wie sie waren
+      let found = false;
+      let firstFree = 0; // erster Slug, der in der Standardsprache frei ist
+      for (let n = 1; n <= 30 && !found; n++) {
+        setSlug.run((slug = candidate(n)), payload.rootId);
+        found = pathsFree(true);
+        if (!found && !firstFree && pathsFree(false)) firstFree = n;
       }
+      // 2. Übrig bleiben übersetzte Adressen, die inzwischen eine andere Seite hat: Die zurückgeholte Übersetzung weicht
+      //    aus (freie Adresse, als Entwurf) – beginnend beim ersten Slug, der in der Standardsprache passt
+      const translations = new Map<string, { pageId: number; lang: string; slug: string }>();
+      for (let n = firstFree || 1; n <= 30 && !found; n++) {
+        setSlug.run((slug = candidate(n)), payload.rootId);
+        for (const t of this.makeRoom(ids)) translations.set(`${t.pageId}:${t.lang}`, t);
+        found = pathsFree(true);
+      }
+      if (!found) this.pages.assertPathsValid(ids); // nennt den Pfad, der im Weg ist
       // Wieder an die alte Stelle der Ebene einreihen
       const siblings = this.db.prepare('SELECT id FROM pages WHERE parent_id IS ? ORDER BY sorting, id = ? DESC, id').all(parentId, payload.rootId) as { id: number }[];
       const setSorting = this.db.prepare('UPDATE pages SET sorting = ? WHERE id = ?');

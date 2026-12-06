@@ -155,7 +155,7 @@ describe('Geplante Veröffentlichungen (CONT-3, AUTH-5, AUTH-6)', () => {
       expect(res.statusCode, res.body).toBe(403);
       // Mit Termin, Name der Veröffentlichung und wer geplant hat – und an wen man sich wenden kann
       expect(res.json().message).toContain('Veröffentlichung „Montag“, von Ada Admin');
-      expect(res.json().message).toMatch(/für den \d{1,2}\. \S+ \d{4} um \d{2}:\d{2} geplant/);
+      expect(res.json().message).toMatch(/für den \d{1,2}\. \S+ \d{4} um \d{2}:\d{2} \S+ geplant/);
       expect(res.json().message).toContain('frag Ada Admin');
     }
     // Ins Element einer anderen Seite verschieben/kopieren hinein geht ebenso wenig
@@ -253,7 +253,7 @@ describe('Vorlagen und globale Blöcke über Seitenbereiche hinweg (AUTH-3, CONT
     // Wer auf alle Seiten zugreift, teilt seine Vorlagen mit allen – auch aus fremden Bereichen (wie vor 0.6.1)
     const shared = (await api('POST', '/api/admin/templates', { name: 'Admin-Vorlage', pageId: b.id })).json() as { id: number };
     // Ältere Vorlage ohne bekannte Herkunft, gespeichert vom Admin: ebenfalls geteilt
-    t.ctx.db.prepare('UPDATE templates SET source_page_id = NULL WHERE id = ?').run(shared.id);
+    t.ctx.db.prepare('UPDATE templates SET source_page_id = NULL, shared = NULL WHERE id = ?').run(shared.id);
 
     const list = (await api('GET', '/api/admin/templates', undefined, editor.token)).json() as { id: number }[];
     expect(list.map((x) => x.id)).toEqual([shared.id]);
@@ -271,6 +271,34 @@ describe('Vorlagen und globale Blöcke über Seitenbereiche hinweg (AUTH-3, CONT
     expect((await api('DELETE', `/api/admin/templates/${own.id}`, undefined, editor.token)).statusCode).toBe(200);
     expect(((await api('GET', '/api/admin/templates', undefined, other.token)).json() as { id: number }[]).map((x) => x.id).sort()).toEqual([foreign.id, shared.id].sort());
     expect((await api('DELETE', `/api/admin/templates/${foreign.id}`)).statusCode).toBe(200);
+  });
+
+  it('eine Bereichsvorlage wird nicht durch eine spätere Rollenänderung geteilt', async () => {
+    t = await createTestApp();
+    const { a, b, editor } = await areas();
+    const other = await user('b@example.com', [await role('Redaktion B', ['pages.view', 'pages.edit'], [b.id])]);
+    await textEl(a.id, 'GEHEIMER ENTWURF A', editor.token);
+    const tpl = (await api('POST', '/api/admin/templates', { name: 'Aus A', pageId: a.id }, editor.token)).json() as { id: number };
+    const sees = async () => ((await api('GET', '/api/admin/templates', undefined, other.token)).json() as { id: number }[]).some((x) => x.id === tpl.id);
+    expect(await sees()).toBe(false);
+    // Alle Rollen weg (ohne Seitenbereich, aber auch ohne Seitenrechte) – oder nur noch Datensatz-Rechte
+    expect((await api('PATCH', `/api/admin/users/${editor.id}`, { roleIds: [] })).statusCode).toBe(200);
+    expect(await sees()).toBe(false);
+    const ins = await api('POST', `/api/admin/pages/${b.id}/elements/from-template`, { templateId: tpl.id }, other.token);
+    expect(ins.statusCode).toBe(403);
+    expect(ins.body).not.toContain('GEHEIMER ENTWURF A');
+    await api('PATCH', `/api/admin/users/${editor.id}`, { roleIds: [await role('Nur News', ['records.edit'])] });
+    expect(await sees()).toBe(false);
+    // Sogar zum Admin befördert: gespeichert wurde sie im Bereich, also bleibt sie dort
+    const adminRole = ((await api('GET', '/api/admin/roles')).json() as { id: number; isSystem: boolean }[]).find((r) => r.isSystem)!.id;
+    await api('PATCH', `/api/admin/users/${editor.id}`, { roleIds: [adminRole] });
+    expect(await sees()).toBe(false);
+
+    // Vorlagen von vor 0.6.1 (ohne Vermerk): geteilt nur, solange die Person heute aktiv ist, keinen Bereich hat und Seitenrechte
+    t.ctx.db.prepare('UPDATE templates SET shared = NULL, source_page_id = NULL WHERE id = ?').run(tpl.id);
+    expect(await sees()).toBe(true);
+    await api('PATCH', `/api/admin/users/${editor.id}`, { roleIds: [] });
+    expect(await sees()).toBe(false);
   });
 
   it('eine geteilte Vorlage bringt keinen Block mit, dessen Inhalt der Benutzer nicht sehen darf', async () => {
@@ -330,6 +358,9 @@ describe('Vorlagen und globale Blöcke über Seitenbereiche hinweg (AUTH-3, CONT
     // Die Verwendung zählt die Live-Seite mit (für Benutzer mit Seitenbereich, deren Rechte davon abhängen)
     const listed = (await api('GET', '/api/admin/blocks', undefined, u.token)).json() as { id: number; usage: number }[];
     expect(listed.find((x) => x.id === blk.id)?.usage).toBe(1);
+    // … und für alle anderen auch – sonst hieße es vor dem Löschen „steht noch auf keiner Seite“
+    const forAdmin = (await api('GET', '/api/admin/blocks')).json() as { id: number; usage: number }[];
+    expect(forAdmin.find((x) => x.id === blk.id)?.usage).toBe(1);
   });
 });
 
@@ -529,6 +560,26 @@ describe('Belegte übersetzte Adressen beim Zurückholen und Importieren (Nachpr
     expect(t.ctx.translations.page(a.id, 'en')).toMatchObject({ slug: 'products-2', status: 'draft' });
     // Die Seite, die die Adresse inzwischen hat, behält sie
     expect(t.ctx.translations.page(b.id, 'en')).toMatchObject({ slug: 'products' });
+  });
+
+  it('Papierkorb: reicht eine neue Adresse der Seite selbst, bleibt eine veröffentlichte Übersetzung unangetastet', async () => {
+    t = await createTestApp();
+    await languages();
+    const r = await page('Products');
+    const c = await page('Items', r.id);
+    await api('PATCH', `/api/admin/pages/${c.id}`, { status: 'published' });
+    expect((await api('PUT', `/api/admin/pages/${c.id}/translations/en`, { title: 'Items', slug: 'items', status: 'published', meta: {} })).statusCode).toBe(200);
+    await api('DELETE', `/api/admin/pages/${r.id}`);
+    // Eine andere Seite belegt inzwischen /en/products (und darunter /en/products/items)
+    const e = await page('Waren');
+    await api('PUT', `/api/admin/pages/${e.id}/translations/en`, { title: 'Products', slug: 'products', status: 'draft', meta: {} });
+    await page('Items', e.id);
+
+    const res = await api('POST', `/api/admin/trash/${(await trashEntry('Products')).id}/restore`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ renamed: true, translations: [] });
+    expect(t.ctx.pages.get(r.id)!.slug).toBe('products-2');
+    expect(t.ctx.translations.page(c.id, 'en')).toMatchObject({ slug: 'items', status: 'published' });
   });
 
   it('Import: der eigene Export lässt sich hinzufügen, belegte übersetzte Adressen weichen aus', async () => {

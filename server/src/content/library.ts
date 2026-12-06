@@ -38,6 +38,8 @@ export interface TemplateInfo {
   createdById: number | null;
   /** Seite, aus der sie stammt (null = vor 0.6.1 gespeichert) – für Seitenbereiche */
   sourcePageId: number | null;
+  /** Beim Speichern festgehalten: von jemandem ohne Seitenbereich → für alle (null = vor 0.6.1 gespeichert) */
+  shared: boolean | null;
 }
 
 export interface BlockRecord {
@@ -60,6 +62,7 @@ interface TemplateRow {
   created_by: number | null;
   created_by_name: string | null;
   source_page_id: number | null;
+  shared: number | null;
 }
 
 interface BlockRow {
@@ -97,19 +100,20 @@ export class LibraryService {
       createdBy: r.created_by_name,
       createdById: r.created_by,
       sourcePageId: r.source_page_id,
+      shared: r.shared === null ? null : !!r.shared,
     };
   }
 
   templates(): TemplateInfo[] {
     const rows = this.db
-      .prepare('SELECT t.id, t.name, t.kind, t.elements, t.created_at, t.created_by, t.source_page_id, u.name AS created_by_name FROM templates t LEFT JOIN users u ON u.id = t.created_by ORDER BY t.name COLLATE NOCASE, t.id')
+      .prepare('SELECT t.id, t.name, t.kind, t.elements, t.created_at, t.created_by, t.source_page_id, t.shared, u.name AS created_by_name FROM templates t LEFT JOIN users u ON u.id = t.created_by ORDER BY t.name COLLATE NOCASE, t.id')
       .all() as TemplateRow[];
     return rows.map((r) => this.toInfo(r));
   }
 
   template(id: number): TemplateInfo & { elements: TemplateElement[] } {
     const row = this.db
-      .prepare('SELECT t.id, t.name, t.kind, t.elements, t.created_at, t.created_by, t.source_page_id, u.name AS created_by_name FROM templates t LEFT JOIN users u ON u.id = t.created_by WHERE t.id = ?')
+      .prepare('SELECT t.id, t.name, t.kind, t.elements, t.created_at, t.created_by, t.source_page_id, t.shared, u.name AS created_by_name FROM templates t LEFT JOIN users u ON u.id = t.created_by WHERE t.id = ?')
       .get(id) as TemplateRow | undefined;
     if (!row) throw notFound('Vorlage nicht gefunden.');
     return { ...this.toInfo(row), elements: parseJson<TemplateElement[]>(row.elements, []) };
@@ -123,10 +127,17 @@ export class LibraryService {
       .map((e) => ({ type: e.type, data: e.data, hidden: e.hidden, settings: e.settings ?? {}, translations: e.translations ?? {} }));
   }
 
-  createTemplate(name: string, kind: 'element' | 'page', elements: TemplateElement[], userId: number | null, sourcePageId: number | null = null): TemplateInfo {
+  createTemplate(
+    name: string,
+    kind: 'element' | 'page',
+    elements: TemplateElement[],
+    userId: number | null,
+    sourcePageId: number | null = null,
+    shared = false,
+  ): TemplateInfo {
     const res = this.db
-      .prepare('INSERT INTO templates (name, kind, elements, created_by, created_at, source_page_id) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(name, kind, JSON.stringify(elements), userId, now(), sourcePageId);
+      .prepare('INSERT INTO templates (name, kind, elements, created_by, created_at, source_page_id, shared) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(name, kind, JSON.stringify(elements), userId, now(), sourcePageId, shared ? 1 : 0);
     return this.template(Number(res.lastInsertRowid));
   }
 

@@ -203,7 +203,7 @@ export class PageService {
   }
 
   /** Prüft, ob die betroffenen Seiten eindeutige Pfade haben. */
-  assertPathsValid(affectedIds: number[]) {
+  assertPathsValid(affectedIds: number[], opts: { languages?: boolean } = {}) {
     const pages = this.all();
     const paths = computePaths(pages);
     const affected = new Set(affectedIds);
@@ -219,7 +219,7 @@ export class PageService {
       owners.set(path, p.id);
     }
     // Dieselbe Prüfung in den übrigen Sprachen (eine Seite ohne Übersetzung nutzt dort ihren Slug der Standardsprache)
-    this.languagePathCheck?.(affectedIds);
+    if (opts.languages !== false) this.languagePathCheck?.(affectedIds);
   }
 
   private languagePathCheck: ((affectedIds: number[]) => void) | null = null;
