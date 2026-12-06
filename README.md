@@ -238,6 +238,19 @@ npm run cli -- help              # all commands
 - **In the terminal:** stop the server, run `npm run cli -- update`, then `npm start` – the launcher swaps the files and checks the new version.
 - **Docker or a Git checkout:** no one-click update – pull the new image, or `git pull` and `npm install`.
 
+#### Installed before the update assistant (≤ 0.5.x)? Update once by hand
+
+Older installations don't have the launcher yet, so the first update to a version with the update assistant is done by hand. After that, updates work as described above.
+
+1. **Back up:** `npm run cli -- backup`.
+2. **Stop the server** (Ctrl+C, or `systemctl stop …` / `pm2 stop …`).
+3. **Download** `elysium-cms-<version>.tar.gz` and `manifest.json` from the [release](https://github.com/Schneewittchelchen/elysium-cms/releases) (optionally check the archive against the `.sha256` file).
+4. **Unpack over the project**, keeping `data/`, `.env` and your own extensions. For example: `tar -xzf elysium-cms-<version>.tar.gz --strip-components=1 -C /path/to/your/site`. The package contains neither `data/` nor `.env`; only extensions with the same name as a bundled one are overwritten. Files that no longer exist in the new version are not removed – that does no harm.
+5. **Install the dependencies:** `npm ci --omit=dev` in the project folder.
+6. **Let the installation know its program files:** copy `manifest.json` to `.elysium/manifest.json` (create the folder). That way the update assistant can tell later which program files were changed by hand.
+7. **Start with the launcher:** the new `package.json` already runs it as `npm start` (`"start": "node server/launcher.mjs"`). If you start Elysium CMS in systemd or pm2 with a different command, change it to `npm start`. The new `package.json` is named `elysium-cms`; put your own name back in if you like.
+8. **`npm start`** – then check **Settings → Update** in the admin.
+
 ---
 
 ## Extensions

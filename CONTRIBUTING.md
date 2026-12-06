@@ -95,6 +95,8 @@ For maintainers. New installations and the update assistant only pick up **publi
    ```
 
    The update assistant shows this section and asks for confirmation before updating.
+
+   **First release with the update assistant:** installations of 0.5.x and older don't have it yet and have to update once by hand. Link (or copy) the section *"Installed before the update assistant (≤ 0.5.x)? Update once by hand"* from the README in the release notes.
 5. **Publish** the release. From then on the installer installs it, and existing installations see the update (pre-releases only reach installations that run a pre-release or a version below 1.0, and new installations only while there's no stable release).
 
 ## License

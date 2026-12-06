@@ -825,6 +825,15 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Im Terminal:** Server beenden, `npm run cli -- update`, danach `npm start` – der Wächter tauscht die Dateien und prüft die neue Version. `npm run cli -- update --rollback` bereitet die Rückkehr vor.
 - **Docker oder Git-Checkout:** kein Update mit einem Klick – neues Image ziehen bzw. `git pull` und `npm install`.
 
+**Vor dem Update-Assistenten installiert (bis 0.5.x)?** Dann einmal von Hand aktualisieren – danach geht es wie oben:
+
+1. Sicherung anlegen: `npm run cli -- backup`, dann den Server beenden.
+2. Vom [Release](https://github.com/Schneewittchelchen/elysium-cms/releases) `elysium-cms-<version>.tar.gz` und `manifest.json` herunterladen.
+3. Über das Projekt entpacken, `data/`, `.env` und eigene Extensions bleiben: `tar -xzf elysium-cms-<version>.tar.gz --strip-components=1 -C /pfad/zur/website` (das Paket enthält weder `data/` noch `.env`).
+4. `npm ci --omit=dev` im Projektordner.
+5. `manifest.json` nach `.elysium/manifest.json` kopieren (Ordner anlegen) – daran erkennt der Update-Assistent später von Hand geänderte Programmdateien.
+6. Mit `npm start` starten: Die neue `package.json` startet so den Wächter (`node server/launcher.mjs`). Wer in systemd oder pm2 einen anderen Befehl nutzt, stellt auf `npm start` um. Der Name in der `package.json` ist danach `elysium-cms` – wer mag, setzt den eigenen wieder ein.
+
 ---
 
 ## Sicherheit – was eingebaut ist
