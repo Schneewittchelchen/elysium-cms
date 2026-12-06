@@ -129,6 +129,12 @@ export interface UpdateRunnerOptions {
   exitDelayMs: number;
   /** Meldet jeden neuen Schritt (für die Fortschrittszeilen der CLI) */
   onStep: (step: UpdateStep) => void;
+  /**
+   * Übergabe als „vorbereitet“ kennzeichnen (`prepared: true`, nur die CLI): Der Server endet danach nicht mit 75,
+   * eingesetzt wird beim nächsten Start des Wächters. Ohne Kennzeichen verwirft der Wächter beim Start eine Übergabe
+   * ohne Tausch als abgebrochen.
+   */
+  markPrepared: boolean;
 }
 
 export interface UpdateRunnerDeps {
@@ -472,6 +478,7 @@ export class UpdateRunner {
       nodeVersion: options.nodeVersion ?? process.versions.node,
       exitDelayMs: options.exitDelayMs ?? 300,
       onStep: options.onStep ?? (() => {}),
+      markPrepared: options.markPrepared ?? false,
     };
   }
 
@@ -713,6 +720,7 @@ export class UpdateRunner {
         backup: backup.name,
         files: this.programFiles(manifest),
         previousVersion: this.deps.updates.installed,
+        ...(this.opts.markPrepared ? { prepared: true as const } : {}),
       };
       writeJson(handoverFile, handover);
       handoverWritten = true;

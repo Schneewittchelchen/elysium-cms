@@ -8,6 +8,9 @@
  * wartet, bis sie unter `/api/meta` antwortet. Kommt sie nicht hoch, stellt er Dateien und Datenbank zurück und
  * startet wieder die alte Version. Das Ergebnis steht in `data/updates/result.json`.
  *
+ * Hat die CLI ein Update vorbereitet (`npm run cli -- update`, Übergabe mit `prepared: true`), während der Server
+ * nicht lief, setzt der Wächter es beim Start genauso ein – Tausch, Prüfung, notfalls Rückfall.
+ *
  * Bewusst nur Node-Bordmittel (`node:`): Der Wächter lädt nichts aus node_modules, hält also keine nativen Module
  * offen und läuft weiter, wenn die neue Version oder ihr node_modules kaputt ist.
  *
@@ -380,11 +383,25 @@ function readHandover(file) {
       backup: typeof data.backup === 'string' && data.backup ? data.backup : undefined,
       files: Array.isArray(data.files) ? data.files : [],
       previousVersion: typeof data.previousVersion === 'string' ? data.previousVersion : undefined,
+      // Von der CLI vorbereitet (Server lief nicht): beim Start einsetzen statt verwerfen
+      prepared: data.prepared === true ? true : undefined,
       // Fortschritt des Wächters (Rückfall/Rückkehr), damit er nach einer Unterbrechung weitermachen kann
       launcher: data.launcher && typeof data.launcher === 'object' ? data.launcher : undefined,
     },
     problem: null,
   };
+}
+
+/**
+ * Nebenordner einer Update-Übergabe (`data/updates/<version>/`, darin `staged`) – nur, wenn er wirklich direkt in
+ * `data/updates/` liegt und keiner der Ordner ist, die dort bleiben müssen. Sonst null.
+ */
+function workDirOf(root, env, handover) {
+  if (handover.mode !== 'update' || typeof handover.staged !== 'string' || !path.isAbsolute(handover.staged)) return null;
+  const updates = path.resolve(updatesDir(root, env));
+  const work = path.dirname(path.resolve(handover.staged));
+  if (fold(path.dirname(work)) !== fold(updates) || ['previous', 'trial'].includes(path.basename(work).toLowerCase())) return null;
+  return work;
 }
 
 /**
@@ -611,7 +628,21 @@ export async function run(opts = {}) {
     return handover.mode === 'rollback' ? rollback(handover) : update(handover);
   };
 
-  /** Beim Start: Liegt noch eine Übergabe, wurde der Wächter mitten in einem Update beendet */
+  /** Nebenordner einer verworfenen Übergabe wegräumen (gibt sonst nie jemand frei); Fehler halten nichts auf */
+  const dropStaged = (handover) => {
+    const work = workDirOf(root, env, handover);
+    if (!work) return;
+    try {
+      remove(work);
+    } catch (err) {
+      say(`Nebenordner ließ sich nicht wegräumen: ${err.message}`, true);
+    }
+  };
+
+  /**
+   * Beim Start: Liegt noch eine Übergabe, wurde der Wächter mitten in einem Update beendet – oder die CLI hat ein
+   * Update vorbereitet (`prepared`), während der Server nicht lief.
+   */
   const resume = async () => {
     const { handover } = readHandover(handoverFile());
     if (!handover) return start();
@@ -629,8 +660,16 @@ export async function run(opts = {}) {
       say(`Prüfe Version ${handover.version} nach einer Unterbrechung …`);
       return confirm(handover);
     }
+    // Von der CLI vorbereitet und noch nicht getauscht (der eigene Tausch fehlt; eine ältere aufbewahrte Version
+    // zählt nicht): jetzt einsetzen wie nach dem Neustart-Code – mit Prüfung und Rückfall
+    const work = workDirOf(root, env, handover);
+    if (handover.mode === 'update' && handover.prepared === true && work && fs.statSync(handover.staged, { throwIfNoEntry: false })?.isDirectory()) {
+      say(`Setze die vorbereitete Version ${handover.version} ein …`);
+      return update(handover);
+    }
     say('Alte Übergabe-Datei gefunden – wird verworfen.');
     if (handover.mode === 'update') writeResult({ ok: false, version: handover.version, message: 'Das Update wurde unterbrochen. Es wurde nichts verändert.' });
+    dropStaged(handover);
     dropHandover();
     return start();
   };

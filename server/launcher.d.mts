@@ -11,6 +11,12 @@ export type Handover = {
   /** Programmdateien der laufenden Version, relativ zum Projektordner (POSIX) */
   files: string[];
   previousVersion?: string;
+  /**
+   * Nur von der CLI (`npm run cli -- update`) gesetzt: vorbereitet, während der Server nicht lief. Der Wächter setzt
+   * so eine Übergabe beim Start ein (Tausch, Prüfung, notfalls Rückfall), wenn `staged` als Ordner in
+   * `data/updates/` liegt. Ohne das Kennzeichen gilt eine Übergabe ohne Tausch beim Start als abgebrochen.
+   */
+  prepared?: true;
   /** Vom Wächter selbst ergänzt: wie weit ein Rückfall bzw. eine Rückkehr gekommen ist */
   launcher?: { phase: 'fallback' | 'rollback'; message?: string; database?: boolean; databaseRestored?: boolean };
 };

@@ -582,3 +582,61 @@ run({ ...JSON.parse(process.argv[2]), stdio: 'ignore', log: () => {} }).then((co
     expect(restoreCalls(root).calls).toBe(0);
   });
 });
+
+describe('Wächter: vorbereitete Übergabe aus der CLI (prepared)', () => {
+  it('beim Start eingesetzt: Tausch, neue Version läuft, result.ok === true', async () => {
+    const { root, url, updates } = await launcherProject(false, ({ root, handover }) => {
+      write(path.join(root, 'data/updates/handover.json'), JSON.stringify({ ...handover, prepared: true }));
+    });
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: true, version: '0.6.0' });
+    expect((await getJson(`${url}/api/meta`)).body.version).toBe('0.6.0');
+    expect(fs.existsSync(path.join(root, 'server/src/new-only.ts'))).toBe(true);
+    expect(read(path.join(updates, 'previous/.version')).trim()).toBe('0.5.0');
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+  });
+
+  it('neue Version kaputt → automatischer Rückfall auf die alte Version samt Datenbank, result.ok === false', async () => {
+    const { root, url, updates } = await launcherProject(true, ({ root, handover }) => {
+      write(path.join(root, 'data/updates/handover.json'), JSON.stringify({ ...handover, prepared: true }));
+    });
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: false, version: '0.6.0' });
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(fs.existsSync(path.join(root, 'server/src/new-only.ts'))).toBe(false);
+    expect(restoreCalls(root)).toMatchObject({ calls: 1, args: ['vor-update-0.6.0', '--yes'] });
+  });
+
+  it('vorbereitet, aber Nebenordner fehlt → verworfen, alte Version läuft', async () => {
+    const { root, url, updates } = await launcherProject(false, ({ root, handover }) => {
+      fs.rmSync(path.join(root, 'data/updates/0.6.0'), { recursive: true, force: true });
+      write(path.join(root, 'data/updates/handover.json'), JSON.stringify({ ...handover, prepared: true }));
+    });
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(JSON.parse(read(path.join(updates, 'result.json')))).toMatchObject({ ok: false, version: '0.6.0' });
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'server/src/new-only.ts'))).toBe(false);
+  });
+
+  it('verworfene Übergabe: Nebenordner in data/updates/ wird weggeräumt', async () => {
+    const { root, url, updates } = await launcherProject(false, ({ root, handover }) => {
+      write(path.join(root, 'data/updates/handover.json'), JSON.stringify(handover));
+    });
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    await waitFor(() => fs.existsSync(path.join(updates, 'result.json')));
+    expect(fs.existsSync(path.join(updates, '0.6.0'))).toBe(false);
+    expect(read(path.join(root, 'data/elysium.sqlite'))).toBe('datenbank');
+  });
+
+  it('verworfene Übergabe mit Nebenordner außerhalb von data/updates/ → dort wird nichts gelöscht', async () => {
+    const elsewhere = path.join(tmp('elysium-launcher-elsewhere-'), '0.6.0', 'elysium-cms-0.6.0');
+    write(path.join(elsewhere, 'package.json'), '{}');
+    const { root, url, updates } = await launcherProject(false, ({ root, handover }) => {
+      write(path.join(root, 'data/updates/handover.json'), JSON.stringify({ ...handover, staged: elsewhere }));
+    });
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    await waitFor(() => fs.existsSync(path.join(updates, 'result.json')));
+    expect(fs.existsSync(path.join(elsewhere, 'package.json'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'server/src/new-only.ts'))).toBe(false);
+  });
+});

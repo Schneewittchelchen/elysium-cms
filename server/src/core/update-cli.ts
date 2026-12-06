@@ -136,6 +136,8 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
     // Kein Neustart: Die Übergabe liegt bereit, eingesetzt wird sie beim nächsten `npm start`
     exit: () => {},
     exitDelayMs: 0,
+    // Damit setzt der Wächter die Übergabe beim nächsten Start ein, statt sie als abgebrochen zu verwerfen
+    markPrepared: true,
     onStep: (step) => {
       if (printSteps) say(STEP_LINES[step]);
     },

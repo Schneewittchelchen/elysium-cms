@@ -13,7 +13,7 @@ import { openDatabase } from '../src/db/connection';
 import { createContext, type AppContext } from '../src/core/context';
 import { updateCommand, type UpdateCliOptions } from '../src/core/update-cli';
 import type { UpdateRunnerOptions } from '../src/core/update-runner';
-import { swap, type Handover } from '../launcher.mjs';
+import { run as runLauncher, type Handover } from '../launcher.mjs';
 
 /**
  * CLI: `update`, `update --check`, `update --rollback`. Die echten Befehle laufen als eigener Prozess (Server-Erkennung,
@@ -149,22 +149,52 @@ function feedRelease(version: string, body: string) {
   };
 }
 
+/** Attrappe des Servers für den echten Wächter: antwortet unter /api/meta mit seiner Version */
+const serverScript = (version: string) => `import http from 'node:http';
+const version = ${JSON.stringify(version)};
+http.createServer((req, res) => {
+  if (req.url === '/api/meta') return res.end(JSON.stringify({ version }));
+  res.statusCode = 404;
+  res.end();
+}).listen(Number(process.env.PORT), '127.0.0.1');
+process.on('SIGTERM', () => process.exit(0));
+`;
+
 const OLD = {
   'package.json': JSON.stringify({ name: 'elysium-cms', version: INSTALLED }),
-  'server/src/index.ts': 'alter Start\n',
+  'server/package.json': JSON.stringify({ name: '@elysium/server', type: 'module' }),
+  'server/src/index.ts': serverScript(INSTALLED),
   'server/src/alt.ts': 'nur in der alten Version\n',
 };
 const NEW = {
   'package.json': JSON.stringify({ name: 'elysium-cms', version: NEXT, engines: { node: '>=22' } }),
-  'server/src/index.ts': 'neuer Start\n',
+  'server/package.json': JSON.stringify({ name: '@elysium/server', type: 'module' }),
+  'server/src/index.ts': serverScript(NEXT),
   'server/src/neu.ts': 'nur in der neuen Version\n',
 };
+/** Neue Version, die beim Start sofort abbricht (der Probelauf ist im Test eine Attrappe und merkt das nicht) */
+const BROKEN_INDEX = "throw new Error('kaputt');\n";
+
+async function waitFor<T>(fn: () => T | Promise<T>, timeoutMs = 20_000): Promise<T> {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      const value = await fn();
+      if (value) return value;
+    } catch {
+      // noch nicht so weit
+    }
+    if (Date.now() > end) throw new Error('Zeitlimit beim Warten');
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+const metaVersion = async (url: string) => ((await (await fetch(`${url}/api/meta`)).json()) as { version: string }).version;
 
 /**
  * Installation in einem Projektordner (Datenordner darin, eigene Extension, .env, Manifest der Installation) und
  * ein Release `NEXT`. `run()` ruft die CLI wie `npm run cli -- update …` auf, mit einem frischen Kontext je Aufruf.
  */
-function setup(opts: { body?: string; runner?: Partial<UpdateRunnerOptions>; fetchReleases?: () => Promise<unknown[]> } = {}) {
+function setup(opts: { body?: string; brokenNext?: boolean; runner?: Partial<UpdateRunnerOptions>; fetchReleases?: () => Promise<unknown[]> } = {}) {
   const project = tmp();
   for (const [rel, content] of Object.entries(OLD)) write(path.join(project, rel), content);
   // Eine Kerndatei wurde von Hand geändert (Manifest kennt einen anderen Inhalt)
@@ -173,7 +203,7 @@ function setup(opts: { body?: string; runner?: Partial<UpdateRunnerOptions>; fet
   write(path.join(project, '.elysium/manifest.json'), JSON.stringify({ version: INSTALLED, createdAt: '2026-01-01T00:00:00Z', files: manifestFiles }));
   write(path.join(project, 'extensions/own/README.md'), 'eigene Extension\n');
   write(path.join(project, '.env'), 'LOG_LEVEL=warn\n');
-  const release = buildRelease(NEXT, NEW);
+  const release = buildRelease(NEXT, opts.brokenNext ? { ...NEW, 'server/src/index.ts': BROKEN_INDEX } : NEW);
   const dataDir = path.join(project, 'data');
   // Ohne Wächter (wie bei der CLI üblich): Das darf das Update aus dem Terminal nicht aufhalten
   const config: AppConfig = loadConfig({
@@ -219,14 +249,44 @@ function setup(opts: { body?: string; runner?: Partial<UpdateRunnerOptions>; fet
     return ctx;
   };
   const updates = path.join(dataDir, 'updates');
-  /** Was `npm start` mit einer Update-Übergabe tut (hier nur der Tausch): danach läuft die neue Version */
-  const finishAsLauncher = () => {
-    const handover = readJson(path.join(updates, 'handover.json')) as Handover;
-    swap(project, handover, { ...process.env, ELYSIUM_SKIP_ENV_FILE: '1', ELYSIUM_DATA_DIR: dataDir });
-    fs.rmSync(path.join(updates, 'handover.json'));
-    state.installed = handover.version;
+  // Attrappe für `npm run cli -- restore <name> --yes`, die der Wächter beim Zurückstellen aufruft
+  const restoreScript = path.join(tmp('elysium-update-cli-tools-'), 'restore.mjs');
+  write(restoreScript, `import fs from 'node:fs';\nfs.writeFileSync('../data/restore.json', JSON.stringify({ args: process.argv.slice(2) }));\n`);
+  /**
+   * `npm start`: der echte Wächter (`run()` aus launcher.mjs) auf diesem Projekt – er findet beim Start die Übergabe
+   * der CLI vor. Wartet auf `result.json` und gibt Ergebnis und Adresse zurück; `stop()` beendet Wächter und Server.
+   */
+  const npmStart = async () => {
+    fs.rmSync(path.join(updates, 'result.json'), { force: true });
+    const port = await freePort();
+    const ac = new AbortController();
+    const done = runLauncher({
+      root: project,
+      command: [process.execPath, ['--import', TSX, 'src/index.ts']],
+      restoreCommand: [process.execPath, [restoreScript]],
+      env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', ELYSIUM_SKIP_ENV_FILE: '1', ELYSIUM_DATA_DIR: dataDir },
+      healthTimeoutMs: 15_000,
+      signal: ac.signal,
+      stdio: 'ignore',
+      log: () => {},
+    });
+    const stop = async () => {
+      ac.abort();
+      await done;
+    };
+    cleanups.push(stop);
+    const result = await waitFor(() => readJson(path.join(updates, 'result.json')) as { ok: boolean; version: string; message?: string });
+    return { url: `http://127.0.0.1:${port}`, result, stop };
   };
-  return { project, dataDir, updates, config, state, run, inspect, finishAsLauncher };
+  /** Update per CLI vorbereiten und mit `npm start` einsetzen; danach ist der Wächter wieder beendet */
+  const updateAndStart = async () => {
+    expect((await run([])).code).toBe(0);
+    const started = await npmStart();
+    expect(started.result).toMatchObject({ ok: true, version: NEXT });
+    await started.stop();
+    state.installed = NEXT;
+  };
+  return { project, dataDir, updates, config, state, run, inspect, npmStart, updateAndStart };
 }
 
 describe('update (Ablauf)', () => {
@@ -245,7 +305,7 @@ describe('update (Ablauf)', () => {
 
     // Übergabe wie beim Update aus dem Backend – getauscht wird erst beim Start durch den Wächter
     const handover = readJson(path.join(s.updates, 'handover.json')) as Handover;
-    expect(handover).toMatchObject({ mode: 'update', version: NEXT, previousVersion: INSTALLED });
+    expect(handover).toMatchObject({ mode: 'update', version: NEXT, previousVersion: INSTALLED, prepared: true });
     expect(path.isAbsolute(handover.staged)).toBe(true);
     expect(handover.staged).toBe(path.join(s.updates, NEXT, `elysium-cms-${NEXT}`));
     expect(read(path.join(handover.staged, 'server/src/index.ts'))).toBe(NEW['server/src/index.ts']);
@@ -379,10 +439,9 @@ describe('update --rollback', () => {
     expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
   });
 
-  it('nach einem Update: Übergabe zur Rückkehr für den Wächter, Dateien bleiben bis npm start', async () => {
+  it('nach einem Update: Übergabe zur Rückkehr, npm start holt die alte Version zurück', async () => {
     const s = setup();
-    expect((await s.run([])).code).toBe(0);
-    s.finishAsLauncher();
+    await s.updateAndStart();
     const res = await s.run(['--rollback']);
     expect(res.out).toContain(INSTALLED);
     expect(res.out).toContain('npm start');
@@ -391,12 +450,19 @@ describe('update --rollback', () => {
     // Noch nichts zurückgeholt: Das macht der Wächter beim Start
     expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(NEW['server/src/index.ts']);
     expect(fs.existsSync(path.join(s.updates, 'previous/.swap.json'))).toBe(true);
-  }, 60_000);
 
-  it('Datenbank umgebaut: nennt die Sicherung, verlangt --yes, Übergabe mit Sicherung', async () => {
+    const started = await s.npmStart();
+    expect(started.result).toMatchObject({ ok: true, version: INSTALLED });
+    expect(await metaVersion(started.url)).toBe(INSTALLED);
+    for (const [rel, content] of Object.entries(OLD)) expect(read(path.join(s.project, rel))).toBe(content);
+    expect(fs.existsSync(path.join(s.project, 'server/src/neu.ts'))).toBe(false);
+    expect(fs.existsSync(path.join(s.updates, 'previous'))).toBe(false);
+    expect(fs.existsSync(path.join(s.dataDir, 'restore.json'))).toBe(false);
+  }, 90_000);
+
+  it('Datenbank umgebaut: nennt die Sicherung, verlangt --yes, npm start spielt sie zurück', async () => {
     const s = setup();
-    expect((await s.run([])).code).toBe(0);
-    s.finishAsLauncher();
+    await s.updateAndStart();
     // Als hätte die neue Version beim Start die Datenbank umgebaut
     const lastRun = path.join(s.updates, 'last-run.json');
     write(lastRun, JSON.stringify({ ...readJson(lastRun), schema: 0 }));
@@ -413,5 +479,41 @@ describe('update --rollback', () => {
     expect(res.out).toContain('npm start');
     expect(res.code).toBe(0);
     expect(readJson(path.join(s.updates, 'handover.json'))).toMatchObject({ mode: 'rollback', version: INSTALLED, backup });
-  }, 60_000);
+
+    const started = await s.npmStart();
+    expect(started.result).toMatchObject({ ok: true, version: INSTALLED });
+    expect(readJson(path.join(s.dataDir, 'restore.json')).args).toEqual([backup, '--yes']);
+    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(OLD['server/src/index.ts']);
+  }, 90_000);
+});
+
+describe('update, dann npm start (echter Wächter)', () => {
+  it('die vorbereitete Version wird eingesetzt und läuft, result.ok === true', async () => {
+    const s = setup();
+    expect((await s.run([])).code).toBe(0);
+    const started = await s.npmStart();
+    expect(started.result).toMatchObject({ ok: true, version: NEXT });
+    expect(await metaVersion(started.url)).toBe(NEXT);
+    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(NEW['server/src/index.ts']);
+    expect(read(path.join(s.project, 'server/src/neu.ts'))).toBe(NEW['server/src/neu.ts']);
+    expect(fs.existsSync(path.join(s.project, 'server/src/alt.ts'))).toBe(false);
+    expect(read(path.join(s.project, 'extensions/own/README.md'))).toBe('eigene Extension\n');
+    expect(read(path.join(s.project, '.env'))).toBe('LOG_LEVEL=warn\n');
+    expect(read(path.join(s.updates, 'previous/.version')).trim()).toBe(INSTALLED);
+    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
+    expect(fs.existsSync(path.join(s.dataDir, 'restore.json'))).toBe(false);
+  }, 90_000);
+
+  it('vorbereitete Version startet nicht → automatisch zurück zur bisherigen samt Sicherung, result.ok === false', async () => {
+    const s = setup({ brokenNext: true });
+    expect((await s.run([])).code).toBe(0);
+    const backup = (readJson(path.join(s.updates, 'handover.json')) as Handover).backup!;
+    const started = await s.npmStart();
+    expect(started.result).toMatchObject({ ok: false, version: NEXT });
+    expect(await waitFor(() => metaVersion(started.url))).toBe(INSTALLED);
+    for (const [rel, content] of Object.entries(OLD)) expect(read(path.join(s.project, rel))).toBe(content);
+    expect(fs.existsSync(path.join(s.project, 'server/src/neu.ts'))).toBe(false);
+    expect(readJson(path.join(s.dataDir, 'restore.json')).args).toEqual([backup, '--yes']);
+    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
+  }, 90_000);
 });
