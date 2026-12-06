@@ -127,7 +127,8 @@ export async function extractArchive(tarball: string, intoDir: string): Promise<
   const rootDir = path.join(path.resolve(intoDir), root);
   fs.rmSync(rootDir, { recursive: true, force: true });
   try {
-    await tar(tarball, ['-xz', '-C', path.resolve(intoDir), '-f']).catch((err: Error & { stderr?: string }) => {
+    // --no-same-owner: Dateien gehören dem Benutzer des Servers, nie dem im Archiv genannten (wichtig, falls als root)
+    await tar(tarball, ['-xz', '--no-same-owner', '-C', path.resolve(intoDir), '-f']).catch((err: Error & { stderr?: string }) => {
       const text = `${err.stderr ?? ''} ${err.message}`;
       throw new UpdateError(/no space|ENOSPC/i.test(text) ? 'space' : 'checksum', `Entpacken fehlgeschlagen: ${text.trim()}`);
     });

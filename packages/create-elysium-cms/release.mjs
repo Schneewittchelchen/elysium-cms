@@ -351,7 +351,8 @@ export async function extractRelease(tarball, intoDir, expectedRoot) {
   fs.mkdirSync(into, { recursive: true });
   const rootDir = path.join(into, expectedRoot);
   try {
-    await tar(tarball, ['-xz', '-C', into, '-f']).catch((err) => {
+    // --no-same-owner: Dateien gehören dem, der installiert – nie dem im Archiv genannten Benutzer (wichtig, falls als root)
+    await tar(tarball, ['-xz', '--no-same-owner', '-C', into, '-f']).catch((err) => {
       const text = `${err.stderr ?? ''} ${err.message}`;
       throw new ReleaseError(/no space|ENOSPC/i.test(text) ? REASONS.space : REASONS.broken, `Entpacken fehlgeschlagen: ${text.trim()}`);
     });
