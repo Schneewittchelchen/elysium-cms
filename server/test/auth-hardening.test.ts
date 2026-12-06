@@ -169,6 +169,24 @@ describe('AUTH-2: Anmelde-Bremse mit IPv6', () => {
     expect((await login(ADMIN.password, '203.0.113.7')).statusCode).toBe(200);
   });
 
+  for (const nets of [8, 9]) {
+    it(`Tippfehler und danach richtig angemeldet: der nächste Angriff aus ${nets} /48-Netzen sperrt weder das Konto noch pausiert er das eigene Netz`, async () => {
+      t = await createTestApp();
+      const home = '198.51.100.7';
+      expect((await login('vertippt-1234', home)).statusCode).toBe(401);
+      expect((await login(ADMIN.password, home)).statusCode).toBe(200);
+      let tries = 0;
+      for (let round = 0; tries < 50; round++) {
+        for (let net = 1; net <= nets && tries < 50; net++, tries++) {
+          expect((await login('falsch-falsch-1', `2001:db8:${net.toString(16)}:${round.toString(16)}::1`)).statusCode).toBe(401);
+        }
+      }
+      expect(lockedUntil()).toBeNull();
+      expect((await login(ADMIN.password, '2001:db8:1:ff::9')).statusCode).toBe(401);
+      expect((await login(ADMIN.password, home)).statusCode).toBe(200);
+    });
+  }
+
   it('Zugriffsbegrenzung zählt ein IPv6-/64-Netz als einen Absender', async () => {
     t = await createTestApp();
     const codes: number[] = [];

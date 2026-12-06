@@ -203,7 +203,7 @@ const example = computed(() => {
           </select>
         </FieldWrap>
         <!-- Ein Token gibt dauerhaft Zugriff – mit einer fremden, offenen Sitzung allein soll sich keiner anlegen lassen -->
-        <FieldWrap label="Aktuelles Passwort" required hint="Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Änderst du später dein Passwort, werden deine Agent- und Preview-Tokens widerrufen." :error="form.errors.currentPassword">
+        <FieldWrap label="Aktuelles Passwort" required hint="Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Deine Agent- und Preview-Tokens werden widerrufen, wenn du dein Passwort änderst, die Authenticator-App einschaltest oder einen Passkey entfernst – und wenn ein Administrator dein Passwort oder deinen Anmeldeschutz zurücksetzt." :error="form.errors.currentPassword">
           <input v-model="form.password" class="input" type="password" autocomplete="current-password" />
         </FieldWrap>
       </form>

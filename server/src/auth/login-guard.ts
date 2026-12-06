@@ -12,6 +12,7 @@ import { clientNetwork } from '../lib/net';
  *    (IPv4-Adressen bzw. IPv6-/48-Netzen), wird das Konto für alle gesperrt. Kommen sie aus weniger Netzen, pausieren
  *    genau diese Netze für dieses Konto 15 Minuten – alle anderen kommen weiter herein. So bleibt es bei höchstens etwa
  *    50 Versuchen je Viertelstunde, auch mit einer Handvoll /48-Netze, und ein einzelner Anschluss sperrt niemanden aus.
+ *    Eine erfolgreiche Anmeldung nimmt das eigene Netz wieder heraus (Tippfehler der echten Person zählen dann nicht mit).
  * Die Zähler leben im Speicher dieses Servers (nach einem Neustart beginnen sie von vorn).
  */
 const WINDOW_MS = 15 * 60_000;
@@ -38,7 +39,8 @@ export class LoginGuard {
   /** Absender, der nicht für eine IP steht (Abfrage des aktuellen Passworts im Profil) */
   static readonly CURRENT_PASSWORD: Sender = { key: '#aktuelles-passwort', network: '#aktuelles-passwort' };
   private readonly sources = new Map<string, Entry>();
-  private readonly accounts = new Map<number, { count: number; resetAt: number; networks: Set<string> }>();
+  /** Fehlversuche je Konto im laufenden Zeitfenster – `networks`: wie viele davon aus welchem Netz kamen */
+  private readonly accounts = new Map<number, { count: number; resetAt: number; networks: Map<string, number> }>();
 
   static source(ip: string): Sender {
     return { key: clientNetwork(ip), network: clientNetwork(ip, 48) };
@@ -89,18 +91,19 @@ export class LoginGuard {
     if (countForAccount) {
       let a = this.accounts.get(userId);
       if (!a || a.resetAt < now) {
-        a = { count: 0, resetAt: now + WINDOW_MS, networks: new Set() };
+        a = { count: 0, resetAt: now + WINDOW_MS, networks: new Map() };
         this.accounts.set(userId, a);
       }
+      // Höchstens 50 Einträge: Bei 50 Fehlversuchen beginnt der Zähler ohnehin von vorn
       a.count++;
-      if (a.networks.size < MIN_NETWORKS_FOR_LOCK) a.networks.add(from.network);
+      a.networks.set(from.network, (a.networks.get(from.network) ?? 0) + 1);
       if (a.count >= MAX_PER_ACCOUNT) {
         this.accounts.delete(userId);
         if (a.networks.size >= MIN_NETWORKS_FOR_LOCK) lockAccount = true;
         else {
           // Wenige Netze: nur diese pausieren (für dieses Konto) – das Budget bleibt bei etwa 50 je Viertelstunde, ohne
           // dass andere ausgesperrt werden. Der Zähler beginnt von vorn: Ein Tippfehler aus einem weiteren Netz sperrt nicht.
-          for (const net of a.networks) {
+          for (const net of a.networks.keys()) {
             const e = this.entry(userId, net, hash) ?? { count: 0, resetAt: 0, blockedUntil: 0, hash };
             Object.assign(e, { count: 0, resetAt: now + WINDOW_MS, blockedUntil: now + WINDOW_MS });
             this.sources.set(`${userId}|${net}`, e);
@@ -114,6 +117,14 @@ export class LoginGuard {
 
   success(userId: number, from: Sender) {
     for (const { key } of LoginGuard.keys(from)) this.sources.delete(`${userId}|${key}`);
+    // Wer sich aus diesem Netz richtig angemeldet hat, ist die echte Person: Ihre Tippfehler zählen weder zu den Netzen
+    // für die Kontosperre, noch soll ihr Netz mitpausieren, wenn ein Angreifer das Budget aufbraucht.
+    const a = this.accounts.get(userId);
+    const own = a?.networks.get(from.network);
+    if (a && own) {
+      a.count -= own;
+      a.networks.delete(from.network);
+    }
   }
 
   /** Alles zu einem Konto vergessen (Entsperren, neues Passwort) */
