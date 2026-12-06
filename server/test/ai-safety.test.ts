@@ -1,9 +1,12 @@
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
 import aiPages, { setModelRequestForTests } from '../../extensions/ai-pages/index';
-import type { ModelRequestInput } from '../../extensions/ai-pages/access';
+import { findProgram, launchCommand, type ModelRequestInput } from '../../extensions/ai-pages/access';
 import { defineExtension } from '../src/extensions/sdk';
 import { guardedFetch, isLoopbackHost } from '../src/lib/net';
 
@@ -378,5 +381,39 @@ describe('EXT-6: globale Blöcke', () => {
     expect(prompts.join('\n')).toContain('globaler Block');
     const after = (await api('GET', `/api/admin/pages/${kontakt.id}`)).json() as { elements: { id: number; data: Record<string, unknown> }[] };
     expect(after.elements.find((e) => e.id === el.id)!.data.headline).toBe('Am Block');
+  });
+});
+
+describe('EXT-7: Claude Code und Codex unter Windows', () => {
+  it('findet claude.exe und den npm-Starter claude.cmd – und startet beides ohne Shell', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'win-bin-'));
+    const npm = path.join(dir, 'npm');
+    const native = path.join(dir, 'native');
+    fs.mkdirSync(path.join(npm, 'node_modules', '@anthropic-ai', 'claude-code'), { recursive: true });
+    fs.mkdirSync(native);
+    fs.writeFileSync(path.join(npm, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js'), '');
+    // So legt npm den Starter an (gekürzt)
+    fs.writeFileSync(path.join(npm, 'claude.cmd'), '@ECHO off\r\nGOTO start\r\n:start\r\nSETLOCAL\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n');
+    fs.writeFileSync(path.join(npm, 'claude'), '#!/bin/sh\n'); // Shell-Skript für Git Bash – unter Windows nicht startbar
+    fs.writeFileSync(path.join(npm, 'kaputt.cmd'), '@ECHO off\r\necho %*\r\n');
+    try {
+      const win = { platform: 'win32' as const, env: { PATH: `${native};${npm}`, PATHEXT: '.COM;.EXE;.BAT;.CMD', APPDATA: path.join(dir, 'leer') }, home: path.join(dir, 'home') };
+      const found = findProgram('claude', 'ELYSIUM_CLAUDE_BIN', win);
+      expect(found).toBe(path.join(npm, 'claude.cmd'));
+      // Starter → node mit dem Skript (keine cmd.exe, keine Shell)
+      expect(launchCommand(found!, ['-p', 'a & b'], 'win32')).toEqual({ command: process.execPath, args: [path.join(npm, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js'), '-p', 'a & b'] });
+      // Ein Starter, dessen Ziel sich nicht erkennen lässt, zählt nicht
+      expect(findProgram('kaputt', 'X', win)).toBeNull();
+      // %APPDATA%\npm wird auch ohne PATH gefunden
+      expect(findProgram('claude', 'X', { ...win, env: { PATHEXT: '.EXE;.CMD', APPDATA: dir } })).toBe(path.join(npm, 'claude.cmd'));
+      // Eine .exe hat Vorrang und wird direkt gestartet
+      fs.writeFileSync(path.join(native, 'claude.exe'), '');
+      expect(findProgram('claude', 'X', win)).toBe(path.join(native, 'claude.exe'));
+      expect(launchCommand(path.join(native, 'claude.exe'), ['-p'], 'win32')).toEqual({ command: path.join(native, 'claude.exe'), args: ['-p'] });
+      // Außerhalb von Windows unverändert: ohne Endung, direkt gestartet
+      expect(launchCommand('/usr/local/bin/claude', ['-p'], 'darwin')).toEqual({ command: '/usr/local/bin/claude', args: ['-p'] });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

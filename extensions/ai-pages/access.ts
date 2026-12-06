@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -93,38 +93,97 @@ const CLI_TIMEOUT_MS = 10 * 60_000;
 const CLI_MAX_OUTPUT = 5 * 1024 * 1024;
 
 const cliLookup = new Map<string, { at: number; bin: string | null }>();
+
+/**
+ * Ziel eines npm-Starters unter Windows (claude.cmd, codex.cmd): npm legt eine kleine Batch-Datei an, die Node mit dem
+ * eigentlichen Skript aufruft („%dp0%\node_modules\…\cli.js“ %*). Batch-Dateien lassen sich nur über cmd.exe starten –
+ * und dort ließe sich unser Text (Anweisungen mit Zeilenumbrüchen, Anführungszeichen, &, %) nicht sicher übergeben.
+ * Deshalb wird das Ziel gelesen und direkt gestartet. null, wenn es sich nicht erkennen lässt.
+ */
+function shimTarget(file: string): string | null {
+  try {
+    const text = fs.readFileSync(file, 'utf8').slice(0, 20_000);
+    const m = /"%~?dp0%?\\([^"%]+\.(?:cjs|mjs|js|exe))"\s+%\*/i.exec(text);
+    if (!m) return null;
+    const parts = m[1]!.split(/[\\/]+/).filter(Boolean);
+    if (parts.some((p) => p === '..')) return null;
+    const target = path.join(path.dirname(file), ...parts);
+    return fs.statSync(target).isFile() ? target : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Sucht ein Programm (`claude`, `codex`). Der Pfad kommt nur vom Betreiber des Servers (PATH, übliche Installationsorte
  * oder die Umgebungsvariable) – bewusst nicht aus den Einstellungen im Backend, damit sich darüber kein beliebiges
- * Programm starten lässt.
+ * Programm starten lässt. Unter Windows zählen die Endungen aus PATHEXT, soweit sie sich ohne Shell starten lassen:
+ * .exe direkt, .cmd nur als npm-Starter mit erkennbarem Ziel; dazu %APPDATA%\npm und zuletzt `where`.
  */
-function findProgram(name: string, envVar: string): string | null {
+export function findProgram(name: string, envVar: string, opts: { platform?: NodeJS.Platform; env?: Record<string, string | undefined>; home?: string } = {}): string | null {
+  const platform = opts.platform ?? process.platform;
+  const env = opts.env ?? process.env;
+  const home = opts.home ?? os.homedir();
+  const windows = platform === 'win32';
+  const searchPath = env.PATH ?? env.Path ?? '';
+  const dirs = (
+    windows
+      ? [...searchPath.split(';'), env.APPDATA ? path.join(env.APPDATA, 'npm') : '', path.join(home, '.local', 'bin'), env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs', name) : '']
+      : [...searchPath.split(':'), '/opt/homebrew/bin', '/usr/local/bin', path.join(home, '.local', 'bin'), path.join(home, `.${name}`, 'local'), path.join(home, '.npm-global', 'bin')]
+  )
+    .map((d) => d.trim().replace(/^"|"$/g, ''))
+    .filter(Boolean);
+  const endings = windows
+    ? (env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD')
+        .split(';')
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => e === '.exe' || e === '.cmd')
+    : [''];
+  const usable = (file: string) => {
+    try {
+      if (!fs.statSync(file).isFile()) return false;
+      if (!windows) {
+        fs.accessSync(file, fs.constants.X_OK);
+        return true;
+      }
+      if (/\.exe$/i.test(file)) return true;
+      return /\.cmd$/i.test(file) && shimTarget(file) !== null;
+    } catch {
+      return false;
+    }
+  };
+  const fromEnv = env[envVar];
+  const candidates = [...(fromEnv ? [fromEnv] : []), ...dirs.flatMap((d) => endings.map((e) => path.join(d, `${name}${e}`)))];
+  let bin = candidates.find(usable) ?? null;
+  if (!bin && windows) {
+    // Zuletzt fragen, wo Windows selbst das Programm findet (ohne Shell; where.exe liegt in System32)
+    try {
+      const out = execFileSync('where', [name], { encoding: 'utf8', timeout: 5000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      bin = out.split(/\r?\n/).map((l) => l.trim()).find((f) => f && usable(f)) ?? null;
+    } catch {
+      /* nicht gefunden */
+    }
+  }
+  return bin;
+}
+
+/** Womit ein gefundenes Programm gestartet wird – immer ohne Shell; ein npm-Starter unter Windows über sein Ziel */
+export function launchCommand(bin: string, args: string[], platform: NodeJS.Platform = process.platform): { command: string; args: string[] } {
+  if (platform !== 'win32' || !/\.(cmd|bat)$/i.test(bin)) return { command: bin, args };
+  const target = shimTarget(bin);
+  if (!target) throw new GenerateError(`${path.basename(bin)} lässt sich nicht direkt starten. Bitte die Windows-Version (.exe) installieren oder den Pfad zur .exe in der Umgebungsvariable angeben.`);
+  return /\.exe$/i.test(target) ? { command: target, args } : { command: process.execPath, args: [target, ...args] };
+}
+
+function findCached(name: string, envVar: string): string | null {
   const cached = cliLookup.get(name);
   if (cached && Date.now() - cached.at < 30_000) return cached.bin;
-  const home = os.homedir();
-  const dirs = [
-    ...(process.env.PATH ?? '').split(path.delimiter),
-    '/opt/homebrew/bin',
-    '/usr/local/bin',
-    path.join(home, '.local', 'bin'),
-    path.join(home, `.${name}`, 'local'),
-    path.join(home, '.npm-global', 'bin'),
-  ].filter(Boolean);
-  const candidates = [...(process.env[envVar] ? [process.env[envVar]!] : []), ...dirs.map((d) => path.join(d, name))];
-  const bin =
-    candidates.find((file) => {
-      try {
-        fs.accessSync(file, fs.constants.X_OK);
-        return fs.statSync(file).isFile();
-      } catch {
-        return false;
-      }
-    }) ?? null;
+  const bin = findProgram(name, envVar);
   cliLookup.set(name, { at: Date.now(), bin });
   return bin;
 }
-export const findClaudeCode = (): string | null => findProgram('claude', 'ELYSIUM_CLAUDE_BIN');
-export const findCodex = (): string | null => findProgram('codex', 'ELYSIUM_CODEX_BIN');
+export const findClaudeCode = (): string | null => findCached('claude', 'ELYSIUM_CLAUDE_BIN');
+export const findCodex = (): string | null => findCached('codex', 'ELYSIUM_CODEX_BIN');
 
 /** Antwort von `claude -p --output-format json`; null, wenn die Ausgabe nicht lesbar ist */
 function readEnvelope(out: string): { is_error?: boolean; result?: unknown; structured_output?: unknown } | null {
@@ -164,7 +223,14 @@ export function claudeCodeRequest(bin: string): ModelRequest {
         ...(model ? ['--model', CLI_MODELS[model] ?? model] : []),
       ];
       // Ohne Shell und mit festen Argumenten; die Beschreibung des Benutzers geht über die Standardeingabe
-      const child = spawn(bin, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+      let launch: { command: string; args: string[] };
+      try {
+        launch = launchCommand(bin, args);
+      } catch (err) {
+        cleanup();
+        return reject(err);
+      }
+      const child = spawn(launch.command, launch.args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
       let out = '';
       let err = '';
       let done = false;
@@ -381,7 +447,14 @@ export function codexRequest(bin: string, model = ''): ModelRequest {
         '-C', work,
         '-', // Auftrag kommt über die Standardeingabe
       ];
-      const child = spawn(bin, args, { cwd: work, stdio: ['pipe', 'ignore', 'pipe'] });
+      let launch: { command: string; args: string[] };
+      try {
+        launch = launchCommand(bin, args);
+      } catch (err) {
+        fs.rmSync(dir, { recursive: true, force: true });
+        return reject(err);
+      }
+      const child = spawn(launch.command, launch.args, { cwd: work, stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
       let err = '';
       let done = false;
       const finish = (fn: () => void) => {
