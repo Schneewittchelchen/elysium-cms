@@ -12,8 +12,8 @@ import { errorText, parseInline, parseNotes, resolveWait, resultText, useUpdateB
 
 /**
  * Einstellungen → Update: installierte Version, neue Version mit ihren Hinweisen, Update mit einem Klick und der
- * Weg zurück zur vorherigen Version. Während eines Updates wird alle 1,5 s nachgefragt – auch über den Neustart
- * hinweg, bis das Ergebnis da ist. Sonst fragt die Seite nichts von selbst.
+ * Weg zurück zur vorherigen Version. Beim Öffnen wird nach neuen Versionen gesucht (höchstens alle paar Minuten).
+ * Während eines Updates wird alle 1,5 s nachgefragt – auch über den Neustart hinweg, bis das Ergebnis da ist.
  */
 const route = useRoute();
 const badge = useUpdateBadge();
@@ -117,8 +117,14 @@ function follow(next: UpdateStatus) {
   void badge.refresh();
 }
 
+/** Beim Öffnen nachsehen – aber nicht öfter als so (ohne Token erlaubt GitHub 60 Anfragen je Stunde) */
+const CHECK_ON_OPEN_AFTER = 5 * 60_000;
+
 onMounted(async () => {
   await load();
+  const s = status.value;
+  const stale = !s?.checkedAt || Date.now() - Date.parse(s.checkedAt) > CHECK_ON_OPEN_AFTER;
+  if (s && stale && !checkDisabled.value && !waiting.value && !active.value) void check(true);
   if (route.hash === '#neu') {
     await nextTick();
     document.getElementById('neu')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -131,7 +137,8 @@ onBeforeUnmount(() => {
 
 // ---------------------------------------------------------------- Aktionen
 
-async function check() {
+/** `quiet`: von selbst beim Öffnen – klappt es nicht, bleibt der letzte Stand ohne Warnung stehen */
+async function check(quiet = false) {
   const before = status.value?.checkedAt ?? null;
   checking.value = true;
   checkFailed.value = false;
@@ -140,10 +147,11 @@ async function check() {
     status.value = next;
     follow(next);
     // Klappt das Nachsehen nicht, meldet der Server keinen Fehler – nur der Zeitpunkt bleibt stehen
-    checkFailed.value = next.checkedAt === before;
-    if (!checkFailed.value) void badge.refresh();
+    const failed = next.checkedAt === before;
+    checkFailed.value = failed && !quiet;
+    if (!failed) void badge.refresh();
   } catch {
-    checkFailed.value = true;
+    checkFailed.value = !quiet;
   } finally {
     checking.value = false;
   }
@@ -303,7 +311,7 @@ Notes.props = ['blocks'];
           </p>
           <p v-if="checkDisabled && !latest" class="mt-3 text-[14px] text-ink-3"><Inline :text="BLOCKER_TEXTS['check-disabled']" /></p>
         </div>
-        <button v-if="!checkDisabled" class="btn" :disabled="checking || active || !!waiting" @click="check">
+        <button v-if="!checkDisabled" class="btn" :disabled="checking || active || !!waiting" @click="check()">
           <span v-if="checking" class="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
           Nach Updates suchen
         </button>
