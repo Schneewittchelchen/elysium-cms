@@ -1683,5 +1683,8 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Le retour à la version {0} n’a pas fonctionné.",
  "Zurück zu Version {0}?": "Revenir à la version {0} ?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat de la mise à jour n’est pas disponible – les détails se trouvent dans Activité.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité.",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "Vérifiée – mais tous les fichiers n’étaient pas présents",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Un fichier manquait déjà sur le serveur et ne figure pas dans la sauvegarde :",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} fichiers manquaient déjà sur le serveur et ne figurent pas dans la sauvegarde :"
 }

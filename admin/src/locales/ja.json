@@ -1683,5 +1683,8 @@
  "Zurück zu Version {0} hat nicht geklappt.": "バージョン {0} に戻すことはできませんでした。",
  "Zurück zu Version {0}?": "バージョン {0} に戻しますか？",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "更新の結果はありません。詳しくは「アクティビティ」をご覧ください。",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "元に戻した結果はありません。詳しくは「アクティビティ」をご覧ください。"
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "元に戻した結果はありません。詳しくは「アクティビティ」をご覧ください。",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "確認済み – ただし一部のファイルがありませんでした",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "1 件のファイルは以前からサーバー上になく、バックアップに含まれていません：",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} 件のファイルは以前からサーバー上になく、バックアップに含まれていません："
 }

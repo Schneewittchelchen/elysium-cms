@@ -1683,5 +1683,8 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Terug naar versie {0} is niet gelukt.",
  "Zurück zu Version {0}?": "Terug naar versie {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de update is niet beschikbaar – details staan onder Activiteit.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de terugkeer is niet beschikbaar – details staan onder Activiteit."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de terugkeer is niet beschikbaar – details staan onder Activiteit.",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "Gecontroleerd – maar niet alle bestanden waren aanwezig",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Eén bestand ontbrak al op de server en zit niet in de back-up:",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} bestanden ontbraken al op de server en zitten niet in de back-up:"
 }

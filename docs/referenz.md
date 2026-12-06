@@ -806,6 +806,7 @@ Elysium CMS sichert sich selbst: **täglich** eine Sicherung der ganzen Installa
 
 - Die Datenbank wird im laufenden Betrieb konsistent kopiert. Hochgeladene Dateien werden verknüpft statt kopiert (Hardlinks) – eine weitere Sicherung kostet so nur den Platz der Datenbank.
 - **Jede Sicherung wird geprüft**, bevor sie zählt: Die kopierte Datenbank muss vollständig sein, und jede darin verzeichnete Datei muss in der Sicherung liegen. Abgebrochene Sicherungen tauchen nie in der Liste auf.
+- Fehlt eine hochgeladene Datei schon vorher auf dem Server (z. B. von Hand gelöscht), klappt die Sicherung trotzdem: Die Datei wird in `backup.json` vermerkt, im Log gewarnt, und die Liste unter **Einstellungen → Sicherungen** nennt sie. So blockiert eine verlorene Datei weder die tägliche Sicherung noch Updates oder den Import „Ersetzen“.
 - Zurückspielen (bei gestopptem Server):
 
 ```bash

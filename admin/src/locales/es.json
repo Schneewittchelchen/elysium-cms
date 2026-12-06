@@ -1683,5 +1683,8 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Volver a la versión {0} no funcionó.",
  "Zurück zu Version {0}?": "¿Volver a la versión {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la actualización no está disponible: los detalles están en Actividad.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la vuelta atrás no está disponible: los detalles están en Actividad."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la vuelta atrás no está disponible: los detalles están en Actividad.",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "Comprobada, pero no estaban todos los archivos",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Un archivo ya faltaba en el servidor y no está en la copia de seguridad:",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} archivos ya faltaban en el servidor y no están en la copia de seguridad:"
 }

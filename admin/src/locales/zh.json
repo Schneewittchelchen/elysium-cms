@@ -1683,5 +1683,8 @@
  "Zurück zu Version {0} hat nicht geklappt.": "退回到版本 {0} 未成功。",
  "Zurück zu Version {0}?": "退回到版本 {0}？",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得更新的结果——详情请查看“活动记录”。",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得退回的结果——详情请查看“活动记录”。"
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得退回的结果——详情请查看“活动记录”。",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "已检查——但并非所有文件都存在",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "有 1 个文件此前已在服务器上丢失，未包含在备份中：",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "有 {0} 个文件此前已在服务器上丢失，未包含在备份中："
 }

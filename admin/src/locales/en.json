@@ -1683,5 +1683,8 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Going back to version {0} didn’t work.",
  "Zurück zu Version {0}?": "Go back to version {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of the update isn’t available – details are in Activity.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of going back isn’t available – details are in Activity."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of going back isn’t available – details are in Activity.",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "Checked – but not all files were there",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "One file was already missing on the server and is not in the backup:",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} files were already missing on the server and are not in the backup:"
 }
