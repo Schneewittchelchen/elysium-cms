@@ -183,7 +183,7 @@ claude mcp add --transport http elysium https://cms.example.com/api/mcp \
   --header "Authorization: Bearer mdt_…"
 ```
 
-Ein Agent-Token handelt **als das Konto, das ihn angelegt hat** – mit dessen heutigen Rechten und Seitenbereichen, nicht mehr. Wird dem Konto ein Recht entzogen, verliert es der Agent im selben Moment; ist das Konto deaktiviert oder gelöscht, gilt der Token nicht mehr. Jedes Werkzeug ruft intern dieselbe Route auf wie die Oberfläche, es gelten also dieselben Regeln: Änderungen landen im Arbeitsstand und sind erst nach `publish_page` live, Gelöschtes liegt im Papierkorb, und im Verlauf steht bei jeder Aktion „über Agent-Token …“. Benutzer, Rollen, Tokens und Einstellungen sind für Agenten nicht erreichbar.
+Ein Agent-Token handelt **als das Konto, das ihn angelegt hat** – mit dessen heutigen Rechten und Seitenbereichen, nicht mehr. Wird dem Konto ein Recht entzogen, verliert es der Agent im selben Moment; ist das Konto deaktiviert oder gelöscht, gilt der Token nicht mehr. Ändert die Person ihr Passwort oder wird es bzw. ihr Anmeldeschutz zurückgesetzt, wird der Token widerrufen (siehe „Tokens und Kontoschutz“). Jedes Werkzeug ruft intern dieselbe Route auf wie die Oberfläche, es gelten also dieselben Regeln: Änderungen landen im Arbeitsstand und sind erst nach `publish_page` live, Gelöschtes liegt im Papierkorb, und im Verlauf steht bei jeder Aktion „über Agent-Token …“. Benutzer, Rollen, Tokens und Einstellungen sind für Agenten nicht erreichbar.
 
 Werkzeuge: `site_info`, `list_pages`, `get_page`, `list_content_types`, `search`, `list_records`, `get_record`, `list_media`, `get_page_translation` (lesen) · `create_page`, `update_page`, `move_page`, `publish_page`, `unpublish_page`, `delete_page`, `add_element`, `update_element`, `move_element`, `delete_element`, `create_record`, `update_record`, `publish_record`, `unpublish_record`, `delete_record`, `update_media`, `set_page_translation`, `set_element_translation` (schreiben).
 
@@ -272,6 +272,13 @@ curl -H "Authorization: Bearer mdt_…" "http://localhost:4000/page/kontakt?prev
 ```
 
 Tokens legst du im Backend unter **API** an (Typ „Delivery“ oder „Preview“). Der Klartext wird nur einmal angezeigt; gespeichert wird nur ein Hash.
+
+**Tokens und Kontoschutz:** Zum Anlegen eines Tokens (jeden Typs) fragt Elysium CMS nach dem aktuellen Passwort – mit einer fremden, offen gelassenen Sitzung allein lässt sich so kein dauerhafter Zugang anlegen. Die **Agent- und Preview-Tokens** eines Kontos werden widerrufen, wenn
+- die Person ihr Passwort unter **Mein Konto** ändert,
+- ein Administrator ihr in der Benutzerverwaltung ein neues Passwort setzt oder `npm run cli -- reset-password` läuft,
+- ihr Anmeldeschutz zurückgesetzt wird (Benutzerliste → „Anmeldeschutz zurücksetzen“ oder `npm run cli -- reset-2fa`).
+
+**Delivery-Tokens bleiben** dabei bestehen: Sie zeigen nur Veröffentlichtes und stecken meist in der Website selbst – sie automatisch zu widerrufen, nähme die Website offline. Wer einen Missbrauch vermutet, widerruft sie unter **API-Zugriff** von Hand und legt neue an. Andere Änderungen am Konto (Name, Rollen, Sprache) lassen alle Tokens in Ruhe. Unter **API-Zugriff** sehen und widerrufen Administratoren alle Tokens; wer ohne Administrator-Rolle „API-Tokens verwalten“ darf, sieht und widerruft nur die eigenen.
 
 Angemeldete Redakteure können Entwürfe im Browser direkt ansehen – der Button **JSON** im Seiten-Editor öffnet genau das.
 
@@ -841,7 +848,7 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 ## Sicherheit – was eingebaut ist
 
 - **Passwörter** mit scrypt gehasht; mind. 10 Zeichen. Fehlversuche bremsen zuerst nur den Absender, das Konto wird erst bei verteiltem Raten gesperrt (siehe „Anmeldung“ unten; Zähler atomar, auch bei parallelen Anfragen); Login ist zusätzlich rate-limitiert – wie alle begrenzten Routen je IPv4-Adresse bzw. IPv6-/64-Netz. Unbekannte E-Mails, falsche Passwörter und gesperrte Konten bekommen dieselbe Antwort in derselben Zeit – man kann nicht herausfinden, welche Konten existieren.
-- **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions.
+- **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions und widerruft die Agent- und Preview-Tokens des Kontos (ebenso Neusetzen des Passworts und Zurücksetzen des Anmeldeschutzes); einen Token anzulegen braucht das aktuelle Passwort.
 - **Anmeldeschutz (freiwillig je Konto):** zweiter Faktor per Authenticator-App (TOTP; jeder Code gilt einmal, falsche Codes zählen wie falsche Passwörter, Wiederherstellungscodes liegen nur als Hash in der Datenbank) und Passkeys (WebAuthn, immer mit Prüfung der Person am Gerät, gebunden an die Adresse des Backends – eine nachgebaute Anmeldeseite unter fremder Adresse bekommt keine gültige Antwort). Einrichten und Entfernen brauchen das aktuelle Passwort. Das Geheimnis der Authenticator-App steht in der Datenbank (und damit in Sicherungen) – die Datei ist nur für den Dienst lesbar.
 - **KI-Agenten (MCP):** nur mit Agent-Token; der Agent hat genau die Rechte des Kontos hinter dem Token, alle Prüfungen laufen über dieselben Routen wie in der Oberfläche. Webseiten fremder Adressen werden abgewiesen.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: elysium`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.

@@ -160,6 +160,8 @@ The response contains the page with its resolved elements (images with absolute 
 
 Published pages are public by default; you can require a token under **Settings → API access**. Preview tokens also return drafts.
 
+Creating a token asks for your current password. A user's **Agent and Preview tokens are revoked** when they change their password, when an admin sets a new password for them (or `npm run cli -- reset-password` runs), and when their sign-in protection is reset (user list or `npm run cli -- reset-2fa`). Delivery tokens stay, so your website keeps working – revoke them by hand if you suspect misuse. Administrators see and revoke all tokens; other users with "Manage API tokens" only their own.
+
 **Optional scripts for your website**
 
 ```html

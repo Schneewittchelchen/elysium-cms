@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "Empty = page title. Ideal: 50–60 characters.",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "Empty = default (1,000 or 20,000 characters).",
  "Leer anfangen": "Start empty",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "Leave empty to keep it unchanged. Changing it logs the user out everywhere.",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "Create your first type, e.g. “Text” with a heading and rich text.",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "Create the first record – once published, it appears in the delivery API and everywhere it is referenced.",
  "Lege die heruntergeladene Datei unter extensions/": "Put the downloaded file in extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0} uses its content types – it stays saved but is no longer shown or delivered.",
  "{0} veröffentlichen": "Publish {0}",
  "{0} von {1}": "{0} of {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "{0} of {1} {2} removed, and all sessions end. Afterward the password is enough to log in again.",
  "{0} {1} endgültig gelöscht.": "{0} {1} permanently deleted.",
  "{0} · Original geändert": "{0} · original changed",
  "{0} Übersetzungen": "{0} translations",
@@ -1683,5 +1681,10 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Going back to version {0} didn’t work.",
  "Zurück zu Version {0}?": "Go back to version {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of the update isn’t available – details are in Activity.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of going back isn’t available – details are in Activity."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of going back isn’t available – details are in Activity.",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0} of {1} {2} removed, all sessions end, and their Agent and Preview tokens are revoked. Afterward the password is enough to log in again.",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "Leave empty to keep it unchanged. Changing it logs the user out everywhere and revokes their Agent and Preview tokens.",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0})": "Password changed – other sessions were signed out and your Agent and Preview tokens revoked ({0})",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Änderst du später dein Passwort, werden deine Agent- und Preview-Tokens widerrufen.": "For your security, because a token grants lasting access. If you change your password later, your Agent and Preview tokens are revoked.",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "You only see tokens you created yourself."
 }

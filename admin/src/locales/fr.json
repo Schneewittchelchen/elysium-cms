@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "Vide = titre de la page. Idéal : 50 à 60 caractères.",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "Vide = valeur par défaut (1 000 ou 20 000 caractères).",
  "Leer anfangen": "Commencer vide",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "Laissez vide pour ne pas le modifier. Le modifier déconnecte l’utilisateur partout.",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "Créez votre premier type, p. ex. « Texte » avec un titre et du texte enrichi.",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "Créez le premier enregistrement – une fois publié, il apparaît dans l’API Delivery et partout où il est référencé.",
  "Lege die heruntergeladene Datei unter extensions/": "Placez le fichier téléchargé dans extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0} utilise ses types de contenu – il reste enregistré, mais n’est plus affiché ni diffusé.",
  "{0} veröffentlichen": "Publier {0}",
  "{0} von {1}": "{0} sur {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "{0} sur {1} {2} supprimé(s), et toutes les sessions prennent fin. Ensuite, le mot de passe suffit de nouveau pour se connecter.",
  "{0} {1} endgültig gelöscht.": "{0} {1} supprimé(s) définitivement.",
  "{0} · Original geändert": "{0} · original modifié",
  "{0} Übersetzungen": "{0} traductions",
@@ -1683,5 +1681,10 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Le retour à la version {0} n’a pas fonctionné.",
  "Zurück zu Version {0}?": "Revenir à la version {0} ?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat de la mise à jour n’est pas disponible – les détails se trouvent dans Activité.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité.",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0} sur {1} {2} supprimé(s), toutes les sessions prennent fin et ses jetons Agent et Preview sont révoqués. Ensuite, le mot de passe suffit de nouveau pour se connecter.",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "Laissez vide pour ne pas le modifier. Le modifier déconnecte l’utilisateur partout et révoque ses jetons Agent et Preview.",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0})": "Mot de passe modifié – les autres sessions ont été déconnectées et tes jetons Agent et Preview révoqués ({0})",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Änderst du später dein Passwort, werden deine Agent- und Preview-Tokens widerrufen.": "Par sécurité, car un jeton donne un accès durable. Si tu changes ton mot de passe plus tard, tes jetons Agent et Preview sont révoqués.",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "Tu ne vois ici que les jetons que tu as créés toi-même."
 }

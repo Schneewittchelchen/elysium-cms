@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "留空 = 页面标题。理想长度：50–60 个字符。",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "留空 = 默认值（1,000 或 20,000 个字符）。",
  "Leer anfangen": "从空白开始",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "留空表示不更改。更改后，该用户会在所有设备上退出登录。",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "创建你的第一个类型，例如带标题和富文本的“文本”。",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "创建第一条记录，发布后它会出现在 Delivery API 中，以及所有引用它的地方。",
  "Lege die heruntergeladene Datei unter extensions/": "请将下载的文件放到 extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0}使用了它的内容类型——内容仍会保留，但不再显示或交付。",
  "{0} veröffentlichen": "发布 {0}",
  "{0} von {1}": "{0} / {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "已移除 {0}/{1} {2}，所有会话随之结束。之后只需密码即可再次登录。",
  "{0} {1} endgültig gelöscht.": "{0} {1}已永久删除。",
  "{0} · Original geändert": "{0} · 原文已更改",
  "{0} Übersetzungen": "{0} 个翻译",
@@ -1683,5 +1681,10 @@
  "Zurück zu Version {0} hat nicht geklappt.": "退回到版本 {0} 未成功。",
  "Zurück zu Version {0}?": "退回到版本 {0}？",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得更新的结果——详情请查看“活动记录”。",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得退回的结果——详情请查看“活动记录”。"
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得退回的结果——详情请查看“活动记录”。",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "已移除 {0}/{1} {2}，所有会话随之结束，其 Agent 和 Preview 令牌也会被撤销。之后只需密码即可再次登录。",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "留空则不更改。更改后该用户将在所有设备上退出登录，其 Agent 和 Preview 令牌也会被撤销。",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0})": "密码已更改 – 其他会话已退出，你的 Agent 和 Preview 令牌已撤销（{0}）",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Änderst du später dein Passwort, werden deine Agent- und Preview-Tokens widerrufen.": "出于安全考虑，因为令牌提供长期访问。之后如果你更改密码，你的 Agent 和 Preview 令牌会被撤销。",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "这里只显示你自己创建的令牌。"
 }

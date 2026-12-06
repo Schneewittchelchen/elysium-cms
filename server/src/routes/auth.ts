@@ -4,7 +4,7 @@ import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { getDummyHash, hashPassword, verifyPassword } from '../lib/crypto';
 import { HttpError, badRequest, conflict } from '../lib/errors';
-import { UI_LANGUAGES, createSession, destroySession, destroyUserSessions } from '../auth/session';
+import { UI_LANGUAGES, createSession, destroySession, destroyUserSessions, revokeUserTokens } from '../auth/session';
 import { LoginGuard, MAX_PER_ACCOUNT, MIN_NETWORKS_FOR_LOCK } from '../auth/login-guard';
 import { authOf, guard } from '../auth/guard';
 import { useSecondFactor } from '../auth/totp';
@@ -150,7 +150,8 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     const hash = await hashPassword(body.newPassword);
     ctx.db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, now(), auth.user.id);
     destroyUserSessions(ctx.db, auth.user.id, auth.sessionId);
-    ctx.audit(req, 'auth.password', 'user', auth.user.id, 'Eigenes Passwort geändert');
-    return { ok: true };
+    const revokedTokens = revokeUserTokens(ctx.db, auth.user.id);
+    ctx.audit(req, 'auth.password', 'user', auth.user.id, `Eigenes Passwort geändert${revokedTokens ? ` (${revokedTokens} Agent-/Preview-Tokens widerrufen)` : ''}`);
+    return { ok: true, revokedTokens };
   });
 }

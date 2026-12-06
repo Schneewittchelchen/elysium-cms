@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "Leeg = paginatitel. Ideaal: 50–60 tekens.",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "Leeg = standaard (1.000 resp. 20.000 tekens).",
  "Leer anfangen": "Leeg beginnen",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "Laat leeg om het niet te wijzigen. Wijzigen logt de gebruiker overal uit.",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "Maak je eerste type aan, bijv. “Tekst” met een kop en opgemaakte tekst.",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "Maak het eerste record aan – gepubliceerd verschijnt het in de delivery-API en overal waar ernaar wordt verwezen.",
  "Lege die heruntergeladene Datei unter extensions/": "Zet het gedownloade bestand in extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0} gebruikt de inhoudstypen ervan – het blijft bewaard, maar wordt niet meer getoond of uitgeleverd.",
  "{0} veröffentlichen": "{0} publiceren",
  "{0} von {1}": "{0} van {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "{0} van {1} {2} verwijderd, en alle sessies eindigen. Daarna volstaat het wachtwoord weer om in te loggen.",
  "{0} {1} endgültig gelöscht.": "{0} {1} definitief verwijderd.",
  "{0} · Original geändert": "{0} · origineel gewijzigd",
  "{0} Übersetzungen": "{0} vertalingen",
@@ -1683,5 +1681,10 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Terug naar versie {0} is niet gelukt.",
  "Zurück zu Version {0}?": "Terug naar versie {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de update is niet beschikbaar – details staan onder Activiteit.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de terugkeer is niet beschikbaar – details staan onder Activiteit."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de terugkeer is niet beschikbaar – details staan onder Activiteit.",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0} van {1} {2} verwijderd, alle sessies eindigen en zijn Agent- en Preview-tokens worden ingetrokken. Daarna is het wachtwoord weer genoeg om in te loggen.",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "Leeg laten om het niet te wijzigen. Wijzigen meldt de gebruiker overal af en trekt zijn Agent- en Preview-tokens in.",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0})": "Wachtwoord gewijzigd – andere sessies zijn afgemeld en je Agent- en Preview-tokens ingetrokken ({0})",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Änderst du später dein Passwort, werden deine Agent- und Preview-Tokens widerrufen.": "Voor de veiligheid, want een token geeft blijvend toegang. Wijzig je later je wachtwoord, dan worden je Agent- en Preview-tokens ingetrokken.",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "Je ziet hier alleen tokens die je zelf hebt aangemaakt."
 }

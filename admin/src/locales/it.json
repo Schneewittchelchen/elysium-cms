@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "Vuoto = titolo della pagina. Ideale: 50–60 caratteri.",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "Vuoto = predefinito (1.000 o 20.000 caratteri).",
  "Leer anfangen": "Parti da zero",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "Lascia vuoto per non cambiarla. Se la cambi, l'utente viene disconnesso ovunque.",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "Crea il tuo primo tipo, ad es. “Testo” con titolo e testo formattato.",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "Crea il primo record: una volta pubblicato compare nella Delivery API e ovunque venga richiamato.",
  "Lege die heruntergeladene Datei unter extensions/": "Metti il file scaricato in extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0} usa i suoi tipi di contenuto: resta salvato, ma non viene più mostrato né distribuito.",
  "{0} veröffentlichen": "Pubblica {0}",
  "{0} von {1}": "{0} di {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "{0} di {1} {2} rimossi, e tutte le sessioni terminano. Poi per accedere basta di nuovo la password.",
  "{0} {1} endgültig gelöscht.": "{0} {1} eliminati definitivamente.",
  "{0} · Original geändert": "{0} · originale modificato",
  "{0} Übersetzungen": "{0} traduzioni",
@@ -1683,5 +1681,10 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Il ritorno alla versione {0} non è riuscito.",
  "Zurück zu Version {0}?": "Tornare alla versione {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Il risultato dell’aggiornamento non è disponibile: i dettagli sono in Attività.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Il risultato del ritorno non è disponibile: i dettagli sono in Attività."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Il risultato del ritorno non è disponibile: i dettagli sono in Attività.",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0} di {1} {2} rimosso/i, tutte le sessioni terminano e i suoi token Agent e Preview vengono revocati. Dopo basta di nuovo la password per accedere.",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "Lascia vuoto per non modificarla. Cambiarla disconnette l’utente ovunque e revoca i suoi token Agent e Preview.",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0})": "Password cambiata – le altre sessioni sono state disconnesse e i tuoi token Agent e Preview revocati ({0})",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Änderst du später dein Passwort, werden deine Agent- und Preview-Tokens widerrufen.": "Per sicurezza, perché un token dà accesso duraturo. Se in seguito cambi la password, i tuoi token Agent e Preview vengono revocati.",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "Qui vedi solo i token che hai creato tu."
 }

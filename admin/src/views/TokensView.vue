@@ -28,11 +28,11 @@ async function load() {
 }
 onMounted(load);
 
-const form = reactive({ open: false, name: '', scope: 'delivery' as ApiToken['scope'], expires: '' as '' | '30' | '90' | '365', errors: {} as Record<string, string> });
+const form = reactive({ open: false, name: '', scope: 'delivery' as ApiToken['scope'], expires: '' as '' | '30' | '90' | '365', password: '', errors: {} as Record<string, string> });
 const created = ref<string | null>(null);
 
 function openForm() {
-  Object.assign(form, { open: true, name: '', scope: 'delivery', expires: '', errors: {} });
+  Object.assign(form, { open: true, name: '', scope: 'delivery', expires: '', password: '', errors: {} });
   created.value = null;
 }
 
@@ -43,7 +43,9 @@ async function create() {
       name: form.name,
       scope: form.scope,
       expiresInDays: form.expires ? Number(form.expires) : null,
+      currentPassword: form.password,
     });
+    form.password = '';
     created.value = res.token;
     await load();
   } catch (err) {
@@ -114,6 +116,8 @@ const example = computed(() => {
       </div>
     </div>
 
+    <!-- Ohne Administrator-Rolle nur die eigenen Tokens (fremde – etwa der Website – lassen sich hier nicht widerrufen) -->
+    <p v-if="!can('*')" class="mb-3 text-[13.5px] text-ink-3">Du siehst hier nur Tokens, die du selbst angelegt hast.</p>
     <div class="card overflow-hidden">
       <div v-if="loading" class="h-40 animate-pulse bg-sunk" />
       <EmptyState v-else-if="tokens.length === 0" :icon="PhKey" title="Noch keine Tokens" text="Ein Delivery-Token ist nötig, wenn die Auslieferung nicht öffentlich ist. Ein Preview-Token zeigt zusätzlich Entwürfe." />
@@ -198,12 +202,16 @@ const example = computed(() => {
             <option value="365">1 Jahr</option>
           </select>
         </FieldWrap>
+        <!-- Ein Token gibt dauerhaft Zugriff – mit einer fremden, offenen Sitzung allein soll sich keiner anlegen lassen -->
+        <FieldWrap label="Aktuelles Passwort" required hint="Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Änderst du später dein Passwort, werden deine Agent- und Preview-Tokens widerrufen." :error="form.errors.currentPassword">
+          <input v-model="form.password" class="input" type="password" autocomplete="current-password" />
+        </FieldWrap>
       </form>
       <template #footer>
         <template v-if="created"><button class="btn btn-primary" @click="form.open = false">Fertig</button></template>
         <template v-else>
           <button class="btn" @click="form.open = false">Abbrechen</button>
-          <button class="btn btn-primary" form="token-form" :disabled="!form.name.trim()">Erstellen</button>
+          <button class="btn btn-primary" form="token-form" :disabled="!form.name.trim() || !form.password">Erstellen</button>
         </template>
       </template>
     </Modal>

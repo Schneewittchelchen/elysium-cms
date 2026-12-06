@@ -6,7 +6,7 @@ import { hashPassword } from '../lib/crypto';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { ALL, grants } from '../auth/permissions';
 import { authOf, guard } from '../auth/guard';
-import { UI_LANGUAGES, destroyUserSessions, type AuthContext } from '../auth/session';
+import { UI_LANGUAGES, destroyUserSessions, revokeUserTokens, type AuthContext } from '../auth/session';
 import { emailSchema, parseId, passwordSchema } from './helpers';
 
 interface RoleRow {
@@ -227,8 +227,9 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
 
     if (hash) ctx.loginGuard.clear(id);
     if (hash || input.isActive === false) destroyUserSessions(db, id, id === auth.user.id ? auth.sessionId : undefined);
-    ctx.audit(req, 'user.update', 'user', id, `Benutzer #${id} geändert`);
-    return { ok: true };
+    const revokedTokens = hash ? revokeUserTokens(db, id) : 0;
+    ctx.audit(req, 'user.update', 'user', id, `Benutzer #${id} geändert${revokedTokens ? ` (${revokedTokens} Agent-/Preview-Tokens widerrufen)` : ''}`);
+    return { ok: true, revokedTokens };
   });
 
   app.post('/api/admin/users/:id/unlock', { preHandler: guard('users.manage') }, async (req) => {
@@ -253,8 +254,9 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       db.prepare('DELETE FROM passkeys WHERE user_id = ?').run(id);
     })();
     destroyUserSessions(db, id);
-    ctx.audit(req, 'user.reset-security', 'user', id, `Anmeldeschutz von Benutzer #${id} zurückgesetzt (Authenticator-App und Passkeys entfernt)`);
-    return { ok: true };
+    const revokedTokens = revokeUserTokens(db, id);
+    ctx.audit(req, 'user.reset-security', 'user', id, `Anmeldeschutz von Benutzer #${id} zurückgesetzt (Authenticator-App, Passkeys und ${revokedTokens} Agent-/Preview-Tokens entfernt)`);
+    return { ok: true, revokedTokens };
   });
 
   app.delete('/api/admin/users/:id', { preHandler: guard('users.manage') }, async (req) => {

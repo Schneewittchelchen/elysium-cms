@@ -108,3 +108,14 @@ export function destroyUserSessions(db: DB, userId: number, exceptSessionId?: st
   if (exceptSessionId) db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(userId, exceptSessionId);
   else db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
 }
+
+/**
+ * Agent- und Preview-Tokens eines Kontos widerrufen – beim Passwortwechsel, beim Neusetzen des Passworts und beim
+ * Zurücksetzen des Anmeldeschutzes. Sonst überlebte ein Token, den jemand mit einer gekaperten Sitzung angelegt hat,
+ * jeden Schritt, mit dem man das Konto zurückholt. Delivery-Tokens bleiben: Sie zeigen nur Veröffentlichtes (was die
+ * Website ohnehin zeigt) und stecken meist in der Website selbst – sie zu widerrufen, nähme die Website offline.
+ * Gibt die Zahl der widerrufenen Tokens zurück.
+ */
+export function revokeUserTokens(db: DB, userId: number): number {
+  return db.prepare("DELETE FROM api_tokens WHERE created_by = ? AND scope IN ('mcp', 'mcp-read', 'preview')").run(userId).changes;
+}

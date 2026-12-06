@@ -38,6 +38,61 @@ const agentWorks = async (bearer: string) => {
 const delivery = (bearer: string, preview = false) =>
   t.app.inject({ method: 'GET', url: `/api/delivery/navigation${preview ? '?preview=1' : ''}`, headers: { authorization: `Bearer ${bearer}` } });
 
+describe('AUTH-1: Tokens nach Passwortwechsel und Zurücksetzen', () => {
+  it('Ein Token anzulegen braucht das aktuelle Passwort', async () => {
+    t = await createTestApp();
+    expect((await api('POST', '/api/admin/tokens', { name: 'x', scope: 'mcp' })).statusCode).toBe(422);
+    expect((await api('POST', '/api/admin/tokens', { name: 'x', scope: 'mcp', currentPassword: 'falsch-falsch' })).statusCode).toBe(400);
+    expect((await api('POST', '/api/admin/tokens', { name: 'x', scope: 'mcp', currentPassword: ADMIN.password })).statusCode).toBe(200);
+  });
+
+  it('Eigenes Passwort ändern widerruft Agent- und Preview-Tokens – Delivery-Tokens und fremde Tokens bleiben', async () => {
+    t = await createTestApp();
+    const r = await role('Tokenverwalter', ['pages.view', 'pages.edit', 'tokens.manage']);
+    const victim = await user('victim@example.com', [r]);
+    const agent = await token('mcp', victim.cookie, PW);
+    const reader = await token('mcp-read', victim.cookie, PW);
+    const preview = await token('preview', victim.cookie, PW);
+    const live = await token('delivery', victim.cookie, PW);
+    const adminAgent = await token('mcp');
+    expect(await agentWorks(agent)).toBe(true);
+    expect((await delivery(preview, true)).statusCode).toBe(200);
+
+    const pw = await api('POST', '/api/auth/password', { currentPassword: PW, newPassword: 'ganz-neues-pw-789' }, victim.cookie);
+    expect(pw.statusCode, pw.body).toBe(200);
+    expect(pw.json().revokedTokens).toBe(3);
+
+    expect(await agentWorks(agent)).toBe(false);
+    expect(await agentWorks(reader)).toBe(false);
+    expect((await delivery(preview, true)).statusCode).toBe(401);
+    expect((await delivery(live)).statusCode).toBe(200);
+    expect(await agentWorks(adminAgent)).toBe(true);
+  });
+
+  it('Passwort durch einen Admin neu gesetzt: Agent-Token gilt nicht mehr', async () => {
+    t = await createTestApp();
+    const r = await role('Tokenverwalter', ['pages.view', 'pages.edit', 'tokens.manage']);
+    const victim = await user('victim@example.com', [r]);
+    const agent = await token('mcp', victim.cookie, PW);
+    // Andere Änderungen am Konto (Name) lassen den Token in Ruhe
+    expect((await api('PATCH', `/api/admin/users/${victim.id}`, { name: 'Neuer Name' })).statusCode).toBe(200);
+    expect(await agentWorks(agent)).toBe(true);
+    expect((await api('PATCH', `/api/admin/users/${victim.id}`, { password: 'admin-setzt-neu-1' })).statusCode).toBe(200);
+    expect(await agentWorks(agent)).toBe(false);
+  });
+
+  it('Anmeldeschutz zurückgesetzt: Agent- und Preview-Token gelten nicht mehr', async () => {
+    t = await createTestApp();
+    const r = await role('Tokenverwalter', ['pages.view', 'pages.edit', 'tokens.manage']);
+    const victim = await user('victim@example.com', [r]);
+    const agent = await token('mcp', victim.cookie, PW);
+    const preview = await token('preview', victim.cookie, PW);
+    expect((await api('POST', `/api/admin/users/${victim.id}/reset-security`)).statusCode).toBe(200);
+    expect(await agentWorks(agent)).toBe(false);
+    expect((await delivery(preview, true)).statusCode).toBe(401);
+  });
+});
+
 describe('AUTH-2: Anmelde-Bremse mit IPv6', () => {
   const login = (password: string, ip: string, email = ADMIN.email) =>
     t.app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress: ip, headers: { 'x-requested-with': 'elysium' }, payload: { email, password } });
@@ -123,5 +178,27 @@ describe('AUTH-7: Rolle, deren Seitenbereich im Papierkorb liegt', () => {
     expect(saved.pageMounts).toEqual([p]);
     expect((await api('PATCH', `/api/admin/roles/${r}`, { name: 'R neu', permissions: ['pages.view'], pageMounts: [p, 99999] })).statusCode).toBe(400);
     expect((await api('POST', '/api/admin/roles', { name: 'Neu', permissions: ['pages.view'], pageMounts: [p] })).statusCode).toBe(400);
+  });
+});
+
+describe('AUTH-8: Token-Liste', () => {
+  it('Ohne Administrator-Rechte nur die eigenen Tokens sehen und widerrufen', async () => {
+    t = await createTestApp();
+    const adminToken = await api('POST', '/api/admin/tokens', { name: 'Admin-Agent', scope: 'mcp', currentPassword: ADMIN.password });
+    const adminTokenId = (adminToken.json() as { id: number }).id;
+    const r = await role('Tokenverwalter', ['tokens.manage']);
+    const u = await user('tok@example.com', [r]);
+    const own = await api('POST', '/api/admin/tokens', { name: 'Mein Frontend', scope: 'delivery', currentPassword: PW }, u.cookie);
+    const ownId = (own.json() as { id: number }).id;
+
+    const list = (await api('GET', '/api/admin/tokens', undefined, u.cookie)).json() as { id: number; name: string }[];
+    expect(list.map((x) => x.name)).toEqual(['Mein Frontend']);
+    expect((await api('DELETE', `/api/admin/tokens/${adminTokenId}`, undefined, u.cookie)).statusCode).toBe(404);
+    expect((await api('DELETE', `/api/admin/tokens/${ownId}`, undefined, u.cookie)).statusCode).toBe(200);
+
+    // Administratoren sehen und verwalten alle
+    await api('POST', '/api/admin/tokens', { name: 'Noch eins', scope: 'delivery', currentPassword: PW }, u.cookie);
+    const all = (await api('GET', '/api/admin/tokens')).json() as { name: string }[];
+    expect(all.map((x) => x.name).sort()).toEqual(['Admin-Agent', 'Noch eins']);
   });
 });

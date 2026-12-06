@@ -19,7 +19,7 @@ import { createContext, type AppContext } from './core/context';
 import { installInputSchema, performInstall, type InstallInput } from './core/install';
 import { emailSchema, passwordSchema } from './routes/helpers';
 import { hashPassword } from './lib/crypto';
-import { destroyUserSessions } from './auth/session';
+import { destroyUserSessions, revokeUserTokens } from './auth/session';
 import { now } from './db/connection';
 import { listBackups, restoreBackup } from './core/backups';
 import { updateCommand } from './core/update-cli';
@@ -148,8 +148,9 @@ async function resetPassword() {
     .prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL, is_active = 1, updated_at = ? WHERE id = ?')
     .run(hash, now(), user.id);
   destroyUserSessions(ctx.db, user.id);
-  ctx.audit(null, 'auth.password', 'user', user.id, 'Passwort per CLI zurückgesetzt');
-  p.outro('Passwort gesetzt, Konto entsperrt und alle Sitzungen beendet.');
+  const revoked = revokeUserTokens(ctx.db, user.id);
+  ctx.audit(null, 'auth.password', 'user', user.id, `Passwort per CLI zurückgesetzt${revoked ? ` (${revoked} Agent-/Preview-Tokens widerrufen)` : ''}`);
+  p.outro(`Passwort gesetzt, Konto entsperrt und alle Sitzungen beendet.${revoked ? ` ${revoked} Agent-/Preview-Token(s) widerrufen.` : ''}`);
 }
 
 async function resetSecurity() {
@@ -164,8 +165,9 @@ async function resetSecurity() {
   ctx.db.prepare("UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, recovery_codes = '[]', updated_at = ? WHERE id = ?").run(now(), user.id);
   ctx.db.prepare('DELETE FROM passkeys WHERE user_id = ?').run(user.id);
   destroyUserSessions(ctx.db, user.id);
-  ctx.audit(null, 'user.reset-security', 'user', user.id, 'Anmeldeschutz per CLI zurückgesetzt');
-  p.outro('Authenticator-App und Passkeys entfernt, alle Sitzungen beendet. Die Anmeldung geht wieder mit dem Passwort.');
+  const revoked = revokeUserTokens(ctx.db, user.id);
+  ctx.audit(null, 'user.reset-security', 'user', user.id, `Anmeldeschutz per CLI zurückgesetzt${revoked ? ` (${revoked} Agent-/Preview-Tokens widerrufen)` : ''}`);
+  p.outro(`Authenticator-App und Passkeys entfernt, alle Sitzungen beendet${revoked ? `, ${revoked} Agent-/Preview-Token(s) widerrufen` : ''}. Die Anmeldung geht wieder mit dem Passwort.`);
 }
 
 async function exportCmd() {
