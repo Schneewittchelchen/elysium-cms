@@ -55,6 +55,7 @@ Elysium CMS was designed from the start for a world where people and AI work on 
 **Operations**
 - Roles and permissions, page areas (restrict a role to parts of the tree), optional 2FA and passkeys
 - Cookie-free visitor statistics, webhooks, live updates (Server-Sent Events)
+- One-click updates under **Settings → Update**: each release is verified, tried on a copy of your data and backed up first – if the new version doesn't come up, the previous one is back automatically
 - Automatic daily backups, export/import, CLI for installation and recovery
 - Extensions: add content types, routes, backend areas, permissions, scheduled tasks and event hooks in TypeScript
 
@@ -224,7 +225,7 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | – | API keys (alternatively set in the admin under **Settings → AI**) |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions (no requests to GitHub) |
-| `ELYSIUM_UPDATE_FEED` | – | Development only (ignored in production): read releases from this JSON file instead of GitHub, to try the update assistant |
+| `ELYSIUM_UPDATE_FEED` | – | Testing only: read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (e.g. `NODE_ENV=development npm run dev`); the installer then prints a warning |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 **Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). Copy that folder to another machine regularly – local backups do not protect against a failed server.

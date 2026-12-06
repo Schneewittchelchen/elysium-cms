@@ -112,9 +112,10 @@ export const RESULT_GRACE_MS = 45_000;
 
 /**
  * Was bedeutet dieser Stand für das angestoßene Update? `backSince`: seit wann der Server wieder antwortet, ohne dass
- * ein Update läuft (null: läuft noch oder antwortet nicht). Der Wächter schreibt sein Ergebnis, bevor er die
- * bestätigte bzw. die vorherige Version freigibt – bleibt es trotzdem aus, entscheidet nach einer Schonfrist die
- * laufende Version: Ist es die Zielversion, hat es geklappt; sonst ist das Ergebnis unbekannt.
+ * ein Update läuft (null: läuft noch oder antwortet nicht). Nach einem Update antwortet die neue Version schon
+ * während der Bewährungszeit des Wächters (rund 20 s); erst danach schreibt er sein Ergebnis. Die Schonfrist ist
+ * deshalb länger. Bleibt das Ergebnis trotzdem aus, entscheidet die laufende Version: Ist es die Zielversion, hat
+ * es geklappt; sonst ist das Ergebnis unbekannt.
  */
 export function resolveWait(wait: UpdateWait, status: UpdateStatus, backSince: number | null, now: number): WaitResolution {
   const p = status.progress;
