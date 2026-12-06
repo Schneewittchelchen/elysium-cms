@@ -78,13 +78,17 @@ export function classifyIp(ip: string): AddressClass {
   return 'public';
 }
 
-/** Absender für Zähler pro Anschluss: IPv4 ganz, bei IPv6 das /64-Netz (ein Anschluss hat davon beliebig viele Adressen) */
-export function clientNetwork(address: string): string {
+/**
+ * Absender für Zähler pro Anschluss: IPv4 ganz, bei IPv6 das /64-Netz (ein Anschluss hat davon beliebig viele Adressen).
+ * Mit `prefix: 48` das größere Netz, das ein Anschluss oft insgesamt bekommt (viele /64-Netze, als „/48:…“ gekennzeichnet).
+ */
+export function clientNetwork(address: string, prefix: 64 | 48 = 64): string {
   if (net.isIPv4(address)) return address;
   const g = ipv6Groups(address);
   if (!g) return address;
   if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return [g[6]! >> 8, g[6]! & 255, g[7]! >> 8, g[7]! & 255].join('.');
-  return g.slice(0, 4).map((x) => x.toString(16)).join(':');
+  const groups = g.slice(0, prefix / 16).map((x) => x.toString(16)).join(':');
+  return prefix === 64 ? groups : `/48:${groups}`;
 }
 
 const BLOCKED = 'Diese Adresse ist gesperrt (interne Dienste des Servers).';

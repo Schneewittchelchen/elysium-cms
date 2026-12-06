@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "Vacío = título de la página. Ideal: 50–60 caracteres.",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "Vacío = predeterminado (1.000 o 20.000 caracteres).",
  "Leer anfangen": "Empezar en blanco",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "Déjalo vacío para no cambiarlo. Al cambiarlo se cierra la sesión del usuario en todas partes.",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "Crea tu primer tipo, p. ej. “Texto” con un título y texto enriquecido.",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "Crea el primer registro: una vez publicado, aparece en la API de entrega y en todos los sitios donde se haga referencia a él.",
  "Lege die heruntergeladene Datei unter extensions/": "Guarda el archivo descargado en extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0} usa sus tipos de contenido: sigue guardado, pero ya no se muestra ni se entrega.",
  "{0} veröffentlichen": "Publicar {0}",
  "{0} von {1}": "{0} de {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "Quitado(s): {0} de {1} {2}. Todas las sesiones terminan. Después, para iniciar sesión basta de nuevo la contraseña.",
  "{0} {1} endgültig gelöscht.": "Eliminación definitiva: {0} {1}.",
  "{0} · Original geändert": "{0} · original modificado",
  "{0} Übersetzungen": "{0} traducciones",
@@ -1695,5 +1693,12 @@
  "Wieder angemeldet – jetzt kannst du speichern.": "Sesión iniciada de nuevo: ya puedes guardar.",
  "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "Da otro nombre a tu extensión (su carpeta y el nombre que contiene) y vuelve a intentarlo.",
  "Bitte lade die Seite neu.": "Vuelve a cargar la página.",
- "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Después, las versiones actuales están en {0}, pero solo hasta la próxima actualización. Si quieres conservarlas, cópialas antes a otro lugar."
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Después, las versiones actuales están en {0}, pero solo hasta la próxima actualización. Si quieres conservarlas, cópialas antes a otro lugar.",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0} de {1} {2} eliminado(s), todas las sesiones terminan y sus tokens Agent y Preview se revocan. Después, la contraseña vuelve a bastar para iniciar sesión.",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "Déjalo vacío para no cambiarla. Cambiarla cierra la sesión del usuario en todas partes y revoca sus tokens Agent y Preview.",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "Aquí solo ves los tokens que creaste tú.",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Contraseña cambiada – se cerraron las demás sesiones y se revocaron tus tokens Agent y Preview ({0}). La vista previa de borradores de tu web necesita un nuevo token Preview.",
+ "Authenticator-App eingeschaltet – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "App de autenticación activada – se revocaron tus tokens Agent y Preview ({0}). La vista previa de borradores de tu web necesita un nuevo token Preview.",
+ "Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Passkey eliminada – se revocaron tus tokens Agent y Preview ({0}). La vista previa de borradores de tu web necesita un nuevo token Preview.",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Deine Agent- und Preview-Tokens werden widerrufen, wenn du dein Passwort änderst, die Authenticator-App einschaltest oder einen Passkey entfernst – und wenn ein Administrator dein Passwort oder deinen Anmeldeschutz zurücksetzt.": "Por seguridad, porque un token da acceso permanente. Tus tokens Agent y Preview se revocan cuando cambias tu contraseña, activas la app de autenticación o eliminas una passkey – y cuando un administrador restablece tu contraseña o tu protección de inicio de sesión."
 }

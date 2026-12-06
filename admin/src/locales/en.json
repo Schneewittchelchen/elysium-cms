@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "Empty = page title. Ideal: 50–60 characters.",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "Empty = default (1,000 or 20,000 characters).",
  "Leer anfangen": "Start empty",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "Leave empty to keep it unchanged. Changing it logs the user out everywhere.",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "Create your first type, e.g. “Text” with a heading and rich text.",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "Create the first record – once published, it appears in the delivery API and everywhere it is referenced.",
  "Lege die heruntergeladene Datei unter extensions/": "Put the downloaded file in extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0} uses its content types – it stays saved but is no longer shown or delivered.",
  "{0} veröffentlichen": "Publish {0}",
  "{0} von {1}": "{0} of {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "{0} of {1} {2} removed, and all sessions end. Afterward the password is enough to log in again.",
  "{0} {1} endgültig gelöscht.": "{0} {1} permanently deleted.",
  "{0} · Original geändert": "{0} · original changed",
  "{0} Übersetzungen": "{0} translations",
@@ -1695,5 +1693,12 @@
  "Wieder angemeldet – jetzt kannst du speichern.": "Signed in again – you can save now.",
  "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "Please give your extension a different name (its folder and the name inside it) and then try again.",
  "Bitte lade die Seite neu.": "Please reload the page.",
- "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Afterwards the current versions are in {0} – but only until the next update. If you want to keep them, copy them somewhere else first."
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Afterwards the current versions are in {0} – but only until the next update. If you want to keep them, copy them somewhere else first.",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0} of {1} {2} removed, all sessions end, and their Agent and Preview tokens are revoked. Afterward the password is enough to log in again.",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "Leave empty to keep it unchanged. Changing it logs the user out everywhere and revokes their Agent and Preview tokens.",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "You only see tokens you created yourself.",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Password changed – other sessions were signed out and your Agent and Preview tokens revoked ({0}). Your website’s draft preview needs a new Preview token.",
+ "Authenticator-App eingeschaltet – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Authenticator app turned on – your Agent and Preview tokens were revoked ({0}). Your website’s draft preview needs a new Preview token.",
+ "Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Passkey removed – your Agent and Preview tokens were revoked ({0}). Your website’s draft preview needs a new Preview token.",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Deine Agent- und Preview-Tokens werden widerrufen, wenn du dein Passwort änderst, die Authenticator-App einschaltest oder einen Passkey entfernst – und wenn ein Administrator dein Passwort oder deinen Anmeldeschutz zurücksetzt.": "For your security, because a token grants lasting access. Your Agent and Preview tokens are revoked when you change your password, turn on the authenticator app or remove a passkey – and when an administrator resets your password or sign-in protection."
 }

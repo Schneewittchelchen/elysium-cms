@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "空欄 = ページタイトル。目安:50〜60文字。",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "空欄 = 標準(1,000文字または20,000文字)。",
  "Leer anfangen": "空で始める",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "変更しない場合は空欄のままにしてください。変更すると、そのユーザーはすべての端末からログアウトされます。",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "最初のタイプを作成しましょう。例：見出しとリッチテキストを持つ「テキスト」。",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "最初のエントリを作成しましょう。公開すると、配信APIと、参照しているすべての場所に表示されます。",
  "Lege die heruntergeladene Datei unter extensions/": "ダウンロードしたファイルを extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0}がこの拡張機能のコンテンツタイプを使用しています。データは保存されたままですが、表示も配信もされなくなります。",
  "{0} veröffentlichen": "{0}を公開",
  "{0} von {1}": "{0} / {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "{0}（{1}）{2}削除され、すべてのセッションが終了します。その後は、パスワードだけでまたログインできます。",
  "{0} {1} endgültig gelöscht.": "{0} {1}を完全に削除しました。",
  "{0} · Original geändert": "{0} · 原文が変更されました",
  "{0} Übersetzungen": "{0}件の翻訳",
@@ -1695,5 +1693,12 @@
  "Wieder angemeldet – jetzt kannst du speichern.": "再ログインしました。保存できます。",
  "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "拡張機能の名前（フォルダーと拡張機能内の名前）を変更してから、もう一度お試しください。",
  "Bitte lade die Seite neu.": "ページを再読み込みしてください。",
- "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "その後、現在の版は {0} にあります。ただし次の更新までです。残したい場合は、先に別の場所へコピーしてください。"
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "その後、現在の版は {0} にあります。ただし次の更新までです。残したい場合は、先に別の場所へコピーしてください。",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0}（{1}）{2}削除され、すべてのセッションが終了し、Agent トークンと Preview トークンも取り消されます。その後は、パスワードだけでまたログインできます。",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "変更しない場合は空欄のままにしてください。変更するとユーザーはすべての場所でログアウトされ、その Agent トークンと Preview トークンも取り消されます。",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "ここには自分で作成したトークンだけが表示されます。",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "パスワードを変更しました – 他のセッションはログアウトされ、あなたの Agent トークンと Preview トークンは取り消されました（{0}）。ウェブサイトの下書きプレビューには新しい Preview トークンが必要です。",
+ "Authenticator-App eingeschaltet – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "認証アプリをオンにしました – あなたの Agent トークンと Preview トークンは取り消されました（{0}）。ウェブサイトの下書きプレビューには新しい Preview トークンが必要です。",
+ "Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "パスキーを削除しました – あなたの Agent トークンと Preview トークンは取り消されました（{0}）。ウェブサイトの下書きプレビューには新しい Preview トークンが必要です。",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Deine Agent- und Preview-Tokens werden widerrufen, wenn du dein Passwort änderst, die Authenticator-App einschaltest oder einen Passkey entfernst – und wenn ein Administrator dein Passwort oder deinen Anmeldeschutz zurücksetzt.": "安全のためです。トークンは長期間のアクセスを与えるからです。パスワードを変更したとき、認証アプリをオンにしたとき、パスキーを削除したとき、また管理者があなたのパスワードやログイン保護をリセットしたとき、あなたの Agent トークンと Preview トークンは取り消されます。"
 }

@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "留空 = 页面标题。理想长度：50–60 个字符。",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "留空 = 默认值（1,000 或 20,000 个字符）。",
  "Leer anfangen": "从空白开始",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "留空表示不更改。更改后，该用户会在所有设备上退出登录。",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "创建你的第一个类型，例如带标题和富文本的“文本”。",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "创建第一条记录，发布后它会出现在 Delivery API 中，以及所有引用它的地方。",
  "Lege die heruntergeladene Datei unter extensions/": "请将下载的文件放到 extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0}使用了它的内容类型——内容仍会保留，但不再显示或交付。",
  "{0} veröffentlichen": "发布 {0}",
  "{0} von {1}": "{0} / {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "已移除 {0}/{1} {2}，所有会话随之结束。之后只需密码即可再次登录。",
  "{0} {1} endgültig gelöscht.": "{0} {1}已永久删除。",
  "{0} · Original geändert": "{0} · 原文已更改",
  "{0} Übersetzungen": "{0} 个翻译",
@@ -1695,5 +1693,12 @@
  "Wieder angemeldet – jetzt kannst du speichern.": "已重新登录，现在可以保存了。",
  "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "请给你的扩展换一个名称（文件夹以及扩展里的名称），然后再试一次。",
  "Bitte lade die Seite neu.": "请重新加载页面。",
- "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "之后，原来的版本位于 {0} 中，但只保留到下一次更新。如果想保留它们，请先把它们复制到别的地方。"
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "之后，原来的版本位于 {0} 中，但只保留到下一次更新。如果想保留它们，请先把它们复制到别的地方。",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "已移除 {0}/{1} {2}，所有会话随之结束，其 Agent 和 Preview 令牌也会被撤销。之后只需密码即可再次登录。",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "留空则不更改。更改后该用户将在所有设备上退出登录，其 Agent 和 Preview 令牌也会被撤销。",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "这里只显示你自己创建的令牌。",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "密码已更改 – 其他会话已退出，你的 Agent 和 Preview 令牌已撤销（{0}）。网站的草稿预览需要新的 Preview 令牌。",
+ "Authenticator-App eingeschaltet – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "已开启身份验证器应用 – 你的 Agent 和 Preview 令牌已撤销（{0}）。网站的草稿预览需要新的 Preview 令牌。",
+ "Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "通行密钥已移除 – 你的 Agent 和 Preview 令牌已撤销（{0}）。网站的草稿预览需要新的 Preview 令牌。",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Deine Agent- und Preview-Tokens werden widerrufen, wenn du dein Passwort änderst, die Authenticator-App einschaltest oder einen Passkey entfernst – und wenn ein Administrator dein Passwort oder deinen Anmeldeschutz zurücksetzt.": "出于安全考虑，因为令牌提供长期访问。当你更改密码、开启身份验证器应用或移除通行密钥时，以及管理员重置你的密码或登录保护时，你的 Agent 和 Preview 令牌会被撤销。"
 }

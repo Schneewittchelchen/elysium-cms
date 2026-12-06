@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "Vide = titre de la page. Idéal : 50 à 60 caractères.",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "Vide = valeur par défaut (1 000 ou 20 000 caractères).",
  "Leer anfangen": "Commencer vide",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "Laissez vide pour ne pas le modifier. Le modifier déconnecte l’utilisateur partout.",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "Créez votre premier type, p. ex. « Texte » avec un titre et du texte enrichi.",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "Créez le premier enregistrement – une fois publié, il apparaît dans l’API Delivery et partout où il est référencé.",
  "Lege die heruntergeladene Datei unter extensions/": "Placez le fichier téléchargé dans extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0} utilise ses types de contenu – il reste enregistré, mais n’est plus affiché ni diffusé.",
  "{0} veröffentlichen": "Publier {0}",
  "{0} von {1}": "{0} sur {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "{0} sur {1} {2} supprimé(s), et toutes les sessions prennent fin. Ensuite, le mot de passe suffit de nouveau pour se connecter.",
  "{0} {1} endgültig gelöscht.": "{0} {1} supprimé(s) définitivement.",
  "{0} · Original geändert": "{0} · original modifié",
  "{0} Übersetzungen": "{0} traductions",
@@ -1695,5 +1693,12 @@
  "Wieder angemeldet – jetzt kannst du speichern.": "Reconnecté – vous pouvez maintenant enregistrer.",
  "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "Donnez un autre nom à votre extension (son dossier et le nom qu’elle contient), puis réessayez.",
  "Bitte lade die Seite neu.": "Veuillez recharger la page.",
- "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Ensuite, les versions actuelles se trouvent dans {0} – mais seulement jusqu’à la prochaine mise à jour. Pour les garder, copiez-les d’abord ailleurs."
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Ensuite, les versions actuelles se trouvent dans {0} – mais seulement jusqu’à la prochaine mise à jour. Pour les garder, copiez-les d’abord ailleurs.",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0} sur {1} {2} supprimé(s), toutes les sessions prennent fin et ses jetons Agent et Preview sont révoqués. Ensuite, le mot de passe suffit de nouveau pour se connecter.",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "Laissez vide pour ne pas le modifier. Le modifier déconnecte l’utilisateur partout et révoque ses jetons Agent et Preview.",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "Tu ne vois ici que les jetons que tu as créés toi-même.",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Mot de passe modifié – les autres sessions ont été déconnectées et tes jetons Agent et Preview révoqués ({0}). L’aperçu des brouillons de ton site a besoin d’un nouveau jeton Preview.",
+ "Authenticator-App eingeschaltet – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Application d’authentification activée – tes jetons Agent et Preview ont été révoqués ({0}). L’aperçu des brouillons de ton site a besoin d’un nouveau jeton Preview.",
+ "Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Passkey supprimée – tes jetons Agent et Preview ont été révoqués ({0}). L’aperçu des brouillons de ton site a besoin d’un nouveau jeton Preview.",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Deine Agent- und Preview-Tokens werden widerrufen, wenn du dein Passwort änderst, die Authenticator-App einschaltest oder einen Passkey entfernst – und wenn ein Administrator dein Passwort oder deinen Anmeldeschutz zurücksetzt.": "Par sécurité, car un jeton donne un accès durable. Tes jetons Agent et Preview sont révoqués quand tu changes ton mot de passe, actives l’application d’authentification ou supprimes une passkey – et quand un administrateur réinitialise ton mot de passe ou ta protection de connexion."
 }

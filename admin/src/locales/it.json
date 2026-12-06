@@ -698,7 +698,6 @@
  "Leer = Seitentitel. Ideal: 50–60 Zeichen.": "Vuoto = titolo della pagina. Ideale: 50–60 caratteri.",
  "Leer = Standard (1.000 bzw. 20.000 Zeichen).": "Vuoto = predefinito (1.000 o 20.000 caratteri).",
  "Leer anfangen": "Parti da zero",
- "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.": "Lascia vuoto per non cambiarla. Se la cambi, l'utente viene disconnesso ovunque.",
  "Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext.": "Crea il tuo primo tipo, ad es. “Testo” con titolo e testo formattato.",
  "Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.": "Crea il primo record: una volta pubblicato compare nella Delivery API e ovunque venga richiamato.",
  "Lege die heruntergeladene Datei unter extensions/": "Metti il file scaricato in extensions/",
@@ -1514,7 +1513,6 @@
  "{0} verwendet ihre Inhaltstypen – es bleibt gespeichert, wird aber nicht mehr angezeigt oder ausgeliefert.": "{0} usa i suoi tipi di contenuto: resta salvato, ma non viene più mostrato né distribuito.",
  "{0} veröffentlichen": "Pubblica {0}",
  "{0} von {1}": "{0} di {1}",
- "{0} von {1} {2} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.": "{0} di {1} {2} rimossi, e tutte le sessioni terminano. Poi per accedere basta di nuovo la password.",
  "{0} {1} endgültig gelöscht.": "{0} {1} eliminati definitivamente.",
  "{0} · Original geändert": "{0} · originale modificato",
  "{0} Übersetzungen": "{0} traduzioni",
@@ -1695,5 +1693,12 @@
  "Wieder angemeldet – jetzt kannst du speichern.": "Accesso di nuovo effettuato – ora puoi salvare.",
  "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "Dai alla tua estensione un altro nome (la cartella e il nome al suo interno) e riprova.",
  "Bitte lade die Seite neu.": "Ricarica la pagina.",
- "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Dopo, le versioni attuali si trovano in {0} – ma solo fino al prossimo aggiornamento. Se vuoi conservarle, copiale prima in un altro posto."
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Dopo, le versioni attuali si trovano in {0} – ma solo fino al prossimo aggiornamento. Se vuoi conservarle, copiale prima in un altro posto.",
+ "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0} di {1} {2} rimosso/i, tutte le sessioni terminano e i suoi token Agent e Preview vengono revocati. Dopo basta di nuovo la password per accedere.",
+ "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "Lascia vuoto per non modificarla. Cambiarla disconnette l’utente ovunque e revoca i suoi token Agent e Preview.",
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "Qui vedi solo i token che hai creato tu.",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Password cambiata – le altre sessioni sono state disconnesse e i tuoi token Agent e Preview revocati ({0}). L’anteprima delle bozze del tuo sito ha bisogno di un nuovo token Preview.",
+ "Authenticator-App eingeschaltet – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "App di autenticazione attivata – i tuoi token Agent e Preview sono stati revocati ({0}). L’anteprima delle bozze del tuo sito ha bisogno di un nuovo token Preview.",
+ "Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Passkey rimossa – i tuoi token Agent e Preview sono stati revocati ({0}). L’anteprima delle bozze del tuo sito ha bisogno di un nuovo token Preview.",
+ "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Deine Agent- und Preview-Tokens werden widerrufen, wenn du dein Passwort änderst, die Authenticator-App einschaltest oder einen Passkey entfernst – und wenn ein Administrator dein Passwort oder deinen Anmeldeschutz zurücksetzt.": "Per sicurezza, perché un token dà accesso duraturo. I tuoi token Agent e Preview vengono revocati quando cambi la password, attivi l’app di autenticazione o rimuovi una passkey – e quando un amministratore reimposta la tua password o la tua protezione d’accesso."
 }

@@ -557,5 +557,6 @@
  "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "如果新版本无法启动，会自动恢复之前的版本——连同内容。你也可以通过 **返回 …** 自行恢复之前的版本。",
  "Unter **Einstellungen → Update** mit einem Klick.": "在 **设置 → 更新** 中一键完成。",
  "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**设置 → 更新** 中会列出新内容。如果该版本包含较大的变更，你需要确认已阅读相关说明。",
- "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最后 Elysium CMS 会重新启动，大约一分钟内无法访问。只有几秒钟无法保存。"
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最后 Elysium CMS 会重新启动，大约一分钟内无法访问。只有几秒钟无法保存。",
+ "Zum Anlegen fragt Elysium nach deinem Passwort. Die Agent- und Preview-Tokens eines Kontos werden widerrufen, wenn es sein Passwort ändert, die Authenticator-App einschaltet oder einen Passkey entfernt – und wenn ein Administrator Passwort oder Anmeldeschutz zurücksetzt. Delivery-Tokens bleiben. Zeigt deine Website Entwürfe, braucht sie danach einen neuen Preview-Token. Ohne Administrator-Rolle siehst du nur deine eigenen Tokens.": "创建令牌时，Elysium 会要求输入你的密码。当账户更改密码、开启身份验证器应用或移除通行密钥时，以及管理员重置其密码或登录保护时，该账户的 Agent 和 Preview 令牌会被撤销。Delivery 令牌保留。如果你的网站显示草稿，之后需要新的 Preview 令牌。没有管理员角色时，你只能看到自己的令牌。"
 }

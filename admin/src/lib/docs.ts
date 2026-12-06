@@ -560,7 +560,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Tokens',
           lead: 'Anlegen unter „Einstellungen → API-Zugriff“. Mitschicken als `Authorization: Bearer mdt_…`.',
-          blocks: [{ table: [['Delivery', 'veröffentlichte Inhalte'], ['Preview', 'zusätzlich Entwürfe mit `?preview=1`'], ['Agent', 'KI-Agenten lesen und pflegen über MCP'], ['Agent · nur lesen', 'KI-Agenten lesen über MCP']], head: ['Typ', 'Wofür'] }, { note: 'Ein Token wird nur einmal beim Anlegen angezeigt.' }],
+          blocks: [{ table: [['Delivery', 'veröffentlichte Inhalte'], ['Preview', 'zusätzlich Entwürfe mit `?preview=1`'], ['Agent', 'KI-Agenten lesen und pflegen über MCP'], ['Agent · nur lesen', 'KI-Agenten lesen über MCP']], head: ['Typ', 'Wofür'] }, { note: 'Ein Token wird nur einmal beim Anlegen angezeigt.' }, { note: 'Zum Anlegen fragt Elysium nach deinem Passwort. Die Agent- und Preview-Tokens eines Kontos werden widerrufen, wenn es sein Passwort ändert, die Authenticator-App einschaltet oder einen Passkey entfernt – und wenn ein Administrator Passwort oder Anmeldeschutz zurücksetzt. Delivery-Tokens bleiben. Zeigt deine Website Entwürfe, braucht sie danach einen neuen Preview-Token. Ohne Administrator-Rolle siehst du nur deine eigenen Tokens.' }],
         },
         {
           title: 'Webhooks',
