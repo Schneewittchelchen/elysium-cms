@@ -399,3 +399,22 @@ describe('Element verschieben (CONT-9)', () => {
     expect(pending.pages.map((p) => p.id).sort()).toEqual([a.id, b.id].sort());
   });
 });
+
+describe('Pfade in anderen Sprachen (CONT-10)', () => {
+  it('lehnt eine Adresse ab, deren Pfad in einer Übersetzung schon belegt ist', async () => {
+    t = await createTestApp();
+    await languages();
+    const a = await page('Produkte');
+    const b = await page('Waren');
+    await api('PATCH', `/api/admin/pages/${a.id}`, { status: 'published' });
+    await api('PATCH', `/api/admin/pages/${b.id}`, { status: 'published' });
+    expect((await api('PUT', `/api/admin/pages/${a.id}/translations/en`, { title: 'Products', slug: 'products', status: 'published', meta: {} })).statusCode).toBe(200);
+    const res = await api('PATCH', `/api/admin/pages/${b.id}`, { slug: 'products' });
+    expect(res.statusCode, res.body).toBe(409);
+    expect(res.json().message).toContain('/en/products');
+    expect(t.ctx.pages.get(b.id)!.slug).toBe('waren');
+    // Verschieben unter eine andere Seite prüft ebenso
+    const c = await page('Products', null);
+    expect(c.slug).not.toBe('products');
+  });
+});

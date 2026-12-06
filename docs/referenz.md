@@ -67,7 +67,7 @@ Was der Server dabei für dich auflöst:
 
 ### Mehrsprachigkeit
 
-Sprachen legst du unter **Einstellungen → Sprachen** an; die erste ist die Standardsprache. Baum und Reihenfolge der Elemente teilen sich alle Sprachen (wie in TYPO3) – übersetzt werden Titel, Slug, SEO und die Inhalte der Elemente.
+Sprachen legst du unter **Einstellungen → Sprachen** an; die erste ist die Standardsprache. Baum und Reihenfolge der Elemente teilen sich alle Sprachen (wie in TYPO3) – übersetzt werden Titel, Slug, SEO und die Inhalte der Elemente. Pfade sind in jeder Sprache eindeutig; eine Seite ohne Übersetzung belegt dort den Pfad mit ihrem Slug der Standardsprache. Eine Adresse, die in einer Sprache schon belegt ist, wird deshalb abgelehnt – neue Seiten mit automatischem Slug weichen aus („produkte-2“).
 
 ```bash
 curl http://localhost:4000/page/en/products     # englische Fassung

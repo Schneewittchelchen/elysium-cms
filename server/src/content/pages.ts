@@ -1,6 +1,6 @@
 import type { DB } from '../db/connection';
 import { now, parseJson } from '../db/connection';
-import { badRequest, conflict, notFound } from '../lib/errors';
+import { HttpError, badRequest, conflict, notFound } from '../lib/errors';
 import { slugify } from '../lib/text';
 import type { PageKind, PageMeta, PageRecord, PageStatus } from '../core/types';
 
@@ -216,6 +216,14 @@ export class PageService {
       }
       owners.set(path, p.id);
     }
+    // Dieselbe Prüfung in den übrigen Sprachen (eine Seite ohne Übersetzung nutzt dort ihren Slug der Standardsprache)
+    this.languagePathCheck?.(affectedIds);
+  }
+
+  private languagePathCheck: ((affectedIds: number[]) => void) | null = null;
+  /** Prüfung der Pfade in den übrigen Sprachen – setzt der Kontext, sobald die Übersetzungen bereitstehen */
+  setLanguagePathCheck(fn: (affectedIds: number[]) => void) {
+    this.languagePathCheck = fn;
   }
 
   freeSlug(parentId: number | null, base: string, excludeId?: number): string {
@@ -250,7 +258,16 @@ export class PageService {
       const index = Math.min(Math.max(input.index ?? siblings.length, 0), siblings.length);
       siblings.splice(index, 0, id);
       this.resequence(siblings);
-      this.assertPathsValid([id]);
+      // Ein selbst gewählter Slug, dessen Pfad (auch in einer Übersetzung) schon belegt ist, weicht aus: „team“ → „team-2“
+      for (let n = 2; ; n++) {
+        try {
+          this.assertPathsValid([id]);
+          break;
+        } catch (err) {
+          if (input.slug !== undefined || n > 30 || !(err instanceof HttpError) || err.statusCode !== 409) throw err;
+          this.db.prepare('UPDATE pages SET slug = ? WHERE id = ?').run(this.freeSlug(input.parentId, `${slug}-${n}`, id), id);
+        }
+      }
       return this.get(id)!;
     })();
   }

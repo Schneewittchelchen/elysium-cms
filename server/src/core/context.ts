@@ -90,6 +90,10 @@ export function createContext(
   const elements = new ElementService(db);
   const media = new MediaService(db, config.uploadsDir);
   const translations = new TranslationService(db, pages);
+  pages.setLanguagePathCheck((ids) => {
+    const def = settings.defaultLanguage();
+    for (const { code } of settings.site().languages) if (code !== def) translations.assertUniquePaths(code, ids);
+  });
   const versions = new VersionService(db);
   const records = new RecordService(db, (key) => contentTypes.get(key)?.fields ?? null);
   // Bestand/Import: veröffentlichte Seiten ohne Live-Version einfrieren
