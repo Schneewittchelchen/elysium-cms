@@ -462,3 +462,27 @@ describe('Seite duplizieren (CONT-12)', () => {
     expect(t.ctx.translations.page(a.id, 'en')).toMatchObject({ slug: 'a-en', status: 'published' });
   });
 });
+
+describe('Zwischenspeicher der Live-Versionen (CONT-13)', () => {
+  it('verdrängt bei voller Grenze nur den am längsten unbenutzten Eintrag statt alles zu leeren', async () => {
+    t = await createTestApp();
+    const versions = t.ctx.versions;
+    versions.cacheLimit = 5;
+    const ids: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      const p = await page(`Seite ${i}`);
+      await textEl(p.id, `Inhalt ${i}`);
+      await api('POST', `/api/admin/pages/${p.id}/publish`, {});
+      ids.push(p.id);
+    }
+    const live = (id: number) => versions.live(t.ctx.pages.get(id)!)!;
+    for (const id of ids.slice(0, 5)) live(id);
+    expect(versions.cacheSize).toBe(5);
+    live(ids[0]!); // zuletzt benutzt → bleibt
+    live(ids[5]!); // verdrängt ids[1]
+    live(ids[6]!); // verdrängt ids[2]
+    expect(versions.cacheSize).toBe(5);
+    expect(versions.cachedPages().sort()).toEqual([ids[0], ids[3], ids[4], ids[5], ids[6]].sort());
+    expect(live(ids[2]!).elements[0]!.data).toMatchObject({ headline: 'Inhalt 2' });
+  });
+});
