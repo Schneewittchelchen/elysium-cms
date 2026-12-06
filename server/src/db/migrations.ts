@@ -541,6 +541,14 @@ const migrations: Migration[] = [
       ALTER TABLE templates ADD COLUMN source_page_id INTEGER;
     `,
   },
+  {
+    version: 23,
+    name: 'release items: look up the releases of a page or record quickly',
+    up: /* sql */ `
+      -- Beim Speichern jeder Seite/jedes Datensatzes wird gefragt, ob er in einer geplanten Veröffentlichung steckt
+      CREATE INDEX release_items_item ON release_items(kind, item_id);
+    `,
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */
