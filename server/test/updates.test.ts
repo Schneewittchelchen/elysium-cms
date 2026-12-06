@@ -241,7 +241,15 @@ describe('Updates erkennen', () => {
     );
     t = await createTestApp({ config: { projectDir } });
     const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases: async () => [] });
-    expect((await updates.status()).changedFiles).toEqual(['a.txt']);
+    const status = await updates.status();
+    expect(status.changedFiles).toEqual(['a.txt']);
+    expect(status.hasManifest).toBe(true);
+  });
+
+  it('hasManifest: ohne .elysium/manifest.json weiß die Installation nicht, was ihre Programmdateien sind', async () => {
+    t = await createTestApp({ config: { projectDir: tmpDir() } });
+    const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases: async () => [] });
+    expect(await updates.status()).toMatchObject({ hasManifest: false, changedFiles: [] });
   });
 });
 

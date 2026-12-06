@@ -33,6 +33,8 @@ export interface UpdateStatus {
   checkedAt: string | null;
   blockers: Blocker[];
   changedFiles: string[];
+  /** Liegt `.elysium/manifest.json`? Ohne lassen sich geänderte Programmdateien beim ersten Update nicht erkennen */
+  hasManifest: boolean;
   progress: { version: string; step: UpdateStep; startedAt: string; error: UpdateError | null } | null;
   lastResult: { ok: boolean; version: string; message: string; at: string } | null;
   previous: string | null;

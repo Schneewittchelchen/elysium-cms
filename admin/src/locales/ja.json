@@ -1635,6 +1635,7 @@
  "Die vorherige Version ließ sich nicht vollständig wiederherstellen.": "以前のバージョンを完全には復元できませんでした。",
  "Die vorherige Version startet nicht.": "以前のバージョンが起動しません。",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung, die bisherigen werden aufbewahrt:": "次のプログラムファイルは手動で変更されています。更新で新しい版に置き換えられ、現在のものは保管されます：",
+ "Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.": "このインストールはまだ自分のプログラムファイルを正確に把握していません。最初の更新では、変更されたファイルを検出できません。",
  "Dieser Ordner wird mit Git verwaltet. Aktualisiere stattdessen mit `git pull` und danach `npm install`.": "このフォルダーは Git で管理されています。代わりに `git pull` の後に `npm install` で更新してください。",
  "Du kannst währenddessen weiterarbeiten. Nur kurz vor dem Neustart ist Speichern für einige Sekunden gesperrt.": "その間も作業を続けられます。再起動の直前に数秒間だけ保存できなくなります。",
  "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "このサーバーではワンクリック更新はできません。",

@@ -1635,6 +1635,7 @@
  "Die vorherige Version ließ sich nicht vollständig wiederherstellen.": "无法完整恢复之前的版本。",
  "Die vorherige Version startet nicht.": "之前的版本无法启动。",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung, die bisherigen werden aufbewahrt:": "以下程序文件曾被手动修改。更新会用新版本替换它们，原来的文件会被保留：",
+ "Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.": "此安装尚未准确掌握其程序文件——首次更新时无法识别被修改的文件。",
  "Dieser Ordner wird mit Git verwaltet. Aktualisiere stattdessen mit `git pull` und danach `npm install`.": "此文件夹由 Git 管理。请改用 `git pull`，然后运行 `npm install` 来更新。",
  "Du kannst währenddessen weiterarbeiten. Nur kurz vor dem Neustart ist Speichern für einige Sekunden gesperrt.": "在此期间你可以继续工作。只有在重新启动前的几秒钟内无法保存。",
  "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "此服务器无法进行一键更新。",

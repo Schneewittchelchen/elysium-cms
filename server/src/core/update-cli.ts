@@ -48,6 +48,7 @@ export const CLI_MESSAGES = {
   breakingAsk: 'Hast du die Hinweise gelesen und willst jetzt aktualisieren?',
   breakingYes: 'Wenn du die Hinweise gelesen hast, starte das Update mit: npm run cli -- update --yes',
   changed: 'Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie, die bisherigen Fassungen bleiben aufbewahrt:',
+  noManifest: 'Hinweis: Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.',
   aborted: 'Abgebrochen – es wurde nichts verändert.',
   details: 'Technische Einzelheiten stehen in {0}.',
   unexpected: 'Das hat nicht geklappt: {0}',
@@ -198,6 +199,7 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
     }
     say(fill(CLI_MESSAGES.available, status.latest.version, status.installed));
     if (status.newer.some((r) => r.breaking)) say(CLI_MESSAGES.breakingHint);
+    if (!status.hasManifest) say(CLI_MESSAGES.noManifest);
     if (!blocked(status.blockers)) say(CLI_MESSAGES.howTo);
     return 0;
   };
@@ -228,6 +230,7 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
       say(CLI_MESSAGES.changed);
       for (const file of status.changedFiles) say(`  – ${file}`);
     }
+    if (!status.hasManifest) say(CLI_MESSAGES.noManifest);
 
     printSteps = true;
     ctx.updateRunner.start(latest.version, { acceptBreaking: true, userId: null });

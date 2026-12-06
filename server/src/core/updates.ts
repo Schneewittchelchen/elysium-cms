@@ -66,6 +66,11 @@ export type UpdateStatus = {
   blockers: Blocker[];
   /** Kerndateien, die seit der Installation verändert wurden (laut `.elysium/manifest.json`) */
   changedFiles: string[];
+  /**
+   * Liegt `.elysium/manifest.json`? Ohne (installiert vor dem Update-Assistenten, mit `--from-source` oder aus dem
+   * Repo kopiert) lassen sich geänderte Programmdateien beim ersten Update nicht erkennen.
+   */
+  hasManifest: boolean;
   progress: UpdateProgress | null;
   lastResult: { ok: boolean; version: string; message: string; at: string } | null;
   previous: string | null;
@@ -423,6 +428,7 @@ export class UpdateService {
       checkedAt: this.cache()?.checkedAt ?? null,
       blockers: this.blockers(),
       changedFiles: await this.changedFiles(),
+      hasManifest: fs.existsSync(path.join(this.config.projectDir, '.elysium', 'manifest.json')),
       progress: this.progress(),
       lastResult,
       previous: this.previous(),

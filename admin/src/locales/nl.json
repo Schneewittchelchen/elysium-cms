@@ -1635,6 +1635,7 @@
  "Die vorherige Version ließ sich nicht vollständig wiederherstellen.": "De vorige versie kon niet volledig worden hersteld.",
  "Die vorherige Version startet nicht.": "De vorige versie start niet.",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung, die bisherigen werden aufbewahrt:": "Deze programmabestanden zijn met de hand gewijzigd. De update vervangt ze door de nieuwe versie, de huidige worden bewaard:",
+ "Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.": "Deze installatie kent haar programmabestanden nog niet precies – gewijzigde bestanden kunnen bij de eerste update niet worden herkend.",
  "Dieser Ordner wird mit Git verwaltet. Aktualisiere stattdessen mit `git pull` und danach `npm install`.": "Deze map wordt met Git beheerd. Werk in plaats daarvan bij met `git pull` en daarna `npm install`.",
  "Du kannst währenddessen weiterarbeiten. Nur kurz vor dem Neustart ist Speichern für einige Sekunden gesperrt.": "Je kunt intussen gewoon doorwerken. Alleen vlak voor de herstart is opslaan een paar seconden geblokkeerd.",
  "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "Een update met één klik is op deze server niet mogelijk.",

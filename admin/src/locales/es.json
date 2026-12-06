@@ -1635,6 +1635,7 @@
  "Die vorherige Version ließ sich nicht vollständig wiederherstellen.": "No se pudo restaurar por completo la versión anterior.",
  "Die vorherige Version startet nicht.": "La versión anterior no se inicia.",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung, die bisherigen werden aufbewahrt:": "Estos archivos del programa se modificaron a mano. La actualización los sustituye por la nueva versión y conserva los actuales:",
+ "Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.": "Esta instalación aún no conoce con exactitud sus archivos del programa: en la primera actualización no se pueden detectar los archivos modificados.",
  "Dieser Ordner wird mit Git verwaltet. Aktualisiere stattdessen mit `git pull` und danach `npm install`.": "Esta carpeta se gestiona con Git. Actualiza con `git pull` y después `npm install`.",
  "Du kannst währenddessen weiterarbeiten. Nur kurz vor dem Neustart ist Speichern für einige Sekunden gesperrt.": "Mientras tanto puedes seguir trabajando. Solo poco antes del reinicio no se puede guardar durante unos segundos.",
  "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "Una actualización con un clic no es posible en este servidor.",

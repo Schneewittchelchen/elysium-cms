@@ -377,6 +377,13 @@ describe('update (Ablauf)', () => {
     expect(res.out).toContain('npm run cli -- update');
     expect(res.code).toBe(0);
     expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
+    // Mit Manifest der Installation kein Hinweis darauf …
+    expect(res.out).not.toContain('kennt ihre Programmdateien');
+    // … ohne (z. B. vor dem Update-Assistenten installiert) ein ruhiger Hinweis
+    fs.rmSync(path.join(s.project, '.elysium'), { recursive: true });
+    const unknown = await s.run(['--check']);
+    expect(unknown.code).toBe(0);
+    expect(unknown.out).toContain('Hinweis: Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.');
 
     s.state.installed = NEXT;
     const current = await s.run(['--check']);

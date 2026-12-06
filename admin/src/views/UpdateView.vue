@@ -438,6 +438,11 @@ Notes.props = ['blocks'];
           </div>
         </div>
 
+        <p v-if="!status.hasManifest" class="mt-4 flex gap-2 text-[14px] text-ink-3">
+          <PhInfo :size="17" class="mt-px shrink-0" />
+          Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.
+        </p>
+
         <div v-if="blockers.length" class="mt-5 rounded-sm bg-sunk px-4 py-3.5 text-[14.5px] leading-relaxed text-ink-2">
           <p class="font-medium text-ink">Ein Update mit einem Klick ist auf diesem Server nicht möglich.</p>
           <template v-for="b in blockers" :key="b">
