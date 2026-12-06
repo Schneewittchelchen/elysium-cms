@@ -1683,5 +1683,11 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Volver a la versión {0} no funcionó.",
  "Zurück zu Version {0}?": "¿Volver a la versión {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la actualización no está disponible: los detalles están en Actividad.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la vuelta atrás no está disponible: los detalles están en Actividad."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la vuelta atrás no está disponible: los detalles están en Actividad.",
+ "{0} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.": "{0} traducción(es) tenían una dirección ya ocupada: han recibido una nueva y ahora son borradores.",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Esta página está programada para el {0} (publicación «{1}» de {2}). Hasta entonces, solo las personas que pueden publicar pueden cambiarla: pregunta a {3} o a otra persona con ese permiso.",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Esta página está programada para el {0} (publicación «{1}»). Hasta entonces, solo las personas que pueden publicar pueden cambiarla: pregunta a una persona con ese permiso.",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Este registro está programado para el {0} (publicación «{1}» de {2}). Hasta entonces, solo las personas que pueden publicar pueden cambiarlo: pregunta a {3} o a otra persona con ese permiso.",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Este registro está programado para el {0} (publicación «{1}»). Hasta entonces, solo las personas que pueden publicar pueden cambiarlo: pregunta a una persona con ese permiso.",
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nueva dirección para la traducción {0} (ahora borrador), porque la anterior está ocupada"
 }

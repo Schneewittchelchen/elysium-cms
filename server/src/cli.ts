@@ -188,6 +188,7 @@ async function importCmd() {
     keepStatus: args.includes('--publish'),
   });
   console.log(`Importiert: ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien, ${result.contentTypes} Inhaltstypen`);
+  if (result.translationsMoved) console.log(`${result.translationsMoved} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.`);
 }
 
 function status() {

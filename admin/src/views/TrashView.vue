@@ -44,10 +44,10 @@ onMounted(load);
 async function restore(e: Entry) {
   busy.value = e.id;
   try {
-    const res = await http.post<{ kind: 'page' | 'record'; id: number; path: string | null; moved: boolean; renamed: boolean; asDraft: boolean }>(`/api/admin/trash/${e.id}/restore`);
+    const res = await http.post<{ kind: 'page' | 'record'; id: number; path: string | null; moved: boolean; renamed: boolean; asDraft: boolean; translations?: { lang: string; slug: string }[] }>(`/api/admin/trash/${e.id}/restore`);
     entries.value = entries.value.filter((x) => x.id !== e.id);
     if (res.kind === 'page') await loadPages();
-    const notes = [res.moved ? 'liegt jetzt auf oberster Ebene, weil es die frühere übergeordnete Seite nicht mehr gibt' : '', res.renamed ? `neue Adresse ${res.path}` : '', res.asDraft ? 'als Entwurf' : ''].filter(Boolean);
+    const notes = [res.moved ? 'liegt jetzt auf oberster Ebene, weil es die frühere übergeordnete Seite nicht mehr gibt' : '', res.renamed ? `neue Adresse ${res.path}` : '', res.asDraft ? 'als Entwurf' : '', res.translations?.length ? `neue Adresse für die Übersetzung ${[...new Set(res.translations.map((t) => t.lang.toUpperCase()))].join(', ')} (jetzt Entwurf), weil ihre alte belegt ist` : ''].filter(Boolean);
     toast.success(`„${e.title}“ wiederhergestellt${notes.length ? ` – ${notes.join(', ')}` : ''}`);
     if (res.kind === 'page') router.push(`/pages/${res.id}`);
   } catch (err) {

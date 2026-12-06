@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
-import { importContent } from '../src/content/transfer';
+import { exportContent, importContent } from '../src/content/transfer';
 
 /**
  * Inhalte: Seitenbereiche, Veröffentlichungsrecht und Auslieferung – Fälle aus der Sicherheitsprüfung von 0.6.1.
@@ -153,14 +153,20 @@ describe('Geplante Veröffentlichungen (CONT-3, AUTH-5, AUTH-6)', () => {
     ];
     for (const res of blocked) {
       expect(res.statusCode, res.body).toBe(403);
-      expect(res.json().message).toContain('geplanten Veröffentlichung „Montag“');
+      // Mit Termin, Name der Veröffentlichung und wer geplant hat – und an wen man sich wenden kann
+      expect(res.json().message).toContain('Veröffentlichung „Montag“, von Ada Admin');
+      expect(res.json().message).toMatch(/für den \d{1,2}\. \S+ \d{4} um \d{2}:\d{2} geplant/);
+      expect(res.json().message).toContain('frag Ada Admin');
     }
     // Ins Element einer anderen Seite verschieben/kopieren hinein geht ebenso wenig
     const foreignEl = await textEl(other.id, 'Woanders');
     expect((await api('POST', `/api/admin/elements/${foreignEl.id}/move`, { pageId: p.id, index: 0 }, u.token)).statusCode).toBe(403);
     expect((await api('POST', `/api/admin/pages/${p.id}/elements/copy`, { elementIds: [foreignEl.id] }, u.token)).statusCode).toBe(403);
     // Über die Schnittstelle für Extensions (z. B. KI-Assistent im Namen des Benutzers) ebenso
-    expect(() => t.ctx.extensions.contentApi().elements.update(el.id, { headline: 'KI', body: doc('ki') }, { userId: u.id })).toThrow(/geplanten Veröffentlichung/);
+    expect(() => t.ctx.extensions.contentApi().elements.update(el.id, { headline: 'KI', body: doc('ki') }, { userId: u.id })).toThrow(/Veröffentlichung „Montag“/);
+    // Der Editor zeigt das vorab: Termin und wer geplant hat
+    const forPage = (await api('GET', `/api/admin/releases/for/page/${p.id}`, undefined, u.token)).json() as { name: string; publishAt: string | null; scheduledBy: string | null }[];
+    expect(forPage).toEqual([expect.objectContaining({ name: 'Montag', scheduledBy: 'Ada Admin', publishAt: expect.any(String) })]);
     // Andere Seiten bearbeitet er weiter, und wer veröffentlichen darf, ändert auch die geplante Seite
     expect((await api('POST', `/api/admin/pages/${other.id}/elements`, { type: 'text', data: { headline: 'frei', body: doc('frei') } }, u.token)).statusCode).toBe(200);
     expect((await api('PATCH', `/api/admin/elements/${el.id}`, { data: { headline: 'Vom Chef', body: doc('ok') } })).statusCode).toBe(200);
@@ -182,7 +188,7 @@ describe('Geplante Veröffentlichungen (CONT-3, AUTH-5, AUTH-6)', () => {
     await scheduled([{ kind: 'record', id: rec.id }]);
     const res = await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'UNGEPRÜFT' } }, u.token);
     expect(res.statusCode, res.body).toBe(403);
-    expect(res.json().message).toContain('geplanten Veröffentlichung');
+    expect(res.json().message).toContain('Dieser Datensatz ist für den');
     expect((await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'Geprüft' } })).statusCode).toBe(200);
   });
 
@@ -238,13 +244,16 @@ describe('Vorlagen und globale Blöcke über Seitenbereiche hinweg (AUTH-3, CONT
     return { a, b, editor };
   }
 
-  it('Vorlagen von Seiten außerhalb des Bereichs sind unsichtbar und lassen sich weder einfügen noch ändern', async () => {
+  it('Vorlagen von Personen mit anderem Bereich sind unsichtbar; Vorlagen ohne Bereich sind für alle geteilt', async () => {
     t = await createTestApp();
     const { a, b, editor } = await areas();
+    const other = await user('b@example.com', [await role('Redaktion B', ['pages.view', 'pages.edit'], [b.id])]);
     await textEl(b.id, 'GEHEIMER ENTWURF B');
-    const foreign = (await api('POST', '/api/admin/templates', { name: 'Admin-Vorlage', pageId: b.id })).json() as { id: number };
-    await textEl(a.id, 'Text aus A');
-    const shared = (await api('POST', '/api/admin/templates', { name: 'Vorlage aus A', pageId: a.id })).json() as { id: number };
+    const foreign = (await api('POST', '/api/admin/templates', { name: 'Vorlage aus B', pageId: b.id }, other.token)).json() as { id: number };
+    // Wer auf alle Seiten zugreift, teilt seine Vorlagen mit allen – auch aus fremden Bereichen (wie vor 0.6.1)
+    const shared = (await api('POST', '/api/admin/templates', { name: 'Admin-Vorlage', pageId: b.id })).json() as { id: number };
+    // Ältere Vorlage ohne bekannte Herkunft, gespeichert vom Admin: ebenfalls geteilt
+    t.ctx.db.prepare('UPDATE templates SET source_page_id = NULL WHERE id = ?').run(shared.id);
 
     const list = (await api('GET', '/api/admin/templates', undefined, editor.token)).json() as { id: number }[];
     expect(list.map((x) => x.id)).toEqual([shared.id]);
@@ -253,14 +262,30 @@ describe('Vorlagen und globale Blöcke über Seitenbereiche hinweg (AUTH-3, CONT
     expect(ins.body).not.toContain('GEHEIMER ENTWURF B');
     expect((await api('PATCH', `/api/admin/templates/${foreign.id}`, { name: 'Umbenannt' }, editor.token)).statusCode).toBe(403);
     expect((await api('DELETE', `/api/admin/templates/${foreign.id}`, undefined, editor.token)).statusCode).toBe(403);
-    // Eine Vorlage aus dem eigenen Bereich fügt er ein – umbenennen oder löschen darf sie aber nur, wer sie angelegt hat
+    // Die geteilte Vorlage fügt er ein – umbenennen oder löschen darf sie aber nur, wer sie angelegt hat
     expect((await api('POST', `/api/admin/pages/${a.id}/elements/from-template`, { templateId: shared.id }, editor.token)).statusCode).toBe(200);
     expect((await api('DELETE', `/api/admin/templates/${shared.id}`, undefined, editor.token)).statusCode).toBe(403);
-    // Eigene Vorlagen verwaltet er selbst
+    // Eigene Vorlagen verwaltet er selbst; die Person aus B sieht ihre eigene
     const own = (await api('POST', '/api/admin/templates', { name: 'Meine', pageId: a.id }, editor.token)).json() as { id: number };
     expect((await api('PATCH', `/api/admin/templates/${own.id}`, { name: 'Meine 2' }, editor.token)).statusCode).toBe(200);
     expect((await api('DELETE', `/api/admin/templates/${own.id}`, undefined, editor.token)).statusCode).toBe(200);
+    expect(((await api('GET', '/api/admin/templates', undefined, other.token)).json() as { id: number }[]).map((x) => x.id).sort()).toEqual([foreign.id, shared.id].sort());
     expect((await api('DELETE', `/api/admin/templates/${foreign.id}`)).statusCode).toBe(200);
+  });
+
+  it('eine geteilte Vorlage bringt keinen Block mit, dessen Inhalt der Benutzer nicht sehen darf', async () => {
+    t = await createTestApp();
+    const { a, b, editor } = await areas();
+    const el = await textEl(b.id, 'GEHEIMER BLOCK B');
+    await api('POST', '/api/admin/blocks', { name: 'Block B', elementId: el.id });
+    // Admin speichert eine Vorlage aus A, deren Element auf den Block zeigt (Inhalt der Vorlage: harmlos)
+    const own = await textEl(a.id, 'harmlos');
+    t.ctx.db.prepare("UPDATE content_elements SET settings = json_set(settings, '$.blockId', 1) WHERE id = ?").run(own.id);
+    const tpl = (await api('POST', '/api/admin/templates', { name: 'Mit Block', pageId: a.id, elementIds: [own.id] })).json() as { id: number };
+    await api('DELETE', `/api/admin/elements/${own.id}`);
+    const ins = await api('POST', `/api/admin/pages/${a.id}/elements/from-template`, { templateId: tpl.id }, editor.token);
+    expect(ins.statusCode, ins.body).toBe(200);
+    expect(ins.body).not.toContain('GEHEIMER BLOCK B');
   });
 
   it('zeigt den Inhalt eines Blocks nur, wenn er im Bereich steht, öffentlich ist oder nirgends verwendet wird', async () => {
@@ -302,8 +327,8 @@ describe('Vorlagen und globale Blöcke über Seitenbereiche hinweg (AUTH-3, CONT
     const live = await pub('/page/fremd');
     expect(live.body).toContain('Original');
     expect(live.body).not.toContain('DEFACED BY MOUNT USER');
-    // Die Verwendung zählt die Live-Seite mit
-    const listed = (await api('GET', '/api/admin/blocks')).json() as { id: number; usage: number }[];
+    // Die Verwendung zählt die Live-Seite mit (für Benutzer mit Seitenbereich, deren Rechte davon abhängen)
+    const listed = (await api('GET', '/api/admin/blocks', undefined, u.token)).json() as { id: number; usage: number }[];
     expect(listed.find((x) => x.id === blk.id)?.usage).toBe(1);
   });
 });
@@ -484,5 +509,54 @@ describe('Zwischenspeicher der Live-Versionen (CONT-13)', () => {
     expect(versions.cacheSize).toBe(5);
     expect(versions.cachedPages().sort()).toEqual([ids[0], ids[3], ids[4], ids[5], ids[6]].sort());
     expect(live(ids[2]!).elements[0]!.data).toMatchObject({ headline: 'Inhalt 2' });
+  });
+});
+
+describe('Belegte übersetzte Adressen beim Zurückholen und Importieren (Nachprüfung zu CONT-10)', () => {
+  it('Papierkorb: die zurückgeholte Übersetzung bekommt eine freie Adresse und wird Entwurf', async () => {
+    t = await createTestApp();
+    await languages();
+    const a = await page('Alpha');
+    await api('PATCH', `/api/admin/pages/${a.id}`, { status: 'published' });
+    expect((await api('PUT', `/api/admin/pages/${a.id}/translations/en`, { title: 'Products', slug: 'products', status: 'published', meta: {} })).statusCode).toBe(200);
+    await api('DELETE', `/api/admin/pages/${a.id}`);
+    const b = await page('Beta');
+    expect((await api('PUT', `/api/admin/pages/${b.id}/translations/en`, { title: 'Products', slug: 'products', status: 'draft', meta: {} })).statusCode).toBe(200);
+
+    const res = await api('POST', `/api/admin/trash/${(await trashEntry('Alpha')).id}/restore`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().translations).toEqual([{ pageId: a.id, lang: 'en', slug: 'products-2' }]);
+    expect(t.ctx.translations.page(a.id, 'en')).toMatchObject({ slug: 'products-2', status: 'draft' });
+    // Die Seite, die die Adresse inzwischen hat, behält sie
+    expect(t.ctx.translations.page(b.id, 'en')).toMatchObject({ slug: 'products' });
+  });
+
+  it('Import: der eigene Export lässt sich hinzufügen, belegte übersetzte Adressen weichen aus', async () => {
+    t = await createTestApp();
+    await languages();
+    const a = await page('Alpha');
+    const child = await page('Kind', a.id);
+    await api('PUT', `/api/admin/pages/${a.id}/translations/en`, { title: 'Products', slug: 'products', status: 'draft', meta: {} });
+    await api('PUT', `/api/admin/pages/${child.id}/translations/en`, { title: 'Child', slug: 'child', status: 'draft', meta: {} });
+    const bundle = exportContent(t.ctx, { withFiles: false });
+    const result = importContent(t.ctx, bundle as never, { mode: 'merge', parentId: null, userId: 1, keepStatus: false });
+    expect(result.pages).toBe(2);
+    expect(result.translationsMoved).toBe(1);
+    const imported = t.ctx.pages.all().find((p) => p.title === 'Alpha' && p.id !== a.id)!;
+    expect(t.ctx.translations.page(imported.id, 'en')).toMatchObject({ slug: 'products-2', status: 'draft' });
+    expect(t.ctx.translations.page(a.id, 'en')).toMatchObject({ slug: 'products' });
+  });
+});
+
+describe('Duplizieren weicht belegten Adressen aus (Nachprüfung zu CONT-12)', () => {
+  it('nimmt eine freie Adresse, wenn „…-kopie“ in einer Übersetzung schon belegt ist', async () => {
+    t = await createTestApp();
+    await languages();
+    const a = await page('A');
+    const b = await page('B');
+    expect((await api('PUT', `/api/admin/pages/${b.id}/translations/en`, { title: 'B en', slug: 'a-kopie', status: 'draft', meta: {} })).statusCode).toBe(200);
+    const res = await api('POST', `/api/admin/pages/${a.id}/duplicate`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    expect((res.json() as { slug: string }).slug).toBe('a-kopie-2');
   });
 });

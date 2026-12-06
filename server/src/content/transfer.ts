@@ -198,6 +198,8 @@ export interface ImportResult {
   contentTypes: number;
   records: number;
   redirects: number;
+  /** Übersetzungen, deren Adresse schon belegt war: neue Adresse, als Entwurf */
+  translationsMoved: number;
 }
 
 export function importContent(
@@ -208,7 +210,7 @@ export function importContent(
   const parsed = bundleSchema.safeParse(raw);
   if (!parsed.success) throw badRequest('Das ist keine gültige Elysium-CMS-Exportdatei.', { issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`) });
   const bundle = parsed.data;
-  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, records: 0, redirects: 0 };
+  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, records: 0, redirects: 0, translationsMoved: 0 };
   if (opts.mode === 'merge' && opts.parentId != null && !ctx.pages.exists(opts.parentId)) throw badRequest('Zielseite existiert nicht.');
 
   // 0. Inhaltstypen prüfen, bevor irgendetwas geschrieben wird (gleiche Regeln wie beim Anlegen im Backend)
@@ -429,6 +431,9 @@ export function importContent(
       }
     }
 
+    // Übersetzte Adressen, die es schon gibt (z. B. beim Hinzufügen des eigenen Exports): Die importierte Übersetzung weicht aus
+    const def = ctx.settings.defaultLanguage();
+    result.translationsMoved = ctx.translations.makeRoom([...langs].filter((l) => l !== def), [...pageMap.values()]).length;
     ctx.pages.assertPathsValid([...pageMap.values()]);
     // Veröffentlicht importierte Seiten: Stand als Live-Version einfrieren
     ctx.versions.ensureLive();

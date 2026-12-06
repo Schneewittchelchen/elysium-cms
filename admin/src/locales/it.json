@@ -1683,5 +1683,11 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Il ritorno alla versione {0} non è riuscito.",
  "Zurück zu Version {0}?": "Tornare alla versione {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Il risultato dell’aggiornamento non è disponibile: i dettagli sono in Attività.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Il risultato del ritorno non è disponibile: i dettagli sono in Attività."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Il risultato del ritorno non è disponibile: i dettagli sono in Attività.",
+ "{0} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.": "{0} traduzione/i avevano un indirizzo già occupato: ne hanno ricevuto uno nuovo e ora sono bozze.",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Questa pagina è programmata per il {0} (pubblicazione «{1}» di {2}). Fino ad allora possono modificarla solo le persone autorizzate a pubblicare: chiedi a {3} o a un’altra persona con questo permesso.",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Questa pagina è programmata per il {0} (pubblicazione «{1}»). Fino ad allora possono modificarla solo le persone autorizzate a pubblicare: chiedi a una persona con questo permesso.",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Questo record è programmato per il {0} (pubblicazione «{1}» di {2}). Fino ad allora possono modificarlo solo le persone autorizzate a pubblicare: chiedi a {3} o a un’altra persona con questo permesso.",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Questo record è programmato per il {0} (pubblicazione «{1}»). Fino ad allora possono modificarlo solo le persone autorizzate a pubblicare: chiedi a una persona con questo permesso.",
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nuovo indirizzo per la traduzione {0} (ora bozza), perché quello vecchio è occupato"
 }

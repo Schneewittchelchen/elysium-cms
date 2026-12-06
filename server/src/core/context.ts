@@ -90,15 +90,19 @@ export function createContext(
   const elements = new ElementService(db);
   const media = new MediaService(db, config.uploadsDir);
   const translations = new TranslationService(db, pages);
-  pages.setLanguagePathCheck((ids) => {
+  /** Alle Sprachen außer der Standardsprache */
+  const otherLanguages = () => {
     const def = settings.defaultLanguage();
-    for (const { code } of settings.site().languages) if (code !== def) translations.assertUniquePaths(code, ids);
+    return settings.site().languages.map((l) => l.code).filter((c) => c !== def);
+  };
+  pages.setLanguagePathCheck((ids) => {
+    for (const code of otherLanguages()) translations.assertUniquePaths(code, ids);
   });
   const versions = new VersionService(db);
   const records = new RecordService(db, (key) => contentTypes.get(key)?.fields ?? null);
   // Bestand/Import: veröffentlichte Seiten ohne Live-Version einfrieren
   if (settings.isInstalled()) versions.ensureLive();
-  const trash = new TrashService(db, pages, records);
+  const trash = new TrashService(db, pages, records, (ids) => translations.makeRoom(otherLanguages(), ids));
   const webhooks = new WebhookService(db, log, allowPrivateTargets, !config.trial);
   extensions.onAny((event, payload) => webhooks.dispatch(event, payload));
   const library = new LibraryService(db);
@@ -120,8 +124,11 @@ export function createContext(
   /** Änderung im Namen eines Benutzers: Was zu einer geplanten Veröffentlichung gehört, ändert nur, wer es veröffentlichen darf */
   const changeable = (kind: 'page' | 'record', id: number, userId: number | null | undefined) => {
     if (userId == null) return; // ohne Benutzer handelt die Extension selbst
-    const user = loadAuthUser(db, userId);
-    releases.assertChangeable(kind, id, (p) => !!user && grants(user.permissions, p));
+    // Den Benutzer erst laden, wenn der Eintrag tatsächlich geplant ist (assertChangeable fragt dann erst nach)
+    releases.assertChangeable(kind, id, (p) => {
+      const user = loadAuthUser(db, userId);
+      return !!user && grants(user.permissions, p);
+    });
   };
   extensions.setContentApi(() => ({
     pages: {

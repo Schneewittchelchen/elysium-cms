@@ -137,32 +137,43 @@ export class ReleaseService {
   }
 
   /** Die (früheste) geplante Veröffentlichung, zu der ein Eintrag gehört – oder null */
-  scheduledFor(kind: ReleaseItemKind, itemId: number): { id: number; name: string; publishAt: string } | null {
+  scheduledFor(kind: ReleaseItemKind, itemId: number): { id: number; name: string; publishAt: string; scheduledBy: string | null } | null {
     return (
       (this.db
         .prepare(
-          "SELECT r.id, r.name, r.publish_at AS publishAt FROM releases r JOIN release_items i ON i.release_id = r.id WHERE r.status = 'open' AND r.publish_at IS NOT NULL AND i.kind = ? AND i.item_id = ? ORDER BY r.publish_at LIMIT 1",
+          `SELECT r.id, r.name, r.publish_at AS publishAt, u.name AS scheduledBy FROM releases r JOIN release_items i ON i.release_id = r.id
+             LEFT JOIN users u ON u.id = r.scheduled_by
+            WHERE r.status = 'open' AND r.publish_at IS NOT NULL AND i.kind = ? AND i.item_id = ? ORDER BY r.publish_at LIMIT 1`,
         )
-        .get(kind, itemId) as { id: number; name: string; publishAt: string } | undefined) ?? null
+        .get(kind, itemId) as { id: number; name: string; publishAt: string; scheduledBy: string | null } | undefined) ?? null
     );
   }
 
-  /** Gehört der Eintrag zu einer geplanten Veröffentlichung, ändert ihn bis zum Termin nur, wer ihn veröffentlichen darf */
+  /**
+   * Gehört der Eintrag zu einer geplanten Veröffentlichung, ändert ihn bis zum Termin nur, wer ihn veröffentlichen darf.
+   * Erst wird nachgesehen, ob es überhaupt einen Termin gibt – `can` (lädt evtl. den Benutzer) nur, wenn ja.
+   */
   assertChangeable(kind: ReleaseItemKind, itemId: number, can: (permission: string) => boolean) {
-    if (can(kind === 'page' ? 'pages.publish' : 'records.publish')) return;
     const planned = this.scheduledFor(kind, itemId);
-    if (!planned) return;
+    if (!planned || can(kind === 'page' ? 'pages.publish' : 'records.publish')) return;
+    const when = new Date(planned.publishAt).toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short' });
+    const who = planned.scheduledBy;
+    const ask = who ? `frag ${who} oder eine andere Person, die veröffentlichen darf` : 'frag eine Person, die veröffentlichen darf';
     throw forbidden(
       kind === 'page'
-        ? `Diese Seite gehört zur geplanten Veröffentlichung „${planned.name}“. Bis zum Termin ändert sie nur, wer Seiten veröffentlichen darf.`
-        : `Dieser Datensatz gehört zur geplanten Veröffentlichung „${planned.name}“. Bis zum Termin ändert ihn nur, wer Datensätze veröffentlichen darf.`,
+        ? `Diese Seite ist für den ${when} geplant (Veröffentlichung „${planned.name}“${who ? `, von ${who}` : ''}). Bis dahin können sie nur Personen ändern, die Seiten veröffentlichen dürfen – ${ask}.`
+        : `Dieser Datensatz ist für den ${when} geplant (Veröffentlichung „${planned.name}“${who ? `, von ${who}` : ''}). Bis dahin können ihn nur Personen ändern, die Datensätze veröffentlichen dürfen – ${ask}.`,
     );
   }
 
   /** In welchen offenen Veröffentlichungen steckt ein Eintrag? (für den Hinweis im Editor) */
-  openFor(kind: ReleaseItemKind, itemId: number): { id: number; name: string; publishAt: string | null }[] {
+  openFor(kind: ReleaseItemKind, itemId: number): { id: number; name: string; publishAt: string | null; scheduledBy: string | null }[] {
     return this.db
-      .prepare("SELECT r.id, r.name, r.publish_at AS publishAt FROM releases r JOIN release_items i ON i.release_id = r.id WHERE r.status = 'open' AND i.kind = ? AND i.item_id = ? ORDER BY r.id")
-      .all(kind, itemId) as { id: number; name: string; publishAt: string | null }[];
+      .prepare(
+        `SELECT r.id, r.name, r.publish_at AS publishAt, CASE WHEN r.publish_at IS NULL THEN NULL ELSE u.name END AS scheduledBy
+           FROM releases r JOIN release_items i ON i.release_id = r.id LEFT JOIN users u ON u.id = r.scheduled_by
+          WHERE r.status = 'open' AND i.kind = ? AND i.item_id = ? ORDER BY r.id`,
+      )
+      .all(kind, itemId) as { id: number; name: string; publishAt: string | null; scheduledBy: string | null }[];
   }
 }

@@ -1683,5 +1683,11 @@
  "Zurück zu Version {0} hat nicht geklappt.": "退回到版本 {0} 未成功。",
  "Zurück zu Version {0}?": "退回到版本 {0}？",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得更新的结果——详情请查看“活动记录”。",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得退回的结果——详情请查看“活动记录”。"
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得退回的结果——详情请查看“活动记录”。",
+ "{0} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.": "{0} 个翻译的地址已被占用——它们已获得新地址，现在是草稿。",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "此页面计划于 {0} 发布（发布任务“{1}”，由 {2} 安排）。在此之前，只有有权发布的人才能修改它——请联系 {3} 或其他有此权限的人。",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "此页面计划于 {0} 发布（发布任务“{1}”）。在此之前，只有有权发布的人才能修改它——请联系有此权限的人。",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "此记录计划于 {0} 发布（发布任务“{1}”，由 {2} 安排）。在此之前，只有有权发布的人才能修改它——请联系 {3} 或其他有此权限的人。",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "此记录计划于 {0} 发布（发布任务“{1}”）。在此之前，只有有权发布的人才能修改它——请联系有此权限的人。",
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "{0} 翻译已获得新地址（现为草稿），因为旧地址已被占用"
 }

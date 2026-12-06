@@ -1683,5 +1683,11 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Le retour à la version {0} n’a pas fonctionné.",
  "Zurück zu Version {0}?": "Revenir à la version {0} ?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat de la mise à jour n’est pas disponible – les détails se trouvent dans Activité.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité.",
+ "{0} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.": "{0} traduction(s) avaient une adresse déjà prise – elles en ont reçu une nouvelle et sont maintenant des brouillons.",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Cette page est prévue pour le {0} (publication « {1} » de {2}). D’ici là, seules les personnes autorisées à publier peuvent la modifier – demande à {3} ou à une autre personne ayant ce droit.",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Cette page est prévue pour le {0} (publication « {1} »). D’ici là, seules les personnes autorisées à publier peuvent la modifier – demande à une personne ayant ce droit.",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Cet enregistrement est prévu pour le {0} (publication « {1} » de {2}). D’ici là, seules les personnes autorisées à publier peuvent le modifier – demande à {3} ou à une autre personne ayant ce droit.",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Cet enregistrement est prévu pour le {0} (publication « {1} »). D’ici là, seules les personnes autorisées à publier peuvent le modifier – demande à une personne ayant ce droit.",
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nouvelle adresse pour la traduction {0} (maintenant brouillon), car l’ancienne est prise"
 }

@@ -1683,5 +1683,11 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Terug naar versie {0} is niet gelukt.",
  "Zurück zu Version {0}?": "Terug naar versie {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de update is niet beschikbaar – details staan onder Activiteit.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de terugkeer is niet beschikbaar – details staan onder Activiteit."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de terugkeer is niet beschikbaar – details staan onder Activiteit.",
+ "{0} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.": "{0} vertaling(en) hadden een adres dat al bezet was – ze hebben een nieuw adres gekregen en zijn nu concepten.",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Deze pagina staat gepland voor {0} (publicatie ‘{1}’ van {2}). Tot dan kunnen alleen mensen die mogen publiceren haar wijzigen – vraag het aan {3} of iemand anders met dat recht.",
+ "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Deze pagina staat gepland voor {0} (publicatie ‘{1}’). Tot dan kunnen alleen mensen die mogen publiceren haar wijzigen – vraag het aan iemand met dat recht.",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Dit record staat gepland voor {0} (publicatie ‘{1}’ van {2}). Tot dan kunnen alleen mensen die mogen publiceren het wijzigen – vraag het aan {3} of iemand anders met dat recht.",
+ "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Dit record staat gepland voor {0} (publicatie ‘{1}’). Tot dan kunnen alleen mensen die mogen publiceren het wijzigen – vraag het aan iemand met dat recht.",
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nieuw adres voor de vertaling {0} (nu concept), omdat het oude bezet is"
 }

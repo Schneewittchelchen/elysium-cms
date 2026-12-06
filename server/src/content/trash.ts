@@ -67,6 +67,8 @@ export class TrashService {
     private readonly db: DB,
     private readonly pages: PageService,
     private readonly records: RecordService,
+    /** Übersetzungen zurückgeholter Seiten, deren Pfad inzwischen belegt ist, ausweichen lassen (siehe TranslationService.makeRoom) */
+    private readonly makeRoom: (pageIds: number[]) => { pageId: number; lang: string; slug: string }[] = () => [],
   ) {}
 
   private readonly columnCache = new Map<string, Set<string>>();
@@ -172,7 +174,10 @@ export class TrashService {
    * Pfad inzwischen belegt, bekommt sie einen neuen Slug.
    * `mounts`: Seitenbereiche des Benutzers (null = ganzer Baum). Würde die Seite außerhalb davon landen, wird abgelehnt.
    */
-  restore(id: number, opts: { publish: boolean; mounts?: number[] | null }): { kind: 'page' | 'record'; id: number; title: string; moved: boolean; renamed: boolean } {
+  restore(
+    id: number,
+    opts: { publish: boolean; mounts?: number[] | null },
+  ): { kind: 'page' | 'record'; id: number; title: string; moved: boolean; renamed: boolean; translations: { pageId: number; lang: string; slug: string }[] } {
     const entry = this.row(id);
     return this.db.transaction(() => {
       if (entry.kind === 'record') {
@@ -181,7 +186,7 @@ export class TrashService {
         this.insert('records', opts.publish ? row : { ...row, status: 'draft', published_data: null, published_at: null });
         for (const v of versions ?? []) this.insert('record_versions', v);
         this.db.prepare('DELETE FROM trash WHERE id = ?').run(id);
-        return { kind: 'record' as const, id: row.id as number, title: entry.title, moved: false, renamed: false };
+        return { kind: 'record' as const, id: row.id as number, title: entry.title, moved: false, renamed: false, translations: [] };
       }
 
       const payload = JSON.parse(entry.payload) as PagePayload;
@@ -244,9 +249,12 @@ export class TrashService {
       const base = String(payload.tables.pages[0]!.slug);
       const setSlug = this.db.prepare('UPDATE pages SET slug = ? WHERE id = ?');
       let slug = base;
+      // Übersetzte Adressen, die inzwischen eine andere Seite hat: Die zurückgeholte Übersetzung weicht aus (als Entwurf)
+      const translations = new Map<string, { pageId: number; lang: string; slug: string }>();
       for (let n = 1; ; n++) {
         slug = n === 1 ? this.pages.freeSlug(parentId, base, payload.rootId) : `${base}-${n}`;
         setSlug.run(slug, payload.rootId);
+        for (const t of this.makeRoom(ids)) translations.set(`${t.pageId}:${t.lang}`, t);
         try {
           this.pages.assertPathsValid(ids);
           break;
@@ -260,7 +268,7 @@ export class TrashService {
       siblings.forEach((s, i) => setSorting.run(i, s.id));
 
       this.db.prepare('DELETE FROM trash WHERE id = ?').run(id);
-      return { kind: 'page' as const, id: payload.rootId, title: entry.title, moved, renamed: slug !== base };
+      return { kind: 'page' as const, id: payload.rootId, title: entry.title, moved, renamed: slug !== base, translations: [...translations.values()] };
     })();
   }
 
