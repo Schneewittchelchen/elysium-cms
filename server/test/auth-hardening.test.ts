@@ -76,3 +76,18 @@ describe('AUTH-4: Übersetzung speichern ohne Status', () => {
     expect(res.json().status).toBe('published');
   });
 });
+
+describe('AUTH-7: Rolle, deren Seitenbereich im Papierkorb liegt', () => {
+  it('lässt sich weiter bearbeiten und bleibt eingeschränkt; neue fehlende Seiten werden abgelehnt', async () => {
+    t = await createTestApp();
+    const p = (await api('POST', '/api/admin/pages', { title: 'Bereich' })).json().id;
+    const r = await role('R', ['pages.view'], [p]);
+    expect((await api('DELETE', `/api/admin/pages/${p}`)).statusCode).toBe(200);
+    const res = await api('PATCH', `/api/admin/roles/${r}`, { name: 'R neu', description: '', permissions: ['pages.view', 'pages.edit'], pageMounts: [p] });
+    expect(res.statusCode, res.body).toBe(200);
+    const saved = ((await api('GET', '/api/admin/roles')).json() as { id: number; pageMounts: number[] }[]).find((x) => x.id === r)!;
+    expect(saved.pageMounts).toEqual([p]);
+    expect((await api('PATCH', `/api/admin/roles/${r}`, { name: 'R neu', permissions: ['pages.view'], pageMounts: [p, 99999] })).statusCode).toBe(400);
+    expect((await api('POST', '/api/admin/roles', { name: 'Neu', permissions: ['pages.view'], pageMounts: [p] })).statusCode).toBe(400);
+  });
+});

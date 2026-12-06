@@ -296,10 +296,14 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     pageMounts: z.array(z.number().int().positive()).max(50).default([]),
   });
 
-  /** Seitenbereiche prüfen: existieren, und eingeschränkte Benutzer können niemandem mehr geben als sich selbst. */
-  const validateMounts = (auth: AuthContext, mounts: number[]) => {
+  /**
+   * Seitenbereiche prüfen: existieren, und eingeschränkte Benutzer können niemandem mehr geben als sich selbst.
+   * `kept`: Bereiche, die die Rolle schon hat. Liegt deren Seite im Papierkorb, bleibt der Eintrag erlaubt – sonst ließe
+   * sich die Rolle nicht mehr speichern, und wer den Eintrag entfernt, machte sie still zum ganzen Seitenbaum.
+   */
+  const validateMounts = (auth: AuthContext, mounts: number[], kept: number[] = []) => {
     const unique = [...new Set(mounts)];
-    for (const id of unique) if (!ctx.pages.exists(id)) throw badRequest(`Seite #${id} existiert nicht.`);
+    for (const id of unique) if (!kept.includes(id) && !ctx.pages.exists(id)) throw badRequest(`Seite #${id} existiert nicht.`);
     const own = auth.user.pageMounts;
     if (own !== null) {
       if (unique.length === 0) throw forbidden('Du kannst keine Rolle ohne Seitenbereich vergeben – du bist selbst eingeschränkt.');
@@ -342,7 +346,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     assertWithinOwnArea(auth, [role]);
     assertCanManageHolders(auth, id);
     if (db.prepare('SELECT 1 FROM roles WHERE name = ? AND id != ?').get(input.name, id)) throw conflict('Diese Rolle existiert bereits.');
-    const mounts = role.is_system ? [] : validateMounts(auth, input.pageMounts);
+    const mounts = role.is_system ? [] : validateMounts(auth, input.pageMounts, parseJson<number[]>(role.page_mounts, []));
     db.prepare('UPDATE roles SET name = ?, description = ?, permissions = ?, page_mounts = ?, updated_at = ? WHERE id = ?').run(
       input.name,
       input.description,
