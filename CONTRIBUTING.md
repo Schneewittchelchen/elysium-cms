@@ -86,6 +86,8 @@ For maintainers. New installations and the update assistant only pick up **publi
    ```
 
 3. **The workflow builds the package** (`.github/workflows/release.yml`): it stops if tag and `package.json` don't match, runs `npm ci`, `npm test` and `npm run typecheck` (and stops if one fails), builds the admin interface, packs the release with `scripts/build-release.mjs` and attaches the three files to a **draft** release (marked as pre-release if the version has a suffix like `-beta`). To try the package locally: `node scripts/build-release.mjs out`.
+
+   Building and testing run in a `build` job that can only read the repository (no npm package ever sees a token that can write releases). A separate `publish` job only downloads the built files and attaches them. It replaces files only on a **draft**: if the release is already published and has files, the workflow stops instead of overwriting them. Publish a new version to fix a published release. The actions are pinned to commit SHAs; update the SHA together with the version comment.
 4. **Write the release notes** in the draft. If updating needs attention from people running Elysium CMS (a changed setting, a removed feature, an extension API change), add a section:
 
    ```markdown

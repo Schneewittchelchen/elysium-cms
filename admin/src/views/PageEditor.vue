@@ -33,6 +33,7 @@ import { EDITOR_RELOAD, editorActionBusy, loadEditorActions, loadPages, loadType
 import { autoTranslate, canAutoTranslate, rememberLanguage, rememberedLanguage } from '../lib/translate';
 import { can, session } from '../lib/session';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
+import { registerUnsaved } from '../lib/unsaved';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
 
 const route = useRoute();
@@ -191,6 +192,8 @@ onMounted(async () => {
   }
 });
 
+// Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
+onBeforeUnmount(registerUnsaved(() => dirtyCount.value > 0));
 onBeforeRouteLeave(async () => {
   if (dirtyCount.value === 0) return true;
   return confirmDialog({

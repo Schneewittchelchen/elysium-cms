@@ -23,7 +23,7 @@ import { promisify } from 'node:util';
 
 export type Manifest = { version: string; createdAt: string; files: Record<string, string> };
 
-export type UpdateErrorCode = 'checksum' | 'download' | 'space' | 'node' | 'install' | 'trial' | 'backup' | 'busy' | 'not-allowed';
+export type UpdateErrorCode = 'checksum' | 'download' | 'space' | 'node' | 'install' | 'trial' | 'backup' | 'busy' | 'not-allowed' | 'extension';
 
 /** Fehler eines Updates; `code` entscheidet über die Meldung in der Oberfläche, `detail` nennt z. B. die Datei. */
 export class UpdateError extends Error {

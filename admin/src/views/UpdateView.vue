@@ -429,11 +429,15 @@ Notes.props = ['blocks'];
         <div v-if="status.changedFiles.length" class="mt-4 flex gap-2 text-[14.5px] text-ink-2">
           <PhWarning :size="18" weight="fill" class="mt-0.5 shrink-0 text-draft" />
           <div class="min-w-0">
-            <p>Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung, die bisherigen werden aufbewahrt:</p>
+            <p>Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:</p>
             <ul class="mt-1.5 font-mono text-[13px] text-ink-2">
               <li v-for="f in status.changedFiles.slice(0, MAX_FILES)" :key="f" class="truncate" :title="f">{{ f }}</li>
             </ul>
             <p v-if="status.changedFiles.length > MAX_FILES" class="mt-1 text-[13.5px] text-ink-3">{{ `Und ${status.changedFiles.length - MAX_FILES} weitere` }}</p>
+            <!-- Der Wächter leert previous/ bei jedem Tausch: aufbewahrt wird nur bis zum nächsten Update -->
+            <p class="mt-1.5">
+              {{ `Die bisherigen Fassungen liegen danach unter ${status.keptDir} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.` }}
+            </p>
           </div>
         </div>
 

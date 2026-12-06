@@ -1634,7 +1634,6 @@
  "Die vorherige Version ist nicht mehr vorhanden.": "La version précédente n’est plus disponible.",
  "Die vorherige Version ließ sich nicht vollständig wiederherstellen.": "La version précédente n’a pas pu être entièrement restaurée.",
  "Die vorherige Version startet nicht.": "La version précédente ne démarre pas.",
- "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung, die bisherigen werden aufbewahrt:": "Ces fichiers du programme ont été modifiés à la main. La mise à jour les remplace par la nouvelle version, les actuels sont conservés :",
  "Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.": "Cette installation ne connaît pas encore précisément ses fichiers du programme – les fichiers modifiés ne peuvent pas être détectés lors de la première mise à jour.",
  "Dieser Ordner wird mit Git verwaltet. Aktualisiere stattdessen mit `git pull` und danach `npm install`.": "Ce dossier est géré avec Git. Mettez plutôt à jour avec `git pull`, puis `npm install`.",
  "Du kannst währenddessen weiterarbeiten. Nur kurz vor dem Neustart ist Speichern für einige Sekunden gesperrt.": "Vous pouvez continuer à travailler pendant ce temps. L’enregistrement n’est bloqué que quelques secondes juste avant le redémarrage.",
@@ -1683,5 +1682,18 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Le retour à la version {0} n’a pas fonctionné.",
  "Zurück zu Version {0}?": "Revenir à la version {0} ?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat de la mise à jour n’est pas disponible – les détails se trouvent dans Activité.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité.",
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "Votre propre extension « {0} » porte le même nom de dossier qu’une extension de la nouvelle version.",
+ "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:": "Ces fichiers du programme ont été modifiés à la main. La mise à jour les remplace par la nouvelle version :",
+ "Anmeldung abgelaufen": "Session expirée",
+ "Du bist nicht mehr angemeldet. Deine Änderungen sind noch nicht gespeichert – sie bleiben auf dieser Seite erhalten. Melde dich in einem neuen Tab an und komm dann hierher zurück, um zu speichern.": "Vous n’êtes plus connecté. Vos modifications ne sont pas encore enregistrées – elles restent sur cette page. Connectez-vous dans un nouvel onglet, puis revenez ici pour enregistrer.",
+ "Du bist noch nicht angemeldet.": "Vous n’êtes pas encore connecté.",
+ "Elysium CMS wurde aktualisiert – die Seite wurde dafür neu geladen.": "Elysium CMS a été mis à jour – la page a été rechargée.",
+ "Hast du dich im neuen Tab angemeldet? Dann geht es hier weiter, und du kannst speichern.": "Vous vous êtes connecté dans le nouvel onglet ? Vous pouvez alors continuer ici et enregistrer.",
+ "Neu anmelden": "Se reconnecter",
+ "Weiter bearbeiten": "Continuer",
+ "Wieder angemeldet – jetzt kannst du speichern.": "Reconnecté – vous pouvez maintenant enregistrer.",
+ "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "Donnez un autre nom à votre extension (son dossier et le nom qu’elle contient), puis réessayez.",
+ "Bitte lade die Seite neu.": "Veuillez recharger la page.",
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Ensuite, les versions actuelles se trouvent dans {0} – mais seulement jusqu’à la prochaine mise à jour. Pour les garder, copiez-les d’abord ailleurs."
 }

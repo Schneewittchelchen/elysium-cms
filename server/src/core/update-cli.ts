@@ -7,7 +7,7 @@ import { HttpError } from '../lib/errors';
 import { serverUrl } from '../../launcher.mjs';
 import { createContext, type AppContext } from './context';
 import { MESSAGES, type UpdateRunnerOptions } from './update-runner';
-import { breakingNotes, updatesDirOf, type Blocker, type UpdateStatus, type UpdateStep } from './updates';
+import { breakingNotes, keptDirOf, updatesDirOf, type Blocker, type UpdateStatus, type UpdateStep } from './updates';
 
 /**
  * Update aus dem Terminal: `npm run cli -- update [--check | --rollback] [--yes]`.
@@ -47,7 +47,8 @@ export const CLI_MESSAGES = {
   breaking: 'Diese Version bringt größere Änderungen mit. Bitte lies die Hinweise:',
   breakingAsk: 'Hast du die Hinweise gelesen und willst jetzt aktualisieren?',
   breakingYes: 'Wenn du die Hinweise gelesen hast, starte das Update mit: npm run cli -- update --yes',
-  changed: 'Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie, die bisherigen Fassungen bleiben aufbewahrt:',
+  changed: 'Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:',
+  changedKept: 'Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.',
   noManifest: 'Hinweis: Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.',
   aborted: 'Abgebrochen – es wurde nichts verändert.',
   details: 'Technische Einzelheiten stehen in {0}.',
@@ -229,6 +230,7 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
     if (status.changedFiles.length) {
       say(CLI_MESSAGES.changed);
       for (const file of status.changedFiles) say(`  – ${file}`);
+      say(fill(CLI_MESSAGES.changedKept, keptDirOf(config)));
     }
     if (!status.hasManifest) say(CLI_MESSAGES.noManifest);
 

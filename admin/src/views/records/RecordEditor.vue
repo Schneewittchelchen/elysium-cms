@@ -9,6 +9,7 @@ import { ApiError, errorMessage, fieldErrors, http } from '../../lib/api';
 import { invalidateRecords, loadTypes, typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
 import { clone, confirmDialog, relativeTime, toast } from '../../lib/ui';
+import { registerUnsaved } from '../../lib/unsaved';
 import type { RecordItem } from '../../lib/types';
 
 /** Einen Datensatz bearbeiten: Formular aus dem Inhaltstyp, Speichern = Arbeitsstand, Veröffentlichen = live. */
@@ -128,6 +129,8 @@ function onKey(e: KeyboardEvent) {
 }
 onMounted(() => window.addEventListener('keydown', onKey));
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+// Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
+onBeforeUnmount(registerUnsaved(() => dirty.value));
 onBeforeRouteLeave(async () =>
   !dirty.value ? true : confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Trotzdem verlassen?', confirmLabel: 'Verlassen', danger: true }),
 );

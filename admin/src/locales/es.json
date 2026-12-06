@@ -1634,7 +1634,6 @@
  "Die vorherige Version ist nicht mehr vorhanden.": "La versión anterior ya no está disponible.",
  "Die vorherige Version ließ sich nicht vollständig wiederherstellen.": "No se pudo restaurar por completo la versión anterior.",
  "Die vorherige Version startet nicht.": "La versión anterior no se inicia.",
- "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung, die bisherigen werden aufbewahrt:": "Estos archivos del programa se modificaron a mano. La actualización los sustituye por la nueva versión y conserva los actuales:",
  "Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.": "Esta instalación aún no conoce con exactitud sus archivos del programa: en la primera actualización no se pueden detectar los archivos modificados.",
  "Dieser Ordner wird mit Git verwaltet. Aktualisiere stattdessen mit `git pull` und danach `npm install`.": "Esta carpeta se gestiona con Git. Actualiza con `git pull` y después `npm install`.",
  "Du kannst währenddessen weiterarbeiten. Nur kurz vor dem Neustart ist Speichern für einige Sekunden gesperrt.": "Mientras tanto puedes seguir trabajando. Solo poco antes del reinicio no se puede guardar durante unos segundos.",
@@ -1683,5 +1682,18 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Volver a la versión {0} no funcionó.",
  "Zurück zu Version {0}?": "¿Volver a la versión {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la actualización no está disponible: los detalles están en Actividad.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la vuelta atrás no está disponible: los detalles están en Actividad."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la vuelta atrás no está disponible: los detalles están en Actividad.",
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "Tu propia extensión «{0}» tiene el mismo nombre de carpeta que una extensión de la nueva versión.",
+ "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:": "Estos archivos del programa se modificaron a mano. La actualización los sustituye por la nueva versión:",
+ "Anmeldung abgelaufen": "Sesión caducada",
+ "Du bist nicht mehr angemeldet. Deine Änderungen sind noch nicht gespeichert – sie bleiben auf dieser Seite erhalten. Melde dich in einem neuen Tab an und komm dann hierher zurück, um zu speichern.": "Ya no has iniciado sesión. Tus cambios aún no se han guardado, pero se quedan en esta página. Inicia sesión en una pestaña nueva y vuelve aquí para guardar.",
+ "Du bist noch nicht angemeldet.": "Aún no has iniciado sesión.",
+ "Elysium CMS wurde aktualisiert – die Seite wurde dafür neu geladen.": "Elysium CMS se ha actualizado y la página se ha vuelto a cargar.",
+ "Hast du dich im neuen Tab angemeldet? Dann geht es hier weiter, und du kannst speichern.": "¿Has iniciado sesión en la pestaña nueva? Entonces puedes seguir aquí y guardar.",
+ "Neu anmelden": "Volver a entrar",
+ "Weiter bearbeiten": "Seguir editando",
+ "Wieder angemeldet – jetzt kannst du speichern.": "Sesión iniciada de nuevo: ya puedes guardar.",
+ "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "Da otro nombre a tu extensión (su carpeta y el nombre que contiene) y vuelve a intentarlo.",
+ "Bitte lade die Seite neu.": "Vuelve a cargar la página.",
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Después, las versiones actuales están en {0}, pero solo hasta la próxima actualización. Si quieres conservarlas, cópialas antes a otro lugar."
 }

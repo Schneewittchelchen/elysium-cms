@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ToastHost from './components/ToastHost.vue';
 import ConfirmHost from './components/ConfirmHost.vue';
+import ReloginHost from './components/ReloginHost.vue';
 </script>
 
 <template>
@@ -18,4 +19,5 @@ import ConfirmHost from './components/ConfirmHost.vue';
   <RouterView />
   <ToastHost />
   <ConfirmHost />
+  <ReloginHost />
 </template>

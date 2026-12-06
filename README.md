@@ -137,6 +137,8 @@ To start over, stop the server and delete the `data/` folder.
 
 Open `http://localhost:4000/admin/` (or `:5173/admin/` during development) and sign in.
 
+Unsaved changes in an editor are not lost without asking: closing or reloading the tab makes the browser ask first, and if your sign-in expires meanwhile, the page stays as it is and offers to sign in again in a new tab, so you can come back and save.
+
 The admin interface has built-in documentation for editors and developers (under **Info → Documentation**, in all eight interface languages). A detailed technical reference in German lives in [`docs/referenz.md`](docs/referenz.md).
 
 ---
@@ -254,6 +256,9 @@ npm run cli -- help              # all commands
 - **Requirements:** start Elysium CMS with `npm start` (it runs the launcher – also in systemd or pm2) and let it write to its project folder. Elysium CMS looks for new versions on GitHub at most once a day, without sending anything about your installation; `ELYSIUM_UPDATE_CHECK=false` turns that off.
 - **In the terminal:** stop the server, run `npm run cli -- update`, then `npm start` – the launcher swaps the files and checks the new version.
 - **Docker or a Git checkout:** no one-click update – pull the new image, or `git pull` and `npm install`.
+- **Program files changed by hand** (the update page lists them) are replaced by the new version. The old versions then sit in `data/updates/previous/` – but only until the next update, which empties that folder. Copy them somewhere else if you want to keep them.
+- **Admin tabs that were already open** reload once by themselves on the next page change after an update (with a short notice), so they use the new interface.
+- **Your own extensions** in `extensions/` are never replaced. If a new version brings an extension with the same folder name as one of yours, the update stops before changing anything and names the extension. Give your extension a different name (its folder and the `name` inside it), then update again – it then counts as a new extension, so switch it on again under **Settings → Extensions**.
 
 #### Installed before the update assistant (≤ 0.5.x)? Update once by hand
 

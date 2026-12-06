@@ -246,6 +246,19 @@ describe('Updates erkennen', () => {
     expect(status.hasManifest).toBe(true);
   });
 
+  it('keptDir: wo die bisherigen Programmdateien bis zum nächsten Update liegen – im Projekt relativ, sonst absolut', async () => {
+    const projectDir = tmpDir();
+    t = await createTestApp({ config: { projectDir, dataDir: path.join(projectDir, 'daten') } });
+    const inside = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases: async () => [] });
+    expect((await inside.status()).keptDir).toBe('daten/updates/previous/');
+    const elsewhere = tmpDir();
+    const outside = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: { ...t.ctx.config, dataDir: elsewhere }, fetchReleases: async () => [] });
+    expect((await outside.status()).keptDir).toBe(`${path.join(elsewhere, 'updates', 'previous')}/`);
+    // Auch für die Oberfläche
+    const res = await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token });
+    expect(res.json().keptDir).toBe('daten/updates/previous/');
+  });
+
   it('hasManifest: ohne .elysium/manifest.json weiß die Installation nicht, was ihre Programmdateien sind', async () => {
     t = await createTestApp({ config: { projectDir: tmpDir() } });
     const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases: async () => [] });
