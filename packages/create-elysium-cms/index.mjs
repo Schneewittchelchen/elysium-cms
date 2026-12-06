@@ -27,7 +27,7 @@ const option = (name) => {
 };
 const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--config');
 
-const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', '.papierkorb', 'coverage', 'packages', '.env', '.DS_Store']);
+const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', '.papierkorb', 'coverage', 'packages', '.env', '.DS_Store', 'site']);
 const isWin = process.platform === 'win32';
 
 // ---------------------------------------------------------------- Hilfen
