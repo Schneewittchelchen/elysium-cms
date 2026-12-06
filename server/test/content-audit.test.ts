@@ -355,3 +355,31 @@ describe('Import (CONT-7)', () => {
     expect(res.body).not.toContain('LOCAL BLOCK CONTENT');
   });
 });
+
+describe('Papierkorb nach dem Wiederherstellen einer Version (CONT-8)', () => {
+  it('stellt eine Seite wieder her, auch wenn eines ihrer Elemente inzwischen auf einer anderen Seite zurück ist', async () => {
+    t = await createTestApp();
+    await languages();
+    const a = await page('A');
+    const b = await page('B');
+    const el = await textEl(a.id, 'Wandert');
+    await api('POST', `/api/admin/pages/${a.id}/publish`, {});
+    const version = ((await api('GET', `/api/admin/pages/${a.id}/versions`)).json() as { id: number }[])[0]!.id;
+    await api('POST', `/api/admin/elements/${el.id}/move`, { pageId: b.id, index: 0 });
+    expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'Wanders', body: doc('en') } })).statusCode).toBe(200);
+    await api('DELETE', `/api/admin/pages/${b.id}`);
+    // Die Version von A bringt das Element mit seiner alten ID zurück
+    expect((await api('POST', `/api/admin/versions/${version}/restore`, {})).statusCode).toBe(200);
+    expect(t.ctx.elements.forPage(a.id).map((e) => e.id)).toEqual([el.id]);
+
+    const res = await api('POST', `/api/admin/trash/${(await trashEntry('B')).id}/restore`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    const onB = t.ctx.elements.forPage(b.id);
+    expect(onB).toHaveLength(1);
+    expect(onB[0]!.id).not.toBe(el.id);
+    expect(onB[0]!.data).toMatchObject({ headline: 'Wandert' });
+    // Die Übersetzung gehört zum neuen Element von B, die von A bleibt unberührt
+    expect(t.ctx.translations.elementsFor('en', [onB[0]!.id]).get(onB[0]!.id)).toMatchObject({ headline: 'Wanders' });
+    expect(t.ctx.elements.forPage(a.id).map((e) => e.id)).toEqual([el.id]);
+  });
+});

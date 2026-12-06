@@ -80,7 +80,7 @@ export class TrashService {
     return cols;
   }
 
-  private insert(table: string, row: Row, orIgnore = false) {
+  private insert(table: string, row: Row, orIgnore = false): number {
     const cols = this.columns(table);
     const keys = Object.keys(row).filter((k) => cols.has(k));
     const values = keys.map((k) => {
@@ -88,7 +88,7 @@ export class TrashService {
       if ((k === 'created_by' || k === 'updated_by') && row[k] != null && !this.db.prepare('SELECT 1 FROM users WHERE id = ?').get(row[k])) return null;
       return row[k];
     });
-    this.db.prepare(`INSERT${orIgnore ? ' OR IGNORE' : ''} INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...values);
+    return Number(this.db.prepare(`INSERT${orIgnore ? ' OR IGNORE' : ''} INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...values).lastInsertRowid);
   }
 
   private put(kind: 'page' | 'record', title: string, info: string, parentId: number | null, published: boolean, payload: unknown, userId: number | null): number {
@@ -221,8 +221,21 @@ export class TrashService {
       for (const v of payload.tables.page_versions) this.insert('page_versions', v);
       const setLive = this.db.prepare('UPDATE pages SET live_version_id = ? WHERE id = ?');
       for (const page of payload.tables.pages) if (page.live_version_id != null) setLive.run(page.live_version_id, page.id);
-      for (const e of payload.tables.content_elements) this.insert('content_elements', e);
-      for (const t of payload.tables.element_translations) this.insert('element_translations', t);
+      // Ein Element kann inzwischen mit seiner ID woanders zurück sein (Version einer anderen Seite wiederhergestellt) –
+      // dann bekommt es hier eine neue ID, und seine Übersetzungen ziehen mit
+      const newIds = new Map<number, number>();
+      const taken = this.db.prepare('SELECT 1 FROM content_elements WHERE id = ?');
+      for (const e of payload.tables.content_elements) {
+        if (!taken.get(e.id)) this.insert('content_elements', e);
+        else {
+          const { id: oldId, ...rest } = e;
+          newIds.set(oldId as number, this.insert('content_elements', rest));
+        }
+      }
+      for (const t of payload.tables.element_translations) {
+        const moved = newIds.get(t.element_id as number);
+        this.insert('element_translations', moved === undefined ? t : { ...t, element_id: moved });
+      }
       for (const t of payload.tables.page_translations) this.insert('page_translations', opts.publish ? t : { ...t, status: 'draft' });
       // Weiterleitungen nur, wo der alte Pfad noch frei ist
       for (const r of payload.tables.redirects) this.insert('redirects', r, true);
