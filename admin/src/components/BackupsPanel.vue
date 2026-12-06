@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { PhArchive, PhShieldCheck, PhTrash } from '@phosphor-icons/vue';
+import { PhArchive, PhShieldCheck, PhTrash, PhWarning } from '@phosphor-icons/vue';
 import ToggleSwitch from './ToggleSwitch.vue';
 import { errorMessage, http } from '../lib/api';
 import { confirmDialog, formatBytes, formatDate, relativeTime, toast } from '../lib/ui';
@@ -15,6 +15,8 @@ interface Backup {
   files: number;
   fileBytes: number;
   pages: number;
+  /** Dateien, die schon vor der Sicherung fehlten (nicht enthalten) */
+  missing?: { filename: string; name: string }[];
 }
 interface View {
   settings: { auto: boolean; keep: number };
@@ -74,12 +76,17 @@ async function remove(b: Backup) {
         </p>
         <ul v-else>
           <li v-for="b in view.backups" :key="b.name" class="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0">
-            <PhShieldCheck :size="18" class="shrink-0 text-published" title="Geprüft: Datenbank vollständig, alle Dateien vorhanden" />
+            <PhWarning v-if="b.missing?.length" :size="18" class="shrink-0 text-draft" title="Geprüft – aber nicht alle Dateien waren vorhanden" />
+            <PhShieldCheck v-else :size="18" class="shrink-0 text-published" title="Geprüft: Datenbank vollständig, alle Dateien vorhanden" />
             <div class="min-w-0 flex-1">
               <p class="text-[14.5px] font-medium">{{ formatDate(b.createdAt) }} <span class="font-normal text-ink-3">· {{ relativeTime(b.createdAt) }}</span></p>
               <p class="truncate text-[13px] text-ink-3">
                 {{ b.kind === 'auto' ? 'automatisch' : b.kind === 'update' ? 'vor einem Update' : 'von Hand' }} · {{ b.pages }} Seiten · {{ b.files }} {{ b.files === 1 ? 'Datei' : 'Dateien' }} · {{ formatBytes(b.dbBytes + b.fileBytes) }} ·
                 <code class="text-[12px]">{{ b.name }}</code>
+              </p>
+              <p v-if="b.missing?.length" class="text-[13px] text-ink-2" :title="b.missing.map((m) => m.name).join(', ')">
+                {{ b.missing.length === 1 ? 'Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:' : `${b.missing.length} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:` }}
+                {{ b.missing.slice(0, 3).map((m) => m.name).join(', ') }}{{ b.missing.length > 3 ? ' …' : '' }}
               </p>
             </div>
             <button type="button" class="icon-btn icon-btn-danger" title="Sicherung löschen" :disabled="busy" @click="remove(b)"><PhTrash :size="16" /></button>

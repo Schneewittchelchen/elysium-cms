@@ -116,5 +116,19 @@
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "La extensión «{0}» no se inicia con la versión {1}: {2}",
  "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "No se ha podido crear una copia de seguridad antes de la actualización. No se ha cambiado nada.",
  "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension, die Version {1} neu mitbringt. Das Update würde deine Extension überschreiben. Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal. Es wurde nichts verändert.": "Tu propia extensión «{0}» tiene el mismo nombre de carpeta que una extensión que trae la versión {1}. La actualización sobrescribiría tu extensión. Da otro nombre a tu extensión (su carpeta y el nombre que contiene) y vuelve a intentarlo. No se ha cambiado nada.",
- "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch. Wechselst du den Anbieter oder die Adresse, trage den Schlüssel neu ein.": "La clave del proveedor elegido. Allí se factura según el consumo. Si cambias de proveedor o de dirección, vuelve a introducir la clave."
+ "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch. Wechselst du den Anbieter oder die Adresse, trage den Schlüssel neu ein.": "La clave del proveedor elegido. Allí se factura según el consumo. Si cambias de proveedor o de dirección, vuelve a introducir la clave.",
+ "Die Datei ist zu groß.": "El archivo es demasiado grande.",
+ "Die Anfrage ist zu groß.": "La solicitud es demasiado grande.",
+ "Die Anfrage enthält kein gültiges JSON.": "La solicitud no contiene JSON válido.",
+ "Die Anfrage ist leer.": "La solicitud está vacía.",
+ "Dieses Datenformat wird hier nicht angenommen.": "Este formato de datos no se acepta aquí.",
+ "Die Anfrage ist unvollständig angekommen.": "La solicitud llegó incompleta.",
+ "Bitte als Datei-Upload senden.": "Envíalo como archivo, por favor.",
+ "Bitte nur eine Datei auf einmal senden.": "Envía solo un archivo a la vez, por favor.",
+ "Die Anfrage enthält zu viele Teile.": "La solicitud tiene demasiadas partes.",
+ "Die Anfrage enthält zu viele Felder.": "La solicitud tiene demasiados campos.",
+ "Die Anfrage ist ungültig.": "La solicitud no es válida.",
+ "Die Datei ist zu groß (max. 25 MB).": "El archivo es demasiado grande (máx. 25 MB).",
+ "Die Datei ist zu groß (max. 512 MB).": "El archivo es demasiado grande (máx. 512 MB).",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Hay demasiados archivos para una exportación con archivos (más de 150 MB en total). Exporta sin archivos y copia la carpeta «uploads» por separado, o crea una copia de seguridad en Ajustes → Copias de seguridad: lo contiene todo."
 }

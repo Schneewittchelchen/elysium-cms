@@ -58,7 +58,16 @@ function makeDefault(i: number) {
 
 // ---------------- Export / Import
 const withFiles = ref(false);
-function exportNow() {
+async function exportNow() {
+  // Mit Dateien kann der Export zu groß werden – vorher fragen, damit statt einer Fehlerseite eine Meldung erscheint
+  if (withFiles.value) {
+    try {
+      await http.get('/api/admin/export?files=1&check=1');
+    } catch (err) {
+      toast.error(errorMessage(err));
+      return;
+    }
+  }
   window.location.href = `/api/admin/export?files=${withFiles.value ? 1 : 0}`;
 }
 const importFile = ref<File | null>(null);

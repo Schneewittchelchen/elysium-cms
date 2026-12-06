@@ -1706,5 +1706,8 @@
  "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "このページは {0} に公開予定です（公開「{1}」）。それまでは公開権限を持つ人だけが変更できます。この権限を持つ人に相談してください。",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "このレコードは {0} に公開予定です（公開「{1}」、{2} が設定）。それまでは公開権限を持つ人だけが変更できます。{3} または同じ権限を持つ別の人に相談してください。",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "このレコードは {0} に公開予定です（公開「{1}」）。それまでは公開権限を持つ人だけが変更できます。この権限を持つ人に相談してください。",
- "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "{0} の翻訳に新しいアドレスを付けました（現在は下書き）。古いアドレスが使われているためです"
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "{0} の翻訳に新しいアドレスを付けました（現在は下書き）。古いアドレスが使われているためです",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "確認済み – ただし一部のファイルがありませんでした",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "1 件のファイルは以前からサーバー上になく、バックアップに含まれていません：",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} 件のファイルは以前からサーバー上になく、バックアップに含まれていません："
 }

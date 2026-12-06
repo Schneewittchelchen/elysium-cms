@@ -1706,5 +1706,8 @@
  "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Deze pagina staat gepland voor {0} (publicatie ‘{1}’). Tot dan kunnen alleen mensen die mogen publiceren haar wijzigen – vraag het aan iemand met dat recht.",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Dit record staat gepland voor {0} (publicatie ‘{1}’ van {2}). Tot dan kunnen alleen mensen die mogen publiceren het wijzigen – vraag het aan {3} of iemand anders met dat recht.",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Dit record staat gepland voor {0} (publicatie ‘{1}’). Tot dan kunnen alleen mensen die mogen publiceren het wijzigen – vraag het aan iemand met dat recht.",
- "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nieuw adres voor de vertaling {0} (nu concept), omdat het oude bezet is"
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nieuw adres voor de vertaling {0} (nu concept), omdat het oude bezet is",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "Gecontroleerd – maar niet alle bestanden waren aanwezig",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Eén bestand ontbrak al op de server en zit niet in de back-up:",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} bestanden ontbraken al op de server en zitten niet in de back-up:"
 }

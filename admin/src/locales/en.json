@@ -1706,5 +1706,8 @@
  "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "This page is scheduled for {0} (publication “{1}”). Until then, only people who may publish can change it – ask someone with that right.",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "This record is scheduled for {0} (publication “{1}” by {2}). Until then, only people who may publish can change it – ask {3} or someone else with that right.",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "This record is scheduled for {0} (publication “{1}”). Until then, only people who may publish can change it – ask someone with that right.",
- "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "new address for the {0} translation (now a draft), because its old one is taken"
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "new address for the {0} translation (now a draft), because its old one is taken",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "Checked – but not all files were there",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "One file was already missing on the server and is not in the backup:",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} files were already missing on the server and are not in the backup:"
 }

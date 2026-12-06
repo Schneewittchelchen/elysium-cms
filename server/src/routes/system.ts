@@ -17,7 +17,7 @@ import { mediaUsage } from '../content/usage';
 import { adminSearch } from '../content/search';
 import { WEBHOOK_EVENTS } from '../core/webhooks';
 import { widgetViewSchema } from './modules';
-import { exportContent, importContent } from '../content/transfer';
+import { assertExportSize, exportContent, importContent } from '../content/transfer';
 import { parseId } from './helpers';
 import { currentPasswordCheck } from './auth';
 import { APP_VERSION } from '../lib/version';
@@ -728,7 +728,12 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/admin/export', { preHandler: guard('settings.manage', 'pages.view') }, async (req, reply) => {
     assertWholeSite(req);
-    const { files } = z.object({ files: z.enum(['0', '1']).default('0') }).parse(req.query);
+    const { files, check } = z.object({ files: z.enum(['0', '1']).default('0'), check: z.enum(['0', '1']).default('0') }).parse(req.query);
+    // Vorab fragen, ob es klappt – das Backend lädt den Export per Seitenwechsel herunter und könnte einen Fehler sonst nicht zeigen
+    if (check === '1') {
+      if (files === '1') assertExportSize(ctx);
+      return { ok: true };
+    }
     const bundle = exportContent(ctx, { withFiles: files === '1' });
     ctx.audit(req, 'system.export', 'system', null, `Inhalte exportiert${files === '1' ? ' (mit Dateien)' : ''}`);
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
@@ -752,7 +757,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     let raw: unknown;
     try {
       raw = JSON.parse((await file.toBuffer()).toString('utf8'));
-    } catch {
+    } catch (err) {
+      if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw new HttpError(413, 'TOO_LARGE', 'Die Datei ist zu groß (max. 512 MB).');
       throw badRequest('Die Datei ist kein gültiges JSON.');
     }
     // „Ersetzen“ löscht alle Seiten, Weiterleitungen und Datensätze – ohne Papierkorb. Deshalb vorher eine Sicherung.
@@ -957,8 +963,15 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!req.isMultipart()) throw badRequest('Bitte die Datei als Datei-Upload senden.');
     const file = await req.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
     if (!file) throw badRequest('Keine Datei übermittelt.');
-    const buf = await file.toBuffer();
-    if (file.file.truncated) throw badRequest('Die Datei ist zu groß (max. 25 MB).');
+    let buf: Buffer;
+    try {
+      buf = await file.toBuffer();
+    } catch (err) {
+      // Über der Grenze bricht das Einlesen ab (statt nur abzuschneiden) – mit der Grenze in der Meldung
+      if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw new HttpError(413, 'TOO_LARGE', 'Die Datei ist zu groß (max. 25 MB).');
+      throw err;
+    }
+    if (file.file.truncated) throw new HttpError(413, 'TOO_LARGE', 'Die Datei ist zu groß (max. 25 MB).');
     const { folder } = z.object({ folder: z.coerce.number().int().positive().optional() }).parse(req.query);
     const media = ctx.media.store(buf, file.filename, authOf(req).user.id, folder ?? null);
     ctx.audit(req, 'media.upload', 'media', media.id, `Datei „${media.originalName}“ hochgeladen`);

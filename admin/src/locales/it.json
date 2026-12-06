@@ -1706,5 +1706,8 @@
  "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Questa pagina è programmata per il {0} (pubblicazione «{1}»). Fino ad allora possono modificarla solo le persone autorizzate a pubblicare: chiedi a una persona con questo permesso.",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Questo record è programmato per il {0} (pubblicazione «{1}» di {2}). Fino ad allora possono modificarlo solo le persone autorizzate a pubblicare: chiedi a {3} o a un’altra persona con questo permesso.",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Questo record è programmato per il {0} (pubblicazione «{1}»). Fino ad allora possono modificarlo solo le persone autorizzate a pubblicare: chiedi a una persona con questo permesso.",
- "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nuovo indirizzo per la traduzione {0} (ora bozza), perché quello vecchio è occupato"
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nuovo indirizzo per la traduzione {0} (ora bozza), perché quello vecchio è occupato",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "Verificato – ma non tutti i file erano presenti",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Un file mancava già sul server e non è nel backup:",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} file mancavano già sul server e non sono nel backup:"
 }

@@ -514,7 +514,7 @@ Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben,
 
 ### Export & Import
 
-Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seiten, Inhalte, Übersetzungen, Inhaltstypen und Weiterleitungen als eine JSON-Datei sichern – auf Wunsch mit Dateien.
+Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seiten, Inhalte, Übersetzungen, Inhaltstypen und Weiterleitungen als eine JSON-Datei sichern – auf Wunsch mit Dateien. Mit Dateien geht das bis 150 MB an Dateien zusammen (beim Erzeugen braucht der Server grob das Vierfache an Arbeitsspeicher); darüber lehnt Elysium CMS vorab ab – dann ohne Dateien exportieren und den Ordner `uploads` getrennt kopieren, oder eine Sicherung nutzen.
 
 - **Hinzufügen:** hängt die importierten Seiten als Entwürfe unter eine Zielseite
 - **Alles ersetzen:** z. B. um Staging nach Live zu übertragen
@@ -525,6 +525,8 @@ IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automati
 npm run cli -- export sicherung.json --files
 npm run cli -- import sicherung.json --replace
 ```
+
+`--replace` legt wie im Backend vorher eine Sicherung an (klappt sie nicht, wird nichts geändert); `--parent <id>` braucht die Nummer einer vorhandenen Seite.
 
 ---
 
@@ -747,7 +749,8 @@ Alles zur KI steht im Backend unter **Einstellungen → KI**: ein- und ausschalt
 ```bash
 npm run cli -- install            # Installation im Terminal (Alternative zum Browser-Wizard)
 npm run cli -- create-user        # Benutzer anlegen
-npm run cli -- reset-password     # Passwort zurücksetzen & Konto entsperren (z. B. wenn du dich ausgesperrt hast)
+npm run cli -- reset-password     # Passwort zurücksetzen & Sperre nach Fehlversuchen aufheben (z. B. wenn du dich ausgesperrt hast);
+                                  # ein deaktiviertes Konto bleibt deaktiviert – außer mit --activate (im Terminal wird gefragt)
 npm run cli -- reset-2fa          # Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
 npm run cli -- status             # Zustand anzeigen
 ```
@@ -822,6 +825,7 @@ Elysium CMS sichert sich selbst: **täglich** eine Sicherung der ganzen Installa
 
 - Die Datenbank wird im laufenden Betrieb konsistent kopiert. Hochgeladene Dateien werden verknüpft statt kopiert (Hardlinks) – eine weitere Sicherung kostet so nur den Platz der Datenbank.
 - **Jede Sicherung wird geprüft**, bevor sie zählt: Die kopierte Datenbank muss vollständig sein, und jede darin verzeichnete Datei muss in der Sicherung liegen. Abgebrochene Sicherungen tauchen nie in der Liste auf.
+- Fehlt eine hochgeladene Datei schon vorher auf dem Server (z. B. von Hand gelöscht), klappt die Sicherung trotzdem: Die Datei wird in `backup.json` vermerkt, im Log gewarnt, und die Liste unter **Einstellungen → Sicherungen** nennt sie. So blockiert eine verlorene Datei weder die tägliche Sicherung noch Updates oder den Import „Ersetzen“. Fehlt dagegen der ganze Ordner oder ein größerer Teil (mehr als 5 Dateien und mehr als 10 %), scheitert die Sicherung mit einem Hinweis – meist ist dann das Laufwerk nicht eingebunden. Die neueste Sicherung, die eine später fehlende Datei noch enthält, wird nie automatisch weggeräumt.
 - Zurückspielen (bei gestopptem Server):
 
 ```bash
@@ -830,7 +834,10 @@ npm run cli -- restore elysium-20261202-031500  # zurückspielen
 npm run cli -- backup                           # sofort eine anlegen, z. B. vor einem Update
 ```
 
-Beim Zurückspielen bleibt der bisherige Stand der Datenbank als Datei daneben liegen; fehlende Dateien kommen zurück.
+Beim Zurückspielen bleibt der bisherige Stand der Datenbank als Datei daneben liegen (`….vor-<name>.bak.sqlite`, bei jedem weiteren Mal mit `-2`, `-3` …; auch Änderungen, die nach einem Absturz nur im `-wal` standen, sind darin); fehlende Dateien kommen zurück.
+
+- `restore` lehnt ab, solange Elysium CMS läuft (erkannt wie beim Update: Antwortet die eingestellte Adresse?) – auch, wenn die Adresse nicht rechtzeitig antwortet, und noch einmal nach der Rückfrage. `--yes` spart nur die Rückfrage. Nur wenn sicher ein anderes Programm den Port belegt: `--force`.
+- Danach sind **alle abgemeldet**. Konten, Passwörter und API-Tokens sind auf dem Stand der Sicherung – wer seitdem ein Passwort geändert oder einen Token gelöscht hat, tut das noch einmal. Zwischengespeicherte Bildgrößen entstehen neu.
 
 Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung und missglückten Updates, nicht vor einem Ausfall des Servers. Dafür den Ordner `backups/` (oder gleich ganz `ELYSIUM_DATA_DIR`) regelmäßig woanders hin kopieren.
 
@@ -866,9 +873,10 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Der Seitenbaum ist höchstens 60 Ebenen tief.
 - **Preview-Token** gelten nur, solange das Konto, das sie angelegt hat, selbst alle Entwürfe sehen dürfte: aktiv, mit dem Recht „Seiten ansehen“ und ohne Beschränkung auf Seitenbereiche. Sonst zeigen seine Token keine Entwürfe mehr (dann einen neuen anlegen).
 - **Ausgehende Anfragen** (Webhooks, Benachrichtigungen von Extensions über `ctx.post`) erreichen im Produktivbetrieb keine internen Adressen. Geprüft wird die Adresse, zu der die Verbindung tatsächlich aufgebaut wird (auch IPv6-Schreibweisen mit eingebetteter IPv4-Adresse); Weiterleitungen werden nicht verfolgt. Extensions sollten für im Backend einstellbare Adressen `ctx.post` statt `fetch` verwenden.
-- **Bild-Varianten** sind begrenzt: pro Bild 60 Varianten bzw. 48 MB, alle zusammen 2 GB – verdrängt wird, was am längsten niemand abgerufen hat.
+- **Bild-Varianten** sind begrenzt: pro Bild 60 Varianten bzw. 48 MB, alle zusammen 2 GB – verdrängt wird, was am längsten niemand abgerufen hat. Pro Bild weichen zuerst die Varianten des Anschlusses (IP-Adresse bzw. IPv6-/64-Netz), der die meisten davon erzeugt hat: Wer mit Unsinnsgrößen flutet, verdrängt seine eigenen, nicht die Größen der Website.
 - **Anmeldung:** Fünf falsche Passwörter pausieren nur den Absender (IP-Adresse bzw. IPv6-/64-Netz) für 15 Minuten – das Konto selbst lässt sich so nicht aussperren. Weil ein IPv6-Anschluss meist viele /64-Netze hat, pausieren 20 Fehlversuche aus demselben /48-Netz das ganze /48 (ebenfalls nur für diesen Absender). Erst 50 Fehlversuche in 15 Minuten aus mindestens 10 verschiedenen Netzen (IPv4-Adressen bzw. IPv6-/48-Netzen) sperren das Konto für alle; kommen die 50 aus weniger Netzen, pausieren nur diese Netze für 15 Minuten. Meldet sich jemand aus einem Netz richtig an, zählen dessen Tippfehler nicht mehr mit – das eigene Netz pausiert dann auch nicht mit. Grenze dieser Lösung: Teilen sich viele Kunden eines Anbieters ein /48-Netz, kann jemand aus diesem Netz die Passwort-Anmeldung eines Kontos für alle anderen aus demselben /48 für 15 Minuten pausieren. Anmelden mit Passkey geht dann weiterhin, ebenso von jedem anderen Anschluss; ein Administrator kann die Pause in der Benutzerliste aufheben („Entsperren“). E-Mail-Adresse und Passwort ändert man nur mit dem aktuellen Passwort.
-- **Fotos** werden ohne Standort gespeichert: GPS-Angaben in JPEGs entfernt Elysium CMS beim Hochladen (ohne das Bild neu zu kodieren).
+- **Fotos** werden ohne Standort gespeichert: GPS- und Ortsangaben (EXIF und XMP) in JPG, PNG, WebP und AVIF entfernt Elysium CMS beim Hochladen – ohne das Bild neu zu kodieren, Animationen, Ausrichtung und andere Angaben (Kamera, Urheber) bleiben. Nicht bereinigt werden GIF und MP4 (Videos vom Handy können einen Aufnahmeort enthalten). Bilder, die vor 0.6.1 hochgeladen wurden (außer JPEG-EXIF), können noch einen Standort enthalten: `npm run cli -- strip-locations` bereinigt sie nachträglich (Browser und CDN können die alte Fassung noch eine Weile ausliefern; ältere Sicherungen behalten die alten Dateien) – oder die Bilder neu hochladen. Präparierte oder sehr ungewöhnlich aufgebaute Bilder, die sich nicht in vertretbarer Zeit prüfen lassen, werden abgelehnt.
+- **Hochkant-Fotos:** Breite und Höhe gelten so, wie das Bild angezeigt wird (EXIF-Ausrichtung bzw. Drehung in AVIF); Zuschnitte folgen dem Fokuspunkt. Bis 0.6.0 gespeicherte Maße werden beim ersten Start einmal richtiggestellt.
 - **Extensions:** Einstellungen ändern und Aufgaben von Hand starten darf nur, wer neben „Extensions verwalten“ auch die Rechte hat, die die Extension selbst vergibt. Antworten von Extension-Routen werden nicht zwischengespeichert, solange die Extension das nicht selbst festlegt.
 - **Weiterleitungen:** Wer auf Seitenbereiche beschränkt ist, sieht und legt nur Weiterleitungen zu Seiten in seinem Bereich an.
 - **Import „Ersetzen“** legt vorher automatisch eine Sicherung an.
@@ -876,6 +884,7 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Caching:** Antworten mit Token oder Session sind `private, no-store` mit `Vary: Authorization, Cookie` – nichts Geschütztes landet in einem CDN.
 - **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext („secret“ gibt es nur für Felder der obersten Ebene). Mit `secretFor: ['via', 'baseUrl']` gehört ein Geheimnis zu anderen Einstellungen: Ändert sich eine davon, wird es nicht weiterverwendet, sondern neu verlangt. In eigenen Routen filtert `pageAllowed(req, pageId)` nach den Seitenbereichen des Benutzers.
 - **Eingaben** werden mit Zod bzw. gegen die Felddefinitionen validiert; unbekannte Felder werden verworfen. Richtext wird gegen eine Whitelist neu aufgebaut, `javascript:`-Links fliegen raus.
+- **Einbetten:** Hochgeladene Dateien (z. B. ein PDF unter `/uploads/…`) darf jede Website in `<iframe>`, `<embed>` oder `<object>` einbetten; für das Backend selbst bleibt Einbetten verboten (`frame-ancestors 'none'`).
 - **Uploads:** Dateityp wird an den Bytes erkannt, nicht an der Endung. Erlaubt: JPG, PNG, GIF, WebP, AVIF, PDF, MP4. SVG ist bewusst gesperrt. Zufällige Dateinamen, `nosniff`-Header. Bilder über 50 Megapixel werden abgelehnt (Dekompressionsbomben); Bild-Varianten sind in Anzahl, Tempo und Parallelität begrenzt.
 - **Live-Vorschau:** Der Vorschau-Rahmen läuft in einer Sandbox und kann das Backend-Fenster nicht umleiten; Links zu fremden Adressen werden im Editor nicht geöffnet. Wichtig zu wissen: Das eingestellte Frontend ist für die Vorschau vertrauenswürdig – Skripte dort sehen die Entwürfe der geöffneten Seite und können Texte ändern (nicht veröffentlichen). Trag also nur Frontends ein, die du kontrollierst. Die Bridge im Frontend nimmt Inhalte nur vom Editor des Backends an, von dem `bridge.js` geladen wurde, und schickt Eingaben nur dorthin. Bettet eine fremde Website dein Frontend ein, bleibt die Bridge passiv. Liegt der Editor unter einer anderen Adresse als das Skript: `<script src="/bridge.js" data-admin-origin="https://cms.example.com">`.
 - **Import:** Importdateien werden wie Benutzereingaben geprüft und gesäubert – nichts gelangt ungeprüft in die Datenbank.

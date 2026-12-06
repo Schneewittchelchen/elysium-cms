@@ -1706,5 +1706,8 @@
  "Diese Seite ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können sie nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Cette page est prévue pour le {0} (publication « {1} »). D’ici là, seules les personnes autorisées à publier peuvent la modifier – demande à une personne ayant ce droit.",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“ von {2}). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag {3} oder eine andere Person mit diesem Recht.": "Cet enregistrement est prévu pour le {0} (publication « {1} » de {2}). D’ici là, seules les personnes autorisées à publier peuvent le modifier – demande à {3} ou à une autre personne ayant ce droit.",
  "Dieser Datensatz ist für {0} geplant (Veröffentlichung „{1}“). Bis dahin können ihn nur Personen ändern, die veröffentlichen dürfen – frag eine Person mit diesem Recht.": "Cet enregistrement est prévu pour le {0} (publication « {1} »). D’ici là, seules les personnes autorisées à publier peuvent le modifier – demande à une personne ayant ce droit.",
- "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nouvelle adresse pour la traduction {0} (maintenant brouillon), car l’ancienne est prise"
+ "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nouvelle adresse pour la traduction {0} (maintenant brouillon), car l’ancienne est prise",
+ "Geprüft – aber nicht alle Dateien waren vorhanden": "Vérifiée – mais tous les fichiers n’étaient pas présents",
+ "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Un fichier manquait déjà sur le serveur et ne figure pas dans la sauvegarde :",
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} fichiers manquaient déjà sur le serveur et ne figurent pas dans la sauvegarde :"
 }

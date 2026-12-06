@@ -91,7 +91,7 @@ describe('Sicherungen', () => {
     expect(() => restoreBackup(config, 'elysium-19990101-000000')).toThrow(/gibt es nicht/);
     expect(() => restoreBackup(config, '../x')).toThrow(/Unbekannte Sicherung/);
 
-    // Neu starten: alles ist wieder da, die Anmeldung von vorher gilt weiter
+    // Neu starten: alles ist wieder da (angemeldet sein muss man neu)
     const { buildApp } = await import('../src/app');
     const again = await buildApp(loadConfig(config), { logger: false });
     await again.app.ready();

@@ -36,7 +36,7 @@ What the AI can do is listed under [Features → AI](#features).
 - Records (collections such as news, team members, products) with their own delivery endpoints
 - Working copy vs. live version: save without publishing, discard, version history and restore
 - Templates and global blocks (edit once, update everywhere), publications (publish several pages together, now or on a date; while a date is set, only people who may publish can change the pages and records in it), "publish all"
-- Media library with folders, alt texts, focal point, on-the-fly image sizes and usage tracking
+- Media library with folders, alt texts, focal point, on-the-fly image sizes and usage tracking; location data (GPS in EXIF and XMP) is removed from uploaded JPG, PNG, WebP and AVIF photos without re-encoding (images uploaded before 0.6.1 can be cleaned with `npm run cli -- strip-locations`)
 - Trash, redirects, sitemap and robots.txt, full-text search, quality check (broken links, missing details)
 
 | Visual editing | Page editor with translations |
@@ -240,16 +240,16 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | `ELYSIUM_UPDATE_FEED` | – | Testing only: read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (e.g. `NODE_ENV=development npm run dev`); the installer then prints a warning |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
-**Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). Copy that folder to another machine regularly – local backups do not protect against a failed server.
+**Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). An uploaded file that is already missing on disk does not block backups: it is recorded in the backup's `backup.json`, logged as a warning and named in the admin's backup list. If the whole uploads folder or a larger share of it is missing, the backup fails instead, and the newest backup that still holds a file missing from later ones is never pruned. Copy that folder to another machine regularly – local backups do not protect against a failed server.
 
 ```bash
 npm run cli -- backup            # back up now, e.g. before an update
 npm run cli -- backups           # list backups
-npm run cli -- restore <name>    # restore (with the server stopped)
+npm run cli -- restore <name>    # restore (refuses while the server answers; signs everyone out)
 npm run cli -- update --check    # is there a new version?
 npm run cli -- update            # prepare an update (server stopped; --yes skips the question), then npm start
 npm run cli -- update --rollback # prepare going back to the previous version, then npm start
-npm run cli -- reset-password    # locked out? reset a password
+npm run cli -- reset-password    # locked out? reset a password (a deactivated account stays deactivated unless --activate)
 npm run cli -- help              # all commands
 ```
 
