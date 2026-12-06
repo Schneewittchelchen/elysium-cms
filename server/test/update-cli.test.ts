@@ -266,6 +266,7 @@ function setup(opts: { body?: string; brokenNext?: boolean; runner?: Partial<Upd
       restoreCommand: [process.execPath, [restoreScript]],
       env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', ELYSIUM_SKIP_ENV_FILE: '1', ELYSIUM_DATA_DIR: dataDir },
       healthTimeoutMs: 15_000,
+      probationMs: 500,
       signal: ac.signal,
       stdio: 'ignore',
       log: () => {},

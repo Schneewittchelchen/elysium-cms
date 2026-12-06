@@ -31,6 +31,13 @@ import { parseEnv } from 'node:util';
 export const RESTART_CODE = 75;
 /** So lange darf eine neue Version brauchen, bis sie antwortet */
 export const HEALTH_TIMEOUT_MS = 60_000;
+/**
+ * Probezeit: So lange muss die neue Version nach der ersten gesunden Antwort weiterlaufen, bevor das Update als
+ * gelungen gilt. Beendet sie sich in dieser Zeit, kommt die vorherige Version zurück (samt Datenbank).
+ */
+export const PROBATION_MS = 20_000;
+/** So lange darf das Zurückspielen einer Sicherung dauern, dann wird es abgebrochen (und von Hand nachgeholt) */
+export const RESTORE_TIMEOUT_MS = 10 * 60_000;
 /** So lange bekommt der Server nach SIGTERM, bevor er hart beendet wird */
 const STOP_GRACE_MS = 10_000;
 
@@ -99,12 +106,36 @@ function readJson(file) {
   }
 }
 
-/** Schreibt über eine Zwischendatei – wer mitliest, sieht nie eine halbe Datei */
-function writeJson(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+/**
+ * Schreibt über eine Zwischendatei – wer mitliest, sieht nie eine halbe Datei. Und so, dass sie einen Stromausfall
+ * übersteht: Inhalt auf die Platte (fsync), umbenennen, dann den Ordner synchronisieren. Das Letzte geht nicht überall
+ * (Windows lässt Ordner nicht so öffnen) – dann ohne.
+ */
+function writeDurable(file, text) {
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`);
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeSync(fd, text);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
   fs.renameSync(tmp, file);
+  let dirFd;
+  try {
+    dirFd = fs.openSync(dir, 'r');
+    fs.fsyncSync(dirFd);
+  } catch {
+    // Ordner lassen sich hier nicht synchronisieren (z. B. EPERM/EISDIR unter Windows) – die Datei ist geschrieben
+  } finally {
+    if (dirFd !== undefined) fs.closeSync(dirFd);
+  }
+}
+
+function writeJson(file, data) {
+  writeDurable(file, `${JSON.stringify(data, null, 2)}\n`);
 }
 
 /** Relativer POSIX-Pfad innerhalb des Projekts – sonst null (absolut, `..`, Laufwerk) */
@@ -285,7 +316,7 @@ export function swap(root, handover, env = process.env) {
 
   record.state = 'swapped';
   writeJson(path.join(previous, RECORD), record);
-  fs.writeFileSync(path.join(previous, VERSION_FILE), String(handover.previousVersion ?? ''));
+  writeDurable(path.join(previous, VERSION_FILE), String(handover.previousVersion ?? ''));
 }
 
 /**
@@ -331,26 +362,52 @@ export function restorePrevious(root, env = process.env) {
 // ---------------------------------------------------------------------------------------------------------------
 // Gesundheit
 
-/** Eine Anfrage: true bei 200 */
-function probe(url, timeoutMs, signal) {
+/** Größer ist keine Antwort von `/api/meta` */
+const MAX_META_BYTES = 64 * 1024;
+
+/**
+ * Eine Anfrage: true bei 200 – mit `version` nur, wenn die Antwort genau diese Version nennt (`{ version }`). So
+ * bestätigt kein anderer Prozess auf dem Port (etwa ein übrig gebliebener alter Server) die neue Version.
+ */
+function probe(url, timeoutMs, signal, version) {
   return new Promise((resolve) => {
     const req = http.get(url, { agent: false, timeout: timeoutMs, signal }, (res) => {
-      res.resume();
-      resolve(res.statusCode === 200);
+      if (res.statusCode !== 200 || version === undefined) {
+        res.resume();
+        return resolve(res.statusCode === 200);
+      }
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > MAX_META_BYTES) req.destroy();
+      });
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(body)?.version === version);
+        } catch {
+          resolve(false);
+        }
+      });
+      res.on('error', () => resolve(false));
+      res.on('close', () => resolve(false)); // abgebrochen – zählt nicht (nach „end“ wirkungslos)
     });
     req.on('timeout', () => req.destroy());
     req.on('error', () => resolve(false));
   });
 }
 
-/** Fragt `GET <url>/api/meta`, bis 200 kommt (true) oder die Zeit um ist (false) */
-export async function waitHealthy(url, timeoutMs, { signal, intervalMs = 250 } = {}) {
+/**
+ * Fragt `GET <url>/api/meta`, bis 200 kommt (true) oder die Zeit um ist (false). Mit `version` zählt nur eine
+ * Antwort, die genau diese Version nennt.
+ */
+export async function waitHealthy(url, timeoutMs, { signal, intervalMs = 250, version } = {}) {
   const target = `${url.replace(/\/+$/, '')}/api/meta`;
   const end = Date.now() + timeoutMs;
   while (!signal?.aborted) {
     const left = end - Date.now();
     if (left <= 0) return false;
-    if (await probe(target, Math.min(left, 5_000), signal)) return true;
+    if (await probe(target, Math.min(left, 5_000), signal, version)) return true;
     const pause = Math.min(intervalMs, end - Date.now());
     if (pause > 0) await sleep(pause, undefined, { signal }).catch(() => {});
   }
@@ -415,6 +472,8 @@ export async function run(opts = {}) {
   const [restoreCommand, restoreArgs] = opts.restoreCommand ?? [process.execPath, ['--import', 'tsx', 'src/cli.ts', 'restore']];
   const env = opts.env ?? process.env;
   const healthTimeoutMs = opts.healthTimeoutMs ?? HEALTH_TIMEOUT_MS;
+  const probationMs = opts.probationMs ?? PROBATION_MS;
+  const restoreTimeoutMs = opts.restoreTimeoutMs ?? RESTORE_TIMEOUT_MS;
   const stdio = opts.stdio ?? 'inherit';
   const say = opts.log ?? ((line, isError) => (isError ? console.error : console.log)(`[Wächter] ${line}`));
   const childEnv = { ...env, NODE_ENV: 'production', ELYSIUM_LAUNCHER: '1' };
@@ -478,20 +537,73 @@ export async function run(opts = {}) {
   /** Fortschritt in der Übergabe festhalten – ab hier setzt ein neuer Start nach einer Unterbrechung wieder an */
   const saveHandover = (handover) => writeJson(handoverFile(), handover);
 
-  /** Läuft das Kind und antwortet es? Endet es vorher, ist die Antwort sofort nein. */
-  const healthy = async (child) => {
+  /**
+   * Läuft das Kind und antwortet es – als `version`? Endet es vorher, ist die Antwort sofort nein. Die Version zählt,
+   * damit ein anderer Prozess auf dem Port (etwa ein übrig gebliebener alter Server) nichts bestätigt.
+   */
+  const healthy = async (child, version) => {
     const ac = new AbortController();
-    const ok = await Promise.race([waitHealthy(serverUrl(root, env), healthTimeoutMs, { signal: ac.signal }), child.done.then(() => false)]);
+    const ok = await Promise.race([waitHealthy(serverUrl(root, env), healthTimeoutMs, { signal: ac.signal, version }), child.done.then(() => false)]);
     ac.abort();
     return ok && !child.exited;
   };
 
+  /** Probezeit: Läuft das Kind `probationMs` lang weiter? (false, sobald es sich beendet) */
+  const survives = async (child) => {
+    const ac = new AbortController();
+    const ok = await Promise.race([
+      child.done.then(() => false),
+      sleep(probationMs, true, { signal: ac.signal }).catch(() => false),
+    ]);
+    ac.abort();
+    return ok && !child.exited;
+  };
+
+  /** Sicherung zurückspielen: 'ok', 'failed' – oder 'timeout', wenn es länger als `restoreTimeoutMs` dauert */
   const restoreDatabase = async (backup) => {
     say(`Spiele Sicherung ${backup} zurück …`);
-    const { code, signal } = await launch(restoreCommand, [...restoreArgs, backup, '--yes']).done;
-    if (code === 0) return true;
+    const child = launch(restoreCommand, [...restoreArgs, backup, '--yes']);
+    const ac = new AbortController();
+    const outcome = await Promise.race([child.done, sleep(restoreTimeoutMs, 'timeout', { signal: ac.signal }).catch(() => null)]);
+    ac.abort();
+    if (outcome === 'timeout') {
+      say(`Das Zurückspielen der Sicherung ${backup} dauert zu lange – breche ab.`, true);
+      await stopChild(child);
+      return 'timeout';
+    }
+    const { code, signal } = outcome;
+    if (code === 0) return 'ok';
     say(`Sicherung ${backup} ließ sich nicht zurückspielen (${exitCode({ code, signal })}).`, true);
-    return false;
+    return 'failed';
+  };
+  /** Zusatz zur Meldung, wenn das Zurückspielen abgebrochen wurde */
+  const TOO_SLOW = 'Das Zurückspielen der Sicherung hat zu lange gedauert und wurde abgebrochen.';
+
+  /**
+   * `previous/` wegräumen – darf nie den Start aufhalten. Lässt es sich nicht löschen (Rechte, gesperrte Datei), wird
+   * es umbenannt (räumt der Server beim nächsten Start mit den übrigen Resten weg). Klappt auch das nicht, verschwindet
+   * wenigstens die Aufzeichnung, damit niemand eine schon zurückgeholte Version für „aufbewahrt“ hält.
+   */
+  const discardPrevious = () => {
+    const dir = previousDir(root, env);
+    try {
+      remove(dir);
+      return;
+    } catch (err) {
+      say(`Die aufbewahrte Version ließ sich nicht löschen: ${err.message}`, true);
+    }
+    try {
+      fs.renameSync(dir, path.join(path.dirname(dir), `previous-weg-${Date.now()}`));
+      return;
+    } catch (err) {
+      say(`Die aufbewahrte Version ließ sich auch nicht beiseitelegen: ${err.message}`, true);
+    }
+    try {
+      fs.rmSync(path.join(dir, RECORD), { force: true });
+      fs.rmSync(path.join(dir, VERSION_FILE), { force: true });
+    } catch (err) {
+      say(`Die Aufzeichnung des Tauschs ließ sich nicht entfernen: ${err.message}`, true);
+    }
   };
 
   /**
@@ -516,29 +628,41 @@ export async function run(opts = {}) {
       text += ' Die vorherige Version ließ sich nicht vollständig wiederherstellen.';
     }
     if (step.database && !step.databaseRestored) {
-      if (await restoreDatabase(handover.backup)) {
+      const restored = await restoreDatabase(handover.backup);
+      if (restored === 'ok') {
         step.databaseRestored = true;
         saveHandover(handover);
       } else {
+        if (restored === 'timeout') text += ` ${TOO_SLOW}`;
         text += ` Die Sicherung „${handover.backup}“ muss von Hand zurückgespielt werden: npm run cli -- restore ${handover.backup}`;
       }
     }
     writeResult({ ok: false, version: handover.version, message: text });
     // Klappte das Zurückstellen nicht, bleibt die alte Version in previous/ liegen
-    if (own && filesBack) remove(previousDir(root, env));
+    if (own && filesBack) discardPrevious();
     dropHandover();
     if (stopping) return finished();
     return start();
   };
 
-  /** Neue Version starten und bestätigen – oder zurückfallen */
+  /**
+   * Neue Version starten und bestätigen – oder zurückfallen. Bestätigt ist sie erst, wenn sie als diese Version
+   * antwortet und danach die Probezeit durchläuft; beendet sie sich vorher, kommt die vorherige zurück (samt Datenbank).
+   */
   const confirm = async (handover) => {
     const child = start();
-    if (await healthy(child)) {
-      say(`Version ${handover.version} läuft.`);
-      writeResult({ ok: true, version: handover.version });
-      dropHandover();
-      return child;
+    if (await healthy(child, handover.version)) {
+      say(`Version ${handover.version} antwortet – Probezeit ${Math.round(probationMs / 1000)} Sekunden …`);
+      if (await survives(child)) {
+        say(`Version ${handover.version} läuft.`);
+        writeResult({ ok: true, version: handover.version });
+        dropHandover();
+        return child;
+      }
+      if (stopping) return child; // Übergabe bleibt: Der nächste Start prüft erneut
+      const exit = await child.done;
+      say(`Version ${handover.version} hat sich kurz nach dem Start beendet (Code ${exitCode(exit)}) – stelle ${handover.previousVersion ?? 'die vorherige Version'} wieder her …`, true);
+      return fallBack(handover, 'Die neue Version hat sich kurz nach dem Start wieder beendet.', { database: true });
     }
     // Wird der Wächter gerade beendet, bleibt die Übergabe liegen: Beim nächsten Start wird erneut geprüft
     if (stopping) return child;
@@ -588,7 +712,8 @@ export async function run(opts = {}) {
       }
     }
     if (handover.backup && !step.databaseRestored) {
-      if (await restoreDatabase(handover.backup)) {
+      const restored = await restoreDatabase(handover.backup);
+      if (restored === 'ok') {
         step.databaseRestored = true;
         saveHandover(handover);
       } else {
@@ -596,18 +721,18 @@ export async function run(opts = {}) {
         writeResult({
           ok: false,
           version: handover.version,
-          message: `Die Inhalte ließen sich nicht auf den Stand vor dem Update zurücksetzen. Bitte die Sicherung von Hand zurückspielen: npm run cli -- restore ${handover.backup}`,
+          message: `Die Inhalte ließen sich nicht auf den Stand vor dem Update zurücksetzen.${restored === 'timeout' ? ` ${TOO_SLOW}` : ''} Bitte die Sicherung von Hand zurückspielen: npm run cli -- restore ${handover.backup}`,
         });
-        remove(previousDir(root, env));
+        discardPrevious();
         dropHandover();
         return stopping ? finished() : start();
       }
     }
-    remove(previousDir(root, env));
+    discardPrevious();
     // Übergabe bleibt: Der nächste Start prüft die zurückgeholte Version
     if (stopping) return finished();
     const child = start();
-    const ok = await healthy(child);
+    const ok = await healthy(child, handover.version);
     say(ok ? `Version ${handover.version} läuft.` : `Version ${handover.version} startet nicht.`, !ok);
     writeResult(ok ? { ok: true, version: handover.version } : { ok: false, version: handover.version, message: 'Die vorherige Version startet nicht.' });
     dropHandover();

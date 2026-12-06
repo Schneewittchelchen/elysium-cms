@@ -6,7 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Handover, restorePrevious, run, serverUrl, swap, waitHealthy } from '../launcher.mjs';
 
 /** Wächter: tauscht Dateien, prüft die Gesundheit, stellt bei Fehlern zurück. */
@@ -247,6 +247,16 @@ describe('Wächter: Dateien tauschen', () => {
     expect(fs.existsSync(path.join(root, 'server/data/updates/previous/server/src/index.ts'))).toBe(true);
   });
 
+  it('Aufzeichnung und Versionsdatei werden auf die Platte geschrieben (fsync), bevor sie zählen', () => {
+    const { root, files } = oldProject();
+    const fsync = vi.spyOn(fs, 'fsyncSync');
+    cleanups.push(() => fsync.mockRestore());
+    swap(root, { mode: 'update', version: '0.6.0', staged: stagedProject(root), files, previousVersion: '0.5.0' }, {});
+    // zwei Aufzeichnungen (swapping, swapped) und .version – je Datei und Ordner
+    expect(fsync.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(fs.readdirSync(path.join(root, 'data/updates/previous')).filter((n) => n.endsWith('.tmp'))).toEqual([]);
+  });
+
   it('swap leert previous/ vorher', () => {
     const { root, files } = oldProject();
     write(path.join(root, 'data/updates/previous/uralt.txt'), 'von früher');
@@ -279,6 +289,17 @@ describe('Wächter: Gesundheit', () => {
     expect(Date.now() - started).toBeGreaterThanOrEqual(300);
   });
 
+  it('waitHealthy mit Version: zählt nur eine Antwort, die genau diese Version nennt', async () => {
+    const srv = http.createServer((req, res) => res.end(req.url === '/api/meta' ? JSON.stringify({ version: '0.5.0' }) : ''));
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    cleanups.push(() => new Promise((r) => srv.close(r)));
+    const url = `http://127.0.0.1:${(srv.address() as net.AddressInfo).port}`;
+    expect(await waitHealthy(url, 2_000, { version: '0.5.0' })).toBe(true);
+    // Ein übrig gebliebener alter Server bestätigt die neue Version nicht
+    expect(await waitHealthy(url, 600, { version: '0.6.0' })).toBe(false);
+    expect(await waitHealthy(url, 2_000)).toBe(true);
+  });
+
   it('waitHealthy gibt nach dem Zeitlimit auf, wenn nie jemand antwortet', async () => {
     const port = await freePort();
     const started = Date.now();
@@ -289,14 +310,17 @@ describe('Wächter: Gesundheit', () => {
   });
 });
 
-/** Attrappe des Servers: liefert /api/meta mit seiner Version, /restart beendet mit 75, /exit3 mit 3 */
-const fakeServer = (version: string) => `import fs from 'node:fs';
+/**
+ * Attrappe des Servers: liefert /api/meta mit seiner Version (oder `reports`), /restart beendet mit 75, /exit3 mit 3;
+ * mit `crashAfterMs` beendet sie sich so lange nach dem Start mit Code 1 (antwortet also erst und stürzt dann ab).
+ */
+const fakeServer = (version: string, { reports = version, crashAfterMs }: { reports?: string; crashAfterMs?: number } = {}) => `import fs from 'node:fs';
 import http from 'node:http';
 const version: string = ${JSON.stringify(version)};
 fs.mkdirSync('../data', { recursive: true });
 fs.appendFileSync('../data/starts.log', version + ' ' + process.env.ELYSIUM_LAUNCHER + ' ' + process.env.NODE_ENV + '\\n');
 const server = http.createServer((req, res) => {
-  if (req.url === '/api/meta') return res.end(JSON.stringify({ version }));
+  if (req.url === '/api/meta') return res.end(JSON.stringify({ version: ${JSON.stringify(reports)} }));
   if (req.url === '/restart' || req.url === '/exit3') {
     res.end('ok');
     server.close();
@@ -308,6 +332,7 @@ const server = http.createServer((req, res) => {
 });
 server.listen(Number(process.env.PORT), '127.0.0.1');
 process.on('SIGTERM', () => process.exit(0));
+${crashAfterMs === undefined ? '' : `setTimeout(() => process.exit(1), ${crashAfterMs});`}
 `;
 
 /**
@@ -315,11 +340,11 @@ process.on('SIGTERM', () => process.exit(0));
  * zählt ihre Aufrufe und merkt sich, welche Version sie ausgeführt hat; `data/restore-mode` steuert sie:
  * `fail` → Exit 1, `slow` → meldet sich in `data/restore-started` und hängt (einmalig).
  */
-async function makeProject(newVersionBroken: boolean) {
+async function makeProject(newVersionBroken: boolean, newIndex?: string) {
   const { root, files } = oldProject();
   write(path.join(root, 'server/src/index.ts'), fakeServer('0.5.0'));
   const staged = stagedProject(root);
-  write(path.join(staged, 'server/src/index.ts'), newVersionBroken ? "throw new Error('kaputt');\n" : fakeServer('0.6.0'));
+  write(path.join(staged, 'server/src/index.ts'), newIndex ?? (newVersionBroken ? "throw new Error('kaputt');\n" : fakeServer('0.6.0')));
   const tools = tmp('elysium-launcher-tools-');
   const restoreScript = path.join(tools, 'restore.mjs');
   write(
@@ -348,7 +373,9 @@ if (mode === 'slow') {
     restoreCommand: [process.execPath, [restoreScript]] as [string, string[]],
     env,
     healthTimeoutMs: 15_000,
-  };
+    // Kurze Probezeit, damit die Tests nicht je 20 Sekunden warten
+    probationMs: 500,
+  } as { root: string; command: [string, string[]]; restoreCommand: [string, string[]]; env: NodeJS.ProcessEnv; healthTimeoutMs: number; probationMs: number; restoreTimeoutMs?: number };
   return { root, env, handover, tools, options, url: `http://127.0.0.1:${port}`, updates: path.join(root, 'data/updates') };
 }
 type Project = Awaited<ReturnType<typeof makeProject>>;
@@ -364,9 +391,14 @@ function startLauncher(project: Project) {
   return { done, ac };
 }
 
-/** `beforeStart`: Zustand herstellen, den der Wächter beim Start vorfindet */
-async function launcherProject(newVersionBroken: boolean, beforeStart?: (ctx: { root: string; env: NodeJS.ProcessEnv; handover: Handover }) => void) {
-  const project = await makeProject(newVersionBroken);
+/** `beforeStart`: Zustand herstellen, den der Wächter beim Start vorfindet; `tune`: Optionen des Wächters ändern */
+async function launcherProject(
+  newVersionBroken: boolean,
+  beforeStart?: (ctx: { root: string; env: NodeJS.ProcessEnv; handover: Handover }) => void,
+  { newIndex, tune }: { newIndex?: string; tune?: (options: Project['options']) => void } = {},
+) {
+  const project = await makeProject(newVersionBroken, newIndex);
+  tune?.(project.options);
   beforeStart?.(project);
   const { done, ac } = startLauncher(project);
   return { ...project, done, ac };
@@ -571,6 +603,87 @@ run({ ...JSON.parse(process.argv[2]), stdio: 'ignore', log: () => {} }).then((co
     expect(restoreCalls(root)).toMatchObject({ calls: 1, args: ['vor-update-0.6.0', '--yes'] });
     expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
   });
+
+  it('neue Version antwortet, stürzt aber in der Probezeit ab → Rückfall samt Datenbank, result.ok === false', async () => {
+    const { root, url, handover, updates } = await launcherProject(false, undefined, {
+      newIndex: fakeServer('0.6.0', { crashAfterMs: 1_000 }),
+      tune: (o) => (o.probationMs = 5_000),
+    });
+    await waitFor(() => getJson(`${url}/api/meta`));
+    const originalIndex = read(path.join(root, 'server/src/index.ts'));
+    write(path.join(updates, 'handover.json'), JSON.stringify(handover));
+    await getJson(`${url}/restart`);
+    // Die neue Version hat geantwortet …
+    await waitFor(async () => (await getJson(`${url}/api/meta`)).body.version === '0.6.0');
+    // … und kein vorschnelles „geklappt“
+    expect(fs.existsSync(path.join(updates, 'result.json'))).toBe(false);
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: false, version: '0.6.0', message: 'Die neue Version hat sich kurz nach dem Start wieder beendet.' });
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(read(path.join(root, 'server/src/index.ts'))).toBe(originalIndex);
+    expect(restoreCalls(root)).toMatchObject({ calls: 1, args: ['vor-update-0.6.0', '--yes'] });
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+    expect(fs.existsSync(path.join(updates, 'previous'))).toBe(false);
+  });
+
+  it('antwortet auf dem Port eine andere Version, gilt die neue nicht als gestartet → Rückfall', async () => {
+    const { url, handover, updates } = await launcherProject(false, undefined, {
+      newIndex: fakeServer('0.6.0', { reports: '0.5.0' }),
+      tune: (o) => (o.healthTimeoutMs = 2_000),
+    });
+    await waitFor(() => getJson(`${url}/api/meta`));
+    write(path.join(updates, 'handover.json'), JSON.stringify(handover));
+    await getJson(`${url}/restart`);
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: false, version: '0.6.0', message: 'Die neue Version hat nach 2 Sekunden noch nicht geantwortet.' });
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+  });
+
+  it('Zurückspielen der Sicherung hängt → nach dem Zeitlimit abgebrochen, Hinweis mit Befehl, alte Version läuft', async () => {
+    const { root, url, handover, updates } = await launcherProject(true, undefined, { tune: (o) => (o.restoreTimeoutMs = 1_000) });
+    await waitFor(() => getJson(`${url}/api/meta`));
+    write(path.join(root, 'data/restore-mode'), 'slow');
+    write(path.join(updates, 'handover.json'), JSON.stringify(handover));
+    await getJson(`${url}/restart`);
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('Das Zurückspielen der Sicherung hat zu lange gedauert und wurde abgebrochen.');
+    expect(result.message).toContain('npm run cli -- restore vor-update-0.6.0');
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+  });
+
+  // Rechte lassen sich unter Windows und als root nicht so entziehen
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'previous/ lässt sich nach dem Rückfall nicht löschen → beiseitegelegt, der Wächter läuft weiter (kein Neustart in die Schleife)',
+    async () => {
+      const { root, url, updates, done } = await launcherProject(false, ({ root, env, handover }) => {
+        swap(root, handover, env);
+        write(path.join(root, 'data/updates/handover.json'), JSON.stringify({ ...handover, launcher: { phase: 'fallback', message: 'Grund X.', database: false } }));
+        // Eine Datei in previous/, die sich nicht löschen lässt
+        const junk = path.join(root, 'data/updates/previous/fest');
+        write(path.join(junk, 'datei.txt'), 'x');
+        fs.chmodSync(junk, 0o555);
+      });
+      cleanups.push(() => {
+        for (const name of fs.existsSync(updates) ? fs.readdirSync(updates) : []) {
+          const junk = path.join(updates, name, 'fest');
+          if (fs.existsSync(junk)) fs.chmodSync(junk, 0o755);
+        }
+      });
+      const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+      expect(result).toMatchObject({ ok: false, version: '0.6.0' });
+      expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+      expect(read(path.join(root, 'server/src/index.ts'))).toContain('"0.5.0"');
+      expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+      // Nicht mehr als „aufbewahrt“ zu sehen, sondern beiseitegelegt
+      expect(fs.existsSync(path.join(updates, 'previous'))).toBe(false);
+      expect(fs.readdirSync(updates).some((n) => n.startsWith('previous-weg-'))).toBe(true);
+      // Der Wächter läuft weiter
+      const state = await Promise.race([done.then(() => 'beendet'), new Promise((r) => setTimeout(() => r('läuft'), 300))]);
+      expect(state).toBe('läuft');
+    },
+  );
 
   it('Rückkehr gewünscht, aber keine vorherige Version aufbewahrt → nichts geändert, keine Datenbank zurück', async () => {
     const { root, url, updates } = await launcherProject(false, ({ root }) => {

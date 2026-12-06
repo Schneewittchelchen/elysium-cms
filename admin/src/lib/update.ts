@@ -136,6 +136,7 @@ export function errorText(error: UpdateError): string {
  */
 const LAUNCHER_TEXTS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Die neue Version hat sich beim Start sofort wieder beendet\.$/, () => 'Die neue Version hat sich beim Start sofort wieder beendet.'],
+  [/^Die neue Version hat sich kurz nach dem Start wieder beendet\.$/, () => 'Die neue Version hat sich kurz nach dem Start wieder beendet.'],
   [/^Die neue Version hat nach (\d+) Sekunden noch nicht geantwortet\.$/, (m) => `Die neue Version hat nach ${m[1]} Sekunden noch nicht geantwortet.`],
   [/^Die Dateien der neuen Version ließen sich nicht einsetzen\.$/, () => 'Die Dateien der neuen Version ließen sich nicht einsetzen.'],
   [/^Die vorherige Version ließ sich nicht vollständig wiederherstellen\.$/, () => 'Die vorherige Version ließ sich nicht vollständig wiederherstellen.'],
@@ -144,6 +145,7 @@ const LAUNCHER_TEXTS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Die Angaben zum Update waren unvollständig\.$/, () => 'Die Angaben zum Update waren unvollständig.'],
   [/^Das Update wurde unterbrochen\.$/, () => 'Das Update wurde unterbrochen.'],
   [/^Es wurde nichts verändert\.$/, () => 'Es wurde nichts verändert.'],
+  [/^Das Zurückspielen der Sicherung hat zu lange gedauert und wurde abgebrochen\.$/, () => 'Das Zurückspielen der Sicherung hat zu lange gedauert und wurde abgebrochen.'],
   [/^Die Inhalte ließen sich nicht auf den Stand vor dem Update zurücksetzen\.$/, () => 'Die Inhalte ließen sich nicht auf den Stand vor dem Update zurücksetzen.'],
   [/^Bitte die Sicherung von Hand zurückspielen: (.+)$/, (m) => `Bitte die Sicherung von Hand zurückspielen: ${m[1]}`],
   [/^Die Sicherung „(.+)“ muss von Hand zurückgespielt werden: (.+)$/, (m) => `Die Sicherung „${m[1]}“ muss von Hand zurückgespielt werden: ${m[2]}`],
