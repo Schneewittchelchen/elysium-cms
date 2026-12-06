@@ -1,4 +1,4 @@
-import { stripGps } from '../lib/exif';
+import { stripLocation, swapsSides } from '../lib/exif';
 import fs from 'node:fs';
 import path from 'node:path';
 import { imageSize } from 'image-size';
@@ -141,7 +141,7 @@ export class MediaService {
   store(input: Buffer, originalName: string, userId: number | null, folderId: number | null = null): MediaRecord {
     if (folderId !== null) this.requireFolder(folderId);
     // Fotos ohne Standort speichern: Das Original ist öffentlich abrufbar
-    const buf = stripGps(input);
+    const { buf, orientation } = stripLocation(input);
     if (buf.length === 0) throw badRequest('Die Datei ist leer.');
     if (buf.length > MAX_UPLOAD_BYTES) throw badRequest('Die Datei ist zu groß (max. 25 MB).');
     const type = detectType(buf);
@@ -152,8 +152,8 @@ export class MediaService {
     if (type.mime.startsWith('image/')) {
       try {
         const dim = imageSize(buf);
-        width = dim.width ?? null;
-        height = dim.height ?? null;
+        // Hochkant fotografiert, aber quer gespeichert: Maße so, wie das Bild angezeigt wird (und Varianten entstehen)
+        [width, height] = swapsSides(orientation) ? [dim.height ?? null, dim.width ?? null] : [dim.width ?? null, dim.height ?? null];
       } catch {
         throw badRequest('Das Bild konnte nicht gelesen werden.');
       }
@@ -320,6 +320,44 @@ export class MediaService {
       else return null;
     }
     return parentId;
+  }
+
+  /**
+   * Maße gedrehter Fotos nachträglich richtigstellen (bis 0.6.0 wurden sie so gespeichert, wie sie in der Datei liegen,
+   * nicht wie sie angezeigt werden). Rechnet aus der Datei nach – mehrfaches Ausführen ändert nichts mehr.
+   * Gibt zurück, wie viele Bilder korrigiert wurden.
+   */
+  fixRotatedSizes(): number {
+    const rows = this.db
+      .prepare("SELECT id, filename, width, height FROM media WHERE mime IN ('image/jpeg', 'image/png', 'image/webp', 'image/avif') AND width IS NOT NULL AND height IS NOT NULL")
+      .all() as { id: number; filename: string; width: number; height: number }[];
+    const set = this.db.prepare('UPDATE media SET width = ?, height = ? WHERE id = ?');
+    let fixed = 0;
+    for (const row of rows) {
+      try {
+        const file = path.join(this.uploadsDir, row.filename);
+        // Bei JPEG steht die Ausrichtung am Dateianfang; WebP und PNG können sie auch hinter den Bilddaten tragen
+        let head: Buffer;
+        if (row.filename.endsWith('.jpg')) {
+          const fd = fs.openSync(file, 'r');
+          try {
+            head = Buffer.alloc(Math.min(fs.fstatSync(fd).size, 256 * 1024));
+            fs.readSync(fd, head, 0, head.length, 0);
+          } finally {
+            fs.closeSync(fd);
+          }
+        } else head = fs.readFileSync(file);
+        if (!swapsSides(stripLocation(head).orientation)) continue;
+        const dim = imageSize(row.filename.endsWith('.jpg') ? fs.readFileSync(file) : head);
+        if (!dim.width || !dim.height || (row.width === dim.height && row.height === dim.width)) continue;
+        set.run(dim.height, dim.width, row.id);
+        this.clearVariants(row.filename);
+        fixed++;
+      } catch {
+        /* Datei fehlt oder ist unlesbar – bleibt, wie es ist */
+      }
+    }
+    return fixed;
   }
 
   getByFilename(filename: string): MediaRecord | null {

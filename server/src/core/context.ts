@@ -88,6 +88,12 @@ export function createContext(
   extensions.setPageAccess((req, pageId) => !!req.auth && pages.exists(pageId) && pages.isWithin(pageId, req.auth.user.pageMounts));
   const elements = new ElementService(db);
   const media = new MediaService(db, config.uploadsDir);
+  // Einmalig: Maße gedrehter Fotos richtigstellen (bis 0.6.0 ohne Rücksicht auf die Ausrichtung gespeichert)
+  if (!config.trial && settings.isInstalled() && !settings.get('media_rotation_fixed', false)) {
+    const fixed = media.fixRotatedSizes();
+    if (fixed) log.info({ fixed }, 'Maße gedrehter Fotos korrigiert');
+    settings.set('media_rotation_fixed', true);
+  }
   const translations = new TranslationService(db, pages);
   const versions = new VersionService(db);
   const records = new RecordService(db, (key) => contentTypes.get(key)?.fields ?? null);

@@ -1,0 +1,135 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createTestApp, type TestApp } from './helpers';
+
+/** Hochgeladene Bilder: Standort entfernen (alle Formate), Ausrichtung beachten. */
+let t: TestApp;
+afterEach(async () => {
+  await t?.close();
+});
+
+async function upload(name: string, buf: Buffer) {
+  const boundary = '----elysium';
+  const res = await t.req({
+    method: 'POST',
+    url: '/api/admin/media',
+    cookie: t.token,
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+    payload: Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: application/octet-stream\r\n\r\n`), buf, Buffer.from(`\r\n--${boundary}--\r\n`)]),
+  });
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json() as { id: number; filename: string; width: number; height: number };
+}
+const stored = (filename: string) => fs.readFileSync(path.join(t.ctx.config.uploadsDir, filename));
+
+// Die Sekunden der Koordinaten (4242/100) als Bytes, in beiden Byte-Reihenfolgen
+const le = Buffer.alloc(8);
+le.writeUInt32LE(4242, 0);
+le.writeUInt32LE(100, 4);
+const be = Buffer.alloc(8);
+be.writeUInt32BE(4242, 0);
+be.writeUInt32BE(100, 4);
+const hasCoordinates = (b: Buffer) => b.includes(le) || b.includes(be);
+const EXIF = { IFD0: { Make: 'Testkamera' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '51/1 13/1 4242/100', GPSLongitudeRef: 'E', GPSLongitude: '6/1 46/1 4343/100' } };
+const XMP =
+  '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+  '<rdf:Description rdf:about="" xmlns:exif="http://ns.adobe.com/exif/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" ' +
+  'exif:GPSLatitude="51,13.707N" exif:GPSLongitude="6,46.7238E" photoshop:City="Musterstadt"><exif:GPSAltitude>123/1</exif:GPSAltitude>' +
+  '<dc:creator><rdf:Seq><rdf:li>Fotografin Muster</rdf:li></rdf:Seq></dc:creator></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>';
+const base = (fmt: 'jpeg' | 'png' | 'webp' | 'avif') => sharp({ create: { width: 40, height: 20, channels: 3, background: '#a33' } })[fmt]();
+
+describe('Standort in Fotos', () => {
+  it('WebP, PNG und AVIF werden ohne GPS gespeichert – Kamera-Angaben, Ausrichtung und Bild bleiben', async () => {
+    t = await createTestApp();
+    for (const fmt of ['webp', 'png', 'avif'] as const) {
+      const photo = await base(fmt).withExif(EXIF).toBuffer();
+      expect(hasCoordinates(photo), fmt).toBe(true);
+      const file = await upload(`foto.${fmt}`, photo);
+      const out = stored(file.filename);
+      expect(hasCoordinates(out), fmt).toBe(false);
+      // nicht neu kodiert: gleiche Größe, Kamera-Angabe noch da, Bild lässt sich lesen
+      expect(out.length, fmt).toBe(photo.length);
+      expect(out.includes(Buffer.from('Testkamera')), fmt).toBe(true);
+      const meta = await sharp(out).metadata();
+      expect([meta.width, meta.height], fmt).toEqual([40, 20]);
+      // auch über die öffentliche Adresse
+      expect(hasCoordinates((await t.app.inject({ method: 'GET', url: `/uploads/${file.filename}` })).rawPayload), fmt).toBe(false);
+    }
+  });
+
+  it('Standort im XMP (JPEG, PNG, WebP, AVIF) wird entfernt, andere XMP-Angaben bleiben', async () => {
+    t = await createTestApp();
+    for (const fmt of ['jpeg', 'png', 'webp', 'avif'] as const) {
+      const photo = await base(fmt).withXmp(XMP).toBuffer();
+      const file = await upload(`xmp.${fmt}`, photo);
+      const xmp = (await sharp(stored(file.filename)).metadata()).xmp?.toString('utf8') ?? '';
+      expect(xmp, fmt).toContain('Fotografin Muster');
+      expect(xmp, fmt).not.toMatch(/GPS|51,13|Musterstadt|123\/1/);
+    }
+  });
+
+  it('Animierte WebP bleiben animiert, die JPEG-Ausrichtung bleibt erhalten', async () => {
+    t = await createTestApp();
+    const frame = (c: string) => sharp({ create: { width: 20, height: 20, channels: 3, background: c } }).png().toBuffer();
+    const anim = await sharp([await frame('#f00'), await frame('#00f')], { join: { animated: true } }).webp().withExif(EXIF).toBuffer();
+    const file = await upload('anim.webp', anim);
+    expect(hasCoordinates(stored(file.filename))).toBe(false);
+    expect((await sharp(stored(file.filename), { animated: true }).metadata()).pages).toBe(2);
+
+    const turned = await base('jpeg').withExif(EXIF).withMetadata({ orientation: 6 }).toBuffer();
+    const jpg = await upload('hoch.jpg', turned);
+    expect(hasCoordinates(stored(jpg.filename))).toBe(false);
+    expect((await sharp(stored(jpg.filename)).metadata()).orientation).toBe(6);
+  });
+});
+
+describe('Ausrichtung (EXIF)', () => {
+  /** Querformat 400 × 200: links rot, rechts blau – mit Ausrichtung 6 angezeigt als 200 × 400, oben rot, unten blau */
+  async function turnedPhoto(orientation: number) {
+    const square = (c: string) => sharp({ create: { width: 200, height: 200, channels: 3, background: c } }).png().toBuffer();
+    return sharp({ create: { width: 400, height: 200, channels: 3, background: '#000' } })
+      .composite([
+        { input: await square('#ff0000'), left: 0, top: 0 },
+        { input: await square('#0000ff'), left: 200, top: 0 },
+      ])
+      .jpeg()
+      .withMetadata({ orientation })
+      .toBuffer();
+  }
+
+  it('speichert Breite und Höhe so, wie das Bild angezeigt wird, und schneidet um den Fokuspunkt zu', async () => {
+    t = await createTestApp();
+    const m = await upload('hochkant.jpg', await turnedPhoto(6));
+    expect([m.width, m.height]).toEqual([200, 400]);
+
+    // Nie größer als das Original – gemessen an der angezeigten Breite
+    const wide = await t.app.inject({ method: 'GET', url: `/uploads/${m.filename}?w=300` });
+    expect((await sharp(wide.rawPayload).metadata()).width).toBe(200);
+
+    // Fokus ganz unten (blau): ein breiter Streifen muss ganz blau sein
+    await t.req({ method: 'PATCH', url: `/api/admin/media/${m.id}`, cookie: t.token, payload: { focusX: 0.5, focusY: 1 } });
+    const crop = await t.app.inject({ method: 'GET', url: `/uploads/${m.filename}?w=200&h=100` });
+    expect(crop.statusCode).toBe(200);
+    const { channels } = await sharp(crop.rawPayload).stats();
+    expect(channels[2]!.mean).toBeGreaterThan(200);
+    expect(channels[0]!.mean).toBeLessThan(50);
+
+    // AVIF dreht nicht per EXIF, sondern mit einer eigenen Angabe („irot“) – auch die zählt
+    const avif = await upload('hochkant.avif', await base('avif').withMetadata({ orientation: 6 }).toBuffer());
+    expect([avif.width, avif.height]).toEqual([20, 40]);
+  });
+
+  it('korrigiert die Maße schon gespeicherter gedrehter Fotos beim Start (einmalig, wiederholbar)', async () => {
+    t = await createTestApp();
+    const m = await upload('alt.jpg', await turnedPhoto(6));
+    const straight = await upload('gerade.jpg', await turnedPhoto(1));
+    // So hatte 0.6.0 gespeichert: Maße wie in der Datei
+    t.ctx.db.prepare('UPDATE media SET width = 400, height = 200 WHERE id = ?').run(m.id);
+    expect(t.ctx.media.fixRotatedSizes()).toBe(1);
+    expect(t.ctx.media.get(m.id)).toMatchObject({ width: 200, height: 400 });
+    expect(t.ctx.media.get(straight.id)).toMatchObject({ width: 400, height: 200 });
+    expect(t.ctx.media.fixRotatedSizes()).toBe(0);
+  });
+});
