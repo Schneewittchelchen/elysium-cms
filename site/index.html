@@ -437,6 +437,33 @@
   };
   burger.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
   for (const a of document.querySelectorAll('#menu a')) a.addEventListener('click', () => setMenu(false));
+  // Fragen weich auf- und zuklappen (ohne JavaScript oder mit „weniger Bewegung“ klappt es wie gewohnt)
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'animate' in Element.prototype) {
+    for (const d of document.querySelectorAll('#faq details')) {
+      const s = d.querySelector('summary');
+      const body = d.querySelector('p');
+      let anim = null;
+      s.addEventListener('click', (e) => {
+        e.preventDefault();
+        const from = d.offsetHeight;
+        if (anim) anim.cancel();
+        const closing = d.open && !d.classList.contains('closing');
+        if (closing) {
+          d.classList.add('closing');
+          const to = s.offsetHeight + (d.offsetHeight - d.clientHeight);
+          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 220, easing: 'cubic-bezier(.4,0,.2,1)' });
+          anim.onfinish = () => { d.open = false; d.classList.remove('closing'); anim = null; };
+        } else {
+          d.classList.remove('closing');
+          d.open = true;
+          const to = d.offsetHeight;
+          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 260, easing: 'cubic-bezier(.2,0,0,1)' });
+          body?.animate({ opacity: [0, 1], transform: ['translateY(-4px)', 'none'] }, { duration: 260, easing: 'ease-out' });
+          anim.onfinish = () => { anim = null; };
+        }
+      });
+    }
+  }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
   matchMedia('(min-width: 901px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
   for (const b of document.querySelectorAll('[data-copy]')) {

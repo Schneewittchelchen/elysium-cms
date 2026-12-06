@@ -176,11 +176,12 @@ pre .k{color:var(--ink);font-weight:500}pre .s{color:var(--brand)}pre .c{color:v
 .ends span{color:var(--ink3)}
 /* FAQ */
 .faq{display:grid;gap:10px;max-width:840px}
-details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 18px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 18px;overflow:hidden}
 summary{cursor:pointer;padding:16px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"+";color:var(--ink3);font-weight:400;font-size:20px;line-height:1}
-details[open] summary::after{content:"–"}
+summary::after{content:"+";color:var(--ink3);font-weight:400;font-size:20px;line-height:1;transition:transform .25s ease}
+details[open]:not(.closing) summary::after{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){summary::after{transition:none}}
 details p{color:var(--ink2);padding-bottom:16px;font-size:15px}
 /* Install + end */
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:s}
