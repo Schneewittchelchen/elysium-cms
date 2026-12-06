@@ -338,3 +338,51 @@ describe('Update-API', () => {
     expect((await t.req({ method: 'GET', url: '/api/admin/update/badge' })).statusCode).toBe(401);
   });
 });
+
+describe('Ergebnis des Wächters ins Protokoll', () => {
+  /** Dienst mit Protokoll-Attrappe; `result.json` legt der Wächter in `<Datenordner>/updates/` ab */
+  async function withAudit() {
+    t = await createTestApp({ config: { projectDir: tmpDir() } });
+    const audit = vi.fn();
+    const updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: t.ctx.config, fetchReleases: async () => [], installed: '0.5.1', audit });
+    const resultFile = path.join(t.ctx.config.dataDir, 'updates', 'result.json');
+    const writeResult = () => {
+      fs.mkdirSync(path.dirname(resultFile), { recursive: true });
+      fs.writeFileSync(resultFile, JSON.stringify({ ok: true, version: '0.5.1', at: '2026-12-06T14:30:59.724Z' }));
+    };
+    return { updates, audit, writeResult };
+  }
+
+  it('was eine Statusabfrage als Ergebnis zeigt, steht auch im Protokoll – auch wenn es erst während der Abfrage erscheint', async () => {
+    const { updates, audit, writeResult } = await withAudit();
+    // Der Wächter schreibt result.json, während die Abfrage noch läuft (hier: beim Blick auf den Fortschritt)
+    let written = false;
+    updates.setProgressSource(() => {
+      if (!written) writeResult();
+      written = true;
+      return null;
+    });
+    const status = await updates.status();
+    if (status.lastResult) expect(audit).toHaveBeenCalledWith(null, 'system.update', 'Update auf Version 0.5.1 abgeschlossen');
+    // Danach genau ein Eintrag, egal wie oft gefragt wird
+    await updates.status();
+    await updates.status();
+    expect(audit).toHaveBeenCalledTimes(1);
+    updates.close();
+  });
+
+  it('meldet ein Ergebnis auch ohne Statusabfrage – kurz nach dem Start von selbst', async () => {
+    const { updates, audit, writeResult } = await withAudit();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      updates.report(); // beim Start: Der Wächter hat result.json noch nicht geschrieben
+      updates.start();
+      writeResult(); // … das tut er erst, wenn die neue Version antwortet
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(audit).toHaveBeenCalledWith(null, 'system.update', 'Update auf Version 0.5.1 abgeschlossen');
+      updates.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

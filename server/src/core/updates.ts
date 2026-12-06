@@ -324,12 +324,13 @@ export class UpdateService {
   }
 
   /**
-   * Schreibt das Ergebnis des letzten Updates (oder der Rückkehr) einmal ins Aktivitätsprotokoll – beim Start und bei
-   * jeder Statusabfrage aufgerufen; gemerkt wird der Zeitpunkt des Ergebnisses. Wirft nie.
+   * Schreibt das Ergebnis des letzten Updates (oder der Rückkehr) einmal ins Aktivitätsprotokoll – beim Start, bei
+   * jeder Statusabfrage (mit genau dem Ergebnis, das sie zeigt) und regelmäßig von selbst (`start`): Der Wächter
+   * schreibt `result.json` erst, wenn der neue Server schon läuft. Gemerkt wird der Zeitpunkt des Ergebnisses. Wirft nie.
    */
-  report(): void {
+  report(latest?: UpdateStatus['lastResult']): void {
     try {
-      const result = this.lastResult();
+      const result = latest === undefined ? this.lastResult() : latest;
       if (!result || this.settings.get<string | null>(REPORTED_KEY, null) === result.at) return;
       this.settings.set(REPORTED_KEY, result.at);
       const run = readLastRun(this.config);
@@ -386,7 +387,9 @@ export class UpdateService {
   }
 
   async status(): Promise<UpdateStatus> {
-    this.report();
+    // Einmal lesen: Was die Abfrage als Ergebnis zeigt, kommt auch ins Protokoll (der Wächter kann es jederzeit schreiben)
+    const lastResult = this.lastResult();
+    this.report(lastResult);
     const newer = this.newer();
     return {
       installed: this.installed,
@@ -396,15 +399,21 @@ export class UpdateService {
       blockers: this.blockers(),
       changedFiles: await this.changedFiles(),
       progress: this.progress(),
-      lastResult: this.lastResult(),
+      lastResult,
       previous: this.previous(),
     };
   }
 
-  /** Wie die Sicherungen: erste Prüfung nach 2 Minuten, dann stündlich nachsehen (geprüft wird höchstens täglich) */
+  /**
+   * Wie die Sicherungen: erste Prüfung nach 2 Minuten, dann stündlich nachsehen (geprüft wird höchstens täglich).
+   * Dabei auch das Ergebnis eines Updates protokollieren, falls bis dahin niemand den Stand abgefragt hat.
+   */
   start(): void {
     if (!this.config.updateCheck || this.closed || this.timer) return;
-    const tick = () => void this.check(false);
+    const tick = () => {
+      this.report();
+      void this.check(false);
+    };
     this.first = setTimeout(tick, 2 * 60_000);
     this.first.unref();
     this.timer = setInterval(tick, HOUR);
