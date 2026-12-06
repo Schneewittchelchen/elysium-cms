@@ -289,22 +289,29 @@ if (!fromSource) {
     s.stop(`Version ${release.version} heruntergeladen und geprüft`);
   } catch (err) {
     if (!(err instanceof ReleaseError)) throw err;
-    s.stop('Die neueste Version ließ sich nicht herunterladen', 1);
-    p.log.warn(err.message);
-    if (err.detail) p.log.message(`Einzelheiten: ${err.detail}`);
     if (!template) {
+      s.stop(err.noRelease ? 'Noch keine veröffentlichte Version' : 'Die neueste Version ließ sich nicht herunterladen', 1);
+      if (!err.noRelease) p.log.warn(err.message);
       p.cancel(NO_TEMPLATE);
       process.exit(1);
     }
-    const fallback = 'Stattdessen kann ich den Stand installieren, mit dem dieser Installer geliefert wurde. Er funktioniert genauso – nur kann das erste Update dann nicht erkennen, ob jemand Programmdateien verändert hat.';
-    if (configFile) {
-      p.log.warn(`${fallback} Das mache ich jetzt.`);
+    if (err.noRelease) {
+      // Der Normalfall, bis das erste Release mit Paket erscheint – kein Fehler, keine Rückfrage
+      s.stop('Noch keine veröffentlichte Version – nehme den mitgelieferten Stand.');
     } else {
-      p.log.message(fallback);
-      if (!bail(await p.confirm({ message: 'Den mitgelieferten Stand installieren?', initialValue: true }))) {
-        if (!targetExisted) fs.rmSync(target, { recursive: true, force: true });
-        p.cancel('Abgebrochen – es wurde nichts angelegt.');
-        process.exit(1);
+      s.stop('Die neueste Version ließ sich nicht herunterladen', 1);
+      p.log.warn(err.message);
+      if (err.detail) p.log.message(`Einzelheiten: ${err.detail}`);
+      const fallback = 'Stattdessen kann ich den Stand installieren, mit dem dieser Installer geliefert wurde. Er funktioniert genauso – nur kann das erste Update dann nicht erkennen, ob jemand Programmdateien verändert hat.';
+      if (configFile) {
+        p.log.warn(`${fallback} Das mache ich jetzt.`);
+      } else {
+        p.log.message(fallback);
+        if (!bail(await p.confirm({ message: 'Den mitgelieferten Stand installieren?', initialValue: true }))) {
+          if (!targetExisted) fs.rmSync(target, { recursive: true, force: true });
+          p.cancel('Abgebrochen – es wurde nichts angelegt.');
+          process.exit(1);
+        }
       }
     }
   }

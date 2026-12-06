@@ -27,6 +27,7 @@ type ReleaseModule = {
   extractRelease: (tarball: string, intoDir: string, expectedRoot: string) => Promise<string>;
   verifyChecksum: (tarball: string, line: string) => Promise<void>;
   feedFile: (env: Record<string, string | undefined>) => string | null;
+  installRelease: (target: string, opts: { feed: string | null }) => Promise<{ version: string }>;
 };
 const loadModule = async () => (await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'create-elysium-cms', 'release.mjs')).href)) as ReleaseModule;
 
@@ -164,6 +165,9 @@ describe('Installer: Release-Paket', { timeout: 120_000 }, () => {
     const { status, output, target } = install([], { ELYSIUM_UPDATE_FEED: writeFeed([release('0.6.0', bad)]) });
     expect(status, output).toBe(0);
     expect(output).toContain('beschädigt');
+    // Ein echter Fehler wird als solcher gemeldet, mit dem Hinweis auf den Rückfall
+    expect(output).toContain('Die neueste Version ließ sich nicht herunterladen');
+    expect(output).toContain('Stattdessen kann ich den Stand installieren');
     expect(fs.existsSync(path.join(target, '.elysium', 'manifest.json'))).toBe(false);
     expect(fs.existsSync(path.join(target, 'server', 'src', 'index.ts'))).toBe(true);
   });
@@ -171,7 +175,10 @@ describe('Installer: Release-Paket', { timeout: 120_000 }, () => {
   it('fällt auf den mitgelieferten Stand zurück, wenn es noch kein Release-Paket gibt', () => {
     const { status, output, target } = install([], { ELYSIUM_UPDATE_FEED: writeFeed([]) });
     expect(status, output).toBe(0);
-    expect(output).toContain('noch kein');
+    // Bis zum ersten Release der Normalfall: eine ruhige Zeile, keine Warnung, kein Hinweis auf einen Fehler
+    expect(output).toContain('Noch keine veröffentlichte Version – nehme den mitgelieferten Stand.');
+    expect(output).not.toContain('ließ sich nicht herunterladen');
+    expect(output).not.toContain('Stattdessen kann ich');
     expect(fs.existsSync(path.join(target, 'server', 'src', 'index.ts'))).toBe(true);
     expect(fs.existsSync(path.join(target, '.elysium', 'manifest.json'))).toBe(false);
   });
@@ -188,6 +195,15 @@ describe('Installer: Bausteine', () => {
     expect(feedFile({ ELYSIUM_UPDATE_FEED: file, NODE_ENV: 'production' })).toBeNull();
     expect(feedFile({ ELYSIUM_UPDATE_FEED: file, NODE_ENV: 'staging' })).toBeNull();
     expect(feedFile({ NODE_ENV: 'test' })).toBeNull();
+  });
+
+  it('installRelease: „noch kein Release“ ist als solches erkennbar (ruhiger Weg), ein kaputtes Paket nicht', async () => {
+    const { installRelease } = await loadModule();
+    const none = await installRelease(path.join(fresh('t'), 'site'), { feed: writeFeed([]) }).catch((e: unknown) => e);
+    expect(none).toMatchObject({ name: 'ReleaseError', noRelease: true });
+    const bad = fakePackage('0.6.0', { 'package.json': pkgJson('0.6.0') }, { tamper: true });
+    const broken = await installRelease(path.join(fresh('t'), 'site'), { feed: writeFeed([release('0.6.0', bad)]) }).catch((e: unknown) => e);
+    expect(broken).toMatchObject({ name: 'ReleaseError', noRelease: false });
   });
 
   it('pickRelease: stabil vor Pre-Release, ohne Entwürfe und unvollständige Pakete', async () => {

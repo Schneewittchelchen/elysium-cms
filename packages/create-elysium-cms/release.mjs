@@ -36,12 +36,17 @@ const LIST_TIMEOUT_MS = 15_000;
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 const HEX = /^[0-9a-f]{64}$/i;
 
-/** Ein Fehler mit verständlichem Grund (`message`, deutsch, ohne Technik) und den Einzelheiten für Neugierige */
+/**
+ * Ein Fehler mit verständlichem Grund (`message`, deutsch, ohne Technik) und den Einzelheiten für Neugierige.
+ * `noRelease`: Es gibt schlicht noch keine veröffentlichte Version mit Paket – kein Fehler im eigentlichen Sinn
+ * (so ist es, bis das erste Release erscheint); der Installer nimmt dann ohne Rückfrage den mitgelieferten Stand.
+ */
 export class ReleaseError extends Error {
-  constructor(message, detail) {
+  constructor(message, detail, { noRelease = false } = {}) {
     super(message);
     this.name = 'ReleaseError';
     this.detail = detail;
+    this.noRelease = noRelease;
   }
 }
 
@@ -373,7 +378,7 @@ export async function installRelease(target, { feed = feedFile(), onStatus = () 
   fs.mkdirSync(target, { recursive: true });
   const raw = await fetchReleases(feed);
   const release = pickRelease(raw, { feed: !!feed });
-  if (!release) throw new ReleaseError(REASONS.none);
+  if (!release) throw new ReleaseError(REASONS.none, undefined, { noRelease: true });
   onStatus(release.version);
 
   const feedDir = feed ? path.dirname(feed) : null;
