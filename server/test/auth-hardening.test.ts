@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, ADMIN, type TestApp } from './helpers';
+import { totpAt, totpStep } from '../src/auth/totp';
 
 /** Prüfrunde 0.6.1: Tokens nach Kontowiederherstellung, Anmelde-Bremse bei IPv6, Übersetzungs-Status, Rollen, Token-Liste */
 let t: TestApp;
@@ -41,7 +42,12 @@ const delivery = (bearer: string, preview = false) =>
 describe('AUTH-1: Tokens nach Passwortwechsel und Zurücksetzen', () => {
   it('Ein Token anzulegen braucht das aktuelle Passwort', async () => {
     t = await createTestApp();
-    expect((await api('POST', '/api/admin/tokens', { name: 'x', scope: 'mcp' })).statusCode).toBe(422);
+    // Wie beim Ändern der E-Mail-Adresse: ohne Passwort 400 mit Hinweis
+    const missing = await api('POST', '/api/admin/tokens', { name: 'x', scope: 'mcp' });
+    const emailChange = await api('PATCH', '/api/auth/me', { name: ADMIN.name, email: 'neu@example.com' });
+    expect(missing.statusCode).toBe(400);
+    expect(missing.json().error).toBe(emailChange.json().error);
+    expect(missing.statusCode).toBe(emailChange.statusCode);
     expect((await api('POST', '/api/admin/tokens', { name: 'x', scope: 'mcp', currentPassword: 'falsch-falsch' })).statusCode).toBe(400);
     expect((await api('POST', '/api/admin/tokens', { name: 'x', scope: 'mcp', currentPassword: ADMIN.password })).statusCode).toBe(200);
   });
@@ -91,6 +97,32 @@ describe('AUTH-1: Tokens nach Passwortwechsel und Zurücksetzen', () => {
     expect(await agentWorks(agent)).toBe(false);
     expect((await delivery(preview, true)).statusCode).toBe(401);
   });
+
+  it('Authenticator-App einschalten und einen Passkey entfernen widerrufen Agent- und Preview-Tokens', async () => {
+    t = await createTestApp();
+    const r = await role('Tokenverwalter', ['pages.view', 'pages.edit', 'tokens.manage']);
+    const victim = await user('victim@example.com', [r]);
+    const agent = await token('mcp', victim.cookie, PW);
+    const preview = await token('preview', victim.cookie, PW);
+    const setup = await api('POST', '/api/auth/totp/setup', { currentPassword: PW }, victim.cookie);
+    expect(setup.statusCode, setup.body).toBe(200);
+    const enable = await api('POST', '/api/auth/totp/enable', { code: totpAt(setup.json().secret, totpStep()) }, victim.cookie);
+    expect(enable.statusCode, enable.body).toBe(200);
+    expect(enable.json().revokedTokens).toBe(2);
+    expect(await agentWorks(agent)).toBe(false);
+    expect((await delivery(preview, true)).statusCode).toBe(401);
+
+    // Ein Passkey (etwa einer, den ein Fremder angelegt hat) wird entfernt
+    const agent2 = await token('mcp', victim.cookie, PW);
+    t.ctx.db
+      .prepare("INSERT INTO passkeys (user_id, credential_id, public_key, alg, rp_id, name, created_at) VALUES (?, 'cred-x', 'key', -7, 'localhost', 'Fremd', ?)")
+      .run(victim.id, new Date().toISOString());
+    const pk = (t.ctx.db.prepare('SELECT id FROM passkeys WHERE user_id = ?').get(victim.id) as { id: number }).id;
+    const removed = await api('DELETE', `/api/auth/passkeys/${pk}`, undefined, victim.cookie);
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect(removed.json().revokedTokens).toBe(1);
+    expect(await agentWorks(agent2)).toBe(false);
+  });
 });
 
 describe('AUTH-2: Anmelde-Bremse mit IPv6', () => {
@@ -116,6 +148,25 @@ describe('AUTH-2: Anmelde-Bremse mit IPv6', () => {
     }
     expect(lockedUntil()).not.toBeNull();
     expect((await login(ADMIN.password, '203.0.113.7')).statusCode).toBe(401);
+  });
+
+  it('Mit wenigen /48-Netzen (9) bleibt es bei etwa 50 Versuchen – diese Netze pausieren, niemand sonst wird ausgesperrt', async () => {
+    t = await createTestApp();
+    // Jeder Versuch aus einem frischen /64 – so greift die Pause je /64 (5) und je /48 (20) noch nicht
+    let tries = 0;
+    for (let round = 0; tries < 50; round++) {
+      for (let net = 1; net <= 9 && tries < 50; net++, tries++) {
+        expect((await login('falsch-falsch-1', `2001:db8:${net.toString(16)}:${round.toString(16)}::1`)).statusCode).toBe(401);
+      }
+    }
+    // Alle neun Netze pausieren jetzt für dieses Konto – auch aus frischen /64 und mit dem richtigen Passwort
+    for (let net = 1; net <= 9; net++) expect((await login(ADMIN.password, `2001:db8:${net.toString(16)}:ff::9`)).statusCode).toBe(401);
+    expect(lockedUntil()).toBeNull();
+    // Ein Tippfehler der echten Person aus einem zehnten Netz sperrt das Konto nicht
+    expect((await login('vertippt-1234', '2001:db8:a::1')).statusCode).toBe(401);
+    expect(lockedUntil()).toBeNull();
+    expect((await login(ADMIN.password, '2001:db8:a::1')).statusCode).toBe(200);
+    expect((await login(ADMIN.password, '203.0.113.7')).statusCode).toBe(200);
   });
 
   it('Zugriffsbegrenzung zählt ein IPv6-/64-Netz als einen Absender', async () => {

@@ -110,8 +110,8 @@ export function destroyUserSessions(db: DB, userId: number, exceptSessionId?: st
 }
 
 /**
- * Agent- und Preview-Tokens eines Kontos widerrufen – beim Passwortwechsel, beim Neusetzen des Passworts und beim
- * Zurücksetzen des Anmeldeschutzes. Sonst überlebte ein Token, den jemand mit einer gekaperten Sitzung angelegt hat,
+ * Agent- und Preview-Tokens eines Kontos widerrufen – beim Passwortwechsel, beim Neusetzen des Passworts, beim
+ * Zurücksetzen des Anmeldeschutzes, beim Einschalten der Authenticator-App und beim Entfernen eines Passkeys. Sonst überlebte ein Token, den jemand mit einer gekaperten Sitzung angelegt hat,
  * jeden Schritt, mit dem man das Konto zurückholt. Delivery-Tokens bleiben: Sie zeigen nur Veröffentlichtes (was die
  * Website ohnehin zeigt) und stecken meist in der Website selbst – sie zu widerrufen, nähme die Website offline.
  * Gibt die Zahl der widerrufenen Tokens zurück.

@@ -43,7 +43,7 @@ async function changePassword() {
     const res = await http.post<{ revokedTokens?: number }>('/api/auth/password', { currentPassword: pw.current, newPassword: pw.next });
     Object.assign(pw, { current: '', next: '', confirm: '' });
     // Agent- und Preview-Tokens enden mit dem alten Passwort (Delivery-Tokens bleiben)
-    if (res.revokedTokens) toast.success(`Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen (${res.revokedTokens})`);
+    if (res.revokedTokens) toast.success(`Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen (${res.revokedTokens}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.`);
     else toast.success('Passwort geändert – andere Sitzungen wurden abgemeldet');
   } catch (err) {
     const fields = fieldErrors(err);

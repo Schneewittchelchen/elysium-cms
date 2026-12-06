@@ -104,9 +104,11 @@ async function enable() {
   setup.error = '';
   setup.busy = true;
   try {
-    const res = await http.post<{ recoveryCodes: string[] }>('/api/auth/totp/enable', { code: setup.code });
+    const res = await http.post<{ recoveryCodes: string[]; revokedTokens?: number }>('/api/auth/totp/enable', { code: setup.code });
     setup.open = false;
     showCodes(res.recoveryCodes);
+    // Mit dem neuen Schutz enden Agent- und Preview-Tokens (Delivery-Tokens bleiben)
+    if (res.revokedTokens) toast.success(`Authenticator-App eingeschaltet – deine Agent- und Preview-Tokens wurden widerrufen (${res.revokedTokens}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.`);
     await load();
   } catch (err) {
     setup.error = fieldErrors(err).code || errorMessage(err);
@@ -146,8 +148,10 @@ async function removePasskey(p: Security['passkeys'][number]) {
   const ok = await confirmDialog({ title: 'Passkey entfernen?', message: `Mit „${p.name}“ kannst du dich danach nicht mehr anmelden.`, confirmLabel: 'Entfernen', danger: true });
   if (!ok) return;
   try {
-    security.value = await http.del<Security>(`/api/auth/passkeys/${p.id}`);
-    toast.success('Passkey entfernt');
+    const res = await http.del<Security & { revokedTokens?: number }>(`/api/auth/passkeys/${p.id}`);
+    security.value = res;
+    if (res.revokedTokens) toast.success(`Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen (${res.revokedTokens}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.`);
+    else toast.success('Passkey entfernt');
   } catch (err) {
     toast.error(errorMessage(err));
   }

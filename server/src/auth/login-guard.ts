@@ -8,9 +8,10 @@ import { clientNetwork } from '../lib/net';
  *  - Pro Konto und Absender (IPv4-Adresse bzw. IPv6-/64-Netz): nach 5 Fehlversuchen 15 Minuten Pause – nur für diesen Absender.
  *  - Pro Konto und IPv6-/48-Netz: Ein Anschluss bekommt oft viele /64-Netze (ein /56 sind 256 davon). Nach 20 Fehlversuchen
  *    aus demselben /48 pausiert deshalb das ganze /48 – wieder nur für diesen Absender.
- *  - Pro Konto insgesamt: erst nach 50 Fehlversuchen in 15 Minuten, die aus mindestens 10 verschiedenen Netzen kommen
- *    (IPv4-Adressen bzw. IPv6-/48-Netzen), wird das Konto für alle gesperrt. Das begrenzt verteiltes Raten, lässt sich
- *    aber nicht von einem einzelnen Anschluss auslösen – auch nicht mit IPv6.
+ *  - Pro Konto insgesamt: 50 Fehlversuche in 15 Minuten. Kommen sie aus mindestens 10 verschiedenen Netzen
+ *    (IPv4-Adressen bzw. IPv6-/48-Netzen), wird das Konto für alle gesperrt. Kommen sie aus weniger Netzen, pausieren
+ *    genau diese Netze für dieses Konto 15 Minuten – alle anderen kommen weiter herein. So bleibt es bei höchstens etwa
+ *    50 Versuchen je Viertelstunde, auch mit einer Handvoll /48-Netze, und ein einzelner Anschluss sperrt niemanden aus.
  * Die Zähler leben im Speicher dieses Servers (nach einem Neustart beginnen sie von vorn).
  */
 const WINDOW_MS = 15 * 60_000;
@@ -93,10 +94,19 @@ export class LoginGuard {
       }
       a.count++;
       if (a.networks.size < MIN_NETWORKS_FOR_LOCK) a.networks.add(from.network);
-      // Viele Fehlversuche aus wenigen Netzen bremsen nur diese Netze (siehe oben) – gesperrt wird erst bei vielen Netzen
-      if (a.count >= MAX_PER_ACCOUNT && a.networks.size >= MIN_NETWORKS_FOR_LOCK) {
+      if (a.count >= MAX_PER_ACCOUNT) {
         this.accounts.delete(userId);
-        lockAccount = true;
+        if (a.networks.size >= MIN_NETWORKS_FOR_LOCK) lockAccount = true;
+        else {
+          // Wenige Netze: nur diese pausieren (für dieses Konto) – das Budget bleibt bei etwa 50 je Viertelstunde, ohne
+          // dass andere ausgesperrt werden. Der Zähler beginnt von vorn: Ein Tippfehler aus einem weiteren Netz sperrt nicht.
+          for (const net of a.networks) {
+            const e = this.entry(userId, net, hash) ?? { count: 0, resetAt: 0, blockedUntil: 0, hash };
+            Object.assign(e, { count: 0, resetAt: now + WINDOW_MS, blockedUntil: now + WINDOW_MS });
+            this.sources.set(`${userId}|${net}`, e);
+          }
+          blocked = true;
+        }
       }
     }
     return { blocked, lockAccount };

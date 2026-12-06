@@ -160,7 +160,7 @@ The response contains the page with its resolved elements (images with absolute 
 
 Published pages are public by default; you can require a token under **Settings → API access**. Preview tokens also return drafts.
 
-Creating a token asks for your current password. A user's **Agent and Preview tokens are revoked** when they change their password, when an admin sets a new password for them (or `npm run cli -- reset-password` runs), and when their sign-in protection is reset (user list or `npm run cli -- reset-2fa`). Delivery tokens stay, so your website keeps working – revoke them by hand if you suspect misuse. Administrators see and revoke all tokens; other users with "Manage API tokens" only their own.
+Creating a token asks for your current password. A user's **Agent and Preview tokens are revoked** when they change their password, when an admin sets a new password for them (or `npm run cli -- reset-password` runs), and when their sign-in protection is reset (user list or `npm run cli -- reset-2fa`), and when they turn on the authenticator app or remove a passkey. A website that shows drafts then needs a new Preview token. Delivery tokens stay, so your website keeps working – revoke them by hand if you suspect misuse. Administrators see and revoke all tokens; other users with "Manage API tokens" only their own.
 
 **Optional scripts for your website**
 
@@ -319,6 +319,8 @@ Issues and pull requests are welcome. Please run `npm test` and `npm run typeche
 ## Security
 
 Please do not report security issues in public issues – see [SECURITY.md](SECURITY.md).
+
+Sign-in protection pauses a sender (an IPv4 address or IPv6 /64; after 20 failures the whole IPv6 /48) for 15 minutes per account instead of locking the account; only failures from at least 10 different networks lock it for everyone. Known limit: when many customers of a provider share one IPv6 /48, someone in that /48 can pause password sign-in to an account for the others in the same /48 for 15 minutes. Passkey sign-in and other connections keep working, and an admin can lift the pause in the user list.
 
 ## License
 

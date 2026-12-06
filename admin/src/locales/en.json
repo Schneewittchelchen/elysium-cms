@@ -1684,7 +1684,9 @@
  "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of going back isn’t available – details are in Activity.",
  "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "{0} of {1} {2} removed, all sessions end, and their Agent and Preview tokens are revoked. Afterward the password is enough to log in again.",
  "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "Leave empty to keep it unchanged. Changing it logs the user out everywhere and revokes their Agent and Preview tokens.",
- "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0})": "Password changed – other sessions were signed out and your Agent and Preview tokens revoked ({0})",
  "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Änderst du später dein Passwort, werden deine Agent- und Preview-Tokens widerrufen.": "For your security, because a token grants lasting access. If you change your password later, your Agent and Preview tokens are revoked.",
- "Du siehst hier nur Tokens, die du selbst angelegt hast.": "You only see tokens you created yourself."
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "You only see tokens you created yourself.",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Password changed – other sessions were signed out and your Agent and Preview tokens revoked ({0}). Your website’s draft preview needs a new Preview token.",
+ "Authenticator-App eingeschaltet – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Authenticator app turned on – your Agent and Preview tokens were revoked ({0}). Your website’s draft preview needs a new Preview token.",
+ "Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "Passkey removed – your Agent and Preview tokens were revoked ({0}). Your website’s draft preview needs a new Preview token."
 }

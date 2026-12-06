@@ -526,7 +526,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       throw forbidden('Preview-Tokens zeigen Entwürfe aller Seiten – dein Zugriff ist auf einen Seitenbereich beschränkt.');
     }
     // Ein Token gilt dauerhaft und ohne zweiten Faktor – wie bei Passkeys soll ihn eine gekaperte Sitzung allein nicht anlegen können.
-    if (!input.currentPassword) throw invalidFields({ currentPassword: 'Bitte zur Sicherheit dein Passwort eingeben.' });
+    if (!input.currentPassword) throw badRequest('Zum Anlegen eines Tokens bitte das aktuelle Passwort eingeben.');
     await assertCurrentPassword(authOf(req).user.id, input.currentPassword);
     const token = `mdt_${randomToken(32)}`;
     const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000).toISOString() : null;

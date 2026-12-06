@@ -1684,7 +1684,9 @@
  "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得退回的结果——详情请查看“活动记录”。",
  "{0} von {1} {2} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.": "已移除 {0}/{1} {2}，所有会话随之结束，其 Agent 和 Preview 令牌也会被撤销。之后只需密码即可再次登录。",
  "Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.": "留空则不更改。更改后该用户将在所有设备上退出登录，其 Agent 和 Preview 令牌也会被撤销。",
- "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0})": "密码已更改 – 其他会话已退出，你的 Agent 和 Preview 令牌已撤销（{0}）",
  "Zur Sicherheit, denn ein Token gibt dauerhaft Zugriff. Änderst du später dein Passwort, werden deine Agent- und Preview-Tokens widerrufen.": "出于安全考虑，因为令牌提供长期访问。之后如果你更改密码，你的 Agent 和 Preview 令牌会被撤销。",
- "Du siehst hier nur Tokens, die du selbst angelegt hast.": "这里只显示你自己创建的令牌。"
+ "Du siehst hier nur Tokens, die du selbst angelegt hast.": "这里只显示你自己创建的令牌。",
+ "Passwort geändert – andere Sitzungen wurden abgemeldet und deine Agent- und Preview-Tokens widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "密码已更改 – 其他会话已退出，你的 Agent 和 Preview 令牌已撤销（{0}）。网站的草稿预览需要新的 Preview 令牌。",
+ "Authenticator-App eingeschaltet – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "已开启身份验证器应用 – 你的 Agent 和 Preview 令牌已撤销（{0}）。网站的草稿预览需要新的 Preview 令牌。",
+ "Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen ({0}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.": "通行密钥已移除 – 你的 Agent 和 Preview 令牌已撤销（{0}）。网站的草稿预览需要新的 Preview 令牌。"
 }
