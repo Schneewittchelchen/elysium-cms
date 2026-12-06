@@ -8,7 +8,7 @@ import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef, ty
 import type { PermissionRegistry } from '../auth/permissions';
 import { guard } from '../auth/guard';
 import { HttpError, notFound } from '../lib/errors';
-import { guardedGet, guardedPost } from '../lib/net';
+import { guardedFetch, guardedGet, guardedPost, isLoopbackHost } from '../lib/net';
 import type { ContentTypeDef } from '../core/types';
 import type {
   BackendModule,
@@ -170,6 +170,19 @@ export class ExtensionManager {
           allowPrivate: this.allowPrivateTargets,
           maxBytes: 2 * 1024 * 1024,
         }),
+      request: (url, options) => {
+        const method = options?.method === 'POST' ? 'POST' : 'GET';
+        if (method === 'POST' && !this.sideEffects) return Promise.reject(new Error('Im Probelauf eines Updates verschickt Elysium CMS keine Nachrichten.'));
+        const body = options?.body === undefined ? undefined : typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
+        return guardedFetch(method, url, {
+          body,
+          headers: { 'user-agent': 'Elysium CMS', ...(body !== undefined && typeof options?.body !== 'string' ? { 'content-type': 'application/json' } : {}), ...options?.headers },
+          timeoutMs: Math.min(Math.max(options?.timeoutMs ?? 30_000, 500), 10 * 60_000),
+          // Dienste auf diesem Rechner nur, wenn die Adresse ausdrücklich so lautet (nicht über einen Namen, der dorthin zeigt)
+          allowPrivate: this.allowPrivateTargets ? true : options?.allowLoopback && isLoopbackHost(url) ? 'loopback' : false,
+          maxBytes: Math.min(Math.max(options?.maxBytes ?? 2 * 1024 * 1024, 1024), 10 * 1024 * 1024),
+        });
+      },
       registerContentType: (type) => ext.contentTypes.push(this.typeFrom(type, 'element', def.name)),
       registerRecordType: (type) => ext.contentTypes.push(this.typeFrom(type, 'record', def.name)),
       registerBackendModule: (module) => {

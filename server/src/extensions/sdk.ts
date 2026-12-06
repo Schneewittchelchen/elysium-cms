@@ -384,6 +384,18 @@ export interface ExtensionContext {
    * internen Adressen und folgt keinen Weiterleitungen (`location` nennt das Ziel). Gelesen werden höchstens 2 MB.
    */
   get(url: string, options?: { headers?: Record<string, string>; timeoutMs?: number }): Promise<{ status: number; type: string; location: string | null; body: string }>;
+  /**
+   * Anfrage mit Antwort an eine im Backend einstellbare Adresse – z. B. an die Schnittstelle eines Anbieters
+   * (GET oder POST; Objekte gehen als JSON). Dieselben Sperren wie bei `post` und `get`, keine Weiterleitungen.
+   * Zeitlimit bis 10 Minuten (Standard 30 s), gelesen werden höchstens `maxBytes` (Standard 2 MB, höchstens 10 MB).
+   * `allowLoopback`: Auch im Produktivbetrieb Dienste auf diesem Rechner erreichen (z. B. ein lokales Sprachmodell) –
+   * gilt nur, wenn die Adresse ausdrücklich so lautet („localhost“, 127.x.x.x oder [::1]); das übrige interne Netz bleibt gesperrt.
+   * Lehnt ab (Fehler mit `code: 'EFORBIDDENTARGET'`), wenn die Adresse gesperrt ist.
+   */
+  request(
+    url: string,
+    options?: { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: unknown; timeoutMs?: number; maxBytes?: number; allowLoopback?: boolean },
+  ): Promise<{ status: number; type: string; location: string | null; body: string }>;
   /** Inhaltstyp aus Code registrieren (im Backend schreibgeschützt). */
   registerContentType(def: ExtensionContentType): void;
   /** Datensatz-Typ (Sammlung) aus Code registrieren – z. B. als eigene Datenablage. Erscheint unter „Datensätze“. */

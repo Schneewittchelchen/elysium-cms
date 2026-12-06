@@ -7,7 +7,8 @@ import { createTestApp, type TestApp } from './helpers';
 import aiPages, { setModelRequestForTests } from '../../extensions/ai-pages/index';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { GenerateError, ask, chooseAccess, claudeCodeRequest, codexRequest, geminiRequest, listModels, openAiRequest, type ModelRequestInput } from '../../extensions/ai-pages/access';
+import { GenerateError, ask, chooseAccess, claudeCodeRequest, codexRequest, geminiRequest, listModels, openAiRequest, type ModelRequestInput, type Net } from '../../extensions/ai-pages/access';
+import { guardedFetch } from '../src/lib/net';
 import { describeElement, toElementData, usableTypes } from '../../extensions/ai-pages/fields';
 import { MAX_TURNS, buildStepSchema } from '../../extensions/ai-pages/agent';
 import { checkSvg, renderSvg } from '../../extensions/ai-pages/images';
@@ -18,6 +19,8 @@ import type { ContentTypeDef } from '../src/core/types';
  * drumherum (Antwortformat, Umrechnen in beide Richtungen, Ausführen der Aktionen, Rechte, Fehlerfälle).
  */
 let t: TestApp;
+/** Weg ins Netz wie im Betrieb (über die Sperren des Servers) – die Testserver laufen auf 127.0.0.1 */
+const net: Net = { send: (url, init) => guardedFetch(init.method, url, { ...init, allowPrivate: true, maxBytes: 10 * 1024 * 1024 }) };
 afterEach(async () => {
   setModelRequestForTests(null);
   await t?.close();
@@ -968,7 +971,7 @@ describe('Seiten-Assistent: weitere Anbieter', () => {
       { status: 400, body: { error: { message: 'response_format json_schema is not supported' } } },
       { status: 200, body: { choices: [{ finish_reason: 'stop', message: { content: 'Gern: {"summary":"Hallo"}' } }] } },
     ]);
-    expect(await ask(openAiRequest({ apiKey: 'geheim', baseUrl: `${base}/`, model: 'modell-x', label: 'Der Anbieter' }), input)).toEqual({ summary: 'Hallo' });
+    expect(await ask(openAiRequest({ apiKey: 'geheim', baseUrl: `${base}/`, model: 'modell-x', label: 'Der Anbieter', net }), input)).toEqual({ summary: 'Hallo' });
     expect(calls.map((c) => c.url)).toEqual(['/v1/chat/completions', '/v1/chat/completions']);
     expect(calls[0]!.headers.authorization).toBe('Bearer geheim');
     expect(calls[0]!.body).toMatchObject({ model: 'modell-x', response_format: { type: 'json_schema' } });
@@ -980,7 +983,7 @@ describe('Seiten-Assistent: weitere Anbieter', () => {
   it('erklärt Fehler der Anbieter verständlich', async () => {
     const one = async (status: number, body: unknown = { error: { message: 'nope' } }) => {
       const { base } = await fake([{ status, body }]);
-      const err = await ask(openAiRequest({ apiKey: 'k', baseUrl: base, model: 'modell-x', label: 'OpenAI' }), input).catch((e: unknown) => e);
+      const err = await ask(openAiRequest({ apiKey: 'k', baseUrl: base, model: 'modell-x', label: 'OpenAI', net }), input).catch((e: unknown) => e);
       server?.close();
       expect(err).toBeInstanceOf(GenerateError);
       return (err as Error).message;
@@ -989,19 +992,19 @@ describe('Seiten-Assistent: weitere Anbieter', () => {
     expect(await one(404)).toContain('modell-x');
     expect(await one(429)).toContain('Anfragelimit');
     expect(await one(200, { choices: [{ finish_reason: 'length', message: { content: '{"summ' } }] })).toContain('zu lang');
-    const unreachable = await ask(openAiRequest({ baseUrl: 'http://127.0.0.1:9/v1', model: 'm', label: 'Der Anbieter' }), input).catch((e: unknown) => e);
+    const unreachable = await ask(openAiRequest({ baseUrl: 'http://127.0.0.1:9/v1', model: 'm', label: 'Der Anbieter', net }), input).catch((e: unknown) => e);
     expect((unreachable as Error).message).toContain('Keine Verbindung');
   });
 
   it('fragt Gemini über dessen eigene Schnittstelle', async () => {
     const { base, calls } = await fake([{ status: 200, body: { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'denke', thought: true }, { text: '{"summary":"Hallo"}' }] } }] } }]);
-    expect(await ask(geminiRequest({ apiKey: 'geheim', model: 'modell-y', baseUrl: base }), input)).toEqual({ summary: 'Hallo' });
+    expect(await ask(geminiRequest({ apiKey: 'geheim', model: 'modell-y', baseUrl: base, net }), input)).toEqual({ summary: 'Hallo' });
     expect(calls[0]!.url).toBe('/v1/models/modell-y:generateContent');
     expect(calls[0]!.headers['x-goog-api-key']).toBe('geheim');
     expect(JSON.stringify(calls[0]!.body.systemInstruction)).toContain('Anweisung');
     server?.close();
     const blocked = await fake([{ status: 200, body: { promptFeedback: { blockReason: 'SAFETY' } } }]);
-    expect(((await ask(geminiRequest({ apiKey: 'k', model: 'm', baseUrl: blocked.base }), input).catch((e: unknown) => e)) as Error).message).toContain('abgelehnt');
+    expect(((await ask(geminiRequest({ apiKey: 'k', model: 'm', baseUrl: blocked.base, net }), input).catch((e: unknown) => e)) as Error).message).toContain('abgelehnt');
   });
 
   it('kennt im Editor jeden schreibbaren Typ – auch wenn es mehr gibt, als ein freier Auftrag auf einmal anbietet', () => {
@@ -1012,15 +1015,15 @@ describe('Seiten-Assistent: weitere Anbieter', () => {
 
   it('listet die Modelle des Anbieters auf – ohne die, die keine Texte schreiben', async () => {
     const openai = await fake([{ status: 200, body: { data: [{ id: 'alt', created: 1 }, { id: 'text-embedding-x', created: 9 }, { id: 'neu', created: 5 }, { id: 'whisper-1', created: 7 }] } }]);
-    expect(await listModels('compatible', { apiKey: 'geheim', baseUrl: openai.base })).toEqual([{ value: 'neu', label: 'neu' }, { value: 'alt', label: 'alt' }]);
+    expect(await listModels('compatible', { apiKey: 'geheim', baseUrl: openai.base, net })).toEqual([{ value: 'neu', label: 'neu' }, { value: 'alt', label: 'alt' }]);
     expect(openai.calls[0]).toMatchObject({ url: '/v1/models', headers: { authorization: 'Bearer geheim' } });
     server?.close();
     const gemini = await fake([{ status: 200, body: { models: [{ name: 'models/schreibt', displayName: 'Schreibt', supportedGenerationMethods: ['generateContent'] }, { name: 'models/bettet-ein', supportedGenerationMethods: ['embedContent'] }] } }]);
-    expect(await listModels('gemini', { apiKey: 'geheim', baseUrl: gemini.base })).toEqual([{ value: 'schreibt', label: 'Schreibt' }]);
+    expect(await listModels('gemini', { apiKey: 'geheim', baseUrl: gemini.base, net })).toEqual([{ value: 'schreibt', label: 'Schreibt' }]);
     expect(gemini.calls[0]!.headers['x-goog-api-key']).toBe('geheim');
     server?.close();
     const denied = await fake([{ status: 401, body: { error: { message: 'bad key' } } }]);
-    expect(((await listModels('compatible', { apiKey: 'x', baseUrl: denied.base }).catch((e: unknown) => e)) as Error).message).toContain('API-Schlüssel abgelehnt');
+    expect(((await listModels('compatible', { apiKey: 'x', baseUrl: denied.base, net }).catch((e: unknown) => e)) as Error).message).toContain('API-Schlüssel abgelehnt');
     // Claude Code nennt seine Stufen; Codex führt seine Liste in einer Datei – interne Modelle bleiben weg
     expect((await listModels('claude-code')).length).toBeGreaterThan(0);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-home-'));

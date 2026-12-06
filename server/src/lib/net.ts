@@ -79,6 +79,32 @@ export function classifyIp(ip: string): AddressClass {
 }
 
 /** Absender für Zähler pro Anschluss: IPv4 ganz, bei IPv6 das /64-Netz (ein Anschluss hat davon beliebig viele Adressen) */
+/** Liegt die IP-Adresse auf diesem Rechner selbst (127.0.0.0/8, ::1)? */
+function isLoopbackIp(ip: string): boolean {
+  if (net.isIPv4(ip)) return ip.startsWith('127.');
+  const g = ipv6Groups(ip);
+  return !!g && g.slice(0, 7).every((x) => x === 0) && g[7] === 1;
+}
+
+/**
+ * Lautet die Adresse ausdrücklich auf diesen Rechner („localhost“, 127.x.x.x, [::1])? Nur dann darf eine Anfrage
+ * mit `allowPrivate: 'loopback'` dorthin – ein harmlos klingender Name, der auf 127.0.0.1 zeigt, zählt nicht.
+ */
+export function isLoopbackHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    return host === 'localhost' || (net.isIPv4(host) && host.startsWith('127.')) || host === '::1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Wohin eine Anfrage darf: `true` auch ins interne Netz, `'loopback'` zusätzlich zu öffentlichen Adressen nur auf
+ * diesen Rechner selbst (z. B. ein lokales Sprachmodell), `false` nur öffentliche Adressen. Gesperrte bleiben gesperrt.
+ */
+export type PrivateAccess = boolean | 'loopback';
+
 export function clientNetwork(address: string): string {
   if (net.isIPv4(address)) return address;
   const g = ipv6Groups(address);
@@ -89,15 +115,15 @@ export function clientNetwork(address: string): string {
 
 const BLOCKED = 'Diese Adresse ist gesperrt (interne Dienste des Servers).';
 const PRIVATE = 'Adressen im internen Netz sind nicht erlaubt. Zum Freigeben: ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true.';
-const reasonFor = (address: string, allowPrivate: boolean): string | null => {
+const reasonFor = (address: string, allowPrivate: PrivateAccess): string | null => {
   const kind = classifyIp(address);
   if (kind === 'blocked') return BLOCKED;
-  if (kind === 'private' && !allowPrivate) return PRIVATE;
+  if (kind === 'private' && allowPrivate !== true && !(allowPrivate === 'loopback' && isLoopbackIp(address))) return PRIVATE;
   return null;
 };
 
 /** Gibt den Grund zurück, warum die Adresse nicht erreicht werden darf – oder null, wenn alles in Ordnung ist */
-export async function forbiddenTarget(url: string, allowPrivate: boolean): Promise<string | null> {
+export async function forbiddenTarget(url: string, allowPrivate: PrivateAccess): Promise<string | null> {
   let host: string;
   try {
     const parsed = new URL(url);
@@ -162,10 +188,23 @@ export async function guardedGet(url: string, options: { headers?: Record<string
   return { status: res.status, type: res.type ?? '', location: res.location ?? null, body: res.body ?? '' };
 }
 
+/**
+ * Anfrage mit Antwort – z. B. an die Schnittstelle eines KI-Anbieters, deren Adresse im Backend eingestellt wird.
+ * Dieselben Sperren wie bei `guardedPost`, keine Weiterleitungen (`location` nennt das Ziel), gelesen wird höchstens `maxBytes`.
+ */
+export async function guardedFetch(
+  method: 'GET' | 'POST',
+  url: string,
+  options: { headers?: Record<string, string>; body?: string; timeoutMs: number; allowPrivate: PrivateAccess; maxBytes: number },
+): Promise<GuardedPage> {
+  const res = await guardedRequest(method, url, { ...options, read: options.maxBytes });
+  return { status: res.status, type: res.type ?? '', location: res.location ?? null, body: res.body ?? '' };
+}
+
 async function guardedRequest(
   method: 'POST' | 'HEAD' | 'GET',
   url: string,
-  options: { headers?: Record<string, string>; body?: string; timeoutMs: number; allowPrivate: boolean; read?: number },
+  options: { headers?: Record<string, string>; body?: string; timeoutMs: number; allowPrivate: PrivateAccess; read?: number },
 ): Promise<{ status: number; type?: string; location?: string; body?: string }> {
   // Adressen, die direkt als IP dastehen, werden nicht aufgelöst – sie prüft diese Vorabprüfung
   const reason = await forbiddenTarget(url, options.allowPrivate);

@@ -1,5 +1,5 @@
 import { defineExtension, type ModuleBlock } from '@elysium/server/extension';
-import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, listModels, openAiRequest, type ModelRequest } from './access';
+import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, listModels, openAiRequest, type ModelRequest, type Net } from './access';
 import { registerHelp } from './help';
 import { runAgent, type Capabilities } from './agent';
 import { createExecutor } from './execute';
@@ -76,7 +76,9 @@ export default defineExtension({
       label: 'API-Schlüssel',
       type: 'text',
       secret: true,
-      help: 'Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch.',
+      // Der gespeicherte Schlüssel gehört zu Anbieter und Adresse – wechselt eines davon, muss er neu eingetragen werden
+      secretFor: ['via', 'baseUrl'],
+      help: 'Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch. Wechselst du den Anbieter oder die Adresse, trage den Schlüssel neu ein.',
     },
     {
       key: 'baseUrl',
@@ -96,6 +98,15 @@ export default defineExtension({
     /** Worüber gefragt wird: die Einstellung „Zugang zur KI“ – ohne Auswahl wählt ein eingetragener Schlüssel die Anthropic-API, sonst das lokale Claude Code */
     const envKey = (via: string) =>
       via === 'openai' ? process.env.OPENAI_API_KEY : via === 'gemini' ? (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY) : via === 'compatible' ? undefined : (process.env.ANTHROPIC_API_KEY ?? process.env.ANTHROPIC_AUTH_TOKEN);
+    /**
+     * Anfragen an OpenAI, Gemini und andere Anbieter: über die Sperren des Servers (keine internen Adressen, keine
+     * Weiterleitungen). Ein Dienst auf diesem Rechner (z. B. Ollama) bleibt erreichbar, wenn die Adresse ausdrücklich
+     * „localhost“ lautet; das übrige interne Netz nur mit ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true.
+     */
+    const net: Net = {
+      send: (url, init) => ctx.request(url, { ...init, maxBytes: 10 * 1024 * 1024, allowLoopback: true }),
+      warn: (detail) => ctx.log.warn(detail, 'Seiten-Assistent: Der KI-Anbieter meldet einen Fehler'),
+    };
     const chosen = () => {
       const { via, apiKey, model, baseUrl } = settings();
       return chooseAccess({ via, hasKey: !!(apiKey?.trim() || envKey(via ?? '')), findBin: findClaudeCode, findCodex, modelName: model, baseUrl });
@@ -114,11 +125,11 @@ export default defineExtension({
         case 'codex':
           return { label: 'Codex auf diesem Rechner', request: codexRequest(choice.bin, model) };
         case 'openai':
-          return { label: 'OpenAI', request: openAiRequest({ apiKey: key ?? envKey('openai'), model, label: 'OpenAI' }) };
+          return { label: 'OpenAI', request: openAiRequest({ apiKey: key ?? envKey('openai'), model, label: 'OpenAI', net }) };
         case 'gemini':
-          return { label: 'Google Gemini', request: geminiRequest({ apiKey: key ?? envKey('gemini') ?? '', model }) };
+          return { label: 'Google Gemini', request: geminiRequest({ apiKey: key ?? envKey('gemini') ?? '', model, net }) };
         case 'compatible':
-          return { label: `${model} (anderer Anbieter)`, request: openAiRequest({ apiKey: key, baseUrl: s.baseUrl, model, label: 'Der Anbieter' }) };
+          return { label: `${model} (anderer Anbieter)`, request: openAiRequest({ apiKey: key, baseUrl: s.baseUrl, model, label: 'Der Anbieter', net }) };
         default:
           return null;
       }
@@ -496,20 +507,24 @@ export default defineExtension({
     });
 
     // Einstellungen → KI: die Modelle des gewählten Anbieters zur Auswahl. Zugang, Schlüssel und Adresse dürfen noch
-    // ungespeichert sein (so sieht man die Liste, bevor man speichert); ein leerer Schlüssel meint den gespeicherten.
+    // ungespeichert sein (so sieht man die Liste, bevor man speichert); ein leerer Schlüssel meint den gespeicherten –
+    // aber nur für den gespeicherten Anbieter an der gespeicherten Adresse: Der Schlüssel geht nie an ein anderes Ziel.
+    // Dieselben Rechte wie zum Speichern der Einstellungen (auch das eigene Recht der Extension).
     ctx.routes((app, { guard }) => {
-      app.post('/models', { preHandler: guard('extensions.manage'), config: { rateLimit: { max: 40, timeWindow: '5 minutes' } } }, async (req) => {
+      app.post('/models', { preHandler: guard('extensions.manage', permission), config: { rateLimit: { max: 40, timeWindow: '5 minutes' } } }, async (req) => {
         const body = (req.body ?? {}) as { via?: unknown; apiKey?: unknown; baseUrl?: unknown };
         const saved = settings();
         const via = typeof body.via === 'string' ? body.via : (saved.via ?? '');
         const typed = typeof body.apiKey === 'string' && body.apiKey.trim() && !/^•+$/.test(body.apiKey.trim()) ? body.apiKey.trim() : '';
-        const apiKey = typed || saved.apiKey?.trim() || envKey(via) || undefined;
         const baseUrl = typeof body.baseUrl === 'string' ? body.baseUrl.trim().slice(0, 300) : saved.baseUrl;
+        const same = (a: unknown, b: unknown) => String(a ?? '').trim().replace(/\/+$/, '') === String(b ?? '').trim().replace(/\/+$/, '');
+        const savedTarget = same(via, saved.via) && (via !== 'compatible' || same(baseUrl, saved.baseUrl));
+        const apiKey = typed || (savedTarget ? saved.apiKey?.trim() : '') || envKey(via) || undefined;
         // Ein Modell muss für die Liste noch nicht gewählt sein
         const choice = chooseAccess({ via, hasKey: !!apiKey, findBin: findClaudeCode, findCodex, modelName: '-', baseUrl });
         if (choice.kind === null) return { kind: null, models: [], error: choice.reason };
         try {
-          return { kind: choice.kind, models: await listModels(choice.kind, { apiKey, baseUrl: choice.kind === 'compatible' ? baseUrl : undefined }), error: null };
+          return { kind: choice.kind, models: await listModels(choice.kind, { apiKey, baseUrl: choice.kind === 'compatible' ? baseUrl : undefined, net }), error: null };
         } catch (err) {
           if (err instanceof GenerateError) return { kind: choice.kind, models: [], error: err.message };
           throw err;

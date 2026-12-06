@@ -679,8 +679,14 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     if (ext.permissions.some((p) => !authOf(req).can(p))) throw forbidden('Für die Einstellungen dieser Extension brauchst du auch ihre eigenen Rechte.');
     const body = { ...((req.body as Record<string, unknown>) ?? {}) };
     const current = ctx.extensions.getSettings(name);
-    // Unverändertes Platzhalter-Secret = altes Secret behalten
-    for (const f of ext.settingsFields) if (f.secret && body[f.key] === SECRET_PLACEHOLDER) body[f.key] = current[f.key];
+    // Unverändertes Platzhalter-Secret = altes Secret behalten – außer, eine Einstellung, zu der es gehört (`secretFor`,
+    // z. B. Anbieter oder Adresse), ändert sich: Dann wird es neu verlangt, statt an ein anderes Ziel zu gehen.
+    const same = (a: unknown, b: unknown) => String(a ?? '').trim() === String(b ?? '').trim();
+    for (const f of ext.settingsFields) {
+      if (!f.secret || body[f.key] !== SECRET_PLACEHOLDER) continue;
+      const moved = (f.secretFor ?? []).some((key) => key in body && !same(body[key], current[key]));
+      body[f.key] = moved ? '' : current[f.key];
+    }
     const saved = { ...ctx.extensions.saveSettings(name, body, ctx.values) };
     for (const f of ext.settingsFields) if (f.secret) saved[f.key] = saved[f.key] ? SECRET_PLACEHOLDER : '';
     ctx.audit(req, 'extension.settings', 'extension', name, `Einstellungen von „${name}“ geändert`);
