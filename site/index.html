@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elysium CMS</title>
+<meta name="description" content="Elysium CMS is an open-source headless CMS editors actually like: they edit right on your real website, developers get clean JSON, and it runs as one Node.js process with SQLite. MIT-licensed, every feature included.">
+<meta property="og:title" content="Elysium CMS – the headless CMS editors actually like">
+<meta property="og:description" content="Edit right on your real website. Clean JSON for developers. One Node.js process, SQLite, MIT.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#f08a4b"/><stop offset=".5" stop-color="#e0679a"/><stop offset="1" stop-color="#5b8fe8"/></linearGradient></defs></svg>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="#features">Features</a>
+      <a href="#agencies">For agencies</a>
+      <a href="#compare">Compare</a>
+      <a href="#developers">Developers</a>
+      <a href="#faq">FAQ</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.150-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.530-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-text">
+    <span class="badge live"><span class="dot"></span>Open source · version 0.5 beta</span>
+    <h1>The headless CMS editors actually like.</h1>
+    <p class="lead">Give editors their real website to work in – click, type, publish. Give developers clean JSON. And run it all as one small Node.js process you'll barely notice.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Try it in 5 minutes</a>
+      <a class="btn" href="https://github.com/Schneewittchelchen/elysium-cms">Star on GitHub</a>
+    </div>
+    <div class="facts"><span><span class="dot"></span>MIT, every feature included</span><span><span class="dot"></span>Self-hosted</span><span><span class="dot"></span>No database server</span></div>
+  </div>
+  <div class="stage">
+    <div class="shot"><img src="images/visual-editor.png" width="3200" height="2000" alt="The Elysium visual editor: page tree on the left, the real website on the right."></div>
+    <div class="chip b"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#g1)" d="M12 2c.5 4.8 2.6 7.5 8 8-5.4.5-7.5 3.2-8 8-.5-4.8-2.6-7.5-8-8 5.4-.5 7.5-3.2 8-8Z"/></svg><span>Translated with AI<small>English → French, 9 elements</small></span></div>
+    <div class="chip a"><span class="dot"></span><span>Published<small>Home · English · just now</small></span></div>
+    <div class="chip c"><span class="badge brand">L</span><span>Lena is also on this page<small>2 open comments</small></span></div>
+  </div>
+</header>
+
+<section class="strip" aria-label="Elysium in numbers">
+  <div class="wrap">
+    <div><b>1 process</b><span>Node.js and SQLite, nothing else to run</span></div>
+    <div><b>8 languages</b><span>for the admin, chosen per user</span></div>
+    <div><b>0 cookies</b><span>for the built-in visitor statistics</span></div>
+    <div><b>0 paid tiers</b><span>every feature is MIT-licensed</span></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="head">
+      <h2>Headless shouldn't mean editing blind.</h2>
+      <p>With most headless CMS, editors fill in forms and hope the page looks right. Elysium puts them back in front of the real thing.</p>
+    </div>
+    <div class="vs">
+      <div class="card old reveal">
+        <h3>The usual headless CMS</h3>
+        <ul>
+          <li>Forms that look nothing like the page</li>
+          <li>Hit preview, wait, refresh, repeat</li>
+          <li>Translations in a spreadsheet, out of date by Friday</li>
+          <li>Every new section means a ticket for the developer</li>
+        </ul>
+      </div>
+      <div class="card reveal">
+        <h3>With Elysium</h3>
+        <ul class="ticks" style="margin:0">
+          <li><span><b>Edit right on the page,</b> in your real design.</span></li>
+          <li><span><b>See every change instantly,</b> on desktop, tablet and phone.</span></li>
+          <li><span><b>Translate with one click</b> – and get told when the original changes.</span></li>
+          <li><span><b>Reuse the blocks</b> your developer built, without breaking the layout.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sunk" id="features">
+  <div class="wrap">
+    <div class="head">
+      <h2>Everything a website team needs. Nothing they have to work around.</h2>
+      <p>The interface fragments below show sample content.</p>
+    </div>
+
+    <div class="topic">
+      <div class="txt reveal">
+        <span class="kicker">Visual editing</span>
+        <h2>Click the headline. Type. Done.</h2>
+        <p>Your own website runs inside the editor. Editors change texts where they read them, swap images where they see them, and add sections exactly where they belong.</p>
+        <ul class="ticks">
+          <li><span>Add, move, duplicate and delete elements in place</span></li>
+          <li><span>Check desktop, tablet and phone before publishing</span></li>
+          <li><span>Works with your frontend – Nuxt, Next, Astro, or plain HTML</span></li>
+        </ul>
+      </div>
+      <div class="canvas reveal">
+        <div class="browser">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>cms.example.com/admin/visual</span></div>
+          <img src="images/visual-editing.gif" width="1200" height="750" loading="lazy" alt="An editor clicks a headline on the website and changes the text directly; a bar appears to save or publish.">
+        </div>
+      </div>
+    </div>
+
+    <div class="topic flip">
+      <div class="txt reveal">
+        <span class="kicker">Multilingual</span>
+        <h2>Every language, without the spreadsheet.</h2>
+        <p>Translate a page, a single element or the whole website with AI – or by hand. Elysium remembers which version a translation was made from and tells you when the original has changed since.</p>
+        <ul class="ticks">
+          <li><span>Hide or show elements per language</span></li>
+          <li><span>Translated slugs and navigation titles</span></li>
+          <li><span>Each editor picks their own admin language</span></li>
+        </ul>
+      </div>
+      <div class="canvas reveal">
+        <div class="ui">
+          <div class="ui-h">Languages<span class="btn ai sm"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#g1)" d="M12 2c.5 4.8 2.6 7.5 8 8-5.4.5-7.5 3.2-8 8-.5-4.8-2.6-7.5-8-8 5.4-.5 7.5-3.2 8-8Z"/></svg>Translate with AI</span></div>
+          <div class="row"><span class="flag">DE</span><span class="grow">Deutsch</span><span class="badge">Original</span></div>
+          <div class="row"><span class="flag">EN</span><span class="grow">English</span><span class="badge live"><span class="dot"></span>Translated</span></div>
+          <div class="row"><span class="flag">FR</span><span class="grow">Français</span><span class="badge draft"><span class="dot draft"></span>Original changed</span></div>
+          <div class="row"><span class="flag">ES</span><span class="grow">Español</span><span class="badge live"><span class="dot"></span>Translated</span></div>
+          <div class="row"><span class="flag">JA</span><span class="grow">日本語</span><span class="badge">Not started</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="topic">
+      <div class="txt reveal">
+        <span class="kicker">Safe publishing</span>
+        <h2>Nothing goes live by accident.</h2>
+        <p>Saving and publishing are two different things. Work on a page for days, let a colleague check it, and put it live with one click – or on a date you choose.</p>
+        <ul class="ticks">
+          <li><span>Version history with one-click restore</span></li>
+          <li><span>Schedule pages, or release several together</span></li>
+          <li><span>Quality check finds broken links and missing alt texts</span></li>
+          <li><span>Comments and presence: see who else is on the page</span></li>
+        </ul>
+      </div>
+      <div class="canvas reveal" style="padding-bottom:84px">
+        <div class="ui tree">
+          <div class="ui-h">Pages<span class="btn primary sm">+ New</span></div>
+          <div style="padding:8px 0 10px">
+            <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9H3z"/></svg><span class="grow">Home</span><span class="dot"></span></div>
+            <div class="row ind1 sel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/></svg><span class="grow">Products</span><span class="badge draft">Changed</span></div>
+            <div class="row ind2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/></svg><span class="grow">Product Alpha</span><span class="dot"></span></div>
+            <div class="row ind1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/></svg><span class="grow">Spring sale</span><span class="badge">Online from 1 March</span></div>
+            <div class="row ind1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/></svg><span class="grow">About us</span><span class="dot"></span></div>
+            <div class="row ind1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/></svg><span class="grow">Careers</span><span class="badge">Draft</span></div>
+          </div>
+        </div>
+        <div class="publish"><span class="dot draft"></span>2 unsaved changes<span class="btn sm">Save</span><span class="btn primary sm">Save &amp; publish</span></div>
+      </div>
+    </div>
+
+    <div class="topic flip" id="ai">
+      <div class="txt reveal">
+        <span class="kicker">AI, on your terms</span>
+        <h2>An assistant that proposes. You decide.</h2>
+        <p>Describe a page in plain words and get a complete draft. Fill a single element, revise a section, or import an existing website. Nothing changes until someone confirms it – and everything can be undone.</p>
+        <ul class="ticks">
+          <li><span>Uses Claude Code or Codex on your server – no API key needed</span></li>
+          <li><span>Or any provider: Anthropic, OpenAI, Gemini, Mistral, Ollama …</span></li>
+          <li><span>Agents connect via MCP with exactly one user's permissions</span></li>
+          <li><span>Prefer no AI? Everything works without it.</span></li>
+        </ul>
+      </div>
+      <div class="canvas reveal">
+        <div class="stack">
+          <div class="msg user">Create a “Spring sale” page with a hero, three product tiles and an FAQ – in English and German.</div>
+          <div class="msg prop">
+            <div class="t"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#g1)" d="M12 2c.5 4.8 2.6 7.5 8 8-5.4.5-7.5 3.2-8 8-.5-4.8-2.6-7.5-8-8 5.4-.5 7.5-3.2 8-8Z"/></svg>Page assistant · proposal</div>
+            <ul>
+              <li>New draft page <b>/spring-sale</b></li>
+              <li>Hero, product tiles ×3, FAQ with 5 questions</li>
+              <li>Texts in English and German</li>
+            </ul>
+            <div class="cta"><span class="btn primary">Apply</span><span class="btn">Discard</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="topic">
+      <div class="txt reveal">
+        <span class="kicker">Runs itself</span>
+        <h2>The CMS you forget you're hosting.</h2>
+        <p>One Node.js process and one folder. No database server to patch, no queue, no cloud bill that grows with every editor.</p>
+        <ul class="ticks">
+          <li><span>Daily backups, each one checked, restored with one command</span></li>
+          <li><span>Roles, page areas, 2FA and passkeys</span></li>
+          <li><span>Visitor statistics without cookies or banners</span></li>
+          <li><span>Real attacks written down as tests, so they stay fixed</span></li>
+        </ul>
+      </div>
+      <div class="canvas reveal">
+        <div class="two">
+          <div class="ui">
+            <div class="ui-h">Backups<span class="badge live" style="margin-left:auto"><span class="dot"></span>Daily, automatic</span></div>
+            <div class="row"><span class="grow">Today, 03:12</span><span class="muted">482 pages</span><span class="badge live">Checked</span></div>
+            <div class="row"><span class="grow">Yesterday, 03:11</span><span class="muted">479 pages</span><span class="badge live">Checked</span></div>
+            <div class="row"><span class="grow">Before update to 0.5</span><span class="muted">476 pages</span><span class="badge live">Checked</span></div>
+          </div>
+          <div class="ui">
+            <div class="ui-h">Visitors · last 30 days<span class="badge" style="margin-left:auto">No cookies</span></div>
+            <div class="chart" aria-hidden="true"><i style="height:38%"></i><i style="height:44%"></i><i style="height:41%"></i><i style="height:52%"></i><i style="height:47%"></i><i style="height:58%"></i><i style="height:55%"></i><i style="height:63%"></i><i style="height:60%"></i><i style="height:71%"></i><i style="height:66%"></i><i style="height:78%"></i><i style="height:74%"></i><i class="hi" style="height:92%"></i></div>
+            <div class="kpis"><div><b>12,480</b><span>Visitors</span></div><div><b>41,902</b><span>Page views</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="agencies">
+  <div class="wrap">
+    <div class="head">
+      <span class="kicker">For agencies</span>
+      <h2>Hand over the website, not a support contract.</h2>
+      <p>Build the frontend you want, define the blocks your client may use, and let them run their own website – without calling you for every typo.</p>
+    </div>
+    <div class="agency">
+      <div class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 14h8"/></svg><h3>Your design stays intact</h3><p>Clients work with the content elements you defined. They change content, not the layout.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6L12 3Z"/></svg><h3>Only their pages</h3><p>Roles and page areas limit people to their part of the page tree – the shop team edits the shop, nothing else.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5 11 15l4.5-5"/></svg><h3>Their logo, their language</h3><p>Upload the client's logo and favicon for the admin. Every editor chooses the interface language they're comfortable with.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></svg><h3>Small server per client</h3><p>One process with SQLite fits on the smallest VPS. Each client gets their own install and their own backups.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10H7z"/><path d="M4 12h3M17 12h3M12 4v3M12 17v3"/></svg><h3>No seats, no plans</h3><p>MIT-licensed for client work. No per-editor fees and no feature you'd have to upsell later.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg><h3>Extend in TypeScript</h3><p>Forms and webhooks included. Add your own content types, routes, backend areas and scheduled tasks.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sunk" id="compare">
+  <div class="wrap">
+    <div class="head">
+      <h2>What you only get with Elysium.</h2>
+      <p>Strapi, Directus and Payload are great at many things. These are the things Elysium does that they don't do out of the box.</p>
+    </div>
+    <div class="scroll reveal">
+      <table class="cmp">
+        <thead><tr><th scope="col"></th><th scope="col" class="us">Elysium CMS</th><th scope="col">Strapi</th><th scope="col">Directus</th><th scope="col">Payload</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Everything included, for everyone</th><td data-l="Elysium" class="us">Yes – every feature is MIT, no paid plans, no revenue limits</td><td data-l="Strapi">Live Preview, Releases and Content History on paid plans</td><td data-l="Directus">Free self-hosting only below a revenue limit</td><td data-l="Payload">Some features reserved for the Enterprise plan</td></tr>
+          <tr><th scope="row">Page tree</th><td data-l="Elysium" class="us">Built in, with drag and drop, folders and links</td><td data-l="Strapi">Not built in – model it with relations or a plugin</td><td data-l="Directus">Not built in – model it with relations</td><td data-l="Payload">Via the nested-docs plugin</td></tr>
+          <tr><th scope="row">AI without an API key</th><td data-l="Elysium" class="us">Uses Claude Code or Codex on your server – or any provider you choose</td><td data-l="Strapi">Strapi AI is a paid add-on with monthly credits</td><td data-l="Directus">Needs an AI provider key</td><td data-l="Payload">Via community plugins</td></tr>
+          <tr><th scope="row">Automatic backups</th><td data-l="Elysium" class="us">Daily, each one checked, restore with one command</td><td data-l="Strapi">Not built in – use your database's tools</td><td data-l="Directus">Not built in – use your database's tools</td><td data-l="Payload">Not built in – use your database's tools</td></tr>
+          <tr><th scope="row">Visitor statistics</th><td data-l="Elysium" class="us">Built in, without cookies</td><td data-l="Strapi">Not built in</td><td data-l="Directus">Not built in</td><td data-l="Payload">Not built in</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">As of December 2026, based on each project's public documentation and pricing pages: <a href="https://docs.strapi.io/cms/features">Strapi features</a>, <a href="https://strapi.io/pricing-cms">Strapi pricing</a>, <a href="https://directus.com/docs/guides/ai">Directus AI</a>, <a href="https://payloadcms.com/docs">Payload docs</a>. These projects change quickly – if something here is out of date, please <a href="https://github.com/Schneewittchelchen/elysium-cms/issues">open an issue</a> and it will be corrected. All product names are trademarks of their respective owners.</p>
+  </div>
+</section>
+
+<section class="band" id="developers">
+  <div class="wrap split">
+    <pre aria-label="Example delivery API response"><span class="c">$ curl https://cms.example.com/page/products</span>
+{
+  <span class="k">"page"</span>: {
+    <span class="k">"title"</span>: <span class="s">"Products"</span>,
+    <span class="k">"path"</span>: <span class="s">"/products"</span>,
+    <span class="k">"lang"</span>: <span class="s">"en"</span>,
+    <span class="k">"elements"</span>: [
+      {
+        <span class="k">"id"</span>: 12,
+        <span class="k">"type"</span>: <span class="s">"hero"</span>,
+        <span class="k">"data"</span>: {
+          <span class="k">"headline"</span>: <span class="s">"Built to last"</span>,
+          <span class="k">"image"</span>: { <span class="k">"url"</span>: <span class="s">"https://…/hero.jpg"</span> }
+        }
+      }
+    ]
+  },
+  <span class="k">"navigation"</span>: [ … ]
+}
+<span class="c"># shortened</span></pre>
+    <div>
+      <div class="head" style="margin-bottom:0">
+        <span class="kicker">For developers</span>
+        <h2>One small API. Any frontend.</h2>
+        <p>Fetch a page by its path and render it however you like. Rich text arrives as structured JSON, never as HTML. Generated TypeScript types keep your frontend honest.</p>
+      </div>
+      <div class="ends">
+        <div><code>GET /page/&lt;path&gt;</code><br><span>A page with resolved elements</span></div>
+        <div><code>GET /api/delivery/navigation</code><br><span>The navigation tree</span></div>
+        <div><code>GET /api/delivery/routes</code><br><span>Every path, for static builds</span></div>
+        <div><code>GET /api/delivery/types.ts</code><br><span>TypeScript types of your content</span></div>
+        <div><code>GET /api/delivery/records/:type</code><br><span>Collections like news or team</span></div>
+        <div><code>GET /api/delivery/events</code><br><span>Live updates on publish</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sunk" id="faq">
+  <div class="wrap">
+    <div class="head"><h2>Questions</h2></div>
+    <div class="faq">
+      <details><summary>Is it ready for production?</summary><p>Yes, with care. Elysium is in beta: it is covered by tests, security-hardened and backs itself up daily. Until version 1.0, updates may contain breaking changes, so read the release notes before updating and keep backups.</p></details>
+      <details><summary>Can my client break the layout?</summary><p>No. Editors work with the content elements you defined – headline, text, image, link and so on. They change content and order, not your CSS or markup.</p></details>
+      <details><summary>Can I use it for client projects?</summary><p>Yes. The MIT license allows commercial use, including websites you build for clients. If you publish a modified version of Elysium itself, give it its own name and logo – "based on Elysium CMS" is welcome.</p></details>
+      <details><summary>Why not just use WordPress?</summary><p>If you want themes and plugins in one system, WordPress is a fine choice. Elysium is for when you build the frontend yourself and want structured content, a small API and an editor that still shows the real page.</p></details>
+      <details><summary>Do I need an AI subscription?</summary><p>No. AI features are optional. If you use them, Elysium can work with Claude Code or Codex already on your server, or with an API key from Anthropic, OpenAI, Google Gemini or any OpenAI-compatible provider such as Mistral, OpenRouter or Ollama.</p></details>
+      <details><summary>What do I need to run it?</summary><p>Node.js 22 or newer on macOS, Linux or Windows. No database server: content lives in a SQLite file inside the project folder. In production, put it behind a reverse proxy with HTTPS.</p></details>
+      <details><summary>Who builds Elysium?</summary><p>Elysium is developed by Nico Pabst as an independent open-source project, with heavy help from AI coding tools. Every change is covered by automated tests and reviewed before it is merged.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="install">
+  <div class="wrap">
+    <div class="head">
+      <h2>Up and running in five minutes.</h2>
+      <p>The installer asks a few questions, sets everything up and opens the admin in your browser.</p>
+    </div>
+    <div class="steps">
+      <div class="card reveal"><h3>Install Node.js 22</h3><p>On macOS, Linux or Windows. That's the only requirement.</p></div>
+      <div class="card reveal"><h3>Run the installer</h3><p>Copy the command below into your terminal.</p></div>
+      <div class="card reveal"><h3>Start editing</h3><p>Sign in, add example pages if you like, and connect your frontend with the built-in docs.</p></div>
+    </div>
+    <div class="cta" style="margin-top:20px">
+      <div class="cmd"><span class="p">$</span><code id="install-cmd">npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site</code><button class="copy" type="button" data-copy="install-cmd">Copy</button></div>
+    </div>
+    <div class="final" style="margin-top:clamp(40px,6vw,64px)">
+      <div>
+        <h2>Free, open source and yours to run.</h2>
+        <p>Made by one person in their spare time. A star on GitHub helps others find it – a coffee keeps the evenings going.</p>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Schneewittchelchen/elysium-cms">Star on GitHub</a>
+        <a class="btn" href="https://buymeacoffee.com/schneewittelchen">Buy me a coffee</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="#top" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="impressum.html">Impressum</a>
+      <a href="datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+
+</div>
+<script>
+{
+  const root = document.documentElement;
+  for (const t of document.querySelectorAll('.js-theme')) {
+    t.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      if (next === 'dark') root.dataset.theme = 'dark'; else delete root.dataset.theme;
+      try { localStorage.setItem('elysium-site-theme', next); } catch {}
+    });
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+    const els = [...document.querySelectorAll('.reveal')].filter((el) => el.getBoundingClientRect().top > innerHeight);
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    }, { rootMargin: '0px 0px -8% 0px' });
+    for (const el of els) io.observe(el);
+    root.classList.add('js');
+    for (const el of document.querySelectorAll('.reveal')) if (!els.includes(el)) el.classList.add('in');
+  }
+  const nav = document.querySelector('nav');
+  const burger = document.getElementById('burger');
+  const setMenu = (open) => {
+    nav.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  };
+  burger.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+  for (const a of document.querySelectorAll('#menu a')) a.addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  matchMedia('(min-width: 901px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      const text = document.getElementById(b.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Select & copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+}
+</script>
+</body>
+</html>
