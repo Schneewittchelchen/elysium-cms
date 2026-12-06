@@ -18,7 +18,6 @@
  "Datensätze veröffentlichen": "Records publiceren",
  "Der Assistent führt erst aus, wenn du seinen Plan bestätigt hast. Ohne Einstellung: an.": "De assistent voert pas uit nadat je zijn plan hebt bevestigd. Zonder instelling: aan.",
  "Der Name des Modells, wie ihn der Anbieter nennt. Unter „Einstellungen → KI“ steht die Liste des Anbieters zur Auswahl.": "De naam van het model, zoals de aanbieder hem noemt. Onder “Instellingen → AI” kies je uit de lijst van de aanbieder.",
- "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch.": "De sleutel van de gekozen aanbieder. Daar wordt op basis van verbruik afgerekend.",
  "Einsendungen aufbewahren (Tage)": "Inzendingen bewaren (dagen)",
  "Einstellungen ändern": "Instellingen wijzigen",
  "Ergänzt jede ausgelieferte Seite um eine geschätzte Lesezeit und bringt den Inhaltstyp „Zitat“ mit.": "Voegt aan elke geleverde pagina een geschatte leestijd toe en brengt het inhoudstype “Citaat” mee.",
@@ -116,5 +115,6 @@
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "De nieuwe versie kon bij de proefstart niet worden gestart. Er is niets veranderd.",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "De extensie „{0}” start niet met versie {1}: {2}",
  "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Vóór de update kon geen back-up worden gemaakt. Er is niets veranderd.",
- "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension, die Version {1} neu mitbringt. Das Update würde deine Extension überschreiben. Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal. Es wurde nichts verändert.": "Je eigen extensie „{0}” heeft dezelfde mapnaam als een extensie die versie {1} nieuw meebrengt. De update zou je extensie overschrijven. Geef je extensie een andere naam (de map en de naam erin) en probeer het daarna opnieuw. Er is niets gewijzigd."
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension, die Version {1} neu mitbringt. Das Update würde deine Extension überschreiben. Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal. Es wurde nichts verändert.": "Je eigen extensie „{0}” heeft dezelfde mapnaam als een extensie die versie {1} nieuw meebrengt. De update zou je extensie overschrijven. Geef je extensie een andere naam (de map en de naam erin) en probeer het daarna opnieuw. Er is niets gewijzigd.",
+ "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch. Wechselst du den Anbieter oder die Adresse, trage den Schlüssel neu ein.": "De sleutel van de gekozen aanbieder. Daar wordt op basis van verbruik afgerekend. Wissel je van aanbieder of adres, voer de sleutel dan opnieuw in."
 }

@@ -5,6 +5,7 @@ import { now } from '../db/connection';
 import { SettingsService } from './settings';
 import { PermissionRegistry } from '../auth/permissions';
 import { ExtensionManager } from '../extensions/manager';
+import type { ExtensionEvents, ExtensionGuards } from '../extensions/sdk';
 import { ContentTypeService, contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
 import { PageService } from '../content/pages';
 import { ElementService } from '../content/elements';
@@ -111,7 +112,11 @@ export function createContext(
     if (!type || type.kind !== 'record') throw notFound(`Datensatz-Typ „${key}“ gibt es nicht.`);
     return type;
   };
-  extensions.setContentApi(() => ({
+  /** Vorher-Prüfungen wie im Backend – ohne die der schreibenden Extension (`caller`) selbst */
+  const before = <K extends keyof ExtensionGuards>(caller: string | null, event: K, payload: ExtensionGuards[K]['payload']) => extensions.runBeforeSync(event, payload, caller);
+  /** Nachher-Ereignisse wie im Backend – erst nach dem laufenden (synchronen) Schreiben, also nach einer Transaktion */
+  const after = <K extends keyof ExtensionEvents>(caller: string | null, event: K, payload: ExtensionEvents[K]) => queueMicrotask(() => void extensions.emit(event, payload, caller));
+  extensions.setContentApi((caller) => ({
     pages: {
       list: () => pages.all(),
       get: (id) => pages.get(id),
@@ -136,8 +141,10 @@ export function createContext(
           for (let n = 1; ; n++) {
             const slug = n === 1 ? pages.freeSlug(parentId, base) : `${base}-${n}`;
             try {
-              const page = pages.create({ parentId, title, slug, kind }, opts?.userId ?? null);
-              return Object.keys(meta).length ? pages.update(page.id, { meta: { ...page.meta, ...meta } }, opts?.userId ?? null) : page;
+              const created = pages.create({ parentId, title, slug, kind }, opts?.userId ?? null);
+              const page = Object.keys(meta).length ? pages.update(created.id, { meta: { ...created.meta, ...meta } }, opts?.userId ?? null) : created;
+              after(caller, 'page:afterCreate', { page, userId: opts?.userId ?? null });
+              return page;
             } catch (err) {
               if (!(err instanceof HttpError) || err.statusCode !== 409 || n >= 30) throw err;
             }
@@ -163,9 +170,23 @@ export function createContext(
           }
         }
         if (!title && !changed) return page;
-        return pages.update(id, { ...(title ? { title } : {}), ...(changed ? { meta } : {}) }, opts?.userId ?? null);
+        const updated = pages.update(id, { ...(title ? { title } : {}), ...(changed ? { meta } : {}) }, opts?.userId ?? null);
+        after(caller, 'page:afterUpdate', { page: updated, userId: opts?.userId ?? null });
+        return updated;
       },
-      delete: (id, opts) => trash.deletePage(id, opts?.userId ?? null),
+      delete: (id, opts) => {
+        const userId = opts?.userId ?? null;
+        // Extensions können das Löschen ablehnen – für die Seite selbst und jede Unterseite, die mit gelöscht würde
+        if (extensions.hasGuards('page:beforeDelete')) {
+          for (const pid of pages.exists(id) ? pages.subtreeIds(id) : []) {
+            const page = pages.get(pid);
+            if (page) before(caller, 'page:beforeDelete', { page, userId });
+          }
+        }
+        const result = trash.deletePage(id, userId);
+        for (const page of result.removed) after(caller, 'page:afterDelete', { page, userId });
+        return result;
+      },
     },
     elements: {
       forPage: (pageId) => elements.forPage(pageId),
@@ -187,11 +208,19 @@ export function createContext(
         if (!el) throw notFound('Element nicht gefunden.');
         const type = contentTypes.get(el.type);
         if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
-        return elements.update(id, { data: normalizeData(type.fields, data, values) }, opts?.userId ?? null);
+        const userId = opts?.userId ?? null;
+        let checked = normalizeData(type.fields, data, values);
+        // Wie im Backend: Extensions prüfen vorher (ablehnen oder verändern – Verändertes wird erneut geprüft)
+        const guarded = before(caller, 'element:beforeSave', { pageId: el.pageId, type: el.type, data: checked, element: el, userId });
+        if (guarded.data !== checked) checked = normalizeData(type.fields, guarded.data, values);
+        const element = elements.update(id, { data: checked }, userId);
+        after(caller, 'element:afterSave', { element, userId });
+        return element;
       },
       delete: (id, opts) => {
         if (!elements.get(id)) throw notFound('Element nicht gefunden.');
-        elements.delete(id, opts?.userId ?? null);
+        const element = elements.delete(id, opts?.userId ?? null);
+        after(caller, 'element:afterDelete', { element, userId: opts?.userId ?? null });
       },
       create: (pageId, typeKey, data, opts) => {
         const page = pages.get(pageId);
@@ -199,7 +228,13 @@ export function createContext(
         if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
         const type = contentTypes.get(typeKey);
         if (!type || type.kind !== 'element') throw notFound(`Inhaltstyp „${typeKey}“ gibt es nicht.`);
-        return elements.create(pageId, type.key, normalizeData(type.fields, data, values), opts?.index, opts?.userId ?? null);
+        const userId = opts?.userId ?? null;
+        let checked = normalizeData(type.fields, data, values);
+        const guarded = before(caller, 'element:beforeSave', { pageId, type: type.key, data: checked, element: null, userId });
+        if (guarded.data !== checked) checked = normalizeData(type.fields, guarded.data, values);
+        const element = elements.create(pageId, type.key, checked, opts?.index, userId);
+        after(caller, 'element:afterSave', { element, userId });
+        return element;
       },
     },
     contentTypes: {
@@ -218,6 +253,9 @@ export function createContext(
     trash: {
       restore: (trashId, opts) => {
         const { kind, id } = trash.restore(trashId, { publish: opts?.publish ?? false });
+        // Wie im Backend: Eine zurückgeholte Seite meldet sich als neu angelegt
+        const page = kind === 'page' ? pages.get(id) : null;
+        if (page) after(caller, 'page:afterCreate', { page, userId: null });
         return { kind, id };
       },
     },
@@ -226,12 +264,19 @@ export function createContext(
       get: (id) => records.get(id),
       create: (type, data, opts) => {
         const t = recordType(type);
-        const rec = records.create(t.key, normalizeData(t.fields, data, values), opts?.userId ?? null);
+        let checked = normalizeData(t.fields, data, values);
+        const guarded = before(caller, 'record:beforeSave', { type: t.key, data: checked, record: null, userId: opts?.userId ?? null });
+        if (guarded.data !== checked) checked = normalizeData(t.fields, guarded.data, values);
+        const rec = records.create(t.key, checked, opts?.userId ?? null);
         return opts?.publish ? records.publish(rec.id, opts.userId ?? null, rec.data) : rec;
       },
       update: (id, data, opts) => {
-        const t = recordType(records.require(id).type);
-        const rec = records.update(id, normalizeData(t.fields, data, values), opts?.userId ?? null);
+        const current = records.require(id);
+        const t = recordType(current.type);
+        let checked = normalizeData(t.fields, data, values);
+        const guarded = before(caller, 'record:beforeSave', { type: t.key, data: checked, record: current, userId: opts?.userId ?? null });
+        if (guarded.data !== checked) checked = normalizeData(t.fields, guarded.data, values);
+        const rec = records.update(id, checked, opts?.userId ?? null);
         return opts?.publish ? records.publish(rec.id, opts.userId ?? null, rec.data) : rec;
       },
       publish: (id, userId = null) => {
@@ -253,7 +298,9 @@ export function createContext(
       upload: (data, name, opts) => {
         const file = media.store(data, name, opts?.userId ?? null, opts?.folder ? media.folderByPath(opts.folder, true) : null);
         const alt = (opts?.alt ?? '').trim().slice(0, 300);
-        return alt ? (media.update(file.id, { alt }) ?? file) : file;
+        const stored = alt ? (media.update(file.id, { alt }) ?? file) : file;
+        after(caller, 'media:afterUpload', { media: stored, userId: opts?.userId ?? null });
+        return stored;
       },
       delete: (id) => void media.delete(id),
     },
@@ -286,6 +333,8 @@ export function createContext(
         setElement: (elementId, code, data, opts) => {
           const el = elements.get(elementId);
           if (!el) throw notFound('Element nicht gefunden.');
+          // Wie im Backend: Ein Element, das auf einen globalen Block zeigt, wird am Block übersetzt
+          if (el.settings.blockId && library.block(el.settings.blockId)) throw badRequest('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Bausteine → Globale Blöcke).');
           const type = contentTypes.get(el.type);
           if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
           const normalized = normalizeData(type.fields, data, values);

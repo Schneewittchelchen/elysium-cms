@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -93,38 +93,117 @@ const CLI_TIMEOUT_MS = 10 * 60_000;
 const CLI_MAX_OUTPUT = 5 * 1024 * 1024;
 
 const cliLookup = new Map<string, { at: number; bin: string | null }>();
+
+/**
+ * Ziel eines npm-Starters unter Windows (claude.cmd, codex.cmd): npm legt eine kleine Batch-Datei an, die Node mit dem
+ * eigentlichen Skript aufruft („%dp0%\node_modules\…\cli.js“ %*). Batch-Dateien lassen sich nur über cmd.exe starten –
+ * und dort ließe sich unser Text (Anweisungen mit Zeilenumbrüchen, Anführungszeichen, &, %) nicht sicher übergeben.
+ * Deshalb wird das Ziel gelesen und direkt gestartet. null, wenn es sich nicht erkennen lässt.
+ */
+function shimTarget(file: string): string | null {
+  try {
+    const text = fs.readFileSync(file, 'utf8').slice(0, 20_000);
+    const m = /"%~?dp0%?\\([^"%]+\.(?:cjs|mjs|js|exe))"\s+%\*/i.exec(text);
+    if (!m) return null;
+    const parts = m[1]!.split(/[\\/]+/).filter(Boolean);
+    if (parts.some((p) => p === '..')) return null;
+    const target = path.join(path.dirname(file), ...parts);
+    return fs.statSync(target).isFile() ? target : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Sucht ein Programm (`claude`, `codex`). Der Pfad kommt nur vom Betreiber des Servers (PATH, übliche Installationsorte
  * oder die Umgebungsvariable) – bewusst nicht aus den Einstellungen im Backend, damit sich darüber kein beliebiges
- * Programm starten lässt.
+ * Programm starten lässt. Unter Windows zählen die Endungen aus PATHEXT, soweit sie sich ohne Shell starten lassen:
+ * .exe direkt, .cmd nur als npm-Starter mit erkennbarem Ziel; dazu %APPDATA%\npm und zuletzt `where`.
  */
-function findProgram(name: string, envVar: string): string | null {
+export function findProgram(
+  name: string,
+  envVar: string,
+  opts: {
+    platform?: NodeJS.Platform;
+    env?: Record<string, string | undefined>;
+    home?: string;
+    /** Für Tests: statt where.exe aufzurufen */
+    where?: (file: string, args: string[]) => string;
+  } = {},
+): string | null {
+  const platform = opts.platform ?? process.platform;
+  const env = opts.env ?? process.env;
+  const home = opts.home ?? os.homedir();
+  const windows = platform === 'win32';
+  const searchPath = env.PATH ?? env.Path ?? '';
+  const dirs = (
+    windows
+      ? [...searchPath.split(';'), env.APPDATA ? path.join(env.APPDATA, 'npm') : '', path.join(home, '.local', 'bin'), env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs', name) : '']
+      : [...searchPath.split(':'), '/opt/homebrew/bin', '/usr/local/bin', path.join(home, '.local', 'bin'), path.join(home, `.${name}`, 'local'), path.join(home, '.npm-global', 'bin')]
+  )
+    .map((d) => d.trim().replace(/^"|"$/g, ''))
+    // Relative Einträge (z. B. „.“) zeigen auf den Ordner, in dem der Server gerade läuft – dort wird nicht gesucht
+    .filter((d) => d && (windows ? path.win32.isAbsolute(d) : path.isAbsolute(d)));
+  const endings = windows
+    ? (env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD')
+        .split(';')
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => e === '.exe' || e === '.cmd')
+    : [''];
+  const usable = (file: string) => {
+    try {
+      if (!fs.statSync(file).isFile()) return false;
+      if (!windows) {
+        fs.accessSync(file, fs.constants.X_OK);
+        return true;
+      }
+      if (/\.exe$/i.test(file)) return true;
+      return /\.cmd$/i.test(file) && shimTarget(file) !== null;
+    } catch {
+      return false;
+    }
+  };
+  const fromEnv = env[envVar];
+  const candidates = [...(fromEnv ? [fromEnv] : []), ...dirs.flatMap((d) => endings.map((e) => path.join(d, `${name}${e}`)))];
+  let bin = candidates.find(usable) ?? null;
+  if (!bin && windows) {
+    // Zuletzt fragen, wo Windows selbst das Programm findet: where.exe über den festen Pfad in System32 (nicht über
+    // PATH oder den aktuellen Ordner), ohne Shell. Treffer im aktuellen Ordner zählen nicht – die sucht Windows zuerst.
+    const whereExe = path.join(env.SystemRoot ?? env.SYSTEMROOT ?? env.windir ?? 'C:\\Windows', 'System32', 'where.exe');
+    const here = path.resolve(process.cwd()).toLowerCase();
+    try {
+      const out = opts.where
+        ? opts.where(whereExe, [name])
+        : execFileSync(whereExe, [name], { encoding: 'utf8', timeout: 5000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      bin =
+        out
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .find((f) => f && path.win32.isAbsolute(f) && path.dirname(path.resolve(f)).toLowerCase() !== here && usable(f)) ?? null;
+    } catch {
+      /* nicht gefunden */
+    }
+  }
+  return bin;
+}
+
+/** Womit ein gefundenes Programm gestartet wird – immer ohne Shell; ein npm-Starter unter Windows über sein Ziel */
+export function launchCommand(bin: string, args: string[], platform: NodeJS.Platform = process.platform): { command: string; args: string[] } {
+  if (platform !== 'win32' || !/\.(cmd|bat)$/i.test(bin)) return { command: bin, args };
+  const target = shimTarget(bin);
+  if (!target) throw new GenerateError(`${path.basename(bin)} lässt sich nicht direkt starten. Bitte die Windows-Version (.exe) installieren oder den Pfad zur .exe in der Umgebungsvariable angeben.`);
+  return /\.exe$/i.test(target) ? { command: target, args } : { command: process.execPath, args: [target, ...args] };
+}
+
+function findCached(name: string, envVar: string): string | null {
   const cached = cliLookup.get(name);
   if (cached && Date.now() - cached.at < 30_000) return cached.bin;
-  const home = os.homedir();
-  const dirs = [
-    ...(process.env.PATH ?? '').split(path.delimiter),
-    '/opt/homebrew/bin',
-    '/usr/local/bin',
-    path.join(home, '.local', 'bin'),
-    path.join(home, `.${name}`, 'local'),
-    path.join(home, '.npm-global', 'bin'),
-  ].filter(Boolean);
-  const candidates = [...(process.env[envVar] ? [process.env[envVar]!] : []), ...dirs.map((d) => path.join(d, name))];
-  const bin =
-    candidates.find((file) => {
-      try {
-        fs.accessSync(file, fs.constants.X_OK);
-        return fs.statSync(file).isFile();
-      } catch {
-        return false;
-      }
-    }) ?? null;
+  const bin = findProgram(name, envVar);
   cliLookup.set(name, { at: Date.now(), bin });
   return bin;
 }
-export const findClaudeCode = (): string | null => findProgram('claude', 'ELYSIUM_CLAUDE_BIN');
-export const findCodex = (): string | null => findProgram('codex', 'ELYSIUM_CODEX_BIN');
+export const findClaudeCode = (): string | null => findCached('claude', 'ELYSIUM_CLAUDE_BIN');
+export const findCodex = (): string | null => findCached('codex', 'ELYSIUM_CODEX_BIN');
 
 /** Antwort von `claude -p --output-format json`; null, wenn die Ausgabe nicht lesbar ist */
 function readEnvelope(out: string): { is_error?: boolean; result?: unknown; structured_output?: unknown } | null {
@@ -164,7 +243,14 @@ export function claudeCodeRequest(bin: string): ModelRequest {
         ...(model ? ['--model', CLI_MODELS[model] ?? model] : []),
       ];
       // Ohne Shell und mit festen Argumenten; die Beschreibung des Benutzers geht über die Standardeingabe
-      const child = spawn(bin, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+      let launch: { command: string; args: string[] };
+      try {
+        launch = launchCommand(bin, args);
+      } catch (err) {
+        cleanup();
+        return reject(err);
+      }
+      const child = spawn(launch.command, launch.args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
       let out = '';
       let err = '';
       let done = false;
@@ -253,36 +339,63 @@ const jsonPart = (text: string) => {
 };
 
 const HTTP_TIMEOUT_MS = 10 * 60_000;
-async function postJson(url: string, headers: Record<string, string>, body: Json, who: string): Promise<{ status: number; data: Json }> {
-  let res: Response;
+
+/**
+ * Weg ins Netz für die Anbieter mit Schlüssel: im Betrieb `ctx.request` – mit den Sperren des Servers (keine internen
+ * Adressen, keine Weiterleitungen) –, in Tests austauschbar. Bewusst kein eigenes `fetch`: Die Adresse eines
+ * „anderen Anbieters“ wird im Backend eingetragen.
+ */
+export interface Net {
+  send(url: string, init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string; timeoutMs: number }): Promise<{ status: number; body: string }>;
+  /** Fehlertexte der Anbieter gehören ins Server-Protokoll – nicht in die Meldung an den Benutzer */
+  warn?(detail: Json): void;
+}
+
+async function send(net: Net, url: string, init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string; timeoutMs: number }, who: string): Promise<{ status: number; data: Json }> {
+  let res: { status: number; body: string };
   try {
-    res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(HTTP_TIMEOUT_MS) });
+    res = await net.send(url, init);
   } catch (err) {
-    if (err instanceof Error && err.name === 'TimeoutError') throw new GenerateError(`${who} hat nicht rechtzeitig geantwortet. Bitte noch einmal versuchen.`);
+    const e = err as { name?: unknown; code?: unknown; message?: unknown; unresolvable?: unknown } | null;
+    if (e?.name === 'TimeoutError') throw new GenerateError(`${who} hat nicht rechtzeitig geantwortet. Bitte noch einmal versuchen.`);
+    // Den Namen gibt es nicht (oder er ist gerade nicht auflösbar) – meist ein Tippfehler, keine Sperre
+    if (e?.unresolvable === true || e?.code === 'ENOTFOUND' || e?.code === 'EAI_AGAIN') {
+      throw new GenerateError(`Die Adresse wurde nicht gefunden – bitte auf Tippfehler prüfen (unter ${SETTINGS_PATH}).`);
+    }
+    // Gesperrte Adresse (internes Netz, Dienste des Servers) – die Meldung der Sperre sagt, was gilt
+    if (e?.code === 'EFORBIDDENTARGET') throw new GenerateError(`Diese Adresse darf der Server nicht abfragen: ${String(e.message ?? '')} Bitte unter ${SETTINGS_PATH} prüfen.`);
     throw new GenerateError(`Keine Verbindung zu ${who} – stimmt die Adresse, und erreicht der Server das Internet?`);
   }
-  const raw = await res.text();
   try {
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(res.body);
     return { status: res.status, data: parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Json) : {} };
   } catch {
-    return { status: res.status, data: { error: { message: raw.slice(0, 300) } } };
+    return { status: res.status, data: { error: { message: res.body.slice(0, 300) } } };
   }
 }
-function httpError(who: string, status: number, data: Json, model: string): GenerateError {
+const postJson = (net: Net, url: string, headers: Record<string, string>, body: Json, who: string) =>
+  send(net, url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), timeoutMs: HTTP_TIMEOUT_MS }, who);
+
+/**
+ * Fehler des Anbieters als Meldung für den Benutzer. Was der Anbieter dazu schreibt, steht nur im Server-Protokoll:
+ * Die Adresse kann auf etwas zeigen, das kein KI-Anbieter ist – dessen Antwort soll nicht im Backend erscheinen.
+ */
+function httpError(net: Net, who: string, status: number, data: Json, model: string): GenerateError {
   const error = Array.isArray(data) ? undefined : data.error;
   const detail = typeof error === 'string' ? error : error && typeof error === 'object' && typeof (error as Json).message === 'string' ? ((error as Json).message as string) : '';
+  net.warn?.({ who, status, detail: detail.slice(0, 500) });
   if (status === 401 || status === 403) return new GenerateError(`${who} hat den API-Schlüssel abgelehnt. Bitte unter ${SETTINGS_PATH} prüfen.`);
   if (status === 404) return new GenerateError(`${who} kennt das Modell „${model}“ nicht (oder die Adresse stimmt nicht). Bitte unter ${SETTINGS_PATH} prüfen.`);
   if (status === 429) return new GenerateError(`Das Anfragelimit bei ${who} ist erreicht. Bitte später noch einmal versuchen.`);
-  return new GenerateError(`${who} meldet einen Fehler (${status})${detail ? `: ${detail.slice(0, 200)}` : ''}`);
+  if (status >= 300 && status < 400) return new GenerateError(`Die Adresse leitet weiter – weitergeleitet wird aus Sicherheitsgründen nicht. Bitte unter ${SETTINGS_PATH} die genaue Adresse der Schnittstelle eintragen.`);
+  return new GenerateError(`${who} meldet einen Fehler (${status}). Bitte später noch einmal versuchen – Details stehen im Server-Protokoll.`);
 }
 
 /**
  * OpenAI und alle Anbieter mit derselben Schnittstelle („Chat Completions“): Mistral, OpenRouter, Groq, DeepSeek,
  * lokale Modelle über Ollama oder LM Studio … Nicht jeder kennt jedes Antwortformat – abgelehnte werden einfacher wiederholt.
  */
-export function openAiRequest(opts: { apiKey?: string; baseUrl?: string; model: string; label: string }): ModelRequest {
+export function openAiRequest(opts: { apiKey?: string; baseUrl?: string; model: string; label: string; net: Net }): ModelRequest {
   const url = `${(opts.baseUrl?.trim() || 'https://api.openai.com/v1').replace(/\/+$/, '')}/chat/completions`;
   return async ({ system, user, schema }) => {
     const messages = [
@@ -291,9 +404,9 @@ export function openAiRequest(opts: { apiKey?: string; baseUrl?: string; model: 
     ];
     const formats: (Json | null)[] = [{ type: 'json_schema', json_schema: { name: 'antwort', schema } }, { type: 'json_object' }, null];
     for (const format of formats) {
-      const res = await postJson(url, opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}, { model: opts.model, messages, ...(format ? { response_format: format } : {}) }, opts.label);
+      const res = await postJson(opts.net, url, opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}, { model: opts.model, messages, ...(format ? { response_format: format } : {}) }, opts.label);
       if (res.status === 400 && format) continue;
-      if (res.status < 200 || res.status >= 300) throw httpError(opts.label, res.status, res.data, opts.model);
+      if (res.status < 200 || res.status >= 300) throw httpError(opts.net, opts.label, res.status, res.data, opts.model);
       const choice = Array.isArray(res.data.choices) ? (res.data.choices[0] as Json | undefined) : undefined;
       const message = (choice?.message ?? {}) as Json;
       const content = message.content;
@@ -307,18 +420,19 @@ export function openAiRequest(opts: { apiKey?: string; baseUrl?: string; model: 
 }
 
 /** Google Gemini über die eigene Schnittstelle (Schlüssel aus Google AI Studio) */
-export function geminiRequest(opts: { apiKey: string; model: string; baseUrl?: string }): ModelRequest {
+export function geminiRequest(opts: { apiKey: string; model: string; baseUrl?: string; net: Net }): ModelRequest {
   const url = `${(opts.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '')}/models/${encodeURIComponent(opts.model)}:generateContent`;
   return async ({ system, user, schema }) => {
     const res = await postJson(
+      opts.net,
       url,
       { 'x-goog-api-key': opts.apiKey },
       { systemInstruction: { parts: [{ text: withFormat(system, schema) }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json' } },
       'Google Gemini',
     );
     // Gemini meldet einen falschen Schlüssel als 400
-    if (res.status === 400 && /api.?key/i.test(JSON.stringify(res.data))) throw httpError('Google Gemini', 401, res.data, opts.model);
-    if (res.status < 200 || res.status >= 300) throw httpError('Google Gemini', res.status, res.data, opts.model);
+    if (res.status === 400 && /api.?key/i.test(JSON.stringify(res.data))) throw httpError(opts.net, 'Google Gemini', 401, res.data, opts.model);
+    if (res.status < 200 || res.status >= 300) throw httpError(opts.net, 'Google Gemini', res.status, res.data, opts.model);
     const candidate = Array.isArray(res.data.candidates) ? (res.data.candidates[0] as Json | undefined) : undefined;
     const parts = ((candidate?.content as Json | undefined)?.parts ?? []) as Json[];
     const text = (Array.isArray(parts) ? parts : []).map((p) => (p && !p.thought && typeof p.text === 'string' ? p.text : '')).join('');
@@ -357,7 +471,14 @@ export function codexRequest(bin: string, model = ''): ModelRequest {
         '-C', work,
         '-', // Auftrag kommt über die Standardeingabe
       ];
-      const child = spawn(bin, args, { cwd: work, stdio: ['pipe', 'ignore', 'pipe'] });
+      let launch: { command: string; args: string[] };
+      try {
+        launch = launchCommand(bin, args);
+      } catch (err) {
+        fs.rmSync(dir, { recursive: true, force: true });
+        return reject(err);
+      }
+      const child = spawn(launch.command, launch.args, { cwd: work, stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
       let err = '';
       let done = false;
       const finish = (fn: () => void) => {
@@ -405,22 +526,10 @@ export interface ModelOption {
   value: string;
   label: string;
 }
-async function getJson(url: string, headers: Record<string, string>, who: string): Promise<Json> {
-  let res: Response;
-  try {
-    res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
-  } catch {
-    throw new GenerateError(`Keine Verbindung zu ${who} – stimmt die Adresse, und erreicht der Server das Internet?`);
-  }
-  let data: Json = {};
-  try {
-    const parsed: unknown = await res.json();
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed as Json;
-  } catch {
-    /* unten gemeldet */
-  }
-  if (!res.ok) throw httpError(who, res.status, data, '');
-  return data;
+async function getJson(net: Net, url: string, headers: Record<string, string>, who: string): Promise<Json> {
+  const res = await send(net, url, { method: 'GET', headers, timeoutMs: 20_000 }, who);
+  if (res.status < 200 || res.status >= 300) throw httpError(net, who, res.status, res.data, '');
+  return res.data;
 }
 /** Was bei OpenAI in der Liste steht, aber keine Texte schreibt (Sprache, Bilder, Einbettungen …) */
 const NOT_FOR_TEXT = /embed|whisper|tts|audio|speech|transcri|dall-e|image|realtime|moderation|sora|babbage|davinci|rerank|guard/i;
@@ -446,7 +555,7 @@ function codexModels(): ModelOption[] {
   }
 }
 
-export async function listModels(kind: Exclude<Access['kind'], null>, opts: { apiKey?: string; baseUrl?: string } = {}): Promise<ModelOption[]> {
+export async function listModels(kind: Exclude<Access['kind'], null>, opts: { apiKey?: string; baseUrl?: string; net?: Net } = {}): Promise<ModelOption[]> {
   const base = (fallback: string) => (opts.baseUrl?.trim() || fallback).replace(/\/+$/, '');
   if (kind === 'claude-code') return MODELS;
   if (kind === 'codex') return codexModels();
@@ -465,15 +574,17 @@ export async function listModels(kind: Exclude<Access['kind'], null>, opts: { ap
     }
     return out;
   }
+  const net = opts.net;
+  if (!net) throw new GenerateError('Die Modell-Liste lässt sich gerade nicht abfragen.');
   if (kind === 'gemini') {
-    const data = await getJson(`${base('https://generativelanguage.googleapis.com/v1beta')}/models?pageSize=200`, { 'x-goog-api-key': opts.apiKey ?? '' }, 'Google Gemini');
+    const data = await getJson(net, `${base('https://generativelanguage.googleapis.com/v1beta')}/models?pageSize=200`, { 'x-goog-api-key': opts.apiKey ?? '' }, 'Google Gemini');
     return (Array.isArray(data.models) ? (data.models as Json[]) : [])
       .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent') && typeof m.name === 'string')
       .map((m) => ({ value: (m.name as string).replace(/^models\//, ''), label: typeof m.displayName === 'string' && m.displayName ? m.displayName : (m.name as string).replace(/^models\//, '') }))
       .slice(0, 200);
   }
   const who = kind === 'openai' ? 'OpenAI' : 'Der Anbieter';
-  const data = await getJson(`${base('https://api.openai.com/v1')}/models`, opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}, who);
+  const data = await getJson(net, `${base('https://api.openai.com/v1')}/models`, opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}, who);
   return (Array.isArray(data.data) ? (data.data as Json[]) : [])
     .filter((m) => typeof m.id === 'string' && !NOT_FOR_TEXT.test(m.id as string))
     .sort((a, b) => (typeof b.created === 'number' ? b.created : 0) - (typeof a.created === 'number' ? a.created : 0) || String(a.id).localeCompare(String(b.id)))

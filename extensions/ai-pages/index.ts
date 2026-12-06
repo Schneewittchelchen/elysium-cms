@@ -1,5 +1,5 @@
 import { defineExtension, type ModuleBlock } from '@elysium/server/extension';
-import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, listModels, openAiRequest, type ModelRequest } from './access';
+import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, listModels, openAiRequest, type ModelRequest, type Net } from './access';
 import { registerHelp } from './help';
 import { runAgent, type Capabilities } from './agent';
 import { createExecutor } from './execute';
@@ -76,7 +76,9 @@ export default defineExtension({
       label: 'API-Schlüssel',
       type: 'text',
       secret: true,
-      help: 'Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch.',
+      // Der gespeicherte Schlüssel gehört zu Anbieter und Adresse – wechselt eines davon, muss er neu eingetragen werden
+      secretFor: ['via', 'baseUrl'],
+      help: 'Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch. Wechselst du den Anbieter oder die Adresse, trage den Schlüssel neu ein.',
     },
     {
       key: 'baseUrl',
@@ -96,6 +98,19 @@ export default defineExtension({
     /** Worüber gefragt wird: die Einstellung „Zugang zur KI“ – ohne Auswahl wählt ein eingetragener Schlüssel die Anthropic-API, sonst das lokale Claude Code */
     const envKey = (via: string) =>
       via === 'openai' ? process.env.OPENAI_API_KEY : via === 'gemini' ? (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY) : via === 'compatible' ? undefined : (process.env.ANTHROPIC_API_KEY ?? process.env.ANTHROPIC_AUTH_TOKEN);
+    /**
+     * Anfragen an OpenAI, Gemini und andere Anbieter: über die Sperren des Servers (keine internen Adressen, keine
+     * Weiterleitungen). Ein Dienst auf diesem Rechner (z. B. Ollama) bleibt erreichbar, wenn die Adresse ausdrücklich
+     * „localhost“ lautet – und nur für die gespeicherte Adresse (`allowLoopback`): Wer die Modell-Liste abfragt, soll
+     * damit nicht beliebige Ports dieses Rechners abtasten können. Das übrige interne Netz nur mit
+     * ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true.
+     */
+    const makeNet = (allowLoopback: boolean): Net => ({
+      send: (url, init) => ctx.request(url, { ...init, maxBytes: 10 * 1024 * 1024, allowLoopback }),
+      warn: (detail) => ctx.log.warn(detail, 'Seiten-Assistent: Der KI-Anbieter meldet einen Fehler'),
+    });
+    /** Aufträge laufen immer mit den gespeicherten Einstellungen */
+    const net = makeNet(true);
     const chosen = () => {
       const { via, apiKey, model, baseUrl } = settings();
       return chooseAccess({ via, hasKey: !!(apiKey?.trim() || envKey(via ?? '')), findBin: findClaudeCode, findCodex, modelName: model, baseUrl });
@@ -114,11 +129,11 @@ export default defineExtension({
         case 'codex':
           return { label: 'Codex auf diesem Rechner', request: codexRequest(choice.bin, model) };
         case 'openai':
-          return { label: 'OpenAI', request: openAiRequest({ apiKey: key ?? envKey('openai'), model, label: 'OpenAI' }) };
+          return { label: 'OpenAI', request: openAiRequest({ apiKey: key ?? envKey('openai'), model, label: 'OpenAI', net }) };
         case 'gemini':
-          return { label: 'Google Gemini', request: geminiRequest({ apiKey: key ?? envKey('gemini') ?? '', model }) };
+          return { label: 'Google Gemini', request: geminiRequest({ apiKey: key ?? envKey('gemini') ?? '', model, net }) };
         case 'compatible':
-          return { label: `${model} (anderer Anbieter)`, request: openAiRequest({ apiKey: key, baseUrl: s.baseUrl, model, label: 'Der Anbieter' }) };
+          return { label: `${model} (anderer Anbieter)`, request: openAiRequest({ apiKey: key, baseUrl: s.baseUrl, model, label: 'Der Anbieter', net }) };
         default:
           return null;
       }
@@ -129,7 +144,7 @@ export default defineExtension({
       return choice.kind === null ? choice.reason : '';
     };
 
-    async function produce(run: Run, job: { userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean; prompt?: string; note?: string }) {
+    async function produce(run: Run, job: { userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean; prompt?: string; material?: string; note?: string }) {
       const executor = createExecutor(ctx, job);
       /** Hält fest, was bisher geschehen ist – auch wenn der Auftrag später scheitert, bleibt er so zurücknehmbar */
       const keep = (status: RunStatus, result: string) => {
@@ -146,6 +161,7 @@ export default defineExtension({
           {
             // Beim Website-Import ist der Auftrag an die KI viel länger als das, was im Verlauf steht
             prompt: job.prompt ?? run.prompt,
+            material: job.material,
             model: model?.trim() ?? '',
             caps: job.caps,
             state: executor.state,
@@ -331,6 +347,7 @@ export default defineExtension({
           // Was der Benutzer darf, wird jetzt festgehalten – die KI sieht und ändert nur, was er selbst dürfte
           const allowedIds = new Set(ctx.content.pages.list().filter((p) => user.pageAllowed(p.id)).map((p) => p.id));
           const caps: Capabilities = {
+            updateExisting: true,
             createPages: user.can('pages.create'),
             rootAllowed: user.pageAllowed(null),
             deletePages: user.can('pages.delete'),
@@ -357,6 +374,8 @@ export default defineExtension({
 
           const allowedIds = new Set(ctx.content.pages.list().filter((p) => user.pageAllowed(p.id)).map((p) => p.id));
           const caps: Capabilities = {
+            // Ein Import legt nur an: Vorhandene Seiten ändert er nicht – was auf der gelesenen Website steht, soll daran nichts drehen können
+            updateExisting: false,
             createPages: true,
             rootAllowed: user.pageAllowed(null),
             // Ein Import legt nur an – gelöscht wird dabei nichts, auch wenn die Person es dürfte
@@ -369,10 +388,11 @@ export default defineExtension({
           const run = store.create(user.id, user.name, `Website übernehmen: ${shorten(url, 200)} (bis zu ${limit} Seiten)`);
           void (async () => {
             let prompt: string;
+            let material: string;
             let note: string;
             try {
               const site = await crawlSite(url, limit, (u) => ctx.get(u, { timeoutMs: 12_000 }));
-              prompt = importPrompt(site.pages, { images: caps.images });
+              ({ instruction: prompt, material } = importPrompt(site.pages, { images: caps.images }));
               note = `${site.pages.length} ${site.pages.length === 1 ? 'Seite' : 'Seiten'} gelesen${site.more ? ' (es gibt weitere – Obergrenze erreicht)' : ''}${site.skipped ? `, ${site.skipped} nicht lesbar` : ''}.`;
             } catch (err) {
               run.status = 'failed';
@@ -380,7 +400,7 @@ export default defineExtension({
               store.save(run);
               return;
             }
-            await produce(run, { userId: user.id, caps, allowedIds, request: via.request, confirm, prompt, note });
+            await produce(run, { userId: user.id, caps, allowedIds, request: via.request, confirm, prompt, material, note });
           })();
           return { message: 'Gestartet – die Website wird gelesen, gleich siehst du hier, was geplant ist.' };
         },
@@ -411,13 +431,15 @@ export default defineExtension({
           const run = store.create(user.id, user.name, `Website übersetzen: ${targets.map((l) => l.name).join(', ')} – ${scope.label}`);
           void (async () => {
             let ok = 0;
+            /** Veröffentlichte Übersetzungen, deren Titel und SEO-Angaben bleiben mussten (fehlendes Recht zu veröffentlichen) */
+            let kept = 0;
             const failed: string[] = [];
             let reason = '';
             for (const [i, job] of batch.entries()) {
               run.result = `${i} von ${batch.length} Übersetzungen fertig.`;
               store.save(run);
               try {
-                await editor.translatePage(job.pageId, job.lang, user.id, true);
+                if ((await editor.translatePage(job.pageId, job.lang, user, true)).kept) kept++;
                 ok++;
               } catch (err) {
                 failed.push(`${job.title} (${job.lang.name})`);
@@ -432,6 +454,7 @@ export default defineExtension({
             run.result = shorten(
               [
                 ok ? `${ok} ${ok === 1 ? 'Übersetzung' : 'Übersetzungen'} gespeichert. Bitte prüfen – online gehen sie erst, wenn du sie veröffentlichst.` : `Es ließ sich nichts übersetzen: ${reason}`,
+                kept ? `Bei ${kept} veröffentlichten ${kept === 1 ? 'Übersetzung blieben' : 'Übersetzungen blieben'} Titel und SEO-Angaben unverändert – sie wären sofort öffentlich, deshalb ändert sie nur, wer veröffentlichen darf.` : '',
                 failed.length && ok ? `Nicht geklappt: ${failed.join(', ')}.` : '',
                 rest > 0 ? `${rest} weitere stehen noch aus – starte den Auftrag dafür noch einmal.` : '',
               ]
@@ -465,6 +488,9 @@ export default defineExtension({
             };
             const missing = [...new Set(run.journal.map((e) => needed[e.t]).filter((p): p is string => !!p))].filter((p) => !user.can(p));
             if (missing.length) throw ctx.reject('Zum Zurücknehmen fehlen dir Rechte, die dabei gebraucht werden (z. B. Seiten löschen, Medien oder Inhaltstypen verwalten).');
+            // Titel und SEO-Angaben wirken bei veröffentlichten Seiten sofort – zurücksetzen darf sie dort nur, wer veröffentlichen darf
+            const live = run.journal.some((e) => e.t === 'page.update' && ctx.content.pages.get(e.id)?.status === 'published');
+            if (live && !user.can('pages.publish')) throw ctx.reject('Dieser Auftrag hat Titel oder SEO-Angaben einer Seite geändert, die inzwischen veröffentlicht ist. Dort wirkt das Zurücknehmen sofort – das darf nur, wer veröffentlichen darf.');
           }
           const { undone, kept } = undoRun(ctx, run.journal, user.id);
           run.status = 'undone';
@@ -496,21 +522,31 @@ export default defineExtension({
     });
 
     // Einstellungen → KI: die Modelle des gewählten Anbieters zur Auswahl. Zugang, Schlüssel und Adresse dürfen noch
-    // ungespeichert sein (so sieht man die Liste, bevor man speichert); ein leerer Schlüssel meint den gespeicherten.
+    // ungespeichert sein (so sieht man die Liste, bevor man speichert); ein leerer Schlüssel meint den gespeicherten –
+    // aber nur für den gespeicherten Anbieter an der gespeicherten Adresse: Der Schlüssel geht nie an ein anderes Ziel.
+    // Dieselben Rechte wie zum Speichern der Einstellungen (auch das eigene Recht der Extension).
     ctx.routes((app, { guard }) => {
-      app.post('/models', { preHandler: guard('extensions.manage'), config: { rateLimit: { max: 40, timeWindow: '5 minutes' } } }, async (req) => {
+      app.post('/models', { preHandler: guard('extensions.manage', permission), config: { rateLimit: { max: 40, timeWindow: '5 minutes' } } }, async (req) => {
         const body = (req.body ?? {}) as { via?: unknown; apiKey?: unknown; baseUrl?: unknown };
         const saved = settings();
         const via = typeof body.via === 'string' ? body.via : (saved.via ?? '');
         const typed = typeof body.apiKey === 'string' && body.apiKey.trim() && !/^•+$/.test(body.apiKey.trim()) ? body.apiKey.trim() : '';
-        const apiKey = typed || saved.apiKey?.trim() || envKey(via) || undefined;
         const baseUrl = typeof body.baseUrl === 'string' ? body.baseUrl.trim().slice(0, 300) : saved.baseUrl;
+        const same = (a: unknown, b: unknown) => String(a ?? '').trim().replace(/\/+$/, '') === String(b ?? '').trim().replace(/\/+$/, '');
+        const savedAddress = same(baseUrl, saved.baseUrl);
+        const savedTarget = same(via, saved.via) && (via !== 'compatible' || savedAddress);
+        const apiKey = typed || (savedTarget ? saved.apiKey?.trim() : '') || envKey(via) || undefined;
         // Ein Modell muss für die Liste noch nicht gewählt sein
         const choice = chooseAccess({ via, hasKey: !!apiKey, findBin: findClaudeCode, findCodex, modelName: '-', baseUrl });
         if (choice.kind === null) return { kind: null, models: [], error: choice.reason };
         try {
-          return { kind: choice.kind, models: await listModels(choice.kind, { apiKey, baseUrl: choice.kind === 'compatible' ? baseUrl : undefined }), error: null };
+          return { kind: choice.kind, models: await listModels(choice.kind, { apiKey, baseUrl: choice.kind === 'compatible' ? baseUrl : undefined, net: makeNet(savedAddress) }), error: null };
         } catch (err) {
+          // Ein Dienst auf diesem Rechner wird erst unter der gespeicherten Adresse abgefragt – das sagen wir dazu
+          const local = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(String(baseUrl ?? '').trim());
+          if (err instanceof GenerateError && local && !savedAddress && choice.kind === 'compatible') {
+            return { kind: choice.kind, models: [], error: 'Ein Dienst auf diesem Server wird erst nach dem Speichern abgefragt. Speichere die Adresse – dann erscheint hier die Liste der Modelle.' };
+          }
           if (err instanceof GenerateError) return { kind: choice.kind, models: [], error: err.message };
           throw err;
         }

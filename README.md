@@ -58,6 +58,7 @@ What the AI can do is listed under [Features → AI](#features).
 - **Translation:** a single element, a whole page (including title, address and SEO) or the entire site in one go – only missing or outdated translations if you like; Elysium notices when the original changed after translating
 - **Help assistant:** answers questions about the backend in plain language, with links to the right chapter of the built-in docs
 - **MCP server for AI agents:** 27 tools for pages, elements, records, media and translations – Claude, Cursor or your own agent work with the permissions of the user who created the token
+- **Providers:** requests to AI providers go through the same guard as webhooks (no redirects, no internal addresses in production); a local model is reached with an address that literally says `localhost`, e.g. `http://localhost:11434/v1`. A saved API key is only sent to the provider and address it was entered for
 
 **Operations**
 - Roles and permissions, page areas (restrict a role to parts of the tree), optional 2FA and passkeys
@@ -233,7 +234,7 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension folder |
 | `ELYSIUM_INSTALL_TOKEN` | random | Fixed token for the setup wizard |
 | `ELYSIUM_ALLOW_SCAFFOLD` | dev: on, prod: off | Allow creating extension skeletons from the admin |
-| `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features |
+| `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features (on Windows `claude.exe` and the npm starter `claude.cmd` are found automatically) |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | – | API keys (alternatively set in the admin under **Settings → AI**) |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions (no requests to GitHub) |
 | `ELYSIUM_UPDATE_FEED` | – | Testing only: read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (e.g. `NODE_ENV=development npm run dev`); the installer then prints a warning |
@@ -297,6 +298,8 @@ export default defineExtension({
 Extensions can add content types, HTTP routes, backend areas with their own records, permissions, settings, dashboard widgets, editor actions and scheduled tasks. New extensions can be scaffolded from the admin (**Settings → Extensions → Create your own**).
 
 Bundled: **forms** (form element with submissions), **webhooks**, **reading-time** (small example) and **ai-pages** (the AI page assistant).
+
+Writes through `ctx.content` run the `…:beforeSave` / `page:beforeDelete` guards of other extensions and fire the usual after-events, just like the REST API (the writing extension's own handlers are skipped). Because that API is synchronous, a guard that answers asynchronously cannot be awaited there and the write is refused – write guards without `async` if they should also apply to the AI assistant.
 
 Extensions run with full rights on the server – only install extensions you trust.
 

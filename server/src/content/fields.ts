@@ -38,6 +38,12 @@ export interface FieldDef {
   multiple?: boolean;
   /** Für Text-Felder in Extension-Einstellungen: als Passwortfeld anzeigen. */
   secret?: boolean;
+  /**
+   * Für geheime Felder: Das gespeicherte Geheimnis gehört zu diesen Einstellungen (z. B. Anbieter und Adresse).
+   * Ändert sich eine davon, wird es nicht weiterverwendet, sondern muss neu eingetragen werden – so geht ein
+   * Schlüssel nie an ein Ziel, für das er nicht eingetragen wurde.
+   */
+  secretFor?: string[];
   /** Unterfelder eines Repeaters (eine Ebene, keine verschachtelten Repeater). */
   fields?: FieldDef[];
   maxItems?: number;
@@ -67,6 +73,7 @@ const baseFieldSchema = z.object({
     .optional(),
   multiple: z.boolean().optional(),
   secret: z.boolean().optional(),
+  secretFor: z.array(keySchema).max(20).optional(),
   maxItems: z.number().int().positive().max(500).optional(),
   allowedTypes: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,49}$/)).max(100).optional(),
   recordType: z.string().regex(/^[a-z][a-z0-9-]{1,49}$/).optional(),

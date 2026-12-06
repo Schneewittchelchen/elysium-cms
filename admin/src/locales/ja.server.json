@@ -18,7 +18,6 @@
  "Datensätze veröffentlichen": "レコードを公開",
  "Der Assistent führt erst aus, wenn du seinen Plan bestätigt hast. Ohne Einstellung: an.": "アシスタントは、あなたがプランを確認してから実行します。設定しない場合はオンです。",
  "Der Name des Modells, wie ihn der Anbieter nennt. Unter „Einstellungen → KI“ steht die Liste des Anbieters zur Auswahl.": "プロバイダーが呼ぶモデル名です。「設定 → AI」にあるプロバイダーの一覧から選べます。",
- "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch.": "選んだプロバイダーのキーです。料金は使った分だけ、そちらで請求されます。",
  "Einsendungen aufbewahren (Tage)": "送信内容を保存する日数",
  "Einstellungen ändern": "設定を変更",
  "Ergänzt jede ausgelieferte Seite um eine geschätzte Lesezeit und bringt den Inhaltstyp „Zitat“ mit.": "各ページの配信時に、推定読了時間を追加し、コンテンツタイプ「引用」を提供します。",
@@ -116,5 +115,6 @@
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "新しいバージョンを試験起動できませんでした。何も変更されていません。",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "拡張機能「{0}」はバージョン {1} で起動しません：{2}",
  "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "アップデート前にバックアップを作成できませんでした。何も変更されていません。",
- "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension, die Version {1} neu mitbringt. Das Update würde deine Extension überschreiben. Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal. Es wurde nichts verändert.": "あなたの拡張機能「{0}」は、バージョン {1} に新しく含まれる拡張機能と同じフォルダー名です。更新するとあなたの拡張機能が上書きされます。拡張機能の名前（フォルダーと拡張機能内の名前）を変更してから、もう一度お試しください。何も変更されていません。"
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension, die Version {1} neu mitbringt. Das Update würde deine Extension überschreiben. Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal. Es wurde nichts verändert.": "あなたの拡張機能「{0}」は、バージョン {1} に新しく含まれる拡張機能と同じフォルダー名です。更新するとあなたの拡張機能が上書きされます。拡張機能の名前（フォルダーと拡張機能内の名前）を変更してから、もう一度お試しください。何も変更されていません。",
+ "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch. Wechselst du den Anbieter oder die Adresse, trage den Schlüssel neu ein.": "選んだプロバイダーのキーです。料金は使った分だけ、そちらで請求されます。プロバイダーやアドレスを変えたときは、キーを入力し直してください。"
 }

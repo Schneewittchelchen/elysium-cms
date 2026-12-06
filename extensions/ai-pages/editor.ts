@@ -1,6 +1,6 @@
 import type { ExtensionContext, FieldDef } from '@elysium/server/extension';
 import { GenerateError, ask, type Json, type ModelRequest } from './access';
-import { MEDIA_HINT, describeElement, elementSchema, toElementData, usableTypes, type FillContext } from './fields';
+import { MEDIA_HINT, describeElement, elementSchema, isLinked, toElementData, usableTypes, type FillContext } from './fields';
 import { IMAGE_FOLDER, fileName } from './execute';
 import { FORMATS, checkSvg, isFormat, renderSvg } from './images';
 import type { Change, JournalEntry } from './store';
@@ -28,6 +28,10 @@ const SYSTEM =
 
 /** Auswahl „Alle Sprachen“ beim Übersetzen */
 export const ALL_LANGUAGES = '*';
+
+/** Hinweis, wenn Titel und SEO-Angaben einer veröffentlichten Übersetzung unverändert geblieben sind */
+const KEPT = (languages: string) =>
+  `Titel und SEO-Angaben der veröffentlichten Übersetzung (${languages}) sind unverändert – sie wären sofort öffentlich, deshalb ändert sie nur, wer veröffentlichen darf.`;
 
 /** Bilder je Aktion am einzelnen Element */
 const MAX_IMAGES = 3;
@@ -87,6 +91,8 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       const el = all.find((e) => e.id === elementId);
       const type = el ? types.get(el.type) : undefined;
       if (!el || !type) throw ctx.reject('Dieses Element kann der Assistent nicht füllen – es enthält nur Felder, die er nicht schreibt.');
+      // Sein Inhalt kommt vom Block – hier geschriebener Text wäre nirgends zu sehen
+      if (isLinked(el)) throw ctx.reject('Dieses Element ist ein globaler Block – sein Inhalt wird am Block gepflegt (Bausteine → Globale Blöcke).');
       const media = hasMedia(type.fields);
       const draw = media && user.can('media.manage');
 
@@ -235,11 +241,17 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
    * Übersetzt Titel, Adresse (Slug), Navigationstitel, SEO-Angaben und Elemente einer Seite in eine Sprache und
    * speichert das als Übersetzung (eine neue ist ein Entwurf; veröffentlicht wird sie von Hand). Eine vorhandene
    * Übersetzung wird überschrieben – nur die Adresse einer schon veröffentlichten bleibt, damit keine Links brechen.
+   * Titel und SEO-Angaben einer veröffentlichten Übersetzung wirken sofort (sie sind nicht versioniert) – sie ändert
+   * nur, wer veröffentlichen darf; sonst werden nur die Inhalte übersetzt (die gehen erst mit „Veröffentlichen“ live).
    */
-  async function translatePage(pageId: number, lang: { code: string; name: string }, userId: number, background = false) {
+  async function translatePage(pageId: number, lang: { code: string; name: string }, user: { id: number; can(permission: string): boolean }, background = false) {
+    const userId = user.id;
     const p = page(pageId);
+    /** Blieben Titel und SEO-Angaben unverändert, weil die Übersetzung veröffentlicht ist? */
+    let keepProperties = false;
     const types = usable();
-    const all = content.elements.forPage(pageId);
+    // Globale Blöcke werden am Block übersetzt – sie zählen hier nicht mit
+    const all = content.elements.forPage(pageId).filter((e) => !isLinked(e));
     const writable = all.filter((e) => types.has(e.type));
     const used = [...new Set(writable.map((e) => e.type))].map((key) => types.get(key)!);
     const answer = await query(
@@ -292,6 +304,11 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
         seoTitle: p.meta.seoTitle ? str(answer.seoTitle, 120) : '',
         seoDescription: p.meta.seoDescription ? str(answer.seoDescription, 320) : '',
       };
+      // Der Stand von jetzt zählt, nicht der vor der Anfrage an die KI – inzwischen kann jemand veröffentlicht haben
+      if (content.translations.page(pageId, lang.code)?.status === 'published' && !user.can('pages.publish')) {
+        keepProperties = true;
+        return;
+      }
       // Adresse: nicht mehr, sobald die Übersetzung online ist (sonst brechen Links). Bei der Startseite steht sie
       // nicht im Pfad und darf sich deshalb immer ändern.
       const slug = p.isHome || content.translations.page(pageId, lang.code)?.status !== 'published' ? str(answer.slug, 120) || texts.title : '';
@@ -304,7 +321,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
         content.translations.setPage(pageId, lang.code, texts, { userId: userId });
       }
     })();
-    return { done, total: all.length, address };
+    return { done, total: all.length, address, kept: keepProperties };
   }
 
   /**
@@ -341,7 +358,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     const el = content.elements.forPage(pageId).find((e) => e.id === elementId);
     const type = el ? types.get(el.type) : undefined;
     if (!el || !type) throw ctx.reject('Dieses Element kann die KI nicht übersetzen – es enthält nur Felder, die sie nicht schreibt.');
-    if (el.settings?.blockId) throw ctx.reject('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Bausteine → Globale Blöcke).');
+    if (isLinked(el)) throw ctx.reject('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Bausteine → Globale Blöcke).');
     const answer = await query(
       'Übersetze das Element vollständig in die Zielsprache – natürlich und idiomatisch, nicht Wort für Wort – und gib das ganze Element zurück. Unverändert bleiben: Verweise („seite:…“, „medien:…“), Adressen, Zahlen, Datumsangaben, Auswahlwerte und Eigennamen. Leere Felder bleiben leer.',
       { zielsprache: `${lang.name} (${lang.code})`, seite: p.title, element: describeElement(el, types) },
@@ -395,14 +412,20 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       const targets = input === ALL_LANGUAGES ? langs : langs.filter((l) => l.code === input);
       if (!targets.length) throw ctx.reject('Diese Sprache ist nicht eingerichtet.');
       if (targets.length > 1) {
-        for (const lang of targets) await translatePage(pageId, lang, user.id);
-        return { message: `In ${targets.length} Sprachen übersetzt (${targets.map((l) => l.name).join(', ')}). Bitte prüfen – veröffentlicht wird jede Übersetzung erst durch dich.` };
+        const kept: string[] = [];
+        for (const lang of targets) if ((await translatePage(pageId, lang, user)).kept) kept.push(lang.name);
+        return {
+          message: `In ${targets.length} Sprachen übersetzt (${targets.map((l) => l.name).join(', ')}). Bitte prüfen – online gehen die Inhalte erst, wenn du sie veröffentlichst.${kept.length ? ` ${KEPT(kept.join(', '))}` : ''}`,
+        };
       }
       const lang = targets[0]!;
-      const { done, total, address } = await translatePage(pageId, lang, user.id);
+      const { done, total, address, kept } = await translatePage(pageId, lang, user);
       const rest = total - done;
+      const elements = `${done} von ${total} ${total === 1 ? 'Element' : 'Elementen'}${rest ? ` (${rest} ${rest === 1 ? 'bleibt' : 'bleiben'} von Hand zu übersetzen)` : ''}`;
       return {
-        message: `Nach ${lang.name} übersetzt: Titel${address ? ', Adresse' : ''} und ${done} von ${total} ${total === 1 ? 'Element' : 'Elementen'}${rest ? ` (${rest} ${rest === 1 ? 'bleibt' : 'bleiben'} von Hand zu übersetzen)` : ''}. Bitte prüfen – veröffentlicht wird die Übersetzung erst durch dich.`,
+        message: kept
+          ? `Nach ${lang.name} übersetzt: ${elements}. Bitte prüfen – online gehen die Inhalte erst, wenn du sie veröffentlichst. ${KEPT(lang.name)}`
+          : `Nach ${lang.name} übersetzt: Titel${address ? ', Adresse' : ''} und ${elements}. Bitte prüfen – veröffentlicht wird die Übersetzung erst durch dich.`,
       };
     },
   });

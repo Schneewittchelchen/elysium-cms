@@ -42,7 +42,6 @@
  "OpenAI (GPT) – mit API-Schlüssel": "OpenAI (GPT) – with API key",
  "Anderer Anbieter – z. B. Mistral, OpenRouter, Ollama": "Another provider – e.g. Mistral, OpenRouter, Ollama",
  "API-Schlüssel": "API key",
- "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch.": "The key of the chosen provider. Usage is billed there.",
  "Adresse der Schnittstelle": "Address of the interface",
  "Nur für „Anderer Anbieter“: die Adresse seiner OpenAI-kompatiblen Schnittstelle, z. B. https://api.mistral.ai/v1 – oder http://localhost:11434/v1 für Ollama auf diesem Server.": "Only for “Another provider”: the address of its OpenAI-compatible interface, e.g. https://api.mistral.ai/v1 – or http://localhost:11434/v1 for Ollama on this server.",
  "Der Name des Modells, wie ihn der Anbieter nennt. Unter „Einstellungen → KI“ steht die Liste des Anbieters zur Auswahl.": "The name of the model as the provider calls it. Under “Settings → AI” you can pick from the provider’s list.",
@@ -116,5 +115,6 @@
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "The new version couldn’t be started in a test run. Nothing was changed.",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "The extension “{0}” doesn’t start with version {1}: {2}",
  "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "No backup could be created before the update. Nothing was changed.",
- "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension, die Version {1} neu mitbringt. Das Update würde deine Extension überschreiben. Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal. Es wurde nichts verändert.": "Your own extension “{0}” has the same folder name as an extension that version {1} newly includes. The update would overwrite your extension. Please give your extension a different name (its folder and the name inside it) and then try again. Nothing was changed."
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension, die Version {1} neu mitbringt. Das Update würde deine Extension überschreiben. Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal. Es wurde nichts verändert.": "Your own extension “{0}” has the same folder name as an extension that version {1} newly includes. The update would overwrite your extension. Please give your extension a different name (its folder and the name inside it) and then try again. Nothing was changed.",
+ "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch. Wechselst du den Anbieter oder die Adresse, trage den Schlüssel neu ein.": "The key of the chosen provider. Usage is billed there. If you switch the provider or the address, enter the key again."
 }
