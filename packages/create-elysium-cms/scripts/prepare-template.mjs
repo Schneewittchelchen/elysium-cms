@@ -16,7 +16,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.resolve(here, '..');
 const repo = path.resolve(pkg, '..', '..');
 const target = path.join(pkg, 'template');
-const SKIP = new Set(['node_modules', 'data', 'uploads', 'backups', '.papierkorb', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', 'coverage', 'packages', '.DS_Store', '.mcp.json']);
+const SKIP = new Set(['node_modules', 'data', 'uploads', 'backups', '.papierkorb', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', 'coverage', 'packages', '.DS_Store', '.mcp.json', 'site']);
 /**
  * Zweites Netz, falls so etwas doch einmal eingecheckt wird: jede .env-Variante, SQLite-Dateien (Benutzer,
  * Passwort-Hashes), Archive, Logs, Exporte, Sicherungskopien, Schlüssel.
