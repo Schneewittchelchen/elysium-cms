@@ -8,7 +8,7 @@ import { now } from '../db/connection';
 import { authOf, guard } from '../auth/guard';
 import { HttpError, badRequest, conflict, forbidden, invalidFields, notFound } from '../lib/errors';
 import { ALL } from '../auth/permissions';
-import { assertValidFieldDefs, fieldListSchema, type FieldDef } from '../content/fields';
+import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef } from '../content/fields';
 import { EXTENSION_EVENTS, generateExtension, validateDraft, type ExtensionDraft } from '../extensions/template';
 import { randomToken, sha256 } from '../lib/crypto';
 import { siteSettingsSchema } from '../core/settings';
@@ -681,10 +681,12 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     const current = ctx.extensions.getSettings(name);
     // Unverändertes Platzhalter-Secret = altes Secret behalten – außer, eine Einstellung, zu der es gehört (`secretFor`,
     // z. B. Anbieter oder Adresse), ändert sich: Dann wird es neu verlangt, statt an ein anderes Ziel zu gehen.
-    const same = (a: unknown, b: unknown) => String(a ?? '').trim() === String(b ?? '').trim();
+    // Verglichen wird, was tatsächlich gespeichert würde – das Formular ersetzt alle Werte, ein weggelassenes Feld wird leer.
+    const next = normalizeData(ext.settingsFields, body, ctx.values);
+    const same = (a: unknown, b: unknown) => String(a ?? '').trim().replace(/\/+$/, '') === String(b ?? '').trim().replace(/\/+$/, '');
     for (const f of ext.settingsFields) {
       if (!f.secret || body[f.key] !== SECRET_PLACEHOLDER) continue;
-      const moved = (f.secretFor ?? []).some((key) => key in body && !same(body[key], current[key]));
+      const moved = (f.secretFor ?? []).some((key) => !same(next[key], current[key]));
       body[f.key] = moved ? '' : current[f.key];
     }
     const saved = { ...ctx.extensions.saveSettings(name, body, ctx.values) };

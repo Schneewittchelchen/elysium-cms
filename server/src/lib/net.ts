@@ -113,6 +113,7 @@ export function clientNetwork(address: string): string {
   return g.slice(0, 4).map((x) => x.toString(16)).join(':');
 }
 
+const UNRESOLVABLE = 'Die Adresse lässt sich nicht auflösen.';
 const BLOCKED = 'Diese Adresse ist gesperrt (interne Dienste des Servers).';
 const PRIVATE = 'Adressen im internen Netz sind nicht erlaubt. Zum Freigeben: ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true.';
 const reasonFor = (address: string, allowPrivate: PrivateAccess): string | null => {
@@ -136,7 +137,7 @@ export async function forbiddenTarget(url: string, allowPrivate: PrivateAccess):
   try {
     addresses = net.isIP(host) ? [{ address: host }] : await lookup(host, { all: true, verbatim: true });
   } catch {
-    return 'Die Adresse lässt sich nicht auflösen.';
+    return UNRESOLVABLE;
   }
   for (const { address } of addresses) {
     const reason = reasonFor(address, allowPrivate);
@@ -148,6 +149,8 @@ export async function forbiddenTarget(url: string, allowPrivate: PrivateAccess):
 /** Fehler, wenn die Adresse beim Verbinden doch auf ein gesperrtes Ziel zeigt */
 export class ForbiddenTargetError extends Error {
   readonly code = 'EFORBIDDENTARGET';
+  /** Nicht gesperrt, sondern nicht zu finden (kein Eintrag im DNS – oft ein Tippfehler) */
+  readonly unresolvable = this.message === UNRESOLVABLE;
 }
 
 /**

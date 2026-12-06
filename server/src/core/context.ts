@@ -253,6 +253,9 @@ export function createContext(
     trash: {
       restore: (trashId, opts) => {
         const { kind, id } = trash.restore(trashId, { publish: opts?.publish ?? false });
+        // Wie im Backend: Eine zurückgeholte Seite meldet sich als neu angelegt
+        const page = kind === 'page' ? pages.get(id) : null;
+        if (page) after(caller, 'page:afterCreate', { page, userId: null });
         return { kind, id };
       },
     },
@@ -295,7 +298,9 @@ export function createContext(
       upload: (data, name, opts) => {
         const file = media.store(data, name, opts?.userId ?? null, opts?.folder ? media.folderByPath(opts.folder, true) : null);
         const alt = (opts?.alt ?? '').trim().slice(0, 300);
-        return alt ? (media.update(file.id, { alt }) ?? file) : file;
+        const stored = alt ? (media.update(file.id, { alt }) ?? file) : file;
+        after(caller, 'media:afterUpload', { media: stored, userId: opts?.userId ?? null });
+        return stored;
       },
       delete: (id) => void media.delete(id),
     },

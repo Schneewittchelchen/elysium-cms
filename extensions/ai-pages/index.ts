@@ -101,12 +101,16 @@ export default defineExtension({
     /**
      * Anfragen an OpenAI, Gemini und andere Anbieter: über die Sperren des Servers (keine internen Adressen, keine
      * Weiterleitungen). Ein Dienst auf diesem Rechner (z. B. Ollama) bleibt erreichbar, wenn die Adresse ausdrücklich
-     * „localhost“ lautet; das übrige interne Netz nur mit ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true.
+     * „localhost“ lautet – und nur für die gespeicherte Adresse (`allowLoopback`): Wer die Modell-Liste abfragt, soll
+     * damit nicht beliebige Ports dieses Rechners abtasten können. Das übrige interne Netz nur mit
+     * ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true.
      */
-    const net: Net = {
-      send: (url, init) => ctx.request(url, { ...init, maxBytes: 10 * 1024 * 1024, allowLoopback: true }),
+    const makeNet = (allowLoopback: boolean): Net => ({
+      send: (url, init) => ctx.request(url, { ...init, maxBytes: 10 * 1024 * 1024, allowLoopback }),
       warn: (detail) => ctx.log.warn(detail, 'Seiten-Assistent: Der KI-Anbieter meldet einen Fehler'),
-    };
+    });
+    /** Aufträge laufen immer mit den gespeicherten Einstellungen */
+    const net = makeNet(true);
     const chosen = () => {
       const { via, apiKey, model, baseUrl } = settings();
       return chooseAccess({ via, hasKey: !!(apiKey?.trim() || envKey(via ?? '')), findBin: findClaudeCode, findCodex, modelName: model, baseUrl });
@@ -529,14 +533,20 @@ export default defineExtension({
         const typed = typeof body.apiKey === 'string' && body.apiKey.trim() && !/^•+$/.test(body.apiKey.trim()) ? body.apiKey.trim() : '';
         const baseUrl = typeof body.baseUrl === 'string' ? body.baseUrl.trim().slice(0, 300) : saved.baseUrl;
         const same = (a: unknown, b: unknown) => String(a ?? '').trim().replace(/\/+$/, '') === String(b ?? '').trim().replace(/\/+$/, '');
-        const savedTarget = same(via, saved.via) && (via !== 'compatible' || same(baseUrl, saved.baseUrl));
+        const savedAddress = same(baseUrl, saved.baseUrl);
+        const savedTarget = same(via, saved.via) && (via !== 'compatible' || savedAddress);
         const apiKey = typed || (savedTarget ? saved.apiKey?.trim() : '') || envKey(via) || undefined;
         // Ein Modell muss für die Liste noch nicht gewählt sein
         const choice = chooseAccess({ via, hasKey: !!apiKey, findBin: findClaudeCode, findCodex, modelName: '-', baseUrl });
         if (choice.kind === null) return { kind: null, models: [], error: choice.reason };
         try {
-          return { kind: choice.kind, models: await listModels(choice.kind, { apiKey, baseUrl: choice.kind === 'compatible' ? baseUrl : undefined, net }), error: null };
+          return { kind: choice.kind, models: await listModels(choice.kind, { apiKey, baseUrl: choice.kind === 'compatible' ? baseUrl : undefined, net: makeNet(savedAddress) }), error: null };
         } catch (err) {
+          // Ein Dienst auf diesem Rechner wird erst unter der gespeicherten Adresse abgefragt – das sagen wir dazu
+          const local = /^https?:\/\/(localhost|127\.|\[::1\])/i.test(String(baseUrl ?? '').trim());
+          if (err instanceof GenerateError && local && !savedAddress && choice.kind === 'compatible') {
+            return { kind: choice.kind, models: [], error: 'Ein Dienst auf diesem Server wird erst nach dem Speichern abgefragt. Speichere die Adresse – dann erscheint hier die Liste der Modelle.' };
+          }
           if (err instanceof GenerateError) return { kind: choice.kind, models: [], error: err.message };
           throw err;
         }

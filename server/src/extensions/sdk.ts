@@ -398,7 +398,7 @@ export interface ExtensionContext {
    * Zeitlimit bis 10 Minuten (Standard 30 s), gelesen werden höchstens `maxBytes` (Standard 2 MB, höchstens 10 MB).
    * `allowLoopback`: Auch im Produktivbetrieb Dienste auf diesem Rechner erreichen (z. B. ein lokales Sprachmodell) –
    * gilt nur, wenn die Adresse ausdrücklich so lautet („localhost“, 127.x.x.x oder [::1]); das übrige interne Netz bleibt gesperrt.
-   * Lehnt ab (Fehler mit `code: 'EFORBIDDENTARGET'`), wenn die Adresse gesperrt ist.
+   * Lehnt ab (Fehler mit `code: 'EFORBIDDENTARGET'`), wenn die Adresse gesperrt ist – oder sich nicht auflösen lässt (dann zusätzlich `unresolvable: true`).
    */
   request(
     url: string,

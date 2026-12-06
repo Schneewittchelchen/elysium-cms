@@ -110,15 +110,20 @@ describe('EXT-2: Anfragen an die Adresse eines Anbieters', () => {
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: [{ id: 'internes-modell' }] }));
     });
     const port = new URL(internal.base).port;
+    /** Dienste auf diesem Rechner fragt die Liste nur unter der gespeicherten Adresse ab */
+    const saved = async (baseUrl: string) => {
+      expect((await api('PUT', '/api/admin/extensions/ai-pages/settings', { via: 'compatible', baseUrl, model: 'm' })).statusCode).toBe(200);
+      return models({ via: 'compatible', baseUrl });
+    };
 
-    // Ein lokales Sprachmodell (Adresse ausdrücklich auf diesem Rechner) bleibt erreichbar
-    expect((await models({ via: 'compatible', baseUrl: `${internal.base}/v1` })).json()).toMatchObject({ kind: 'compatible', models: [{ value: 'internes-modell' }] });
+    // Ein lokales Sprachmodell (Adresse ausdrücklich auf diesem Rechner, gespeichert) bleibt erreichbar
+    expect((await saved(`${internal.base}/v1`)).json()).toMatchObject({ kind: 'compatible', models: [{ value: 'internes-modell' }] });
     // Weiterleitungen werden nicht verfolgt
-    const redirected = (await models({ via: 'compatible', baseUrl: `${internal.base}/redir?` })).json() as { models: unknown[]; error: string };
+    const redirected = (await saved(`${internal.base}/redir?`)).json() as { models: unknown[]; error: string };
     expect(redirected.models).toEqual([]);
     expect(redirected.error).toContain('weiter');
     // Der Fehlertext des Ziels landet nicht in der Antwort
-    const failed = (await models({ via: 'compatible', baseUrl: `${internal.base}/secret?` })).json() as { error: string };
+    const failed = (await saved(`${internal.base}/secret?`)).json() as { error: string };
     expect(failed.error).toContain('500');
     expect(JSON.stringify(failed)).not.toContain('hunter2');
     // Internes Netz und Metadaten-Dienste: gesperrt, ohne dass eine Verbindung aufgebaut wird
@@ -411,6 +416,118 @@ describe('EXT-7: Claude Code und Codex unter Windows', () => {
       // Außerhalb von Windows unverändert: ohne Endung, direkt gestartet
       expect(launchCommand('/usr/local/bin/claude', ['-p'], 'darwin')).toEqual({ command: '/usr/local/bin/claude', args: ['-p'] });
     } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Nachbesserungen nach dem Review', () => {
+  it('Einstellungen: ein weggelassener Anbieter oder eine weggelassene Adresse zählt als Wechsel', async () => {
+    await start();
+    const put = (body: Record<string, unknown>) => api('PUT', '/api/admin/extensions/ai-pages/settings', body);
+    const stored = () => t.ctx.extensions.getSettings('ai-pages');
+    await put({ via: 'openai', apiKey: 'sk-OPENAI', model: 'm' });
+    // Ohne „via“ wäre der Zugang danach leer (= Anthropic) – der OpenAI-Schlüssel darf nicht mitwandern
+    await put({ apiKey: '••••••••', model: 'm' });
+    expect(stored().apiKey).toBeFalsy();
+    await put({ via: 'compatible', baseUrl: 'https://a.example/v1', apiKey: 'sk-COMP', model: 'm' });
+    // Ohne „baseUrl“ ginge der Schlüssel an die Standardadresse
+    await put({ via: 'compatible', apiKey: '••••••••', model: 'm' });
+    expect(stored().apiKey).toBeFalsy();
+    // Unverändert (alles mitgeschickt) bleibt er
+    await put({ via: 'compatible', baseUrl: 'https://a.example/v1', apiKey: 'sk-COMP', model: 'm' });
+    await put({ via: 'compatible', baseUrl: 'https://a.example/v1/ ', apiKey: '••••••••', model: 'x' });
+    expect(stored().apiKey).toBe('sk-COMP');
+  });
+
+  it('Modell-Liste: Dienste auf diesem Rechner nur unter der gespeicherten Adresse (kein Abtasten fremder Ports)', async () => {
+    await start({ production: true });
+    const local = await serve();
+    const probe = (await models({ via: 'compatible', baseUrl: `${local.base}/v1` })).json() as { models: unknown[]; error: string };
+    expect(probe.models).toEqual([]);
+    expect(probe.error).toContain('Speichern');
+    expect(local.calls).toHaveLength(0);
+    expect((await api('PUT', '/api/admin/extensions/ai-pages/settings', { via: 'compatible', baseUrl: `${local.base}/v1`, model: 'm' })).statusCode).toBe(200);
+    expect((await models({ via: 'compatible', baseUrl: `${local.base}/v1` })).json()).toMatchObject({ kind: 'compatible', error: null });
+    // Ein anderer Port bleibt gesperrt
+    const other = await serve();
+    expect(((await models({ via: 'compatible', baseUrl: `${other.base}/v1` })).json() as { models: unknown[] }).models).toEqual([]);
+    expect(other.calls).toHaveLength(0);
+  });
+
+  it('eine Adresse, die es nicht gibt, heißt „nicht gefunden“ – nicht „gesperrt“', async () => {
+    await start();
+    const res = (await models({ via: 'compatible', baseUrl: 'http://gibt-es-nicht.invalid/v1' })).json() as { error: string };
+    expect(res.error).toContain('nicht gefunden');
+    expect(res.error).not.toMatch(/gesperrt|nicht abfragen/);
+  });
+
+  it('Übersetzen: wird die Übersetzung währenddessen veröffentlicht, bleiben Titel und SEO trotzdem', async () => {
+    await start();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    const kontakt = await pageByPath('/kontakt');
+    expect((await api('PUT', `/api/admin/pages/${kontakt.id}/translations/en`, { title: 'Entwurf', slug: 'contact', meta: {}, status: 'draft' })).statusCode).toBe(200);
+    const editor = await user('ed@example.com', ['pages.view', 'pages.edit', 'ext.ai-pages.generate']);
+    setModelRequestForTests(async () => {
+      // Während die KI arbeitet, veröffentlicht jemand mit dem Recht dazu die Übersetzung
+      expect((await api('PUT', `/api/admin/pages/${kontakt.id}/translations/en`, { title: 'Contact', slug: 'contact', meta: {}, status: 'published' })).statusCode).toBe(200);
+      return { stopReason: 'end_turn', text: JSON.stringify({ title: 'CHANGED BY AI', slug: 'x', navTitle: '', seoTitle: '', seoDescription: '', elements: [] }) };
+    });
+    const res = await api('POST', '/api/admin/editor-actions/ai-pages/uebersetzen', { pageId: kontakt.id, input: 'en' }, editor);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().message).toContain('veröffentlichen darf');
+    const tr = (await api('GET', `/api/admin/pages/${kontakt.id}/translations/en`)).json() as { translation: { title: string; slug: string } };
+    expect(tr.translation).toMatchObject({ title: 'Contact', slug: 'contact' });
+  });
+
+  it('ctx.content: Hochladen und Wiederherstellen melden dieselben Ereignisse wie das Backend', async () => {
+    const events: string[] = [];
+    let writer: Parameters<Parameters<typeof defineExtension>[0]['setup']>[0];
+    const writerExt = defineExtension({ name: 'schreiber2', version: '1.0.0', setup: (ctx) => void (writer = ctx) });
+    const listener = defineExtension({
+      name: 'zuhoerer',
+      version: '1.0.0',
+      setup(ctx) {
+        ctx.on('media:afterUpload', ({ media }) => void events.push(`upload:${media.id}`));
+        ctx.on('page:afterCreate', ({ page }) => void events.push(`create:${page.id}`));
+      },
+    });
+    await start({ extensions: [writerExt, listener] });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const file = writer!.content.media.upload(png, 'punkt.png');
+    const page = writer!.content.pages.create({ title: 'Wieder da' });
+    const { trashId } = writer!.content.pages.delete(page.id);
+    await new Promise((r) => setTimeout(r, 20));
+    events.length = 0;
+    events.push(`upload-check`);
+    const again = writer!.content.media.upload(png, 'punkt2.png');
+    const restored = writer!.content.trash.restore(trashId);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(file.id).toBeGreaterThan(0);
+    expect(events).toEqual(['upload-check', `upload:${again.id}`, `create:${restored.id}`]);
+  });
+
+  it('Windows: „where“ über den festen Pfad, nichts aus dem aktuellen Ordner, keine relativen PATH-Einträge', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'win-where-'));
+    const elsewhere = path.join(dir, 'programme');
+    fs.mkdirSync(elsewhere);
+    fs.writeFileSync(path.join(elsewhere, 'claude.exe'), '');
+    // Ein Programm im aktuellen Ordner und ein relativer PATH-Eintrag dorthin dürfen nicht zählen
+    const relative = path.relative(process.cwd(), elsewhere);
+    const cwdExe = path.join(process.cwd(), 'claude.exe');
+    fs.writeFileSync(cwdExe, '');
+    try {
+      const calls: { file: string; args: string[] }[] = [];
+      const where = (file: string, args: string[]) => {
+        calls.push({ file, args });
+        return `${cwdExe}\r\n${path.join(elsewhere, 'claude.exe')}\r\n`;
+      };
+      const win = { platform: 'win32' as const, env: { PATH: relative, PATHEXT: '.EXE;.CMD', SystemRoot: path.join(dir, 'Windows') }, home: path.join(dir, 'home'), where };
+      expect(findProgram('claude', 'X', win)).toBe(path.join(elsewhere, 'claude.exe'));
+      expect(calls).toEqual([{ file: path.join(dir, 'Windows', 'System32', 'where.exe'), args: ['claude'] }]);
+    } finally {
+      fs.rmSync(cwdExe, { force: true });
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });

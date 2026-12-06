@@ -120,7 +120,17 @@ function shimTarget(file: string): string | null {
  * Programm starten lässt. Unter Windows zählen die Endungen aus PATHEXT, soweit sie sich ohne Shell starten lassen:
  * .exe direkt, .cmd nur als npm-Starter mit erkennbarem Ziel; dazu %APPDATA%\npm und zuletzt `where`.
  */
-export function findProgram(name: string, envVar: string, opts: { platform?: NodeJS.Platform; env?: Record<string, string | undefined>; home?: string } = {}): string | null {
+export function findProgram(
+  name: string,
+  envVar: string,
+  opts: {
+    platform?: NodeJS.Platform;
+    env?: Record<string, string | undefined>;
+    home?: string;
+    /** Für Tests: statt where.exe aufzurufen */
+    where?: (file: string, args: string[]) => string;
+  } = {},
+): string | null {
   const platform = opts.platform ?? process.platform;
   const env = opts.env ?? process.env;
   const home = opts.home ?? os.homedir();
@@ -132,7 +142,8 @@ export function findProgram(name: string, envVar: string, opts: { platform?: Nod
       : [...searchPath.split(':'), '/opt/homebrew/bin', '/usr/local/bin', path.join(home, '.local', 'bin'), path.join(home, `.${name}`, 'local'), path.join(home, '.npm-global', 'bin')]
   )
     .map((d) => d.trim().replace(/^"|"$/g, ''))
-    .filter(Boolean);
+    // Relative Einträge (z. B. „.“) zeigen auf den Ordner, in dem der Server gerade läuft – dort wird nicht gesucht
+    .filter((d) => d && (windows ? path.win32.isAbsolute(d) : path.isAbsolute(d)));
   const endings = windows
     ? (env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD')
         .split(';')
@@ -156,10 +167,19 @@ export function findProgram(name: string, envVar: string, opts: { platform?: Nod
   const candidates = [...(fromEnv ? [fromEnv] : []), ...dirs.flatMap((d) => endings.map((e) => path.join(d, `${name}${e}`)))];
   let bin = candidates.find(usable) ?? null;
   if (!bin && windows) {
-    // Zuletzt fragen, wo Windows selbst das Programm findet (ohne Shell; where.exe liegt in System32)
+    // Zuletzt fragen, wo Windows selbst das Programm findet: where.exe über den festen Pfad in System32 (nicht über
+    // PATH oder den aktuellen Ordner), ohne Shell. Treffer im aktuellen Ordner zählen nicht – die sucht Windows zuerst.
+    const whereExe = path.join(env.SystemRoot ?? env.SYSTEMROOT ?? env.windir ?? 'C:\\Windows', 'System32', 'where.exe');
+    const here = path.resolve(process.cwd()).toLowerCase();
     try {
-      const out = execFileSync('where', [name], { encoding: 'utf8', timeout: 5000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-      bin = out.split(/\r?\n/).map((l) => l.trim()).find((f) => f && usable(f)) ?? null;
+      const out = opts.where
+        ? opts.where(whereExe, [name])
+        : execFileSync(whereExe, [name], { encoding: 'utf8', timeout: 5000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      bin =
+        out
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .find((f) => f && path.win32.isAbsolute(f) && path.dirname(path.resolve(f)).toLowerCase() !== here && usable(f)) ?? null;
     } catch {
       /* nicht gefunden */
     }
@@ -336,8 +356,12 @@ async function send(net: Net, url: string, init: { method: 'GET' | 'POST'; heade
   try {
     res = await net.send(url, init);
   } catch (err) {
-    const e = err as { name?: unknown; code?: unknown; message?: unknown } | null;
+    const e = err as { name?: unknown; code?: unknown; message?: unknown; unresolvable?: unknown } | null;
     if (e?.name === 'TimeoutError') throw new GenerateError(`${who} hat nicht rechtzeitig geantwortet. Bitte noch einmal versuchen.`);
+    // Den Namen gibt es nicht (oder er ist gerade nicht auflösbar) – meist ein Tippfehler, keine Sperre
+    if (e?.unresolvable === true || e?.code === 'ENOTFOUND' || e?.code === 'EAI_AGAIN') {
+      throw new GenerateError(`Die Adresse wurde nicht gefunden – bitte auf Tippfehler prüfen (unter ${SETTINGS_PATH}).`);
+    }
     // Gesperrte Adresse (internes Netz, Dienste des Servers) – die Meldung der Sperre sagt, was gilt
     if (e?.code === 'EFORBIDDENTARGET') throw new GenerateError(`Diese Adresse darf der Server nicht abfragen: ${String(e.message ?? '')} Bitte unter ${SETTINGS_PATH} prüfen.`);
     throw new GenerateError(`Keine Verbindung zu ${who} – stimmt die Adresse, und erreicht der Server das Internet?`);

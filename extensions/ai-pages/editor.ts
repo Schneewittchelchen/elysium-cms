@@ -247,8 +247,8 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
   async function translatePage(pageId: number, lang: { code: string; name: string }, user: { id: number; can(permission: string): boolean }, background = false) {
     const userId = user.id;
     const p = page(pageId);
-    const live = content.translations.page(pageId, lang.code)?.status === 'published';
-    const keepProperties = live && !user.can('pages.publish');
+    /** Blieben Titel und SEO-Angaben unverändert, weil die Übersetzung veröffentlicht ist? */
+    let keepProperties = false;
     const types = usable();
     // Globale Blöcke werden am Block übersetzt – sie zählen hier nicht mit
     const all = content.elements.forPage(pageId).filter((e) => !isLinked(e));
@@ -304,7 +304,11 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
         seoTitle: p.meta.seoTitle ? str(answer.seoTitle, 120) : '',
         seoDescription: p.meta.seoDescription ? str(answer.seoDescription, 320) : '',
       };
-      if (keepProperties) return;
+      // Der Stand von jetzt zählt, nicht der vor der Anfrage an die KI – inzwischen kann jemand veröffentlicht haben
+      if (content.translations.page(pageId, lang.code)?.status === 'published' && !user.can('pages.publish')) {
+        keepProperties = true;
+        return;
+      }
       // Adresse: nicht mehr, sobald die Übersetzung online ist (sonst brechen Links). Bei der Startseite steht sie
       // nicht im Pfad und darf sich deshalb immer ändern.
       const slug = p.isHome || content.translations.page(pageId, lang.code)?.status !== 'published' ? str(answer.slug, 120) || texts.title : '';
