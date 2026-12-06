@@ -155,7 +155,7 @@ The response contains the page with its resolved elements (images with absolute 
 | `GET /api/delivery/records/:type` | Published records of a collection |
 | `GET /api/delivery/redirects` | All redirects |
 | `GET /api/delivery/types.ts` | TypeScript types generated from your content types |
-| `GET /api/delivery/events` | Live updates (Server-Sent Events) |
+| `GET /api/delivery/events` | Live updates (Server-Sent Events; `pageId`/`path` are `null` for pages visitors can't see yet) |
 | `GET /sitemap.xml`, `GET /robots.txt` | Generated automatically |
 
 Published pages are public by default; you can require a token under **Settings → API access**. Preview tokens also return drafts.

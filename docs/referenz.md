@@ -227,7 +227,7 @@ navigator.sendBeacon('https://cms.example.com/api/delivery/visit', JSON.stringif
 
 ### Live-Updates
 
-Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Elysium CMS meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Am einfachsten mit dem mitgelieferten Skript:
+Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Elysium CMS meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Ist die Seite für Besucher (noch) nicht zu sehen – etwa mit späterem „Online ab“ oder unter einer Entwurfsseite –, kommt das Ereignis ohne `pageId` und `path` (beide `null`); das Frontend lädt dann einfach neu. Am einfachsten mit dem mitgelieferten Skript:
 
 ```html
 <script src="https://cms.example.com/live.js"></script>
