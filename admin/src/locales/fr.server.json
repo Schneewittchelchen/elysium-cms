@@ -18,7 +18,6 @@
  "Datensätze veröffentlichen": "Publier des enregistrements",
  "Der Assistent führt erst aus, wenn du seinen Plan bestätigt hast. Ohne Einstellung: an.": "L’assistant n’exécute qu’après votre confirmation de son plan. Sans réglage : activé.",
  "Der Name des Modells, wie ihn der Anbieter nennt. Unter „Einstellungen → KI“ steht die Liste des Anbieters zur Auswahl.": "Le nom du modèle, tel que le fournisseur le désigne. Sous « Paramètres → IA », la liste du fournisseur est proposée au choix.",
- "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch.": "La clé du fournisseur choisi. La facturation s’y fait selon la consommation.",
  "Einsendungen aufbewahren (Tage)": "Conserver les envois (jours)",
  "Einstellungen ändern": "Modifier les paramètres",
  "Ergänzt jede ausgelieferte Seite um eine geschätzte Lesezeit und bringt den Inhaltstyp „Zitat“ mit.": "Ajoute à chaque page diffusée un temps de lecture estimé et apporte le type de contenu « Citation ».",
@@ -115,5 +114,6 @@
  "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "La nouvelle version n’a pas pu être entièrement installée. Rien n’a été modifié – réessaie plus tard.",
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "La nouvelle version n’a pas pu démarrer lors de l’essai. Rien n’a été modifié.",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "L’extension « {0} » ne démarre pas avec la version {1} : {2}",
- "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Aucune sauvegarde n’a pu être créée avant la mise à jour. Rien n’a été modifié."
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Aucune sauvegarde n’a pu être créée avant la mise à jour. Rien n’a été modifié.",
+ "Der Schlüssel des gewählten Anbieters. Abgerechnet wird dort nach Verbrauch. Wechselst du den Anbieter oder die Adresse, trage den Schlüssel neu ein.": "La clé du fournisseur choisi. La facturation s’y fait selon la consommation. Si tu changes de fournisseur ou d’adresse, saisis à nouveau la clé."
 }
