@@ -40,7 +40,7 @@ export async function trashRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!canRestore(req, entry)) throw forbidden('Du darfst das nicht wiederherstellen.');
     // Veröffentlichtes wird nur wieder öffentlich, wenn der Benutzer selbst veröffentlichen darf – sonst kommt es als Entwurf zurück
     const publish = auth.can(entry.kind === 'page' ? 'pages.publish' : 'records.publish');
-    const result = ctx.trash.restore(entry.id, { publish });
+    const result = ctx.trash.restore(entry.id, { publish, mounts: auth.user.pageMounts });
     const asDraft = entry.published && !publish;
     ctx.audit(req, `${entry.kind}.restore`, entry.kind, result.id, `„${entry.title}“ aus dem Papierkorb wiederhergestellt${asDraft ? ' (als Entwurf)' : ''}`);
     if (entry.kind === 'page') {

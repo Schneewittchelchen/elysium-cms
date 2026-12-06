@@ -170,8 +170,9 @@ export class TrashService {
    * Wiederherstellen. `publish`: Dürfen veröffentlichte Inhalte wieder öffentlich werden? Sonst kommen sie als
    * Entwurf zurück. Gibt es die frühere übergeordnete Seite nicht mehr, landet die Seite auf oberster Ebene; ist ihr
    * Pfad inzwischen belegt, bekommt sie einen neuen Slug.
+   * `mounts`: Seitenbereiche des Benutzers (null = ganzer Baum). Würde die Seite außerhalb davon landen, wird abgelehnt.
    */
-  restore(id: number, opts: { publish: boolean }): { kind: 'page' | 'record'; id: number; title: string; moved: boolean; renamed: boolean } {
+  restore(id: number, opts: { publish: boolean; mounts?: number[] | null }): { kind: 'page' | 'record'; id: number; title: string; moved: boolean; renamed: boolean } {
     const entry = this.row(id);
     return this.db.transaction(() => {
       if (entry.kind === 'record') {
@@ -200,6 +201,11 @@ export class TrashService {
       const parent = payload.parentId !== null ? this.pages.get(payload.parentId) : null;
       const moved = payload.parentId !== null && (!parent || parent.kind === 'link' || this.pages.depthOf(parent.id) + height > MAX_PAGE_DEPTH);
       const parentId = moved ? null : payload.parentId;
+      // Maßgeblich ist der Platz, an dem die Seite tatsächlich landet – nicht nur der frühere
+      const mounts = opts.mounts ?? null;
+      if (mounts !== null && (parentId === null || !this.pages.isWithin(parentId, mounts))) {
+        throw conflict('Die Seite kann nicht an ihren alten Platz zurück und würde außerhalb deines Bereichs landen. Bitte jemanden, der auf alle Seiten zugreifen darf, sie wiederherzustellen.');
+      }
       const hasHome = !!this.db.prepare('SELECT 1 FROM pages WHERE is_home = 1').get();
 
       // Seiten zuerst ohne Live-Version (die Versionen verweisen ihrerseits auf die Seiten)
