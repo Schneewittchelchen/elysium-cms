@@ -1685,5 +1685,13 @@
  "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "元に戻した結果はありません。詳しくは「アクティビティ」をご覧ください。",
  "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "あなたの拡張機能「{0}」は、新しいバージョンの拡張機能と同じフォルダー名です。",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:": "次のプログラムファイルは手動で変更されています。更新で新しい版に置き換えられます：",
- "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "その後、現在の版は data/updates/previous/ にあります。ただし次の更新までです。残したい場合は、先に別の場所へコピーしてください。"
+ "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "その後、現在の版は data/updates/previous/ にあります。ただし次の更新までです。残したい場合は、先に別の場所へコピーしてください。",
+ "Anmeldung abgelaufen": "ログインの有効期限切れ",
+ "Du bist nicht mehr angemeldet. Deine Änderungen sind noch nicht gespeichert – sie bleiben auf dieser Seite erhalten. Melde dich in einem neuen Tab an und komm dann hierher zurück, um zu speichern.": "ログインが切れています。変更はまだ保存されていませんが、このページに残っています。新しいタブでログインしてから、ここに戻って保存してください。",
+ "Du bist noch nicht angemeldet.": "まだログインしていません。",
+ "Elysium CMS wurde aktualisiert – die Seite wurde dafür neu geladen.": "Elysium CMS が更新されたため、ページを再読み込みしました。",
+ "Hast du dich im neuen Tab angemeldet? Dann geht es hier weiter, und du kannst speichern.": "新しいタブでログインしましたか？それならここで続けて保存できます。",
+ "Neu anmelden": "再ログイン",
+ "Weiter bearbeiten": "編集を続ける",
+ "Wieder angemeldet – jetzt kannst du speichern.": "再ログインしました。保存できます。"
 }

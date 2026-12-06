@@ -1685,5 +1685,13 @@
  "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la vuelta atrás no está disponible: los detalles están en Actividad.",
  "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "Tu propia extensión «{0}» tiene el mismo nombre de carpeta que una extensión de la nueva versión.",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:": "Estos archivos del programa se modificaron a mano. La actualización los sustituye por la nueva versión:",
- "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Después, las versiones actuales están en data/updates/previous/, pero solo hasta la próxima actualización. Si quieres conservarlas, cópialas antes a otro lugar."
+ "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Después, las versiones actuales están en data/updates/previous/, pero solo hasta la próxima actualización. Si quieres conservarlas, cópialas antes a otro lugar.",
+ "Anmeldung abgelaufen": "Sesión caducada",
+ "Du bist nicht mehr angemeldet. Deine Änderungen sind noch nicht gespeichert – sie bleiben auf dieser Seite erhalten. Melde dich in einem neuen Tab an und komm dann hierher zurück, um zu speichern.": "Ya no has iniciado sesión. Tus cambios aún no se han guardado, pero se quedan en esta página. Inicia sesión en una pestaña nueva y vuelve aquí para guardar.",
+ "Du bist noch nicht angemeldet.": "Aún no has iniciado sesión.",
+ "Elysium CMS wurde aktualisiert – die Seite wurde dafür neu geladen.": "Elysium CMS se ha actualizado y la página se ha vuelto a cargar.",
+ "Hast du dich im neuen Tab angemeldet? Dann geht es hier weiter, und du kannst speichern.": "¿Has iniciado sesión en la pestaña nueva? Entonces puedes seguir aquí y guardar.",
+ "Neu anmelden": "Volver a entrar",
+ "Weiter bearbeiten": "Seguir editando",
+ "Wieder angemeldet – jetzt kannst du speichern.": "Sesión iniciada de nuevo: ya puedes guardar."
 }

@@ -1685,5 +1685,13 @@
  "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité.",
  "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "Votre propre extension « {0} » porte le même nom de dossier qu’une extension de la nouvelle version.",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:": "Ces fichiers du programme ont été modifiés à la main. La mise à jour les remplace par la nouvelle version :",
- "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Ensuite, les versions actuelles se trouvent dans data/updates/previous/ – mais seulement jusqu’à la prochaine mise à jour. Pour les garder, copiez-les d’abord ailleurs."
+ "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Ensuite, les versions actuelles se trouvent dans data/updates/previous/ – mais seulement jusqu’à la prochaine mise à jour. Pour les garder, copiez-les d’abord ailleurs.",
+ "Anmeldung abgelaufen": "Session expirée",
+ "Du bist nicht mehr angemeldet. Deine Änderungen sind noch nicht gespeichert – sie bleiben auf dieser Seite erhalten. Melde dich in einem neuen Tab an und komm dann hierher zurück, um zu speichern.": "Vous n’êtes plus connecté. Vos modifications ne sont pas encore enregistrées – elles restent sur cette page. Connectez-vous dans un nouvel onglet, puis revenez ici pour enregistrer.",
+ "Du bist noch nicht angemeldet.": "Vous n’êtes pas encore connecté.",
+ "Elysium CMS wurde aktualisiert – die Seite wurde dafür neu geladen.": "Elysium CMS a été mis à jour – la page a été rechargée.",
+ "Hast du dich im neuen Tab angemeldet? Dann geht es hier weiter, und du kannst speichern.": "Vous vous êtes connecté dans le nouvel onglet ? Vous pouvez alors continuer ici et enregistrer.",
+ "Neu anmelden": "Se reconnecter",
+ "Weiter bearbeiten": "Continuer",
+ "Wieder angemeldet – jetzt kannst du speichern.": "Reconnecté – vous pouvez maintenant enregistrer."
 }

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { can, loadSession, session } from './lib/session';
+import { isStaleAppError, mayReloadNow, noteReload, sessionStore } from './lib/stale-app';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -87,6 +88,17 @@ router.beforeEach(async (to) => {
   if (!session.user) return { name: 'login', query: { next: to.fullPath } };
   if (to.meta.perm && !can(to.meta.perm)) return { name: 'dashboard' };
   return true;
+});
+
+/**
+ * Nach einem Update läuft ein schon offener Tab noch mit der alten Oberfläche; die Datei einer noch nicht geladenen
+ * Ansicht gibt es dann nicht mehr. Statt eines Klicks ohne Wirkung: einmal mit der neuen Oberfläche neu laden, direkt
+ * auf die gewünschte Seite (danach erscheint ein Hinweis, siehe main.ts).
+ */
+router.onError((err, to) => {
+  if (!isStaleAppError(err) || !mayReloadNow(sessionStore(), Date.now())) return;
+  noteReload(sessionStore());
+  location.assign(router.resolve(to.fullPath).href);
 });
 
 router.afterEach((to) => {

@@ -1685,5 +1685,13 @@
  "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得退回的结果——详情请查看“活动记录”。",
  "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "你自己的扩展“{0}”与新版本中的一个扩展使用了相同的文件夹名称。",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:": "以下程序文件曾被手动修改。更新会用新版本替换它们：",
- "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "之后，原来的版本位于 data/updates/previous/ 中，但只保留到下一次更新。如果想保留它们，请先把它们复制到别的地方。"
+ "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "之后，原来的版本位于 data/updates/previous/ 中，但只保留到下一次更新。如果想保留它们，请先把它们复制到别的地方。",
+ "Anmeldung abgelaufen": "登录已过期",
+ "Du bist nicht mehr angemeldet. Deine Änderungen sind noch nicht gespeichert – sie bleiben auf dieser Seite erhalten. Melde dich in einem neuen Tab an und komm dann hierher zurück, um zu speichern.": "你已不再处于登录状态。你的更改尚未保存，但会保留在此页面上。请在新标签页中登录，然后回到这里保存。",
+ "Du bist noch nicht angemeldet.": "你还没有登录。",
+ "Elysium CMS wurde aktualisiert – die Seite wurde dafür neu geladen.": "Elysium CMS 已更新，页面已为此重新加载。",
+ "Hast du dich im neuen Tab angemeldet? Dann geht es hier weiter, und du kannst speichern.": "你已在新标签页中登录了吗？那就可以在这里继续并保存。",
+ "Neu anmelden": "重新登录",
+ "Weiter bearbeiten": "继续编辑",
+ "Wieder angemeldet – jetzt kannst du speichern.": "已重新登录，现在可以保存了。"
 }

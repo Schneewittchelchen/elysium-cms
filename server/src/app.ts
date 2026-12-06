@@ -274,6 +274,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
   app.setNotFoundHandler((req, reply) => {
     if (req.url.startsWith('/admin')) {
+      // Fehlende Dateien der Oberfläche (etwa die einer älteren Version in einem noch offenen Tab) sind wirklich weg –
+      // die Startseite statt dessen ließe das Nachladen mit einem unklaren Fehler scheitern
+      if (req.url.startsWith('/admin/assets/')) return reply.code(404).send({ error: 'NOT_FOUND', message: 'Nicht gefunden.' });
       if (hasAdminBuild && req.method === 'GET') return reply.type('text/html').sendFile('index.html', config.adminDistDir);
       return reply
         .code(404)
