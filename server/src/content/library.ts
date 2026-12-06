@@ -34,6 +34,10 @@ export interface TemplateInfo {
   types: string[];
   createdAt: string;
   createdBy: string | null;
+  /** Wer sie gespeichert hat (für Umbenennen/Löschen) */
+  createdById: number | null;
+  /** Seite, aus der sie stammt (null = vor 0.6.1 gespeichert) – für Seitenbereiche */
+  sourcePageId: number | null;
 }
 
 export interface BlockRecord {
@@ -53,7 +57,9 @@ interface TemplateRow {
   kind: string;
   elements: string;
   created_at: string;
+  created_by: number | null;
   created_by_name: string | null;
+  source_page_id: number | null;
 }
 
 interface BlockRow {
@@ -89,19 +95,21 @@ export class LibraryService {
       types: parseJson<TemplateElement[]>(r.elements, []).map((e) => e.type),
       createdAt: r.created_at,
       createdBy: r.created_by_name,
+      createdById: r.created_by,
+      sourcePageId: r.source_page_id,
     };
   }
 
   templates(): TemplateInfo[] {
     const rows = this.db
-      .prepare('SELECT t.id, t.name, t.kind, t.elements, t.created_at, u.name AS created_by_name FROM templates t LEFT JOIN users u ON u.id = t.created_by ORDER BY t.name COLLATE NOCASE, t.id')
+      .prepare('SELECT t.id, t.name, t.kind, t.elements, t.created_at, t.created_by, t.source_page_id, u.name AS created_by_name FROM templates t LEFT JOIN users u ON u.id = t.created_by ORDER BY t.name COLLATE NOCASE, t.id')
       .all() as TemplateRow[];
     return rows.map((r) => this.toInfo(r));
   }
 
   template(id: number): TemplateInfo & { elements: TemplateElement[] } {
     const row = this.db
-      .prepare('SELECT t.id, t.name, t.kind, t.elements, t.created_at, u.name AS created_by_name FROM templates t LEFT JOIN users u ON u.id = t.created_by WHERE t.id = ?')
+      .prepare('SELECT t.id, t.name, t.kind, t.elements, t.created_at, t.created_by, t.source_page_id, u.name AS created_by_name FROM templates t LEFT JOIN users u ON u.id = t.created_by WHERE t.id = ?')
       .get(id) as TemplateRow | undefined;
     if (!row) throw notFound('Vorlage nicht gefunden.');
     return { ...this.toInfo(row), elements: parseJson<TemplateElement[]>(row.elements, []) };
@@ -115,10 +123,10 @@ export class LibraryService {
       .map((e) => ({ type: e.type, data: e.data, hidden: e.hidden, settings: e.settings ?? {}, translations: e.translations ?? {} }));
   }
 
-  createTemplate(name: string, kind: 'element' | 'page', elements: TemplateElement[], userId: number | null): TemplateInfo {
+  createTemplate(name: string, kind: 'element' | 'page', elements: TemplateElement[], userId: number | null, sourcePageId: number | null = null): TemplateInfo {
     const res = this.db
-      .prepare('INSERT INTO templates (name, kind, elements, created_by, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(name, kind, JSON.stringify(elements), userId, now());
+      .prepare('INSERT INTO templates (name, kind, elements, created_by, created_at, source_page_id) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(name, kind, JSON.stringify(elements), userId, now(), sourcePageId);
     return this.template(Number(res.lastInsertRowid));
   }
 
@@ -165,6 +173,23 @@ export class LibraryService {
     const rows = this.db
       .prepare("SELECT DISTINCT json_extract(settings, '$.blockId') AS block, page_id FROM content_elements WHERE json_extract(settings, '$.blockId') IS NOT NULL")
       .all() as { block: number; page_id: number }[];
+    const out = new Map<number, number[]>();
+    for (const r of rows) out.set(r.block, [...(out.get(r.block) ?? []), r.page_id]);
+    return out;
+  }
+
+  /**
+   * Seiten, deren *Live-Version* auf Blöcke zeigt: Block → Seiten. Die Auslieferung nimmt den Inhalt auch dort vom
+   * Block – eine Seite kann ihn also noch live zeigen, obwohl er in der Arbeitskopie schon entfernt ist.
+   */
+  liveUsage(blockId?: number): Map<number, number[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT json_extract(e.value, '$.settings.blockId') AS block, p.id AS page_id
+           FROM pages p JOIN page_versions v ON v.id = p.live_version_id, json_each(v.snapshot, '$.elements') e
+          WHERE json_extract(e.value, '$.settings.blockId') IS NOT NULL ${blockId === undefined ? '' : "AND json_extract(e.value, '$.settings.blockId') = ?"}`,
+      )
+      .all(...(blockId === undefined ? [] : [blockId])) as { block: number; page_id: number }[];
     const out = new Map<number, number[]>();
     for (const r of rows) out.set(r.block, [...(out.get(r.block) ?? []), r.page_id]);
     return out;

@@ -53,7 +53,7 @@ Elysium CMS was designed from the start for a world where people and AI work on 
 - MCP server: let AI agents (Claude, Cursor, your own) read and edit content with the permissions of a user
 
 **Operations**
-- Roles and permissions, page areas (restrict a role to parts of the tree), optional 2FA and passkeys
+- Roles and permissions, page areas (restrict a role to parts of the tree; templates and unpublished global blocks from other areas stay hidden), optional 2FA and passkeys
 - Cookie-free visitor statistics, webhooks, live updates (Server-Sent Events)
 - One-click updates under **Settings → Update**: each release is verified, tried on a copy of your data and backed up first – if the new version doesn't come up, the previous one is back automatically
 - Automatic daily backups, export/import, CLI for installation and recovery

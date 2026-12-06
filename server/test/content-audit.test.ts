@@ -228,3 +228,81 @@ describe('Geplante Veröffentlichungen (CONT-3, AUTH-5, AUTH-6)', () => {
     expect((await api('DELETE', `/api/admin/releases/${rel.id}`)).statusCode).toBe(200);
   });
 });
+
+describe('Vorlagen und globale Blöcke über Seitenbereiche hinweg (AUTH-3, CONT-4)', () => {
+  async function areas() {
+    const a = await page('Bereich A');
+    const b = await page('Bereich B');
+    const editor = await user('a@example.com', [await role('Redaktion A', ['pages.view', 'pages.edit'], [a.id])]);
+    return { a, b, editor };
+  }
+
+  it('Vorlagen von Seiten außerhalb des Bereichs sind unsichtbar und lassen sich weder einfügen noch ändern', async () => {
+    t = await createTestApp();
+    const { a, b, editor } = await areas();
+    await textEl(b.id, 'GEHEIMER ENTWURF B');
+    const foreign = (await api('POST', '/api/admin/templates', { name: 'Admin-Vorlage', pageId: b.id })).json() as { id: number };
+    await textEl(a.id, 'Text aus A');
+    const shared = (await api('POST', '/api/admin/templates', { name: 'Vorlage aus A', pageId: a.id })).json() as { id: number };
+
+    const list = (await api('GET', '/api/admin/templates', undefined, editor.token)).json() as { id: number }[];
+    expect(list.map((x) => x.id)).toEqual([shared.id]);
+    const ins = await api('POST', `/api/admin/pages/${a.id}/elements/from-template`, { templateId: foreign.id }, editor.token);
+    expect(ins.statusCode).toBe(403);
+    expect(ins.body).not.toContain('GEHEIMER ENTWURF B');
+    expect((await api('PATCH', `/api/admin/templates/${foreign.id}`, { name: 'Umbenannt' }, editor.token)).statusCode).toBe(403);
+    expect((await api('DELETE', `/api/admin/templates/${foreign.id}`, undefined, editor.token)).statusCode).toBe(403);
+    // Eine Vorlage aus dem eigenen Bereich fügt er ein – umbenennen oder löschen darf sie aber nur, wer sie angelegt hat
+    expect((await api('POST', `/api/admin/pages/${a.id}/elements/from-template`, { templateId: shared.id }, editor.token)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/templates/${shared.id}`, undefined, editor.token)).statusCode).toBe(403);
+    // Eigene Vorlagen verwaltet er selbst
+    const own = (await api('POST', '/api/admin/templates', { name: 'Meine', pageId: a.id }, editor.token)).json() as { id: number };
+    expect((await api('PATCH', `/api/admin/templates/${own.id}`, { name: 'Meine 2' }, editor.token)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/templates/${own.id}`, undefined, editor.token)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/templates/${foreign.id}`)).statusCode).toBe(200);
+  });
+
+  it('zeigt den Inhalt eines Blocks nur, wenn er im Bereich steht, öffentlich ist oder nirgends verwendet wird', async () => {
+    t = await createTestApp();
+    const { a, b, editor } = await areas();
+    const el = await textEl(b.id, 'GEHEIMER ENTWURF B');
+    const blk = (await api('POST', '/api/admin/blocks', { name: 'Block B', elementId: el.id })).json() as { id: number };
+
+    const seen = (await api('GET', '/api/admin/blocks', undefined, editor.token)).json() as { id: number; data: object; locked?: boolean }[];
+    expect(JSON.stringify(seen)).not.toContain('GEHEIMER ENTWURF B');
+    expect(seen.find((x) => x.id === blk.id)).toMatchObject({ data: {}, translations: {}, locked: true });
+    const ins = await api('POST', `/api/admin/pages/${a.id}/elements/from-block`, { blockId: blk.id }, editor.token);
+    expect(ins.statusCode).toBe(403);
+    expect(ins.body).not.toContain('GEHEIMER ENTWURF B');
+
+    // Geht die Seite online, ist der Inhalt ohnehin öffentlich – dann lässt sich der Block überall verwenden
+    expect((await api('POST', `/api/admin/pages/${b.id}/publish`, {})).statusCode).toBe(200);
+    const after = (await api('GET', '/api/admin/blocks', undefined, editor.token)).json() as { id: number; locked?: boolean }[];
+    expect(after.find((x) => x.id === blk.id)?.locked).toBeFalsy();
+    expect(JSON.stringify(after)).toContain('GEHEIMER ENTWURF B');
+    expect((await api('POST', `/api/admin/pages/${a.id}/elements/from-block`, { blockId: blk.id }, editor.token)).statusCode).toBe(200);
+  });
+
+  it('wer auf einen Bereich beschränkt ist, ändert keinen Block, der noch live auf fremden Seiten steht (CONT-4)', async () => {
+    t = await createTestApp();
+    const mine = await page('Mein Bereich');
+    const foreign = await page('Fremd');
+    const blk = (await api('POST', '/api/admin/blocks', { name: 'Kontakt', type: 'text' })).json() as { id: number };
+    expect((await api('PATCH', `/api/admin/blocks/${blk.id}`, { data: { headline: 'Original', body: doc('Original') } })).statusCode).toBe(200);
+    const el = (await api('POST', `/api/admin/pages/${foreign.id}/elements/from-block`, { blockId: blk.id })).json() as { id: number };
+    expect((await api('PATCH', `/api/admin/pages/${foreign.id}`, { status: 'published' })).statusCode).toBe(200);
+    // Im Arbeitsstand entfernt, aber noch nicht veröffentlicht: live steht der Block weiter dort
+    expect((await api('DELETE', `/api/admin/elements/${el.id}`)).statusCode).toBe(200);
+    const u = await user('b@example.com', [await role('Bereich', ['pages.view', 'pages.edit', 'pages.publish'], [mine.id])]);
+
+    const res = await api('PATCH', `/api/admin/blocks/${blk.id}`, { data: { headline: 'DEFACED BY MOUNT USER', body: doc('x') } }, u.token);
+    expect(res.statusCode).toBe(403);
+    expect((await api('DELETE', `/api/admin/blocks/${blk.id}`, undefined, u.token)).statusCode).toBe(403);
+    const live = await pub('/page/fremd');
+    expect(live.body).toContain('Original');
+    expect(live.body).not.toContain('DEFACED BY MOUNT USER');
+    // Die Verwendung zählt die Live-Seite mit
+    const listed = (await api('GET', '/api/admin/blocks')).json() as { id: number; usage: number }[];
+    expect(listed.find((x) => x.id === blk.id)?.usage).toBe(1);
+  });
+});

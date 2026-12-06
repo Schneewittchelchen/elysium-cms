@@ -532,6 +532,15 @@ const migrations: Migration[] = [
       for (const r of rows) set.run(sourceHash(r.data), r.element_id, r.lang);
     },
   },
+  {
+    version: 22,
+    name: 'templates: remember the page they were saved from',
+    up: /* sql */ `
+      -- Seite, aus der die Vorlage stammt (für Seitenbereiche); leer = vor dieser Version gespeichert.
+      -- Bewusst ohne Fremdschlüssel: Seiten aus dem Papierkorb kommen mit derselben ID zurück.
+      ALTER TABLE templates ADD COLUMN source_page_id INTEGER;
+    `,
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */
