@@ -1,10 +1,10 @@
 # Elysium CMS
 
-**A headless CMS for editors who are not developers – and for developers who want a simple API.**
+**A headless CMS with AI built in – for editors who are not developers, and for developers who want a simple API.**
 
 ![Visual editing: click a headline on your own website and type](docs/images/visual-editing.gif)
 
-Elysium CMS gives editors a page tree, reusable content elements and a visual editor that works right inside your own website. Your frontend fetches each page as plain JSON:
+Elysium CMS gives editors a page tree, reusable content elements and a visual editor that works right inside your own website – plus an AI assistant that drafts pages, fills elements, draws illustrations and translates the whole site, always as a proposal you confirm. Your frontend fetches each page as plain JSON:
 
 ```
 GET https://cms.example.com/page/products   →   the page "Products" as JSON
@@ -16,10 +16,13 @@ It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.j
 
 Elysium CMS was designed from the start for a world where people and AI work on content together:
 
-- **AI agents are first-class users.** The built-in MCP server lets Claude, Cursor or your own agent read and edit content – with exactly the permissions of the user who created the token, and every change in the activity log.
+- **AI works for editors, not around them.** The assistant proposes, you decide: every change is shown as a plan or a draft first, and every step can be undone.
+- **AI has exactly your rights.** It can only touch what the person using it may touch – the same roles, page areas and publish rights apply, and every change lands in the activity log.
+- **AI agents are first-class users.** The built-in MCP server lets Claude, Cursor or your own agent read and edit content through the same checks as the admin.
 - **Content is structured, never HTML soup.** Pages, elements and rich text are plain JSON with typed fields, so models can read and write them reliably.
-- **AI where editors need it:** create or revise pages from a plain-language request, fill single elements, translate a page, an element or the whole site – always as a proposal you confirm or undo.
-- **Your choice of provider:** Claude Code or Codex on your server (no API key), or Anthropic, OpenAI, Google Gemini or any OpenAI-compatible service. Without AI, everything works just the same.
+- **Your choice of provider:** Claude Code or Codex on your server (no API key), or Anthropic, OpenAI, Google Gemini or any OpenAI-compatible service (Mistral, OpenRouter, Ollama …). Without AI, everything works just the same.
+
+What the AI can do is listed under [Features → AI](#features).
 
 > **Status: beta – ready for production use.** Elysium CMS is covered by tests, security-hardened and backs itself up daily. It is still young: until 1.0, updates may contain breaking changes, so read the release notes before updating and keep backups.
 
@@ -46,11 +49,15 @@ Elysium CMS was designed from the start for a world where people and AI work on 
 - Multilingual content: translate pages, elements and global blocks; show elements only in certain languages; get notified when the original changed after translating
 - Admin interface in eight languages (Deutsch, English, Français, Español, Italiano, Nederlands, 中文, 日本語), chosen per user
 
-**AI (optional)**
-- Page assistant: create and revise pages from a plain-language request, import an existing website, fill single elements, translate a page, a single element or the whole site
-- Works with Claude Code or Codex on the server (no API key), or with an API key for Anthropic, OpenAI, Google Gemini or any OpenAI-compatible provider (Mistral, OpenRouter, Ollama …)
-- Help assistant that answers questions about the backend
-- MCP server: let AI agents (Claude, Cursor, your own) read and edit content with the permissions of a user
+**AI** (optional – turn it on under **Settings → AI**)
+- **Page assistant:** describe what you need in your own words ("a spring sale page with a hero, three product tiles and an FAQ, in English and German") – it plans the pages and elements, writes the texts and asks before it applies anything; it also revises existing pages
+- **Take over an existing website:** give it an address and it rebuilds the pages and their content in Elysium
+- **Right on the element:** *Fill with AI* writes a block's texts from a short brief or rewrites what's there – in the page editor and directly in the visual editor, in a small window where you clicked
+- **Illustrations:** draws matching vector illustrations with alt texts and puts them into the media library and image fields
+- **SEO:** fills in missing SEO titles and descriptions
+- **Translation:** a single element, a whole page (including title, address and SEO) or the entire site in one go – only missing or outdated translations if you like; Elysium notices when the original changed after translating
+- **Help assistant:** answers questions about the backend in plain language, with links to the right chapter of the built-in docs
+- **MCP server for AI agents:** 27 tools for pages, elements, records, media and translations – Claude, Cursor or your own agent work with the permissions of the user who created the token
 
 **Operations**
 - Roles and permissions, page areas (restrict a role to parts of the tree), optional 2FA and passkeys
