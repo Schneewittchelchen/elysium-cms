@@ -233,7 +233,7 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 ```bash
 npm run cli -- backup            # back up now, e.g. before an update
 npm run cli -- backups           # list backups
-npm run cli -- restore <name>    # restore (with the server stopped)
+npm run cli -- restore <name>    # restore (refuses while the server answers; signs everyone out)
 npm run cli -- update --check    # is there a new version?
 npm run cli -- update            # prepare an update (server stopped; --yes skips the question), then npm start
 npm run cli -- update --rollback # prepare going back to the previous version, then npm start

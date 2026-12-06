@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
 import { restoreBackup, type BackupInfo } from '../src/core/backups';
 import { HttpError } from '../src/lib/errors';
+import { RESTORE_MESSAGES, restoreCommand } from '../src/core/restore-cli';
+import { serverRunning } from '../src/core/update-cli';
 
 /** Sicherungen und Zurückspielen: robust gegen Fehler im Betrieb, sicher gegen Bedienfehler. */
 let t: TestApp;
@@ -92,5 +95,111 @@ describe('Sicherung bei fehlenden Dateien', () => {
     }
     expect(error).toBeInstanceOf(HttpError);
     expect((error as Error).message).toMatch(/„foto\.png“.*fehlt in der Sicherung/);
+  });
+});
+
+describe('Zurückspielen', () => {
+  /** Anwendung mit einer Sicherung; danach ist der Server gestoppt, der Datenordner bleibt */
+  async function stoppedWithBackup() {
+    t = await createTestApp();
+    const file = await upload('foto.png');
+    // eine zwischengespeicherte Bildgröße
+    expect((await t.app.inject({ method: 'GET', url: `/uploads/${file.filename}?w=40` })).statusCode).toBe(200);
+    const name = (await t.ctx.backups.create('manual')).name;
+    const config = t.ctx.config;
+    await t.app.close();
+    return { config, name };
+  }
+
+  it('lehnt ab, solange der Server läuft – auch mit --yes; nur --force geht darüber hinweg', async () => {
+    const { config, name } = await stoppedWithBackup();
+    const lines: string[] = [];
+    const say = (line: string) => lines.push(line);
+    const bak = () => fs.readdirSync(config.dataDir).filter((f) => f.endsWith('.bak.sqlite'));
+
+    expect(await restoreCommand([name, '--yes'], { config, say, serverRunning: async () => true })).toBe(1);
+    expect(lines.join('\n')).toContain(RESTORE_MESSAGES.running);
+    expect(bak()).toEqual([]);
+
+    // Ohne Terminal und ohne --yes: keine stille Annahme
+    expect(await restoreCommand([name], { config, say, confirm: null, serverRunning: async () => false })).toBe(1);
+    expect(bak()).toEqual([]);
+
+    expect(await restoreCommand([name, '--force', '--yes'], { config, say, serverRunning: async () => true })).toBe(0);
+    expect(lines).toContain(RESTORE_MESSAGES.forced);
+    expect(bak()).toHaveLength(1);
+  });
+
+  it('erkennt den laufenden Server an seiner Adresse (wie das Update)', async () => {
+    t = await createTestApp();
+    await t.app.listen({ host: '127.0.0.1', port: 0 });
+    const port = (t.app.server.address() as { port: number }).port;
+    const env = { PORT: String(port), HOST: '127.0.0.1' };
+    expect(await serverRunning(t.ctx.config, env)).toBe(true);
+    const lines: string[] = [];
+    expect(await restoreCommand(['elysium-20260101-000000', '--yes'], { config: t.ctx.config, env, say: (l) => lines.push(l) })).toBe(1);
+    expect(lines[0]).toBe(RESTORE_MESSAGES.running);
+    await t.app.close();
+    expect(await serverRunning(t.ctx.config, env)).toBe(false);
+  });
+
+  it('meldet alle ab, verwirft zwischengespeicherte Bildgrößen und überschreibt keine frühere Kopie', async () => {
+    const { config, name } = await stoppedWithBackup();
+    const sessionsIn = (file: string) => {
+      const db = new Database(file, { readonly: true });
+      try {
+        return (db.prepare('SELECT COUNT(*) AS c FROM sessions').get() as { c: number }).c;
+      } finally {
+        db.close();
+      }
+    };
+    expect(sessionsIn(path.join(config.dataDir, 'backups', name, 'elysium.sqlite'))).toBeGreaterThan(0);
+    expect(fs.readdirSync(path.join(config.uploadsDir, '.variants')).length).toBeGreaterThan(0);
+
+    const first = restoreBackup(config, name);
+    expect(sessionsIn(config.dbFile)).toBe(0);
+    expect(fs.existsSync(path.join(config.uploadsDir, '.variants'))).toBe(false);
+    expect((fs.statSync(first.previous!).mode & 0o777).toString(8)).toBe('600');
+    const second = restoreBackup(config, name);
+    expect(second.previous).not.toBe(first.previous);
+    expect(fs.existsSync(first.previous!)).toBe(true);
+  });
+
+  it('die Kopie des bisherigen Stands enthält auch, was nach einem Absturz nur im Protokoll (-wal) stand', async () => {
+    const { config, name } = await stoppedWithBackup();
+    // Absturz nachstellen: eine Änderung steht nur im -wal, die Verbindung wird nie sauber geschlossen
+    const crashed = fs.mkdtempSync(path.join(config.dataDir, 'crashed-'));
+    const scratch = fs.mkdtempSync(path.join(config.dataDir, 'live-'));
+    const live = new Database(path.join(scratch, 'elysium.sqlite'));
+    live.pragma('journal_mode = WAL');
+    live.pragma('wal_autocheckpoint = 0');
+    live.exec("CREATE TABLE marker (v TEXT); INSERT INTO marker VALUES ('neueste Änderung')");
+    fs.copyFileSync(path.join(scratch, 'elysium.sqlite'), path.join(crashed, 'elysium.sqlite'));
+    fs.copyFileSync(path.join(scratch, 'elysium.sqlite-wal'), path.join(crashed, 'elysium.sqlite-wal'));
+    live.close();
+    fs.cpSync(path.join(config.dataDir, 'backups', name), path.join(crashed, 'backups', name), { recursive: true });
+
+    const res = restoreBackup({ dataDir: crashed, dbFile: path.join(crashed, 'elysium.sqlite'), uploadsDir: path.join(crashed, 'uploads') }, name);
+    const prev = new Database(res.previous!, { readonly: true });
+    try {
+      expect(prev.prepare('SELECT v FROM marker').get()).toEqual({ v: 'neueste Änderung' });
+    } finally {
+      prev.close();
+    }
+  });
+});
+
+describe('Aufräumen', () => {
+  it('halbfertige Sicherungen eines abgebrochenen Laufs verschwinden (nach einer Stunde)', async () => {
+    t = await createTestApp();
+    const dir = t.ctx.backups.dir;
+    const old = path.join(dir, 'elysium-20200101-000000.tmp');
+    const fresh = path.join(dir, 'elysium-20200101-000001.tmp');
+    for (const d of [old, fresh]) fs.mkdirSync(path.join(d, 'uploads'), { recursive: true });
+    const twoHoursAgo = new Date(Date.now() - 2 * 3600_000);
+    fs.utimesSync(old, twoHoursAgo, twoHoursAgo);
+    await t.ctx.backups.create('manual');
+    expect(fs.existsSync(old)).toBe(false);
+    expect(fs.existsSync(fresh)).toBe(true);
   });
 });

@@ -815,7 +815,10 @@ npm run cli -- restore elysium-20261202-031500  # zurückspielen
 npm run cli -- backup                           # sofort eine anlegen, z. B. vor einem Update
 ```
 
-Beim Zurückspielen bleibt der bisherige Stand der Datenbank als Datei daneben liegen; fehlende Dateien kommen zurück.
+Beim Zurückspielen bleibt der bisherige Stand der Datenbank als Datei daneben liegen (`….vor-<name>.bak.sqlite`, bei jedem weiteren Mal mit `-2`, `-3` …; auch Änderungen, die nach einem Absturz nur im `-wal` standen, sind darin); fehlende Dateien kommen zurück.
+
+- `restore` lehnt ab, solange Elysium CMS läuft (erkannt wie beim Update: Antwortet die eingestellte Adresse?). `--yes` spart nur die Rückfrage. Nur wenn sicher ein anderes Programm den Port belegt: `--force`.
+- Danach sind **alle abgemeldet**. Konten, Passwörter und API-Tokens sind auf dem Stand der Sicherung – wer seitdem ein Passwort geändert oder einen Token gelöscht hat, tut das noch einmal. Zwischengespeicherte Bildgrößen entstehen neu.
 
 Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung und missglückten Updates, nicht vor einem Ausfall des Servers. Dafür den Ordner `backups/` (oder gleich ganz `ELYSIUM_DATA_DIR`) regelmäßig woanders hin kopieren.
 

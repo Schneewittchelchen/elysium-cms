@@ -21,7 +21,8 @@ import { emailSchema, passwordSchema } from './routes/helpers';
 import { hashPassword } from './lib/crypto';
 import { destroyUserSessions } from './auth/session';
 import { now } from './db/connection';
-import { listBackups, restoreBackup } from './core/backups';
+import { listBackups } from './core/backups';
+import { restoreCommand } from './core/restore-cli';
 import { updateCommand } from './core/update-cli';
 
 const [command = 'help', ...args] = process.argv.slice(2);
@@ -224,15 +225,12 @@ function backupsCmd() {
   console.log('\n  Zurückspielen (Server vorher stoppen): npm run cli -- restore <name>');
 }
 
+/** restore <name> [--yes] [--force] – siehe core/restore-cli.ts (lehnt ab, solange der Server läuft) */
 async function restoreCmd() {
-  const name = args.find((a) => !a.startsWith('--'));
-  if (!name) throw new Error('Name fehlt: npm run cli -- restore <name>  (Liste: npm run cli -- backups)');
-  if (!args.includes('--yes')) {
-    const ok = bail(await p.confirm({ message: `Sicherung ${name} zurückspielen? Der Server muss gestoppt sein. Der jetzige Stand der Datenbank bleibt als Datei daneben erhalten.`, initialValue: false }));
-    if (!ok) return console.log('Abgebrochen.');
-  }
-  const res = restoreBackup(config, name);
-  console.log(`Zurückgespielt: ${res.pages} Seiten, ${res.filesRestored} fehlende Dateien wiederhergestellt.${res.previous ? `\nBisheriger Stand: ${res.previous}` : ''}\nJetzt den Server wieder starten.`);
+  process.exitCode = await restoreCommand(args, {
+    config,
+    confirm: process.stdin.isTTY ? async (message) => bail(await p.confirm({ message, initialValue: false })) : null,
+  });
 }
 
 /** update [--check | --rollback] [--yes] – siehe core/update-cli.ts */
@@ -257,7 +255,8 @@ function help() {
   npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten)
   npm run cli -- backup             Sicherung anlegen (Datenbank + Dateien, geprüft)
   npm run cli -- backups            Vorhandene Sicherungen anzeigen
-  npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (Server vorher stoppen)
+  npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (nur bei gestopptem Server;
+                                    --force: auch wenn unter der Adresse etwas antwortet)
   npm run cli -- status             Zustand anzeigen
   npm run cli -- update --check     Nachsehen, ob es eine neue Version gibt
   npm run cli -- update             Neue Version vorbereiten und prüfen (Server vorher beenden),

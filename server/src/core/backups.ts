@@ -100,9 +100,19 @@ export function listBackups(p: Paths): BackupInfo[] {
   return out.sort((a, b) => b.name.localeCompare(a.name));
 }
 
+/** Freier Dateiname: `<basis>.bak.sqlite`, sonst `<basis>-2.bak.sqlite` … (ein zweites Zurückspielen überschreibt nichts) */
+function freeName(base: string): string {
+  let file = `${base}.bak.sqlite`;
+  for (let i = 2; fs.existsSync(file); i++) file = `${base}-${i}.bak.sqlite`;
+  return file;
+}
+
 /**
- * Sicherung zurückspielen – nur bei gestopptem Server (CLI). Der bisherige Stand der Datenbank bleibt als Datei
- * daneben erhalten; fehlende Dateien kommen zurück, neuere bleiben liegen.
+ * Sicherung zurückspielen – nur bei gestopptem Server (CLI, prüft das vorher). Der bisherige Stand der Datenbank
+ * bleibt als Datei daneben erhalten; fehlende Dateien kommen zurück, neuere bleiben liegen.
+ *
+ * Danach sind alle abgemeldet (Sitzungen aus der Zeit der Sicherung gelten nicht wieder), und die zwischengespeicherten
+ * Bildgrößen werden neu berechnet (Fokuspunkte können sich geändert haben).
  */
 export function restoreBackup(p: Paths, name: string): { pages: number; filesRestored: number; previous: string | null } {
   if (!NAME.test(name)) throw new Error('Unbekannte Sicherung. `npm run cli -- backups` zeigt, welche es gibt.');
@@ -120,13 +130,37 @@ export function restoreBackup(p: Paths, name: string): { pages: number; filesRes
 
   let previous: string | null = null;
   if (fs.existsSync(p.dbFile)) {
-    previous = `${p.dbFile.replace(/\.sqlite$/, '')}.vor-${name}.bak.sqlite`;
+    // Was nach einem unsauberen Ende (Absturz, Stromausfall) nur im Protokoll (-wal) steht, gehört zum bisherigen
+    // Stand: erst in die Datei übernehmen, dann kopieren – sonst fehlten die letzten Änderungen in der Kopie
+    try {
+      const live = new Database(p.dbFile, { fileMustExist: true });
+      try {
+        live.pragma('wal_checkpoint(TRUNCATE)');
+      } finally {
+        live.close();
+      }
+    } catch {
+      /* lässt sich nicht öffnen: dann die Dateien, wie sie sind (das Protokoll kommt unten mit) */
+    }
+    previous = freeName(`${p.dbFile.replace(/\.sqlite$/, '')}.vor-${name}`);
     fs.copyFileSync(p.dbFile, previous);
+    fs.chmodSync(previous, 0o600);
+    if (fs.existsSync(`${p.dbFile}-wal`)) {
+      fs.copyFileSync(`${p.dbFile}-wal`, `${previous}-wal`);
+      fs.chmodSync(`${previous}-wal`, 0o600);
+    }
   }
   // Reste des laufenden Betriebs gehören zur alten Datenbank
   for (const suffix of ['-wal', '-shm']) fs.rmSync(p.dbFile + suffix, { force: true });
   fs.mkdirSync(path.dirname(p.dbFile), { recursive: true });
   fs.copyFileSync(source, p.dbFile);
+  // Wer seit der Sicherung abgemeldet oder hinausgeworfen wurde, darf nicht wieder angemeldet sein
+  const restored = new Database(p.dbFile, { fileMustExist: true });
+  try {
+    restored.prepare('DELETE FROM sessions').run();
+  } finally {
+    restored.close();
+  }
 
   fs.mkdirSync(p.uploadsDir, { recursive: true });
   let filesRestored = 0;
@@ -137,6 +171,8 @@ export function restoreBackup(p: Paths, name: string): { pages: number; filesRes
     fs.copyFileSync(path.join(from, file), target);
     filesRestored++;
   }
+  // Zwischengespeicherte Bildgrößen passen womöglich nicht mehr (Fokuspunkt, Bild) – sie entstehen neu
+  fs.rmSync(path.join(p.uploadsDir, '.variants'), { recursive: true, force: true });
   return { pages, filesRestored, previous };
 }
 
@@ -184,6 +220,7 @@ export class BackupService {
     const tmp = path.join(this.dir, `${name}.tmp`);
     try {
       fs.rmSync(tmp, { recursive: true, force: true });
+      this.removeAbandoned();
       // Die Datenbank enthält Passwort-Hashes und Sitzungen: Ordner und Datei nur für den Server-Benutzer
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       fs.chmodSync(this.dir, 0o700);
@@ -234,6 +271,20 @@ export class BackupService {
       throw err;
     } finally {
       this.running = false;
+    }
+  }
+
+  /**
+   * Halbfertige Sicherungen (`….tmp`) eines abgebrochenen Laufs (Absturz, Stromausfall) wegräumen – jede belegt so viel
+   * Platz wie die Datenbank. Erst nach einer Stunde: So lange könnte noch ein anderer Prozess daran arbeiten (CLI).
+   */
+  private removeAbandoned() {
+    if (!fs.existsSync(this.dir)) return;
+    for (const entry of fs.readdirSync(this.dir)) {
+      if (!entry.endsWith('.tmp') || !NAME.test(entry.slice(0, -4))) continue;
+      const full = path.join(this.dir, entry);
+      const st = fs.statSync(full, { throwIfNoEntry: false });
+      if (st && Date.now() - st.mtimeMs > HOUR) fs.rmSync(full, { recursive: true, force: true });
     }
   }
 

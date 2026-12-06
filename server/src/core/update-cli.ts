@@ -103,6 +103,9 @@ async function answers(url: string): Promise<boolean> {
   }
 }
 
+/** Läuft Elysium CMS gerade unter der eingestellten Adresse? (auch für `restore`, das nur bei gestopptem Server darf) */
+export const serverRunning = (config: AppConfig, env: NodeJS.ProcessEnv = process.env) => answers(serverUrl(config.projectDir, env));
+
 const logFileOf = (config: AppConfig) => path.join(config.dataDir, 'update-cli.log');
 
 function defaultOpen(config: AppConfig, runner: Partial<UpdateRunnerOptions>): AppContext {
@@ -120,7 +123,7 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
   const handoverFile = path.join(updatesDirOf(config), 'handover.json');
 
   if (mode !== 'check') {
-    const running = await (opts.serverRunning ?? (() => answers(serverUrl(config.projectDir, opts.env ?? process.env))))();
+    const running = await (opts.serverRunning ?? (() => serverRunning(config, opts.env)))();
     if (running) {
       say(CLI_MESSAGES.running);
       return 1;
