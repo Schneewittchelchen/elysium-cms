@@ -148,15 +148,18 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const auth = authOf(req);
     const page = assertPage(req, parseId(req));
     const lang = langParam(req);
-    const input = z
+    const parsed = z
       .object({
         title: z.string().trim().min(1, 'Titel fehlt').max(200),
         slug: slugSchema,
-        meta: metaSchema.default({}),
-        status: z.enum(['draft', 'published']).default('draft'),
+        meta: metaSchema.optional(),
+        status: z.enum(['draft', 'published']).optional(),
       })
       .parse(req.body);
     const existing = ctx.translations.page(page.id, lang);
+    // Fehlen Status oder SEO-Angaben, bleibt es beim bisherigen Stand – sonst ginge eine veröffentlichte Übersetzung
+    // beim Korrigieren eines Titels still offline (z. B. über MCP, wo beides freiwillig ist).
+    const input = { ...parsed, meta: parsed.meta ?? existing?.meta ?? {}, status: parsed.status ?? existing?.status ?? 'draft' };
     if (input.status !== (existing?.status ?? 'draft') && !auth.can('pages.publish')) {
       throw forbidden('Du darfst Übersetzungen nicht veröffentlichen.');
     }

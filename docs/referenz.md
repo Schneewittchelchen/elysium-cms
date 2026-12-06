@@ -187,6 +187,8 @@ Ein Agent-Token handelt **als das Konto, das ihn angelegt hat** – mit dessen h
 
 Werkzeuge: `site_info`, `list_pages`, `get_page`, `list_content_types`, `search`, `list_records`, `get_record`, `list_media`, `get_page_translation` (lesen) · `create_page`, `update_page`, `move_page`, `publish_page`, `unpublish_page`, `delete_page`, `add_element`, `update_element`, `move_element`, `delete_element`, `create_record`, `update_record`, `publish_record`, `unpublish_record`, `delete_record`, `update_media`, `set_page_translation`, `set_element_translation` (schreiben).
 
+`set_page_translation` ohne `status` (oder ohne `meta`) lässt den bisherigen Stand stehen: Eine veröffentlichte Übersetzung bleibt online, wenn der Agent nur den Titel korrigiert. Offline nimmt sie erst `status: "draft"`. Dasselbe gilt für `PUT /api/admin/pages/:id/translations/:lang`.
+
 ### Sprache der Oberfläche
 
 Jede Person sieht das Backend in ihrer Sprache: Deutsch, English, Français, Español, Italiano, Nederlands, 中文 oder 日本語. Gewählt wird unter **Mein Konto → Sprache der Oberfläche** – oder für andere in der Benutzerverwaltung (Benutzer bearbeiten). Die Wahl wird am Benutzer gespeichert und gilt auf jedem Gerät; mit den Sprachen der Website hat sie nichts zu tun. Geladen wird nur das Wörterbuch der gewählten Sprache.
