@@ -507,7 +507,7 @@ Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seit
 - **Hinzufügen:** hängt die importierten Seiten als Entwürfe unter eine Zielseite
 - **Alles ersetzen:** z. B. um Staging nach Live zu übertragen
 
-IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben. Eine Importdatei gilt als nicht vertrauenswürdig: Alles darin läuft durch dieselben Prüfungen wie beim normalen Speichern (Felddefinitionen, Richtext-Whitelist, erlaubte Link-Schemata, Slugs).
+IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben. Globale Blöcke wandern nicht mit: Elemente, die im Export auf einen Block zeigten, kommen als gewöhnliche Elemente mit ihrem letzten Inhalt an. Eine Importdatei gilt als nicht vertrauenswürdig: Alles darin läuft durch dieselben Prüfungen wie beim normalen Speichern (Felddefinitionen, Richtext-Whitelist, erlaubte Link-Schemata, Slugs).
 
 ```bash
 npm run cli -- export sicherung.json --files

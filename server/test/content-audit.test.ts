@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
+import { importContent } from '../src/content/transfer';
 
 /**
  * Inhalte: Seitenbereiche, Veröffentlichungsrecht und Auslieferung – Fälle aus der Sicherheitsprüfung von 0.6.1.
@@ -334,5 +335,23 @@ describe('Veröffentlichte Datensätze nimmt nur offline, wer veröffentlichen d
     expect((await api('DELETE', `/api/admin/trash/${liveEntry.id}`, undefined, u.token)).statusCode).toBe(403);
     expect((await api('DELETE', '/api/admin/trash', undefined, u.token)).json()).toEqual({ deleted: 1 });
     expect(((await api('GET', '/api/admin/trash')).json() as { entries: { title: string }[] }).entries.map((e) => e.title)).toEqual(['Live-News']);
+  });
+});
+
+describe('Import (CONT-7)', () => {
+  it('übernimmt keine Verknüpfung mit globalen Blöcken einer anderen Website', async () => {
+    t = await createTestApp();
+    const blk = (await api('POST', '/api/admin/blocks', { name: 'Intern', type: 'text' })).json() as { id: number };
+    await api('PATCH', `/api/admin/blocks/${blk.id}`, { data: { headline: 'LOCAL BLOCK CONTENT', body: doc('x') } });
+    const bundle = {
+      format: 'elysium-export', version: 1, exportedAt: new Date().toISOString(),
+      pages: [{ id: 1, parentId: null, sorting: 0, title: 'Import', slug: 'import', kind: 'page', status: 'published', hiddenInNav: false, isHome: false, meta: {},
+        elements: [{ id: 9, type: 'text', sorting: 0, data: { headline: 'Imported headline', body: doc('imported') }, settings: { blockId: blk.id, anchor: 'oben' } }] }],
+    };
+    importContent(t.ctx, bundle, { mode: 'merge', parentId: null, userId: 1, keepStatus: true });
+    const res = await pub('/page/import');
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Imported headline');
+    expect(res.body).not.toContain('LOCAL BLOCK CONTENT');
   });
 });

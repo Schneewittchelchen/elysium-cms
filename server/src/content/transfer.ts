@@ -45,7 +45,11 @@ const cleanEnvironments = (list: unknown) =>
 
 function cleanSettings(settings: unknown): Record<string, unknown> {
   const parsed = elementSettingsSchema.safeParse(settings);
-  return parsed.success ? (parsed.data as Record<string, unknown>) : {};
+  if (!parsed.success) return {};
+  // Globale Blöcke wandern nicht mit: Die Nummer zeigte hier auf einen fremden Block, dessen Inhalt statt des
+  // importierten ausgeliefert würde. Das Element behält seinen eigenen (importierten) Inhalt.
+  const { blockId: _blockId, ...rest } = parsed.data as Record<string, unknown>;
+  return rest;
 }
 
 /**
