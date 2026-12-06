@@ -6,7 +6,7 @@ import { authOf, guard } from '../auth/guard';
 /**
  * Update-Assistent:
  *   GET  /api/admin/update          → Stand (installierte und neue Versionen, Gründe gegen ein Ein-Klick-Update,
- *                                     Fortschritt eines laufenden Updates, Ergebnis des letzten)
+ *                                     Fortschritt eines laufenden Updates, Ergebnis des letzten) + `rollbackBackup`
  *   POST /api/admin/update/check    → jetzt bei GitHub nachsehen, dann der Stand
  *   GET  /api/admin/update/badge    → nur „gibt es etwas Neues?“ für Seitenleiste und Übersicht (für alle Angemeldeten,
  *                                     aber nur wer Einstellungen verwalten darf, bekommt `available: true`)
@@ -16,12 +16,15 @@ import { authOf, guard } from '../auth/guard';
  *   GET  /api/trial/health          → nur im Probelauf (ELYSIUM_TRIAL=1): { ok, navigationOk, extensionErrors }
  */
 export async function updateRoutes(app: FastifyInstance, ctx: AppContext) {
-  app.get('/api/admin/update', { preHandler: guard('settings.manage') }, async () => ctx.updates.status());
+  // Dazu für „Zurück zur vorherigen Version“: Muss dabei die Sicherung von vor dem Update zurück (Inhalte seitdem gehen
+  // verloren)? null: Datenbank bleibt; false: müsste zurück, aber die Sicherung fehlt
+  const status = async () => ({ ...(await ctx.updates.status()), rollbackBackup: ctx.updateRunner.rollbackPlan().backup });
+  app.get('/api/admin/update', { preHandler: guard('settings.manage') }, status);
 
   // Jede Prüfung ist eine Anfrage an GitHub (ohne Token: 60 je Stunde und Adresse) – deshalb begrenzt
   app.post('/api/admin/update/check', { preHandler: guard('settings.manage'), config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async () => {
     await ctx.updates.check(true);
-    return ctx.updates.status();
+    return status();
   });
 
   app.get('/api/admin/update/badge', { preHandler: guard() }, async (req) => {

@@ -796,6 +796,8 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
 | `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs – in Produktion setzen |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name des Session-Cookies |
+| `ELYSIUM_UPDATE_CHECK` | `true` | `false` schaltet das Nachsehen nach neuen Versionen ab (keine Anfragen an GitHub) |
+| `ELYSIUM_UPDATE_FEED` | – | Nur in der Entwicklung (im Produktivbetrieb ignoriert): Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 ### Backup
@@ -815,6 +817,13 @@ npm run cli -- backup                           # sofort eine anlegen, z. B. vor
 Beim Zurückspielen bleibt der bisherige Stand der Datenbank als Datei daneben liegen; fehlende Dateien kommen zurück.
 
 Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung und missglückten Updates, nicht vor einem Ausfall des Servers. Dafür den Ordner `backups/` (oder gleich ganz `ELYSIUM_DATA_DIR`) regelmäßig woanders hin kopieren.
+
+### Aktualisieren
+
+- **Im Backend mit einem Klick:** Gibt es eine neue Version, bekommt **Einstellungen** in der Seitenleiste einen Punkt. Unter **Einstellungen → Update** stehen die Neuerungen; **Jetzt aktualisieren** lädt das Release herunter, prüft es, startet es zur Probe an einer Kopie der Datenbank, legt eine Sicherung an und startet neu. Kommt die neue Version nicht hoch, sind die vorherige Version und ihre Datenbank automatisch zurück; **Zurück zu …** holt die vorherige Version auch von Hand zurück.
+- **Voraussetzungen:** Start mit `npm start` (läuft über den Wächter – auch in systemd oder pm2) und Schreibrechte im Projektordner. Nach neuen Versionen wird höchstens einmal am Tag bei GitHub gesehen, ohne Daten der Installation; `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.
+- **Im Terminal:** Server beenden, `npm run cli -- update`, danach `npm start` – der Wächter tauscht die Dateien und prüft die neue Version. `npm run cli -- update --rollback` bereitet die Rückkehr vor.
+- **Docker oder Git-Checkout:** kein Update mit einem Klick – neues Image ziehen bzw. `git pull` und `npm install`.
 
 ---
 

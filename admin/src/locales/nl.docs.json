@@ -411,7 +411,7 @@
  "Was er braucht": "Wat hij nodig heeft",
  "Was liegt hinter „Felder“?": "Wat zit er achter “Velden”?",
  "Was nicht übersetzt ist, wird in der Standardsprache ausgeliefert.": "Wat niet is vertaald, wordt in de standaardtaal geleverd.",
- "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions).": "Wat bij elkaar hoort, deelt een menu-item – de tabbladen staan bovenaan in de weergave: **Bouwstenen** (Inhoudstypen · Sjablonen · Globale blokken), **Gebruikers** (Gebruikers · Rollen), **Instellingen** (Algemeen · AI · API-toegang · Extensies).",
+ "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions · Update).": "Wat bij elkaar hoort, deelt een menu-item – de tabbladen staan bovenaan in de weergave: **Bouwstenen** (Inhoudstypen · Sjablonen · Globale blokken), **Gebruikers** (Gebruikers · Rollen), **Instellingen** (Algemeen · AI · API-toegang · Extensies · Update).",
  "Webhooks melden Änderungen an dein Frontend.": "Webhooks melden wijzigingen aan je frontend.",
  "Webhooks und Extensions erreichen keine internen Adressen": "Webhooks en extensies bereiken geen interne adressen",
  "Welche Bausteine es gibt und welche Felder sie haben, legt ein **Inhaltstyp** fest (Menüpunkt „Bausteine“). Wie ein Baustein auf der Website aussieht, bestimmt das Frontend.": "Welke bouwstenen er zijn en welke velden ze hebben, legt een **inhoudstype** vast (menu-item “Bouwstenen”). Hoe een bouwsteen op de website eruitziet, bepaalt de frontend.",
@@ -546,5 +546,16 @@
  "„ohne Bridge“ über der Vorschau": "“zonder bridge” boven het voorbeeld",
  "„Überschrift“ und Beispieltexte aus neu eingefügten Elementen": "“Kop” en voorbeeldteksten uit nieuw ingevoegde elementen",
  "⌘K / Strg+K": "⌘K / Ctrl+K",
- "⌘S / Strg+S": "⌘S / Ctrl+S"
+ "⌘S / Strg+S": "⌘S / Ctrl+S",
+ "**Jetzt aktualisieren**: Elysium CMS lädt die Version herunter, startet sie zur Probe mit einer Kopie deiner Inhalte und legt eine Sicherung an.": "**Nu bijwerken**: Elysium CMS downloadt de versie, start haar op proef met een kopie van je inhoud en maakt een back-up.",
+ "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.": "De update met één klik vereist dat Elysium CMS met `npm start` wordt gestart (ook in systemd of pm2) en schrijfrechten in de projectmap. In Docker werk je in plaats daarvan het image bij, in een Git-checkout met `git pull`.",
+ "Elysium CMS aktualisieren": "Elysium CMS bijwerken",
+ "Im Terminal": "In de terminal",
+ "Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.": "Is er een nieuwe versie, dan toont de zijbalk een stip bij **Instellingen** en het overzicht een melding.",
+ "Nachgesehen wird höchstens einmal am Tag bei GitHub – ohne Daten deiner Installation. `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.": "Er wordt hoogstens één keer per dag bij GitHub gekeken – zonder gegevens van je installatie. `ELYSIUM_UPDATE_CHECK=false` schakelt dat uit.",
+ "npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start": "npm run cli -- update --check      # Is er een nieuwe versie?\nnpm run cli -- update              # Update voorbereiden (server eerst stoppen), daarna npm start\nnpm run cli -- update --rollback   # Terugkeer voorbereiden, daarna npm start",
+ "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "Start de nieuwe versie niet, dan komt de vorige automatisch terug – inclusief inhoud. Met **Terug naar …** haal je de vorige versie ook zelf terug.",
+ "Unter **Einstellungen → Update** mit einem Klick.": "Met één klik onder **Instellingen → Update**.",
+ "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "Onder **Instellingen → Update** staat wat er nieuw is. Brengt de versie grotere wijzigingen mee, dan bevestig je dat je de opmerkingen hebt gelezen.",
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "Tot slot start Elysium CMS opnieuw en is het ongeveer een minuut niet bereikbaar. Opslaan is maar een paar seconden geblokkeerd."
 }

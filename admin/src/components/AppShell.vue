@@ -36,6 +36,7 @@ import { SECTIONS, type SectionTab } from '../lib/sections';
 import { openPalette } from '../lib/palette';
 import { initials, storage } from '../lib/ui';
 import { TYPE_ICONS } from '../lib/icons';
+import { useUpdateBadge } from '../lib/update';
 
 const router = useRouter();
 const route = useRoute();
@@ -51,6 +52,8 @@ interface NavItem {
   ai?: boolean;
   /** Bereich aus mehreren Ansichten: Der Eintrag führt zur ersten, die man sehen darf, und gilt für alle */
   tabs?: SectionTab[];
+  /** Punkt in der Primärfarbe: Hier gibt es Neues (der Text erklärt, was) */
+  dot?: string | null;
 }
 
 /** Ist dieser Menüpunkt gerade offen? Zählt auch, was darunter liegt – etwa ein Kapitel der Dokumentation. */
@@ -59,6 +62,9 @@ const on = (item: NavItem, isActive: boolean, isExactActive: boolean) => {
   if (item.tabs) return item.tabs.some((t) => route.path === t.to.split('?')[0] || (t.to !== '/' && route.path.startsWith(`${t.to.split('?')[0]}/`)));
   return isActive || route.path.startsWith(`${item.to}/`);
 };
+
+/** Neue Version von Elysium CMS: Punkt an „Einstellungen“ */
+const update = useUpdateBadge();
 
 const groups = computed(() => {
   const all: { label: string; items: NavItem[] }[] = [
@@ -86,7 +92,7 @@ const groups = computed(() => {
     {
       label: 'Verwaltung',
       items: [
-        { to: '/settings', label: 'Einstellungen', icon: PhGearSix, tabs: SECTIONS.settings },
+        { to: '/settings', label: 'Einstellungen', icon: PhGearSix, tabs: SECTIONS.settings, dot: update.available.value ? `Version ${update.version.value} ist da` : null },
         { to: '/users', label: 'Benutzer', icon: PhUsers, tabs: SECTIONS.users },
         { to: '/activity', label: 'Verlauf', icon: PhClockCounterClockwise, perm: 'audit.view' },
       ],
@@ -204,8 +210,8 @@ async function signOut() {
           >
             <a
               :href="href"
-              class="mb-1.5 flex h-10 items-center gap-3 rounded-[10px] border text-[15px] no-underline transition-colors hover:no-underline"
-              :title="collapsed ? item.label : undefined"
+              class="relative mb-1.5 flex h-10 items-center gap-3 rounded-[10px] border text-[15px] no-underline transition-colors hover:no-underline"
+              :title="collapsed ? (item.dot ? `${item.label} · ${item.dot}` : item.label) : undefined"
               :class="[
                 // Aktiv: dieselbe Bubble wie das geöffnete Profil und seine Menüs – Fläche, Rand, leichter Schatten
                 on(item, isActive, isExactActive)
@@ -222,6 +228,15 @@ async function signOut() {
                 :class="[on(item, isActive, isExactActive) ? 'text-brand' : 'text-ink-3', 'ai' in item && item.ai && 'ai-icon']"
               />
               <template v-if="!collapsed">{{ item.label }}</template>
+              <!-- Ausgeklappt hinter dem Namen, eingeklappt auf dem Symbol -->
+              <span
+                v-if="item.dot"
+                class="size-2 shrink-0 rounded-full bg-brand"
+                :class="collapsed && 'absolute top-[7px] right-[7px]'"
+                role="img"
+                :title="collapsed ? undefined : item.dot"
+                :aria-label="item.dot"
+              />
             </a>
           </RouterLink>
         </div>

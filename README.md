@@ -212,6 +212,8 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | `ELYSIUM_ALLOW_SCAFFOLD` | dev: on, prod: off | Allow creating extension skeletons from the admin |
 | `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | – | API keys (alternatively set in the admin under **Settings → AI**) |
+| `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions (no requests to GitHub) |
+| `ELYSIUM_UPDATE_FEED` | – | Development only (ignored in production): read releases from this JSON file instead of GitHub, to try the update assistant |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 **Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). Copy that folder to another machine regularly – local backups do not protect against a failed server.
@@ -226,6 +228,13 @@ npm run cli -- update --rollback # prepare going back to the previous version, t
 npm run cli -- reset-password    # locked out? reset a password
 npm run cli -- help              # all commands
 ```
+
+### Updating
+
+- **In the admin (one click):** when a new version is out, **Settings** gets a dot in the sidebar. Under **Settings → Update** you see what's new and click **Update now**: Elysium CMS downloads and verifies the release, starts it in a trial run against a copy of your database, makes a backup and restarts. If the new version doesn't come up, the previous one (files and database) is back automatically; **Back to …** returns to the previous version by hand.
+- **Requirements:** start Elysium CMS with `npm start` (it runs the launcher – also in systemd or pm2) and let it write to its project folder. Elysium CMS looks for new versions on GitHub at most once a day, without sending anything about your installation; `ELYSIUM_UPDATE_CHECK=false` turns that off.
+- **In the terminal:** stop the server, run `npm run cli -- update`, then `npm start` – the launcher swaps the files and checks the new version.
+- **Docker or a Git checkout:** no one-click update – pull the new image, or `git pull` and `npm install`.
 
 ---
 

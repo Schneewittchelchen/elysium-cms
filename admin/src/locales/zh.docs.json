@@ -411,7 +411,7 @@
  "Was er braucht": "它需要什么",
  "Was liegt hinter „Felder“?": "“字段”背后是什么？",
  "Was nicht übersetzt ist, wird in der Standardsprache ausgeliefert.": "没有翻译的内容会以默认语言输出。",
- "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions).": "相关的内容共用一个菜单项，各个标签页位于视图顶部：**构建模块**（内容类型 · 模板 · 全局区块）、**用户**（用户 · 角色）、**设置**（常规 · AI · API 访问 · 扩展）。",
+ "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions · Update).": "相关的内容共用一个菜单项，各个标签页位于视图顶部：**构建模块**（内容类型 · 模板 · 全局区块）、**用户**（用户 · 角色）、**设置**（常规 · AI · API 访问 · 扩展 · 更新）。",
  "Webhooks melden Änderungen an dein Frontend.": "Webhook 会把更改通知给你的前端。",
  "Webhooks und Extensions erreichen keine internen Adressen": "Webhook 和扩展无法访问内部地址",
  "Welche Bausteine es gibt und welche Felder sie haben, legt ein **Inhaltstyp** fest (Menüpunkt „Bausteine“). Wie ein Baustein auf der Website aussieht, bestimmt das Frontend.": "哪些构建模块可用、有哪些字段，由**内容类型**决定（菜单项“构建模块”）。构建模块在网站上长什么样，由前端决定。",
@@ -546,5 +546,16 @@
  "„ohne Bridge“ über der Vorschau": "预览上方的“无 Bridge”",
  "„Überschrift“ und Beispieltexte aus neu eingefügten Elementen": "“标题”以及新插入元素中的示例文字",
  "⌘K / Strg+K": "⌘K / Ctrl+K",
- "⌘S / Strg+S": "⌘S / Ctrl+S"
+ "⌘S / Strg+S": "⌘S / Ctrl+S",
+ "**Jetzt aktualisieren**: Elysium CMS lädt die Version herunter, startet sie zur Probe mit einer Kopie deiner Inhalte und legt eine Sicherung an.": "**立即更新**：Elysium CMS 会下载该版本，用你的内容副本试运行，并创建一份备份。",
+ "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.": "一键更新需要用 `npm start` 启动（在 systemd 或 pm2 中也一样），并且对项目文件夹有写入权限。在 Docker 中请改为更新镜像，在 Git 检出目录中请使用 `git pull`。",
+ "Elysium CMS aktualisieren": "更新 Elysium CMS",
+ "Im Terminal": "在终端中",
+ "Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.": "有新版本时，侧边栏的 **设置** 旁会显示一个圆点，概览页会显示提示。",
+ "Nachgesehen wird höchstens einmal am Tag bei GitHub – ohne Daten deiner Installation. `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.": "最多每天在 GitHub 上检查一次——不会发送你的安装信息。`ELYSIUM_UPDATE_CHECK=false` 可关闭此功能。",
+ "npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start": "npm run cli -- update --check      # 有新版本吗？\nnpm run cli -- update              # 准备更新（先停止服务器），然后运行 npm start\nnpm run cli -- update --rollback   # 准备退回，然后运行 npm start",
+ "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "如果新版本无法启动，会自动恢复之前的版本——连同内容。你也可以通过 **返回 …** 自行恢复之前的版本。",
+ "Unter **Einstellungen → Update** mit einem Klick.": "在 **设置 → 更新** 中一键完成。",
+ "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**设置 → 更新** 中会列出新内容。如果该版本包含较大的变更，你需要确认已阅读相关说明。",
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最后 Elysium CMS 会重新启动，大约一分钟内无法访问。只有几秒钟无法保存。"
 }

@@ -63,6 +63,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'extensions', name: 'extensions', component: () => import('./views/ExtensionsView.vue'), meta: { perm: 'extensions.manage', title: 'Extensions' } },
       { path: 'ki', name: 'ai-settings', component: () => import('./views/AiSettingsView.vue'), meta: { perm: 'extensions.manage', title: 'KI' } },
       { path: 'settings', name: 'settings', component: () => import('./views/SettingsView.vue'), meta: { perm: 'settings.manage', title: 'Einstellungen' } },
+      { path: 'settings/update', name: 'update', component: () => import('./views/UpdateView.vue'), meta: { perm: 'settings.manage', title: 'Update' } },
       { path: 'activity', name: 'activity', component: () => import('./views/ActivityView.vue'), meta: { perm: 'audit.view', title: 'Aktivität' } },
       { path: 'account', name: 'account', component: () => import('./views/AccountView.vue'), meta: { title: 'Mein Konto' } },
       { path: 'docs/:chapter?', name: 'docs', component: () => import('./views/DocsView.vue'), meta: { title: 'Dokumentation' } },

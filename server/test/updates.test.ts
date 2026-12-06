@@ -310,6 +310,7 @@ describe('Update-API', () => {
     let status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;
     expect(status.latest).toBeNull();
     expect(status.checkedAt).toBeNull();
+    expect((status as UpdateStatus & { rollbackBackup: unknown }).rollbackBackup).toBeNull(); // nichts aufbewahrt
     expect(fetchReleases).not.toHaveBeenCalled(); // Lesen fragt nicht nach außen
 
     const res = await t.req({ method: 'POST', url: '/api/admin/update/check', cookie: t.token });

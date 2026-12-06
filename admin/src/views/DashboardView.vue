@@ -27,7 +27,8 @@ import ViewFrame from '../components/ViewFrame.vue';
 import EmptyState from '../components/EmptyState.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
 import { can, session } from '../lib/session';
-import { formatBytes, formatDate, initials, relativeTime, toast } from '../lib/ui';
+import { formatBytes, formatDate, initials, relativeTime, storage, toast } from '../lib/ui';
+import { useUpdateBadge } from '../lib/update';
 import type { AuditEntry } from '../lib/types';
 
 /**
@@ -328,6 +329,18 @@ const visitDay = (date: string) => new Intl.DateTimeFormat('de-DE', { day: 'nume
 const columns = (size: Size, perColumn: number) =>
   size !== 's' && wide.value ? { gridTemplateRows: `repeat(${perColumn}, auto)`, gridAutoFlow: 'column', gridAutoColumns: 'minmax(0, 1fr)' } : undefined;
 
+// ---------------------------------------------------------------- Hinweis: neue Version
+
+/** Neue Version von Elysium CMS – wegklicken gilt für genau diese Version */
+const update = useUpdateBadge();
+const dismissedStore = storage('update-dismissed', '');
+const dismissed = ref(dismissedStore.get());
+const showUpdate = computed(() => update.available.value && !!update.version.value && dismissed.value !== update.version.value);
+function dismissUpdate() {
+  dismissed.value = update.version.value ?? '';
+  dismissedStore.set(dismissed.value);
+}
+
 const today = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 const greeting = computed(() => {
   const h = new Date().getHours();
@@ -413,6 +426,18 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
       <button v-if="dash && !editing" class="btn" @click="editing = true"><PhSlidersHorizontal :size="16" /> Übersicht anpassen</button>
       <button v-else-if="dash" class="btn btn-primary" @click="editing = false"><PhCheck :size="16" weight="bold" /> Fertig</button>
     </header>
+
+    <!-- Neue Version: schmale Leiste über den Widgets, wegklickbar je Version -->
+    <div v-if="showUpdate" class="mb-5 flex items-center gap-3 rounded-sm border border-line bg-surface py-1.5 pr-1.5 pl-4 text-[14.5px] shadow-card">
+      <span class="size-2 shrink-0 rounded-full bg-brand" />
+      <p class="min-w-0 flex-1 truncate">
+        <span class="font-medium">{{ `Version ${update.version.value} ist da.` }}</span>
+        <RouterLink to="/settings/update#neu" class="ml-2">Was ist neu?</RouterLink>
+        <span class="mx-1.5 text-ink-3">·</span>
+        <RouterLink to="/settings/update">Jetzt aktualisieren</RouterLink>
+      </p>
+      <button class="icon-btn icon-btn-sm" title="Ausblenden" aria-label="Hinweis ausblenden" @click="dismissUpdate"><PhX :size="15" /></button>
+    </div>
 
     <Transition name="panel">
     <p v-if="dash && editing" class="mb-5 rounded-sm bg-sunk px-4 py-3 text-[14.5px] text-ink-2">

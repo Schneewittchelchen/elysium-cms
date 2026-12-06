@@ -411,7 +411,7 @@
  "Was er braucht": "Di cosa ha bisogno",
  "Was liegt hinter „Felder“?": "Cosa si nasconde dietro «Campi»?",
  "Was nicht übersetzt ist, wird in der Standardsprache ausgeliefert.": "Ciò che non è tradotto viene distribuito nella lingua predefinita.",
- "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions).": "Ciò che va insieme condivide una voce di menu – le schede si trovano in alto nella schermata: **Componenti** (Tipi di contenuto · Modelli · Blocchi globali), **Utenti** (Utenti · Ruoli), **Impostazioni** (Generale · IA · Accesso API · Estensioni).",
+ "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions · Update).": "Ciò che va insieme condivide una voce di menu – le schede si trovano in alto nella schermata: **Componenti** (Tipi di contenuto · Modelli · Blocchi globali), **Utenti** (Utenti · Ruoli), **Impostazioni** (Generale · IA · Accesso API · Estensioni · Aggiornamento).",
  "Webhooks melden Änderungen an dein Frontend.": "I webhook segnalano le modifiche al tuo frontend.",
  "Webhooks und Extensions erreichen keine internen Adressen": "Webhook ed estensioni non raggiungono indirizzi interni",
  "Welche Bausteine es gibt und welche Felder sie haben, legt ein **Inhaltstyp** fest (Menüpunkt „Bausteine“). Wie ein Baustein auf der Website aussieht, bestimmt das Frontend.": "Quali componenti esistono e quali campi hanno lo stabilisce un **tipo di contenuto** (voce di menu «Componenti»). Come appare un componente sul sito lo decide il frontend.",
@@ -546,5 +546,16 @@
  "„ohne Bridge“ über der Vorschau": "«senza bridge» sopra l’anteprima",
  "„Überschrift“ und Beispieltexte aus neu eingefügten Elementen": "«Titolo» e testi di esempio negli elementi appena inseriti",
  "⌘K / Strg+K": "⌘K / Ctrl+K",
- "⌘S / Strg+S": "⌘S / Ctrl+S"
+ "⌘S / Strg+S": "⌘S / Ctrl+S",
+ "**Jetzt aktualisieren**: Elysium CMS lädt die Version herunter, startet sie zur Probe mit einer Kopie deiner Inhalte und legt eine Sicherung an.": "**Aggiorna ora**: Elysium CMS scarica la versione, la avvia in prova con una copia dei tuoi contenuti e crea un backup.",
+ "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.": "L’aggiornamento con un clic richiede l’avvio con `npm start` (anche in systemd o pm2) e i permessi di scrittura nella cartella del progetto. Con Docker aggiorna invece l’immagine, in un checkout Git usa `git pull`.",
+ "Elysium CMS aktualisieren": "Aggiornare Elysium CMS",
+ "Im Terminal": "Nel terminale",
+ "Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.": "Quando è disponibile una nuova versione, la barra laterale mostra un punto accanto a **Impostazioni** e la panoramica un avviso.",
+ "Nachgesehen wird höchstens einmal am Tag bei GitHub – ohne Daten deiner Installation. `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.": "Si controlla GitHub al massimo una volta al giorno, senza dati della tua installazione. `ELYSIUM_UPDATE_CHECK=false` lo disattiva.",
+ "npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start": "npm run cli -- update --check      # C’è una nuova versione?\nnpm run cli -- update              # Preparare l’aggiornamento (prima arrestare il server), poi npm start\nnpm run cli -- update --rollback   # Preparare il ritorno, poi npm start",
+ "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "Se la nuova versione non si avvia, quella precedente torna automaticamente, contenuti compresi. Con **Torna a …** puoi anche ripristinare tu stesso la versione precedente.",
+ "Unter **Einstellungen → Update** mit einem Klick.": "Con un clic in **Impostazioni → Aggiornamento**.",
+ "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "In **Impostazioni → Aggiornamento** trovi le novità. Se la versione porta modifiche importanti, confermi di aver letto le note.",
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "Alla fine Elysium CMS si riavvia e non è raggiungibile per circa un minuto. Il salvataggio è bloccato solo per qualche secondo."
 }
