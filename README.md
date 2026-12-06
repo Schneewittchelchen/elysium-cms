@@ -237,7 +237,7 @@ npm run cli -- restore <name>    # restore (refuses while the server answers; si
 npm run cli -- update --check    # is there a new version?
 npm run cli -- update            # prepare an update (server stopped; --yes skips the question), then npm start
 npm run cli -- update --rollback # prepare going back to the previous version, then npm start
-npm run cli -- reset-password    # locked out? reset a password
+npm run cli -- reset-password    # locked out? reset a password (a deactivated account stays deactivated unless --activate)
 npm run cli -- help              # all commands
 ```
 

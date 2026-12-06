@@ -4,14 +4,15 @@
  *   npm run cli -- install              Interaktive Installation im Terminal
  *   npm run cli -- install --json       Installation aus JSON auf stdin (für Skripte/Installer)
  *   npm run cli -- create-user          Weiteren Benutzer anlegen
- *   npm run cli -- reset-password       Passwort zurücksetzen & Konto entsperren
+ *   npm run cli -- reset-password       Passwort zurücksetzen & Sperre aufheben (--activate: deaktiviertes Konto wieder aktivieren)
  *   npm run cli -- reset-2fa            Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
  *   npm run cli -- status               Zustand der Installation
  *   npm run cli -- update               Neue Version vorbereiten (Server vorher beenden); eingesetzt wird sie mit npm start
  */
 import { loadConfig } from './config'; // zuerst: lädt .env
 import fs from 'node:fs';
-import { exportContent, importContent } from './content/transfer';
+import { exportContent } from './content/transfer';
+import { importFromCli, importOptions, setPasswordFromCli } from './core/cli-actions';
 import Fastify from 'fastify';
 import * as p from '@clack/prompts';
 import { openDatabase } from './db/connection';
@@ -138,19 +139,26 @@ async function resetPassword() {
   const ctx = context();
   p.intro(' Passwort zurücksetzen ');
   const email = (args.find((a) => a.includes('@')) ?? bail(await p.text({ message: 'E-Mail des Kontos', validate: check(emailSchema) }))).toLowerCase();
-  const user = ctx.db.prepare('SELECT id, name FROM users WHERE email = ?').get(email) as { id: number; name: string } | undefined;
+  const user = ctx.db.prepare('SELECT id, name, is_active FROM users WHERE email = ?').get(email) as { id: number; name: string; is_active: number } | undefined;
   if (!user) {
     p.cancel('Kein Konto mit dieser E-Mail.');
     process.exit(1);
   }
   const password = await askPassword(`Neues Passwort für ${user.name}`);
   const hash = await hashPassword(password);
-  ctx.db
-    .prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL, is_active = 1, updated_at = ? WHERE id = ?')
-    .run(hash, now(), user.id);
+  // Deaktiviert hat das Konto jemand mit Absicht – wieder aktiv nur auf ausdrücklichen Wunsch
+  let activate = args.includes('--activate');
+  if (!activate && !user.is_active && process.stdin.isTTY) {
+    activate = bail(await p.confirm({ message: `Das Konto von ${user.name} ist deaktiviert. Wieder aktivieren?`, initialValue: false }));
+  }
+  const { active } = setPasswordFromCli(ctx.db, user.id, hash, activate);
   destroyUserSessions(ctx.db, user.id);
-  ctx.audit(null, 'auth.password', 'user', user.id, 'Passwort per CLI zurückgesetzt');
-  p.outro('Passwort gesetzt, Konto entsperrt und alle Sitzungen beendet.');
+  ctx.audit(null, 'auth.password', 'user', user.id, `Passwort per CLI zurückgesetzt${activate && !user.is_active ? ', Konto wieder aktiviert' : ''}`);
+  p.outro(
+    active
+      ? 'Passwort gesetzt, Sperre nach Fehlversuchen aufgehoben und alle Sitzungen beendet.'
+      : 'Passwort gesetzt und alle Sitzungen beendet. Das Konto bleibt deaktiviert – wieder aktivieren: im Backend unter Benutzer oder mit „reset-password --activate“.',
+  );
 }
 
 async function resetSecurity() {
@@ -178,16 +186,10 @@ async function exportCmd() {
 }
 
 async function importCmd() {
+  const opts = importOptions(args);
   const ctx = context();
-  const file = args.find((a) => !a.startsWith('--'));
-  if (!file) throw new Error('Datei fehlt: npm run cli -- import export.json [--replace] [--parent <id>]');
-  const parentIdx = args.indexOf('--parent');
-  const result = importContent(ctx, JSON.parse(fs.readFileSync(file, 'utf8')), {
-    mode: args.includes('--replace') ? 'replace' : 'merge',
-    parentId: parentIdx >= 0 ? Number(args[parentIdx + 1]) : null,
-    userId: null,
-    keepStatus: args.includes('--publish'),
-  });
+  const result = await importFromCli(ctx, JSON.parse(fs.readFileSync(opts.file, 'utf8')), opts);
+  if (result.backup) console.log(`Vorher gesichert: ${result.backup} (zurückspielen: npm run cli -- restore ${result.backup})`);
   console.log(`Importiert: ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien, ${result.contentTypes} Inhaltstypen`);
 }
 
@@ -249,10 +251,12 @@ function help() {
   npm run cli -- install            Interaktive Installation im Terminal
   npm run cli -- install --json     Installation aus JSON auf stdin
   npm run cli -- create-user        Benutzer anlegen
-  npm run cli -- reset-password     Passwort zurücksetzen & Konto entsperren
+  npm run cli -- reset-password [--activate]   Passwort zurücksetzen & Sperre nach Fehlversuchen aufheben
+                                    (--activate: auch ein deaktiviertes Konto wieder aktivieren)
   npm run cli -- reset-2fa          Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
   npm run cli -- export [datei] [--files]            Inhalte exportieren (mit Dateien)
-  npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten)
+  npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten;
+                                    --replace legt vorher eine Sicherung an)
   npm run cli -- backup             Sicherung anlegen (Datenbank + Dateien, geprüft)
   npm run cli -- backups            Vorhandene Sicherungen anzeigen
   npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (nur bei gestopptem Server;

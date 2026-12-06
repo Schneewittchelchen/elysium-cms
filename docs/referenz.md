@@ -512,6 +512,8 @@ npm run cli -- export sicherung.json --files
 npm run cli -- import sicherung.json --replace
 ```
 
+`--replace` legt wie im Backend vorher eine Sicherung an (klappt sie nicht, wird nichts geändert); `--parent <id>` braucht die Nummer einer vorhandenen Seite.
+
 ---
 
 ## Extensions
@@ -731,7 +733,8 @@ Alles zur KI steht im Backend unter **Einstellungen → KI**: ein- und ausschalt
 ```bash
 npm run cli -- install            # Installation im Terminal (Alternative zum Browser-Wizard)
 npm run cli -- create-user        # Benutzer anlegen
-npm run cli -- reset-password     # Passwort zurücksetzen & Konto entsperren (z. B. wenn du dich ausgesperrt hast)
+npm run cli -- reset-password     # Passwort zurücksetzen & Sperre nach Fehlversuchen aufheben (z. B. wenn du dich ausgesperrt hast);
+                                  # ein deaktiviertes Konto bleibt deaktiviert – außer mit --activate (im Terminal wird gefragt)
 npm run cli -- reset-2fa          # Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
 npm run cli -- status             # Zustand anzeigen
 ```
