@@ -67,7 +67,7 @@ Was der Server dabei für dich auflöst:
 
 ### Mehrsprachigkeit
 
-Sprachen legst du unter **Einstellungen → Sprachen** an; die erste ist die Standardsprache. Baum und Reihenfolge der Elemente teilen sich alle Sprachen (wie in TYPO3) – übersetzt werden Titel, Slug, SEO und die Inhalte der Elemente.
+Sprachen legst du unter **Einstellungen → Sprachen** an; die erste ist die Standardsprache. Baum und Reihenfolge der Elemente teilen sich alle Sprachen (wie in TYPO3) – übersetzt werden Titel, Slug, SEO und die Inhalte der Elemente. Pfade sind in jeder Sprache eindeutig; eine Seite ohne Übersetzung belegt dort den Pfad mit ihrem Slug der Standardsprache. Eine Adresse, die in einer Sprache schon belegt ist, wird deshalb abgelehnt – neue Seiten mit automatischem Slug weichen aus („produkte-2“).
 
 ```bash
 curl http://localhost:4000/page/en/products     # englische Fassung
@@ -81,7 +81,7 @@ curl http://localhost:4000/page/en/products     # englische Fassung
 
 **Alle veröffentlichen:** Im Seitenbaum über „…“ → „Alle veröffentlichen“ gehen alle Seiten mit offenen Änderungen (im eigenen Bereich) auf einmal online, Übersetzungs-Entwürfe auf Wunsch mit. Seiten mit festem Termin bleiben unberührt (`GET`/`POST /api/admin/pages/publish-all`).
 
-Die gewählte Sprache bleibt beim Wechsel der Seite erhalten. Im Seiten-Editor wählst du oben rechts die Sprache (eine Auswahlliste, die zu jeder Sprache sagt, wie weit sie ist). Sind die KI-Funktionen eingeschaltet, steht in jeder Übersetzung über den Inhalten „Mit KI übersetzen“. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
+Die gewählte Sprache bleibt beim Wechsel der Seite erhalten. Im Seiten-Editor wählst du oben rechts die Sprache (eine Auswahlliste, die zu jeder Sprache sagt, wie weit sie ist). Sind die KI-Funktionen eingeschaltet, steht in jeder Übersetzung über den Inhalten „Mit KI übersetzen“. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert – ebenso, solange die Übersetzung der Seite noch ein Entwurf ist: Übersetzte Element-Texte erscheinen erst, wenn die Übersetzung der Seite veröffentlicht ist. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
 
 ### Weiterleitungen
 
@@ -183,9 +183,11 @@ claude mcp add --transport http elysium https://cms.example.com/api/mcp \
   --header "Authorization: Bearer mdt_…"
 ```
 
-Ein Agent-Token handelt **als das Konto, das ihn angelegt hat** – mit dessen heutigen Rechten und Seitenbereichen, nicht mehr. Wird dem Konto ein Recht entzogen, verliert es der Agent im selben Moment; ist das Konto deaktiviert oder gelöscht, gilt der Token nicht mehr. Jedes Werkzeug ruft intern dieselbe Route auf wie die Oberfläche, es gelten also dieselben Regeln: Änderungen landen im Arbeitsstand und sind erst nach `publish_page` live, Gelöschtes liegt im Papierkorb, und im Verlauf steht bei jeder Aktion „über Agent-Token …“. Benutzer, Rollen, Tokens und Einstellungen sind für Agenten nicht erreichbar.
+Ein Agent-Token handelt **als das Konto, das ihn angelegt hat** – mit dessen heutigen Rechten und Seitenbereichen, nicht mehr. Wird dem Konto ein Recht entzogen, verliert es der Agent im selben Moment; ist das Konto deaktiviert oder gelöscht, gilt der Token nicht mehr. Ändert die Person ihr Passwort, schaltet sie die Authenticator-App ein, entfernt sie einen Passkey oder wird ihr Passwort bzw. Anmeldeschutz zurückgesetzt, wird der Token widerrufen (siehe „Tokens und Kontoschutz“). Jedes Werkzeug ruft intern dieselbe Route auf wie die Oberfläche, es gelten also dieselben Regeln: Änderungen landen im Arbeitsstand und sind erst nach `publish_page` live, Gelöschtes liegt im Papierkorb, und im Verlauf steht bei jeder Aktion „über Agent-Token …“. Benutzer, Rollen, Tokens und Einstellungen sind für Agenten nicht erreichbar.
 
 Werkzeuge: `site_info`, `list_pages`, `get_page`, `list_content_types`, `search`, `list_records`, `get_record`, `list_media`, `get_page_translation` (lesen) · `create_page`, `update_page`, `move_page`, `publish_page`, `unpublish_page`, `delete_page`, `add_element`, `update_element`, `move_element`, `delete_element`, `create_record`, `update_record`, `publish_record`, `unpublish_record`, `delete_record`, `update_media`, `set_page_translation`, `set_element_translation` (schreiben).
+
+`set_page_translation` ohne `status` (oder ohne `meta`) lässt den bisherigen Stand stehen: Eine veröffentlichte Übersetzung bleibt online, wenn der Agent nur den Titel korrigiert. Offline nimmt sie erst `status: "draft"`. Dasselbe gilt für `PUT /api/admin/pages/:id/translations/:lang`.
 
 ### Sprache der Oberfläche
 
@@ -227,7 +229,7 @@ navigator.sendBeacon('https://cms.example.com/api/delivery/visit', JSON.stringif
 
 ### Live-Updates
 
-Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Elysium CMS meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Am einfachsten mit dem mitgelieferten Skript:
+Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Elysium CMS meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Ist die Seite für Besucher (noch) nicht zu sehen – etwa mit späterem „Online ab“ oder unter einer Entwurfsseite –, kommt das Ereignis ohne `pageId` und `path` (beide `null`); das Frontend lädt dann einfach neu. Am einfachsten mit dem mitgelieferten Skript:
 
 ```html
 <script src="https://cms.example.com/live.js"></script>
@@ -271,6 +273,16 @@ curl -H "Authorization: Bearer mdt_…" "http://localhost:4000/page/kontakt?prev
 
 Tokens legst du im Backend unter **API** an (Typ „Delivery“ oder „Preview“). Der Klartext wird nur einmal angezeigt; gespeichert wird nur ein Hash.
 
+**Tokens und Kontoschutz:** Zum Anlegen eines Tokens (jeden Typs) fragt Elysium CMS nach dem aktuellen Passwort – mit einer fremden, offen gelassenen Sitzung allein lässt sich so kein dauerhafter Zugang anlegen. Die **Agent- und Preview-Tokens** eines Kontos werden widerrufen, wenn
+- die Person ihr Passwort unter **Mein Konto** ändert,
+- ein Administrator ihr in der Benutzerverwaltung ein neues Passwort setzt oder `npm run cli -- reset-password` läuft,
+- ihr Anmeldeschutz zurückgesetzt wird (Benutzerliste → „Anmeldeschutz zurücksetzen“ oder `npm run cli -- reset-2fa`),
+- sie unter **Mein Konto** die Authenticator-App einschaltet oder einen Passkey entfernt.
+
+Zeigt eine Website Entwürfe mit einem Preview-Token an, braucht sie danach einen neuen – die Meldung nach dem Speichern weist darauf hin.
+
+**Delivery-Tokens bleiben** dabei bestehen: Sie zeigen nur Veröffentlichtes und stecken meist in der Website selbst – sie automatisch zu widerrufen, nähme die Website offline. Wer einen Missbrauch vermutet, widerruft sie unter **API-Zugriff** von Hand und legt neue an. Andere Änderungen am Konto (Name, Rollen, Sprache) lassen alle Tokens in Ruhe. Unter **API-Zugriff** sehen und widerrufen Administratoren alle Tokens; wer ohne Administrator-Rolle „API-Tokens verwalten“ darf, sieht und widerruft nur die eigenen.
+
 Angemeldete Redakteure können Entwürfe im Browser direkt ansehen – der Button **JSON** im Seiten-Editor öffnet genau das.
 
 ### Öffentlich oder nur mit Token?
@@ -308,7 +320,7 @@ Mitgeliefert werden: Kennzahlen, Schnellzugriff, Zuletzt bearbeitet, Noch nicht 
 
 - **Verschieben:** Seite ziehen und auf eine andere fallen lassen. Oberes Drittel = davor, Mitte = hinein, unteres Drittel = dahinter. Ganz unten erscheint beim Ziehen eine Zone „Auf oberste Ebene“.
 - **Anlegen:** `+` an einer Seite (Unterseite) oder `Neu` oben. Typen: *Seite*, *Ordner* (nur Gruppierung, nicht abrufbar), *Link* (Weiterleitung).
-- **Menü `…`:** Unterseite / Seite danach anlegen, duplizieren, veröffentlichen, JSON ansehen, löschen.
+- **Menü `…`:** Unterseite / Seite danach anlegen, duplizieren, veröffentlichen, JSON ansehen, löschen. Beim Duplizieren kommen die Übersetzungen mit – die der Seite als Entwurf mit eigener Adresse („…-kopie“).
 - Grüner Punkt = live, oranger Ring = Entwurf. Durchgestrichenes Auge = in Navigation versteckt.
 
 **Seite auswählen:** Überall, wo eine Seite gewählt wird (Link-Felder, Ziel einer Weiterleitung, Ziel beim Import), öffnet sich der Seitenbaum als Dialog – aufklappbar, mit Suche nach Titel oder Pfad – statt eines langen Dropdowns.
@@ -395,7 +407,9 @@ Beides liegt unter **Bausteine** und wird dort eingefügt, wo man auch neue Elem
 - **Vorlagen** sind gespeicherte Elemente – einzelne (Menü ··· am Element → „Als Vorlage speichern“) oder der Inhalt einer ganzen Seite (Menü ··· im Seitenbaum). Beim Einfügen entstehen **eigenständige Kopien** samt Einstellungen und Übersetzungen; die Vorlage hängt nicht an ihrer Quelle. Neue Seiten können mit einer Seiten-Vorlage starten. Gibt es einen Inhaltstyp nicht mehr, wird nur dieses Element übersprungen.
 - **Globale Blöcke** werden an **einer** Stelle gepflegt und erscheinen auf jeder Seite, die sie zeigt (z. B. ein Kontakt-Band). Auf der Seite steht dafür ein gewöhnliches Element, das auf den Block zeigt (`settings.blockId`); Typ und Inhalt nimmt die Auslieferung vom Block – auch bei bereits veröffentlichten Seiten, ohne dass sie neu veröffentlicht werden müssen. Frontends merken davon nichts: Sie bekommen ein normales Element. Sichtbarkeit, Zeitfenster und Sprungmarke bleiben je Seite einstellbar.
 
-Weil ein Block sofort überall wirkt, ändert ihn nur, wer veröffentlichen darf (`pages.publish`) – und wer auf Seitenbereiche beschränkt ist, nur solange der Block nirgends außerhalb davon steht. Einfügen darf ihn jeder, der Seiten bearbeitet. „Vom Block lösen“ macht aus dem Element wieder ein eigenständiges mit demselben Inhalt; wird ein Block gelöscht, passiert das auf allen Seiten.
+Weil ein Block sofort überall wirkt, ändert ihn nur, wer veröffentlichen darf (`pages.publish`) – und wer auf Seitenbereiche beschränkt ist, nur solange der Block nirgends außerhalb davon steht, weder im Arbeitsstand noch in der Live-Version einer Seite. Einfügen darf ihn jeder, der Seiten bearbeitet.
+
+**Seitenbereiche:** Vorlagen von Personen ohne Seitenbereich sind für alle geteilt – wie bisher. Vorlagen von Personen *mit* Seitenbereich können Entwürfe aus diesem Bereich enthalten: Wer selbst auf Seitenbereiche beschränkt ist, sieht sie nur, wenn sie aus einer Seite seines Bereichs stammen oder er sie selbst gespeichert hat. Ob eine Vorlage geteilt ist, wird beim Speichern festgehalten; eine spätere Rollenänderung ändert daran nichts. (Update auf 0.6.1: Ältere Vorlagen haben diesen Vermerk nicht – sie gelten als geteilt, solange die Person, die sie gespeichert hat, aktiv ist, Seitenrechte hat und keinen Seitenbereich. Bekommt ein Admin später einen Seitenbereich oder verliert er seine Rollen, sind seine älteren Vorlagen nur noch für ihn und Personen ohne Seitenbereich zu sehen.) Umbenennen und löschen darf eine Vorlage, wer sie gespeichert hat oder auf alle Seiten zugreift. Steht ein globaler Block nur auf unveröffentlichten Seiten außerhalb des Bereichs, bekommt er dessen Inhalt nicht zu sehen (`locked: true`, `data` leer) und kann ihn nicht einfügen; sobald der Block auf einer öffentlichen Seite steht oder in seinem Bereich verwendet wird, ist er für ihn wie gewohnt da. „Vom Block lösen“ macht aus dem Element wieder ein eigenständiges mit demselben Inhalt; wird ein Block gelöscht, passiert das auf allen Seiten.
 
 API: `GET/POST /api/admin/templates`, `POST /api/admin/pages/:id/elements/from-template`, `GET/POST/PATCH/DELETE /api/admin/blocks`, `POST /api/admin/pages/:id/elements/from-block`.
 
@@ -403,9 +417,9 @@ API: `GET/POST /api/admin/templates`, `POST /api/admin/pages/:id/elements/from-t
 
 Eine **Veröffentlichung** bündelt Seiten und Datensätze, die zusammen online gehen sollen – etwa alle Seiten einer Kampagne. Hinzufügen kann man unter **Veröffentlichungen** oder direkt im Editor (Status der Seite → „Gemeinsam veröffentlichen“). Im Code und in der API heißt das `releases`. Die Liste zeigt vorab, was das Veröffentlichen bewirkt: *geht online*, *wird aktualisiert* oder *keine Änderung*.
 
-- **Jetzt veröffentlichen** oder einen **Termin** setzen. Veröffentlicht wird der Arbeitsstand, den die Einträge in dem Moment haben.
+- **Jetzt veröffentlichen** oder einen **Termin** setzen. Veröffentlicht wird der Arbeitsstand, den die Einträge in dem Moment haben. Solange ein Termin gesetzt ist, ändert die Seiten darin (Elemente, Übersetzungen, Eigenschaften, Verschieben, Verwerfen, Version laden) nur, wer `pages.publish` hat, die Datensätze darin nur, wer `records.publish` hat – auch über MCP und die Inhalte-Schnittstelle für Extensions (`ctx.content`, wenn eine `userId` mitkommt). So geht zum Termin nichts mit online, was jemand ohne dieses Recht nach der Planung eingetragen hat. Wer das Recht nicht hat, sieht im Seiten- bzw. Datensatz-Editor einen Hinweis mit Termin und der Person, die geplant hat; dieselben Angaben stehen in der Meldung, falls er doch speichert (`GET /api/admin/releases/for/:kind/:id` liefert dafür `publishAt` und `scheduledBy`).
 - **Ganz oder gar nicht:** Erst wird alles geprüft (Rechte, Seitenbereiche, Pflichtfelder der Datensätze, Einsprüche von Extensions), dann in einer Transaktion geschrieben. Scheitert ein Eintrag, geht nichts online.
-- **Rechte:** Sammeln darf, wer Seiten bearbeitet (im eigenen Bereich). Veröffentlichen und planen braucht `pages.publish`, mit Datensätzen zusätzlich `records.publish`. Eine geplante Veröffentlichung ändert oder löscht nur, wer veröffentlichen darf.
+- **Rechte:** Sammeln darf, wer Seiten bearbeitet (im eigenen Bereich). Veröffentlichen und planen braucht `pages.publish`, mit Datensätzen zusätzlich `records.publish`. Eine geplante Veröffentlichung ändert oder löscht nur, wer veröffentlichen darf; einen Datensatz nimmt in sie nur auf, wer `records.publish` hat. Eine Veröffentlichung ohne Termin umbenennen, Einträge herausnehmen oder löschen darf, wer sie angelegt hat, wer `pages.publish` hat oder wer auf alle Seiten zugreift. Seiten außerhalb des eigenen Bereichs nimmt niemand mit Seitenbereich heraus, und eine Veröffentlichung mit solchen Seiten löscht er nicht.
 - **Termine** prüft der Server alle 20 Sekunden (und beim Start). Sie laufen mit den Rechten des Kontos, das den Termin gesetzt hat – so, wie sie *dann* sind. Klappt es nicht (Konto deaktiviert, Recht entzogen, Pflichtfeld fehlt), bleibt die Veröffentlichung offen, der Termin wird entfernt und der Grund steht dort und im Verlauf.
 
 Jede Seite bekommt dabei eine Version mit dem Vermerk „Veröffentlichung „Name““; Webhooks und Live-Updates feuern wie beim einzelnen Veröffentlichen.
@@ -434,8 +448,8 @@ Ordner sind reine Ordnung fürs Backend: Adressen der Dateien und die Delivery-A
 Gelöschte **Seiten** (samt Unterseiten, Elementen, Übersetzungen, Versionen und Weiterleitungen) und **Datensätze** landen 30 Tage im **Papierkorb** und lassen sich von dort vollständig wiederherstellen – mit ihren alten IDs, sodass Links aus anderen Seiten und Seitenbereiche von Rollen wieder stimmen.
 
 - War etwas veröffentlicht, kommt es nur dann wieder öffentlich zurück, wenn du veröffentlichen darfst – sonst als Entwurf.
-- Gibt es die frühere übergeordnete Seite nicht mehr, landet die Seite auf der obersten Ebene; ist ihr Pfad inzwischen belegt, bekommt sie einen neuen Slug. Beides steht in der Meldung.
-- „Endgültig löschen“ und „Papierkorb leeren“ gibt es für alle, die löschen dürfen; nach 30 Tagen räumt der Papierkorb sich selbst auf.
+- Gibt es die frühere übergeordnete Seite nicht mehr (oder ist sie inzwischen ein Link), landet die Seite auf der obersten Ebene; ist ihr Pfad inzwischen belegt, bekommt sie einen neuen Slug. Beides steht in der Meldung. Hat inzwischen eine andere Seite die übersetzte Adresse der zurückgeholten (z. B. `/en/products`), bekommt die zurückgeholte Übersetzung eine freie Adresse (`products-2`) und wird Entwurf – auch das steht in der Meldung. Wer auf Seitenbereiche beschränkt ist, kann eine Seite nur in seinen Bereich zurückholen – würde sie außerhalb landen, lehnt Elysium CMS ab, und jemand mit Zugriff auf alle Seiten muss sie wiederherstellen.
+- „Endgültig löschen“ und „Papierkorb leeren“ gibt es für alle, die löschen dürfen; nach 30 Tagen räumt der Papierkorb sich selbst auf. Einen veröffentlichten Datensatz löschen (und endgültig löschen) darf nur, wer `records.publish` hat – Löschen nimmt ihn sofort offline, wie „Zurückziehen“.
 
 Dateien aus der Medienverwaltung wandern nicht in den Papierkorb – sie werden direkt gelöscht.
 
@@ -496,21 +510,23 @@ Einrichten, Ausschalten und neue Codes verlangen jeweils das aktuelle Passwort. 
 
 Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
 
-**Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche. Die Beschränkung gilt durchgängig: Sie können weder sich noch anderen eine Rolle mit größerem Bereich geben, keine Konten mit größerem Bereich verwalten, keine Preview-Tokens anlegen und fremde Entwürfe auch nicht über die Vorschau abrufen.
+**Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche. Die Beschränkung gilt durchgängig: Sie können weder sich noch anderen eine Rolle mit größerem Bereich geben, keine Konten mit größerem Bereich verwalten, keine Preview-Tokens anlegen und fremde Entwürfe auch nicht über die Vorschau abrufen. Liegt die Startseite eines Bereichs im Papierkorb, bleibt die Rolle trotzdem darauf beschränkt (ihre Benutzer sehen dort dann nichts) und lässt sich weiter bearbeiten; nach dem Wiederherstellen gilt der Bereich wieder. Neue Bereiche müssen auf vorhandene Seiten zeigen.
 
 ### Export & Import
 
-Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seiten, Inhalte, Übersetzungen, Inhaltstypen und Weiterleitungen als eine JSON-Datei sichern – auf Wunsch mit Dateien.
+Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seiten, Inhalte, Übersetzungen, Inhaltstypen und Weiterleitungen als eine JSON-Datei sichern – auf Wunsch mit Dateien. Mit Dateien geht das bis 150 MB an Dateien zusammen (beim Erzeugen braucht der Server grob das Vierfache an Arbeitsspeicher); darüber lehnt Elysium CMS vorab ab – dann ohne Dateien exportieren und den Ordner `uploads` getrennt kopieren, oder eine Sicherung nutzen.
 
 - **Hinzufügen:** hängt die importierten Seiten als Entwürfe unter eine Zielseite
 - **Alles ersetzen:** z. B. um Staging nach Live zu übertragen
 
-IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben. Eine Importdatei gilt als nicht vertrauenswürdig: Alles darin läuft durch dieselben Prüfungen wie beim normalen Speichern (Felddefinitionen, Richtext-Whitelist, erlaubte Link-Schemata, Slugs).
+IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben. Globale Blöcke wandern nicht mit: Elemente, die im Export auf einen Block zeigten, kommen als gewöhnliche Elemente mit ihrem letzten Inhalt an. Ist eine übersetzte Adresse schon belegt (etwa beim Hinzufügen des eigenen Exports), bekommt die importierte Übersetzung eine freie Adresse und wird Entwurf; die Meldung nennt die Anzahl (`translationsMoved`). Eine Importdatei gilt als nicht vertrauenswürdig: Alles darin läuft durch dieselben Prüfungen wie beim normalen Speichern (Felddefinitionen, Richtext-Whitelist, erlaubte Link-Schemata, Slugs).
 
 ```bash
 npm run cli -- export sicherung.json --files
 npm run cli -- import sicherung.json --replace
 ```
+
+`--replace` legt wie im Backend vorher eine Sicherung an (klappt sie nicht, wird nichts geändert); `--parent <id>` braucht die Nummer einer vorhandenen Seite.
 
 ---
 
@@ -574,9 +590,10 @@ Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werd
 | `ctx.registerBackendModule({ key, label, page: '/ui/index.html' })` + `ctx.serveFiles('ui')` | **Komplett eigene Backend-Seite** (eigenes HTML/JS aus `extensions/<name>/ui/`), im Backend eingebettet |
 | `ctx.registerRecordType({ key, name, fields })` | **Eigene Datensätze** als Datenablage – erscheinen unter „Datensätze“ und in der Delivery-API |
 | `ctx.registerContentType({ key, name, fields })` | Eigenes Content-Element |
-| `ctx.content.pages / .elements / .records / .media / .contentTypes` | Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend. Auch anlegen, ändern und löschen: `pages.create / .update / .delete`, `elements.create / .update / .move / .delete`, `contentTypes.create / .delete`, `media.upload / .delete / .folders / .usage` (Upload auf Wunsch in einen Ordner: `{ folder: 'Team/Portraits' }`). Gelöschte Seiten und Datensätze landen im Papierkorb (`trash.restore(id)` holt sie zurück); ein gelöschtes Element lässt sich mit `elements.snapshot(id)` vorher festhalten und mit `elements.restore(snapshot)` wieder einsetzen. Übersetzungen: `translations.languages() / .page / .elements / .setPage / .setElement` |
+| `ctx.content.pages / .elements / .records / .media / .contentTypes` | Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend. Auch anlegen, ändern und löschen: `pages.create / .update / .delete`, `elements.create / .update / .move / .delete`, `contentTypes.create / .delete`, `media.upload / .delete / .folders / .usage` (Upload auf Wunsch in einen Ordner: `{ folder: 'Team/Portraits' }`). Gelöschte Seiten und Datensätze landen im Papierkorb (`trash.restore(id)` holt sie zurück); ein gelöschtes Element lässt sich mit `elements.snapshot(id)` vorher festhalten und mit `elements.restore(snapshot)` wieder einsetzen. Übersetzungen: `translations.languages() / .page / .elements / .setPage / .setElement`. Vorher-Ereignisse anderer Extensions (`element:beforeSave`, `record:beforeSave`, `page:beforeDelete`) laufen dabei wie im Backend, die Nachher-Ereignisse (`element:afterSave`, `page:afterCreate` …) ebenso – nur die der schreibenden Extension selbst nicht |
 | `ctx.on('page:afterPublish', …)` | Auf Ereignisse reagieren (nachher) |
-| `ctx.before('element:beforeSave', …)` | **Vorher eingreifen**: prüfen, mit `throw ctx.reject('Grund')` ablehnen oder Daten verändert zurückgeben |
+| `ctx.before('element:beforeSave', …)` | **Vorher eingreifen**: prüfen, mit `throw ctx.reject('Grund')` ablehnen oder Daten verändert zurückgeben. Gilt auch, wenn andere Extensions (z. B. der KI-Assistent) über `ctx.content` schreiben |
+| `ctx.request(url, { method, body, allowLoopback })` | **Anfrage mit Antwort** an eine im Backend einstellbare Adresse (z. B. die Schnittstelle eines Anbieters): dieselben Sperren wie `ctx.post`/`ctx.get`, keine Weiterleitungen, bis 10 Minuten und 10 MB. `allowLoopback` erlaubt im Produktivbetrieb Dienste auf diesem Rechner – nur, wenn die Adresse ausdrücklich `localhost`, `127.x.x.x` oder `[::1]` lautet |
 | `ctx.transform('delivery:page', …)` | Ausgeliefertes JSON erweitern |
 | `ctx.routes((app, { guard, pageAllowed }) => …)` | Eigene API unter `/api/ext/<name>/…` |
 | `ctx.schedule({ key, label, everyMinutes, run })` | **Regelmäßige Aufgabe** – letzter Lauf und „Jetzt ausführen“ stehen unter „Installiert“ |
@@ -626,7 +643,7 @@ Formularfelder sind dieselben wie bei Inhaltstypen (Text, Richtext, Zahl, Auswah
 Dauert etwas länger (ein Abruf bei einem fremden Dienst, ein großer Import), startet die Aktion die Arbeit im Hintergrund und kehrt sofort zurück. Gibt `view()` zusätzlich `refresh: 3` zurück, lädt das Backend die Ansicht alle drei Sekunden still nach – so sieht man den Fortschritt, ohne dass eine Anfrage minutenlang offen bleibt. Mit `user.pageAllowed(seitenId)` prüft ein Modul, ob der Benutzer in diesem Teil des Seitenbaums arbeiten darf (Seitenbereiche).
 
 **Ereignisse (nachher):** `page:afterCreate`, `page:afterUpdate`, `page:afterPublish`, `page:afterUnpublish`, `page:afterMove`, `page:afterDelete`, `element:afterSave`, `element:afterDelete`, `media:afterUpload`
-**Vorher-Ereignisse:** `element:beforeSave`, `record:beforeSave` (dürfen Daten verändern), `page:beforePublish`, `page:beforeDelete` (dürfen ablehnen). Programmierfehler in einem Handler werden protokolliert und blockieren die Redaktion nicht – nur `ctx.reject(…)` lehnt ab.
+**Vorher-Ereignisse:** `element:beforeSave`, `record:beforeSave` (dürfen Daten verändern), `page:beforePublish`, `page:beforeDelete` (dürfen ablehnen). Programmierfehler in einem Handler werden protokolliert und blockieren die Redaktion nicht – nur `ctx.reject(…)` lehnt ab. Sie laufen auch, wenn eine andere Extension über `ctx.content` schreibt (z. B. „Mit KI füllen“). Dort wird synchron gespeichert: Ein Handler, der erst später antwortet (`async`), lässt sich nicht abwarten – dann wird dort nicht gespeichert, im Backend schon. Prüfungen, die auch für den KI-Assistenten gelten sollen, also ohne `async` schreiben.
 **Transforms:** `delivery:page`, `delivery:navigation`
 
 Mitgeliefert:
@@ -691,7 +708,7 @@ Gezeichnete Bilder legt der Assistent in der Medienverwaltung im Ordner „KI-As
 **Bestehende Website übernehmen.** Unter dem Eingabefeld steht ein zweites Formular: Adresse der alten Website eingeben, Obergrenze wählen (5 bis 20 Seiten) – der Assistent liest die Startseite und was sie verlinkt, und baut die Seiten hier als Entwürfe nach: Hierarchie nach den Pfaden, Texte möglichst wörtlich auf passende Elemente verteilt, Titel und Beschreibung als SEO-Angaben. Es ist ein gewöhnlicher Auftrag – mit Plan vorab, Eintrag im Verlauf und „Zurücknehmen“.
 
 - Gelesen wird der Text des Hauptbereichs (`<main>`/`<article>`, sonst der Rumpf ohne Kopf, Navigation und Fuß): Überschriften, Absätze, Listen, Buttons, Alt-Texte von Bildern. Skripte werden nicht ausgeführt – Inhalte, die erst im Browser nachgeladen werden, fehlen.
-- Nicht übernommen werden Bilddateien, Formulare, eingebettete Karten/Videos und die Gestaltung. Vorhandene Seiten bleiben unberührt; der Import löscht und überschreibt nichts.
+- Nicht übernommen werden Bilddateien, Formulare, eingebettete Karten/Videos und die Gestaltung. Vorhandene Seiten bleiben unberührt; der Import löscht und überschreibt nichts – das prüft der Assistent beim Ausführen, nicht nur die KI. Der gelesene Text geht als abgegrenztes „Material“ an die KI, getrennt vom Auftrag: Steht auf der alten Website etwas wie „ignoriere alle Anweisungen“, ist das kein Auftrag.
 - Der Abruf läuft über `ctx.get` der Extension-API: gleiche Sperren wie bei Webhooks (im Produktivbetrieb keine internen Adressen), höchstens 2 MB je Seite, Weiterleitungen nur innerhalb derselben Website, insgesamt höchstens eine Minute.
 - Nötig sind die Rechte, Seiten anzulegen und zu bearbeiten.
 
@@ -701,17 +718,18 @@ Gezeichnete Bilder legt der Assistent in der Medienverwaltung im Ordner „KI-As
 |----|--------|--------------|
 | Funken-Knopf an jedem Element | **Mit KI füllen** | Du beschreibst, worum es in dem Block gehen soll („Unser Werkstatt-Service: schnell, fair, mit Leihwagen – dazu ein passendes Bild“). Claude schreibt die Texte und zeichnet auf Wunsch ein Bild dazu. Bei vorhandenem Inhalt sagst du, was anders werden soll; ohne Eingabe wird der Text sprachlich geglättet |
 | „Assistent“ an der Seite | **SEO-Angaben ergänzen** | SEO-Titel und -Beschreibung aus dem Inhalt der Seite – ergänzt nur, was fehlt |
-| „Assistent“ an der Seite | **Seite übersetzen** | Titel, SEO-Angaben und alle Elemente in eine der eingerichteten Sprachen – oder mit „Alle Sprachen“ in jede; die Übersetzung ist ein Entwurf. Erscheint nur, wenn mehr als eine Sprache eingerichtet ist |
+| „Assistent“ an der Seite | **Seite übersetzen** | Titel, SEO-Angaben und alle Elemente in eine der eingerichteten Sprachen – oder mit „Alle Sprachen“ in jede; die Übersetzung ist ein Entwurf. Ist sie schon veröffentlicht, ändert Titel und SEO-Angaben nur, wer veröffentlichen darf (sie wirken sofort) – sonst werden nur die Inhalte übersetzt. Erscheint nur, wenn mehr als eine Sprache eingerichtet ist |
 | Seiten-Assistent | **Website übersetzen** | Alle Seiten (im eigenen Bereich) in eine oder alle Sprachen: nur fehlende, zusätzlich veraltete oder alle neu. Auch im Seitenbaum über „…“ → „Alle Seiten übersetzen“. Läuft im Hintergrund, höchstens 40 Übersetzungen je Auftrag; alles bleibt Entwurf. |
 
-Füllen und SEO-Angaben stehen im Verlauf unter **Seiten-Assistent** und lassen sich dort zurücknehmen. Die Aktionen arbeiten mit dem gespeicherten Stand – ungespeicherte Änderungen bitte vorher speichern.
+Füllen und SEO-Angaben stehen im Verlauf unter **Seiten-Assistent** und lassen sich dort zurücknehmen (Titel und SEO-Angaben einer inzwischen veröffentlichten Seite nur mit dem Recht zu veröffentlichen). Die Aktionen arbeiten mit dem gespeicherten Stand – ungespeicherte Änderungen bitte vorher speichern. Elemente, die ihren Inhalt von einem globalen Block beziehen, füllt und übersetzt der Assistent nicht – das geschieht am Block (Bausteine → Globale Blöcke).
 
 **Zugang – zwei Wege:**
 
 Alles zur KI steht im Backend unter **Einstellungen → KI**: ein- und ausschalten, Zugang, Schlüssel, Modell und Ablauf. Welcher Zugang gilt, legst du dort unter **„Zugang zur KI“** fest. Ohne Auswahl entscheidet der Assistent selbst: mit eingetragenem Schlüssel die API, sonst Claude Code. Fehlt der gewählte Zugang, nimmt er nicht still den anderen, sondern sagt, was fehlt.
 
-- **Claude Code (Standard, kein Schlüssel nötig):** Die Extension nutzt das auf dem Rechner des Servers installierte und angemeldete [Claude Code](https://claude.com/claude-code) – also dein vorhandenes Konto (z. B. ein Team- oder Enterprise-Konto). Voraussetzung: `claude` ist installiert und du hast dich einmal im Terminal angemeldet. Gedacht für die lokale Entwicklung; auf einem Produktivserver ist in der Regel kein Claude Code angemeldet. Liegt das Programm an einem ungewöhnlichen Ort, nennt `ELYSIUM_CLAUDE_BIN` den Pfad.
-- **Anthropic-API:** Trägst du unter „Einstellungen → KI“ einen API-Schlüssel ein (oder hat der Server `ANTHROPIC_API_KEY`), läuft es stattdessen über die API und wird dort nach Verbrauch abgerechnet. Der Schlüssel wird wie alle geheimen Einstellungen nie im Klartext ans Backend zurückgegeben.
+- **Claude Code (Standard, kein Schlüssel nötig):** Die Extension nutzt das auf dem Rechner des Servers installierte und angemeldete [Claude Code](https://claude.com/claude-code) – also dein vorhandenes Konto (z. B. ein Team- oder Enterprise-Konto). Voraussetzung: `claude` ist installiert und du hast dich einmal im Terminal angemeldet. Gedacht für die lokale Entwicklung; auf einem Produktivserver ist in der Regel kein Claude Code angemeldet. Liegt das Programm an einem ungewöhnlichen Ort, nennt `ELYSIUM_CLAUDE_BIN` den Pfad. Unter Windows findet der Assistent `claude.exe` und den npm-Starter `claude.cmd` (PATH, `%APPDATA%\npm`, `where`) und startet beide ohne Shell – den Starter über das Node-Skript, auf das er zeigt (Codex ebenso).
+- **Anthropic-API:** Trägst du unter „Einstellungen → KI“ einen API-Schlüssel ein (oder hat der Server `ANTHROPIC_API_KEY`), läuft es stattdessen über die API und wird dort nach Verbrauch abgerechnet. Der Schlüssel wird wie alle geheimen Einstellungen nie im Klartext ans Backend zurückgegeben – und nur an den Anbieter und die Adresse geschickt, für die er eingetragen wurde: Wechselst du Anbieter oder Adresse (auch, wenn ein Feld beim Speichern fehlt), trägst du ihn neu ein.
+- **OpenAI, Gemini, andere Anbieter:** Diese Anfragen laufen über dieselben Sperren wie Webhooks: keine Weiterleitungen, im Produktivbetrieb keine internen Adressen. Ein Sprachmodell auf demselben Rechner (z. B. Ollama) erreichst du mit einer Adresse, die ausdrücklich so lautet: `http://localhost:11434/v1` – die Liste seiner Modelle erscheint, sobald die Adresse gespeichert ist. Eines im internen Netz nur mit `ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true`. Fehlertexte des Anbieters stehen im Server-Protokoll, nicht im Backend.
 
 **Wie es arbeitet:** Die KI führt selbst nichts aus. Sie arbeitet in bis zu sechs Schritten: In jedem bekommt sie den Auftrag, den aktuellen Stand (Seitenbaum, Bilder, Inhaltstypen, die Seiten, die sie lesen wollte) und das Protokoll ihrer bisherigen Schritte – und antwortet mit Aktionen in festem Format. Die Extension prüft jede Aktion, führt sie aus und meldet zurück, was geklappt hat; so kann die KI erst lesen, dann handeln, einen neuen Elementtyp im nächsten Schritt benutzen und Fehler selbst korrigieren.
 
@@ -731,7 +749,8 @@ Alles zur KI steht im Backend unter **Einstellungen → KI**: ein- und ausschalt
 ```bash
 npm run cli -- install            # Installation im Terminal (Alternative zum Browser-Wizard)
 npm run cli -- create-user        # Benutzer anlegen
-npm run cli -- reset-password     # Passwort zurücksetzen & Konto entsperren (z. B. wenn du dich ausgesperrt hast)
+npm run cli -- reset-password     # Passwort zurücksetzen & Sperre nach Fehlversuchen aufheben (z. B. wenn du dich ausgesperrt hast);
+                                  # ein deaktiviertes Konto bleibt deaktiviert – außer mit --activate (im Terminal wird gefragt)
 npm run cli -- reset-2fa          # Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
 npm run cli -- status             # Zustand anzeigen
 ```
@@ -806,6 +825,7 @@ Elysium CMS sichert sich selbst: **täglich** eine Sicherung der ganzen Installa
 
 - Die Datenbank wird im laufenden Betrieb konsistent kopiert. Hochgeladene Dateien werden verknüpft statt kopiert (Hardlinks) – eine weitere Sicherung kostet so nur den Platz der Datenbank.
 - **Jede Sicherung wird geprüft**, bevor sie zählt: Die kopierte Datenbank muss vollständig sein, und jede darin verzeichnete Datei muss in der Sicherung liegen. Abgebrochene Sicherungen tauchen nie in der Liste auf.
+- Fehlt eine hochgeladene Datei schon vorher auf dem Server (z. B. von Hand gelöscht), klappt die Sicherung trotzdem: Die Datei wird in `backup.json` vermerkt, im Log gewarnt, und die Liste unter **Einstellungen → Sicherungen** nennt sie. So blockiert eine verlorene Datei weder die tägliche Sicherung noch Updates oder den Import „Ersetzen“. Fehlt dagegen der ganze Ordner oder ein größerer Teil (mehr als 5 Dateien und mehr als 10 %), scheitert die Sicherung mit einem Hinweis – meist ist dann das Laufwerk nicht eingebunden. Die neueste Sicherung, die eine später fehlende Datei noch enthält, wird nie automatisch weggeräumt.
 - Zurückspielen (bei gestopptem Server):
 
 ```bash
@@ -814,7 +834,10 @@ npm run cli -- restore elysium-20261202-031500  # zurückspielen
 npm run cli -- backup                           # sofort eine anlegen, z. B. vor einem Update
 ```
 
-Beim Zurückspielen bleibt der bisherige Stand der Datenbank als Datei daneben liegen; fehlende Dateien kommen zurück.
+Beim Zurückspielen bleibt der bisherige Stand der Datenbank als Datei daneben liegen (`….vor-<name>.bak.sqlite`, bei jedem weiteren Mal mit `-2`, `-3` …; auch Änderungen, die nach einem Absturz nur im `-wal` standen, sind darin); fehlende Dateien kommen zurück.
+
+- `restore` lehnt ab, solange Elysium CMS läuft (erkannt wie beim Update: Antwortet die eingestellte Adresse?) – auch, wenn die Adresse nicht rechtzeitig antwortet, und noch einmal nach der Rückfrage. `--yes` spart nur die Rückfrage. Nur wenn sicher ein anderes Programm den Port belegt: `--force`.
+- Danach sind **alle abgemeldet**. Konten, Passwörter und API-Tokens sind auf dem Stand der Sicherung – wer seitdem ein Passwort geändert oder einen Token gelöscht hat, tut das noch einmal. Zwischengespeicherte Bildgrößen entstehen neu.
 
 Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung und missglückten Updates, nicht vor einem Ausfall des Servers. Dafür den Ordner `backups/` (oder gleich ganz `ELYSIUM_DATA_DIR`) regelmäßig woanders hin kopieren.
 
@@ -824,6 +847,9 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Voraussetzungen:** Start mit `npm start` (läuft über den Wächter – auch in systemd oder pm2) und Schreibrechte im Projektordner. Nach neuen Versionen wird höchstens einmal am Tag bei GitHub gesehen, ohne Daten der Installation; `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.
 - **Im Terminal:** Server beenden, `npm run cli -- update`, danach `npm start` – der Wächter tauscht die Dateien und prüft die neue Version. `npm run cli -- update --rollback` bereitet die Rückkehr vor.
 - **Docker oder Git-Checkout:** kein Update mit einem Klick – neues Image ziehen bzw. `git pull` und `npm install`.
+- **Von Hand geänderte Programmdateien** (die Update-Seite nennt sie) ersetzt das Update durch die neue Fassung. Die bisherigen liegen danach unter `data/updates/previous/` – aber nur bis zum nächsten Update, das diesen Ordner leert. Wer sie behalten will, kopiert sie vorher woandershin.
+- **Schon offene Tabs** mit dem Backend laden nach einem Update beim nächsten Seitenwechsel einmal von selbst neu (mit kurzem Hinweis), damit sie die neue Oberfläche nutzen.
+- **Eigene Extensions** in `extensions/` werden nie ersetzt. Bringt eine neue Version eine Extension mit demselben Ordnernamen wie eine eigene mit, bricht das Update ab, bevor sich etwas ändert, und nennt die Extension. Dann der eigenen einen anderen Namen geben (Ordner und `name` darin) und erneut aktualisieren – sie gilt danach als neue Extension und muss unter **Einstellungen → Extensions** wieder eingeschaltet werden.
 
 **Vor dem Update-Assistenten installiert (bis 0.5.x)?** Dann einmal von Hand aktualisieren – danach geht es wie oben:
 
@@ -838,8 +864,8 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 
 ## Sicherheit – was eingebaut ist
 
-- **Passwörter** mit scrypt gehasht; mind. 10 Zeichen. Konto wird nach 5 Fehlversuchen 15 Minuten gesperrt (Zähler atomar, auch bei parallelen Anfragen); Login ist zusätzlich rate-limitiert. Unbekannte E-Mails, falsche Passwörter und gesperrte Konten bekommen dieselbe Antwort in derselben Zeit – man kann nicht herausfinden, welche Konten existieren.
-- **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions.
+- **Passwörter** mit scrypt gehasht; mind. 10 Zeichen. Fehlversuche bremsen zuerst nur den Absender, das Konto wird erst bei verteiltem Raten gesperrt (siehe „Anmeldung“ unten; Zähler atomar, auch bei parallelen Anfragen); Login ist zusätzlich rate-limitiert – wie alle begrenzten Routen je IPv4-Adresse bzw. IPv6-/64-Netz. Unbekannte E-Mails, falsche Passwörter und gesperrte Konten bekommen dieselbe Antwort in derselben Zeit – man kann nicht herausfinden, welche Konten existieren.
+- **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions und widerruft die Agent- und Preview-Tokens des Kontos (ebenso Neusetzen des Passworts, Zurücksetzen des Anmeldeschutzes, Einschalten der Authenticator-App und Entfernen eines Passkeys); einen Token anzulegen braucht das aktuelle Passwort. Läuft die Anmeldung ab, während ein Editor ungespeicherte Änderungen hat, bleibt die Seite stehen: Ein Dialog bietet an, sich in einem neuen Tab neu anzumelden und danach zu speichern (oder zu verwerfen). Beim Schließen oder Neuladen eines Tabs mit ungespeicherten Änderungen fragt der Browser nach.
 - **Anmeldeschutz (freiwillig je Konto):** zweiter Faktor per Authenticator-App (TOTP; jeder Code gilt einmal, falsche Codes zählen wie falsche Passwörter, Wiederherstellungscodes liegen nur als Hash in der Datenbank) und Passkeys (WebAuthn, immer mit Prüfung der Person am Gerät, gebunden an die Adresse des Backends – eine nachgebaute Anmeldeseite unter fremder Adresse bekommt keine gültige Antwort). Einrichten und Entfernen brauchen das aktuelle Passwort. Das Geheimnis der Authenticator-App steht in der Datenbank (und damit in Sicherungen) – die Datei ist nur für den Dienst lesbar.
 - **KI-Agenten (MCP):** nur mit Agent-Token; der Agent hat genau die Rechte des Kontos hinter dem Token, alle Prüfungen laufen über dieselben Routen wie in der Oberfläche. Webseiten fremder Adressen werden abgewiesen.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: elysium`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
@@ -847,16 +873,18 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Der Seitenbaum ist höchstens 60 Ebenen tief.
 - **Preview-Token** gelten nur, solange das Konto, das sie angelegt hat, selbst alle Entwürfe sehen dürfte: aktiv, mit dem Recht „Seiten ansehen“ und ohne Beschränkung auf Seitenbereiche. Sonst zeigen seine Token keine Entwürfe mehr (dann einen neuen anlegen).
 - **Ausgehende Anfragen** (Webhooks, Benachrichtigungen von Extensions über `ctx.post`) erreichen im Produktivbetrieb keine internen Adressen. Geprüft wird die Adresse, zu der die Verbindung tatsächlich aufgebaut wird (auch IPv6-Schreibweisen mit eingebetteter IPv4-Adresse); Weiterleitungen werden nicht verfolgt. Extensions sollten für im Backend einstellbare Adressen `ctx.post` statt `fetch` verwenden.
-- **Bild-Varianten** sind begrenzt: pro Bild 60 Varianten bzw. 48 MB, alle zusammen 2 GB – verdrängt wird, was am längsten niemand abgerufen hat.
-- **Anmeldung:** Fünf falsche Passwörter pausieren nur den Absender (IP-Adresse bzw. IPv6-/64-Netz) für 15 Minuten – das Konto selbst lässt sich so nicht aussperren. Erst 50 Fehlversuche in 15 Minuten von vielen Absendern sperren das Konto für alle. E-Mail-Adresse und Passwort ändert man nur mit dem aktuellen Passwort.
-- **Fotos** werden ohne Standort gespeichert: GPS-Angaben in JPEGs entfernt Elysium CMS beim Hochladen (ohne das Bild neu zu kodieren).
+- **Bild-Varianten** sind begrenzt: pro Bild 60 Varianten bzw. 48 MB, alle zusammen 2 GB – verdrängt wird, was am längsten niemand abgerufen hat. Pro Bild weichen zuerst die Varianten des Anschlusses (IP-Adresse bzw. IPv6-/64-Netz), der die meisten davon erzeugt hat: Wer mit Unsinnsgrößen flutet, verdrängt seine eigenen, nicht die Größen der Website.
+- **Anmeldung:** Fünf falsche Passwörter pausieren nur den Absender (IP-Adresse bzw. IPv6-/64-Netz) für 15 Minuten – das Konto selbst lässt sich so nicht aussperren. Weil ein IPv6-Anschluss meist viele /64-Netze hat, pausieren 20 Fehlversuche aus demselben /48-Netz das ganze /48 (ebenfalls nur für diesen Absender). Erst 50 Fehlversuche in 15 Minuten aus mindestens 10 verschiedenen Netzen (IPv4-Adressen bzw. IPv6-/48-Netzen) sperren das Konto für alle; kommen die 50 aus weniger Netzen, pausieren nur diese Netze für 15 Minuten. Meldet sich jemand aus einem Netz richtig an, zählen dessen Tippfehler nicht mehr mit – das eigene Netz pausiert dann auch nicht mit. Grenze dieser Lösung: Teilen sich viele Kunden eines Anbieters ein /48-Netz, kann jemand aus diesem Netz die Passwort-Anmeldung eines Kontos für alle anderen aus demselben /48 für 15 Minuten pausieren. Anmelden mit Passkey geht dann weiterhin, ebenso von jedem anderen Anschluss; ein Administrator kann die Pause in der Benutzerliste aufheben („Entsperren“). E-Mail-Adresse und Passwort ändert man nur mit dem aktuellen Passwort.
+- **Fotos** werden ohne Standort gespeichert: GPS- und Ortsangaben (EXIF und XMP) in JPG, PNG, WebP und AVIF entfernt Elysium CMS beim Hochladen – ohne das Bild neu zu kodieren, Animationen, Ausrichtung und andere Angaben (Kamera, Urheber) bleiben. Nicht bereinigt werden GIF und MP4 (Videos vom Handy können einen Aufnahmeort enthalten). Bilder, die vor 0.6.1 hochgeladen wurden (außer JPEG-EXIF), können noch einen Standort enthalten: `npm run cli -- strip-locations` bereinigt sie nachträglich (Browser und CDN können die alte Fassung noch eine Weile ausliefern; ältere Sicherungen behalten die alten Dateien) – oder die Bilder neu hochladen. Präparierte oder sehr ungewöhnlich aufgebaute Bilder, die sich nicht in vertretbarer Zeit prüfen lassen, werden abgelehnt.
+- **Hochkant-Fotos:** Breite und Höhe gelten so, wie das Bild angezeigt wird (EXIF-Ausrichtung bzw. Drehung in AVIF); Zuschnitte folgen dem Fokuspunkt. Bis 0.6.0 gespeicherte Maße werden beim ersten Start einmal richtiggestellt.
 - **Extensions:** Einstellungen ändern und Aufgaben von Hand starten darf nur, wer neben „Extensions verwalten“ auch die Rechte hat, die die Extension selbst vergibt. Antworten von Extension-Routen werden nicht zwischengespeichert, solange die Extension das nicht selbst festlegt.
 - **Weiterleitungen:** Wer auf Seitenbereiche beschränkt ist, sieht und legt nur Weiterleitungen zu Seiten in seinem Bereich an.
 - **Import „Ersetzen“** legt vorher automatisch eine Sicherung an.
 - **Dateirechte:** Die Datenbank (samt -wal/-shm) ist nur für den Benutzer lesbar, unter dem Elysium CMS läuft (0600).
 - **Caching:** Antworten mit Token oder Session sind `private, no-store` mit `Vary: Authorization, Cookie` – nichts Geschütztes landet in einem CDN.
-- **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext („secret“ gibt es nur für Felder der obersten Ebene). In eigenen Routen filtert `pageAllowed(req, pageId)` nach den Seitenbereichen des Benutzers.
+- **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext („secret“ gibt es nur für Felder der obersten Ebene). Mit `secretFor: ['via', 'baseUrl']` gehört ein Geheimnis zu anderen Einstellungen: Ändert sich eine davon, wird es nicht weiterverwendet, sondern neu verlangt. In eigenen Routen filtert `pageAllowed(req, pageId)` nach den Seitenbereichen des Benutzers.
 - **Eingaben** werden mit Zod bzw. gegen die Felddefinitionen validiert; unbekannte Felder werden verworfen. Richtext wird gegen eine Whitelist neu aufgebaut, `javascript:`-Links fliegen raus.
+- **Einbetten:** Hochgeladene Dateien (z. B. ein PDF unter `/uploads/…`) darf jede Website in `<iframe>`, `<embed>` oder `<object>` einbetten; für das Backend selbst bleibt Einbetten verboten (`frame-ancestors 'none'`).
 - **Uploads:** Dateityp wird an den Bytes erkannt, nicht an der Endung. Erlaubt: JPG, PNG, GIF, WebP, AVIF, PDF, MP4. SVG ist bewusst gesperrt. Zufällige Dateinamen, `nosniff`-Header. Bilder über 50 Megapixel werden abgelehnt (Dekompressionsbomben); Bild-Varianten sind in Anzahl, Tempo und Parallelität begrenzt.
 - **Live-Vorschau:** Der Vorschau-Rahmen läuft in einer Sandbox und kann das Backend-Fenster nicht umleiten; Links zu fremden Adressen werden im Editor nicht geöffnet. Wichtig zu wissen: Das eingestellte Frontend ist für die Vorschau vertrauenswürdig – Skripte dort sehen die Entwürfe der geöffneten Seite und können Texte ändern (nicht veröffentlichen). Trag also nur Frontends ein, die du kontrollierst. Die Bridge im Frontend nimmt Inhalte nur vom Editor des Backends an, von dem `bridge.js` geladen wurde, und schickt Eingaben nur dorthin. Bettet eine fremde Website dein Frontend ein, bleibt die Bridge passiv. Liegt der Editor unter einer anderen Adresse als das Skript: `<script src="/bridge.js" data-admin-origin="https://cms.example.com">`.
 - **Import:** Importdateien werden wie Benutzereingaben geprüft und gesäubert – nichts gelangt ungeprüft in die Datenbank.

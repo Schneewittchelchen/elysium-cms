@@ -8,7 +8,7 @@ import { now } from '../db/connection';
 import { authOf, guard } from '../auth/guard';
 import { HttpError, badRequest, conflict, forbidden, invalidFields, notFound } from '../lib/errors';
 import { ALL } from '../auth/permissions';
-import { assertValidFieldDefs, fieldListSchema, type FieldDef } from '../content/fields';
+import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef } from '../content/fields';
 import { EXTENSION_EVENTS, generateExtension, validateDraft, type ExtensionDraft } from '../extensions/template';
 import { randomToken, sha256 } from '../lib/crypto';
 import { siteSettingsSchema } from '../core/settings';
@@ -17,14 +17,16 @@ import { mediaUsage } from '../content/usage';
 import { adminSearch } from '../content/search';
 import { WEBHOOK_EVENTS } from '../core/webhooks';
 import { widgetViewSchema } from './modules';
-import { exportContent, importContent } from '../content/transfer';
+import { assertExportSize, exportContent, importContent } from '../content/transfer';
 import { parseId } from './helpers';
+import { currentPasswordCheck } from './auth';
 import { APP_VERSION } from '../lib/version';
 
 export const SECRET_PLACEHOLDER = '••••••••';
 
 export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db } = ctx;
+  const assertCurrentPassword = currentPasswordCheck(ctx);
 
   /**
    * Eigenes Logo/Favicon als fertige Bild-Adressen (Uploads sind ohnehin öffentlich). Gibt es die Datei nicht
@@ -477,14 +479,24 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ---------------------------------------------------------------- API-Tokens
 
-  app.get('/api/admin/tokens', { preHandler: guard('tokens.manage') }, async () =>
-    (
+  /**
+   * Wessen Tokens jemand sieht und widerrufen darf: Administratoren (alle Rechte) alle, sonst nur die eigenen. Fremde
+   * Tokens – etwa der Agent-Token eines Administrators oder der Delivery-Token der Website – bleiben so unangetastet.
+   */
+  const tokenScope = (req: FastifyRequest) => {
+    const auth = authOf(req);
+    return auth.can(ALL) ? { sql: '1 = 1', params: [] as number[] } : { sql: 't.created_by = ?', params: [auth.user.id] };
+  };
+
+  app.get('/api/admin/tokens', { preHandler: guard('tokens.manage') }, async (req) => {
+    const own = tokenScope(req);
+    return (
       db
         .prepare(
           `SELECT t.id, t.name, t.token_prefix, t.scope, t.last_used_at, t.expires_at, t.created_at, u.name AS creator
-           FROM api_tokens t LEFT JOIN users u ON u.id = t.created_by ORDER BY t.created_at DESC`,
+           FROM api_tokens t LEFT JOIN users u ON u.id = t.created_by WHERE ${own.sql} ORDER BY t.created_at DESC`,
         )
-        .all() as { id: number; name: string; token_prefix: string; scope: string; last_used_at: string | null; expires_at: string | null; created_at: string; creator: string | null }[]
+        .all(...own.params) as { id: number; name: string; token_prefix: string; scope: string; last_used_at: string | null; expires_at: string | null; created_at: string; creator: string | null }[]
     ).map((t) => ({
       id: t.id,
       name: t.name,
@@ -494,8 +506,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       expiresAt: t.expires_at,
       createdAt: t.created_at,
       creator: t.creator,
-    })),
-  );
+    }));
+  });
 
   app.post('/api/admin/tokens', { preHandler: guard('tokens.manage') }, async (req) => {
     const input = z
@@ -503,6 +515,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         name: z.string().trim().min(1, 'Name fehlt').max(80),
         scope: z.enum(['delivery', 'preview', 'mcp', 'mcp-read']),
         expiresInDays: z.number().int().min(1).max(3650).nullable().default(null),
+        currentPassword: z.string().max(200).default(''),
       })
       .parse(req.body);
     if (input.scope === 'preview' && !authOf(req).can('pages.view')) {
@@ -512,6 +525,9 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     if (input.scope === 'preview' && authOf(req).user.pageMounts !== null) {
       throw forbidden('Preview-Tokens zeigen Entwürfe aller Seiten – dein Zugriff ist auf einen Seitenbereich beschränkt.');
     }
+    // Ein Token gilt dauerhaft und ohne zweiten Faktor – wie bei Passkeys soll ihn eine gekaperte Sitzung allein nicht anlegen können.
+    if (!input.currentPassword) throw badRequest('Zum Anlegen eines Tokens bitte das aktuelle Passwort eingeben.');
+    await assertCurrentPassword(authOf(req).user.id, input.currentPassword);
     const token = `mdt_${randomToken(32)}`;
     const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000).toISOString() : null;
     const res = db
@@ -524,7 +540,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.delete('/api/admin/tokens/:id', { preHandler: guard('tokens.manage') }, async (req) => {
     const id = parseId(req);
-    const res = db.prepare('DELETE FROM api_tokens WHERE id = ?').run(id);
+    const own = tokenScope(req);
+    const res = db.prepare(`DELETE FROM api_tokens AS t WHERE t.id = ? AND ${own.sql}`).run(id, ...own.params);
     if (res.changes === 0) throw notFound('Token nicht gefunden.');
     ctx.audit(req, 'token.delete', 'token', id, `API-Token #${id} widerrufen`);
     return { ok: true };
@@ -679,8 +696,16 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     if (ext.permissions.some((p) => !authOf(req).can(p))) throw forbidden('Für die Einstellungen dieser Extension brauchst du auch ihre eigenen Rechte.');
     const body = { ...((req.body as Record<string, unknown>) ?? {}) };
     const current = ctx.extensions.getSettings(name);
-    // Unverändertes Platzhalter-Secret = altes Secret behalten
-    for (const f of ext.settingsFields) if (f.secret && body[f.key] === SECRET_PLACEHOLDER) body[f.key] = current[f.key];
+    // Unverändertes Platzhalter-Secret = altes Secret behalten – außer, eine Einstellung, zu der es gehört (`secretFor`,
+    // z. B. Anbieter oder Adresse), ändert sich: Dann wird es neu verlangt, statt an ein anderes Ziel zu gehen.
+    // Verglichen wird, was tatsächlich gespeichert würde – das Formular ersetzt alle Werte, ein weggelassenes Feld wird leer.
+    const next = normalizeData(ext.settingsFields, body, ctx.values);
+    const same = (a: unknown, b: unknown) => String(a ?? '').trim().replace(/\/+$/, '') === String(b ?? '').trim().replace(/\/+$/, '');
+    for (const f of ext.settingsFields) {
+      if (!f.secret || body[f.key] !== SECRET_PLACEHOLDER) continue;
+      const moved = (f.secretFor ?? []).some((key) => !same(next[key], current[key]));
+      body[f.key] = moved ? '' : current[f.key];
+    }
     const saved = { ...ctx.extensions.saveSettings(name, body, ctx.values) };
     for (const f of ext.settingsFields) if (f.secret) saved[f.key] = saved[f.key] ? SECRET_PLACEHOLDER : '';
     ctx.audit(req, 'extension.settings', 'extension', name, `Einstellungen von „${name}“ geändert`);
@@ -703,7 +728,12 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/admin/export', { preHandler: guard('settings.manage', 'pages.view') }, async (req, reply) => {
     assertWholeSite(req);
-    const { files } = z.object({ files: z.enum(['0', '1']).default('0') }).parse(req.query);
+    const { files, check } = z.object({ files: z.enum(['0', '1']).default('0'), check: z.enum(['0', '1']).default('0') }).parse(req.query);
+    // Vorab fragen, ob es klappt – das Backend lädt den Export per Seitenwechsel herunter und könnte einen Fehler sonst nicht zeigen
+    if (check === '1') {
+      if (files === '1') assertExportSize(ctx);
+      return { ok: true };
+    }
     const bundle = exportContent(ctx, { withFiles: files === '1' });
     ctx.audit(req, 'system.export', 'system', null, `Inhalte exportiert${files === '1' ? ' (mit Dateien)' : ''}`);
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
@@ -727,7 +757,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     let raw: unknown;
     try {
       raw = JSON.parse((await file.toBuffer()).toString('utf8'));
-    } catch {
+    } catch (err) {
+      if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw new HttpError(413, 'TOO_LARGE', 'Die Datei ist zu groß (max. 512 MB).');
       throw badRequest('Die Datei ist kein gültiges JSON.');
     }
     // „Ersetzen“ löscht alle Seiten, Weiterleitungen und Datensätze – ohne Papierkorb. Deshalb vorher eine Sicherung.
@@ -932,8 +963,15 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!req.isMultipart()) throw badRequest('Bitte die Datei als Datei-Upload senden.');
     const file = await req.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
     if (!file) throw badRequest('Keine Datei übermittelt.');
-    const buf = await file.toBuffer();
-    if (file.file.truncated) throw badRequest('Die Datei ist zu groß (max. 25 MB).');
+    let buf: Buffer;
+    try {
+      buf = await file.toBuffer();
+    } catch (err) {
+      // Über der Grenze bricht das Einlesen ab (statt nur abzuschneiden) – mit der Grenze in der Meldung
+      if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw new HttpError(413, 'TOO_LARGE', 'Die Datei ist zu groß (max. 25 MB).');
+      throw err;
+    }
+    if (file.file.truncated) throw new HttpError(413, 'TOO_LARGE', 'Die Datei ist zu groß (max. 25 MB).');
     const { folder } = z.object({ folder: z.coerce.number().int().positive().optional() }).parse(req.query);
     const media = ctx.media.store(buf, file.filename, authOf(req).user.id, folder ?? null);
     ctx.audit(req, 'media.upload', 'media', media.id, `Datei „${media.originalName}“ hochgeladen`);

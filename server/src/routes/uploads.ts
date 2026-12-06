@@ -39,6 +39,11 @@ export async function uploadRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!media || !fs.existsSync(ctx.media.filePath(media))) throw notFound('Datei nicht gefunden.');
 
     reply.header('X-Content-Type-Options', 'nosniff');
+    // Hochgeladene Dateien darf jede Website einbetten (z. B. die Speisekarte als PDF im iframe des Frontends) –
+    // für das Backend selbst bleibt das Einbetten verboten
+    reply.removeHeader('X-Frame-Options');
+    const csp = reply.getHeader('Content-Security-Policy');
+    if (typeof csp === 'string') reply.header('Content-Security-Policy', csp.replace(/frame-ancestors [^;]*/, 'frame-ancestors *'));
     const params = parseImageParams(req.query as Record<string, unknown>);
     if (params && RESIZABLE.has(media.mime)) {
       // Gerechnet wird nacheinander (mit begrenzter Warteschlange): Ein einzelner Anschluss darf sie nicht allein füllen,
@@ -52,7 +57,7 @@ export async function uploadRoutes(app: FastifyInstance, ctx: AppContext) {
           if (n >= MAX_PENDING_PER_CLIENT) throw new HttpError(429, 'RATE_LIMITED', 'Zu viele Anfragen. Bitte warte einen Moment.');
           pending.set(client, n + 1);
           counted = true;
-        });
+        }, client);
         // Varianten hängen vom Fokuspunkt ab → nicht ewig cachen
         return reply
           .type(v.mime)

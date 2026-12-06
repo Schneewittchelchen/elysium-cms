@@ -238,8 +238,8 @@ describe('Rollen & Rechte', () => {
     const role = (await t.req({ method: 'POST', url: '/api/admin/roles', cookie: t.token, payload: { name: 'Tokens', permissions: ['tokens.manage'] } })).json();
     await t.req({ method: 'POST', url: '/api/admin/users', cookie: t.token, payload: { name: 'T', email: 't@example.com', password: 'auch-geheim-456', roleIds: [role.id] } });
     const tk = await t.login('t@example.com', 'auch-geheim-456');
-    expect((await t.req({ method: 'POST', url: '/api/admin/tokens', cookie: tk, payload: { name: 'x', scope: 'preview' } })).statusCode).toBe(403);
-    expect((await t.req({ method: 'POST', url: '/api/admin/tokens', cookie: tk, payload: { name: 'x', scope: 'delivery' } })).statusCode).toBe(200);
+    expect((await t.req({ method: 'POST', url: '/api/admin/tokens', cookie: tk, payload: { name: 'x', scope: 'preview', currentPassword: 'auch-geheim-456' } })).statusCode).toBe(403);
+    expect((await t.req({ method: 'POST', url: '/api/admin/tokens', cookie: tk, payload: { name: 'x', scope: 'delivery', currentPassword: 'auch-geheim-456' } })).statusCode).toBe(200);
   });
 
   it('lässt den letzten Administrator nicht verschwinden', async () => {

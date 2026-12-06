@@ -121,7 +121,7 @@ function protection(u: AdminUser): string {
 async function resetSecurity(u: AdminUser) {
   const ok = await confirmDialog({
     title: 'Anmeldeschutz zurücksetzen?',
-    message: `${protection(u)} von ${u.name} ${u.twoFactor && u.passkeys ? 'werden' : 'wird'} entfernt, und alle Sitzungen enden. Danach reicht zum Anmelden wieder das Passwort.`,
+    message: `${protection(u)} von ${u.name} ${u.twoFactor && u.passkeys ? 'werden' : 'wird'} entfernt, alle Sitzungen enden, und seine Agent- und Preview-Tokens werden widerrufen. Danach reicht zum Anmelden wieder das Passwort.`,
     confirmLabel: 'Zurücksetzen',
     danger: true,
   });
@@ -223,7 +223,7 @@ function toggleRole(id: number) {
           :label="editor.id ? 'Neues Passwort' : 'Passwort'"
           :required="!editor.id"
           :error="editor.errors.password"
-          :hint="editor.id ? 'Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab.' : 'Mindestens 10 Zeichen.'"
+          :hint="editor.id ? 'Leer lassen, um es nicht zu ändern. Ändern meldet den Benutzer überall ab und widerruft seine Agent- und Preview-Tokens.' : 'Mindestens 10 Zeichen.'"
         >
           <template #aside>
             <button type="button" class="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline" @click="generatePassword">

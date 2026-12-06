@@ -208,7 +208,7 @@ describe('Delivery-API', () => {
     expect((await t.req({ method: 'GET', url: '/page/kontakt' })).statusCode).toBe(404);
     expect((await t.req({ method: 'GET', url: '/page/kontakt?preview=1' })).statusCode).toBe(403);
 
-    const tok = (await api('POST', '/api/admin/tokens', { name: 'Preview', scope: 'preview' })).json().token as string;
+    const tok = (await api('POST', '/api/admin/tokens', { name: 'Preview', scope: 'preview', currentPassword: 'sehr-geheim-123' })).json().token as string;
     const res = await t.req({ method: 'GET', url: '/page/kontakt?preview=1', headers: { authorization: `Bearer ${tok}` } });
     expect(res.statusCode).toBe(200);
     expect(res.json().page.status).toBe('draft');
@@ -222,7 +222,7 @@ describe('Delivery-API', () => {
     const settings = (await api('GET', '/api/admin/settings')).json();
     await api('PUT', '/api/admin/settings', { ...settings, deliveryPublic: false });
     expect((await t.req({ method: 'GET', url: '/page/produkte' })).statusCode).toBe(401);
-    const tok = (await api('POST', '/api/admin/tokens', { name: 'Frontend', scope: 'delivery' })).json().token as string;
+    const tok = (await api('POST', '/api/admin/tokens', { name: 'Frontend', scope: 'delivery', currentPassword: 'sehr-geheim-123' })).json().token as string;
     expect((await t.req({ method: 'GET', url: '/page/produkte', headers: { authorization: `Bearer ${tok}` } })).statusCode).toBe(200);
   });
 
@@ -235,7 +235,7 @@ describe('Delivery-API', () => {
     t = await createTestApp({ demo: true });
     const pub = await t.req({ method: 'GET', url: '/page/produkte' });
     expect(pub.headers['cache-control']).toContain('public');
-    const tok = (await api('POST', '/api/admin/tokens', { name: 'Frontend', scope: 'delivery' })).json().token as string;
+    const tok = (await api('POST', '/api/admin/tokens', { name: 'Frontend', scope: 'delivery', currentPassword: 'sehr-geheim-123' })).json().token as string;
     const priv = await t.req({ method: 'GET', url: '/page/produkte', headers: { authorization: `Bearer ${tok}` } });
     expect(priv.headers['cache-control']).toBe('private, no-store');
     expect(String(priv.headers.vary)).toContain('Authorization');

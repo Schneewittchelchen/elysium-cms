@@ -35,6 +35,8 @@ export interface UpdateStatus {
   changedFiles: string[];
   /** Liegt `.elysium/manifest.json`? Ohne lassen sich geänderte Programmdateien beim ersten Update nicht erkennen */
   hasManifest: boolean;
+  /** Wo die bisherigen Programmdateien nach dem Update liegen (nur bis zum nächsten Update) */
+  keptDir: string;
   progress: { version: string; step: UpdateStep; startedAt: string; error: UpdateError | null } | null;
   lastResult: { ok: boolean; version: string; message: string; at: string } | null;
   previous: string | null;
@@ -152,6 +154,14 @@ const LAUNCHER_TEXTS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Die Inhalte ließen sich nicht auf den Stand vor dem Update zurücksetzen\.$/, () => 'Die Inhalte ließen sich nicht auf den Stand vor dem Update zurücksetzen.'],
   [/^Bitte die Sicherung von Hand zurückspielen: (.+)$/, (m) => `Bitte die Sicherung von Hand zurückspielen: ${m[1]}`],
   [/^Die Sicherung „(.+)“ muss von Hand zurückgespielt werden: (.+)$/, (m) => `Die Sicherung „${m[1]}“ muss von Hand zurückgespielt werden: ${m[2]}`],
+  [
+    /^Deine eigene Extension „(.+)“ hat denselben Ordnernamen wie eine Extension der neuen Version\.$/,
+    (m) => `Deine eigene Extension „${m[1]}“ hat denselben Ordnernamen wie eine Extension der neuen Version.`,
+  ],
+  [
+    /^Bitte gib deiner Extension einen anderen Namen \(Ordner und Name in der Extension\) und versuche es dann noch einmal\.$/,
+    () => 'Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.',
+  ],
 ];
 
 /** Begründung aus `lastResult.message` in der Sprache der Oberfläche */

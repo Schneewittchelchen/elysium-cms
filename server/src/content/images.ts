@@ -21,7 +21,8 @@ export interface ImageParams {
 const MAX = 2560;
 /**
  * Schutz vor Missbrauch der öffentlichen Varianten-URL (jede neue Variante kostet CPU und Speicherplatz):
- *  - pro Bild höchstens MAX_VARIANTS Varianten bzw. MAX_VARIANT_BYTES – die am längsten nicht abgerufenen weichen
+ *  - pro Bild höchstens MAX_VARIANTS Varianten bzw. MAX_VARIANT_BYTES – es weichen die am längsten nicht abgerufenen
+ *    dessen, der die meisten erzeugt hat (wer flutet, verdrängt seine eigenen)
  *  - nie größer als das Original und nie größer als MAX Pixel Kantenlänge (auch bei reiner Formatumwandlung)
  *  - höchstens MAX_PARALLEL gleichzeitige Umrechnungen, der Rest wartet (begrenzt)
  *  - Bilder über MAX_PIXELS werden nicht dekodiert (Dekompressionsbomben)
@@ -122,8 +123,15 @@ function plan(media: MediaRecord, p: ImageParams): Plan {
 
 const inflight = new Map<string, Promise<{ file: string; mime: string }>>();
 
-/** Liefert Pfad + MIME einer (ggf. neu erzeugten) Variante. */
-export async function variant(media: MediaRecord, source: string, cacheDir: string, params: ImageParams, onCreate?: () => void) {
+/**
+ * Wer (Anschluss, s. `clientNetwork`) welche Variante erzeugt hat. Muss Platz geschaffen werden, weichen zuerst die
+ * Varianten dessen, der die meisten hat: Wer mit Unsinnsgrößen flutet, verdrängt so vor allem seine eigenen – nicht
+ * die Größen, die die Besucher der Website brauchen. (Nach einem Neustart unbekannt: zählen als eine Gruppe.)
+ */
+const creators = new Map<string, string>();
+
+/** Liefert Pfad + MIME einer (ggf. neu erzeugten) Variante. `client`: Anschluss der Anfrage (für das Verdrängen) */
+export async function variant(media: MediaRecord, source: string, cacheDir: string, params: ImageParams, onCreate?: () => void, client?: string) {
   const p = plan(media, params);
   const ext = p.format ?? media.filename.split('.').pop()!;
   const stem = media.filename.replace(/\.[^.]+$/, '');
@@ -154,6 +162,7 @@ export async function variant(media: MediaRecord, source: string, cacheDir: stri
   const job = (async () => {
     evict(cacheDir, stem);
     const result = await withSlot(() => render(media, source, target, mime, p));
+    if (client) creators.set(target, client);
     // Nach dem Erzeugen noch einmal: Erst jetzt steht fest, wie groß die neue Variante ist
     evict(cacheDir, stem, key);
     evictOverall(cacheDir, key, fs.statSync(target, { throwIfNoEntry: false })?.size ?? 0);
@@ -168,17 +177,34 @@ export async function variant(media: MediaRecord, source: string, cacheDir: stri
  * ausnutzen, um mit Unsinnsgrößen das Kontingent zu füllen – dann bekämen die echten Größen der Website Fehler.)
  */
 function evict(cacheDir: string, stem: string, keep?: string) {
-  const files = variantFiles(cacheDir, `${stem}_`).filter((x) => x.f !== keep);
+  const all = variantFiles(cacheDir, `${stem}_`);
+  const files = all.filter((x) => x.f !== keep);
   // Vor dem Erzeugen muss Platz für eine weitere Datei sein; danach (keep) zählt die neue schon mit
-  const kept = keep ? variantFiles(cacheDir, `${stem}_`).filter((x) => x.f === keep) : [];
-  let count = files.length + kept.length;
-  let bytes = [...files, ...kept].reduce((n, x) => n + x.size, 0);
+  let count = all.length;
+  let bytes = all.reduce((n, x) => n + x.size, 0);
   while (files.length && ((keep ? count > MAX_VARIANTS : count >= MAX_VARIANTS) || bytes > MAX_VARIANT_BYTES)) {
-    const oldest = files.shift()!;
+    const victim = files.splice(files.indexOf(pickVictim(cacheDir, files)), 1)[0]!;
     count--;
-    bytes -= oldest.size;
-    fs.rmSync(path.join(cacheDir, oldest.f), { force: true });
+    bytes -= victim.size;
+    removeVariant(cacheDir, victim.f);
   }
+}
+
+/** Welche Variante weicht? Die am längsten nicht abgerufene dessen, der die meisten erzeugt hat (`files`: älteste zuerst) */
+function pickVictim<T extends { f: string }>(cacheDir: string, files: T[]): T {
+  const ownerOf = (f: string) => creators.get(path.join(cacheDir, f)) ?? '';
+  const counts = new Map<string, number>();
+  for (const x of files) counts.set(ownerOf(x.f), (counts.get(ownerOf(x.f)) ?? 0) + 1);
+  // Gleichstand: der mit der ältesten Variante (Reihenfolge der Map = Reihenfolge der Dateien)
+  let top = '';
+  let most = 0;
+  for (const [owner, n] of counts) if (n > most) [top, most] = [owner, n];
+  return files.find((x) => ownerOf(x.f) === top)!;
+}
+
+function removeVariant(cacheDir: string, f: string) {
+  fs.rmSync(path.join(cacheDir, f), { force: true });
+  creators.delete(path.join(cacheDir, f));
 }
 
 /** Fertige Varianten (optional nur die eines Bildes), älteste zuerst */
@@ -209,7 +235,7 @@ function evictOverall(cacheDir: string, keep: string, added: number) {
     for (const x of files) {
       if (total <= goal) break;
       if (x.f === keep) continue;
-      fs.rmSync(path.join(cacheDir, x.f), { force: true });
+      removeVariant(cacheDir, x.f);
       total -= x.size;
     }
   }
@@ -239,6 +265,8 @@ async function render(media: MediaRecord, source: string, target: string, mime: 
   else if (p.format === 'avif') img = img.avif({ quality: p.q, effort: 2 });
   else if (p.format === 'jpeg') img = img.jpeg({ quality: p.q, mozjpeg: true });
   else if (p.format === 'png') img = img.png();
+  // AVIF-Original ohne Formatwunsch: ebenso schnell kodieren (Standard wäre Aufwand 4)
+  else if (!p.format && media.mime === 'image/avif') img = img.avif({ effort: 2 });
 
   const tmp = `${target}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   try {

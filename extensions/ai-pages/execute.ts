@@ -1,7 +1,7 @@
 import type { ContentTypeDef, ExtensionContext, FieldDef } from '@elysium/server/extension';
 import type { Json } from './access';
 import type { Capabilities, SitePage, SiteState, Step, TypeField } from './agent';
-import { toElementData, usableTypes, type FillContext } from './fields';
+import { isLinked, toElementData, usableTypes, type FillContext } from './fields';
 import { checkSvg, isFormat, renderSvg } from './images';
 import type { Change, JournalEntry } from './store';
 
@@ -63,6 +63,8 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
   };
   /** Alles, was ausgeführt wurde – mit dem, was nötig ist, um es zurückzunehmen */
   const journal: JournalEntry[] = [];
+  /** Seiten, die dieser Lauf angelegt hat (nur sie darf er ändern, wenn vorhandene Seiten tabu sind) */
+  const createdInRun = new Set<number>();
 
   /** Grund eines Fehlers so, dass die KI ihn korrigieren kann */
   const why = (err: unknown): string => {
@@ -177,6 +179,7 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
           const page = ctx.content.pages.create({ title: p.title, parentId: at, meta: { seoTitle: p.seoTitle, seoDescription: p.seoDescription } }, { userId });
           newPageIds[newPageIds.length - 1] = page.id;
           job.allowedIds.add(page.id);
+          createdInRun.add(page.id);
           done.created.push(page.id);
           entries.push({ t: 'page.create', id: page.id });
         });
@@ -206,6 +209,11 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
           fail(`Seite ${u.pageId} nicht geändert: gibt es nicht oder hat keine Inhalte`);
           continue;
         }
+        // Beim Übernehmen einer Website bleibt alles Vorhandene, wie es ist – auch wenn die gelesenen Seiten etwas anderes „verlangen“
+        if (!caps.updateExisting && !createdInRun.has(fresh.id)) {
+          fail(`Seite ${u.pageId} nicht geändert: in diesem Auftrag bleiben vorhandene Seiten unverändert`);
+          continue;
+        }
         const label = `Seite ${u.pageId}`;
         const before = new Map(ctx.content.elements.forPage(fresh.id).map((el) => [el.id, el]));
         const tally = done.updated.get(fresh.id) ?? { changed: 0, added: 0, removed: 0, moved: false, meta: false };
@@ -228,6 +236,7 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
           const el = before.get(r.id);
           if (!el) fail(`${label}: Element ${r.id} gehört nicht zu dieser Seite`);
           else if (r.type !== el.type) fail(`${label}: Element ${r.id} ist vom Typ „${el.type}“ – der Typ lässt sich nicht ändern`);
+          else if (isLinked(el)) fail(`${label}: Element ${r.id} ist ein globaler Block – sein Inhalt wird am Block gepflegt, nicht hier`);
           else if (element(`${label}: Element ${r.id} (${el.type}) nicht geändert`, usable.get(el.type), el.type, (type) => {
             ctx.content.elements.update(el.id, toElementData(type, r.data, fill, el.data as Json), { userId });
             entries.push({ t: 'element.update', id: el.id, data: el.data as Json });

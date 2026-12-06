@@ -110,9 +110,9 @@ describe('Seitenbereiche lassen sich nicht über die Benutzerverwaltung umgehen'
     const inside = await t.req({ method: 'GET', url: `/page${produkte.path}?preview=1`, cookie: p.token });
     expect(inside.statusCode, inside.body).toBe(200);
     // Preview-Tokens gelten für alle Seiten → für eingeschränkte Benutzer gesperrt
-    const token = await api('POST', '/api/admin/tokens', { name: 'Vorschau', scope: 'preview' }, p.token);
+    const token = await api('POST', '/api/admin/tokens', { name: 'Vorschau', scope: 'preview', currentPassword: 'auch-geheim-456' }, p.token);
     expect(token.statusCode, token.body).toBe(403);
-    expect((await api('POST', '/api/admin/tokens', { name: 'Live', scope: 'delivery' }, p.token)).statusCode).toBe(200);
+    expect((await api('POST', '/api/admin/tokens', { name: 'Live', scope: 'delivery', currentPassword: 'auch-geheim-456' }, p.token)).statusCode).toBe(200);
   });
 
   it('das Dashboard zeigt eingeschränkten Benutzern nur Seiten aus ihrem Bereich', async () => {

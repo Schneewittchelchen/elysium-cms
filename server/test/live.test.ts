@@ -69,6 +69,30 @@ describe('Live-Updates', () => {
     expect(await next()).toMatchObject({ event: 'delete', pageId: page });
   });
 
+  it('verrät keine Pfade von Seiten, die Besucher noch nicht sehen (geplant oder unter einem Entwurf)', async () => {
+    t = await createTestApp();
+    const { next } = await listen();
+    const create = async (title: string, parentId: number | null = null) => ((await api('POST', '/api/admin/pages', { title, parentId })).json() as { id: number }).id;
+    const secret = await create('Geheimer Bereich');
+    const product = await create('Neues Produkt 2027', secret);
+    await api('POST', `/api/admin/pages/${product}/publish`, {});
+    expect(await next()).toEqual({ event: 'publish', pageId: null, path: null });
+
+    const planned = await create('Ankündigung');
+    await api('PATCH', `/api/admin/pages/${planned}`, { publishAt: new Date(Date.now() + 86_400_000).toISOString() });
+    await api('POST', `/api/admin/pages/${planned}/publish`, {});
+    expect(await next()).toEqual({ event: 'publish', pageId: null, path: null });
+    await api('PATCH', `/api/admin/pages/${planned}`, { status: 'draft' });
+    expect(await next()).toEqual({ event: 'unpublish', pageId: null, path: null });
+
+    // Öffentliche Seiten melden sich weiter mit Pfad – auch beim Zurückziehen
+    const open = await create('Offen');
+    await api('POST', `/api/admin/pages/${open}/publish`, {});
+    expect(await next()).toEqual({ event: 'publish', pageId: open, path: '/offen' });
+    await api('PATCH', `/api/admin/pages/${open}`, { status: 'draft' });
+    expect(await next()).toEqual({ event: 'unpublish', pageId: open, path: '/offen' });
+  });
+
   it('gibt es nur bei öffentlicher Auslieferung und begrenzt die Verbindungen je Absender', async () => {
     t = await createTestApp();
     for (let i = 0; i < 8; i++) expect((await listen()).res.statusCode).toBe(200);

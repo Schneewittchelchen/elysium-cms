@@ -49,6 +49,14 @@ export function confirmDialog(opts: { title: string; message: string; confirmLab
   });
 }
 
+// ---------------------------------------------------------------- Anmeldung abgelaufen, Ungespeichertes da
+
+/**
+ * Dialog „Anmeldung abgelaufen“ (ReloginHost): offen, solange gefragt wird. `snoozedUntil`: nach dem Schließen eine
+ * Weile nicht erneut fragen – Hintergrundabfragen melden sonst alle paar Sekunden wieder „nicht angemeldet“.
+ */
+export const reloginState = reactive({ open: false, snoozedUntil: 0 });
+
 // ---------------------------------------------------------------- Formatierung
 
 const dateFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });

@@ -214,7 +214,13 @@ export interface ScheduledTask {
   run(): void | Promise<void>;
 }
 
-/** Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend (statt roh über `ctx.db`). */
+/**
+ * Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend (statt roh über `ctx.db`). Dazu gehören die
+ * Vorher-Ereignisse anderer Extensions (`element:beforeSave`, `record:beforeSave`, `page:beforeDelete`) und die
+ * Nachher-Ereignisse (`element:afterSave`, `page:afterCreate` …). Die eigenen Vorher- und Nachher-Handler der
+ * schreibenden Extension laufen dabei nicht (sonst riefen sie sich endlos selbst auf). Weil diese Schnittstelle
+ * synchron ist, kann sie auf Vorher-Handler, die erst später antworten (async), nicht warten – dann lehnt sie ab.
+ */
 export interface ContentApi {
   pages: {
     list(): PageRecord[];
@@ -365,6 +371,8 @@ export interface ExtensionContext {
   /**
    * Vorher-Ereignis: vor dem Speichern/Veröffentlichen/Löschen eingreifen (siehe ExtensionGuards).
    * Mit `throw ctx.reject('…')` ablehnen; bei „…:beforeSave“ lassen sich die Daten verändert zurückgeben.
+   * Gilt auch, wenn andere Extensions über `ctx.content` schreiben (z. B. der KI-Assistent) – dort nur, wenn der
+   * Handler sofort antwortet (nicht async); sonst wird dort nicht gespeichert.
    */
   before<K extends keyof ExtensionGuards>(
     event: K,
@@ -384,6 +392,18 @@ export interface ExtensionContext {
    * internen Adressen und folgt keinen Weiterleitungen (`location` nennt das Ziel). Gelesen werden höchstens 2 MB.
    */
   get(url: string, options?: { headers?: Record<string, string>; timeoutMs?: number }): Promise<{ status: number; type: string; location: string | null; body: string }>;
+  /**
+   * Anfrage mit Antwort an eine im Backend einstellbare Adresse – z. B. an die Schnittstelle eines Anbieters
+   * (GET oder POST; Objekte gehen als JSON). Dieselben Sperren wie bei `post` und `get`, keine Weiterleitungen.
+   * Zeitlimit bis 10 Minuten (Standard 30 s), gelesen werden höchstens `maxBytes` (Standard 2 MB, höchstens 10 MB).
+   * `allowLoopback`: Auch im Produktivbetrieb Dienste auf diesem Rechner erreichen (z. B. ein lokales Sprachmodell) –
+   * gilt nur, wenn die Adresse ausdrücklich so lautet („localhost“, 127.x.x.x oder [::1]); das übrige interne Netz bleibt gesperrt.
+   * Lehnt ab (Fehler mit `code: 'EFORBIDDENTARGET'`), wenn die Adresse gesperrt ist – oder sich nicht auflösen lässt (dann zusätzlich `unresolvable: true`).
+   */
+  request(
+    url: string,
+    options?: { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: unknown; timeoutMs?: number; maxBytes?: number; allowLoopback?: boolean },
+  ): Promise<{ status: number; type: string; location: string | null; body: string }>;
   /** Inhaltstyp aus Code registrieren (im Backend schreibgeschützt). */
   registerContentType(def: ExtensionContentType): void;
   /** Datensatz-Typ (Sammlung) aus Code registrieren – z. B. als eigene Datenablage. Erscheint unter „Datensätze“. */

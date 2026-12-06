@@ -297,8 +297,10 @@ describe('update (Ablauf)', () => {
     expect(res.out).toContain(`${NEXT}`);
     // Fortschritt je Schritt
     for (const line of ['herunter', 'vor', 'Probe', 'Sicherung']) expect(res.out).toContain(line);
-    // Geänderte Kerndatei wird genannt
+    // Geänderte Kerndatei wird genannt – samt Ort und Dauer der Aufbewahrung (nur bis zum nächsten Update)
     expect(res.out).toContain('server/src/alt.ts');
+    expect(res.out).not.toMatch(/bleiben aufbewahrt/);
+    expect(res.out).toContain('Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update.');
     expect(res.out.trim().split('\n').at(-1)).toBe(READY(NEXT));
     expect(res.code).toBe(0);
     // Die CLI übernimmt die Rolle des Wächters beim Vorbereiten („kein Wächter“ hält sie nicht auf)

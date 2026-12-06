@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
-import { badRequest } from '../lib/errors';
+import { HttpError, badRequest } from '../lib/errors';
 import { SLUG_PATTERN, isPlainObject, isSafeUrl, slugify } from '../lib/text';
 import { normalizeDataLoose, type FieldDef } from './fields';
 import { contentTypeInputSchema, contentTypeKeySchema } from './content-types';
@@ -45,7 +45,11 @@ const cleanEnvironments = (list: unknown) =>
 
 function cleanSettings(settings: unknown): Record<string, unknown> {
   const parsed = elementSettingsSchema.safeParse(settings);
-  return parsed.success ? (parsed.data as Record<string, unknown>) : {};
+  if (!parsed.success) return {};
+  // Globale Blöcke wandern nicht mit: Die Nummer zeigte hier auf einen fremden Block, dessen Inhalt statt des
+  // importierten ausgeliefert würde. Das Element behält seinen eigenen (importierten) Inhalt.
+  const { blockId: _blockId, ...rest } = parsed.data as Record<string, unknown>;
+  return rest;
 }
 
 /**
@@ -119,7 +123,27 @@ const bundleSchema = z.object({
 
 export type ExportBundle = z.infer<typeof bundleSchema>;
 
+/**
+ * Höchstens so viele Bytes an Dateien in einem Export mit Dateien. Er entsteht als ein einziger Text im Speicher
+ * (Base64 macht ein Drittel mehr daraus, beim Erzeugen liegen Dateien, Base64 und JSON zugleich im Speicher – grob das
+ * Vierfache, bei 150 MB also rund 600 MB). Darüber droht auf kleinen Servern der Speicher überzulaufen.
+ */
+export const exportLimits = { fileBytes: 150 * 1024 * 1024 };
+
+/** Wirft mit verständlichem Grund, wenn ein Export mit Dateien zu groß würde (auch vorab abfragbar) */
+export function assertExportSize(ctx: AppContext) {
+  const total = (ctx.db.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM media').get() as { n: number }).n;
+  if (total > exportLimits.fileBytes) {
+    throw new HttpError(
+      413,
+      'EXPORT_TOO_LARGE',
+      'Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.',
+    );
+  }
+}
+
 export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): ExportBundle {
+  if (opts.withFiles) assertExportSize(ctx);
   const site = ctx.settings.site();
   const pages = ctx.pages.all();
   const usedMedia = ctx.media.list({ limit: 100_000, offset: 0 }).items;
@@ -194,6 +218,8 @@ export interface ImportResult {
   contentTypes: number;
   records: number;
   redirects: number;
+  /** Übersetzungen, deren Adresse schon belegt war: neue Adresse, als Entwurf */
+  translationsMoved: number;
 }
 
 export function importContent(
@@ -204,7 +230,7 @@ export function importContent(
   const parsed = bundleSchema.safeParse(raw);
   if (!parsed.success) throw badRequest('Das ist keine gültige Elysium-CMS-Exportdatei.', { issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`) });
   const bundle = parsed.data;
-  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, records: 0, redirects: 0 };
+  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, records: 0, redirects: 0, translationsMoved: 0 };
   if (opts.mode === 'merge' && opts.parentId != null && !ctx.pages.exists(opts.parentId)) throw badRequest('Zielseite existiert nicht.');
 
   // 0. Inhaltstypen prüfen, bevor irgendetwas geschrieben wird (gleiche Regeln wie beim Anlegen im Backend)
@@ -425,6 +451,9 @@ export function importContent(
       }
     }
 
+    // Übersetzte Adressen, die es schon gibt (z. B. beim Hinzufügen des eigenen Exports): Die importierte Übersetzung weicht aus
+    const def = ctx.settings.defaultLanguage();
+    result.translationsMoved = ctx.translations.makeRoom([...langs].filter((l) => l !== def), [...pageMap.values()]).length;
     ctx.pages.assertPathsValid([...pageMap.values()]);
     // Veröffentlicht importierte Seiten: Stand als Live-Version einfrieren
     ctx.versions.ensureLive();

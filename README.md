@@ -35,8 +35,8 @@ What the AI can do is listed under [Features → AI](#features).
 - Content elements you define yourself – text, rich text, images, links, selects, repeaters, nested elements, references to records
 - Records (collections such as news, team members, products) with their own delivery endpoints
 - Working copy vs. live version: save without publishing, discard, version history and restore
-- Templates and global blocks (edit once, update everywhere), publications (publish several pages together, now or on a date), "publish all"
-- Media library with folders, alt texts, focal point, on-the-fly image sizes and usage tracking
+- Templates and global blocks (edit once, update everywhere), publications (publish several pages together, now or on a date; while a date is set, only people who may publish can change the pages and records in it), "publish all"
+- Media library with folders, alt texts, focal point, on-the-fly image sizes and usage tracking; location data (GPS in EXIF and XMP) is removed from uploaded JPG, PNG, WebP and AVIF photos without re-encoding (images uploaded before 0.6.1 can be cleaned with `npm run cli -- strip-locations`)
 - Trash, redirects, sitemap and robots.txt, full-text search, quality check (broken links, missing details)
 
 | Visual editing | Page editor with translations |
@@ -58,9 +58,10 @@ What the AI can do is listed under [Features → AI](#features).
 - **Translation:** a single element, a whole page (including title, address and SEO) or the entire site in one go – only missing or outdated translations if you like; Elysium notices when the original changed after translating
 - **Help assistant:** answers questions about the backend in plain language, with links to the right chapter of the built-in docs
 - **MCP server for AI agents:** 27 tools for pages, elements, records, media and translations – Claude, Cursor or your own agent work with the permissions of the user who created the token
+- **Providers:** requests to AI providers go through the same guard as webhooks (no redirects, no internal addresses in production); a local model is reached with an address that literally says `localhost`, e.g. `http://localhost:11434/v1`. A saved API key is only sent to the provider and address it was entered for
 
 **Operations**
-- Roles and permissions, page areas (restrict a role to parts of the tree), optional 2FA and passkeys
+- Roles and permissions, page areas (restrict a role to parts of the tree; templates saved by area-restricted users and unpublished global blocks from other areas stay hidden – templates by users without an area restriction are shared with everyone, as before; area-restricted users' templates from before 0.6.1 are only visible to their creator and unrestricted users), optional 2FA and passkeys
 - Cookie-free visitor statistics, webhooks, live updates (Server-Sent Events)
 - One-click updates under **Settings → Update**: each release is verified, tried on a copy of your data and backed up first – if the new version doesn't come up, the previous one is back automatically
 - Automatic daily backups, export/import, CLI for installation and recovery
@@ -137,6 +138,8 @@ To start over, stop the server and delete the `data/` folder.
 
 Open `http://localhost:4000/admin/` (or `:5173/admin/` during development) and sign in.
 
+Unsaved changes in an editor are not lost without asking: closing or reloading the tab makes the browser ask first, and if your sign-in expires meanwhile, the page stays as it is and offers to sign in again in a new tab, so you can come back and save.
+
 The admin interface has built-in documentation for editors and developers (under **Info → Documentation**, in all eight interface languages). A detailed technical reference in German lives in [`docs/referenz.md`](docs/referenz.md).
 
 ---
@@ -162,10 +165,12 @@ The response contains the page with its resolved elements (images with absolute 
 | `GET /api/delivery/records/:type` | Published records of a collection |
 | `GET /api/delivery/redirects` | All redirects |
 | `GET /api/delivery/types.ts` | TypeScript types generated from your content types |
-| `GET /api/delivery/events` | Live updates (Server-Sent Events) |
+| `GET /api/delivery/events` | Live updates (Server-Sent Events; `pageId`/`path` are `null` for pages visitors can't see yet) |
 | `GET /sitemap.xml`, `GET /robots.txt` | Generated automatically |
 
 Published pages are public by default; you can require a token under **Settings → API access**. Preview tokens also return drafts.
+
+Creating a token asks for your current password. A user's **Agent and Preview tokens are revoked** when they change their password, when an admin sets a new password for them (or `npm run cli -- reset-password` runs), and when their sign-in protection is reset (user list or `npm run cli -- reset-2fa`), and when they turn on the authenticator app or remove a passkey. A website that shows drafts then needs a new Preview token. Delivery tokens stay, so your website keeps working – revoke them by hand if you suspect misuse. Administrators see and revoke all tokens; other users with "Manage API tokens" only their own.
 
 **Optional scripts for your website**
 
@@ -229,22 +234,22 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension folder |
 | `ELYSIUM_INSTALL_TOKEN` | random | Fixed token for the setup wizard |
 | `ELYSIUM_ALLOW_SCAFFOLD` | dev: on, prod: off | Allow creating extension skeletons from the admin |
-| `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features |
+| `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features (on Windows `claude.exe` and the npm starter `claude.cmd` are found automatically) |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | – | API keys (alternatively set in the admin under **Settings → AI**) |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions (no requests to GitHub) |
 | `ELYSIUM_UPDATE_FEED` | – | Testing only: read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (e.g. `NODE_ENV=development npm run dev`); the installer then prints a warning |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
-**Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). Copy that folder to another machine regularly – local backups do not protect against a failed server.
+**Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). An uploaded file that is already missing on disk does not block backups: it is recorded in the backup's `backup.json`, logged as a warning and named in the admin's backup list. If the whole uploads folder or a larger share of it is missing, the backup fails instead, and the newest backup that still holds a file missing from later ones is never pruned. Copy that folder to another machine regularly – local backups do not protect against a failed server.
 
 ```bash
 npm run cli -- backup            # back up now, e.g. before an update
 npm run cli -- backups           # list backups
-npm run cli -- restore <name>    # restore (with the server stopped)
+npm run cli -- restore <name>    # restore (refuses while the server answers; signs everyone out)
 npm run cli -- update --check    # is there a new version?
 npm run cli -- update            # prepare an update (server stopped; --yes skips the question), then npm start
 npm run cli -- update --rollback # prepare going back to the previous version, then npm start
-npm run cli -- reset-password    # locked out? reset a password
+npm run cli -- reset-password    # locked out? reset a password (a deactivated account stays deactivated unless --activate)
 npm run cli -- help              # all commands
 ```
 
@@ -254,6 +259,9 @@ npm run cli -- help              # all commands
 - **Requirements:** start Elysium CMS with `npm start` (it runs the launcher – also in systemd or pm2) and let it write to its project folder. Elysium CMS looks for new versions on GitHub at most once a day, without sending anything about your installation; `ELYSIUM_UPDATE_CHECK=false` turns that off.
 - **In the terminal:** stop the server, run `npm run cli -- update`, then `npm start` – the launcher swaps the files and checks the new version.
 - **Docker or a Git checkout:** no one-click update – pull the new image, or `git pull` and `npm install`.
+- **Program files changed by hand** (the update page lists them) are replaced by the new version. The old versions then sit in `data/updates/previous/` – but only until the next update, which empties that folder. Copy them somewhere else if you want to keep them.
+- **Admin tabs that were already open** reload once by themselves on the next page change after an update (with a short notice), so they use the new interface.
+- **Your own extensions** in `extensions/` are never replaced. If a new version brings an extension with the same folder name as one of yours, the update stops before changing anything and names the extension. Give your extension a different name (its folder and the `name` inside it), then update again – it then counts as a new extension, so switch it on again under **Settings → Extensions**.
 
 #### Installed before the update assistant (≤ 0.5.x)? Update once by hand
 
@@ -291,6 +299,8 @@ Extensions can add content types, HTTP routes, backend areas with their own reco
 
 Bundled: **forms** (form element with submissions), **webhooks**, **reading-time** (small example) and **ai-pages** (the AI page assistant).
 
+Writes through `ctx.content` run the `…:beforeSave` / `page:beforeDelete` guards of other extensions and fire the usual after-events, just like the REST API (the writing extension's own handlers are skipped). Because that API is synchronous, a guard that answers asynchronously cannot be awaited there and the write is refused – write guards without `async` if they should also apply to the AI assistant.
+
 Extensions run with full rights on the server – only install extensions you trust.
 
 ---
@@ -324,6 +334,8 @@ Issues and pull requests are welcome. Please run `npm test` and `npm run typeche
 ## Security
 
 Please do not report security issues in public issues – see [SECURITY.md](SECURITY.md).
+
+Sign-in protection pauses a sender (an IPv4 address or IPv6 /64; after 20 failures the whole IPv6 /48) for 15 minutes per account instead of locking the account; only failures from at least 10 different networks lock it for everyone. Known limit: when many customers of a provider share one IPv6 /48, someone in that /48 can pause password sign-in to an account for the others in the same /48 for 15 minutes. Passkey sign-in and other connections keep working, and an admin can lift the pause in the user list.
 
 ## License
 

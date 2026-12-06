@@ -258,7 +258,7 @@ const TOOLS: Tool[] = [
   {
     name: 'set_page_translation',
     title: 'Seite übersetzen',
-    description: 'Titel, Adresse und SEO-Angaben einer Seite in einer weiteren Sprache setzen (nicht für die Standardsprache). status „published“ stellt die Übersetzung live und braucht das Veröffentlichungsrecht.',
+    description: 'Titel, Adresse und SEO-Angaben einer Seite in einer weiteren Sprache setzen (nicht für die Standardsprache). status „published“ stellt die Übersetzung live und braucht das Veröffentlichungsrecht, „draft“ nimmt sie offline. Ohne status (bzw. ohne meta) bleibt es beim bisherigen Stand.',
     input: z.object({ pageId: id, lang, title: z.string().min(1).max(200), slug: z.string().min(1).max(80), meta: meta.optional(), status: z.enum(['draft', 'published']).optional() }),
     write: true,
     call: ({ pageId, lang: code, ...body }) => ({ method: 'PUT', url: `/api/admin/pages/${seg(pageId)}/translations/${seg(code)}`, body }),

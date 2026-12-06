@@ -325,11 +325,15 @@ function fromObject(fields: FieldDef[], data: unknown, nested = false): Json {
   return out;
 }
 
+/** Bezieht das Element seinen Inhalt von einem globalen Block? Dann wird er am Block gepflegt, nicht hier. */
+export const isLinked = (el: { settings?: { blockId?: number | null } | null }): boolean => !!el.settings?.blockId;
+
 /**
  * Ein vorhandenes Element so, wie die KI es liest. Elemente, die sie nicht schreiben kann (unbekannter Typ, nur
- * verschachtelte Elemente), erscheinen ohne Inhalt – sie lassen sich behalten oder entfernen, nicht ändern.
+ * verschachtelte Elemente, globaler Block), erscheinen ohne Inhalt – sie lassen sich behalten oder entfernen, nicht ändern.
  */
-export function describeElement(el: { id: number; type: string; data: Json }, usable: Map<string, ContentTypeDef>): Json {
+export function describeElement(el: { id: number; type: string; data: Json; settings?: { blockId?: number | null } | null }, usable: Map<string, ContentTypeDef>): Json {
+  if (isLinked(el)) return { id: el.id, type: el.type, hinweis: 'Inhalt nicht änderbar (globaler Block) – bleibt, wie er ist, oder wird entfernt' };
   const type = usable.get(el.type);
   if (!type) return { id: el.id, type: el.type, hinweis: 'Inhalt nicht änderbar – bleibt, wie er ist, oder wird entfernt' };
   return { id: el.id, type: el.type, data: fromObject(type.fields, el.data) };

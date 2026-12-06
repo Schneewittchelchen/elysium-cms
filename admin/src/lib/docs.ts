@@ -320,6 +320,7 @@ export function buildDocs(origin: string): DocChapter[] {
             { list: ['Unter **Veröffentlichungen** eine anlegen und Seiten oder Datensätze hinzufügen – oder direkt im Editor: Status der Seite → „Gemeinsam veröffentlichen“.', 'Die Liste zeigt vorab, was passieren wird: **geht online**, **wird aktualisiert** oder **keine Änderung**.', '„Jetzt veröffentlichen“ – oder **Termin** setzen („Montag, 9 Uhr“).'] },
             { p: 'Veröffentlicht wird der Stand, den die Einträge in dem Moment haben; bis dahin arbeitest du normal weiter. Es gilt ganz oder gar nicht: Scheitert ein Eintrag (z. B. ein Pflichtfeld fehlt), geht nichts online.' },
             { note: 'Ein Termin läuft mit den Rechten der Person, die ihn gesetzt hat – so, wie sie zum Zeitpunkt der Veröffentlichung sind. Klappt es nicht, steht der Grund an der Veröffentlichung.' },
+            { p: 'Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.' },
           ],
         },
         {
@@ -560,7 +561,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Tokens',
           lead: 'Anlegen unter „Einstellungen → API-Zugriff“. Mitschicken als `Authorization: Bearer mdt_…`.',
-          blocks: [{ table: [['Delivery', 'veröffentlichte Inhalte'], ['Preview', 'zusätzlich Entwürfe mit `?preview=1`'], ['Agent', 'KI-Agenten lesen und pflegen über MCP'], ['Agent · nur lesen', 'KI-Agenten lesen über MCP']], head: ['Typ', 'Wofür'] }, { note: 'Ein Token wird nur einmal beim Anlegen angezeigt.' }],
+          blocks: [{ table: [['Delivery', 'veröffentlichte Inhalte'], ['Preview', 'zusätzlich Entwürfe mit `?preview=1`'], ['Agent', 'KI-Agenten lesen und pflegen über MCP'], ['Agent · nur lesen', 'KI-Agenten lesen über MCP']], head: ['Typ', 'Wofür'] }, { note: 'Ein Token wird nur einmal beim Anlegen angezeigt.' }, { note: 'Zum Anlegen fragt Elysium nach deinem Passwort. Die Agent- und Preview-Tokens eines Kontos werden widerrufen, wenn es sein Passwort ändert, die Authenticator-App einschaltet oder einen Passkey entfernt – und wenn ein Administrator Passwort oder Anmeldeschutz zurücksetzt. Delivery-Tokens bleiben. Zeigt deine Website Entwürfe, braucht sie danach einen neuen Preview-Token. Ohne Administrator-Rolle siehst du nur deine eigenen Tokens.' }],
         },
         {
           title: 'Webhooks',
