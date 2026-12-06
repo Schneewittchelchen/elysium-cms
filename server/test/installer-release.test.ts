@@ -1,0 +1,267 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ROOT_DIR } from '../src/config';
+import { changedCoreFiles, readManifest } from '../src/core/update-files';
+import { APP_VERSION } from '../src/lib/version';
+
+/**
+ * Installer (`packages/create-elysium-cms`): installiert standardmäßig das neueste geprüfte Release-Paket und legt
+ * dessen Manifest nach `.elysium/manifest.json`; `--from-source` kopiert wie bisher den Stand, aus dem er läuft.
+ *
+ * Die Releases kommen aus einer lokalen Liste (`ELYSIUM_UPDATE_FEED`) mit `file://`-Adressen – kein Netz.
+ * `ELYSIUM_INSTALLER_SKIP_NPM=1` lässt die npm-Schritte (Abhängigkeiten, Oberfläche bauen, Datenbank) aus und nennt
+ * nur, was gelaufen wäre: Ein echtes `npm install` pro Testfall wäre langsam und bräuchte Netz.
+ */
+
+const INSTALLER = path.join(ROOT_DIR, 'packages', 'create-elysium-cms', 'index.mjs');
+const sha256 = (data: Buffer | string) => crypto.createHash('sha256').update(data).digest('hex');
+
+type ReleaseModule = {
+  pickRelease: (raw: unknown[], opts?: { feed?: boolean }) => { version: string } | null;
+  allowedDownloadUrl: (url: string) => URL | null;
+  extractRelease: (tarball: string, intoDir: string, expectedRoot: string) => Promise<string>;
+  verifyChecksum: (tarball: string, line: string) => Promise<void>;
+};
+const loadModule = async () => (await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'create-elysium-cms', 'release.mjs')).href)) as ReleaseModule;
+
+let work: string;
+beforeAll(() => {
+  work = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-installer-'));
+});
+afterAll(() => {
+  fs.rmSync(work, { recursive: true, force: true });
+});
+
+let counter = 0;
+const fresh = (name: string) => fs.mkdtempSync(path.join(work, `${name}-${++counter}-`));
+
+function writeConfig(dir: string) {
+  const file = path.join(dir, 'install.json');
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ site: { name: 'Test' }, port: 4999, admin: { name: 'Ada', email: 'ada@example.com', password: 'ein-langes-passwort' }, demoContent: false }),
+  );
+  return file;
+}
+
+/** Startet den Installer unbeaufsichtigt; gibt Exit-Code, Ausgabe und Zielordner zurück */
+function install(extraArgs: string[], env: Record<string, string> = {}) {
+  const dir = fresh('run');
+  const target = path.join(dir, 'site');
+  const base = { ...process.env };
+  delete base.ELYSIUM_UPDATE_FEED;
+  const res = spawnSync('node', [INSTALLER, target, '--config', writeConfig(dir), '--no-start', ...extraArgs], {
+    cwd: dir,
+    env: { ...base, NODE_ENV: 'test', ELYSIUM_INSTALLER_SKIP_NPM: '1', ...env },
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
+  return { status: res.status, output: `${res.stdout}\n${res.stderr}`, target };
+}
+
+type FakeFile = Record<string, string>;
+/**
+ * Baut ein kleines Release-Paket wie `build-release.mjs` (Wurzelordner, Manifest, Prüfsumme) – schnell und mit
+ * frei wählbarem Inhalt. Gibt den Ordner mit den drei Dateien zurück.
+ */
+function fakePackage(version: string, files: FakeFile, { tamper = false } = {}) {
+  const out = fresh(`pkg-${version}`);
+  const stage = fresh('stage');
+  const root = `elysium-cms-${version}`;
+  const manifest: Record<string, string> = {};
+  for (const [file, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(stage, root, file)), { recursive: true });
+    fs.writeFileSync(path.join(stage, root, file), content);
+    manifest[file] = sha256(content);
+  }
+  const tarball = path.join(out, `${root}.tar.gz`);
+  execFileSync('tar', ['-czf', tarball, '-C', stage, root], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, createdAt: new Date().toISOString(), files: manifest }));
+  const hash = tamper ? '0'.repeat(64) : sha256(fs.readFileSync(tarball));
+  fs.writeFileSync(`${tarball}.sha256`, `${hash}  ${root}.tar.gz\n`);
+  return out;
+}
+
+const pkgJson = (version: string) => `${JSON.stringify({ name: 'elysium-cms', version, private: true, scripts: { start: 'node x' } }, null, 2)}\n`;
+
+/** Ein Release-Eintrag wie von der GitHub-API, mit Adressen auf die Dateien in `dir` */
+function release(version: string, dir: string | null, extra: Record<string, unknown> = {}) {
+  const asset = (name: string) => ({ name, browser_download_url: dir ? pathToFileURL(path.join(dir, name)).href : `https://example.invalid/${name}` });
+  return {
+    tag_name: `v${version}`,
+    draft: false,
+    prerelease: version.includes('-'),
+    body: '',
+    assets: [asset(`elysium-cms-${version}.tar.gz`), asset(`elysium-cms-${version}.tar.gz.sha256`), asset('manifest.json')],
+    ...extra,
+  };
+}
+
+function writeFeed(releases: unknown[]) {
+  const file = path.join(fresh('feed'), 'feed.json');
+  fs.writeFileSync(file, JSON.stringify(releases));
+  return file;
+}
+
+describe('Installer: Release-Paket', { timeout: 120_000 }, () => {
+  it('--from-source kopiert den Stand des Repos und legt kein Manifest an', () => {
+    const { status, output, target } = install(['--from-source']);
+    expect(status, output).toBe(0);
+    expect(fs.existsSync(path.join(target, 'server', 'src', 'index.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(target, '.elysium', 'manifest.json'))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8')).name).toBe('site');
+    expect(fs.readFileSync(path.join(target, '.env'), 'utf8')).toContain('PORT=4999');
+  });
+
+  it('installiert das Release-Paket aus der Liste und legt sein Manifest bei', () => {
+    const out = fresh('release');
+    execFileSync('node', [path.join(ROOT_DIR, 'scripts', 'build-release.mjs'), out], { cwd: ROOT_DIR, env: { ...process.env, ELYSIUM_SKIP_ADMIN_BUILD: '1' }, stdio: 'pipe' });
+    const { status, output, target } = install([], { ELYSIUM_UPDATE_FEED: writeFeed([release(APP_VERSION, out)]) });
+    expect(status, output).toBe(0);
+    const manifest = readManifest(path.join(target, '.elysium', 'manifest.json'));
+    expect(manifest?.version).toBe(APP_VERSION);
+    expect(fs.existsSync(path.join(target, 'server', 'src', 'index.ts'))).toBe(true);
+    const pkg = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8')) as { name: string; version: string };
+    expect(pkg.name).toBe('site');
+    expect(pkg.version).toBe(APP_VERSION);
+    expect(fs.readFileSync(path.join(target, '.env'), 'utf8')).toContain('PORT=4999');
+    // Nichts vom Entpacken bleibt liegen
+    expect(fs.readdirSync(target).filter((f) => f.startsWith('.elysium-'))).toEqual([]);
+    // Lock-Datei vorhanden → npm ci; ohne gebaute Oberfläche (ELYSIUM_SKIP_ADMIN_BUILD) wird sie gebaut
+    expect(output).toContain('npm ci');
+    expect(output).toContain('npm run build');
+    return changedCoreFiles(target, manifest).then((changed) => expect(changed).toEqual([]));
+  });
+
+  it('nimmt das neueste stabile Release und baut die Oberfläche nicht neu, wenn sie im Paket liegt', () => {
+    const stable = fakePackage('0.6.0', { 'package.json': pkgJson('0.6.0'), 'admin/dist/index.html': '<!doctype html>', 'server/x.ts': 'x' });
+    const beta = fakePackage('0.7.0-beta', { 'package.json': pkgJson('0.7.0-beta'), 'server/x.ts': 'beta' });
+    const feed = writeFeed([
+      release('0.7.0-beta', beta),
+      release('0.6.0', stable),
+      release('0.8.0', stable, { draft: true }),
+      { ...release('0.9.0', stable), assets: [] },
+    ]);
+    const { status, output, target } = install([], { ELYSIUM_UPDATE_FEED: feed });
+    expect(status, output).toBe(0);
+    expect(readManifest(path.join(target, '.elysium', 'manifest.json'))?.version).toBe('0.6.0');
+    expect(fs.readFileSync(path.join(target, 'server', 'x.ts'), 'utf8')).toBe('x');
+    expect(output).not.toContain('npm run build');
+    expect(output).toContain('npm install'); // ohne Lock-Datei
+  });
+
+  it('fällt auf den mitgelieferten Stand zurück, wenn die Prüfsumme nicht stimmt', () => {
+    const bad = fakePackage('0.6.0', { 'package.json': pkgJson('0.6.0') }, { tamper: true });
+    const { status, output, target } = install([], { ELYSIUM_UPDATE_FEED: writeFeed([release('0.6.0', bad)]) });
+    expect(status, output).toBe(0);
+    expect(output).toContain('beschädigt');
+    expect(fs.existsSync(path.join(target, '.elysium', 'manifest.json'))).toBe(false);
+    expect(fs.existsSync(path.join(target, 'server', 'src', 'index.ts'))).toBe(true);
+  });
+
+  it('fällt auf den mitgelieferten Stand zurück, wenn es noch kein Release-Paket gibt', () => {
+    const { status, output, target } = install([], { ELYSIUM_UPDATE_FEED: writeFeed([]) });
+    expect(status, output).toBe(0);
+    expect(output).toContain('noch kein');
+    expect(fs.existsSync(path.join(target, 'server', 'src', 'index.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(target, '.elysium', 'manifest.json'))).toBe(false);
+  });
+});
+
+describe('Installer: Bausteine', () => {
+  it('pickRelease: stabil vor Pre-Release, ohne Entwürfe und unvollständige Pakete', async () => {
+    const { pickRelease } = await loadModule();
+    const https = (v: string, extra: Record<string, unknown> = {}) => ({
+      ...release(v, null),
+      assets: ['elysium-cms-%s.tar.gz', 'elysium-cms-%s.tar.gz.sha256', 'manifest.json'].map((n) => ({
+        name: n.replace('%s', v),
+        browser_download_url: `https://github.com/Schneewittchelchen/elysium-cms/releases/download/v${v}/${n.replace('%s', v)}`,
+      })),
+      ...extra,
+    });
+    expect(pickRelease([https('0.7.0-beta'), https('0.6.0'), https('0.5.1')])?.version).toBe('0.6.0');
+    expect(pickRelease([https('0.6.0-beta.2'), https('0.6.0-beta.10')])?.version).toBe('0.6.0-beta.10');
+    expect(pickRelease([https('0.9.0', { draft: true }), { ...https('0.8.0'), assets: [] }, https('0.6.0')])?.version).toBe('0.6.0');
+    expect(pickRelease([{ ...https('0.6.0'), tag_name: 'nightly' }])).toBeNull();
+    expect(pickRelease([])).toBeNull();
+    // Ohne Liste aus einer Datei nur https-Adressen
+    expect(pickRelease([release('0.6.0', fresh('x'))])).toBeNull();
+    expect(pickRelease([release('0.6.0', fresh('x'))], { feed: true })?.version).toBe('0.6.0');
+  });
+
+  it('allowedDownloadUrl: nur https von den Releases auf GitHub', async () => {
+    const { allowedDownloadUrl } = await loadModule();
+    const ok = 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0/manifest.json';
+    expect(allowedDownloadUrl(ok)?.href).toBe(ok);
+    expect(allowedDownloadUrl(ok.replace('https:', 'http:'))).toBeNull();
+    expect(allowedDownloadUrl('https://evil.example/Schneewittchelchen/elysium-cms/releases/download/x')).toBeNull();
+    expect(allowedDownloadUrl('https://user:pw@github.com/Schneewittchelchen/elysium-cms/releases/download/x')).toBeNull();
+    expect(allowedDownloadUrl('https://github.com/Schneewittchelchen/elysium-cms/releases/download/../../other/x')).toBeNull();
+    expect(allowedDownloadUrl('https://github.com/Schneewittchelchen/elysium-cms/releases/download/v1/%2e%2e%2fx')).toBeNull();
+  });
+
+  it('verifyChecksum lehnt ein verändertes Paket ab', async () => {
+    const { verifyChecksum } = await loadModule();
+    const file = path.join(fresh('sum'), 'a.tar.gz');
+    fs.writeFileSync(file, 'inhalt');
+    await expect(verifyChecksum(file, `${sha256('inhalt')}  a.tar.gz`)).resolves.toBeUndefined();
+    await expect(verifyChecksum(file, `${sha256('anders')}  a.tar.gz`)).rejects.toThrow(/beschädigt/);
+    await expect(verifyChecksum(file, 'kaputt')).rejects.toThrow(/beschädigt/);
+  });
+
+  it('extractRelease lehnt Pfade nach draußen, Verweise und fremde Wurzelordner ab', async () => {
+    const { extractRelease } = await loadModule();
+    const tarOf = (build: (stage: string) => string[], extraArgs: string[] = []) => {
+      const stage = fresh('stage');
+      const names = build(stage);
+      const tarball = path.join(fresh('tar'), 'p.tar.gz');
+      execFileSync('tar', ['-czf', tarball, ...extraArgs, '-C', stage, ...names], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+      return tarball;
+    };
+    // Gutes Paket
+    const good = tarOf((stage) => {
+      fs.mkdirSync(path.join(stage, 'elysium-cms-1.0.0'));
+      fs.writeFileSync(path.join(stage, 'elysium-cms-1.0.0', 'a.txt'), 'a');
+      return ['elysium-cms-1.0.0'];
+    });
+    const into = fresh('into');
+    const root = await extractRelease(good, into, 'elysium-cms-1.0.0');
+    expect(fs.readFileSync(path.join(root, 'a.txt'), 'utf8')).toBe('a');
+    await expect(extractRelease(good, fresh('into'), 'elysium-cms-2.0.0')).rejects.toThrow();
+
+    // Verweis im Paket
+    const link = tarOf((stage) => {
+      fs.mkdirSync(path.join(stage, 'elysium-cms-1.0.0'));
+      fs.symlinkSync('/etc/passwd', path.join(stage, 'elysium-cms-1.0.0', 'link'));
+      return ['elysium-cms-1.0.0'];
+    });
+    const linkInto = fresh('into');
+    await expect(extractRelease(link, linkInto, 'elysium-cms-1.0.0')).rejects.toThrow();
+    expect(fs.readdirSync(linkInto)).toEqual([]);
+
+    // Pfad mit „..“ (mit -P bleibt er im Archiv stehen)
+    const outside = tarOf((stage) => {
+      fs.mkdirSync(path.join(stage, 'elysium-cms-1.0.0'));
+      fs.writeFileSync(path.join(stage, 'evil.txt'), 'x');
+      return ['elysium-cms-1.0.0/../evil.txt'];
+    }, ['-P']);
+    const outsideInto = fresh('into');
+    await expect(extractRelease(outside, path.join(outsideInto, 'sub'), 'elysium-cms-1.0.0')).rejects.toThrow();
+    expect(fs.existsSync(path.join(outsideInto, 'evil.txt'))).toBe(false);
+
+    // Zwei Wurzelordner
+    const two = tarOf((stage) => {
+      for (const d of ['elysium-cms-1.0.0', 'other']) {
+        fs.mkdirSync(path.join(stage, d));
+        fs.writeFileSync(path.join(stage, d, 'a.txt'), 'a');
+      }
+      return ['elysium-cms-1.0.0', 'other'];
+    });
+    await expect(extractRelease(two, fresh('into'), 'elysium-cms-1.0.0')).rejects.toThrow();
+  });
+});

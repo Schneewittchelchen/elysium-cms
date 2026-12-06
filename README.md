@@ -69,7 +69,9 @@ npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site
 
 `--allow-git=all` is needed because npm 12 and newer only install packages straight from GitHub when you allow it.
 
-The installer asks for the site name, port, frontend URLs (optional), your admin account, whether to add example pages, and which bundled extensions to turn on. It then copies the project into `my-site`, installs dependencies, builds the admin interface, sets up the database and – if you like – starts Elysium CMS and opens it in your browser.
+The installer asks for the site name, port, frontend URLs (optional), your admin account, whether to add example pages, and which bundled extensions to turn on. It then downloads the latest released version, checks it against its checksum, unpacks it into `my-site`, installs dependencies, sets up the database and – if you like – starts Elysium CMS and opens it in your browser. The release package comes with the admin interface already built and with a list of its files (`.elysium/manifest.json`), which the update assistant uses later.
+
+If no release package can be downloaded (offline, GitHub's rate limit, or no release published yet), the installer says so and offers to install the version it was delivered with instead (unattended: it does so automatically, with a warning). That works the same; only the first update can't tell whether program files were changed by hand. `--from-source` skips the download and installs the delivered version right away (for development).
 
 Unattended (CI, servers):
 
