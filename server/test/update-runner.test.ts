@@ -12,7 +12,7 @@ import { BackupService } from '../src/core/backups';
 import { ExtensionManager } from '../src/extensions/manager';
 import { UpdateService } from '../src/core/updates';
 import { allowedDownloadUrl, defaultDownload, nodeSatisfies, runTrialServer, type UpdateRunnerOptions } from '../src/core/update-runner';
-import { UpdateError } from '../src/core/update-files';
+import { UpdateError, changedCoreFiles, readManifest } from '../src/core/update-files';
 import { defineExtension, type ExtensionDefinition } from '../src/extensions/sdk';
 
 /**
@@ -106,13 +106,22 @@ const brokenExtension: ExtensionDefinition = defineExtension({
 });
 
 async function setup(
-  opts: { runner?: Partial<UpdateRunnerOptions>; body?: string; config?: Record<string, unknown>; projectManifest?: Record<string, string>; extensions?: ExtensionDefinition[] } = {},
+  opts: {
+    runner?: Partial<UpdateRunnerOptions>;
+    body?: string;
+    config?: Record<string, unknown>;
+    projectManifest?: Record<string, string>;
+    extensions?: ExtensionDefinition[];
+    releases?: unknown[];
+    projectPackage?: Record<string, unknown>;
+  } = {},
 ) {
   const project = tmp();
   // Eigene Extension (mit eigenem node_modules) neben dem Programm, dazu .env
   write(path.join(project, 'extensions/own/README.md'), 'eigene Extension\n');
   write(path.join(project, 'extensions/own/node_modules/dep/index.js'), 'module.exports = 1;\n');
   write(path.join(project, '.env'), 'LOG_LEVEL=warn\n');
+  if (opts.projectPackage) write(path.join(project, 'package.json'), `${JSON.stringify(opts.projectPackage, null, 2)}\n`);
   if (opts.projectManifest) write(path.join(project, '.elysium/manifest.json'), JSON.stringify({ version: INSTALLED, createdAt: '2026-01-01T00:00:00Z', files: opts.projectManifest }));
   const exit = vi.fn();
   // Merkt sich, ob die eigene Extension während des Probelaufs im Nebenordner lag (ohne node_modules)
@@ -124,7 +133,7 @@ async function setup(
   });
   t = await createTestApp({
     config: { projectDir: project, launcher: true, extensionsDir: path.join(project, 'extensions'), ...opts.config },
-    fetchReleases: async () => [feedRelease(opts.body)],
+    fetchReleases: async () => opts.releases ?? [feedRelease(opts.body)],
     installedVersion: INSTALLED,
     extensions: [formExtension, ...(opts.extensions ?? [])],
     updateRunner: { download: fromRelease, install: async () => {}, trial, exit, ...opts.runner },
@@ -201,6 +210,91 @@ describe('Update ausführen', () => {
     expect((await start()).statusCode).toBe(202);
     await settle(exit);
     expect(readJson(path.join(updates, 'handover.json')).files.sort()).toEqual(['package.json', 'server/src/alt.ts']);
+  }, 60_000);
+
+  it('behält den Namen der Installation in package.json und package-lock.json (der Installer setzt den Ordnernamen)', async () => {
+    const { exit, updates } = await setup({ projectPackage: { name: 'meine-website', version: INSTALLED, private: true } });
+    expect((await start()).statusCode).toBe(202);
+    expect((await settle(exit)).error).toBeNull();
+    const staged = readJson(path.join(updates, 'handover.json')).staged as string;
+    const pkg = readJson(path.join(staged, 'package.json'));
+    expect(pkg.name).toBe('meine-website');
+    expect(pkg.version).toBe(V);
+    // Nur der Name ist anders: gegen das Manifest der neuen Version gilt die Datei als unverändert
+    expect(Object.keys(pkg)[0]).toBe('name');
+    const manifest = readManifest(path.join(staged, '.elysium/manifest.json'));
+    expect(await changedCoreFiles(staged, manifest)).toEqual([]);
+    if (fs.existsSync(path.join(staged, 'package-lock.json'))) {
+      const lock = readJson(path.join(staged, 'package-lock.json'));
+      expect(lock.name).toBe('meine-website');
+      expect(lock.packages[''].name).toBe('meine-website');
+    }
+  }, 60_000);
+
+  it('ohne NODE_ENV=test/development: nur von GitHub herunterladen (eine fremde Adresse wird abgelehnt, ohne Anfrage)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const foreign = { ...feedRelease(), assets: feedRelease().assets.map((a) => ({ ...a, browser_download_url: `https://example.com/${a.name}` })) };
+    // download: undefined → der eingebaute Download mit seinen Regeln
+    const { exit, updates } = await setup({ config: { updateTesting: false }, releases: [foreign], runner: { download: undefined } });
+    expect((await start()).statusCode).toBe(202);
+    const p = await settle(exit);
+    expect(p.error?.code).toBe('download');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+  }, 60_000);
+
+  it('Sicherung scheitert → backup, Sperre wieder aus, keine Übergabe', async () => {
+    const { exit, updates } = await setup();
+    vi.spyOn(t!.ctx.backups, 'create').mockRejectedValue(new Error('Platte kaputt'));
+    expect((await start()).statusCode).toBe(202);
+    const p = await settle(exit);
+    expect(p.error?.code).toBe('backup');
+    expect(t!.ctx.updateRunner.locked).toBe(false);
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+    expect(exit).not.toHaveBeenCalled();
+    // Speichern geht wieder
+    const form = await t!.app.inject({ method: 'POST', url: '/api/ext/testform/submit', payload: { name: 'x' } });
+    expect(form.statusCode).toBe(200);
+  }, 60_000);
+
+  it('Fehler beim Aufräumen nach einem Fehler → Sperre trotzdem aus, Fehler gemeldet, kein Absturz', async () => {
+    const { exit, updates } = await setup();
+    // Nach der Übergabe scheitert das Protokoll des Ablaufs (last-run.json ist ein Ordner) …
+    write(path.join(updates, 'last-run.json', 'im-weg'), 'x');
+    // … und auch das Entfernen der Übergabe
+    const rmSync = fs.rmSync;
+    vi.spyOn(fs, 'rmSync').mockImplementation((file, options) => {
+      if (String(file).endsWith('handover.json')) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+      return rmSync(file, options);
+    });
+    expect((await start()).statusCode).toBe(202);
+    const p = await settle(exit);
+    await t!.ctx.updateRunner.idle();
+    expect(p.error).not.toBeNull();
+    // Das Entfernen der Übergabe ist wirklich gescheitert (sonst prüfte der Test nichts)
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(true);
+    expect(t!.ctx.updateRunner.locked).toBe(false);
+    expect(exit).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    fs.rmSync(path.join(updates, 'handover.json'));
+    expect((await t!.app.inject({ method: 'POST', url: '/api/ext/testform/submit', payload: { name: 'x' } })).statusCode).toBe(200);
+  }, 60_000);
+
+  it('läuft gerade eine andere Sicherung, wird erst gewartet – Speichern bleibt so lange erlaubt', async () => {
+    const { exit } = await setup();
+    const backups = t!.ctx.backups as unknown as { running: boolean };
+    backups.running = true;
+    cleanups.push(() => (backups.running = false));
+    expect((await start()).statusCode).toBe(202);
+    for (let i = 0; i < 400 && t!.ctx.updateRunner.progress?.step !== 'backup'; i++) await new Promise((r) => setTimeout(r, 25));
+    expect(t!.ctx.updateRunner.progress?.step).toBe('backup');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(t!.ctx.updateRunner.locked).toBe(false);
+    expect((await t!.app.inject({ method: 'POST', url: '/api/ext/testform/submit', payload: { name: 'x' } })).statusCode).toBe(200);
+    backups.running = false;
+    const p = await settle(exit);
+    expect(p.error).toBeNull();
+    expect(t!.ctx.updateRunner.locked).toBe(true);
   }, 60_000);
 
   it('falsche Prüfsumme → checksum, Download-Ordner weg, keine Übergabe', async () => {

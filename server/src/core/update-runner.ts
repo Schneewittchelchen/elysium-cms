@@ -156,11 +156,32 @@ function within(p: string, dir: string) {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
+/**
+ * Schreibt über eine Zwischendatei und sorgt dafür, dass der Inhalt auf der Platte ist, bevor er zählt (fsync der
+ * Datei, dann Umbenennen, dann fsync des Ordners) – die Übergabe muss auch einen Stromausfall überstehen. Den Ordner
+ * zu synchronisieren geht nicht überall (Windows): dann ohne.
+ */
 function writeJson(file: string, data: unknown) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`);
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeSync(fd, `${JSON.stringify(data, null, 2)}\n`);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
   fs.renameSync(tmp, file);
+  let dirFd: number | undefined;
+  try {
+    dirFd = fs.openSync(dir, 'r');
+    fs.fsyncSync(dirFd);
+  } catch {
+    // Ordner lassen sich hier nicht synchronisieren (z. B. EPERM/EISDIR unter Windows) – die Datei selbst ist geschrieben
+  } finally {
+    if (dirFd !== undefined) fs.closeSync(dirFd);
+  }
 }
 
 const formatBytes = (n: number) =>
@@ -521,7 +542,7 @@ export class UpdateRunner {
     if (!release?.assets) throw notFound(MESSAGES.unknownVersion);
     if (release.breaking && !opts.acceptBreaking) throw new HttpError(422, 'breaking', MESSAGES.breaking);
     this.begin(release.version, 'check');
-    this.task = this.runUpdate(release, opts.userId).finally(() => (this.task = null));
+    this.task = this.guard(this.runUpdate(release, opts.userId), release.version);
   }
 
   /**
@@ -543,7 +564,7 @@ export class UpdateRunner {
     const backup = this.rollbackBackup();
     if (backup === false) throw new HttpError(409, 'not-allowed', MESSAGES.noBackup);
     this.begin(target, 'handover');
-    this.task = this.runRollback(target, backup, userId).finally(() => (this.task = null));
+    this.task = this.guard(this.runRollback(target, backup, userId), target);
   }
 
   /**
@@ -597,6 +618,28 @@ export class UpdateRunner {
       // nicht lesbar – dann gibt es dort auch nichts zu lösen
     }
     return out;
+  }
+
+  /**
+   * Letztes Netz um einen Ablauf: Wirft er trotz allem (etwa ein Fehler beim Aufräumen nach einem Fehler), bleiben
+   * Sperre und „läuft“ nicht für immer hängen – und die Ablehnung bleibt nicht unbehandelt (das beendete Node 22 samt
+   * Server, und mit ihm den Wächter).
+   */
+  private guard(task: Promise<void>, version: string): Promise<void> {
+    return task
+      .catch((err: unknown) => {
+        try {
+          this.deps.log.error({ err, version }, 'Update: unerwarteter Fehler im Ablauf');
+        } catch {
+          // nicht einmal das Log geht – Sperre trotzdem lösen
+        }
+        this.lock = false;
+        this.active = false;
+        if (this.current && !this.current.error) this.current.error = { code: 'install', message: MESSAGES.install };
+      })
+      .finally(() => {
+        this.task = null;
+      });
   }
 
   private begin(version: string, step: UpdateStep) {
@@ -673,6 +716,7 @@ export class UpdateRunner {
       // Das neue Manifest gehört nach dem Tausch zur Installation (Grundlage für „geänderte Kerndateien“)
       fs.mkdirSync(path.join(staged, '.elysium'), { recursive: true });
       fs.copyFileSync(files.manifest, path.join(staged, '.elysium', 'manifest.json'));
+      this.keepProjectName(staged);
       const own = this.copyOwnExtensions(staged, manifest);
       const envFile = path.join(this.deps.config.projectDir, '.env');
       if (fs.existsSync(envFile)) fs.copyFileSync(envFile, path.join(staged, '.env'));
@@ -708,10 +752,13 @@ export class UpdateRunner {
       for (const dir of own.copies) await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 3 });
       fs.rmSync(path.join(staged, '.env'), { force: true });
 
-      // 5. Sperre und Sicherung – ab hier nur noch Sekunden bis zum Neustart
+      // 5. Sperre und Sicherung – ab hier nur noch Sekunden bis zum Neustart. Läuft gerade eine andere Sicherung (z. B.
+      // die tägliche), erst auf sie warten: So lange darf noch gespeichert werden.
       this.step('backup');
+      const deadline = Date.now() + BACKUP_WAIT_MS;
+      await this.waitForBackups(deadline);
       this.lock = true;
-      const backup = await this.createBackup(version);
+      const backup = await this.createBackup(version, deadline);
 
       // 6. Übergabe an den Wächter
       this.step('handover');
@@ -738,19 +785,29 @@ export class UpdateRunner {
       this.safeAudit(userId, 'system.update.start', `Update auf Version ${version} vorbereitet und zur Probe gestartet – Elysium CMS startet neu`);
       this.restart();
     } catch (err) {
-      dropLinks();
       const failure = this.explain(err);
-      this.deps.log.error({ err, version, step: this.current?.step }, 'Update abgebrochen');
-      if (handoverWritten) fs.rmSync(handoverFile, { force: true });
-      this.lock = false;
-      // Erst aufräumen, dann den Fehler zeigen – wer ihn sieht, kann sofort neu starten
+      // Aufräumen darf selbst scheitern (Rechte, Datei gesperrt) – die Sperre wird trotzdem gelöst
+      try {
+        this.deps.log.error({ err, version, step: this.current?.step }, 'Update abgebrochen');
+        dropLinks();
+        if (handoverWritten) fs.rmSync(handoverFile, { force: true });
+      } catch (cleanupErr) {
+        this.deps.log.error({ err: cleanupErr, version }, 'Update: Aufräumen nach dem Abbruch hat nicht ganz geklappt');
+      } finally {
+        this.lock = false;
+      }
+      // Erst aufräumen, dann den Fehler zeigen – wer ihn sieht, kann sofort neu starten (removeDir wirft nie)
       await this.removeDir(workDir);
       await this.removeDir(trialDir);
       this.safeAudit(userId, 'system.update.failed', `Update auf Version ${version} abgebrochen: ${failure.message}`);
       if (this.current) this.current.error = failure;
       this.active = false;
     } finally {
-      dropLinks();
+      try {
+        dropLinks();
+      } catch (err) {
+        this.deps.log.error({ err }, 'Update: Verknüpfungen ließen sich nicht entfernen');
+      }
       await this.removeDir(trialDir);
     }
   }
@@ -920,8 +977,12 @@ export class UpdateRunner {
     if (!running) throw new UpdateError('trial', 'Probelauf nicht gesund');
   }
 
-  private async createBackup(version: string) {
-    const end = Date.now() + BACKUP_WAIT_MS;
+  /** Bis `deadline` warten, bis keine andere Sicherung mehr läuft (danach versucht es `createBackup` trotzdem) */
+  private async waitForBackups(deadline: number) {
+    while (this.deps.backups.busy && Date.now() < deadline) await sleep(500, undefined, { signal: this.abort.signal });
+  }
+
+  private async createBackup(version: string, end: number) {
     for (;;) {
       try {
         return await this.deps.backups.create('update', `vor Update auf ${version}`);
@@ -934,6 +995,43 @@ export class UpdateRunner {
         throw new UpdateError((err as NodeJS.ErrnoException)?.code === 'ENOSPC' ? 'space' : 'backup', (err as Error)?.message);
       }
     }
+  }
+
+  /**
+   * Der Installer setzt den Ordnernamen als `name` in die package.json; das Release-Paket heißt „elysium-cms“. Damit
+   * ein Update den Namen nicht zurücksetzt, bekommt die neue Version den Namen der Installation – in package.json und
+   * package-lock.json (vor `npm ci`, damit beide zusammenpassen). Für „geänderte Programmdateien“ zählt `name` nicht.
+   */
+  private keepProjectName(staged: string) {
+    let name: unknown;
+    try {
+      name = (JSON.parse(fs.readFileSync(path.join(this.deps.config.projectDir, 'package.json'), 'utf8')) as { name?: unknown }).name;
+    } catch {
+      return; // keine oder unlesbare package.json: Name des Release-Pakets bleibt
+    }
+    if (typeof name !== 'string' || !name.trim()) return;
+    /** Datei nur neu schreiben, wenn sich etwas ändert (Format wie npm und das Release-Paket: 2 Leerzeichen) */
+    const rewrite = (file: string, change: (data: Record<string, unknown>) => boolean) => {
+      let data: Record<string, unknown>;
+      try {
+        data = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+      if (data && typeof data === 'object' && change(data)) fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+    };
+    rewrite(path.join(staged, 'package.json'), (pkg) => {
+      if (pkg.name === name) return false;
+      pkg.name = name; // bleibt an seiner Stelle
+      return true;
+    });
+    rewrite(path.join(staged, 'package-lock.json'), (lock) => {
+      const root = (lock.packages as Record<string, Record<string, unknown>> | undefined)?.[''];
+      if (lock.name === name && (!root || root.name === name)) return false;
+      lock.name = name;
+      if (root && typeof root === 'object') root.name = name;
+      return true;
+    });
   }
 
   /** Programmdateien der laufenden Version: laut Manifest der Installation – ohne dieses die des neuen Manifests */

@@ -134,6 +134,11 @@ export class BackupService {
     return backupsDir(this.paths);
   }
 
+  /** Läuft gerade eine Sicherung? (Der Update-Ablauf wartet darauf, bevor er das Speichern sperrt.) */
+  get busy(): boolean {
+    return this.running;
+  }
+
   settings(): BackupSettings {
     const s = this.store.get<Partial<BackupSettings>>('backups', {});
     return { auto: s.auto !== false, keep: Math.min(Math.max(Math.round(Number(s.keep) || 7), 1), 60) };
