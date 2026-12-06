@@ -17,14 +17,14 @@ It is built with TypeScript (Fastify, SQLite, Vue 3) and runs as a single Node.j
 Elysium CMS was designed from the start for a world where people and AI work on content together:
 
 - **AI works for editors, not around them.** The assistant proposes, you decide: every change is shown as a plan or a draft first, and every step can be undone.
-- **AI has exactly your rights.** It can only touch what the person using it may touch – the same roles, page areas and publish rights apply, and every change lands in the activity log.
+- **AI has exactly your rights.** It can only touch what the person using it may touch – the same roles and page areas apply, and every change lands in the activity log.
 - **AI agents are first-class users.** The built-in MCP server lets Claude, Cursor or your own agent read and edit content through the same checks as the admin.
 - **Content is structured, never HTML soup.** Pages, elements and rich text are plain JSON with typed fields, so models can read and write them reliably.
 - **Your choice of provider:** Claude Code or Codex on your server (no API key), or Anthropic, OpenAI, Google Gemini or any OpenAI-compatible service (Mistral, OpenRouter, Ollama …). Without AI, everything works just the same.
 
 What the AI can do is listed under [Features → AI](#features).
 
-> **Status: beta – ready for production use.** Elysium CMS is covered by tests, security-hardened and backs itself up daily. It is still young: until 1.0, updates may contain breaking changes, so read the release notes before updating and keep backups.
+> **Status: beta – ready for production use.** Elysium CMS is covered by tests, security-hardened and backs itself up daily. Updates migrate your data automatically and switch back on their own if anything goes wrong. Until 1.0, an update may change the API or the extension interface – the release notes say when your frontend or own extensions need an adjustment.
 
 ---
 
