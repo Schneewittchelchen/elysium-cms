@@ -11,7 +11,7 @@ import { ZodError } from 'zod';
 import type { AppConfig } from './config';
 import { openDatabase } from './db/connection';
 import { createContext, type AppContext } from './core/context';
-import { HttpError, unauthorized } from './lib/errors';
+import { HttpError, frameworkMessage, unauthorized } from './lib/errors';
 import { resolveSession } from './auth/session';
 import { AGENT_CALL_HEADER, agentCall } from './auth/agent';
 import { sessionToken } from './routes/helpers';
@@ -233,7 +233,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     }
     const e = err as { statusCode?: number; code?: string; message: string };
     if (e.statusCode && e.statusCode < 500) {
-      const message = e.statusCode === 429 ? 'Zu viele Anfragen. Bitte warte einen Moment.' : e.message;
+      const message = e.statusCode === 429 ? 'Zu viele Anfragen. Bitte warte einen Moment.' : frameworkMessage(e);
       return reply.code(e.statusCode).send({ error: e.code ?? 'ERROR', message });
     }
     req.log.error(err);

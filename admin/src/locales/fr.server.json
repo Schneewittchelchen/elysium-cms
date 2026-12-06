@@ -115,5 +115,18 @@
  "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "La nouvelle version n’a pas pu être entièrement installée. Rien n’a été modifié – réessaie plus tard.",
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "La nouvelle version n’a pas pu démarrer lors de l’essai. Rien n’a été modifié.",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "L’extension « {0} » ne démarre pas avec la version {1} : {2}",
- "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Aucune sauvegarde n’a pu être créée avant la mise à jour. Rien n’a été modifié."
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Aucune sauvegarde n’a pu être créée avant la mise à jour. Rien n’a été modifié.",
+ "Die Datei ist zu groß.": "Le fichier est trop volumineux.",
+ "Die Anfrage ist zu groß.": "La requête est trop volumineuse.",
+ "Die Anfrage enthält kein gültiges JSON.": "La requête ne contient pas de JSON valide.",
+ "Die Anfrage ist leer.": "La requête est vide.",
+ "Dieses Datenformat wird hier nicht angenommen.": "Ce format de données n’est pas accepté ici.",
+ "Die Anfrage ist unvollständig angekommen.": "La requête est arrivée incomplète.",
+ "Bitte als Datei-Upload senden.": "Veuillez l’envoyer sous forme de fichier.",
+ "Bitte nur eine Datei auf einmal senden.": "Veuillez n’envoyer qu’un fichier à la fois.",
+ "Die Anfrage enthält zu viele Teile.": "La requête contient trop de parties.",
+ "Die Anfrage enthält zu viele Felder.": "La requête contient trop de champs.",
+ "Die Anfrage ist ungültig.": "La requête n’est pas valide.",
+ "Die Datei ist zu groß (max. 25 MB).": "Le fichier est trop volumineux (max. 25 Mo).",
+ "Die Datei ist zu groß (max. 512 MB).": "Le fichier est trop volumineux (max. 512 Mo)."
 }

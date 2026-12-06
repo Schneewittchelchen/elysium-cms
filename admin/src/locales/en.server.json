@@ -115,5 +115,18 @@
  "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "The new version couldn’t be set up completely. Nothing was changed – please try again later.",
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "The new version couldn’t be started in a test run. Nothing was changed.",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "The extension “{0}” doesn’t start with version {1}: {2}",
- "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "No backup could be created before the update. Nothing was changed."
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "No backup could be created before the update. Nothing was changed.",
+ "Die Datei ist zu groß.": "The file is too large.",
+ "Die Anfrage ist zu groß.": "The request is too large.",
+ "Die Anfrage enthält kein gültiges JSON.": "The request doesn’t contain valid JSON.",
+ "Die Anfrage ist leer.": "The request is empty.",
+ "Dieses Datenformat wird hier nicht angenommen.": "This data format isn’t accepted here.",
+ "Die Anfrage ist unvollständig angekommen.": "The request arrived incomplete.",
+ "Bitte als Datei-Upload senden.": "Please send it as a file upload.",
+ "Bitte nur eine Datei auf einmal senden.": "Please send only one file at a time.",
+ "Die Anfrage enthält zu viele Teile.": "The request has too many parts.",
+ "Die Anfrage enthält zu viele Felder.": "The request has too many fields.",
+ "Die Anfrage ist ungültig.": "The request is invalid.",
+ "Die Datei ist zu groß (max. 25 MB).": "The file is too large (max. 25 MB).",
+ "Die Datei ist zu groß (max. 512 MB).": "The file is too large (max. 512 MB)."
 }

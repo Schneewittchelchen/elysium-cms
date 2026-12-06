@@ -153,3 +153,36 @@ describe('Bild-Varianten', () => {
     for (const f of site) expect(after).toContain(f);
   }, 30_000);
 });
+
+describe('Einbetten und Meldungen', () => {
+  it('hochgeladene PDFs darf jede Website einbetten, das Backend nicht', async () => {
+    t = await createTestApp();
+    const pdf = await upload('speisekarte.pdf', Buffer.from('%PDF-1.4\n%%EOF\n'));
+    const res = await t.app.inject({ method: 'GET', url: `/uploads/${pdf.filename}` });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['x-frame-options']).toBeUndefined();
+    expect(res.headers['content-security-policy']).toContain('frame-ancestors *');
+    expect(res.headers['content-security-policy']).toContain("script-src 'self'");
+    const admin = await t.app.inject({ method: 'GET', url: '/api/meta' });
+    expect(admin.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(admin.headers['x-frame-options']).toBeDefined();
+  });
+
+  it('Fehler des Frameworks kommen auf Deutsch an – zu große Uploads mit der Grenze', async () => {
+    t = await createTestApp();
+    const boundary = '----elysium';
+    const big = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="gross.png"\r\nContent-Type: image/png\r\n\r\n`),
+      Buffer.alloc(26 * 1024 * 1024),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const res = await t.req({ method: 'POST', url: '/api/admin/media', cookie: t.token, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` }, payload: big });
+    expect(res.statusCode).toBe(413);
+    expect(res.json()).toMatchObject({ message: 'Die Datei ist zu groß (max. 25 MB).' });
+
+    const put = (headers: Record<string, string>, payload: string) => t.req({ method: 'PUT', url: '/api/admin/backups/settings', cookie: t.token, headers, payload });
+    expect((await put({ 'content-type': 'application/json' }, '{kaputt')).json()).toMatchObject({ message: 'Die Anfrage enthält kein gültiges JSON.' });
+    expect((await put({ 'content-type': 'text/xml' }, '<a/>')).json()).toMatchObject({ message: 'Dieses Datenformat wird hier nicht angenommen.' });
+    expect((await put({ 'content-type': 'application/json' }, JSON.stringify({ x: 'a'.repeat(3 * 1024 * 1024) }))).json()).toMatchObject({ message: 'Die Anfrage ist zu groß.' });
+  });
+});

@@ -115,5 +115,18 @@
  "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "新しいバージョンのセットアップを完了できませんでした。何も変更されていません。後でもう一度お試しください。",
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "新しいバージョンを試験起動できませんでした。何も変更されていません。",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "拡張機能「{0}」はバージョン {1} で起動しません：{2}",
- "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "アップデート前にバックアップを作成できませんでした。何も変更されていません。"
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "アップデート前にバックアップを作成できませんでした。何も変更されていません。",
+ "Die Datei ist zu groß.": "ファイルが大きすぎます。",
+ "Die Anfrage ist zu groß.": "リクエストが大きすぎます。",
+ "Die Anfrage enthält kein gültiges JSON.": "リクエストに有効な JSON が含まれていません。",
+ "Die Anfrage ist leer.": "リクエストが空です。",
+ "Dieses Datenformat wird hier nicht angenommen.": "このデータ形式はここでは受け付けられません。",
+ "Die Anfrage ist unvollständig angekommen.": "リクエストが完全に届きませんでした。",
+ "Bitte als Datei-Upload senden.": "ファイルのアップロードとして送信してください。",
+ "Bitte nur eine Datei auf einmal senden.": "ファイルは一度に 1 つだけ送信してください。",
+ "Die Anfrage enthält zu viele Teile.": "リクエストの部分が多すぎます。",
+ "Die Anfrage enthält zu viele Felder.": "リクエストのフィールドが多すぎます。",
+ "Die Anfrage ist ungültig.": "リクエストが無効です。",
+ "Die Datei ist zu groß (max. 25 MB).": "ファイルが大きすぎます（最大 25 MB）。",
+ "Die Datei ist zu groß (max. 512 MB).": "ファイルが大きすぎます（最大 512 MB）。"
 }

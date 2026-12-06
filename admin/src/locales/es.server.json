@@ -115,5 +115,18 @@
  "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "La nueva versión no se ha podido terminar de instalar. No se ha cambiado nada – vuelve a intentarlo más tarde.",
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "La nueva versión no se ha podido iniciar en la prueba. No se ha cambiado nada.",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "La extensión «{0}» no se inicia con la versión {1}: {2}",
- "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "No se ha podido crear una copia de seguridad antes de la actualización. No se ha cambiado nada."
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "No se ha podido crear una copia de seguridad antes de la actualización. No se ha cambiado nada.",
+ "Die Datei ist zu groß.": "El archivo es demasiado grande.",
+ "Die Anfrage ist zu groß.": "La solicitud es demasiado grande.",
+ "Die Anfrage enthält kein gültiges JSON.": "La solicitud no contiene JSON válido.",
+ "Die Anfrage ist leer.": "La solicitud está vacía.",
+ "Dieses Datenformat wird hier nicht angenommen.": "Este formato de datos no se acepta aquí.",
+ "Die Anfrage ist unvollständig angekommen.": "La solicitud llegó incompleta.",
+ "Bitte als Datei-Upload senden.": "Envíalo como archivo, por favor.",
+ "Bitte nur eine Datei auf einmal senden.": "Envía solo un archivo a la vez, por favor.",
+ "Die Anfrage enthält zu viele Teile.": "La solicitud tiene demasiadas partes.",
+ "Die Anfrage enthält zu viele Felder.": "La solicitud tiene demasiados campos.",
+ "Die Anfrage ist ungültig.": "La solicitud no es válida.",
+ "Die Datei ist zu groß (max. 25 MB).": "El archivo es demasiado grande (máx. 25 MB).",
+ "Die Datei ist zu groß (max. 512 MB).": "El archivo es demasiado grande (máx. 512 MB)."
 }

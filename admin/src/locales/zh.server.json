@@ -115,5 +115,18 @@
  "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "新版本未能完成安装。未做任何更改——请稍后再试。",
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "新版本在试运行中无法启动。未做任何更改。",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "扩展“{0}”无法在版本 {1} 中启动：{2}",
- "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "更新前无法创建备份。未做任何更改。"
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "更新前无法创建备份。未做任何更改。",
+ "Die Datei ist zu groß.": "文件太大。",
+ "Die Anfrage ist zu groß.": "请求太大。",
+ "Die Anfrage enthält kein gültiges JSON.": "请求中不包含有效的 JSON。",
+ "Die Anfrage ist leer.": "请求为空。",
+ "Dieses Datenformat wird hier nicht angenommen.": "此处不接受这种数据格式。",
+ "Die Anfrage ist unvollständig angekommen.": "请求未完整送达。",
+ "Bitte als Datei-Upload senden.": "请以文件上传的方式发送。",
+ "Bitte nur eine Datei auf einmal senden.": "请一次只发送一个文件。",
+ "Die Anfrage enthält zu viele Teile.": "请求包含的部分太多。",
+ "Die Anfrage enthält zu viele Felder.": "请求包含的字段太多。",
+ "Die Anfrage ist ungültig.": "请求无效。",
+ "Die Datei ist zu groß (max. 25 MB).": "文件太大（最大 25 MB）。",
+ "Die Datei ist zu groß (max. 512 MB).": "文件太大（最大 512 MB）。"
 }

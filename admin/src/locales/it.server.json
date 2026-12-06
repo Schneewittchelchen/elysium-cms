@@ -115,5 +115,18 @@
  "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "Non è stato possibile completare l’installazione della nuova versione. Non è stato modificato nulla – riprova più tardi.",
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "Non è stato possibile avviare la nuova versione in prova. Non è stato modificato nulla.",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "L’estensione «{0}» non si avvia con la versione {1}: {2}",
- "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Non è stato possibile creare un backup prima dell’aggiornamento. Non è stato modificato nulla."
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Non è stato possibile creare un backup prima dell’aggiornamento. Non è stato modificato nulla.",
+ "Die Datei ist zu groß.": "Il file è troppo grande.",
+ "Die Anfrage ist zu groß.": "La richiesta è troppo grande.",
+ "Die Anfrage enthält kein gültiges JSON.": "La richiesta non contiene JSON valido.",
+ "Die Anfrage ist leer.": "La richiesta è vuota.",
+ "Dieses Datenformat wird hier nicht angenommen.": "Questo formato di dati non è accettato qui.",
+ "Die Anfrage ist unvollständig angekommen.": "La richiesta è arrivata incompleta.",
+ "Bitte als Datei-Upload senden.": "Invialo come caricamento di file.",
+ "Bitte nur eine Datei auf einmal senden.": "Invia un solo file alla volta.",
+ "Die Anfrage enthält zu viele Teile.": "La richiesta contiene troppe parti.",
+ "Die Anfrage enthält zu viele Felder.": "La richiesta contiene troppi campi.",
+ "Die Anfrage ist ungültig.": "La richiesta non è valida.",
+ "Die Datei ist zu groß (max. 25 MB).": "Il file è troppo grande (max. 25 MB).",
+ "Die Datei ist zu groß (max. 512 MB).": "Il file è troppo grande (max. 512 MB)."
 }

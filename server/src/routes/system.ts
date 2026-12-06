@@ -727,7 +727,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     let raw: unknown;
     try {
       raw = JSON.parse((await file.toBuffer()).toString('utf8'));
-    } catch {
+    } catch (err) {
+      if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw new HttpError(413, 'TOO_LARGE', 'Die Datei ist zu groß (max. 512 MB).');
       throw badRequest('Die Datei ist kein gültiges JSON.');
     }
     // „Ersetzen“ löscht alle Seiten, Weiterleitungen und Datensätze – ohne Papierkorb. Deshalb vorher eine Sicherung.
@@ -932,8 +933,15 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!req.isMultipart()) throw badRequest('Bitte die Datei als Datei-Upload senden.');
     const file = await req.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
     if (!file) throw badRequest('Keine Datei übermittelt.');
-    const buf = await file.toBuffer();
-    if (file.file.truncated) throw badRequest('Die Datei ist zu groß (max. 25 MB).');
+    let buf: Buffer;
+    try {
+      buf = await file.toBuffer();
+    } catch (err) {
+      // Über der Grenze bricht das Einlesen ab (statt nur abzuschneiden) – mit der Grenze in der Meldung
+      if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw new HttpError(413, 'TOO_LARGE', 'Die Datei ist zu groß (max. 25 MB).');
+      throw err;
+    }
+    if (file.file.truncated) throw new HttpError(413, 'TOO_LARGE', 'Die Datei ist zu groß (max. 25 MB).');
     const { folder } = z.object({ folder: z.coerce.number().int().positive().optional() }).parse(req.query);
     const media = ctx.media.store(buf, file.filename, authOf(req).user.id, folder ?? null);
     ctx.audit(req, 'media.upload', 'media', media.id, `Datei „${media.originalName}“ hochgeladen`);
