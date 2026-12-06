@@ -441,3 +441,24 @@ describe('Alle veröffentlichen mit Übersetzungen (CONT-11)', () => {
     expect(t.ctx.translations.page(c.id, 'en')!.status).toBe('published');
   });
 });
+
+describe('Seite duplizieren (CONT-12)', () => {
+  it('nimmt Übersetzungen mit – die der Seite als Entwurf mit freier Adresse', async () => {
+    t = await createTestApp();
+    await languages();
+    const a = await page('A');
+    const el = await textEl(a.id, 'de');
+    expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'en', body: doc('en') } })).statusCode).toBe(200);
+    expect((await api('PUT', `/api/admin/pages/${a.id}/translations/en`, { title: 'A en', slug: 'a-en', status: 'published', meta: { seoTitle: 'SEO en' } })).statusCode).toBe(200);
+
+    const res = await api('POST', `/api/admin/pages/${a.id}/duplicate`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    const copy = res.json() as { id: number };
+    const tr = (await api('GET', `/api/admin/pages/${copy.id}/translations/en`)).json() as { translation: { title: string; slug: string; status: string; meta: { seoTitle?: string } }; elements: Record<string, { headline: string }> };
+    expect(tr.translation).toMatchObject({ status: 'draft', meta: { seoTitle: 'SEO en' } });
+    expect(tr.translation.slug).not.toBe('a-en');
+    expect(Object.values(tr.elements).map((e) => e.headline)).toEqual(['en']);
+    // Das Original bleibt, wie es war
+    expect(t.ctx.translations.page(a.id, 'en')).toMatchObject({ slug: 'a-en', status: 'published' });
+  });
+});

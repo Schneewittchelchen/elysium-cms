@@ -375,12 +375,39 @@ export class PageService {
         .prepare('UPDATE pages SET meta = ?, hidden_in_nav = ?, environments = ? WHERE id = ?')
         .run(JSON.stringify(src.meta), src.hiddenInNav ? 1 : 0, JSON.stringify(src.environments), copy.id);
       const ts = now();
-      this.db
-        .prepare(
-          `INSERT INTO content_elements (page_id, type_key, sorting, data, hidden, settings, created_by, updated_by, created_at, updated_at)
-           SELECT ?, type_key, sorting, data, hidden, settings, ?, ?, ?, ? FROM content_elements WHERE page_id = ? ORDER BY sorting`,
-        )
-        .run(copy.id, userId, userId, ts, ts, id);
+      const sources = this.db.prepare('SELECT id FROM content_elements WHERE page_id = ? ORDER BY sorting, id').all(id) as { id: number }[];
+      const copyElement = this.db.prepare(
+        `INSERT INTO content_elements (page_id, type_key, sorting, data, hidden, settings, created_by, updated_by, created_at, updated_at)
+         SELECT ?, type_key, sorting, data, hidden, settings, ?, ?, ?, ? FROM content_elements WHERE id = ?`,
+      );
+      // Übersetzungen der Elemente ziehen mit (samt Ausgangsstand – das Original ist ja dasselbe)
+      const copyTranslations = this.db.prepare(
+        `INSERT INTO element_translations (element_id, lang, data, source_hash, updated_by, updated_at)
+         SELECT ?, lang, data, source_hash, ?, ? FROM element_translations WHERE element_id = ?`,
+      );
+      for (const src of sources) {
+        const newId = Number(copyElement.run(copy.id, userId, userId, ts, ts, src.id).lastInsertRowid);
+        copyTranslations.run(newId, userId, ts, src.id);
+      }
+      // Übersetzungen der Seite: als Entwurf und mit eigener Adresse, damit die Kopie nicht neben dem Original online geht
+      const translations = this.db.prepare('SELECT lang, title, slug, meta FROM page_translations WHERE page_id = ?').all(id) as { lang: string; title: string; slug: string; meta: string }[];
+      const insertTranslation = this.db.prepare(
+        "INSERT INTO page_translations (page_id, lang, title, slug, meta, status, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, 'draft', ?, ?)",
+      );
+      const setSlug = this.db.prepare('UPDATE page_translations SET slug = ? WHERE page_id = ? AND lang = ?');
+      for (const t of translations) {
+        const base = `${t.slug.slice(0, 68)}-kopie`;
+        insertTranslation.run(copy.id, t.lang, `${t.title} (Kopie)`.slice(0, 200), base, t.meta, userId, ts);
+        for (let n = 2; ; n++) {
+          try {
+            this.languagePathCheck?.([copy.id]);
+            break;
+          } catch (err) {
+            if (n > 30 || !(err instanceof HttpError) || err.statusCode !== 409) throw err;
+            setSlug.run(`${base}-${n}`, copy.id, t.lang);
+          }
+        }
+      }
       return this.get(copy.id)!;
     })();
   }
