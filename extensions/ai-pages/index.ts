@@ -140,7 +140,7 @@ export default defineExtension({
       return choice.kind === null ? choice.reason : '';
     };
 
-    async function produce(run: Run, job: { userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean; prompt?: string; note?: string }) {
+    async function produce(run: Run, job: { userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean; prompt?: string; material?: string; note?: string }) {
       const executor = createExecutor(ctx, job);
       /** Hält fest, was bisher geschehen ist – auch wenn der Auftrag später scheitert, bleibt er so zurücknehmbar */
       const keep = (status: RunStatus, result: string) => {
@@ -157,6 +157,7 @@ export default defineExtension({
           {
             // Beim Website-Import ist der Auftrag an die KI viel länger als das, was im Verlauf steht
             prompt: job.prompt ?? run.prompt,
+            material: job.material,
             model: model?.trim() ?? '',
             caps: job.caps,
             state: executor.state,
@@ -342,6 +343,7 @@ export default defineExtension({
           // Was der Benutzer darf, wird jetzt festgehalten – die KI sieht und ändert nur, was er selbst dürfte
           const allowedIds = new Set(ctx.content.pages.list().filter((p) => user.pageAllowed(p.id)).map((p) => p.id));
           const caps: Capabilities = {
+            updateExisting: true,
             createPages: user.can('pages.create'),
             rootAllowed: user.pageAllowed(null),
             deletePages: user.can('pages.delete'),
@@ -368,6 +370,8 @@ export default defineExtension({
 
           const allowedIds = new Set(ctx.content.pages.list().filter((p) => user.pageAllowed(p.id)).map((p) => p.id));
           const caps: Capabilities = {
+            // Ein Import legt nur an: Vorhandene Seiten ändert er nicht – was auf der gelesenen Website steht, soll daran nichts drehen können
+            updateExisting: false,
             createPages: true,
             rootAllowed: user.pageAllowed(null),
             // Ein Import legt nur an – gelöscht wird dabei nichts, auch wenn die Person es dürfte
@@ -380,10 +384,11 @@ export default defineExtension({
           const run = store.create(user.id, user.name, `Website übernehmen: ${shorten(url, 200)} (bis zu ${limit} Seiten)`);
           void (async () => {
             let prompt: string;
+            let material: string;
             let note: string;
             try {
               const site = await crawlSite(url, limit, (u) => ctx.get(u, { timeoutMs: 12_000 }));
-              prompt = importPrompt(site.pages, { images: caps.images });
+              ({ instruction: prompt, material } = importPrompt(site.pages, { images: caps.images }));
               note = `${site.pages.length} ${site.pages.length === 1 ? 'Seite' : 'Seiten'} gelesen${site.more ? ' (es gibt weitere – Obergrenze erreicht)' : ''}${site.skipped ? `, ${site.skipped} nicht lesbar` : ''}.`;
             } catch (err) {
               run.status = 'failed';
@@ -391,7 +396,7 @@ export default defineExtension({
               store.save(run);
               return;
             }
-            await produce(run, { userId: user.id, caps, allowedIds, request: via.request, confirm, prompt, note });
+            await produce(run, { userId: user.id, caps, allowedIds, request: via.request, confirm, prompt, material, note });
           })();
           return { message: 'Gestartet – die Website wird gelesen, gleich siehst du hier, was geplant ist.' };
         },

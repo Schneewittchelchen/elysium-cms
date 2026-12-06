@@ -63,6 +63,8 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
   };
   /** Alles, was ausgeführt wurde – mit dem, was nötig ist, um es zurückzunehmen */
   const journal: JournalEntry[] = [];
+  /** Seiten, die dieser Lauf angelegt hat (nur sie darf er ändern, wenn vorhandene Seiten tabu sind) */
+  const createdInRun = new Set<number>();
 
   /** Grund eines Fehlers so, dass die KI ihn korrigieren kann */
   const why = (err: unknown): string => {
@@ -177,6 +179,7 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
           const page = ctx.content.pages.create({ title: p.title, parentId: at, meta: { seoTitle: p.seoTitle, seoDescription: p.seoDescription } }, { userId });
           newPageIds[newPageIds.length - 1] = page.id;
           job.allowedIds.add(page.id);
+          createdInRun.add(page.id);
           done.created.push(page.id);
           entries.push({ t: 'page.create', id: page.id });
         });
@@ -204,6 +207,11 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
         const fresh = job.allowedIds.has(u.pageId) ? ctx.content.pages.get(u.pageId) : null;
         if (!fresh || fresh.kind !== 'page') {
           fail(`Seite ${u.pageId} nicht geändert: gibt es nicht oder hat keine Inhalte`);
+          continue;
+        }
+        // Beim Übernehmen einer Website bleibt alles Vorhandene, wie es ist – auch wenn die gelesenen Seiten etwas anderes „verlangen“
+        if (!caps.updateExisting && !createdInRun.has(fresh.id)) {
+          fail(`Seite ${u.pageId} nicht geändert: in diesem Auftrag bleiben vorhandene Seiten unverändert`);
           continue;
         }
         const label = `Seite ${u.pageId}`;
