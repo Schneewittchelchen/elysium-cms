@@ -24,14 +24,21 @@ const PUBLIC_EVENTS: Record<string, string> = {
 export async function liveRoutes(app: FastifyInstance, ctx: AppContext) {
   const clients = new Set<{ reply: FastifyReply; ip: string }>();
 
+  /** War die Seite (jetzt zurückgezogen oder gelöscht) bis eben öffentlich? Termin erreicht und Elternseite sichtbar */
+  const wasPublic = (page: PageRecord) =>
+    (!page.publishAt || Date.parse(page.publishAt) <= Date.now()) && (page.parentId === null || ctx.delivery.currentPath(page.parentId) !== null);
+
   ctx.extensions.onAny((event, payload) => {
     const kind = PUBLIC_EVENTS[event];
     if (!kind || clients.size === 0) return;
     const { page, path } = (payload ?? {}) as { page?: PageRecord; path?: string };
     // Entwürfe sind für Besucher unsichtbar – Änderungen daran gehen niemanden außerhalb etwas an
     if (page && kind !== 'publish' && kind !== 'unpublish' && page.status !== 'published') return;
-    const where = path ?? (page && ctx.pages.exists(page.id) ? ctx.pages.pathOf(page.id) : null);
-    const data = JSON.stringify({ event: kind, pageId: page?.id ?? null, path: where });
+    // Seite und Pfad nur nennen, wenn Besucher sie sehen (bzw. bis eben sehen konnten) – sonst verriete der Kanal
+    // Adressen geplanter Seiten oder solcher unter einem Entwurf. Das Ereignis selbst kommt trotzdem (Frontend lädt neu).
+    const shown = !page || (kind === 'unpublish' || kind === 'delete' ? wasPublic(page) : !!ctx.delivery.findById(page.id, false));
+    const where = shown ? (path ?? (page && ctx.pages.exists(page.id) ? ctx.pages.pathOf(page.id) : null)) : null;
+    const data = JSON.stringify({ event: kind, pageId: shown ? (page?.id ?? null) : null, path: where });
     for (const client of clients) client.reply.raw.write(`event: change\ndata: ${data}\n\n`);
   });
 

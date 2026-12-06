@@ -15,6 +15,7 @@ import { errorMessage, http } from '../lib/api';
 import { EDITOR_RELOAD, editorActionBusy, editorActions, loadEditorActions, loadPages, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { confirmDialog, storage, toast } from '../lib/ui';
+import { registerUnsaved } from '../lib/unsaved';
 import { containerOf, linkFieldFor, mediaFieldFor, partAt, withPart, type Path } from '../lib/fieldPaths';
 import type { Element, FieldDef, Page, PageDetail, PageTranslation } from '../lib/types';
 
@@ -127,6 +128,8 @@ onMounted(async () => {
   }
 });
 
+// Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
+onBeforeUnmount(registerUnsaved(() => dirtyCount.value > 0));
 onBeforeRouteLeave(async () =>
   dirtyCount.value === 0
     ? true

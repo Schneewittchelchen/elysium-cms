@@ -24,6 +24,7 @@ import SeoPanel from '../components/editor/SeoPanel.vue';
 import TranslationPanel from '../components/editor/TranslationPanel.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
 import CollabBar from '../components/editor/CollabBar.vue';
+import ScheduledLock from '../components/ScheduledLock.vue';
 import VersionsPanel from '../components/editor/VersionsPanel.vue';
 import PopMenu from '../components/PopMenu.vue';
 import EditorActions from '../components/editor/EditorActions.vue';
@@ -33,6 +34,7 @@ import { EDITOR_RELOAD, editorActionBusy, loadEditorActions, loadPages, loadType
 import { autoTranslate, canAutoTranslate, rememberLanguage, rememberedLanguage } from '../lib/translate';
 import { can, session } from '../lib/session';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
+import { registerUnsaved } from '../lib/unsaved';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
 
 const route = useRoute();
@@ -191,6 +193,8 @@ onMounted(async () => {
   }
 });
 
+// Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
+onBeforeUnmount(registerUnsaved(() => dirtyCount.value > 0));
 onBeforeRouteLeave(async () => {
   if (dirtyCount.value === 0) return true;
   return confirmDialog({
@@ -346,6 +350,7 @@ const kindIcon = computed(() =>
         </header>
 
         <div class="mx-auto w-full max-w-[1500px] p-4">
+          <ScheduledLock v-if="page.kind === 'page' && can('pages.edit')" kind="page" :id="page.id" class="mb-4" />
           <!-- Übersetzen: was hier geht, steht als Knöpfe über dem Hinweis – direkt über den Inhalten -->
           <template v-if="translating && tab === 'content'">
             <div class="mb-3 flex flex-wrap items-center gap-2">

@@ -176,7 +176,11 @@ export class ElementService {
       // Position ist kein Inhalt: updated_at bleibt, sonst meldet die Konfliktprüfung danach fälschlich „inzwischen geändert“
       this.db.prepare('UPDATE content_elements SET page_id = ? WHERE id = ?').run(pageId, id);
       this.resequence(ids);
-      if (el.pageId !== pageId) this.resequence(this.ids(el.pageId));
+      if (el.pageId !== pageId) {
+        this.resequence(this.ids(el.pageId));
+        // Auch die Herkunftsseite hat sich geändert – sonst bliebe das Element dort live, ohne dass es jemand merkt
+        this.touchPage(el.pageId, userId);
+      }
       this.touchPage(pageId, userId);
       return this.get(id)!;
     })();

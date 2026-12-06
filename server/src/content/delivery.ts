@@ -333,7 +333,9 @@ export class DeliveryService {
     const preview = !!opts.preview && snap.previewFor(page.id);
     const live = preview ? null : this.versions.live(page);
     const all = live ? live.elements : this.elements.forPage(page.id, true);
-    const translated = snap.isDefault
+    // Übersetzte Element-Texte nur mit nutzbarer Übersetzung der Seite (veröffentlicht oder Vorschau) – sonst
+    // liefe ein Übersetzungsentwurf über den Sprach-Fallback (Seite in der Standardsprache) mit hinaus
+    const translated = snap.isDefault || !snap.translation(page)
       ? new Map<number, Record<string, unknown>>()
       : live
         ? live.translations(snap.lang)

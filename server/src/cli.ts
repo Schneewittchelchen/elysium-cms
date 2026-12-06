@@ -4,14 +4,15 @@
  *   npm run cli -- install              Interaktive Installation im Terminal
  *   npm run cli -- install --json       Installation aus JSON auf stdin (für Skripte/Installer)
  *   npm run cli -- create-user          Weiteren Benutzer anlegen
- *   npm run cli -- reset-password       Passwort zurücksetzen & Konto entsperren
+ *   npm run cli -- reset-password       Passwort zurücksetzen & Sperre aufheben (--activate: deaktiviertes Konto wieder aktivieren)
  *   npm run cli -- reset-2fa            Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
  *   npm run cli -- status               Zustand der Installation
  *   npm run cli -- update               Neue Version vorbereiten (Server vorher beenden); eingesetzt wird sie mit npm start
  */
 import { loadConfig } from './config'; // zuerst: lädt .env
 import fs from 'node:fs';
-import { exportContent, importContent } from './content/transfer';
+import { exportContent } from './content/transfer';
+import { importFromCli, importOptions, setPasswordFromCli, stripLocationsFromCli } from './core/cli-actions';
 import Fastify from 'fastify';
 import * as p from '@clack/prompts';
 import { openDatabase } from './db/connection';
@@ -19,9 +20,10 @@ import { createContext, type AppContext } from './core/context';
 import { installInputSchema, performInstall, type InstallInput } from './core/install';
 import { emailSchema, passwordSchema } from './routes/helpers';
 import { hashPassword } from './lib/crypto';
-import { destroyUserSessions } from './auth/session';
+import { destroyUserSessions, revokeUserTokens } from './auth/session';
 import { now } from './db/connection';
-import { listBackups, restoreBackup } from './core/backups';
+import { listBackups } from './core/backups';
+import { restoreCommand } from './core/restore-cli';
 import { updateCommand } from './core/update-cli';
 
 const [command = 'help', ...args] = process.argv.slice(2);
@@ -137,19 +139,28 @@ async function resetPassword() {
   const ctx = context();
   p.intro(' Passwort zurücksetzen ');
   const email = (args.find((a) => a.includes('@')) ?? bail(await p.text({ message: 'E-Mail des Kontos', validate: check(emailSchema) }))).toLowerCase();
-  const user = ctx.db.prepare('SELECT id, name FROM users WHERE email = ?').get(email) as { id: number; name: string } | undefined;
+  const user = ctx.db.prepare('SELECT id, name, is_active FROM users WHERE email = ?').get(email) as { id: number; name: string; is_active: number } | undefined;
   if (!user) {
     p.cancel('Kein Konto mit dieser E-Mail.');
     process.exit(1);
   }
   const password = await askPassword(`Neues Passwort für ${user.name}`);
   const hash = await hashPassword(password);
-  ctx.db
-    .prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL, is_active = 1, updated_at = ? WHERE id = ?')
-    .run(hash, now(), user.id);
+  // Deaktiviert hat das Konto jemand mit Absicht – wieder aktiv nur auf ausdrücklichen Wunsch
+  let activate = args.includes('--activate');
+  if (!activate && !user.is_active && process.stdin.isTTY) {
+    activate = bail(await p.confirm({ message: `Das Konto von ${user.name} ist deaktiviert. Wieder aktivieren?`, initialValue: false }));
+  }
+  const { active } = setPasswordFromCli(ctx.db, user.id, hash, activate);
   destroyUserSessions(ctx.db, user.id);
-  ctx.audit(null, 'auth.password', 'user', user.id, 'Passwort per CLI zurückgesetzt');
-  p.outro('Passwort gesetzt, Konto entsperrt und alle Sitzungen beendet.');
+  const revoked = revokeUserTokens(ctx.db, user.id);
+  ctx.audit(null, 'auth.password', 'user', user.id, `Passwort per CLI zurückgesetzt${activate && !user.is_active ? ', Konto wieder aktiviert' : ''}${revoked ? ` (${revoked} Agent-/Preview-Tokens widerrufen)` : ''}`);
+  const tokens = revoked ? ` ${revoked} Agent-/Preview-Token(s) widerrufen.` : '';
+  p.outro(
+    active
+      ? `Passwort gesetzt, Sperre nach Fehlversuchen aufgehoben und alle Sitzungen beendet.${tokens}`
+      : `Passwort gesetzt und alle Sitzungen beendet.${tokens} Das Konto bleibt deaktiviert – wieder aktivieren: im Backend unter Benutzer oder mit „reset-password --activate“.`,
+  );
 }
 
 async function resetSecurity() {
@@ -164,8 +175,9 @@ async function resetSecurity() {
   ctx.db.prepare("UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, recovery_codes = '[]', updated_at = ? WHERE id = ?").run(now(), user.id);
   ctx.db.prepare('DELETE FROM passkeys WHERE user_id = ?').run(user.id);
   destroyUserSessions(ctx.db, user.id);
-  ctx.audit(null, 'user.reset-security', 'user', user.id, 'Anmeldeschutz per CLI zurückgesetzt');
-  p.outro('Authenticator-App und Passkeys entfernt, alle Sitzungen beendet. Die Anmeldung geht wieder mit dem Passwort.');
+  const revoked = revokeUserTokens(ctx.db, user.id);
+  ctx.audit(null, 'user.reset-security', 'user', user.id, `Anmeldeschutz per CLI zurückgesetzt${revoked ? ` (${revoked} Agent-/Preview-Tokens widerrufen)` : ''}`);
+  p.outro(`Authenticator-App und Passkeys entfernt, alle Sitzungen beendet${revoked ? `, ${revoked} Agent-/Preview-Token(s) widerrufen` : ''}. Die Anmeldung geht wieder mit dem Passwort.`);
 }
 
 async function exportCmd() {
@@ -177,17 +189,21 @@ async function exportCmd() {
 }
 
 async function importCmd() {
+  const opts = importOptions(args);
   const ctx = context();
-  const file = args.find((a) => !a.startsWith('--'));
-  if (!file) throw new Error('Datei fehlt: npm run cli -- import export.json [--replace] [--parent <id>]');
-  const parentIdx = args.indexOf('--parent');
-  const result = importContent(ctx, JSON.parse(fs.readFileSync(file, 'utf8')), {
-    mode: args.includes('--replace') ? 'replace' : 'merge',
-    parentId: parentIdx >= 0 ? Number(args[parentIdx + 1]) : null,
-    userId: null,
-    keepStatus: args.includes('--publish'),
-  });
+  const result = await importFromCli(ctx, JSON.parse(fs.readFileSync(opts.file, 'utf8')), opts);
+  if (result.backup) console.log(`Vorher gesichert: ${result.backup} (zurückspielen: npm run cli -- restore ${result.backup})`);
   console.log(`Importiert: ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien, ${result.contentTypes} Inhaltstypen`);
+  if (result.translationsMoved) console.log(`${result.translationsMoved} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.`);
+}
+
+/** strip-locations – Standort aus Bildern entfernen, die vor 0.6.1 hochgeladen wurden */
+function stripLocationsCmd() {
+  const ctx = context();
+  const res = stripLocationsFromCli(ctx);
+  console.log(`${res.checked} Bilder geprüft, aus ${res.cleaned} den Standort entfernt.${res.failed ? ` ${res.failed} ließen sich nicht prüfen (fehlen oder sind ungewöhnlich aufgebaut).` : ''}`);
+  if (res.cleaned) console.log('Hinweis: Browser und Zwischenspeicher (CDN) können die alte Fassung noch eine Weile ausliefern. Ältere Sicherungen enthalten weiterhin die alten Dateien.');
+  ctx.db.close();
 }
 
 function status() {
@@ -224,15 +240,12 @@ function backupsCmd() {
   console.log('\n  Zurückspielen (Server vorher stoppen): npm run cli -- restore <name>');
 }
 
+/** restore <name> [--yes] [--force] – siehe core/restore-cli.ts (lehnt ab, solange der Server läuft) */
 async function restoreCmd() {
-  const name = args.find((a) => !a.startsWith('--'));
-  if (!name) throw new Error('Name fehlt: npm run cli -- restore <name>  (Liste: npm run cli -- backups)');
-  if (!args.includes('--yes')) {
-    const ok = bail(await p.confirm({ message: `Sicherung ${name} zurückspielen? Der Server muss gestoppt sein. Der jetzige Stand der Datenbank bleibt als Datei daneben erhalten.`, initialValue: false }));
-    if (!ok) return console.log('Abgebrochen.');
-  }
-  const res = restoreBackup(config, name);
-  console.log(`Zurückgespielt: ${res.pages} Seiten, ${res.filesRestored} fehlende Dateien wiederhergestellt.${res.previous ? `\nBisheriger Stand: ${res.previous}` : ''}\nJetzt den Server wieder starten.`);
+  process.exitCode = await restoreCommand(args, {
+    config,
+    confirm: process.stdin.isTTY ? async (message) => bail(await p.confirm({ message, initialValue: false })) : null,
+  });
 }
 
 /** update [--check | --rollback] [--yes] – siehe core/update-cli.ts */
@@ -251,13 +264,17 @@ function help() {
   npm run cli -- install            Interaktive Installation im Terminal
   npm run cli -- install --json     Installation aus JSON auf stdin
   npm run cli -- create-user        Benutzer anlegen
-  npm run cli -- reset-password     Passwort zurücksetzen & Konto entsperren
+  npm run cli -- reset-password [--activate]   Passwort zurücksetzen & Sperre nach Fehlversuchen aufheben
+                                    (--activate: auch ein deaktiviertes Konto wieder aktivieren)
   npm run cli -- reset-2fa          Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
   npm run cli -- export [datei] [--files]            Inhalte exportieren (mit Dateien)
-  npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten)
+  npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten;
+                                    --replace legt vorher eine Sicherung an)
   npm run cli -- backup             Sicherung anlegen (Datenbank + Dateien, geprüft)
+  npm run cli -- strip-locations    Standort (GPS) aus Bildern entfernen, die vor 0.6.1 hochgeladen wurden
   npm run cli -- backups            Vorhandene Sicherungen anzeigen
-  npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (Server vorher stoppen)
+  npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (nur bei gestopptem Server;
+                                    --force: auch wenn unter der Adresse etwas antwortet)
   npm run cli -- status             Zustand anzeigen
   npm run cli -- update --check     Nachsehen, ob es eine neue Version gibt
   npm run cli -- update             Neue Version vorbereiten und prüfen (Server vorher beenden),
@@ -275,6 +292,7 @@ const commands: Record<string, () => unknown> = {
   export: exportCmd,
   import: importCmd,
   backup: backupCmd,
+  'strip-locations': stripLocationsCmd,
   backups: backupsCmd,
   restore: restoreCmd,
   status,

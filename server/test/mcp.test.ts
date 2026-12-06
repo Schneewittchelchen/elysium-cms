@@ -9,7 +9,7 @@ afterEach(async () => {
 const api = (method: string, url: string, payload?: unknown, cookie = t.token) => t.req({ method: method as 'GET', url, payload: payload as object, cookie });
 
 async function token(scope: 'mcp' | 'mcp-read' | 'delivery' | 'preview' = 'mcp', cookie = t.token) {
-  const res = await api('POST', '/api/admin/tokens', { name: `Agent ${scope}`, scope }, cookie);
+  const res = await api('POST', '/api/admin/tokens', { name: `Agent ${scope}`, scope, currentPassword: cookie === t.token ? 'sehr-geheim-123' : 'auch-geheim-456' }, cookie);
   expect(res.statusCode, res.body).toBe(200);
   return (res.json() as { token: string }).token;
 }

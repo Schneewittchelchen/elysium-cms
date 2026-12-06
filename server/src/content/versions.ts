@@ -87,6 +87,18 @@ export class VersionService {
    * ein veralteter Eintrag darf nie als Inhalt einer anderen Seite ausgeliefert werden.
    */
   private cache = new Map<number, { pageId: number; snapshot: PageSnapshot }>();
+  /**
+   * Höchstzahl gemerkter Snapshots. Darüber fliegt der am längsten unbenutzte heraus – nie alle auf einmal, sonst
+   * müsste z. B. die öffentliche Suche auf großen Websites bei jeder Anfrage jeden Snapshot neu einlesen.
+   */
+  cacheLimit = 2000;
+  get cacheSize() {
+    return this.cache.size;
+  }
+  /** Seiten, deren Live-Snapshot gerade gemerkt ist (für Tests) */
+  cachedPages(): number[] {
+    return [...this.cache.values()].map((c) => c.pageId);
+  }
 
   constructor(private readonly db: DB) {}
 
@@ -132,12 +144,17 @@ export class VersionService {
   live(page: PageRecord): { elements: ElementRecord[]; translations(lang: string): Map<number, Record<string, unknown>> } | null {
     if (!page.liveVersionId) return null;
     let cached = this.cache.get(page.liveVersionId);
-    if (!cached || cached.pageId !== page.id) {
+    if (cached && cached.pageId === page.id) {
+      // zuletzt benutzt → ans Ende der Reihe (Map behält die Einfügereihenfolge)
+      this.cache.delete(page.liveVersionId);
+      this.cache.set(page.liveVersionId, cached);
+    } else {
       const row = this.db.prepare('SELECT snapshot FROM page_versions WHERE id = ? AND page_id = ?').get(page.liveVersionId, page.id) as { snapshot: string } | undefined;
       if (!row) return null;
       cached = { pageId: page.id, snapshot: parseJson<PageSnapshot>(row.snapshot, { elements: [] }) };
-      if (this.cache.size > 500) this.cache.clear();
+      this.cache.delete(page.liveVersionId);
       this.cache.set(page.liveVersionId, cached);
+      while (this.cache.size > this.cacheLimit) this.cache.delete(this.cache.keys().next().value!);
     }
     const s = cached.snapshot;
     return {

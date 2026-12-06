@@ -117,6 +117,18 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
     return release;
   };
   const itemSchema = z.object({ kind: z.enum(['page', 'record']), id: z.number().int().positive() });
+  /**
+   * Umbenennen, Einträge herausnehmen, löschen: die Person, die die Veröffentlichung angelegt hat, wer veröffentlichen darf
+   * oder wer auf alle Seiten zugreift – sonst könnte jemand mit Bereich unbemerkt die Planung anderer ausdünnen.
+   */
+  const assertManage = (req: FastifyRequest, release: ReleaseRecord) => {
+    const auth = authOf(req);
+    if (release.createdBy?.id === auth.user.id || auth.can('pages.publish') || auth.user.pageMounts === null) return;
+    throw forbidden('Diese Veröffentlichung hat jemand anderes angelegt – ändern kann sie nur diese Person oder wer veröffentlichen darf.');
+  };
+  /** Seiten außerhalb des eigenen Bereichs nimmt niemand mit Bereich aus einer Veröffentlichung (auch nicht durch Löschen) */
+  const foreignPages = (req: FastifyRequest, release: ReleaseRecord) =>
+    release.items.some((i) => i.kind === 'page' && pages.exists(i.id) && !pages.isWithin(i.id, mountsOf(req)));
 
   app.get('/api/admin/releases', { preHandler: guard('pages.view') }, async (req) => releases.list().map((r) => describe(r, mountsOf(req))));
 
@@ -137,7 +149,7 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.patch('/api/admin/releases/:id', { preHandler: guard('pages.edit') }, async (req) => {
     const id = parseId(req);
-    open(id);
+    assertManage(req, open(id));
     const input = z.object({ name: z.string().trim().min(1, 'Name fehlt').max(120).optional(), note: z.string().trim().max(500).optional() }).parse(req.body);
     return describe(releases.update(id, input), mountsOf(req));
   });
@@ -146,6 +158,10 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
     const release = releases.require(parseId(req));
     // Ein Termin ist eine angekündigte Veröffentlichung – ihn absagen darf nur, wer auch veröffentlichen darf
     if (release.status === 'open' && release.publishAt && !authOf(req).can('pages.publish')) throw forbidden('Eine geplante Veröffentlichung löscht nur, wer veröffentlichen darf.');
+    if (release.status === 'open') {
+      assertManage(req, release);
+      if (foreignPages(req, release)) throw forbidden('Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs – löschen kann sie nur, wer auf alle Seiten zugreifen darf.');
+    }
     releases.delete(release.id);
     ctx.audit(req, 'release.delete', 'release', release.id, `Veröffentlichung „${release.name}“ gelöscht – an den Inhalten ändert das nichts`);
     return { ok: true };
@@ -162,6 +178,8 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
       if (page.kind !== 'page') throw badRequest('Nur Seiten mit Inhalten lassen sich veröffentlichen (keine Ordner oder Links).');
     } else {
       if (!authOf(req).can('records.edit')) throw forbidden('Zum Hinzufügen von Datensätzen fehlt das Recht.');
+      // Zum Termin geht der Datensatz mit den Rechten der planenden Person online – also nur, wer ihn selbst veröffentlichen dürfte
+      if (release.publishAt && !authOf(req).can('records.publish')) throw forbidden('Einen Datensatz nimmt nur in eine geplante Veröffentlichung auf, wer Datensätze veröffentlichen darf.');
       records.require(item.id);
     }
     if (release.items.length >= MAX_RELEASE_ITEMS) throw conflict(`Eine Veröffentlichung kann höchstens ${MAX_RELEASE_ITEMS} Einträge haben.`);
@@ -173,6 +191,8 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
     const release = open(parseId(req));
     const item = itemSchema.parse(req.body);
     if (release.publishAt && !authOf(req).can('pages.publish')) throw forbidden('Eine geplante Veröffentlichung ändert nur, wer veröffentlichen darf.');
+    assertManage(req, release);
+    if (item.kind === 'page' && pages.exists(item.id) && !pages.isWithin(item.id, mountsOf(req))) throw forbidden('Diese Seite liegt außerhalb deines Bereichs.');
     releases.removeItem(release.id, item.kind, item.id);
     return describe(releases.require(release.id), mountsOf(req));
   });

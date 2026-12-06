@@ -3,6 +3,8 @@ import { http, onUnauthorized } from './api';
 import type { Frontend, Language, User } from './types';
 import { applyBrand } from './theme';
 import { applyUiLanguage } from './i18n';
+import { reloginState } from './ui';
+import { hasUnsaved, unauthorizedAction } from './unsaved';
 
 export const session = reactive({
   ready: false,
@@ -84,10 +86,22 @@ export async function logout() {
   session.user = null;
 }
 
+/** Anmeldeseite, danach zurück zur aktuellen Seite */
+export function loginUrl(): string {
+  const next = encodeURIComponent(location.pathname.replace(/^\/admin/, '') || '/');
+  return `/admin/login?next=${next}`;
+}
+
 onUnauthorized(() => {
-  if (session.user) {
+  const action = unauthorizedAction({
+    loggedIn: !!session.user,
+    unsaved: hasUnsaved(),
+    asking: reloginState.open || Date.now() < reloginState.snoozedUntil,
+  });
+  // Ungespeicherte Änderungen: Seite bleiben lassen und erst neu anmelden lassen (ReloginHost)
+  if (action === 'ask') reloginState.open = true;
+  else if (action === 'login') {
     session.user = null;
-    const next = encodeURIComponent(location.pathname.replace(/^\/admin/, '') || '/');
-    location.assign(`/admin/login?next=${next}`);
+    location.assign(loginUrl());
   }
 });

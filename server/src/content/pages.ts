@@ -1,6 +1,6 @@
 import type { DB } from '../db/connection';
 import { now, parseJson } from '../db/connection';
-import { badRequest, conflict, notFound } from '../lib/errors';
+import { HttpError, badRequest, conflict, notFound } from '../lib/errors';
 import { slugify } from '../lib/text';
 import type { PageKind, PageMeta, PageRecord, PageStatus } from '../core/types';
 
@@ -97,6 +97,8 @@ export interface CreatePageInput {
   parentId: number | null;
   title: string;
   slug?: string;
+  /** `slug` ist nur ein Vorschlag: Ist sein Pfad (auch in einer Übersetzung) belegt, weicht er aus („…-2“) */
+  slugIsSuggestion?: boolean;
   kind: PageKind;
   index?: number;
 }
@@ -201,7 +203,7 @@ export class PageService {
   }
 
   /** Prüft, ob die betroffenen Seiten eindeutige Pfade haben. */
-  assertPathsValid(affectedIds: number[]) {
+  assertPathsValid(affectedIds: number[], opts: { languages?: boolean } = {}) {
     const pages = this.all();
     const paths = computePaths(pages);
     const affected = new Set(affectedIds);
@@ -216,6 +218,14 @@ export class PageService {
       }
       owners.set(path, p.id);
     }
+    // Dieselbe Prüfung in den übrigen Sprachen (eine Seite ohne Übersetzung nutzt dort ihren Slug der Standardsprache)
+    if (opts.languages !== false) this.languagePathCheck?.(affectedIds);
+  }
+
+  private languagePathCheck: ((affectedIds: number[]) => void) | null = null;
+  /** Prüfung der Pfade in den übrigen Sprachen – setzt der Kontext, sobald die Übersetzungen bereitstehen */
+  setLanguagePathCheck(fn: (affectedIds: number[]) => void) {
+    this.languagePathCheck = fn;
   }
 
   freeSlug(parentId: number | null, base: string, excludeId?: number): string {
@@ -250,7 +260,17 @@ export class PageService {
       const index = Math.min(Math.max(input.index ?? siblings.length, 0), siblings.length);
       siblings.splice(index, 0, id);
       this.resequence(siblings);
-      this.assertPathsValid([id]);
+      // Ein automatisch vergebener (oder nur vorgeschlagener) Slug, dessen Pfad – auch in einer Übersetzung – schon belegt ist,
+      // weicht aus: „team“ → „team-2“. Einen ausdrücklich gewählten Slug lehnt die Prüfung dagegen mit 409 ab.
+      for (let n = 2; ; n++) {
+        try {
+          this.assertPathsValid([id]);
+          break;
+        } catch (err) {
+          if ((input.slug !== undefined && !input.slugIsSuggestion) || n > 30 || !(err instanceof HttpError) || err.statusCode !== 409) throw err;
+          this.db.prepare('UPDATE pages SET slug = ? WHERE id = ?').run(this.freeSlug(input.parentId, `${slug}-${n}`, id), id);
+        }
+      }
       return this.get(id)!;
     })();
   }
@@ -349,6 +369,7 @@ export class PageService {
           parentId: src.parentId,
           title: `${src.title} (Kopie)`,
           slug: this.freeSlug(src.parentId, `${src.slug}-kopie`),
+          slugIsSuggestion: true,
           kind: src.kind,
           index: siblings.indexOf(id) + 1,
         },
@@ -358,12 +379,39 @@ export class PageService {
         .prepare('UPDATE pages SET meta = ?, hidden_in_nav = ?, environments = ? WHERE id = ?')
         .run(JSON.stringify(src.meta), src.hiddenInNav ? 1 : 0, JSON.stringify(src.environments), copy.id);
       const ts = now();
-      this.db
-        .prepare(
-          `INSERT INTO content_elements (page_id, type_key, sorting, data, hidden, settings, created_by, updated_by, created_at, updated_at)
-           SELECT ?, type_key, sorting, data, hidden, settings, ?, ?, ?, ? FROM content_elements WHERE page_id = ? ORDER BY sorting`,
-        )
-        .run(copy.id, userId, userId, ts, ts, id);
+      const sources = this.db.prepare('SELECT id FROM content_elements WHERE page_id = ? ORDER BY sorting, id').all(id) as { id: number }[];
+      const copyElement = this.db.prepare(
+        `INSERT INTO content_elements (page_id, type_key, sorting, data, hidden, settings, created_by, updated_by, created_at, updated_at)
+         SELECT ?, type_key, sorting, data, hidden, settings, ?, ?, ?, ? FROM content_elements WHERE id = ?`,
+      );
+      // Übersetzungen der Elemente ziehen mit (samt Ausgangsstand – das Original ist ja dasselbe)
+      const copyTranslations = this.db.prepare(
+        `INSERT INTO element_translations (element_id, lang, data, source_hash, updated_by, updated_at)
+         SELECT ?, lang, data, source_hash, ?, ? FROM element_translations WHERE element_id = ?`,
+      );
+      for (const src of sources) {
+        const newId = Number(copyElement.run(copy.id, userId, userId, ts, ts, src.id).lastInsertRowid);
+        copyTranslations.run(newId, userId, ts, src.id);
+      }
+      // Übersetzungen der Seite: als Entwurf und mit eigener Adresse, damit die Kopie nicht neben dem Original online geht
+      const translations = this.db.prepare('SELECT lang, title, slug, meta FROM page_translations WHERE page_id = ?').all(id) as { lang: string; title: string; slug: string; meta: string }[];
+      const insertTranslation = this.db.prepare(
+        "INSERT INTO page_translations (page_id, lang, title, slug, meta, status, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, 'draft', ?, ?)",
+      );
+      const setSlug = this.db.prepare('UPDATE page_translations SET slug = ? WHERE page_id = ? AND lang = ?');
+      for (const t of translations) {
+        const base = `${t.slug.slice(0, 68)}-kopie`;
+        insertTranslation.run(copy.id, t.lang, `${t.title} (Kopie)`.slice(0, 200), base, t.meta, userId, ts);
+        for (let n = 2; ; n++) {
+          try {
+            this.languagePathCheck?.([copy.id]);
+            break;
+          } catch (err) {
+            if (n > 30 || !(err instanceof HttpError) || err.statusCode !== 409) throw err;
+            setSlug.run(`${base}-${n}`, copy.id, t.lang);
+          }
+        }
+      }
       return this.get(copy.id)!;
     })();
   }

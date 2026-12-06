@@ -3,7 +3,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DB } from '../db/connection';
-import { badRequest, conflict, notFound } from '../lib/errors';
+import { HttpError, badRequest, conflict, notFound } from '../lib/errors';
 import type { SettingsService } from './settings';
 
 /**
@@ -34,6 +34,11 @@ export interface BackupInfo {
   files: number;
   fileBytes: number;
   pages: number;
+  /**
+   * Dateien, die schon vor der Sicherung fehlten (in der Datenbank verzeichnet, aber nicht mehr im Upload-Ordner –
+   * z. B. von Hand gelöscht). Die Sicherung gilt trotzdem; diese Dateien sind darin eben nicht enthalten.
+   */
+  missing?: { filename: string; name: string }[];
 }
 export interface BackupSettings {
   /** Täglich von selbst sichern */
@@ -54,16 +59,27 @@ const stamp = (d: Date) => {
   return `elysium-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
 };
 
-/** Öffnet eine gesicherte Datenbank nur lesend und prüft sie. Gibt Kennzahlen zurück oder wirft mit dem Grund. */
-function verify(dbFile: string, uploads: string): { pages: number } {
+/** Prüfung fehlgeschlagen – mit deutschem Grund, der so in Oberfläche und Terminal erscheint */
+const failed = (message: string) => new HttpError(500, 'BACKUP_FAILED', message);
+
+/**
+ * Öffnet eine gesicherte Datenbank nur lesend und prüft sie. Gibt Kennzahlen zurück oder wirft mit dem Grund.
+ * `missingOk`: Dateien, deren Fehlen bekannt ist (sie fehlten schon vor der Sicherung) – alle anderen müssen da sein.
+ * `missing`: alle verzeichneten Dateien, die nicht in der Sicherung liegen (samt ursprünglichem Namen).
+ */
+function verify(dbFile: string, uploads: string, missingOk: (filename: string) => boolean = () => false) {
   const copy = new Database(dbFile, { readonly: true, fileMustExist: true });
   try {
     const check = copy.pragma('integrity_check', { simple: true });
-    if (check !== 'ok') throw new Error(`Die gesicherte Datenbank ist beschädigt (${String(check).slice(0, 120)}).`);
-    for (const m of copy.prepare('SELECT filename FROM media').all() as { filename: string }[]) {
-      if (!fs.existsSync(path.join(uploads, m.filename))) throw new Error(`Die Datei ${m.filename} fehlt in der Sicherung.`);
+    if (check !== 'ok') throw failed(`Die gesicherte Datenbank ist beschädigt (${String(check).slice(0, 120)}).`);
+    const missing: { filename: string; name: string }[] = [];
+    const listed = copy.prepare('SELECT filename, original_name FROM media').all() as { filename: string; original_name: string }[];
+    for (const m of listed) {
+      if (fs.existsSync(path.join(uploads, m.filename))) continue;
+      if (!missingOk(m.filename)) throw failed(`Die Datei „${m.original_name}“ (${m.filename}) fehlt in der Sicherung.`);
+      missing.push({ filename: m.filename, name: m.original_name });
     }
-    return { pages: (copy.prepare('SELECT COUNT(*) AS c FROM pages').get() as { c: number }).c };
+    return { pages: (copy.prepare('SELECT COUNT(*) AS c FROM pages').get() as { c: number }).c, missing, listed: listed.length };
   } finally {
     copy.close();
   }
@@ -85,26 +101,69 @@ export function listBackups(p: Paths): BackupInfo[] {
   return out.sort((a, b) => b.name.localeCompare(a.name));
 }
 
+/** Freier Dateiname: `<basis>.bak.sqlite`, sonst `<basis>-2.bak.sqlite` … (ein zweites Zurückspielen überschreibt nichts) */
+function freeName(base: string): string {
+  let file = `${base}.bak.sqlite`;
+  for (let i = 2; fs.existsSync(file); i++) file = `${base}-${i}.bak.sqlite`;
+  return file;
+}
+
 /**
- * Sicherung zurückspielen – nur bei gestopptem Server (CLI). Der bisherige Stand der Datenbank bleibt als Datei
- * daneben erhalten; fehlende Dateien kommen zurück, neuere bleiben liegen.
+ * Sicherung zurückspielen – nur bei gestopptem Server (CLI, prüft das vorher). Der bisherige Stand der Datenbank
+ * bleibt als Datei daneben erhalten; fehlende Dateien kommen zurück, neuere bleiben liegen.
+ *
+ * Danach sind alle abgemeldet (Sitzungen aus der Zeit der Sicherung gelten nicht wieder), und die zwischengespeicherten
+ * Bildgrößen werden neu berechnet (Fokuspunkte können sich geändert haben).
  */
 export function restoreBackup(p: Paths, name: string): { pages: number; filesRestored: number; previous: string | null } {
   if (!NAME.test(name)) throw new Error('Unbekannte Sicherung. `npm run cli -- backups` zeigt, welche es gibt.');
   const dir = path.join(backupsDir(p), name);
   const source = path.join(dir, 'elysium.sqlite');
   if (!fs.existsSync(source)) throw new Error(`Die Sicherung ${name} gibt es nicht.`);
-  const { pages } = verify(source, path.join(dir, 'uploads'));
+  // Dateien, die schon beim Anlegen fehlten, stehen in backup.json – nur ihr Fehlen ist in Ordnung
+  let known: string[] = [];
+  try {
+    known = ((JSON.parse(fs.readFileSync(path.join(dir, 'backup.json'), 'utf8')) as BackupInfo).missing ?? []).map((m) => m.filename);
+  } catch {
+    /* ältere oder unvollständige Angaben: alles muss da sein */
+  }
+  const { pages } = verify(source, path.join(dir, 'uploads'), (f) => known.includes(f));
 
   let previous: string | null = null;
   if (fs.existsSync(p.dbFile)) {
-    previous = `${p.dbFile.replace(/\.sqlite$/, '')}.vor-${name}.bak.sqlite`;
+    // Was nach einem unsauberen Ende (Absturz, Stromausfall) nur im Protokoll (-wal) steht, gehört zum bisherigen
+    // Stand: erst in die Datei übernehmen, dann kopieren – sonst fehlten die letzten Änderungen in der Kopie
+    try {
+      const live = new Database(p.dbFile, { fileMustExist: true });
+      try {
+        live.pragma('wal_checkpoint(TRUNCATE)');
+      } finally {
+        live.close();
+      }
+    } catch {
+      /* lässt sich nicht öffnen: dann die Dateien, wie sie sind (das Protokoll kommt unten mit) */
+    }
+    previous = freeName(`${p.dbFile.replace(/\.sqlite$/, '')}.vor-${name}`);
+    // Reste unter dem freien Namen (z. B. von Hand gelöschte Kopie, Protokoll blieb liegen) gehören nicht dazu
+    for (const suffix of ['-wal', '-shm']) fs.rmSync(previous + suffix, { force: true });
     fs.copyFileSync(p.dbFile, previous);
+    fs.chmodSync(previous, 0o600);
+    if (fs.existsSync(`${p.dbFile}-wal`)) {
+      fs.copyFileSync(`${p.dbFile}-wal`, `${previous}-wal`);
+      fs.chmodSync(`${previous}-wal`, 0o600);
+    }
   }
   // Reste des laufenden Betriebs gehören zur alten Datenbank
   for (const suffix of ['-wal', '-shm']) fs.rmSync(p.dbFile + suffix, { force: true });
   fs.mkdirSync(path.dirname(p.dbFile), { recursive: true });
   fs.copyFileSync(source, p.dbFile);
+  // Wer seit der Sicherung abgemeldet oder hinausgeworfen wurde, darf nicht wieder angemeldet sein
+  const restored = new Database(p.dbFile, { fileMustExist: true });
+  try {
+    restored.prepare('DELETE FROM sessions').run();
+  } finally {
+    restored.close();
+  }
 
   fs.mkdirSync(p.uploadsDir, { recursive: true });
   let filesRestored = 0;
@@ -115,6 +174,8 @@ export function restoreBackup(p: Paths, name: string): { pages: number; filesRes
     fs.copyFileSync(path.join(from, file), target);
     filesRestored++;
   }
+  // Zwischengespeicherte Bildgrößen passen womöglich nicht mehr (Fokuspunkt, Bild) – sie entstehen neu
+  fs.rmSync(path.join(p.uploadsDir, '.variants'), { recursive: true, force: true });
   return { pages, filesRestored, previous };
 }
 
@@ -162,6 +223,7 @@ export class BackupService {
     const tmp = path.join(this.dir, `${name}.tmp`);
     try {
       fs.rmSync(tmp, { recursive: true, force: true });
+      this.removeAbandoned();
       // Die Datenbank enthält Passwort-Hashes und Sitzungen: Ordner und Datei nur für den Server-Benutzer
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       fs.chmodSync(this.dir, 0o700);
@@ -186,7 +248,20 @@ export class BackupService {
         fileBytes += fs.statSync(to).size;
       }
 
-      const { pages } = verify(path.join(tmp, 'elysium.sqlite'), path.join(tmp, 'uploads'));
+      // Was schon vor der Sicherung im Upload-Ordner fehlte, kann sie nicht enthalten – das blockiert sie nicht
+      // (sonst gäbe es ab einer verlorenen Datei keine Sicherung und kein Update mehr). Was da war, muss mit.
+      const { pages, missing, listed } = verify(path.join(tmp, 'elysium.sqlite'), path.join(tmp, 'uploads'), (f) => !fs.existsSync(path.join(uploads, f)));
+      // Fehlt der ganze Ordner oder ein größerer Teil, ist eher etwas kaputt (Laufwerk nicht eingebunden, Ordner
+      // verschoben) als eine einzelne Datei verloren. Dann keine Sicherung – sonst würden die guten älteren nach
+      // und nach weggeräumt.
+      if (missing.length && (files === 0 || (missing.length > 5 && missing.length > listed * 0.1))) {
+        throw failed(
+          `Im Ordner für hochgeladene Dateien (${uploads}) fehlen ${missing.length} von ${listed} Dateien. Das sieht nach einem Fehler aus (z. B. Laufwerk nicht eingebunden oder Ordner verschoben) – die Sicherung wurde nicht angelegt, damit keine ältere, vollständige Sicherung weggeräumt wird.`,
+        );
+      }
+      if (missing.length) {
+        this.log.warn({ missing: missing.map((m) => m.filename) }, `Sicherung ${name}: ${missing.length} Datei(en) fehlten schon vorher im Upload-Ordner`);
+      }
       const info: Omit<BackupInfo, 'name'> = {
         createdAt: createdAt.toISOString(),
         kind,
@@ -195,6 +270,7 @@ export class BackupService {
         files,
         fileBytes,
         pages,
+        ...(missing.length ? { missing } : {}),
       };
       fs.writeFileSync(path.join(tmp, 'backup.json'), JSON.stringify(info, null, 2), { mode: 0o600 });
       // Erst jetzt bekommt der Ordner seinen Namen – eine abgebrochene Sicherung taucht nie in der Liste auf
@@ -209,6 +285,20 @@ export class BackupService {
     }
   }
 
+  /**
+   * Halbfertige Sicherungen (`….tmp`) eines abgebrochenen Laufs (Absturz, Stromausfall) wegräumen – jede belegt so viel
+   * Platz wie die Datenbank. Erst nach einer Stunde: So lange könnte noch ein anderer Prozess daran arbeiten (CLI).
+   */
+  private removeAbandoned() {
+    if (!fs.existsSync(this.dir)) return;
+    for (const entry of fs.readdirSync(this.dir)) {
+      if (!entry.endsWith('.tmp') || !NAME.test(entry.slice(0, -4))) continue;
+      const full = path.join(this.dir, entry);
+      const st = fs.statSync(full, { throwIfNoEntry: false });
+      if (st && Date.now() - st.mtimeMs > HOUR) fs.rmSync(full, { recursive: true, force: true });
+    }
+  }
+
   delete(name: string) {
     if (!NAME.test(name)) throw badRequest('Unbekannte Sicherung.');
     const dir = path.join(this.dir, name);
@@ -219,12 +309,25 @@ export class BackupService {
   /**
    * Über die eingestellte Anzahl hinaus weichen die ältesten. Ausgenommen sind die Sicherungen vor den letzten beiden
    * Updates: Mit ihnen stellt der Wächter bzw. „Zurück zur vorherigen Version“ die Datenbank wieder her.
+   * Ebenso bleibt die jeweils neueste Sicherung, die eine Datei noch enthält, die in neueren Sicherungen fehlt – sonst
+   * ginge mit ihr die letzte Kopie verloren.
    */
   private prune() {
     const all = this.list();
     const kept = new Set(all.filter((b) => b.kind === 'update').slice(0, KEEP_UPDATE_BACKUPS).map((b) => b.name));
     const rest = all.filter((b) => !kept.has(b.name));
-    for (const old of rest.slice(this.settings().keep)) fs.rmSync(path.join(this.dir, old.name), { recursive: true, force: true });
+    const doomed = new Set(rest.slice(this.settings().keep).map((b) => b.name));
+    // Von neu nach alt: Dateien, die in neueren Sicherungen fehlen und noch in keiner gefunden wurden
+    const wanted = new Set<string>();
+    for (const b of all) {
+      const found = [...wanted].filter((f) => fs.existsSync(path.join(this.dir, b.name, 'uploads', f)));
+      if (found.length) {
+        doomed.delete(b.name);
+        for (const f of found) wanted.delete(f);
+      }
+      for (const m of b.missing ?? []) wanted.add(m.filename);
+    }
+    for (const name of doomed) fs.rmSync(path.join(this.dir, name), { recursive: true, force: true });
   }
 
   /** Stündlich nachsehen: Ist die neueste Sicherung älter als einen Tag, wird eine neue angelegt */

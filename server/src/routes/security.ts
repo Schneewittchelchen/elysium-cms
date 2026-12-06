@@ -4,7 +4,7 @@ import type { AppContext } from '../core/context';
 import { now, parseJson } from '../db/connection';
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors';
 import { authOf, guard } from '../auth/guard';
-import { destroyUserSessions } from '../auth/session';
+import { destroyUserSessions, revokeUserTokens } from '../auth/session';
 import { hashRecoveryCode, newRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from '../auth/totp';
 import { ChallengeStore, SUPPORTED_ALGORITHMS, WebAuthnError, verifyAssertion, verifyRegistration } from '../auth/webauthn';
 import { currentPasswordCheck, startSession } from './auth';
@@ -98,8 +98,10 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
     );
     // Wer noch woanders angemeldet ist, soll dort den neuen Schutz auch durchlaufen
     destroyUserSessions(db, auth.user.id, auth.sessionId);
-    ctx.audit(req, 'auth.2fa.enable', 'user', auth.user.id, 'Zweiten Faktor (Authenticator-App) eingeschaltet');
-    return { recoveryCodes: codes };
+    // Wer den Schutz einschaltet, sichert sein Konto – auch Tokens, die mit einer gekaperten Sitzung entstanden sein könnten, enden
+    const revokedTokens = revokeUserTokens(db, auth.user.id);
+    ctx.audit(req, 'auth.2fa.enable', 'user', auth.user.id, `Zweiten Faktor (Authenticator-App) eingeschaltet${revokedTokens ? ` (${revokedTokens} Agent-/Preview-Tokens widerrufen)` : ''}`);
+    return { recoveryCodes: codes, revokedTokens };
   });
 
   app.post('/api/auth/totp/recovery-codes', { preHandler: guard(), ...limited }, async (req) => {
@@ -190,8 +192,10 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
     const row = db.prepare('SELECT name FROM passkeys WHERE id = ? AND user_id = ?').get(parseId(req), auth.user.id) as { name: string } | undefined;
     if (!row) throw notFound('Passkey nicht gefunden.');
     db.prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?').run(parseId(req), auth.user.id);
-    ctx.audit(req, 'auth.passkey.remove', 'user', auth.user.id, `Passkey „${row.name}“ entfernt`);
-    return securityOf(auth.user.id);
+    // Ein entfernter Passkey kann einer gewesen sein, den jemand Fremdes angelegt hat – seine Tokens sollen nicht weiterleben
+    const revokedTokens = revokeUserTokens(db, auth.user.id);
+    ctx.audit(req, 'auth.passkey.remove', 'user', auth.user.id, `Passkey „${row.name}“ entfernt${revokedTokens ? ` (${revokedTokens} Agent-/Preview-Tokens widerrufen)` : ''}`);
+    return { ...securityOf(auth.user.id), revokedTokens };
   });
 
   // ---------------------------------------------------------------- Mit Passkey anmelden

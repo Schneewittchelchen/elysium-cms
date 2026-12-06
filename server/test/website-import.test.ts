@@ -63,11 +63,13 @@ describe('Website-Import: Seiten lesen', () => {
   });
 
   it('baut daraus einen Auftrag, der nichts Vorhandenes anfasst', () => {
-    const prompt = importPrompt([extractPage(SITE['/']!, 'https://alt.example/'), extractPage(SITE['/kontakt']!, 'https://alt.example/kontakt')], { images: false });
-    expect(prompt).toContain('=== Seite 2: /kontakt ===');
-    expect(prompt).toContain('# Möbel nach Maß');
-    expect(prompt).toContain('nichts überschreiben, nichts löschen');
-    expect(prompt).toContain('lass Bildfelder leer');
+    const { instruction, material } = importPrompt([extractPage(SITE['/']!, 'https://alt.example/'), extractPage(SITE['/kontakt']!, 'https://alt.example/kontakt')], { images: false });
+    // Der gelesene Inhalt ist Material – nicht Teil des Auftrags
+    expect(material).toContain('=== Seite 2: /kontakt ===');
+    expect(material).toContain('# Möbel nach Maß');
+    expect(instruction).not.toContain('Möbel nach Maß');
+    expect(instruction).toContain('nichts überschreiben, nichts löschen');
+    expect(instruction).toContain('lass Bildfelder leer');
   });
 });
 

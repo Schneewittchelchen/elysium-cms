@@ -58,7 +58,16 @@ function makeDefault(i: number) {
 
 // ---------------- Export / Import
 const withFiles = ref(false);
-function exportNow() {
+async function exportNow() {
+  // Mit Dateien kann der Export zu groß werden – vorher fragen, damit statt einer Fehlerseite eine Meldung erscheint
+  if (withFiles.value) {
+    try {
+      await http.get('/api/admin/export?files=1&check=1');
+    } catch (err) {
+      toast.error(errorMessage(err));
+      return;
+    }
+  }
   window.location.href = `/api/admin/export?files=${withFiles.value ? 1 : 0}`;
 }
 const importFile = ref<File | null>(null);
@@ -82,8 +91,9 @@ async function runImport() {
     fd.append('mode', importMode.value);
     if (importMode.value === 'merge' && importParent.value) fd.append('parentId', String(importParent.value));
     fd.append('file', importFile.value);
-    const res = await http.post<{ pages: number; elements: number; media: number; contentTypes: number }>('/api/admin/import', fd);
+    const res = await http.post<{ pages: number; elements: number; media: number; contentTypes: number; translationsMoved?: number }>('/api/admin/import', fd);
     toast.success(`Importiert: ${res.pages} Seiten, ${res.elements} Elemente, ${res.media} Dateien`);
+    if (res.translationsMoved) toast.success(`${res.translationsMoved} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.`);
     importFile.value = null;
     await loadPages();
   } catch (err) {

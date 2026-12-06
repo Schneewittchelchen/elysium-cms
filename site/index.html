@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Elysium CMS – Open-source headless CMS with visual editing</title>
-<meta name="description" content="Elysium CMS is an open-source headless CMS editors actually like: they edit right on your real website, developers get clean JSON, and it runs as one Node.js process with SQLite. MIT-licensed, every feature included.">
+<meta name="description" content="Elysium CMS is an open-source headless CMS with AI built in: editors work right on your real website, an AI assistant drafts, fills, illustrates and translates, developers get clean JSON – one Node.js process with SQLite, MIT-licensed.">
 <meta property="og:title" content="Elysium CMS – the headless CMS editors actually like">
 <meta property="og:description" content="Edit right on your real website. Clean JSON for developers. One Node.js process, SQLite, MIT.">
 <meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
@@ -21,11 +21,11 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Elysium CMS",
-  "description": "Open-source headless CMS with visual editing on your real website, AI translation, one-click updates and a simple JSON API. Runs as one Node.js process with SQLite.",
+  "description": "Open-source headless CMS with AI built in: visual editing on your real website, an AI assistant that drafts pages, fills elements, draws illustrations and translates, one-click updates and a simple JSON API. Runs as one Node.js process with SQLite.",
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Content management system",
   "operatingSystem": "macOS, Linux, Windows",
-  "softwareVersion": "0.6.0-beta",
+  "softwareVersion": "0.6.1-beta",
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://schneewittchelchen.github.io/elysium-cms/",
   "downloadUrl": "https://github.com/Schneewittchelchen/elysium-cms/releases",
@@ -352,7 +352,7 @@
   <div class="wrap">
     <div class="head"><h2>Questions</h2></div>
     <div class="faq">
-      <details><summary>Is it ready for production?</summary><p>Yes, with care. Elysium is in beta: it is covered by tests, security-hardened and backs itself up daily. Until version 1.0, updates may contain breaking changes, so read the release notes before updating and keep backups.</p></details>
+      <details><summary>Is it ready for production?</summary><p>Yes. Elysium is in beta, but it is covered by tests, security-hardened and backs itself up daily. Updates migrate your data automatically and switch back on their own if anything goes wrong. Until version 1.0, an update may change the API or the extension interface – the release notes say when your frontend or own extensions need an adjustment.</p></details>
       <details><summary>How do I update?</summary><p>With one click under Settings → Update. Elysium downloads the new version, checks it against its checksum, tries it on a copy of your data and makes a backup before it switches over. If the new version doesn't come up, the previous one is back automatically – files and database. Installations from before version 0.6 update once by hand, as described in the README.</p></details>
       <details><summary>Can my client break the layout?</summary><p>No. Editors work with the content elements you defined – headline, text, image, link and so on. They change content and order, not your CSS or markup.</p></details>
       <details><summary>Can I use it for client projects?</summary><p>Yes. The MIT license allows commercial use, including websites you build for clients. If you publish a modified version of Elysium itself, give it its own name and logo – "based on Elysium CMS" is welcome.</p></details>

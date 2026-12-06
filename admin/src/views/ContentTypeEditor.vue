@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { PhArrowLeft, PhCode, PhCopy, PhEye, PhLockSimple, PhTrash } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
@@ -12,6 +12,7 @@ import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadTypes, typeStore } from '../lib/stores';
 import { can } from '../lib/session';
 import { confirmDialog, slugify, toast } from '../lib/ui';
+import { registerUnsaved } from '../lib/unsaved';
 import type { ContentType, FieldDef } from '../lib/types';
 
 const route = useRoute();
@@ -68,6 +69,8 @@ onMounted(async () => {
   }
 });
 
+// Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
+onBeforeUnmount(registerUnsaved(() => dirty.value && !saving.value));
 onBeforeRouteLeave(() =>
   !dirty.value || saving.value
     ? true

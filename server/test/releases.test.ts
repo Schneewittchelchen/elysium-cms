@@ -46,7 +46,7 @@ describe('Veröffentlichungen', () => {
     await add(id, 'page', neu); // doppelt hinzufügen ändert nichts
     const before = (await api('GET', `/api/admin/releases/${id}`)).json() as Release;
     expect(before.items.map((i) => `${i.kind}:${i.title}:${i.change}`)).toEqual(['page:Kampagne:new', 'page:Startseite:changed', 'page:Unverändert:none', 'record:Es geht los:new']);
-    expect((await api('GET', `/api/admin/releases/for/page/${neu}`)).json()).toEqual([{ id, name: 'Frühjahr', publishAt: null }]);
+    expect((await api('GET', `/api/admin/releases/for/page/${neu}`)).json()).toEqual([{ id, name: 'Frühjahr', publishAt: null, scheduledBy: null }]);
 
     // Bis hierhin ist nichts davon öffentlich
     expect(await live(neu)).toBeNull();

@@ -11,7 +11,7 @@ import { ZodError } from 'zod';
 import type { AppConfig } from './config';
 import { openDatabase } from './db/connection';
 import { createContext, type AppContext } from './core/context';
-import { HttpError, unauthorized } from './lib/errors';
+import { HttpError, frameworkMessage, unauthorized } from './lib/errors';
 import { resolveSession } from './auth/session';
 import { AGENT_CALL_HEADER, agentCall } from './auth/agent';
 import { sessionToken } from './routes/helpers';
@@ -37,6 +37,7 @@ import { uploadRoutes } from './routes/uploads';
 import { previewRoutes } from './routes/preview';
 import type { ExtensionDefinition } from './extensions/sdk';
 import { MESSAGES as UPDATE_MESSAGES, type UpdateRunnerOptions } from './core/update-runner';
+import { clientNetwork } from './lib/net';
 
 export interface BuildOptions {
   logger?: boolean;
@@ -117,6 +118,18 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     ctx.updates.start(); // täglich nach neuen Versionen sehen (abschaltbar mit ELYSIUM_UPDATE_CHECK=false)
     ctx.updates.report(); // Ergebnis eines Updates von eben ins Protokoll
     void ctx.updateRunner.cleanup(); // Reste abgebrochener Updates wegräumen
+    // Einmalig nach dem Start, im Hintergrund: Maße gedrehter Fotos richtigstellen (bis 0.6.0 ohne Rücksicht auf die
+    // Ausrichtung gespeichert). Hält den Start nie auf – der Wächter wartet nach einem Update nur begrenzt.
+    app.addHook('onListen', async () => {
+      if (!ctx.settings.isInstalled() || ctx.settings.get('media_rotation_fixed', false)) return;
+      void ctx.media
+        .fixRotatedSizes()
+        .then((fixed) => {
+          if (fixed) app.log.info({ fixed }, 'Maße gedrehter Fotos korrigiert');
+          if (ctx.db.open) ctx.settings.set('media_rotation_fixed', true);
+        })
+        .catch((err: unknown) => app.log.warn({ err }, 'Maße gedrehter Fotos ließen sich nicht korrigieren'));
+    });
   }
 
   // ---------------------------------------------------------------- Sicherheit
@@ -162,7 +175,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     },
   });
 
-  await app.register(rateLimit, { global: false });
+  // Zugriffsbegrenzung je Absender wie bei der Anmelde-Bremse: IPv4-Adresse bzw. IPv6-/64-Netz (ein Anschluss hat davon
+  // beliebig viele Adressen – sonst ließe sich jede Grenze durch Wechseln der Adresse umgehen)
+  await app.register(rateLimit, { global: false, keyGenerator: (req) => clientNetwork(req.ip) });
   await app.register(cookie);
   await app.register(multipart);
 
@@ -233,7 +248,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     }
     const e = err as { statusCode?: number; code?: string; message: string };
     if (e.statusCode && e.statusCode < 500) {
-      const message = e.statusCode === 429 ? 'Zu viele Anfragen. Bitte warte einen Moment.' : e.message;
+      const message = e.statusCode === 429 ? 'Zu viele Anfragen. Bitte warte einen Moment.' : frameworkMessage(e);
       return reply.code(e.statusCode).send({ error: e.code ?? 'ERROR', message });
     }
     req.log.error(err);
@@ -274,6 +289,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
 
   app.setNotFoundHandler((req, reply) => {
     if (req.url.startsWith('/admin')) {
+      // Fehlende Dateien der Oberfläche (etwa die einer älteren Version in einem noch offenen Tab) sind wirklich weg –
+      // die Startseite statt dessen ließe das Nachladen mit einem unklaren Fehler scheitern
+      if (req.url.startsWith('/admin/assets/')) return reply.code(404).send({ error: 'NOT_FOUND', message: 'Nicht gefunden.' });
       if (hasAdminBuild && req.method === 'GET') return reply.type('text/html').sendFile('index.html', config.adminDistDir);
       return reply
         .code(404)

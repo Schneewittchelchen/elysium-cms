@@ -113,6 +113,60 @@ export class TranslationService {
     }
   }
 
+  /**
+   * Zurückgeholte oder importierte Seiten (`affectedIds`): Kollidiert in einer Sprache ein Pfad einer dieser Seiten mit
+   * einem vorhandenen, weicht ihre Übersetzung aus – freie Adresse („products-2“) und als Entwurf, damit niemand eine
+   * fremde Adresse unbemerkt übernimmt. Hat die Seite selbst keine Übersetzung, rückt die nächste übersetzte
+   * übergeordnete Seite aus `affectedIds` aus. Was übrig bleibt (Pfade aus der Standardsprache), meldet danach die
+   * gewöhnliche Pfadprüfung. Gibt zurück, welche Übersetzungen geändert wurden.
+   */
+  makeRoom(langs: string[], affectedIds: number[]): { pageId: number; lang: string; slug: string }[] {
+    const affected = new Set(affectedIds);
+    const changed: { pageId: number; lang: string; slug: string }[] = [];
+    const setSlug = this.db.prepare("UPDATE page_translations SET slug = ?, status = 'draft' WHERE page_id = ? AND lang = ?");
+    for (const lang of langs) {
+      const bumps = new Map<number, { base: string; n: number }>(); // Seite → ursprünglicher Slug, wie oft ausgewichen
+      for (let round = 0; round < 500; round++) {
+        const pages = this.pages.all();
+        const byId = new Map(pages.map((p) => [p.id, p]));
+        const tr = this.pagesFor(lang);
+        const paths = this.paths(lang, false, () => true, pages);
+        const owners = new Map<string, number>();
+        let target: number | null = null;
+        for (const p of pages) {
+          if (p.kind === 'folder') continue;
+          const path = paths.get(p.id)!;
+          const other = owners.get(path);
+          if (other !== undefined && (affected.has(p.id) || affected.has(other))) {
+            // Die eingespielte Seite weicht aus – bzw. ihre nächste übersetzte Vorfahrin aus derselben Lieferung
+            for (const start of [p.id, other]) {
+              for (let cursor = byId.get(start); cursor && affected.has(cursor.id); cursor = cursor.parentId != null ? byId.get(cursor.parentId) : undefined) {
+                if (tr.has(cursor.id)) {
+                  target = cursor.id;
+                  break;
+                }
+              }
+              if (target !== null) break;
+            }
+            if (target !== null) break;
+          }
+          owners.set(path, p.id);
+        }
+        if (target === null) break;
+        const bump = bumps.get(target) ?? { base: tr.get(target)!.slug.slice(0, 70), n: 1 };
+        const n = ++bump.n;
+        if (n > 50) break;
+        bumps.set(target, bump);
+        const base = bump.base;
+        setSlug.run(`${base}-${n}`, target, lang);
+        const entry = changed.find((c) => c.pageId === target && c.lang === lang);
+        if (entry) entry.slug = `${base}-${n}`;
+        else changed.push({ pageId: target, lang, slug: `${base}-${n}` });
+      }
+    }
+    return changed;
+  }
+
   // ---------------------------------------------------------------- Elemente
 
   elementsFor(lang: string, elementIds: number[]): Map<number, Record<string, unknown>> {

@@ -1,7 +1,7 @@
 import { MAX_PAGE_DEPTH } from './pages';
 import type { DB } from '../db/connection';
 import { now } from '../db/connection';
-import { conflict, notFound } from '../lib/errors';
+import { HttpError, conflict, notFound } from '../lib/errors';
 import type { PageRecord } from '../core/types';
 import type { PageService } from './pages';
 import type { RecordService } from './records';
@@ -67,6 +67,8 @@ export class TrashService {
     private readonly db: DB,
     private readonly pages: PageService,
     private readonly records: RecordService,
+    /** Übersetzungen zurückgeholter Seiten, deren Pfad inzwischen belegt ist, ausweichen lassen (siehe TranslationService.makeRoom) */
+    private readonly makeRoom: (pageIds: number[]) => { pageId: number; lang: string; slug: string }[] = () => [],
   ) {}
 
   private readonly columnCache = new Map<string, Set<string>>();
@@ -80,7 +82,7 @@ export class TrashService {
     return cols;
   }
 
-  private insert(table: string, row: Row, orIgnore = false) {
+  private insert(table: string, row: Row, orIgnore = false): number {
     const cols = this.columns(table);
     const keys = Object.keys(row).filter((k) => cols.has(k));
     const values = keys.map((k) => {
@@ -88,7 +90,7 @@ export class TrashService {
       if ((k === 'created_by' || k === 'updated_by') && row[k] != null && !this.db.prepare('SELECT 1 FROM users WHERE id = ?').get(row[k])) return null;
       return row[k];
     });
-    this.db.prepare(`INSERT${orIgnore ? ' OR IGNORE' : ''} INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...values);
+    return Number(this.db.prepare(`INSERT${orIgnore ? ' OR IGNORE' : ''} INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...values).lastInsertRowid);
   }
 
   private put(kind: 'page' | 'record', title: string, info: string, parentId: number | null, published: boolean, payload: unknown, userId: number | null): number {
@@ -170,8 +172,12 @@ export class TrashService {
    * Wiederherstellen. `publish`: Dürfen veröffentlichte Inhalte wieder öffentlich werden? Sonst kommen sie als
    * Entwurf zurück. Gibt es die frühere übergeordnete Seite nicht mehr, landet die Seite auf oberster Ebene; ist ihr
    * Pfad inzwischen belegt, bekommt sie einen neuen Slug.
+   * `mounts`: Seitenbereiche des Benutzers (null = ganzer Baum). Würde die Seite außerhalb davon landen, wird abgelehnt.
    */
-  restore(id: number, opts: { publish: boolean }): { kind: 'page' | 'record'; id: number; title: string; moved: boolean; renamed: boolean } {
+  restore(
+    id: number,
+    opts: { publish: boolean; mounts?: number[] | null },
+  ): { kind: 'page' | 'record'; id: number; title: string; moved: boolean; renamed: boolean; translations: { pageId: number; lang: string; slug: string }[] } {
     const entry = this.row(id);
     return this.db.transaction(() => {
       if (entry.kind === 'record') {
@@ -180,7 +186,7 @@ export class TrashService {
         this.insert('records', opts.publish ? row : { ...row, status: 'draft', published_data: null, published_at: null });
         for (const v of versions ?? []) this.insert('record_versions', v);
         this.db.prepare('DELETE FROM trash WHERE id = ?').run(id);
-        return { kind: 'record' as const, id: row.id as number, title: entry.title, moved: false, renamed: false };
+        return { kind: 'record' as const, id: row.id as number, title: entry.title, moved: false, renamed: false, translations: [] };
       }
 
       const payload = JSON.parse(entry.payload) as PagePayload;
@@ -200,6 +206,11 @@ export class TrashService {
       const parent = payload.parentId !== null ? this.pages.get(payload.parentId) : null;
       const moved = payload.parentId !== null && (!parent || parent.kind === 'link' || this.pages.depthOf(parent.id) + height > MAX_PAGE_DEPTH);
       const parentId = moved ? null : payload.parentId;
+      // Maßgeblich ist der Platz, an dem die Seite tatsächlich landet – nicht nur der frühere
+      const mounts = opts.mounts ?? null;
+      if (mounts !== null && (parentId === null || !this.pages.isWithin(parentId, mounts))) {
+        throw conflict('Die Seite kann nicht an ihren alten Platz zurück und würde außerhalb deines Bereichs landen. Bitte jemanden, der auf alle Seiten zugreifen darf, sie wiederherzustellen.');
+      }
       const hasHome = !!this.db.prepare('SELECT 1 FROM pages WHERE is_home = 1').get();
 
       // Seiten zuerst ohne Live-Version (die Versionen verweisen ihrerseits auf die Seiten)
@@ -215,8 +226,21 @@ export class TrashService {
       for (const v of payload.tables.page_versions) this.insert('page_versions', v);
       const setLive = this.db.prepare('UPDATE pages SET live_version_id = ? WHERE id = ?');
       for (const page of payload.tables.pages) if (page.live_version_id != null) setLive.run(page.live_version_id, page.id);
-      for (const e of payload.tables.content_elements) this.insert('content_elements', e);
-      for (const t of payload.tables.element_translations) this.insert('element_translations', t);
+      // Ein Element kann inzwischen mit seiner ID woanders zurück sein (Version einer anderen Seite wiederhergestellt) –
+      // dann bekommt es hier eine neue ID, und seine Übersetzungen ziehen mit
+      const newIds = new Map<number, number>();
+      const taken = this.db.prepare('SELECT 1 FROM content_elements WHERE id = ?');
+      for (const e of payload.tables.content_elements) {
+        if (!taken.get(e.id)) this.insert('content_elements', e);
+        else {
+          const { id: oldId, ...rest } = e;
+          newIds.set(oldId as number, this.insert('content_elements', rest));
+        }
+      }
+      for (const t of payload.tables.element_translations) {
+        const moved = newIds.get(t.element_id as number);
+        this.insert('element_translations', moved === undefined ? t : { ...t, element_id: moved });
+      }
       for (const t of payload.tables.page_translations) this.insert('page_translations', opts.publish ? t : { ...t, status: 'draft' });
       // Weiterleitungen nur, wo der alte Pfad noch frei ist
       for (const r of payload.tables.redirects) this.insert('redirects', r, true);
@@ -225,23 +249,40 @@ export class TrashService {
       const base = String(payload.tables.pages[0]!.slug);
       const setSlug = this.db.prepare('UPDATE pages SET slug = ? WHERE id = ?');
       let slug = base;
-      for (let n = 1; ; n++) {
-        slug = n === 1 ? this.pages.freeSlug(parentId, base, payload.rootId) : `${base}-${n}`;
-        setSlug.run(slug, payload.rootId);
+      const candidate = (n: number) => (n === 1 ? this.pages.freeSlug(parentId, base, payload.rootId) : `${base}-${n}`);
+      const pathsFree = (languages: boolean) => {
         try {
-          this.pages.assertPathsValid(ids);
-          break;
+          this.pages.assertPathsValid(ids, { languages });
+          return true;
         } catch (err) {
-          if (n >= 30) throw err;
+          if (err instanceof HttpError && err.statusCode === 409) return false;
+          throw err;
         }
+      };
+      // 1. Zuerst nur der Slug der Seite: Passt einer in allen Sprachen, bleiben alle Übersetzungen, wie sie waren
+      let found = false;
+      let firstFree = 0; // erster Slug, der in der Standardsprache frei ist
+      for (let n = 1; n <= 30 && !found; n++) {
+        setSlug.run((slug = candidate(n)), payload.rootId);
+        found = pathsFree(true);
+        if (!found && !firstFree && pathsFree(false)) firstFree = n;
       }
+      // 2. Übrig bleiben übersetzte Adressen, die inzwischen eine andere Seite hat: Die zurückgeholte Übersetzung weicht
+      //    aus (freie Adresse, als Entwurf) – beginnend beim ersten Slug, der in der Standardsprache passt
+      const translations = new Map<string, { pageId: number; lang: string; slug: string }>();
+      for (let n = firstFree || 1; n <= 30 && !found; n++) {
+        setSlug.run((slug = candidate(n)), payload.rootId);
+        for (const t of this.makeRoom(ids)) translations.set(`${t.pageId}:${t.lang}`, t);
+        found = pathsFree(true);
+      }
+      if (!found) this.pages.assertPathsValid(ids); // nennt den Pfad, der im Weg ist
       // Wieder an die alte Stelle der Ebene einreihen
       const siblings = this.db.prepare('SELECT id FROM pages WHERE parent_id IS ? ORDER BY sorting, id = ? DESC, id').all(parentId, payload.rootId) as { id: number }[];
       const setSorting = this.db.prepare('UPDATE pages SET sorting = ? WHERE id = ?');
       siblings.forEach((s, i) => setSorting.run(i, s.id));
 
       this.db.prepare('DELETE FROM trash WHERE id = ?').run(id);
-      return { kind: 'page' as const, id: payload.rootId, title: entry.title, moved, renamed: slug !== base };
+      return { kind: 'page' as const, id: payload.rootId, title: entry.title, moved, renamed: slug !== base, translations: [...translations.values()] };
     })();
   }
 

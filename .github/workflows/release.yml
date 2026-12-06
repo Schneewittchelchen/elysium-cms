@@ -1,4 +1,10 @@
 # Baut bei jedem Tag `v*` das Release-Paket und hängt es an das GitHub-Release.
+#
+# Zwei Jobs, damit kein npm-Paket je ein Schreibrecht sieht:
+# - build: installiert, testet und baut nur mit Leserecht; der Token wird nicht in .git/config
+#   gespeichert. Das fertige Paket geht als Workflow-Artefakt weiter.
+# - publish: lädt nur das Artefakt herunter und ruft gh auf (kein Checkout, kein npm).
+# Die Actions sind an feste Commits gebunden (Kommentar: zugehörige Version).
 name: Release
 
 on:
@@ -6,14 +12,18 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Tag und Version prüfen
@@ -32,12 +42,44 @@ jobs:
         run: npm run typecheck
       - name: Paket bauen
         run: node scripts/build-release.mjs out
+      - name: Paket weitergeben
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+          # Erneutes Ausführen aller Jobs ersetzt das Artefakt des vorigen Versuchs
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Paket holen
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: out
       - name: Release veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+            DRAFT="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft')"
+            ASSETS="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets | length')"
+            if [ "$DRAFT" = "true" ]; then
+              # Entwurf: Dateien dürfen ersetzt werden, noch hat niemand sie geladen
+              gh release upload "$GITHUB_REF_NAME" out/* --clobber
+            elif [ "$ASSETS" != "0" ]; then
+              echo "::error::Das Release $GITHUB_REF_NAME ist schon veröffentlicht und hat Dateien. Sie werden nicht ersetzt, weil Installationen sie schon laden könnten. Für eine Korrektur eine neue Version veröffentlichen."
+              exit 1
+            else
+              gh release upload "$GITHUB_REF_NAME" out/*
+            fi
           else
             PRERELEASE=false
             case "$GITHUB_REF_NAME" in *-*) PRERELEASE=true ;; esac
