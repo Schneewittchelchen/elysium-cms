@@ -203,3 +203,35 @@ describe('Aufräumen', () => {
     expect(fs.existsSync(fresh)).toBe(true);
   });
 });
+
+describe('Sicherung bei verschwundenem Upload-Ordner', () => {
+  const png = Buffer.from('89504e470d0a1a0a0000000d494844520000000800000008080200000000000000', 'hex');
+  const fill = (n: number) => Array.from({ length: n }, (_, i) => t.ctx.media.store(png, `f${i}.png`, null));
+
+  it('fehlt der ganze Ordner, scheitert die Sicherung mit verständlichem Grund', async () => {
+    t = await createTestApp();
+    fill(3);
+    fs.rmSync(t.ctx.config.uploadsDir, { recursive: true, force: true });
+    await expect(t.ctx.backups.create('auto')).rejects.toMatchObject({ code: 'BACKUP_FAILED', message: expect.stringMatching(/fehlen 3 von 3/) });
+    expect(t.ctx.backups.list()).toEqual([]);
+  });
+
+  it('fehlt ein größerer Teil der Dateien, ebenso (einzelne verlorene Dateien blockieren nicht)', async () => {
+    t = await createTestApp();
+    const files = fill(20);
+    for (const f of files.slice(0, 6)) fs.rmSync(path.join(t.ctx.config.uploadsDir, f.filename));
+    await expect(t.ctx.backups.create('manual')).rejects.toMatchObject({ code: 'BACKUP_FAILED' });
+  });
+
+  it('die neueste Sicherung, die eine später fehlende Datei noch enthält, wird nie weggeräumt', async () => {
+    t = await createTestApp();
+    const [lost] = fill(3);
+    t.ctx.backups.setSettings({ auto: true, keep: 2 });
+    const good = (await t.ctx.backups.create('auto')).name;
+    fs.rmSync(path.join(t.ctx.config.uploadsDir, lost!.filename));
+    for (let i = 0; i < 4; i++) expect((await t.ctx.backups.create('auto')).missing).toHaveLength(1);
+    const names = t.ctx.backups.list().map((b) => b.name);
+    expect(names).toContain(good);
+    expect(names).toHaveLength(3); // die beiden neuesten + die mit der Datei
+  });
+});

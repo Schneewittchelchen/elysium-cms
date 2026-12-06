@@ -73,12 +73,13 @@ function verify(dbFile: string, uploads: string, missingOk: (filename: string) =
     const check = copy.pragma('integrity_check', { simple: true });
     if (check !== 'ok') throw failed(`Die gesicherte Datenbank ist beschädigt (${String(check).slice(0, 120)}).`);
     const missing: { filename: string; name: string }[] = [];
-    for (const m of copy.prepare('SELECT filename, original_name FROM media').all() as { filename: string; original_name: string }[]) {
+    const listed = copy.prepare('SELECT filename, original_name FROM media').all() as { filename: string; original_name: string }[];
+    for (const m of listed) {
       if (fs.existsSync(path.join(uploads, m.filename))) continue;
       if (!missingOk(m.filename)) throw failed(`Die Datei „${m.original_name}“ (${m.filename}) fehlt in der Sicherung.`);
       missing.push({ filename: m.filename, name: m.original_name });
     }
-    return { pages: (copy.prepare('SELECT COUNT(*) AS c FROM pages').get() as { c: number }).c, missing };
+    return { pages: (copy.prepare('SELECT COUNT(*) AS c FROM pages').get() as { c: number }).c, missing, listed: listed.length };
   } finally {
     copy.close();
   }
@@ -247,7 +248,15 @@ export class BackupService {
 
       // Was schon vor der Sicherung im Upload-Ordner fehlte, kann sie nicht enthalten – das blockiert sie nicht
       // (sonst gäbe es ab einer verlorenen Datei keine Sicherung und kein Update mehr). Was da war, muss mit.
-      const { pages, missing } = verify(path.join(tmp, 'elysium.sqlite'), path.join(tmp, 'uploads'), (f) => !fs.existsSync(path.join(uploads, f)));
+      const { pages, missing, listed } = verify(path.join(tmp, 'elysium.sqlite'), path.join(tmp, 'uploads'), (f) => !fs.existsSync(path.join(uploads, f)));
+      // Fehlt der ganze Ordner oder ein größerer Teil, ist eher etwas kaputt (Laufwerk nicht eingebunden, Ordner
+      // verschoben) als eine einzelne Datei verloren. Dann keine Sicherung – sonst würden die guten älteren nach
+      // und nach weggeräumt.
+      if (missing.length && (files === 0 || (missing.length > 5 && missing.length > listed * 0.1))) {
+        throw failed(
+          `Im Ordner für hochgeladene Dateien (${uploads}) fehlen ${missing.length} von ${listed} Dateien. Das sieht nach einem Fehler aus (z. B. Laufwerk nicht eingebunden oder Ordner verschoben) – die Sicherung wurde nicht angelegt, damit keine ältere, vollständige Sicherung weggeräumt wird.`,
+        );
+      }
       if (missing.length) {
         this.log.warn({ missing: missing.map((m) => m.filename) }, `Sicherung ${name}: ${missing.length} Datei(en) fehlten schon vorher im Upload-Ordner`);
       }
@@ -298,12 +307,25 @@ export class BackupService {
   /**
    * Über die eingestellte Anzahl hinaus weichen die ältesten. Ausgenommen sind die Sicherungen vor den letzten beiden
    * Updates: Mit ihnen stellt der Wächter bzw. „Zurück zur vorherigen Version“ die Datenbank wieder her.
+   * Ebenso bleibt die jeweils neueste Sicherung, die eine Datei noch enthält, die in neueren Sicherungen fehlt – sonst
+   * ginge mit ihr die letzte Kopie verloren.
    */
   private prune() {
     const all = this.list();
     const kept = new Set(all.filter((b) => b.kind === 'update').slice(0, KEEP_UPDATE_BACKUPS).map((b) => b.name));
     const rest = all.filter((b) => !kept.has(b.name));
-    for (const old of rest.slice(this.settings().keep)) fs.rmSync(path.join(this.dir, old.name), { recursive: true, force: true });
+    const doomed = new Set(rest.slice(this.settings().keep).map((b) => b.name));
+    // Von neu nach alt: Dateien, die in neueren Sicherungen fehlen und noch in keiner gefunden wurden
+    const wanted = new Set<string>();
+    for (const b of all) {
+      const found = [...wanted].filter((f) => fs.existsSync(path.join(this.dir, b.name, 'uploads', f)));
+      if (found.length) {
+        doomed.delete(b.name);
+        for (const f of found) wanted.delete(f);
+      }
+      for (const m of b.missing ?? []) wanted.add(m.filename);
+    }
+    for (const name of doomed) fs.rmSync(path.join(this.dir, name), { recursive: true, force: true });
   }
 
   /** Stündlich nachsehen: Ist die neueste Sicherung älter als einen Tag, wird eine neue angelegt */

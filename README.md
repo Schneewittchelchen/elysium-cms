@@ -228,7 +228,7 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | `ELYSIUM_UPDATE_FEED` | – | Testing only: read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (e.g. `NODE_ENV=development npm run dev`); the installer then prints a warning |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
-**Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). An uploaded file that is already missing on disk does not block backups: it is recorded in the backup's `backup.json`, logged as a warning and named in the admin's backup list. Copy that folder to another machine regularly – local backups do not protect against a failed server.
+**Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). An uploaded file that is already missing on disk does not block backups: it is recorded in the backup's `backup.json`, logged as a warning and named in the admin's backup list. If the whole uploads folder or a larger share of it is missing, the backup fails instead, and the newest backup that still holds a file missing from later ones is never pruned. Copy that folder to another machine regularly – local backups do not protect against a failed server.
 
 ```bash
 npm run cli -- backup            # back up now, e.g. before an update
