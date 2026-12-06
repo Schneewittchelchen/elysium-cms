@@ -214,7 +214,13 @@ export interface ScheduledTask {
   run(): void | Promise<void>;
 }
 
-/** Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend (statt roh über `ctx.db`). */
+/**
+ * Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend (statt roh über `ctx.db`). Dazu gehören die
+ * Vorher-Ereignisse anderer Extensions (`element:beforeSave`, `record:beforeSave`, `page:beforeDelete`) und die
+ * Nachher-Ereignisse (`element:afterSave`, `page:afterCreate` …). Die eigenen Vorher- und Nachher-Handler der
+ * schreibenden Extension laufen dabei nicht (sonst riefen sie sich endlos selbst auf). Weil diese Schnittstelle
+ * synchron ist, kann sie auf Vorher-Handler, die erst später antworten (async), nicht warten – dann lehnt sie ab.
+ */
 export interface ContentApi {
   pages: {
     list(): PageRecord[];
@@ -365,6 +371,8 @@ export interface ExtensionContext {
   /**
    * Vorher-Ereignis: vor dem Speichern/Veröffentlichen/Löschen eingreifen (siehe ExtensionGuards).
    * Mit `throw ctx.reject('…')` ablehnen; bei „…:beforeSave“ lassen sich die Daten verändert zurückgeben.
+   * Gilt auch, wenn andere Extensions über `ctx.content` schreiben (z. B. der KI-Assistent) – dort nur, wenn der
+   * Handler sofort antwortet (nicht async); sonst wird dort nicht gespeichert.
    */
   before<K extends keyof ExtensionGuards>(
     event: K,

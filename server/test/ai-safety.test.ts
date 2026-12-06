@@ -203,3 +203,99 @@ describe('EXT-3: veröffentlichte Übersetzungen', () => {
     expect(((await api('GET', `/api/admin/pages/${created.id}`)).json() as { meta: { seoTitle?: string } }).meta.seoTitle).toBe('KI-Titel');
   });
 });
+
+describe('EXT-4: Schreiben über ctx.content', () => {
+  const saved: { event: string; id: number }[] = [];
+  const guardExt = defineExtension({
+    name: 'keine-verbotenen-worte',
+    version: '1.0.0',
+    setup(ctx) {
+      ctx.before('element:beforeSave', ({ data }) => {
+        if (JSON.stringify(data).includes('FORBIDDEN')) throw ctx.reject('Dieses Wort ist nicht erlaubt.');
+        if (JSON.stringify(data).includes('ersetzen')) return { ...data, headline: 'ersetzt' };
+      });
+      ctx.before('record:beforeSave', ({ data }) => {
+        if (JSON.stringify(data).includes('FORBIDDEN')) throw ctx.reject('Dieses Wort ist nicht erlaubt.');
+      });
+      ctx.before('page:beforeDelete', ({ page }) => {
+        if (page.title === 'Geschützt') throw ctx.reject('Diese Seite bleibt.');
+      });
+      ctx.on('element:afterSave', ({ element }) => void saved.push({ event: 'element:afterSave', id: element.id }));
+      ctx.on('page:afterDelete', ({ page }) => void saved.push({ event: 'page:afterDelete', id: page.id }));
+      ctx.on('page:afterCreate', ({ page }) => void saved.push({ event: 'page:afterCreate', id: page.id }));
+    },
+  });
+  /** Eine Extension, die über ctx.content schreibt (wie der Seiten-Assistent) */
+  let writer: Parameters<Parameters<typeof defineExtension>[0]['setup']>[0];
+  const writerExt = defineExtension({
+    name: 'schreiber',
+    version: '1.0.0',
+    setup(ctx) {
+      writer = ctx;
+      // Eigene Prüfungen gelten für eigene Schreibzugriffe nicht (sonst riefe sich eine Prüfung, die schreibt, endlos selbst auf)
+      ctx.before('element:beforeSave', ({ data }) => {
+        if (JSON.stringify(data).includes('EIGEN')) throw ctx.reject('eigene Prüfung');
+      });
+    },
+  });
+
+  it('dieselben Vorher-Prüfungen und Ereignisse wie im Backend – auch für „Mit KI füllen“', async () => {
+    saved.length = 0;
+    await start({ extensions: [guardExt, writerExt] });
+    const kontakt = await pageByPath('/kontakt');
+    const el = (await api('POST', `/api/admin/pages/${kontakt.id}/elements`, { type: 'text' })).json() as { id: number };
+    saved.length = 0;
+
+    setModelRequestForTests(async () => ({ stopReason: 'end_turn', text: JSON.stringify({ element: { type: 'text', data: { headline: 'FORBIDDEN', body: [{ kind: 'paragraph', text: 'x', items: [] }] } } }) }));
+    const fill = await api('POST', '/api/admin/editor-actions/ai-pages/fuellen', { pageId: kontakt.id, elementId: el.id, input: 'x' });
+    expect(fill.statusCode).toBe(422);
+    expect(fill.json().message).toBe('Dieses Wort ist nicht erlaubt.');
+    const after = (await api('GET', `/api/admin/pages/${kontakt.id}`)).json() as { elements: { id: number; data: Record<string, unknown> }[] };
+    expect(after.elements.find((e) => e.id === el.id)!.data.headline).not.toBe('FORBIDDEN');
+
+    setModelRequestForTests(async () => ({ stopReason: 'end_turn', text: JSON.stringify({ element: { type: 'text', data: { headline: 'Gut', body: [{ kind: 'paragraph', text: 'x', items: [] }] } } }) }));
+    expect((await api('POST', '/api/admin/editor-actions/ai-pages/fuellen', { pageId: kontakt.id, elementId: el.id, input: 'x' })).statusCode).toBe(200);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(saved).toContainEqual({ event: 'element:afterSave', id: el.id });
+
+    // Direkt über die Schnittstelle: Ändern durch eine Prüfung wird übernommen, eigene Prüfungen gelten nicht
+    const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] };
+    expect(writer.content.elements.update(el.id, { headline: 'bitte ersetzen', body }).data.headline).toBe('ersetzt');
+    expect(writer.content.elements.update(el.id, { headline: 'EIGEN', body }).data.headline).toBe('EIGEN');
+    expect(() => writer.content.elements.create(kontakt.id, 'text', { headline: 'FORBIDDEN', body })).toThrow('nicht erlaubt');
+  });
+
+  it('Datensätze und Löschen von Seiten', async () => {
+    saved.length = 0;
+    await start({ extensions: [guardExt, writerExt] });
+    const types = writer.content.contentTypes.list().filter((x) => x.kind === 'record');
+    if (types.length) {
+      const type = types[0]!;
+      const text = type.fields.find((f) => f.type === 'text');
+      if (text) expect(() => writer.content.records.create(type.key, { [text.key]: 'FORBIDDEN' })).toThrow('nicht erlaubt');
+    }
+    const page = writer.content.pages.create({ title: 'Geschützt' });
+    const child = writer.content.pages.create({ title: 'Kind', parentId: page.id });
+    expect(() => writer.content.pages.delete(page.id)).toThrow('Diese Seite bleibt.');
+    expect(writer.content.pages.get(page.id)).not.toBeNull();
+    writer.content.pages.delete(child.id);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(saved).toEqual(expect.arrayContaining([{ event: 'page:afterCreate', id: page.id }, { event: 'page:afterDelete', id: child.id }]));
+  });
+
+  it('eine Prüfung, die erst später antwortet, lässt sich hier nicht abwarten – dann wird nicht gespeichert', async () => {
+    const slow = defineExtension({
+      name: 'langsam',
+      version: '1.0.0',
+      setup(ctx) {
+        ctx.before('element:beforeSave', async () => {
+          await new Promise((r) => setTimeout(r, 1));
+        });
+      },
+    });
+    await start({ extensions: [slow, writerExt] });
+    const kontakt = await pageByPath('/kontakt');
+    const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] };
+    expect(() => writer.content.elements.create(kontakt.id, 'text', { headline: 'a', body })).toThrow(/im Backend/);
+  });
+});

@@ -224,7 +224,7 @@ export class ExtensionManager {
         if (!ext.fileFolders.includes(folder)) ext.fileFolders.push(folder);
       },
       get content(): ContentApi {
-        return manager.contentApi();
+        return manager.contentApi(def.name);
       },
       registerPermission: (key, label) => {
         const full = `ext.${def.name}.${key}`;
@@ -303,14 +303,14 @@ export class ExtensionManager {
   }
 
   // ---------------------------------------------------------------- Inhalte-Schnittstelle
-  private contentFactory: (() => ContentApi) | null = null;
-  /** Wird vom Kontext gesetzt, sobald die Dienste bereitstehen. */
-  setContentApi(factory: () => ContentApi) {
+  private contentFactory: ((caller: string | null) => ContentApi) | null = null;
+  /** Wird vom Kontext gesetzt, sobald die Dienste bereitstehen. `caller`: die Extension, die schreibt (ihre eigenen Prüfungen und Hooks laufen dabei nicht). */
+  setContentApi(factory: (caller: string | null) => ContentApi) {
     this.contentFactory = factory;
   }
-  contentApi(): ContentApi {
+  contentApi(caller: string | null = null): ContentApi {
     if (!this.contentFactory) throw new Error('ctx.content steht erst zur Laufzeit bereit (in Hooks, Routen, Modulen) – nicht direkt in setup().');
-    return this.contentFactory();
+    return this.contentFactory(caller);
   }
 
   // ---------------------------------------------------------------- Vorher-Ereignisse
@@ -332,6 +332,43 @@ export class ExtensionManager {
         } catch (err) {
           if (err instanceof HttpError) throw err;
           this.log.error({ err, extension: ext.name, event }, 'Vorher-Ereignis der Extension fehlgeschlagen');
+        }
+      }
+    }
+    return current;
+  }
+  /**
+   * Dieselben Vorher-Handler für die (synchrone) Inhalte-Schnittstelle `ctx.content` – dort wird in Transaktionen
+   * geschrieben, auf die nicht gewartet werden kann. Antwortet ein Handler erst später (Promise), lässt sich sein
+   * Urteil nicht abwarten: Dann wird nicht gespeichert (lieber abgelehnt als ungeprüft).
+   * `skip`: die Extension, die gerade schreibt – ihre eigenen Prüfungen laufen nicht (sonst riefe eine Prüfung, die
+   * selbst schreibt, sich endlos auf).
+   */
+  runBeforeSync<K extends keyof ExtensionGuards>(event: K, payload: ExtensionGuards[K]['payload'], skip?: string | null): ExtensionGuards[K]['payload'] {
+    let current = payload;
+    for (const ext of this.items.values()) {
+      if (!this.isEnabled(ext.name) || ext.name === skip) continue;
+      for (const handler of ext.guards.get(event) ?? []) {
+        let result: unknown;
+        try {
+          result = handler(current);
+        } catch (err) {
+          if (err instanceof HttpError) throw err;
+          this.log.error({ err, extension: ext.name, event }, 'Vorher-Ereignis der Extension fehlgeschlagen');
+          continue;
+        }
+        if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+          Promise.resolve(result).catch((err: unknown) => {
+            if (!(err instanceof HttpError)) this.log.error({ err, extension: ext.name, event }, 'Vorher-Ereignis der Extension fehlgeschlagen');
+          });
+          throw new HttpError(
+            422,
+            'REJECTED',
+            `Das lässt sich hier nicht speichern: Die Extension „${ext.title}“ prüft Inhalte beim Speichern so, dass das nur im Backend geht. Bitte im Editor speichern.`,
+          );
+        }
+        if (result && typeof result === 'object' && !Array.isArray(result) && 'data' in (current as object)) {
+          current = { ...current, data: result as Record<string, unknown> };
         }
       }
     }
@@ -468,7 +505,8 @@ export class ExtensionManager {
     this.listeners.push(listener);
   }
 
-  async emit<K extends keyof ExtensionEvents>(event: K, payload: ExtensionEvents[K]): Promise<void> {
+  /** `skip`: Extension, deren eigene Hooks nicht laufen (sie hat selbst über `ctx.content` geschrieben – sonst Endlosschleifen) */
+  async emit<K extends keyof ExtensionEvents>(event: K, payload: ExtensionEvents[K], skip?: string | null): Promise<void> {
     for (const listener of this.listeners) {
       try {
         listener(event, payload);
@@ -477,7 +515,7 @@ export class ExtensionManager {
       }
     }
     for (const ext of this.items.values()) {
-      if (!this.isEnabled(ext.name)) continue;
+      if (!this.isEnabled(ext.name) || ext.name === skip) continue;
       for (const handler of ext.events.get(event) ?? []) {
         try {
           await handler(payload);
