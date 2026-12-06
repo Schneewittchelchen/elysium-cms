@@ -133,3 +133,23 @@ describe('Ausrichtung (EXIF)', () => {
     expect(t.ctx.media.fixRotatedSizes()).toBe(0);
   });
 });
+
+describe('Bild-Varianten', () => {
+  it('wer massenhaft Größen eines Bildes abruft, verdrängt seine eigenen – nicht die der Besucher', async () => {
+    t = await createTestApp();
+    const m = await upload('gross.png', await sharp({ create: { width: 1000, height: 500, channels: 3, background: '#468' } }).png().toBuffer());
+    const dir = t.ctx.media.variantsDir;
+    const get = (query: string, ip: string) => t.app.inject({ method: 'GET', url: `/uploads/${m.filename}${query}`, remoteAddress: ip });
+
+    // Drei Besucher, drei Größen der Website
+    for (const [i, w] of [800, 400, 1000].entries()) expect((await get(`?w=${w}&format=webp`, `203.0.113.${i + 1}`)).statusCode).toBe(200);
+    const site = fs.readdirSync(dir);
+    expect(site).toHaveLength(3);
+
+    // Einer ruft 70 Unsinnsgrößen ab – mehr, als pro Bild Platz haben
+    for (let w = 20; w < 20 + 10 * 70; w += 10) expect((await get(`?w=${w}`, '198.51.100.7')).statusCode).toBe(200);
+    const after = fs.readdirSync(dir);
+    expect(after).toHaveLength(60);
+    for (const f of site) expect(after).toContain(f);
+  }, 30_000);
+});

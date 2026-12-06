@@ -52,7 +52,7 @@ export async function uploadRoutes(app: FastifyInstance, ctx: AppContext) {
           if (n >= MAX_PENDING_PER_CLIENT) throw new HttpError(429, 'RATE_LIMITED', 'Zu viele Anfragen. Bitte warte einen Moment.');
           pending.set(client, n + 1);
           counted = true;
-        });
+        }, client);
         // Varianten hängen vom Fokuspunkt ab → nicht ewig cachen
         return reply
           .type(v.mime)
