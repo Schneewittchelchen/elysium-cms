@@ -25,7 +25,11 @@ describe('Release-Paket', () => {
       expect(f.startsWith('packages/')).toBe(false);
       expect(f.startsWith('.env')).toBe(false);
       expect(f.endsWith('.sqlite')).toBe(false);
+      // Interne Pläne und Entwürfe der Entwicklung
+      expect(f.startsWith('docs/superpowers/')).toBe(false);
     }
+    // Die übrige Dokumentation bleibt
+    expect(files).toContain('docs/referenz.md');
   });
 
   it('cleanPackageJson bereinigt die package.json für Installationen', async () => {

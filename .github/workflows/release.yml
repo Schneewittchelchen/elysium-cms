@@ -23,6 +23,13 @@ jobs:
             echo "::error::Der Tag $GITHUB_REF_NAME passt nicht zur Version in package.json ($VERSION). Version anpassen oder den Tag neu setzen."
             exit 1
           fi
+      # Nur was die Tests besteht, wird veröffentlicht
+      - name: Abhängigkeiten installieren
+        run: npm ci
+      - name: Tests
+        run: npm test
+      - name: Typen prüfen
+        run: npm run typecheck
       - name: Paket bauen
         run: node scripts/build-release.mjs out
       - name: Release veröffentlichen

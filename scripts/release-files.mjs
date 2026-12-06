@@ -22,7 +22,10 @@ export const skip = (name) =>
   /^elysium-export.*\.json$/i.test(name) ||
   /^id_(rsa|dsa|ecdsa|ed25519)/.test(name);
 
-export const wanted = (file) => !file.split('/').some(skip);
+/** Interne Pläne und Entwürfe der Entwicklung – gehören nicht in eine Installation */
+const INTERNAL = ['docs/superpowers/'];
+
+export const wanted = (file) => !file.split('/').some(skip) && !INTERNAL.some((dir) => file.startsWith(dir));
 
 const git = (repoDir, ...args) => execFileSync('git', ['-C', repoDir, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const list = (repoDir, ...args) => git(repoDir, 'ls-files', '-z', ...args).split('\0').filter(Boolean);
