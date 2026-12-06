@@ -24,7 +24,9 @@ export async function trashRoutes(app: FastifyInstance, ctx: AppContext) {
     return entry;
   };
   const canRestore = (req: FastifyRequest, entry: TrashEntry) => authOf(req).can(entry.kind === 'page' ? 'pages.create' : 'records.edit');
-  const canPurge = (req: FastifyRequest, entry: TrashEntry) => authOf(req).can(entry.kind === 'page' ? 'pages.delete' : 'records.edit');
+  // Ein veröffentlichter Datensatz endgültig weg: wie beim Löschen nur mit dem Recht, Datensätze zu veröffentlichen
+  const canPurge = (req: FastifyRequest, entry: TrashEntry) =>
+    entry.kind === 'page' ? authOf(req).can('pages.delete') : authOf(req).can('records.edit') && (!entry.published || authOf(req).can('records.publish'));
 
   app.get('/api/admin/trash', { preHandler: guard('pages.view') }, async (req) => ({
     keepDays: TRASH_KEEP_DAYS,

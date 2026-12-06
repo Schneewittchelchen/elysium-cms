@@ -436,8 +436,8 @@ Ordner sind reine Ordnung fürs Backend: Adressen der Dateien und die Delivery-A
 Gelöschte **Seiten** (samt Unterseiten, Elementen, Übersetzungen, Versionen und Weiterleitungen) und **Datensätze** landen 30 Tage im **Papierkorb** und lassen sich von dort vollständig wiederherstellen – mit ihren alten IDs, sodass Links aus anderen Seiten und Seitenbereiche von Rollen wieder stimmen.
 
 - War etwas veröffentlicht, kommt es nur dann wieder öffentlich zurück, wenn du veröffentlichen darfst – sonst als Entwurf.
-- Gibt es die frühere übergeordnete Seite nicht mehr, landet die Seite auf der obersten Ebene; ist ihr Pfad inzwischen belegt, bekommt sie einen neuen Slug. Beides steht in der Meldung.
-- „Endgültig löschen“ und „Papierkorb leeren“ gibt es für alle, die löschen dürfen; nach 30 Tagen räumt der Papierkorb sich selbst auf.
+- Gibt es die frühere übergeordnete Seite nicht mehr (oder ist sie inzwischen ein Link), landet die Seite auf der obersten Ebene; ist ihr Pfad inzwischen belegt, bekommt sie einen neuen Slug. Beides steht in der Meldung. Wer auf Seitenbereiche beschränkt ist, kann eine Seite nur in seinen Bereich zurückholen – würde sie außerhalb landen, lehnt Elysium CMS ab, und jemand mit Zugriff auf alle Seiten muss sie wiederherstellen.
+- „Endgültig löschen“ und „Papierkorb leeren“ gibt es für alle, die löschen dürfen; nach 30 Tagen räumt der Papierkorb sich selbst auf. Einen veröffentlichten Datensatz löschen (und endgültig löschen) darf nur, wer `records.publish` hat – Löschen nimmt ihn sofort offline, wie „Zurückziehen“.
 
 Dateien aus der Medienverwaltung wandern nicht in den Papierkorb – sie werden direkt gelöscht.
 

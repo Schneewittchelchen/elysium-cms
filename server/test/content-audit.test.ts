@@ -306,3 +306,33 @@ describe('Vorlagen und globale Blöcke über Seitenbereiche hinweg (AUTH-3, CONT
     expect(listed.find((x) => x.id === blk.id)?.usage).toBe(1);
   });
 });
+
+describe('Veröffentlichte Datensätze nimmt nur offline, wer veröffentlichen darf (CONT-5)', () => {
+  it('Löschen und endgültiges Löschen veröffentlichter Datensätze braucht records.publish', async () => {
+    t = await createTestApp();
+    const ct = await api('POST', '/api/admin/content-types', { key: 'news', name: 'News', kind: 'record', fields: [{ key: 'title', label: 'Titel', type: 'text' }] });
+    expect(ct.statusCode, ct.body).toBe(200);
+    const live = (await api('POST', '/api/admin/records', { type: 'news', data: { title: 'Live-News' } })).json() as { id: number };
+    expect((await api('POST', `/api/admin/records/${live.id}/publish`, {})).statusCode).toBe(200);
+    const u = await user('r2@example.com', [await role('Schreiber2', ['pages.view', 'pages.edit', 'records.edit'])]);
+
+    expect((await api('POST', `/api/admin/records/${live.id}/unpublish`, {}, u.token)).statusCode).toBe(403);
+    const del = await api('DELETE', `/api/admin/records/${live.id}`, undefined, u.token);
+    expect(del.statusCode, del.body).toBe(403);
+    expect((await pub(`/api/delivery/records/news/${live.id}`)).statusCode).toBe(200);
+
+    // Entwürfe löscht er weiter selbst
+    const draft = (await api('POST', '/api/admin/records', { type: 'news', data: { title: 'Entwurf' } }, u.token)).json() as { id: number };
+    expect((await api('DELETE', `/api/admin/records/${draft.id}`, undefined, u.token)).statusCode).toBe(200);
+
+    // Im Papierkorb: einen veröffentlichten Datensatz endgültig löschen nur mit Recht zum Veröffentlichen
+    expect((await api('DELETE', `/api/admin/records/${live.id}`)).statusCode).toBe(200);
+    const entries = ((await api('GET', '/api/admin/trash', undefined, u.token)).json() as { entries: { id: number; title: string; canPurge: boolean }[] }).entries;
+    const liveEntry = entries.find((e) => e.title === 'Live-News')!;
+    expect(liveEntry.canPurge).toBe(false);
+    expect(entries.find((e) => e.title === 'Entwurf')!.canPurge).toBe(true);
+    expect((await api('DELETE', `/api/admin/trash/${liveEntry.id}`, undefined, u.token)).statusCode).toBe(403);
+    expect((await api('DELETE', '/api/admin/trash', undefined, u.token)).json()).toEqual({ deleted: 1 });
+    expect(((await api('GET', '/api/admin/trash')).json() as { entries: { title: string }[] }).entries.map((e) => e.title)).toEqual(['Live-News']);
+  });
+});

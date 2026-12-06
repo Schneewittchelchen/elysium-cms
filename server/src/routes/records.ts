@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
-import { notFound } from '../lib/errors';
+import { forbidden, notFound } from '../lib/errors';
 import { emptyData, normalizeData, normalizeDataLoose } from '../content/fields';
 import { parseId } from './helpers';
 
@@ -105,7 +105,10 @@ export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.delete('/api/admin/records/:id', { preHandler: guard('records.edit') }, async (req) => {
     const id = parseId(req);
-    const { item } = ctx.trash.deleteRecord(id, authOf(req).user.id, ctx.contentTypes.get(ctx.records.require(id).type)?.name);
+    const current = ctx.records.require(id);
+    // Löschen nimmt einen veröffentlichten Datensatz sofort offline – wie „Zurückziehen“ nur mit dem Recht zum Veröffentlichen
+    if (current.status === 'published' && !authOf(req).can('records.publish')) throw forbidden('Einen veröffentlichten Datensatz löscht nur, wer Datensätze veröffentlichen darf. Du kannst ihn bearbeiten.');
+    const { item } = ctx.trash.deleteRecord(id, authOf(req).user.id, ctx.contentTypes.get(current.type)?.name);
     ctx.audit(req, 'record.delete', 'record', item.id, `„${item.title}“ in den Papierkorb gelegt`);
     return { ok: true };
   });
