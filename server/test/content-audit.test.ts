@@ -383,3 +383,19 @@ describe('Papierkorb nach dem Wiederherstellen einer Version (CONT-8)', () => {
     expect(t.ctx.elements.forPage(a.id).map((e) => e.id)).toEqual([el.id]);
   });
 });
+
+describe('Element verschieben (CONT-9)', () => {
+  it('markiert auch die Seite als geändert, von der das Element kommt', async () => {
+    t = await createTestApp();
+    const a = await page('A');
+    const b = await page('B');
+    const el = await textEl(a.id, 'wandert');
+    await api('POST', `/api/admin/pages/${a.id}/publish`, {});
+    await api('POST', `/api/admin/pages/${b.id}/publish`, {});
+    await api('POST', `/api/admin/elements/${el.id}/move`, { pageId: b.id, index: 0 });
+    expect(t.ctx.pages.get(a.id)!.contentChanged).toBe(true);
+    expect(t.ctx.pages.get(b.id)!.contentChanged).toBe(true);
+    const pending = (await api('GET', '/api/admin/pages/publish-all')).json() as { pages: { id: number }[] };
+    expect(pending.pages.map((p) => p.id).sort()).toEqual([a.id, b.id].sort());
+  });
+});
