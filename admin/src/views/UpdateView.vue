@@ -435,7 +435,9 @@ Notes.props = ['blocks'];
             </ul>
             <p v-if="status.changedFiles.length > MAX_FILES" class="mt-1 text-[13.5px] text-ink-3">{{ `Und ${status.changedFiles.length - MAX_FILES} weitere` }}</p>
             <!-- Der Wächter leert previous/ bei jedem Tausch: aufbewahrt wird nur bis zum nächsten Update -->
-            <p class="mt-1.5">Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.</p>
+            <p class="mt-1.5">
+              {{ `Die bisherigen Fassungen liegen danach unter ${status.keptDir} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.` }}
+            </p>
           </div>
         </div>
 

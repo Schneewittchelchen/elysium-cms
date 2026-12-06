@@ -1685,7 +1685,6 @@
  "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Het resultaat van de terugkeer is niet beschikbaar – details staan onder Activiteit.",
  "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "Je eigen extensie „{0}” heeft dezelfde mapnaam als een extensie in de nieuwe versie.",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:": "Deze programmabestanden zijn met de hand gewijzigd. De update vervangt ze door de nieuwe versie:",
- "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Daarna staan de huidige versies in data/updates/previous/ – maar alleen tot de volgende update. Wil je ze bewaren, kopieer ze dan eerst naar een andere plek.",
  "Anmeldung abgelaufen": "Sessie verlopen",
  "Du bist nicht mehr angemeldet. Deine Änderungen sind noch nicht gespeichert – sie bleiben auf dieser Seite erhalten. Melde dich in einem neuen Tab an und komm dann hierher zurück, um zu speichern.": "Je bent niet meer aangemeld. Je wijzigingen zijn nog niet opgeslagen – ze blijven op deze pagina staan. Meld je aan in een nieuw tabblad en kom daarna hier terug om op te slaan.",
  "Du bist noch nicht angemeldet.": "Je bent nog niet aangemeld.",
@@ -1693,5 +1692,8 @@
  "Hast du dich im neuen Tab angemeldet? Dann geht es hier weiter, und du kannst speichern.": "Heb je je in het nieuwe tabblad aangemeld? Dan kun je hier verder en opslaan.",
  "Neu anmelden": "Opnieuw aanmelden",
  "Weiter bearbeiten": "Verder bewerken",
- "Wieder angemeldet – jetzt kannst du speichern.": "Weer aangemeld – je kunt nu opslaan."
+ "Wieder angemeldet – jetzt kannst du speichern.": "Weer aangemeld – je kunt nu opslaan.",
+ "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "Geef je extensie een andere naam (de map en de naam erin) en probeer het daarna opnieuw.",
+ "Bitte lade die Seite neu.": "Laad de pagina opnieuw.",
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Daarna staan de huidige versies in {0} – maar alleen tot de volgende update. Wil je ze bewaren, kopieer ze dan eerst naar een andere plek."
 }

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { can, loadSession, session } from './lib/session';
-import { isStaleAppError, mayReloadNow, noteReload, sessionStore } from './lib/stale-app';
+import { noteReload, sessionStore, staleAppAction } from './lib/stale-app';
+import { toast } from './lib/ui';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -90,15 +91,37 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+/** Zuletzt um Neuladen gebeten – Router und Vite melden denselben Fehler oft beide */
+let askedAt = 0;
+/** Neuladen läuft schon (ein zweiter Fehler derselben Ursache soll nicht mehr um Neuladen bitten) */
+let reloading = false;
+
 /**
  * Nach einem Update läuft ein schon offener Tab noch mit der alten Oberfläche; die Datei einer noch nicht geladenen
- * Ansicht gibt es dann nicht mehr. Statt eines Klicks ohne Wirkung: einmal mit der neuen Oberfläche neu laden, direkt
- * auf die gewünschte Seite (danach erscheint ein Hinweis, siehe main.ts).
+ * Ansicht gibt es dann nicht mehr. Statt eines Klicks ohne Wirkung: einmal mit der neuen Oberfläche neu laden
+ * (`target`: direkt auf die gewünschte Seite, sonst die aktuelle; danach erscheint ein Hinweis, siehe main.ts).
+ * Ging das gerade erst schief, wird um Neuladen von Hand gebeten. Nur im fertig gebauten Backend, nicht unter Vite.
+ * Rückgabe: true, wenn neu geladen wird.
  */
+export function recoverStaleApp(err: unknown, target?: string): boolean {
+  if (reloading) return true;
+  const action = staleAppAction(err, { prod: import.meta.env.PROD, store: sessionStore(), now: Date.now() });
+  if (action === 'reload') {
+    reloading = true;
+    noteReload(sessionStore());
+    if (target) location.assign(target);
+    else location.reload();
+    return true;
+  }
+  if (action === 'ask' && Date.now() - askedAt > 5_000) {
+    askedAt = Date.now();
+    toast.error('Bitte lade die Seite neu.');
+  }
+  return false;
+}
+
 router.onError((err, to) => {
-  if (!isStaleAppError(err) || !mayReloadNow(sessionStore(), Date.now())) return;
-  noteReload(sessionStore());
-  location.assign(router.resolve(to.fullPath).href);
+  recoverStaleApp(err, router.resolve(to.fullPath).href);
 });
 
 router.afterEach((to) => {

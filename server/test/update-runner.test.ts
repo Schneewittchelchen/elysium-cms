@@ -230,6 +230,24 @@ describe('Update ausführen', () => {
     expect(t!.ctx.updateRunner.locked).toBe(false);
   }, 60_000);
 
+  it('… ein Ordner, der genau der neu mitgelieferten Extension entspricht, hält das Update nicht auf', async () => {
+    const hash = 'a'.repeat(64);
+    const { exit, project } = await setup({ projectManifest: { 'package.json': hash } });
+    // Gleicher Inhalt wie im neuen Release (z. B. von Hand vorab entpackt) – nichts ginge verloren
+    write(path.join(project, 'extensions/forms/index.ts'), fs.readFileSync(path.join(ROOT_DIR, 'extensions/forms/index.ts'), 'utf8'));
+    expect((await start()).statusCode).toBe(202);
+    expect((await settle(exit)).error).toBeNull();
+  }, 60_000);
+
+  it('… eine zusätzliche eigene Datei darin blockiert dagegen weiterhin', async () => {
+    const hash = 'a'.repeat(64);
+    const { exit, project } = await setup({ projectManifest: { 'package.json': hash } });
+    write(path.join(project, 'extensions/forms/index.ts'), fs.readFileSync(path.join(ROOT_DIR, 'extensions/forms/index.ts'), 'utf8'));
+    write(path.join(project, 'extensions/forms/eigene-hilfe.ts'), 'export const x = 1;\n');
+    expect((await start()).statusCode).toBe(202);
+    expect((await settle(exit)).error).toMatchObject({ code: 'extension', args: ['forms', V] });
+  }, 60_000);
+
   it('… eine schon mitgelieferte Extension (im Manifest der Installation) hält das Update nicht auf', async () => {
     const hash = 'a'.repeat(64);
     const { exit, project } = await setup({ projectManifest: { 'package.json': hash, 'extensions/forms/index.ts': hash } });

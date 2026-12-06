@@ -523,6 +523,8 @@ describe('Wächter: Ende zu Ende', () => {
     const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
     expect(result).toMatchObject({ ok: false, version: '0.6.0' });
     expect(result.message).toContain('„seo“');
+    // Sagt auch, was zu tun ist
+    expect(result.message).toContain('Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.');
     expect(result.message).toContain('Es wurde nichts verändert.');
     expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
     expect(read(path.join(root, 'extensions/seo/index.ts'))).toBe('EIGENE EXTENSION');

@@ -7,7 +7,7 @@ import { HttpError } from '../lib/errors';
 import { serverUrl } from '../../launcher.mjs';
 import { createContext, type AppContext } from './context';
 import { MESSAGES, type UpdateRunnerOptions } from './update-runner';
-import { breakingNotes, updatesDirOf, type Blocker, type UpdateStatus, type UpdateStep } from './updates';
+import { breakingNotes, keptDirOf, updatesDirOf, type Blocker, type UpdateStatus, type UpdateStep } from './updates';
 
 /**
  * Update aus dem Terminal: `npm run cli -- update [--check | --rollback] [--yes]`.
@@ -105,13 +105,6 @@ async function answers(url: string): Promise<boolean> {
 }
 
 const logFileOf = (config: AppConfig) => path.join(config.dataDir, 'update-cli.log');
-
-/** Wo der Wächter die bisherigen Programmdateien ablegt (bis zum nächsten Update) – im Projekt relativ, sonst absolut */
-function keptDirOf(config: AppConfig): string {
-  const dir = path.join(updatesDirOf(config), 'previous');
-  const rel = path.relative(config.projectDir, dir);
-  return `${!rel || rel.startsWith('..') || path.isAbsolute(rel) ? dir : rel.split(path.sep).join('/')}/`;
-}
 
 function defaultOpen(config: AppConfig, runner: Partial<UpdateRunnerOptions>): AppContext {
   fs.mkdirSync(config.dataDir, { recursive: true });

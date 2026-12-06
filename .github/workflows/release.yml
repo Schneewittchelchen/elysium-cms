@@ -49,6 +49,8 @@ jobs:
           path: out/
           if-no-files-found: error
           retention-days: 7
+          # Erneutes Ausführen aller Jobs ersetzt das Artefakt des vorigen Versuchs
+          overwrite: true
 
   publish:
     needs: build

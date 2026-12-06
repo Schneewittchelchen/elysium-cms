@@ -258,6 +258,8 @@ export function readSwapRecord(root, env = process.env) {
 
 /** Ordner der Extensions im Programm (wie im Release-Paket) */
 const EXTENSIONS = 'extensions';
+/** Was bei einer eigenen Extension im Weg zu tun ist (gleicher Satz wie in der Meldung des Servers) */
+const RENAME_HINT = 'Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.';
 
 /**
  * Bringt die neue Version eine Extension mit, deren Ordner hier schon als eigene Extension liegt (keine ihrer
@@ -710,7 +712,7 @@ export async function run(opts = {}) {
       say(`Tauschen fehlgeschlagen: ${err.message}`, true);
       // Eigene Extension im Weg: Die Planung hat nichts angefasst – das sagt die Meldung auch so
       const names = Array.isArray(err.extensions) ? err.extensions : [];
-      const own = names.length ? ` Deine eigene Extension „${names.join('“, „')}“ hat denselben Ordnernamen wie eine Extension der neuen Version. Es wurde nichts verändert.` : '';
+      const own = names.length ? ` Deine eigene Extension „${names.join('“, „')}“ hat denselben Ordnernamen wie eine Extension der neuen Version. ${RENAME_HINT} Es wurde nichts verändert.` : '';
       return fallBack(handover, `Die Dateien der neuen Version ließen sich nicht einsetzen.${own}`, { database: false });
     }
     if (stopping) return finished(); // Übergabe bleibt: Der nächste Start prüft die neue Version

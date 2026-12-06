@@ -1685,7 +1685,6 @@
  "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of going back isn’t available – details are in Activity.",
  "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "Your own extension “{0}” has the same folder name as an extension in the new version.",
  "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:": "These program files were changed by hand. The update replaces them with the new version:",
- "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Afterwards the current versions are in data/updates/previous/ – but only until the next update. If you want to keep them, copy them somewhere else first.",
  "Anmeldung abgelaufen": "Signed out",
  "Du bist nicht mehr angemeldet. Deine Änderungen sind noch nicht gespeichert – sie bleiben auf dieser Seite erhalten. Melde dich in einem neuen Tab an und komm dann hierher zurück, um zu speichern.": "You’re no longer signed in. Your changes aren’t saved yet – they stay on this page. Sign in in a new tab, then come back here to save.",
  "Du bist noch nicht angemeldet.": "You’re not signed in yet.",
@@ -1693,5 +1692,8 @@
  "Hast du dich im neuen Tab angemeldet? Dann geht es hier weiter, und du kannst speichern.": "Have you signed in in the new tab? Then you can continue here and save.",
  "Neu anmelden": "Sign in again",
  "Weiter bearbeiten": "Continue editing",
- "Wieder angemeldet – jetzt kannst du speichern.": "Signed in again – you can save now."
+ "Wieder angemeldet – jetzt kannst du speichern.": "Signed in again – you can save now.",
+ "Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal.": "Please give your extension a different name (its folder and the name inside it) and then try again.",
+ "Bitte lade die Seite neu.": "Please reload the page.",
+ "Die bisherigen Fassungen liegen danach unter {0} – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "Afterwards the current versions are in {0} – but only until the next update. If you want to keep them, copy them somewhere else first."
 }

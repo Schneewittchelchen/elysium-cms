@@ -5,11 +5,11 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './styles/main.css';
 import App from './App.vue';
-import { router } from './router';
+import { recoverStaleApp, router } from './router';
 import { t } from './lib/i18n';
 import { toast } from './lib/ui';
 import { unsavedWarning } from './lib/unsaved';
-import { mayReloadNow, noteReload, sessionStore, takeReloadNotice } from './lib/stale-app';
+import { sessionStore, takeReloadNotice } from './lib/stale-app';
 
 try {
   const theme = localStorage.getItem('elysium:theme');
@@ -22,10 +22,7 @@ try {
 window.addEventListener('beforeunload', unsavedWarning);
 // Nach einem Update fehlen Teile der alten Oberfläche: einmal neu laden (siehe router.ts und lib/stale-app.ts)
 window.addEventListener('vite:preloadError', (event) => {
-  if (!mayReloadNow(sessionStore(), Date.now())) return;
-  event.preventDefault();
-  noteReload(sessionStore());
-  location.reload();
+  if (recoverStaleApp(event.payload)) event.preventDefault();
 });
 
 const app = createApp(App);

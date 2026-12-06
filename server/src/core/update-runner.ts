@@ -12,7 +12,7 @@ import { HttpError, notFound } from '../lib/errors';
 import type { ExtensionManager } from '../extensions/manager';
 import { RESTART_CODE, waitHealthy, type Handover } from '../../launcher.mjs';
 import type { BackupService } from './backups';
-import { UpdateError, extractArchive, readManifest, verifyArchive, verifyTree, type Manifest, type UpdateErrorCode } from './update-files';
+import { UpdateError, extractArchive, readManifest, sha256File, verifyArchive, verifyTree, type Manifest, type UpdateErrorCode } from './update-files';
 import { readLastRun, updatesDirOf, type LastRun, type ReleaseInfo, type UpdateProgress, type UpdateService, type UpdateStep } from './updates';
 
 /**
@@ -711,7 +711,7 @@ export class UpdateRunner {
       await verifyArchive(files.tarball, fs.readFileSync(files.sha256, 'utf8'));
       const manifest = readManifest(files.manifest);
       if (!manifest || manifest.version !== version) throw new UpdateError('checksum', 'Manifest fehlt oder gehört zu einer anderen Version');
-      this.checkOwnExtensions(manifest, version);
+      await this.checkOwnExtensions(manifest, version);
 
       // 3. Vorbereiten im Nebenordner
       this.step('prepare');
@@ -923,8 +923,10 @@ export class UpdateRunner {
    * Manifest der Installation, aber im neuen), würde der Tausch die eigenen Dateien überschreiben – und der Schalter
    * „eingeschaltet“ (nach Name gespeichert) gälte plötzlich der mitgelieferten. Dann lieber gar nicht updaten.
    * Ohne Manifest der Installation lässt sich „eigen“ und „mitgeliefert“ nicht unterscheiden: dann keine Prüfung.
+   * Ein Ordner, der genau der neuen mitgelieferten Extension entspricht (jede Datei mit gleichem Inhalt im neuen
+   * Manifest, wie `sameContent` im Wächter), stört nicht: Der Tausch verlöre dabei nichts.
    */
-  private checkOwnExtensions(next: Manifest, version: string) {
+  private async checkOwnExtensions(next: Manifest, version: string) {
     const { projectDir, extensionsDir } = this.deps.config;
     const rel = this.ownExtensionsRel();
     const installed = readManifest(path.join(projectDir, '.elysium', 'manifest.json'));
@@ -938,12 +940,34 @@ export class UpdateRunner {
       );
     const before = names(installed);
     const after = names(next);
-    const clashes = fs
+    const candidates = fs
       .readdirSync(extensionsDir, { withFileTypes: true })
       .filter((e) => e.isDirectory() && after.has(e.name) && !before.has(e.name))
       .map((e) => e.name)
       .sort();
+    const clashes: string[] = [];
+    for (const name of candidates) if (!(await this.sameAsShipped(path.join(extensionsDir, name), `${relPosix}/${name}`, next))) clashes.push(name);
     if (clashes.length) throw new Explained('extension', MESSAGES.ownExtension, [clashes.join('“, „'), version], `eigene Extension im Weg: ${clashes.join(', ')}`);
+  }
+
+  /** Hat der Ordner `dir` (im Manifest: `prefix/…`) nur Dateien, die das neue Manifest mit genau diesem Inhalt nennt? (ohne node_modules) */
+  private async sameAsShipped(dir: string, prefix: string, next: Manifest): Promise<boolean> {
+    const walk = async (abs: string, relDir: string): Promise<boolean> => {
+      for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+        if (entry.isDirectory() && entry.name === 'node_modules') continue;
+        const rel = `${relDir}/${entry.name}`;
+        const full = path.join(abs, entry.name);
+        if (entry.isDirectory()) {
+          if (!(await walk(full, rel))) return false;
+        } else if (!entry.isFile() || next.files[rel] !== (await sha256File(full))) return false;
+      }
+      return true;
+    };
+    try {
+      return await walk(dir, prefix);
+    } catch {
+      return false; // nicht lesbar: lieber als eigene Extension behandeln
+    }
   }
 
   /**

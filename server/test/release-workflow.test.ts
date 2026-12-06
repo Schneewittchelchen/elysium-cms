@@ -40,6 +40,8 @@ describe('Release-Workflow', () => {
     expect(build).toMatch(/persist-credentials:\s*false/);
     expect(build).toMatch(/npm ci/);
     expect(build).toMatch(/actions\/upload-artifact@/);
+    // „Alle Jobs erneut ausführen“ scheitert nicht am schon vorhandenen Artefakt
+    expect(build).toMatch(/overwrite:\s*true/);
     // Kein Token für gh im Build-Job
     expect(build).not.toMatch(/GH_TOKEN|github\.token|secrets\./);
   });

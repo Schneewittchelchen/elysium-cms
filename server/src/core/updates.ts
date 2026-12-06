@@ -71,6 +71,8 @@ export type UpdateStatus = {
    * Repo kopiert) lassen sich geänderte Programmdateien beim ersten Update nicht erkennen.
    */
   hasManifest: boolean;
+  /** Wo die bisherigen Programmdateien nach einem Update liegen – nur bis zum nächsten Update (siehe `keptDirOf`) */
+  keptDir: string;
   progress: UpdateProgress | null;
   lastResult: { ok: boolean; version: string; message: string; at: string } | null;
   previous: string | null;
@@ -162,6 +164,13 @@ function readJson(file: string): unknown {
 
 /** `data/updates/` – dieselbe Regel wie im Wächter (`updatesDir` in launcher.mjs): unter dem Datenordner */
 export const updatesDirOf = (config: Pick<AppConfig, 'dataDir'>) => path.join(config.dataDir, 'updates');
+
+/** Wo der Wächter die bisherigen Programmdateien ablegt (bis zum nächsten Update) – im Projekt relativ, sonst absolut */
+export function keptDirOf(config: Pick<AppConfig, 'dataDir' | 'projectDir'>): string {
+  const dir = path.join(updatesDirOf(config), 'previous');
+  const rel = path.relative(config.projectDir, dir);
+  return `${!rel || rel.startsWith('..') || path.isAbsolute(rel) ? dir : rel.split(path.sep).join('/')}/`;
+}
 
 export function readLastRun(config: Pick<AppConfig, 'dataDir'>): LastRun | null {
   const raw = readJson(path.join(updatesDirOf(config), 'last-run.json')) as Partial<LastRun> | null;
@@ -429,6 +438,7 @@ export class UpdateService {
       blockers: this.blockers(),
       changedFiles: await this.changedFiles(),
       hasManifest: fs.existsSync(path.join(this.config.projectDir, '.elysium', 'manifest.json')),
+      keptDir: keptDirOf(this.config),
       progress: this.progress(),
       lastResult,
       previous: this.previous(),

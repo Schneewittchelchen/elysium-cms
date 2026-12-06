@@ -39,6 +39,16 @@ export function mayReloadNow(store: SmallStore | null, now: number, windowMs = W
   }
 }
 
+/**
+ * Was tun bei diesem Fehler? `ignore`: kein fehlender Teil, oder Entwicklung (dort soll der Fehler sichtbar bleiben);
+ * `reload`: einmal neu laden (der Zeitpunkt ist gemerkt); `ask`: gerade erst neu geladen oder kein Speicher – um
+ * Neuladen von Hand bitten, statt still zu scheitern.
+ */
+export function staleAppAction(err: unknown, opts: { prod: boolean; store: SmallStore | null; now: number }): 'ignore' | 'reload' | 'ask' {
+  if (!opts.prod || !isStaleAppError(err)) return 'ignore';
+  return mayReloadNow(opts.store, opts.now) ? 'reload' : 'ask';
+}
+
 /** sessionStorage des Tabs – oder null, wo es nicht nutzbar ist (z. B. gesperrt) */
 export function sessionStore(): SmallStore | null {
   try {

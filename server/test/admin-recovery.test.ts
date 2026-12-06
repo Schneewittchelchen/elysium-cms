@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
 import { hasUnsaved, registerUnsaved, unsavedWarning, unauthorizedAction } from '../../admin/src/lib/unsaved';
-import { isStaleAppError, mayReloadNow, takeReloadNotice, noteReload } from '../../admin/src/lib/stale-app';
+import { isStaleAppError, mayReloadNow, takeReloadNotice, noteReload, staleAppAction } from '../../admin/src/lib/stale-app';
 
 /**
  * Oberfläche nach abgelaufener Anmeldung und nach einem Update: Ungespeichertes geht nicht kommentarlos verloren,
@@ -69,6 +69,19 @@ describe('Alte Oberfläche nach einem Update', () => {
     }
     expect(isStaleAppError(new Error('Cannot read properties of undefined'))).toBe(false);
     expect(isStaleAppError(null)).toBe(false);
+  });
+
+  it('nur im fertig gebauten Backend: neu laden – und sonst um Neuladen bitten statt still zu scheitern', () => {
+    const stale = new TypeError('Failed to fetch dynamically imported module: /admin/assets/x.js');
+    // Entwicklung (Vite): nichts tun, der Fehler soll sichtbar bleiben
+    expect(staleAppAction(stale, { prod: false, store: memoryStore(), now: 1 })).toBe('ignore');
+    // Andere Fehler: nichts tun
+    expect(staleAppAction(new Error('kaputt'), { prod: true, store: memoryStore(), now: 1 })).toBe('ignore');
+    const store = memoryStore();
+    expect(staleAppAction(stale, { prod: true, store, now: 1_000_000 })).toBe('reload');
+    // Gleich danach noch einmal (oder ohne Speicher): nicht wieder neu laden, sondern darum bitten
+    expect(staleAppAction(stale, { prod: true, store, now: 1_001_000 })).toBe('ask');
+    expect(staleAppAction(stale, { prod: true, store: null, now: 1 })).toBe('ask');
   });
 
   it('lädt höchstens einmal kurz hintereinander neu (keine Endlosschleife) und zeigt danach einen Hinweis', () => {
