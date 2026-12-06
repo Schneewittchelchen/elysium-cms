@@ -13,7 +13,7 @@ import { authOf, guard } from '../auth/guard';
  *   POST /api/admin/update/start    → { version, acceptBreaking } Update anstoßen → 202; läuft im Hintergrund
  *                                     (409 `busy` / `not-allowed`, 422 `breaking` ohne Bestätigung)
  *   POST /api/admin/update/rollback → zurück zur aufbewahrten vorherigen Version → 202
- *   GET  /api/trial/health          → nur im Probelauf (ELYSIUM_TRIAL=1): laden alle eingeschalteten Extensions?
+ *   GET  /api/trial/health          → nur im Probelauf (ELYSIUM_TRIAL=1): { ok, navigationOk, extensionErrors }
  */
 export async function updateRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/admin/update', { preHandler: guard('settings.manage') }, async () => ctx.updates.status());
@@ -45,15 +45,17 @@ export async function updateRoutes(app: FastifyInstance, ctx: AppContext) {
   // Den Server des Probelaufs erreicht nur der Update-Ablauf (lauscht nur lokal, auf einem zufälligen Port).
   if (ctx.config.trial) {
     app.get('/api/trial/health', async () => {
-      let ok = true;
+      // Getrennt gemeldet: Läuft die Version (Navigation lesbar)? Welche Extensions laden nicht? Der Update-Ablauf
+      // entscheidet selbst, welche Extension-Fehler zählen (heute schon kaputte nicht).
+      let navigationOk = true;
       try {
         await ctx.delivery.navigation({ preview: false, baseUrl: 'http://127.0.0.1', mounts: null });
       } catch (err) {
         ctx.log.error({ err }, 'Probelauf: Navigation lässt sich nicht lesen');
-        ok = false;
+        navigationOk = false;
       }
       const extensionErrors = ctx.extensions.failures();
-      return { ok: ok && extensionErrors.length === 0, extensionErrors };
+      return { ok: navigationOk && extensionErrors.length === 0, navigationOk, extensionErrors };
     });
   }
 }

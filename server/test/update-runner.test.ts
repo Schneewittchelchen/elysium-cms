@@ -11,7 +11,7 @@ import { APP_VERSION } from '../src/lib/version';
 import { BackupService } from '../src/core/backups';
 import { ExtensionManager } from '../src/extensions/manager';
 import { UpdateService } from '../src/core/updates';
-import { defaultDownload, nodeSatisfies, runTrialServer, type UpdateRunnerOptions } from '../src/core/update-runner';
+import { allowedDownloadUrl, defaultDownload, nodeSatisfies, runTrialServer, type UpdateRunnerOptions } from '../src/core/update-runner';
 import { UpdateError } from '../src/core/update-files';
 import { defineExtension, type ExtensionDefinition } from '../src/extensions/sdk';
 
@@ -96,7 +96,18 @@ const formExtension: ExtensionDefinition = defineExtension({
   },
 });
 
-async function setup(opts: { runner?: Partial<UpdateRunnerOptions>; body?: string; config?: Record<string, unknown>; projectManifest?: Record<string, string> } = {}) {
+/** Extension, die schon in der laufenden Version nicht lädt */
+const brokenExtension: ExtensionDefinition = defineExtension({
+  name: 'kaputt',
+  version: '1.0.0',
+  setup() {
+    throw new Error('heute schon kaputt');
+  },
+});
+
+async function setup(
+  opts: { runner?: Partial<UpdateRunnerOptions>; body?: string; config?: Record<string, unknown>; projectManifest?: Record<string, string>; extensions?: ExtensionDefinition[] } = {},
+) {
   const project = tmp();
   // Eigene Extension (mit eigenem node_modules) neben dem Programm, dazu .env
   write(path.join(project, 'extensions/own/README.md'), 'eigene Extension\n');
@@ -104,19 +115,25 @@ async function setup(opts: { runner?: Partial<UpdateRunnerOptions>; body?: strin
   write(path.join(project, '.env'), 'LOG_LEVEL=warn\n');
   if (opts.projectManifest) write(path.join(project, '.elysium/manifest.json'), JSON.stringify({ version: INSTALLED, createdAt: '2026-01-01T00:00:00Z', files: opts.projectManifest }));
   const exit = vi.fn();
-  const trial = vi.fn(async () => ({ ok: true, extensionErrors: [] as { name: string; error: string }[] }));
+  // Merkt sich, ob die eigene Extension während des Probelaufs im Nebenordner lag (ohne node_modules)
+  const seen: { ownCopied?: boolean; ownModulesLinked?: boolean } = {};
+  const trial = vi.fn(async (o: { extensionsDir: string }) => {
+    seen.ownCopied = fs.existsSync(path.join(o.extensionsDir, 'own/README.md'));
+    seen.ownModulesLinked = !!fs.lstatSync(path.join(o.extensionsDir, 'own/node_modules'), { throwIfNoEntry: false })?.isSymbolicLink();
+    return { ok: true, extensionErrors: [] as { name: string; error: string }[] };
+  });
   t = await createTestApp({
     config: { projectDir: project, launcher: true, extensionsDir: path.join(project, 'extensions'), ...opts.config },
     fetchReleases: async () => [feedRelease(opts.body)],
     installedVersion: INSTALLED,
-    extensions: [formExtension],
+    extensions: [formExtension, ...(opts.extensions ?? [])],
     updateRunner: { download: fromRelease, install: async () => {}, trial, exit, ...opts.runner },
   });
   // Die Test-Extension einschalten
   await t.req({ method: 'POST', url: '/api/admin/extensions/testform/enable', cookie: t.token });
   await t.ctx.updates.check(true);
   const updates = path.join(t.ctx.config.dataDir, 'updates');
-  return { project, exit, trial, updates };
+  return { project, exit, trial, updates, seen };
 }
 
 const start = (payload: Record<string, unknown> = { version: V }) => t!.req({ method: 'POST', url: '/api/admin/update/start', payload, cookie: t!.token });
@@ -133,7 +150,7 @@ async function settle(exit: ReturnType<typeof vi.fn>) {
 
 describe('Update ausführen', () => {
   it('Erfolg: Nebenordner vorbereitet, Sicherung „update“, Übergabe an den Wächter, Neustart mit 75', async () => {
-    const { exit, trial, updates, project } = await setup();
+    const { exit, trial, updates, project, seen } = await setup();
     const res = await start();
     expect(res.statusCode).toBe(202);
     const p = await settle(exit);
@@ -147,11 +164,17 @@ describe('Update ausführen', () => {
     expect(handover.staged).toBe(path.join(updates, V, `elysium-cms-${V}`));
     // Ohne Manifest der Installation gelten die Dateien des neuen Manifests als Programmdateien
     expect([...handover.files].sort()).toEqual(Object.keys(manifest.files).sort());
-    // Neues Manifest liegt für die nächste Version bereit, eigene Extension ohne node_modules, .env kopiert
+    // Neues Manifest liegt für die nächste Version bereit
     expect(readJson(path.join(handover.staged, '.elysium/manifest.json')).version).toBe(V);
-    expect(fs.existsSync(path.join(handover.staged, 'extensions/own/README.md'))).toBe(true);
-    expect(fs.existsSync(path.join(handover.staged, 'extensions/own/node_modules'))).toBe(false);
-    expect(fs.existsSync(path.join(handover.staged, '.env'))).toBe(true);
+    // Die eigene Extension war im Probelauf dabei (ohne node_modules) …
+    const trialOpts0 = (trial.mock.calls[0] as unknown as [{ staged: string }])[0];
+    expect(trialOpts0.staged).toBe(handover.staged);
+    // … kommt aber nicht mit in die Übergabe, ebenso wenig die .env: Der Wächter fasst sie so nie an
+    expect(fs.existsSync(path.join(handover.staged, 'extensions/own'))).toBe(false);
+    expect(fs.existsSync(path.join(handover.staged, '.env'))).toBe(false);
+    // Mitgelieferte Extensions des Releases bleiben im Nebenordner
+    expect(fs.existsSync(path.join(handover.staged, 'extensions/forms'))).toBe(true);
+    expect(seen).toEqual({ ownCopied: true, ownModulesLinked: true });
     // node_modules der eigenen Extension bleibt, wo es ist
     expect(fs.existsSync(path.join(project, 'extensions/own/node_modules/dep/index.js'))).toBe(true);
 
@@ -219,6 +242,24 @@ describe('Update ausführen', () => {
     expect(t!.ctx.updateRunner.locked).toBe(false);
     expect((await start()).statusCode).toBe(202);
     await settle(exit);
+  }, 60_000);
+
+  it('eine heute schon kaputte Extension hält das Update nicht auf', async () => {
+    const trial = async () => ({ ok: false, navigationOk: true, extensionErrors: [{ name: 'kaputt', error: 'immer noch kaputt' }] });
+    const { exit } = await setup({ runner: { trial }, extensions: [brokenExtension] });
+    expect(t!.ctx.extensions.list().find((e) => e.name === 'kaputt')?.error).toBe('heute schon kaputt');
+    expect((await start()).statusCode).toBe(202);
+    const p = await settle(exit);
+    expect(p.error).toBeNull();
+    expect(exit).toHaveBeenCalledWith(75);
+  }, 60_000);
+
+  it('… aber eine heute kaputte Extension macht eine Version, die nicht läuft, nicht gesund', async () => {
+    const trial = async () => ({ ok: false, navigationOk: false, extensionErrors: [{ name: 'kaputt', error: 'immer noch kaputt' }] });
+    const { exit } = await setup({ runner: { trial }, extensions: [brokenExtension] });
+    await start();
+    const p = await settle(exit);
+    expect(p.error).toMatchObject({ code: 'trial', message: 'Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.' });
   }, 60_000);
 
   it('Probelauf ohne Antwort → trial mit allgemeiner Meldung', async () => {
@@ -449,7 +490,14 @@ describe('Probelauf-Modus (ELYSIUM_TRIAL=1)', () => {
 
     const health = await t!.app.inject({ method: 'GET', url: '/api/trial/health' });
     expect(health.statusCode).toBe(200);
-    expect(health.json()).toEqual({ ok: true, extensionErrors: [] });
+    expect(health.json()).toEqual({ ok: true, navigationOk: true, extensionErrors: [] });
+  }, 60_000);
+
+  it('Gesundheit meldet Navigation und kaputte Extensions getrennt', async () => {
+    t = await createTestApp({ demo: true, config: { trial: true, projectDir: tmp() }, extensions: [brokenExtension] });
+    t.ctx.extensions.setEnabled('kaputt', true);
+    const health = await t.app.inject({ method: 'GET', url: '/api/trial/health' });
+    expect(health.json()).toEqual({ ok: false, navigationOk: true, extensionErrors: [{ name: 'kaputt', error: 'heute schon kaputt' }] });
   }, 60_000);
 
   it('ohne Probelauf-Modus gibt es /api/trial/health nicht', async () => {
@@ -475,7 +523,7 @@ describe('Probelauf mit echtem Server', () => {
     const opts = trial.mock.calls[0]![0];
     expect(opts.env).toMatchObject({ ELYSIUM_TRIAL: '1', ELYSIUM_DATA_DIR: path.join(updates, 'trial'), ELYSIUM_SKIP_ENV_FILE: '1', ELYSIUM_UPDATE_CHECK: 'false' });
     expect(opts.env.ELYSIUM_LAUNCHER).toBeUndefined();
-    expect(await trial.mock.results[0]!.value).toEqual({ ok: true, extensionErrors: [] });
+    expect(await trial.mock.results[0]!.value).toEqual({ ok: true, navigationOk: true, extensionErrors: [] });
     expect(fs.existsSync(path.join(updates, 'trial'))).toBe(false);
     // Verknüpfung zum node_modules der eigenen Extension ist nach dem Probelauf wieder weg
     const staged = readJson(path.join(updates, 'handover.json')).staged as string;
@@ -527,7 +575,21 @@ describe('Herunterladen', () => {
     await fails(true, `file://${file}`);
     await fails(false, `file://${file}`);
     await fails(false, 'http://127.0.0.1:9/x');
+    // Punkt-Segmente und kodierte Zeichen: geprüft wird die Adresse, die fetch tatsächlich aufrufen würde
+    const prefix = 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/';
+    await fails(true, `${prefix}../../../../evil/repo/releases/download/v1/x.tar.gz`);
+    await fails(true, `${prefix}%2e%2e/%2E%2E/%2e%2e/%2e%2e/evil/repo/releases/download/v1/x.tar.gz`);
+    await fails(true, `${prefix}v1%2f..%2f..%2fx.tar.gz`);
+    await fails(true, `https://github.com@evil.example/Schneewittchelchen/elysium-cms/releases/download/v1/x.tar.gz`);
+    await fails(true, `https://user:pw@github.com/Schneewittchelchen/elysium-cms/releases/download/v1/x.tar.gz`);
+    await fails(true, `https://github.com.evil.example/Schneewittchelchen/elysium-cms/releases/download/v1/x.tar.gz`);
     expect(fs.existsSync(file)).toBe(false);
+    // Die echten Adressen gehen durch (normalisiert)
+    expect(allowedDownloadUrl(`${prefix}v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz`, true)?.href).toBe(`${prefix}v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz`);
+    expect(allowedDownloadUrl(`${prefix}v0.6.0/./manifest.json`, true)?.href).toBe(`${prefix}v0.6.0/manifest.json`);
+    expect(allowedDownloadUrl(`${prefix}../../../../evil/repo/releases/download/v1/x.tar.gz`, true)).toBeNull();
+    // Außerhalb des Produktivbetriebs (eigener Feed): jede https-Adresse
+    expect(allowedDownloadUrl('https://example.com/elysium-cms-1.0.0.tar.gz', false)?.href).toBe('https://example.com/elysium-cms-1.0.0.tar.gz');
   });
 });
 

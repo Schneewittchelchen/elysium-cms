@@ -104,7 +104,12 @@ export type TrialOptions = {
   signal: AbortSignal;
   log: FastifyBaseLogger;
 };
-export type TrialResult = { ok: boolean; extensionErrors: { name: string; error: string }[] };
+/**
+ * Ergebnis des Probelaufs. `navigationOk`: Die neue Version läuft und liest die Navigation aus der Kopie der
+ * Datenbank – getrennt von den Extensions, damit eine heute schon kaputte Extension das Update nicht aufhält.
+ * Fehlt die Angabe (z. B. bei einer Attrappe), gilt: Wer Extension-Fehler melden konnte, ist gestartet.
+ */
+export type TrialResult = { ok: boolean; navigationOk?: boolean; extensionErrors: { name: string; error: string }[] };
 
 /** Alles, was ein Test (oder später die CLI) austauschen kann */
 export interface UpdateRunnerOptions {
@@ -236,22 +241,57 @@ async function treeSize(dir: string, skip: (full: string) => boolean): Promise<n
   return total;
 }
 
-/** Standard-Download: nur https, im Produktivbetrieb nur von den Releases auf GitHub, mit Zeit- und Größenlimit */
+const MAX_REDIRECTS = 5;
+
+/**
+ * Darf von dieser Adresse heruntergeladen werden? Geprüft wird die Adresse so, wie `fetch` sie aufruft – also nach
+ * dem Auflösen von `..`/`%2e%2e` –, nicht der rohe Text. Nur https, ohne Benutzername/Passwort, ohne kodierte Zeichen
+ * im Pfad (Release-Dateien heißen schlicht, `%2f` könnte ein Server sonst als `/` lesen). Im Produktivbetrieb
+ * zusätzlich nur von den Releases auf GitHub. Gibt die normalisierte Adresse zurück – oder null.
+ */
+export function allowedDownloadUrl(url: string, production: boolean): URL | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.pathname.includes('%')) return null;
+  if (production && !(parsed.origin === new URL(DOWNLOAD_PREFIX).origin && parsed.href.startsWith(DOWNLOAD_PREFIX))) return null;
+  return parsed;
+}
+
+/**
+ * Standard-Download: Adresse geprüft (siehe `allowedDownloadUrl`), mit Zeit- und Größenlimit.
+ *
+ * Weiterleitungen: GitHub leitet Release-Dateien auf seinen Datei-Speicher um (z. B. objects.githubusercontent.com,
+ * release-assets.githubusercontent.com). Die Beschränkung auf die Releases von Elysium CMS gilt deshalb für die
+ * angefragte Adresse; Weiterleitungen werden von Hand verfolgt (höchstens 5) und müssen https bleiben. Dass der
+ * Inhalt stimmt, sichern danach die Prüfsumme und das Manifest.
+ */
 export function defaultDownload(production: boolean) {
   return async (url: string, file: string, signal: AbortSignal) => {
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      throw new UpdateError('download', `ungültige Adresse: ${url}`);
-    }
-    if (parsed.protocol !== 'https:') throw new UpdateError('download', `nur https: ${url}`);
-    if (production && !url.startsWith(DOWNLOAD_PREFIX)) throw new UpdateError('download', `fremde Adresse: ${url}`);
+    let target = allowedDownloadUrl(url, production);
+    if (!target) throw new UpdateError('download', `Adresse nicht erlaubt: ${url}`);
+    const abort = AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]);
     let res: Response;
-    try {
-      res = await fetch(url, { headers: { 'user-agent': 'elysium-cms' }, redirect: 'follow', signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]) });
-    } catch (err) {
-      throw new UpdateError('download', `${url}: ${(err as Error).message}`);
+    for (let hop = 0; ; hop++) {
+      try {
+        res = await fetch(target, { headers: { 'user-agent': 'elysium-cms' }, redirect: 'manual', signal: abort });
+      } catch (err) {
+        throw new UpdateError('download', `${target.href}: ${(err as Error).message}`);
+      }
+      if (res.status < 300 || res.status >= 400) break;
+      const location = res.headers.get('location');
+      await res.body?.cancel().catch(() => {});
+      let next: URL | null = null;
+      try {
+        next = location ? new URL(location, target) : null;
+      } catch {
+        next = null;
+      }
+      if (!next || next.protocol !== 'https:' || hop >= MAX_REDIRECTS) throw new UpdateError('download', `${target.href}: Weiterleitung nicht erlaubt (${location ?? '–'})`);
+      target = next;
     }
     if (!res.ok || !res.body) throw new UpdateError('download', `${url}: HTTP ${res.status}`);
     let bytes = 0;
@@ -336,7 +376,7 @@ async function stopProcess(child: ChildProcess, exited: Promise<void>) {
  * Die Navigation darf auch 401 liefern (Delivery-API nur mit Token) – es geht darum, dass sie ohne Fehler antwortet.
  */
 export async function runTrialServer(opts: TrialOptions): Promise<TrialResult> {
-  const failed: TrialResult = { ok: false, extensionErrors: [] };
+  const failed: TrialResult = { ok: false, navigationOk: false, extensionErrors: [] };
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
@@ -375,7 +415,7 @@ export async function runTrialServer(opts: TrialOptions): Promise<TrialResult> {
       .filter((e): e is { name: string; error: string } => !!e && typeof e.name === 'string' && typeof e.error === 'string')
       .map((e) => ({ name: e.name.slice(0, 60), error: e.error.slice(0, 300) }));
     if (body.ok !== true) opts.log.error({ extensionErrors, output: output() }, 'Probelauf: Die neue Version ist nicht gesund');
-    return { ok: body.ok === true, extensionErrors };
+    return { ok: body.ok === true, navigationOk: body.navigationOk === true, extensionErrors };
   } catch (err) {
     opts.log.error({ err, output: output() }, 'Probelauf fehlgeschlagen');
     return failed;
@@ -640,6 +680,10 @@ export class UpdateRunner {
       });
       dropLinks();
       this.judgeTrial(result, version);
+      // Kopien eigener Extensions und der .env haben ihren Zweck erfüllt: Sie kommen nicht mit in die Übergabe. Der
+      // Wächter würde sonst eine inzwischen geänderte eigene Extension mit dieser älteren Kopie überschreiben.
+      for (const dir of own.copies) await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 3 });
+      fs.rmSync(path.join(staged, '.env'), { force: true });
 
       // 5. Sperre und Sicherung – ab hier nur noch Sekunden bis zum Neustart
       this.step('backup');
@@ -791,30 +835,33 @@ export class UpdateRunner {
   /**
    * Eigene Extensions in den Nebenordner kopieren: alle Ordner in `extensionsDir`, die das neue Release dort nicht
    * selbst mitbringt (laut Manifest), ohne ihr `node_modules` – das bleibt im Projekt liegen und wird nie getauscht.
-   * Der Wächter tauscht unveränderte Kopien nicht, die eigenen Extensions bleiben also, wo sie sind.
+   * Die Kopien dienen nur dem Probelauf und werden danach, vor der Übergabe, wieder gelöscht (`copies`): So fasst der
+   * Wächter eigene Extensions nie an, auch wenn jemand sie in der Zwischenzeit geändert hat.
    *
    * Liegt `extensionsDir` außerhalb des Projektordners (ELYSIUM_EXTENSIONS_DIR), wird nichts kopiert: Der Probelauf
    * lädt dann den echten Extension-Ordner, und nach dem Tausch nutzt der Server ihn ohnehin weiter.
    */
-  private copyOwnExtensions(staged: string, manifest: Manifest): { trialDir: string; modules: { from: string; to: string }[] } {
+  private copyOwnExtensions(staged: string, manifest: Manifest): { trialDir: string; copies: string[]; modules: { from: string; to: string }[] } {
     const { extensionsDir } = this.deps.config;
     const rel = this.ownExtensionsRel();
-    if (!rel) return { trialDir: extensionsDir, modules: [] };
+    if (!rel) return { trialDir: extensionsDir, copies: [], modules: [] };
     const relPosix = rel.split(path.sep).join('/');
     const target = path.join(staged, rel);
     const inRelease = (name: string) => Object.keys(manifest.files).some((f) => f.startsWith(`${relPosix}/${name}/`));
     const modules: { from: string; to: string }[] = [];
+    const copies: string[] = [];
     const entries = fs.existsSync(extensionsDir) ? fs.readdirSync(extensionsDir, { withFileTypes: true }) : [];
     for (const entry of entries) {
       if (!entry.isDirectory() || inRelease(entry.name)) continue;
       const from = path.join(extensionsDir, entry.name);
       const to = path.join(target, entry.name);
       fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, filter: (src) => path.basename(src) !== 'node_modules' });
+      copies.push(to);
       if (fs.lstatSync(path.join(from, 'node_modules'), { throwIfNoEntry: false })?.isDirectory()) {
         modules.push({ from: path.join(from, 'node_modules'), to: path.join(to, 'node_modules') });
       }
     }
-    return { trialDir: target, modules };
+    return { trialDir: target, copies, modules };
   }
 
   /**
@@ -842,7 +889,9 @@ export class UpdateRunner {
     const errors = result.extensionErrors.filter((e) => !brokenToday.has(e.name));
     const first = errors[0];
     if (first) throw new Explained('trial', MESSAGES.trialExtension, [first.name, version, first.error.slice(0, 300)], `${first.name}: ${first.error}`);
-    if (!result.ok) throw new UpdateError('trial', 'Probelauf nicht gesund');
+    // `ok` ist auch dann falsch, wenn nur heute schon kaputte Extensions fehlen – entscheidend ist, ob die Version läuft
+    const running = result.navigationOk ?? (result.ok || result.extensionErrors.length > 0);
+    if (!running) throw new UpdateError('trial', 'Probelauf nicht gesund');
   }
 
   private async createBackup(version: string) {
