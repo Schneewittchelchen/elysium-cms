@@ -10,8 +10,10 @@
  * - Entpackt wird erst, wenn die Liste des Archivs sauber ist: keine `..`, keine absoluten Pfade, keine
  *   Laufwerksbuchstaben oder Backslashes, keine Verweise oder Geräte, genau ein Wurzelordner mit dem erwarteten Namen.
  *
- * `ELYSIUM_UPDATE_FEED=<datei.json>` (nicht mit NODE_ENV=production): Releases aus dieser Datei statt von GitHub –
- * zum Entwickeln und für Tests. Dann sind auch `file://`-Adressen und Pfade (relativ zur Datei) erlaubt.
+ * `ELYSIUM_UPDATE_FEED=<datei.json>` (nur mit NODE_ENV=test oder development): Releases aus dieser Datei statt von
+ * GitHub – zum Entwickeln und für Tests. Dann sind auch `file://`-Adressen und Pfade (relativ zur Datei) erlaubt, und
+ * nichts bindet das Paket mehr an GitHub. Strenger als im Server, weil NODE_ENV beim Aufruf über npx meist leer ist;
+ * der Installer sagt außerdem sichtbar, dass die Liste aus der Datei kommt.
  */
 import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -53,9 +55,9 @@ const REASONS = {
   space: 'Auf dem Rechner ist nicht genug Speicherplatz frei.',
 };
 
-/** Liste aus einer Datei statt von GitHub? (wie ELYSIUM_UPDATE_FEED im Server: nie im Produktivbetrieb) */
+/** Liste aus einer Datei statt von GitHub? Nur ausdrücklich zum Testen oder Entwickeln (NODE_ENV=test/development) */
 export function feedFile(env = process.env) {
-  return env.ELYSIUM_UPDATE_FEED && env.NODE_ENV !== 'production' ? path.resolve(env.ELYSIUM_UPDATE_FEED) : null;
+  return env.ELYSIUM_UPDATE_FEED && (env.NODE_ENV === 'test' || env.NODE_ENV === 'development') ? path.resolve(env.ELYSIUM_UPDATE_FEED) : null;
 }
 
 // ---------------------------------------------------------------- Versionen (SemVer 2.0, wie server/src/lib/version.ts)

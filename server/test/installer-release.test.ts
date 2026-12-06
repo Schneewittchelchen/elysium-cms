@@ -26,6 +26,7 @@ type ReleaseModule = {
   allowedDownloadUrl: (url: string) => URL | null;
   extractRelease: (tarball: string, intoDir: string, expectedRoot: string) => Promise<string>;
   verifyChecksum: (tarball: string, line: string) => Promise<void>;
+  feedFile: (env: Record<string, string | undefined>) => string | null;
 };
 const loadModule = async () => (await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'create-elysium-cms', 'release.mjs')).href)) as ReleaseModule;
 
@@ -135,6 +136,9 @@ describe('Installer: Release-Paket', { timeout: 120_000 }, () => {
     // Lock-Datei vorhanden → npm ci; ohne gebaute Oberfläche (ELYSIUM_SKIP_ADMIN_BUILD) wird sie gebaut
     expect(output).toContain('npm ci');
     expect(output).toContain('npm run build');
+    // Sichtbar, dass die Versionen nicht von GitHub kommen
+    expect(output).toContain('Versionen aus der Datei');
+    expect(output).toContain('statt von GitHub (ELYSIUM_UPDATE_FEED)');
     return changedCoreFiles(target, manifest).then((changed) => expect(changed).toEqual([]));
   });
 
@@ -174,6 +178,18 @@ describe('Installer: Release-Paket', { timeout: 120_000 }, () => {
 });
 
 describe('Installer: Bausteine', () => {
+  it('feedFile: die Liste aus einer Datei gilt nur mit NODE_ENV=test oder development', async () => {
+    const { feedFile } = await loadModule();
+    const file = path.join(work, 'feed.json');
+    expect(feedFile({ ELYSIUM_UPDATE_FEED: file, NODE_ENV: 'test' })).toBe(file);
+    expect(feedFile({ ELYSIUM_UPDATE_FEED: file, NODE_ENV: 'development' })).toBe(file);
+    // Beim normalen npx-Aufruf ist NODE_ENV leer: dann nur GitHub
+    expect(feedFile({ ELYSIUM_UPDATE_FEED: file })).toBeNull();
+    expect(feedFile({ ELYSIUM_UPDATE_FEED: file, NODE_ENV: 'production' })).toBeNull();
+    expect(feedFile({ ELYSIUM_UPDATE_FEED: file, NODE_ENV: 'staging' })).toBeNull();
+    expect(feedFile({ NODE_ENV: 'test' })).toBeNull();
+  });
+
   it('pickRelease: stabil vor Pre-Release, ohne Entwürfe und unvollständige Pakete', async () => {
     const { pickRelease } = await loadModule();
     const https = (v: string, extra: Record<string, unknown> = {}) => ({

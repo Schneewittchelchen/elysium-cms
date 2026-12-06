@@ -18,7 +18,7 @@
  * Dieser Stand ist das Elysium-CMS-Repo selbst: Von GitHub geladen, liegt der Installer darin unter
  * packages/create-elysium-cms – zwei Ebenen darüber steht das ganze Projekt.
  *
- * Nur für Tests: ELYSIUM_UPDATE_FEED=<datei.json> nimmt die Releases aus einer Datei (siehe release.mjs),
+ * Nur für Tests: ELYSIUM_UPDATE_FEED=<datei.json> nimmt mit NODE_ENV=test/development die Releases aus einer Datei,
  * ELYSIUM_INSTALLER_SKIP_NPM=1 lässt die npm-Schritte aus und nennt nur die Befehle.
  */
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import * as p from '@clack/prompts';
-import { ReleaseError, installRelease } from './release.mjs';
+import { ReleaseError, feedFile, installRelease } from './release.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -280,9 +280,12 @@ const targetExisted = fs.existsSync(target);
 // 1. Release-Paket laden, prüfen und entpacken (bei Erfolg liegen alle Dateien und .elysium/manifest.json im Ordner)
 let release = null;
 if (!fromSource) {
+  const feed = feedFile();
+  // Nicht still: Aus einer Datei bindet nichts das Paket an GitHub
+  if (feed) p.log.warn(`Versionen aus der Datei ${feed} statt von GitHub (ELYSIUM_UPDATE_FEED)`);
   s.start('Neueste Version herunterladen und prüfen');
   try {
-    release = await installRelease(target, { onStatus: (version) => s.message(`Version ${version} herunterladen und prüfen`) });
+    release = await installRelease(target, { feed, onStatus: (version) => s.message(`Version ${version} herunterladen und prüfen`) });
     s.stop(`Version ${release.version} heruntergeladen und geprüft`);
   } catch (err) {
     if (!(err instanceof ReleaseError)) throw err;
