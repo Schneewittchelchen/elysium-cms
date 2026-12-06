@@ -128,5 +128,6 @@
  "Die Anfrage enthält zu viele Felder.": "La richiesta contiene troppi campi.",
  "Die Anfrage ist ungültig.": "La richiesta non è valida.",
  "Die Datei ist zu groß (max. 25 MB).": "Il file è troppo grande (max. 25 MB).",
- "Die Datei ist zu groß (max. 512 MB).": "Il file è troppo grande (max. 512 MB)."
+ "Die Datei ist zu groß (max. 512 MB).": "Il file è troppo grande (max. 512 MB).",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 300 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Ci sono troppi file per un’esportazione con file (oltre 300 MB in totale). Esporta senza file e copia la cartella “uploads” separatamente – oppure crea un backup in Impostazioni → Backup, che contiene tutto."
 }

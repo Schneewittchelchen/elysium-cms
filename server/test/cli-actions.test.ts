@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, createTestApp, type TestApp } from './helpers';
 import { importFromCli, importOptions, setPasswordFromCli } from '../src/core/cli-actions';
-import { exportContent } from '../src/content/transfer';
+import { exportContent, exportLimits } from '../src/content/transfer';
 import { hashPassword } from '../src/lib/crypto';
 
 /** CLI-Befehle: dieselben Sicherheitsnetze wie im Backend. */
@@ -52,5 +52,37 @@ describe('cli reset-password', () => {
     expect(setPasswordFromCli(t.ctx.db, user.id, await hashPassword('neues-passwort-2'), true)).toEqual({ active: true });
     expect(row()).toMatchObject({ is_active: 1 });
     await expect(t.login(ADMIN.email, 'neues-passwort-2')).resolves.toBeTruthy();
+  });
+});
+
+describe('Export mit Dateien', () => {
+  it('lehnt vorab mit verständlichem Grund ab, wenn er zu groß würde (statt abzustürzen)', async () => {
+    t = await createTestApp();
+    const boundary = '----elysium';
+    const pdf = Buffer.from('%PDF-1.4\n' + 'x'.repeat(2000));
+    await t.req({
+      method: 'POST',
+      url: '/api/admin/media',
+      cookie: t.token,
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: application/pdf\r\n\r\n`), pdf, Buffer.from(`\r\n--${boundary}--\r\n`)]),
+    });
+    const get = (q: string) => t.req({ method: 'GET', url: `/api/admin/export${q}`, cookie: t.token });
+    expect((await get('?files=1&check=1')).json()).toEqual({ ok: true });
+
+    const before = exportLimits.fileBytes;
+    exportLimits.fileBytes = 1000;
+    try {
+      for (const q of ['?files=1', '?files=1&check=1']) {
+        const res = await get(q);
+        expect(res.statusCode).toBe(413);
+        expect(res.json()).toMatchObject({ error: 'EXPORT_TOO_LARGE', message: expect.stringContaining('Sicherung') });
+      }
+      // Ohne Dateien geht es weiter
+      expect((await get('?files=0')).statusCode).toBe(200);
+      expect(() => exportContent(t.ctx, { withFiles: true })).toThrow(/zu viele Dateien/);
+    } finally {
+      exportLimits.fileBytes = before;
+    }
   });
 });

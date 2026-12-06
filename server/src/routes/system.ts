@@ -17,7 +17,7 @@ import { mediaUsage } from '../content/usage';
 import { adminSearch } from '../content/search';
 import { WEBHOOK_EVENTS } from '../core/webhooks';
 import { widgetViewSchema } from './modules';
-import { exportContent, importContent } from '../content/transfer';
+import { assertExportSize, exportContent, importContent } from '../content/transfer';
 import { parseId } from './helpers';
 import { APP_VERSION } from '../lib/version';
 
@@ -703,7 +703,12 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/admin/export', { preHandler: guard('settings.manage', 'pages.view') }, async (req, reply) => {
     assertWholeSite(req);
-    const { files } = z.object({ files: z.enum(['0', '1']).default('0') }).parse(req.query);
+    const { files, check } = z.object({ files: z.enum(['0', '1']).default('0'), check: z.enum(['0', '1']).default('0') }).parse(req.query);
+    // Vorab fragen, ob es klappt – das Backend lädt den Export per Seitenwechsel herunter und könnte einen Fehler sonst nicht zeigen
+    if (check === '1') {
+      if (files === '1') assertExportSize(ctx);
+      return { ok: true };
+    }
     const bundle = exportContent(ctx, { withFiles: files === '1' });
     ctx.audit(req, 'system.export', 'system', null, `Inhalte exportiert${files === '1' ? ' (mit Dateien)' : ''}`);
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');

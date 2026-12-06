@@ -128,5 +128,6 @@
  "Die Anfrage enthält zu viele Felder.": "Het verzoek bevat te veel velden.",
  "Die Anfrage ist ungültig.": "Het verzoek is ongeldig.",
  "Die Datei ist zu groß (max. 25 MB).": "Het bestand is te groot (max. 25 MB).",
- "Die Datei ist zu groß (max. 512 MB).": "Het bestand is te groot (max. 512 MB)."
+ "Die Datei ist zu groß (max. 512 MB).": "Het bestand is te groot (max. 512 MB).",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 300 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Er zijn te veel bestanden voor een export met bestanden (samen meer dan 300 MB). Exporteer zonder bestanden en kopieer de map ‘uploads’ apart – of maak onder Instellingen → Back-ups een back-up, daar zit alles in."
 }

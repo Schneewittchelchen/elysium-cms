@@ -128,5 +128,6 @@
  "Die Anfrage enthält zu viele Felder.": "请求包含的字段太多。",
  "Die Anfrage ist ungültig.": "请求无效。",
  "Die Datei ist zu groß (max. 25 MB).": "文件太大（最大 25 MB）。",
- "Die Datei ist zu groß (max. 512 MB).": "文件太大（最大 512 MB）。"
+ "Die Datei ist zu groß (max. 512 MB).": "文件太大（最大 512 MB）。",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 300 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "文件太多，无法连同文件一起导出（总计超过 300 MB）。请不带文件导出，并单独复制“uploads”文件夹——或在“设置 → 备份”中创建备份，备份包含全部内容。"
 }

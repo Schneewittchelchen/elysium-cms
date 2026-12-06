@@ -500,7 +500,7 @@ Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben,
 
 ### Export & Import
 
-Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seiten, Inhalte, Übersetzungen, Inhaltstypen und Weiterleitungen als eine JSON-Datei sichern – auf Wunsch mit Dateien.
+Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seiten, Inhalte, Übersetzungen, Inhaltstypen und Weiterleitungen als eine JSON-Datei sichern – auf Wunsch mit Dateien. Mit Dateien geht das bis 300 MB an Dateien zusammen; darüber lehnt Elysium CMS vorab ab – dann ohne Dateien exportieren und den Ordner `uploads` getrennt kopieren, oder eine Sicherung nutzen.
 
 - **Hinzufügen:** hängt die importierten Seiten als Entwürfe unter eine Zielseite
 - **Alles ersetzen:** z. B. um Staging nach Live zu übertragen
