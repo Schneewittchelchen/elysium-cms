@@ -557,5 +557,6 @@
  "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "新しいバージョンが起動しない場合は、以前のバージョンがコンテンツごと自動的に戻ります。**…に戻る** で自分で以前のバージョンに戻すこともできます。",
  "Unter **Einstellungen → Update** mit einem Klick.": "**設定 → アップデート** からワンクリックで。",
  "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**設定 → アップデート** に新機能が表示されます。大きな変更を含むバージョンでは、注意事項を読んだことを確認します。",
- "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最後に Elysium CMS が再起動し、約1分間アクセスできなくなります。保存できないのは数秒間だけです。"
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最後に Elysium CMS が再起動し、約1分間アクセスできなくなります。保存できないのは数秒間だけです。",
+ "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "日時を設定すると、その中のページとレコードを変更できるのは公開権限を持つ人だけになります。これにより、確認されていない内容が一緒に公開されることはありません。"
 }

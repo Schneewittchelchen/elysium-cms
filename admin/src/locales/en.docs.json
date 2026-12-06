@@ -557,5 +557,6 @@
  "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "If the new version doesn’t start, the previous one comes back automatically – including your content. With **Back to …** you can also bring back the previous version yourself.",
  "Unter **Einstellungen → Update** mit einem Klick.": "With one click under **Settings → Update**.",
  "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**Settings → Update** shows what’s new. If the version brings bigger changes, you confirm that you have read the notes.",
- "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "At the end, Elysium CMS restarts and is unavailable for about a minute. Saving is only blocked for a few seconds."
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "At the end, Elysium CMS restarts and is unavailable for about a minute. Saving is only blocked for a few seconds.",
+ "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "Once a date is set, only people who may publish can change the pages and records in it. That way nothing unchecked goes online with it."
 }

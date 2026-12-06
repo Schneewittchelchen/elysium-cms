@@ -557,5 +557,6 @@
  "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "如果新版本无法启动，会自动恢复之前的版本——连同内容。你也可以通过 **返回 …** 自行恢复之前的版本。",
  "Unter **Einstellungen → Update** mit einem Klick.": "在 **设置 → 更新** 中一键完成。",
  "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**设置 → 更新** 中会列出新内容。如果该版本包含较大的变更，你需要确认已阅读相关说明。",
- "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最后 Elysium CMS 会重新启动，大约一分钟内无法访问。只有几秒钟无法保存。"
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最后 Elysium CMS 会重新启动，大约一分钟内无法访问。只有几秒钟无法保存。",
+ "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "设定日期后，只有有权发布的人才能修改其中的页面和记录。这样就不会有未经审核的内容随之上线。"
 }
