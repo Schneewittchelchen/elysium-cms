@@ -439,26 +439,31 @@
   for (const a of document.querySelectorAll('#menu a')) a.addEventListener('click', () => setMenu(false));
   // Fragen weich auf- und zuklappen (ohne JavaScript oder mit „weniger Bewegung“ klappt es wie gewohnt)
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'animate' in Element.prototype) {
+    const EASE = 'cubic-bezier(.25,.8,.25,1)';
     for (const d of document.querySelectorAll('#faq details')) {
       const s = d.querySelector('summary');
       const body = d.querySelector('p');
       let anim = null;
+      let fade = null;
       s.addEventListener('click', (e) => {
         e.preventDefault();
         const from = d.offsetHeight;
         if (anim) anim.cancel();
+        if (fade) { fade.cancel(); fade = null; }
         const closing = d.open && !d.classList.contains('closing');
         if (closing) {
           d.classList.add('closing');
           const to = s.offsetHeight + (d.offsetHeight - d.clientHeight);
-          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 220, easing: 'cubic-bezier(.4,0,.2,1)' });
-          anim.onfinish = () => { d.open = false; d.classList.remove('closing'); anim = null; };
+          // Text zuerst ausblenden, damit er nicht beim Schrumpfen abgeschnitten wird
+          fade = body?.animate({ opacity: [1, 0], transform: ['none', 'translateY(-6px)'] }, { duration: 120, easing: 'ease-out', fill: 'forwards' }) ?? null;
+          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 300, easing: EASE });
+          anim.onfinish = () => { d.open = false; d.classList.remove('closing'); fade?.cancel(); fade = null; anim = null; };
         } else {
           d.classList.remove('closing');
           d.open = true;
           const to = d.offsetHeight;
-          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 260, easing: 'cubic-bezier(.2,0,0,1)' });
-          body?.animate({ opacity: [0, 1], transform: ['translateY(-4px)', 'none'] }, { duration: 260, easing: 'ease-out' });
+          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 300, easing: EASE });
+          body?.animate({ opacity: [0, 1], transform: ['translateY(-6px)', 'none'] }, { duration: 220, delay: 80, easing: 'ease-out', fill: 'backwards' });
           anim.onfinish = () => { anim = null; };
         }
       });
