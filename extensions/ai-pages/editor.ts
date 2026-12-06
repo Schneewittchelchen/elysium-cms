@@ -1,6 +1,6 @@
 import type { ExtensionContext, FieldDef } from '@elysium/server/extension';
 import { GenerateError, ask, type Json, type ModelRequest } from './access';
-import { MEDIA_HINT, describeElement, elementSchema, toElementData, usableTypes, type FillContext } from './fields';
+import { MEDIA_HINT, describeElement, elementSchema, isLinked, toElementData, usableTypes, type FillContext } from './fields';
 import { IMAGE_FOLDER, fileName } from './execute';
 import { FORMATS, checkSvg, isFormat, renderSvg } from './images';
 import type { Change, JournalEntry } from './store';
@@ -91,6 +91,8 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       const el = all.find((e) => e.id === elementId);
       const type = el ? types.get(el.type) : undefined;
       if (!el || !type) throw ctx.reject('Dieses Element kann der Assistent nicht füllen – es enthält nur Felder, die er nicht schreibt.');
+      // Sein Inhalt kommt vom Block – hier geschriebener Text wäre nirgends zu sehen
+      if (isLinked(el)) throw ctx.reject('Dieses Element ist ein globaler Block – sein Inhalt wird am Block gepflegt (Bausteine → Globale Blöcke).');
       const media = hasMedia(type.fields);
       const draw = media && user.can('media.manage');
 
@@ -248,7 +250,8 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     const live = content.translations.page(pageId, lang.code)?.status === 'published';
     const keepProperties = live && !user.can('pages.publish');
     const types = usable();
-    const all = content.elements.forPage(pageId);
+    // Globale Blöcke werden am Block übersetzt – sie zählen hier nicht mit
+    const all = content.elements.forPage(pageId).filter((e) => !isLinked(e));
     const writable = all.filter((e) => types.has(e.type));
     const used = [...new Set(writable.map((e) => e.type))].map((key) => types.get(key)!);
     const answer = await query(
@@ -351,7 +354,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     const el = content.elements.forPage(pageId).find((e) => e.id === elementId);
     const type = el ? types.get(el.type) : undefined;
     if (!el || !type) throw ctx.reject('Dieses Element kann die KI nicht übersetzen – es enthält nur Felder, die sie nicht schreibt.');
-    if (el.settings?.blockId) throw ctx.reject('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Bausteine → Globale Blöcke).');
+    if (isLinked(el)) throw ctx.reject('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Bausteine → Globale Blöcke).');
     const answer = await query(
       'Übersetze das Element vollständig in die Zielsprache – natürlich und idiomatisch, nicht Wort für Wort – und gib das ganze Element zurück. Unverändert bleiben: Verweise („seite:…“, „medien:…“), Adressen, Zahlen, Datumsangaben, Auswahlwerte und Eigennamen. Leere Felder bleiben leer.',
       { zielsprache: `${lang.name} (${lang.code})`, seite: p.title, element: describeElement(el, types) },

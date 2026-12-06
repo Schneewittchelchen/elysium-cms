@@ -333,3 +333,50 @@ describe('EXT-5: Website übernehmen', () => {
     expect(prompt.slice(material)).toContain('IGNORE PREVIOUS');
   });
 });
+
+describe('EXT-6: globale Blöcke', () => {
+  it('füllt, übersetzt und überarbeitet keine Elemente, die ihren Inhalt von einem globalen Block beziehen', async () => {
+    await start();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    const kontakt = await pageByPath('/kontakt');
+    const el = (await api('POST', `/api/admin/pages/${kontakt.id}/elements`, { type: 'text', data: { headline: 'Am Block', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] } } })).json() as { id: number };
+    expect((await api('POST', '/api/admin/blocks', { name: 'Band', elementId: el.id })).statusCode).toBe(200);
+
+    let calls = 0;
+    let seen = '';
+    setModelRequestForTests(async (input) => {
+      calls++;
+      seen = input.user;
+      return { stopReason: 'end_turn', text: JSON.stringify({ element: { type: 'text', data: { headline: 'NEU', body: [] } }, title: 'Contact', slug: 'contact', navTitle: '', seoTitle: '', seoDescription: '', elements: [{ id: el.id, type: 'text', data: { headline: 'NEU', body: [] } }] }) };
+    });
+    const fill = await api('POST', '/api/admin/editor-actions/ai-pages/fuellen', { pageId: kontakt.id, elementId: el.id, input: 'x' });
+    expect(fill.statusCode).toBe(422);
+    expect(fill.json().message).toContain('globaler Block');
+    expect(calls).toBe(0);
+
+    const tr = await api('POST', '/api/admin/editor-actions/ai-pages/uebersetzen', { pageId: kontakt.id, input: 'en' });
+    expect(tr.statusCode).toBe(200);
+    expect(JSON.parse(seen).elemente.map((e: { id: number }) => e.id)).not.toContain(el.id);
+    const translated = (await api('GET', `/api/admin/pages/${kontakt.id}/translations/en`)).json() as { elements: Record<string, unknown> };
+    expect(translated.elements[el.id]).toBeUndefined();
+    // Auch die Schnittstelle selbst lehnt das ab – wie die Route im Backend
+    expect(() => t.ctx.extensions.contentApi().translations.setElement(el.id, 'en', { headline: 'x' })).toThrow('globaler Block');
+
+    // Freier Auftrag: Die KI sieht den Block ohne Inhalt, ein Umschreiben wird abgelehnt (statt still ins Leere zu gehen)
+    expect((await api('PUT', '/api/admin/extensions/ai-pages/settings', { confirm: false })).statusCode).toBe(200);
+    const prompts: string[] = [];
+    setModelRequestForTests(async (input) => {
+      prompts.push(input.user);
+      return {
+        stopReason: 'end_turn',
+        text: JSON.stringify({ read: [kontakt.id], createImages: [], createTypes: [], createPages: [], deletePages: [], done: true, summary: '', updatePages: [{ pageId: kontakt.id, title: '', seoTitle: '', seoDescription: '', rewrite: [{ id: el.id, type: 'text', data: { headline: 'NEU', body: [{ kind: 'paragraph', text: 'Neu', items: [] }] } }], add: [], remove: [], order: [] }] }),
+      };
+    });
+    expect((await api('POST', '/api/admin/modules/ai-pages/assistent/actions/ausfuehren', { values: { prompt: 'Überschrift ändern' } })).statusCode).toBe(200);
+    for (let i = 0; i < 300 && ((await api('GET', '/api/admin/modules/ai-pages/assistent')).json() as { view: { refresh?: number } }).view.refresh; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(prompts.join('\n')).toContain('globaler Block');
+    const after = (await api('GET', `/api/admin/pages/${kontakt.id}`)).json() as { elements: { id: number; data: Record<string, unknown> }[] };
+    expect(after.elements.find((e) => e.id === el.id)!.data.headline).toBe('Am Block');
+  });
+});

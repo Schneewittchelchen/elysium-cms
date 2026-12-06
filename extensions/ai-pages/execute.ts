@@ -1,7 +1,7 @@
 import type { ContentTypeDef, ExtensionContext, FieldDef } from '@elysium/server/extension';
 import type { Json } from './access';
 import type { Capabilities, SitePage, SiteState, Step, TypeField } from './agent';
-import { toElementData, usableTypes, type FillContext } from './fields';
+import { isLinked, toElementData, usableTypes, type FillContext } from './fields';
 import { checkSvg, isFormat, renderSvg } from './images';
 import type { Change, JournalEntry } from './store';
 
@@ -236,6 +236,7 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
           const el = before.get(r.id);
           if (!el) fail(`${label}: Element ${r.id} gehört nicht zu dieser Seite`);
           else if (r.type !== el.type) fail(`${label}: Element ${r.id} ist vom Typ „${el.type}“ – der Typ lässt sich nicht ändern`);
+          else if (isLinked(el)) fail(`${label}: Element ${r.id} ist ein globaler Block – sein Inhalt wird am Block gepflegt, nicht hier`);
           else if (element(`${label}: Element ${r.id} (${el.type}) nicht geändert`, usable.get(el.type), el.type, (type) => {
             ctx.content.elements.update(el.id, toElementData(type, r.data, fill, el.data as Json), { userId });
             entries.push({ t: 'element.update', id: el.id, data: el.data as Json });
