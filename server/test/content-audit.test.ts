@@ -88,3 +88,29 @@ describe('Papierkorb und Seitenbereiche (CONT-1)', () => {
     expect(res.json()).toMatchObject({ moved: false, path: '/bereich/kind' });
   });
 });
+
+describe('Übersetzungsentwürfe bleiben Entwurf (CONT-2)', () => {
+  it('liefert bei Sprach-Fallback den Originaltext statt übersetzter Entwürfe', async () => {
+    t = await createTestApp();
+    await languages();
+    const p = await page('Produkte');
+    const el = await textEl(p.id, 'Deutscher Text');
+    // Wie nach „Seite übersetzen“: Elemente übersetzt, die Übersetzung der Seite bleibt Entwurf
+    expect((await api('PUT', `/api/admin/pages/${p.id}/translations/en`, { title: 'Products', slug: 'products', status: 'draft', meta: {} })).statusCode).toBe(200);
+    expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'UNREVIEWED DRAFT EN', body: doc('draft') } })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${p.id}/publish`, {})).statusCode).toBe(200);
+
+    const res = await pub('/page/en/produkte');
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain('UNREVIEWED DRAFT EN');
+    expect(res.body).toContain('Deutscher Text');
+    const search = await pub('/api/delivery/search?q=UNREVIEWED&lang=en');
+    expect(search.json()).toMatchObject({ total: 0 });
+
+    // Erst die veröffentlichte Übersetzung zeigt die übersetzten Texte
+    expect((await api('PUT', `/api/admin/pages/${p.id}/translations/en`, { title: 'Products', slug: 'products', status: 'published', meta: {} })).statusCode).toBe(200);
+    const translated = await pub('/page/en/products');
+    expect(translated.statusCode).toBe(200);
+    expect(translated.body).toContain('UNREVIEWED DRAFT EN');
+  });
+});
