@@ -4,8 +4,7 @@ import Fastify from 'fastify';
 import type { AppConfig } from '../config';
 import { openDatabase } from '../db/connection';
 import { HttpError } from '../lib/errors';
-import { previousDir, readSwapRecord, restoreFiles, restorePrevious, saveResult, serverUrl, swap, type Handover } from '../../launcher.mjs';
-import { restoreBackup } from './backups';
+import { serverUrl } from '../../launcher.mjs';
 import { createContext, type AppContext } from './context';
 import { MESSAGES, type UpdateRunnerOptions } from './update-runner';
 import { breakingNotes, updatesDirOf, type Blocker, type UpdateStatus, type UpdateStep } from './updates';
@@ -13,23 +12,30 @@ import { breakingNotes, updatesDirOf, type Blocker, type UpdateStatus, type Upda
 /**
  * Update aus dem Terminal: `npm run cli -- update [--check | --rollback] [--yes]`.
  *
- * Gleiche Schritte wie der Update-Assistent im Backend (`UpdateRunner`: Herunterladen, Prüfen, Vorbereiten,
- * Probelauf, Sicherung). Am Ende übernimmt die CLI die Rolle des Wächters (`server/launcher.mjs`): Statt mit dem
- * Neustart-Code 75 zu enden, tauscht sie die Dateien selbst (`swap`) – der Server läuft ja nicht. Läuft er doch,
- * lehnt die CLI ab: Unter einem laufenden Server werden keine Dateien getauscht.
+ * Zwei Schritte: Die CLI bereitet vor, `npm start` setzt ein.
+ *  1. Die CLI macht dieselben Schritte wie der Update-Assistent im Backend (`UpdateRunner`: Herunterladen, Prüfen,
+ *     Vorbereiten, Probelauf, Sicherung) und schreibt am Ende die Übergabe `data/updates/handover.json` – statt mit
+ *     dem Neustart-Code 75 zu enden, meldet sie „Bereit“ und endet normal.
+ *  2. Beim nächsten `npm start` tauscht der Wächter (`server/launcher.mjs`) die Dateien, prüft die neue Version und
+ *     stellt Dateien und Datenbank zurück, wenn sie nicht hochkommt.
  *
- * Gestartet wird die neue Version danach mit `npm start`. Die Datenbank baut erst sie beim Start um – scheitert das
- * Tauschen, muss also nur die Dateien zurück, nie die Sicherung (wie beim Wächter). Ein Wächter ist für die CLI
- * deshalb keine Voraussetzung (sie ist die Alternative zu ihm); die übrigen Gründe gegen ein Update gelten.
+ * Getauscht wird bewusst nie in der CLI selbst: Sie läuft aus genau den Dateien (tsx, node_modules mit nativen
+ * Modulen), die getauscht würden – unter Windows sind die gesperrt –, und nur der Wächter kann prüfen, ob die neue
+ * Version startet, und sonst automatisch zurückstellen. `--rollback` schreibt ebenso nur die Übergabe zur Rückkehr.
+ *
+ * Läuft der Server, lehnt die CLI ab (Update dann im Backend). Ein Wächter ist für die Vorbereitung keine
+ * Voraussetzung – „kein Wächter“ zählt hier nicht; die übrigen Gründe gegen ein Update gelten.
  *
  * Ausgabe: kurze deutsche Zeilen, nie ein Stacktrace – Technisches steht in `<Datenordner>/update-cli.log`.
- * Rückgabe: Exit-Code, 0 = erledigt bzw. aktuell, 1 = abgelehnt oder fehlgeschlagen.
+ * Rückgabe: Exit-Code, 0 = vorbereitet bzw. aktuell, 1 = abgelehnt oder fehlgeschlagen.
  */
 
 export const CLI_MESSAGES = {
   running: 'Elysium CMS läuft gerade. Starte das Update im Backend unter Einstellungen → Update, oder beende den Server und versuche es dann erneut.',
-  done: 'Fertig – starte Elysium CMS jetzt mit npm start.',
-  pending: 'Ein früheres Update ist noch nicht abgeschlossen. Starte Elysium CMS einmal mit npm start – das bringt es zu Ende. Danach kannst du es erneut versuchen.',
+  ready: 'Bereit: Version {0} ist vorbereitet und geprüft. Starte Elysium CMS jetzt mit npm start – dabei wird die neue Version eingesetzt und geprüft; klappt das nicht, kommt automatisch die bisherige zurück.',
+  readyRollback: 'Bereit: Die Rückkehr zu Version {0} ist vorbereitet. Starte Elysium CMS jetzt mit npm start – dabei kommen die Dateien von Version {0} zurück.',
+  readyRollbackBackup: 'Bereit: Die Rückkehr zu Version {0} ist vorbereitet. Starte Elysium CMS jetzt mit npm start – dabei kommen die Dateien von Version {0} zurück und die Sicherung „{1}“ wird zurückgespielt.',
+  pending: 'Ein Update ist schon vorbereitet und wartet nur noch auf den Start. Starte Elysium CMS jetzt mit npm start – dann wird es abgeschlossen.',
   checking: 'Sehe nach neuen Versionen …',
   checkFailed: 'Es ließ sich nicht nach neuen Versionen sehen. Bitte prüfe die Internetverbindung und versuche es später noch einmal.',
   current: 'Elysium CMS {0} ist aktuell.',
@@ -43,21 +49,12 @@ export const CLI_MESSAGES = {
   breakingYes: 'Wenn du die Hinweise gelesen hast, starte das Update mit: npm run cli -- update --yes',
   changed: 'Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie, die bisherigen Fassungen bleiben aufbewahrt:',
   aborted: 'Abgebrochen – es wurde nichts verändert.',
-  swapFailed: 'Die Dateien der neuen Version ließen sich nicht einsetzen. Die bisherige Version ist unverändert geblieben.',
-  swapFailedPartly: 'Die Dateien der neuen Version ließen sich nicht einsetzen, und die bisherige Version ließ sich nicht vollständig wiederherstellen. Ihre Dateien liegen in {0}.',
-  updated: 'Version {0} ist eingespielt.',
   details: 'Technische Einzelheiten stehen in {0}.',
   unexpected: 'Das hat nicht geklappt: {0}',
   rollbackTo: 'Zurück zu Version {0} (installiert: {1}).',
   rollbackBackup: 'Das Update hat die Datenbank umgebaut. Zurück geht es nur zusammen mit der Sicherung „{0}“ von vor dem Update – was seitdem geändert wurde, geht dabei verloren.',
   rollbackAsk: 'Sicherung zurückspielen und zur vorherigen Version zurückkehren?',
   rollbackYes: 'Wenn das in Ordnung ist: npm run cli -- update --rollback --yes',
-  rollbackFiles: 'Hole die Dateien von Version {0} zurück …',
-  rollbackRestore: 'Spiele die Sicherung {0} zurück …',
-  // Wie beim Wächter (launcher.mjs), damit Protokoll und Backend dasselbe zeigen
-  rollbackFilesFailed: 'Die vorherige Version ließ sich nicht vollständig wiederherstellen.',
-  rollbackDbFailed: 'Die Inhalte ließen sich nicht auf den Stand vor dem Update zurücksetzen. Bitte die Sicherung von Hand zurückspielen: npm run cli -- restore {0}',
-  rolledBack: 'Version {0} ist wiederhergestellt.',
 } as const;
 
 /** Fortschritt als Zeile je Schritt des Update-Ablaufs */
@@ -67,10 +64,10 @@ const STEP_LINES: Record<UpdateStep, string> = {
   prepare: 'Bereite die neue Version vor …',
   trial: 'Starte die neue Version zur Probe …',
   backup: 'Lege eine Sicherung an …',
-  handover: 'Tausche die Programmdateien …',
+  handover: 'Lege alles für den Start bereit …',
 };
 
-/** Was gegen ein Update spricht – ohne „kein Wächter“: Die CLI ist die Alternative zum Wächter */
+/** Was gegen ein Update spricht – ohne „kein Wächter“: Die CLI bereitet auch ohne ihn vor */
 const BLOCKERS: Record<Exclude<Blocker, 'no-launcher'>, string> = {
   docker: 'Elysium CMS läuft in einem Docker-Container. Aktualisiere stattdessen das Image (z. B. mit docker compose pull) und starte den Container neu.',
   git: 'Der Projektordner ist ein Git-Checkout. Aktualisiere stattdessen mit git pull und npm install.',
@@ -82,7 +79,7 @@ const fill = (template: string, ...args: string[]) => template.replace(/\{(\d+)\
 
 export interface UpdateCliOptions {
   config: AppConfig;
-  /** Umgebung (Standard: process.env) – für PORT/HOST der Server-Erkennung und die Regeln des Wächters */
+  /** Umgebung (Standard: process.env) – für PORT/HOST der Server-Erkennung */
   env?: NodeJS.ProcessEnv;
   /** Gibt eine Zeile aus (Standard: console.log) */
   say?: (line: string) => void;
@@ -117,22 +114,17 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
   const say = opts.say ?? ((line: string) => console.log(line));
   const mode = args.includes('--rollback') ? 'rollback' : args.includes('--check') ? 'check' : 'update';
   const yes = args.includes('--yes');
-  // Die CLI übernimmt die Rolle des Wächters – „kein Wächter“ hält sie nicht auf
+  // Die CLI bereitet vor, wo sonst der Server unter dem Wächter vorbereitet – „kein Wächter“ hält sie nicht auf
   const config: AppConfig = { ...opts.config, launcher: true };
-  const root = config.projectDir;
-  const baseEnv = opts.env ?? process.env;
-  // Für Tauschen und Zurückholen: derselbe Datenordner wie in der Konfiguration (nie anfassen!)
-  const env: NodeJS.ProcessEnv = { ...baseEnv, ELYSIUM_DATA_DIR: config.dataDir };
-  const updates = updatesDirOf(config);
-  const handoverFile = path.join(updates, 'handover.json');
+  const handoverFile = path.join(updatesDirOf(config), 'handover.json');
 
   if (mode !== 'check') {
-    const running = await (opts.serverRunning ?? (() => answers(serverUrl(root, baseEnv))))();
+    const running = await (opts.serverRunning ?? (() => answers(serverUrl(config.projectDir, opts.env ?? process.env))))();
     if (running) {
       say(CLI_MESSAGES.running);
       return 1;
     }
-    // Eine liegengebliebene Übergabe bringt der Wächter zu Ende (er kann die neue Version auch prüfen)
+    // Schon vorbereitet (von hier oder aus dem Backend): Den Rest erledigt der Wächter beim Start
     if (fs.existsSync(handoverFile)) {
       say(CLI_MESSAGES.pending);
       return 1;
@@ -141,7 +133,7 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
 
   let printSteps = false;
   const ctx = (opts.open ?? defaultOpen)(config, {
-    // Kein Neustart: Den Tausch macht die CLI selbst, sobald der Ablauf fertig ist
+    // Kein Neustart: Die Übergabe liegt bereit, eingesetzt wird sie beim nächsten `npm start`
     exit: () => {},
     exitDelayMs: 0,
     onStep: (step) => {
@@ -149,7 +141,6 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
     },
   });
   const details = () => say(fill(CLI_MESSAGES.details, logFileOf(config)));
-  const dropHandover = () => fs.rmSync(handoverFile, { force: true });
 
   /** Gründe gegen ein Update ausgeben; true, wenn es welche gibt */
   const blocked = (blockers: Blocker[], heading: string = CLI_MESSAGES.notPossible) => {
@@ -183,6 +174,16 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
       return null;
     }
     return status;
+  };
+
+  /** Ablauf zu Ende abwarten; true, wenn die Übergabe bereitliegt (sonst ist die Meldung ausgegeben) */
+  const finished = async () => {
+    await ctx.updateRunner.idle();
+    const error = ctx.updateRunner.progress?.error;
+    if (!error) return true;
+    say(error.message);
+    details();
+    return false;
   };
 
   const check = async (): Promise<number> => {
@@ -228,44 +229,10 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
 
     printSteps = true;
     ctx.updateRunner.start(latest.version, { acceptBreaking: true, userId: null });
-    await ctx.updateRunner.idle();
+    const ok = await finished();
     printSteps = false;
-    const error = ctx.updateRunner.progress?.error;
-    if (error) {
-      say(error.message);
-      details();
-      return 1;
-    }
-
-    // Was der Wächter nach dem Neustart-Code täte: Dateien tauschen – oder zurückstellen
-    const handover = JSON.parse(fs.readFileSync(handoverFile, 'utf8')) as Handover;
-    const workDir = path.join(updates, latest.version);
-    try {
-      swap(root, handover, env);
-    } catch (err) {
-      ctx.log.error({ err }, 'CLI-Update: Tauschen fehlgeschlagen');
-      let message: string = CLI_MESSAGES.swapFailed;
-      // Nur den eigenen Tausch zurückdrehen – nie eine ältere aufbewahrte Version
-      if (readSwapRecord(root, env)?.version === handover.version) {
-        try {
-          restorePrevious(root, env);
-        } catch (restoreErr) {
-          ctx.log.error({ err: restoreErr }, 'CLI-Update: Zurückstellen fehlgeschlagen');
-          message = fill(CLI_MESSAGES.swapFailedPartly, previousDir(root, env));
-        }
-      }
-      saveResult(root, { ok: false, version: handover.version, message }, env);
-      dropHandover();
-      fs.rmSync(workDir, { recursive: true, force: true, maxRetries: 3 });
-      say(message);
-      details();
-      return 1;
-    }
-    saveResult(root, { ok: true, version: handover.version }, env);
-    dropHandover();
-    fs.rmSync(workDir, { recursive: true, force: true, maxRetries: 3 });
-    say(fill(CLI_MESSAGES.updated, handover.version));
-    say(CLI_MESSAGES.done);
+    if (!ok) return 1;
+    say(fill(CLI_MESSAGES.ready, latest.version));
     return 0;
   };
 
@@ -287,49 +254,8 @@ export async function updateCommand(args: string[], opts: UpdateCliOptions): Pro
       if (!(await confirmed(CLI_MESSAGES.rollbackAsk, CLI_MESSAGES.rollbackYes))) return 1;
     }
     ctx.updateRunner.rollback(null);
-    await ctx.updateRunner.idle();
-    const error = ctx.updateRunner.progress?.error;
-    if (error) {
-      say(error.message);
-      details();
-      return 1;
-    }
-
-    // Was der Wächter für eine Rückkehr täte: Dateien zurück, Datenbank (falls nötig) zurück, aufbewahrte Version weg
-    const handover = JSON.parse(fs.readFileSync(handoverFile, 'utf8')) as Handover;
-    say(fill(CLI_MESSAGES.rollbackFiles, handover.version));
-    try {
-      restoreFiles(root, env);
-    } catch (err) {
-      ctx.log.error({ err }, 'CLI-Update: Zurückkehren fehlgeschlagen');
-      saveResult(root, { ok: false, version: handover.version, message: CLI_MESSAGES.rollbackFilesFailed }, env);
-      dropHandover();
-      say(CLI_MESSAGES.rollbackFilesFailed);
-      details();
-      return 1;
-    }
-    if (handover.backup) {
-      say(fill(CLI_MESSAGES.rollbackRestore, handover.backup));
-      // Die Datei wird ersetzt – vorher die eigene Verbindung schließen
-      ctx.db.close();
-      try {
-        restoreBackup(config, handover.backup);
-      } catch (err) {
-        ctx.log.error({ err }, 'CLI-Update: Sicherung ließ sich nicht zurückspielen');
-        const message = fill(CLI_MESSAGES.rollbackDbFailed, handover.backup);
-        saveResult(root, { ok: false, version: handover.version, message }, env);
-        fs.rmSync(previousDir(root, env), { recursive: true, force: true, maxRetries: 3 });
-        dropHandover();
-        say(message);
-        details();
-        return 1;
-      }
-    }
-    fs.rmSync(previousDir(root, env), { recursive: true, force: true, maxRetries: 3 });
-    saveResult(root, { ok: true, version: handover.version }, env);
-    dropHandover();
-    say(fill(CLI_MESSAGES.rolledBack, handover.version));
-    say(CLI_MESSAGES.done);
+    if (!(await finished())) return 1;
+    say(plan.backup ? fill(CLI_MESSAGES.readyRollbackBackup, plan.version, plan.backup) : fill(CLI_MESSAGES.readyRollback, plan.version));
     return 0;
   };
 

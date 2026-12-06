@@ -13,15 +13,18 @@ import { openDatabase } from '../src/db/connection';
 import { createContext, type AppContext } from '../src/core/context';
 import { updateCommand, type UpdateCliOptions } from '../src/core/update-cli';
 import type { UpdateRunnerOptions } from '../src/core/update-runner';
+import { swap, type Handover } from '../launcher.mjs';
 
 /**
  * CLI: `update`, `update --check`, `update --rollback`. Die echten Befehle laufen als eigener Prozess (Server-Erkennung,
- * „aktuell“); der Ablauf mit Tauschen und Zurückkehren direkt über das Modul – mit einem im Test gebauten Release-Paket.
+ * „aktuell“); der Ablauf direkt über das Modul – mit einem im Test gebauten Release-Paket. Die CLI bereitet nur vor
+ * (Übergabe in `data/updates/handover.json`); einsetzen, prüfen und notfalls zurückstellen tut der Wächter (`npm start`).
  */
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TSX = pathToFileURL(path.join(REPO, 'node_modules', 'tsx', 'dist', 'loader.mjs')).href;
 const RUNNING = 'Elysium CMS läuft gerade. Starte das Update im Backend unter Einstellungen → Update, oder beende den Server und versuche es dann erneut.';
-const DONE = 'Fertig – starte Elysium CMS jetzt mit npm start.';
+const READY = (v: string) =>
+  `Bereit: Version ${v} ist vorbereitet und geprüft. Starte Elysium CMS jetzt mit npm start – dabei wird die neue Version eingesetzt und geprüft; klappt das nicht, kommt automatisch die bisherige zurück.`;
 const INSTALLED = '0.0.1';
 const NEXT = '9.9.9';
 
@@ -216,39 +219,64 @@ function setup(opts: { body?: string; runner?: Partial<UpdateRunnerOptions>; fet
     return ctx;
   };
   const updates = path.join(dataDir, 'updates');
-  return { project, dataDir, updates, config, state, run, inspect };
+  /** Was `npm start` mit einer Update-Übergabe tut (hier nur der Tausch): danach läuft die neue Version */
+  const finishAsLauncher = () => {
+    const handover = readJson(path.join(updates, 'handover.json')) as Handover;
+    swap(project, handover, { ...process.env, ELYSIUM_SKIP_ENV_FILE: '1', ELYSIUM_DATA_DIR: dataDir });
+    fs.rmSync(path.join(updates, 'handover.json'));
+    state.installed = handover.version;
+  };
+  return { project, dataDir, updates, config, state, run, inspect, finishAsLauncher };
 }
 
 describe('update (Ablauf)', () => {
-  it('Erfolg: Fortschritt als Zeilen, Dateien getauscht, eigene Daten unberührt, Ergebnis festgehalten', async () => {
+  it('Erfolg: Fortschritt als Zeilen, Übergabe für den Wächter, im Projekt noch nichts getauscht', async () => {
     const s = setup();
     const res = await s.run([]);
     expect(res.out).toContain(`${NEXT}`);
     // Fortschritt je Schritt
-    for (const line of ['herunter', 'vor', 'Probe', 'Sicherung', 'Tausche']) expect(res.out).toContain(line);
+    for (const line of ['herunter', 'vor', 'Probe', 'Sicherung']) expect(res.out).toContain(line);
     // Geänderte Kerndatei wird genannt
     expect(res.out).toContain('server/src/alt.ts');
-    expect(res.out.trim().split('\n').at(-1)).toBe(DONE);
+    expect(res.out.trim().split('\n').at(-1)).toBe(READY(NEXT));
     expect(res.code).toBe(0);
-    // Die CLI übernimmt die Rolle des Wächters
+    // Die CLI übernimmt die Rolle des Wächters beim Vorbereiten („kein Wächter“ hält sie nicht auf)
     expect(s.state.configs[0]!.launcher).toBe(true);
 
-    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(NEW['server/src/index.ts']);
-    expect(read(path.join(s.project, 'server/src/neu.ts'))).toBe(NEW['server/src/neu.ts']);
-    expect(fs.existsSync(path.join(s.project, 'server/src/alt.ts'))).toBe(false);
-    expect(readJson(path.join(s.project, '.elysium/manifest.json')).version).toBe(NEXT);
-    // Eigene Extension, .env und Daten bleiben
+    // Übergabe wie beim Update aus dem Backend – getauscht wird erst beim Start durch den Wächter
+    const handover = readJson(path.join(s.updates, 'handover.json')) as Handover;
+    expect(handover).toMatchObject({ mode: 'update', version: NEXT, previousVersion: INSTALLED });
+    expect(path.isAbsolute(handover.staged)).toBe(true);
+    expect(handover.staged).toBe(path.join(s.updates, NEXT, `elysium-cms-${NEXT}`));
+    expect(read(path.join(handover.staged, 'server/src/index.ts'))).toBe(NEW['server/src/index.ts']);
+    expect(Array.isArray(handover.files)).toBe(true);
+    expect([...handover.files].sort()).toEqual(Object.keys(OLD).sort());
+    expect(typeof handover.backup).toBe('string');
+    expect(s.inspect().backups.list().find((b) => b.name === handover.backup)).toMatchObject({ kind: 'update' });
+    expect(readJson(path.join(s.updates, 'last-run.json'))).toMatchObject({ mode: 'update', version: NEXT, userId: null });
+
+    // Im Projekt hat die CLI nichts getauscht, eigene Dateien und Daten sind unberührt
+    for (const [rel, content] of Object.entries(OLD)) expect(read(path.join(s.project, rel))).toBe(content);
+    expect(fs.existsSync(path.join(s.project, 'server/src/neu.ts'))).toBe(false);
     expect(read(path.join(s.project, 'extensions/own/README.md'))).toBe('eigene Extension\n');
     expect(read(path.join(s.project, '.env'))).toBe('LOG_LEVEL=warn\n');
-    expect(fs.existsSync(path.join(s.dataDir, 'elysium.sqlite'))).toBe(true);
-    // Vorherige Version aufbewahrt, Übergabe erledigt, Nebenordner aufgeräumt
-    expect(read(path.join(s.updates, 'previous/.version'))).toBe(INSTALLED);
-    expect(read(path.join(s.updates, 'previous/server/src/alt.ts'))).toBe(OLD['server/src/alt.ts']);
-    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
-    expect(fs.existsSync(path.join(s.updates, NEXT))).toBe(false);
-    expect(readJson(path.join(s.updates, 'result.json'))).toMatchObject({ ok: true, version: NEXT });
-    // Sicherung vor dem Update
-    expect(s.inspect().backups.list().some((b) => b.kind === 'update')).toBe(true);
+    expect(fs.existsSync(path.join(s.updates, 'previous'))).toBe(false);
+    expect(fs.existsSync(path.join(s.updates, 'result.json'))).toBe(false);
+    expect(fs.existsSync(path.join(s.updates, 'trial'))).toBe(false);
+  }, 60_000);
+
+  it('liegt die Übergabe schon: sagt, dass nur noch npm start fehlt – für update und --rollback', async () => {
+    const s = setup();
+    expect((await s.run([])).code).toBe(0);
+    const before = read(path.join(s.updates, 'handover.json'));
+    for (const args of [[], ['--rollback']]) {
+      const res = await s.run(args);
+      expect(res.code).toBe(1);
+      expect(res.out).toContain('vorbereitet');
+      expect(res.out).toContain('npm start');
+      expect(res.out).not.toContain('läuft schon');
+    }
+    expect(read(path.join(s.updates, 'handover.json'))).toBe(before);
   }, 60_000);
 
   it('größere Änderungen: zeigt die Hinweise und verlangt --yes', async () => {
@@ -258,19 +286,20 @@ describe('update (Ablauf)', () => {
     expect(res.out).toContain('Alle Vorlagen neu anlegen');
     expect(res.out).not.toContain('egal');
     expect(res.out).toContain('npm run cli -- update --yes');
-    // Nichts angefasst: keine Sicherung, keine Übergabe, alte Dateien
+    // Nichts angefasst: keine Sicherung, keine Übergabe
     expect(s.inspect().backups.list()).toEqual([]);
     expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
-    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(OLD['server/src/index.ts']);
 
     // Mit Bestätigung im Terminal (Rückfrage) bzw. --yes geht es
     const asked: string[] = [];
     const confirmed = await s.run([], { confirm: async (q) => (asked.push(q), false) });
     expect(confirmed.code).toBe(1);
     expect(asked).toHaveLength(1);
+    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
     const yes = await s.run(['--yes']);
-    expect(yes.out).toContain(DONE);
+    expect(yes.out).toContain(READY(NEXT));
     expect(yes.code).toBe(0);
+    expect(readJson(path.join(s.updates, 'handover.json'))).toMatchObject({ mode: 'update', version: NEXT });
   }, 60_000);
 
   it('Server läuft: lehnt ab, ohne etwas zu öffnen', async () => {
@@ -306,10 +335,10 @@ describe('update (Ablauf)', () => {
     expect(res.code).toBe(1);
     expect(res.out).toContain('git pull');
     expect(res.out).not.toMatch(/Wächter|npm start/);
-    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(OLD['server/src/index.ts']);
+    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
   });
 
-  it('Download beschädigt: Meldung des Update-Ablaufs, nichts verändert', async () => {
+  it('Download beschädigt: Meldung des Update-Ablaufs, nichts vorbereitet, nichts liegen geblieben', async () => {
     const s = setup({
       runner: {
         download: async (_url, file) => {
@@ -322,31 +351,22 @@ describe('update (Ablauf)', () => {
     expect(res.out).toContain('unvollständig oder beschädigt');
     expect(res.out).not.toMatch(/at .+:\d+:\d+/); // kein Stacktrace
     expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
-    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(OLD['server/src/index.ts']);
-  });
-
-  it('Tauschen scheitert: vorherige Version bleibt, Ergebnis „nicht geklappt“, aufgeräumt', async () => {
-    const s = setup();
-    // Ein Ordner steht dort, wo die neue Version eine Datei hinlegen will
-    write(path.join(s.project, 'server/src/neu.ts/eigenes.txt'), 'meins\n');
-    const res = await s.run([]);
-    expect(res.code).toBe(1);
-    expect(res.out).toContain('ließen sich nicht einsetzen');
-    expect(res.out).not.toContain(DONE);
-    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(OLD['server/src/index.ts']);
-    expect(read(path.join(s.project, 'server/src/alt.ts'))).toBe(OLD['server/src/alt.ts']);
-    expect(read(path.join(s.project, 'server/src/neu.ts/eigenes.txt'))).toBe('meins\n');
-    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
     expect(fs.existsSync(path.join(s.updates, NEXT))).toBe(false);
-    expect(readJson(path.join(s.updates, 'result.json'))).toMatchObject({ ok: false, version: NEXT });
+    expect(s.inspect().backups.list()).toEqual([]);
   });
 
-  it('liegt noch eine Übergabe: verweist auf npm start statt „läuft schon“', async () => {
+  it('Sicherung scheitert: keine halbe Übergabe, Nebenordner aufgeräumt', async () => {
     const s = setup();
-    write(path.join(s.updates, 'handover.json'), JSON.stringify({ mode: 'update', version: NEXT, staged: '/x', files: [] }));
+    // Ein Ordner, wo die Sicherungen hin sollen, lässt sich nicht anlegen: eine Datei steht im Weg
+    write(path.join(s.dataDir, 'backups'), 'keine Sicherungen hier\n');
     const res = await s.run([]);
     expect(res.code).toBe(1);
-    expect(res.out).toContain('npm start');
+    expect(res.out).toContain('Vor dem Update ließ sich keine Sicherung anlegen.');
+    expect(res.out).not.toContain('Bereit:');
+    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
+    expect(fs.existsSync(path.join(s.updates, 'last-run.json'))).toBe(false);
+    expect(fs.existsSync(path.join(s.updates, NEXT))).toBe(false);
+    expect(fs.existsSync(path.join(s.updates, 'trial'))).toBe(false);
   });
 });
 
@@ -356,50 +376,42 @@ describe('update --rollback', () => {
     const res = await s.run(['--rollback']);
     expect(res.code).toBe(1);
     expect(res.out).toContain('keine vorherige Version');
+    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
   });
 
-  it('nach einem Update: alte Dateien zurück, aufbewahrte Version weg, Ergebnis festgehalten', async () => {
+  it('nach einem Update: Übergabe zur Rückkehr für den Wächter, Dateien bleiben bis npm start', async () => {
     const s = setup();
     expect((await s.run([])).code).toBe(0);
-    s.state.installed = NEXT;
+    s.finishAsLauncher();
     const res = await s.run(['--rollback']);
     expect(res.out).toContain(INSTALLED);
-    expect(res.out.trim().split('\n').at(-1)).toBe(DONE);
+    expect(res.out).toContain('npm start');
     expect(res.code).toBe(0);
-    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(OLD['server/src/index.ts']);
-    expect(read(path.join(s.project, 'server/src/alt.ts'))).toBe(OLD['server/src/alt.ts']);
-    expect(fs.existsSync(path.join(s.project, 'server/src/neu.ts'))).toBe(false);
-    expect(read(path.join(s.project, 'extensions/own/README.md'))).toBe('eigene Extension\n');
-    expect(fs.existsSync(path.join(s.updates, 'previous'))).toBe(false);
-    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
-    expect(readJson(path.join(s.updates, 'result.json'))).toMatchObject({ ok: true, version: INSTALLED });
+    expect(readJson(path.join(s.updates, 'handover.json'))).toEqual({ mode: 'rollback', version: INSTALLED, staged: '', files: [], previousVersion: NEXT });
+    // Noch nichts zurückgeholt: Das macht der Wächter beim Start
+    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(NEW['server/src/index.ts']);
+    expect(fs.existsSync(path.join(s.updates, 'previous/.swap.json'))).toBe(true);
   }, 60_000);
 
-  it('Datenbank umgebaut: nennt die Sicherung, verlangt --yes und spielt sie dann zurück', async () => {
+  it('Datenbank umgebaut: nennt die Sicherung, verlangt --yes, Übergabe mit Sicherung', async () => {
     const s = setup();
     expect((await s.run([])).code).toBe(0);
-    s.state.installed = NEXT;
+    s.finishAsLauncher();
     // Als hätte die neue Version beim Start die Datenbank umgebaut
     const lastRun = path.join(s.updates, 'last-run.json');
     write(lastRun, JSON.stringify({ ...readJson(lastRun), schema: 0 }));
     const backup = readJson(lastRun).backup as string;
-    const ctx = s.inspect();
-    ctx.settings.set('nach-dem-update', true);
-    ctx.db.close();
 
     const refused = await s.run(['--rollback']);
     expect(refused.code).toBe(1);
     expect(refused.out).toContain(backup);
     expect(refused.out).toContain('npm run cli -- update --rollback --yes');
-    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(NEW['server/src/index.ts']);
     expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
 
     const res = await s.run(['--rollback', '--yes']);
     expect(res.out).toContain(backup);
+    expect(res.out).toContain('npm start');
     expect(res.code).toBe(0);
-    expect(read(path.join(s.project, 'server/src/index.ts'))).toBe(OLD['server/src/index.ts']);
-    // Inhalte auf dem Stand der Sicherung
-    expect(s.inspect().settings.get('nach-dem-update', null)).toBe(null);
-    expect(readJson(path.join(s.updates, 'result.json'))).toMatchObject({ ok: true, version: INSTALLED });
+    expect(readJson(path.join(s.updates, 'handover.json'))).toMatchObject({ mode: 'rollback', version: INSTALLED, backup });
   }, 60_000);
 });

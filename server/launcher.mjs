@@ -214,13 +214,7 @@ function sameContent(a, b) {
   return fs.readFileSync(a).equals(fs.readFileSync(b));
 }
 
-/** `data/updates/previous/` – die aufbewahrte vorherige Version */
-export const previousDir = (root, env = process.env) => path.join(updatesDir(root, env), 'previous');
-
-/** `data/updates/result.json`: Ergebnis des letzten Updates bzw. der letzten Rückkehr (liest der Server beim Start) */
-export function saveResult(root, result, env = process.env) {
-  writeJson(path.join(updatesDir(root, env), 'result.json'), { ...result, at: new Date().toISOString() });
-}
+const previousDir = (root, env) => path.join(updatesDir(root, env), 'previous');
 
 /** Was der letzte Tausch aufgezeichnet hat – oder null */
 export function readSwapRecord(root, env = process.env) {
@@ -408,6 +402,7 @@ export async function run(opts = {}) {
   const say = opts.log ?? ((line, isError) => (isError ? console.error : console.log)(`[Wächter] ${line}`));
   const childEnv = { ...env, NODE_ENV: 'production', ELYSIUM_LAUNCHER: '1' };
   const handoverFile = () => path.join(updatesDir(root, env), 'handover.json');
+  const resultFile = () => path.join(updatesDir(root, env), 'result.json');
 
   /** Laufender Prozess als { proc, done, exited } */
   let current = null;
@@ -461,7 +456,7 @@ export async function run(opts = {}) {
     process.on('SIGTERM', onSigterm);
   }
 
-  const writeResult = (result) => saveResult(root, result, env);
+  const writeResult = (result) => writeJson(resultFile(), { ...result, at: new Date().toISOString() });
   const dropHandover = () => remove(handoverFile());
   /** Fortschritt in der Übergabe festhalten – ab hier setzt ein neuer Start nach einer Unterbrechung wieder an */
   const saveHandover = (handover) => writeJson(handoverFile(), handover);

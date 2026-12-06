@@ -7,7 +7,7 @@
  *   npm run cli -- reset-password       Passwort zurücksetzen & Konto entsperren
  *   npm run cli -- reset-2fa            Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
  *   npm run cli -- status               Zustand der Installation
- *   npm run cli -- update               Nach einer neuen Version sehen und aktualisieren (Server vorher beenden)
+ *   npm run cli -- update               Neue Version vorbereiten (Server vorher beenden); eingesetzt wird sie mit npm start
  */
 import { loadConfig } from './config'; // zuerst: lädt .env
 import fs from 'node:fs';
@@ -260,9 +260,10 @@ function help() {
   npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (Server vorher stoppen)
   npm run cli -- status             Zustand anzeigen
   npm run cli -- update --check     Nachsehen, ob es eine neue Version gibt
-  npm run cli -- update             Auf die neue Version aktualisieren (Server vorher beenden)
-  npm run cli -- update --yes       Ohne Rückfrage aktualisieren, auch bei größeren Änderungen
-  npm run cli -- update --rollback [--yes]   Zurück zur vorherigen Version (Server vorher beenden)
+  npm run cli -- update             Neue Version vorbereiten und prüfen (Server vorher beenden),
+                                    danach npm start: setzt sie ein, prüft sie, holt sonst die bisherige zurück
+  npm run cli -- update --yes       Ohne Rückfrage vorbereiten, auch bei größeren Änderungen
+  npm run cli -- update --rollback [--yes]   Rückkehr zur vorherigen Version vorbereiten, danach npm start
 `);
 }
 
