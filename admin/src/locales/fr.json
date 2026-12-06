@@ -1683,5 +1683,6 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Le retour à la version {0} n’a pas fonctionné.",
  "Zurück zu Version {0}?": "Revenir à la version {0} ?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat de la mise à jour n’est pas disponible – les détails se trouvent dans Activité.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "Le résultat du retour n’est pas disponible – les détails se trouvent dans Activité.",
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "Votre propre extension « {0} » porte le même nom de dossier qu’une extension de la nouvelle version."
 }

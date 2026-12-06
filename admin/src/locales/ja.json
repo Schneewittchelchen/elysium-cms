@@ -1683,5 +1683,6 @@
  "Zurück zu Version {0} hat nicht geklappt.": "バージョン {0} に戻すことはできませんでした。",
  "Zurück zu Version {0}?": "バージョン {0} に戻しますか？",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "更新の結果はありません。詳しくは「アクティビティ」をご覧ください。",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "元に戻した結果はありません。詳しくは「アクティビティ」をご覧ください。"
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "元に戻した結果はありません。詳しくは「アクティビティ」をご覧ください。",
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "あなたの拡張機能「{0}」は、新しいバージョンの拡張機能と同じフォルダー名です。"
 }

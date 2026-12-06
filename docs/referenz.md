@@ -824,6 +824,7 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Voraussetzungen:** Start mit `npm start` (läuft über den Wächter – auch in systemd oder pm2) und Schreibrechte im Projektordner. Nach neuen Versionen wird höchstens einmal am Tag bei GitHub gesehen, ohne Daten der Installation; `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.
 - **Im Terminal:** Server beenden, `npm run cli -- update`, danach `npm start` – der Wächter tauscht die Dateien und prüft die neue Version. `npm run cli -- update --rollback` bereitet die Rückkehr vor.
 - **Docker oder Git-Checkout:** kein Update mit einem Klick – neues Image ziehen bzw. `git pull` und `npm install`.
+- **Eigene Extensions** in `extensions/` werden nie ersetzt. Bringt eine neue Version eine Extension mit demselben Ordnernamen wie eine eigene mit, bricht das Update ab, bevor sich etwas ändert, und nennt die Extension. Dann der eigenen einen anderen Namen geben (Ordner und `name` darin) und erneut aktualisieren – sie gilt danach als neue Extension und muss unter **Einstellungen → Extensions** wieder eingeschaltet werden.
 
 **Vor dem Update-Assistenten installiert (bis 0.5.x)?** Dann einmal von Hand aktualisieren – danach geht es wie oben:
 

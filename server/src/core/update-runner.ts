@@ -64,6 +64,8 @@ export const MESSAGES = {
   trial: 'Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.',
   trialExtension: 'Die Extension „{0}“ startet mit Version {1} nicht: {2}',
   backup: 'Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.',
+  ownExtension:
+    'Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension, die Version {1} neu mitbringt. Das Update würde deine Extension überschreiben. Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal. Es wurde nichts verändert.',
 } as const;
 
 const FRIENDLY: Record<UpdateErrorCode, string> = {
@@ -76,6 +78,8 @@ const FRIENDLY: Record<UpdateErrorCode, string> = {
   backup: MESSAGES.backup,
   busy: MESSAGES.busy,
   'not-allowed': MESSAGES.notAllowed,
+  // Kommt immer mit Namen (Explained) – das hier ist nur die Rückfallebene
+  extension: MESSAGES.install,
 };
 
 /** Fehler, dessen Meldung eingesetzte Werte hat (Vorlage + Werte, damit die Oberfläche übersetzen kann) */
@@ -707,6 +711,7 @@ export class UpdateRunner {
       await verifyArchive(files.tarball, fs.readFileSync(files.sha256, 'utf8'));
       const manifest = readManifest(files.manifest);
       if (!manifest || manifest.version !== version) throw new UpdateError('checksum', 'Manifest fehlt oder gehört zu einer anderen Version');
+      this.checkOwnExtensions(manifest, version);
 
       // 3. Vorbereiten im Nebenordner
       this.step('prepare');
@@ -911,6 +916,34 @@ export class UpdateRunner {
     const rel = path.relative(projectDir, extensionsDir);
     if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || within(path.resolve(extensionsDir), path.resolve(dataDir))) return null;
     return rel;
+  }
+
+  /**
+   * Bringt die neue Version eine Extension mit, deren Ordner es hier schon als eigene Extension gibt (nicht im
+   * Manifest der Installation, aber im neuen), würde der Tausch die eigenen Dateien überschreiben – und der Schalter
+   * „eingeschaltet“ (nach Name gespeichert) gälte plötzlich der mitgelieferten. Dann lieber gar nicht updaten.
+   * Ohne Manifest der Installation lässt sich „eigen“ und „mitgeliefert“ nicht unterscheiden: dann keine Prüfung.
+   */
+  private checkOwnExtensions(next: Manifest, version: string) {
+    const { projectDir, extensionsDir } = this.deps.config;
+    const rel = this.ownExtensionsRel();
+    const installed = readManifest(path.join(projectDir, '.elysium', 'manifest.json'));
+    if (!rel || !installed || !fs.existsSync(extensionsDir)) return;
+    const relPosix = rel.split(path.sep).join('/');
+    const names = (m: Manifest) =>
+      new Set(
+        Object.keys(m.files)
+          .filter((f) => f.startsWith(`${relPosix}/`))
+          .map((f) => f.slice(relPosix.length + 1).split('/')[0]!),
+      );
+    const before = names(installed);
+    const after = names(next);
+    const clashes = fs
+      .readdirSync(extensionsDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && after.has(e.name) && !before.has(e.name))
+      .map((e) => e.name)
+      .sort();
+    if (clashes.length) throw new Explained('extension', MESSAGES.ownExtension, [clashes.join('“, „'), version], `eigene Extension im Weg: ${clashes.join(', ')}`);
   }
 
   /**

@@ -203,6 +203,27 @@ describe('Wächter: Dateien tauschen', () => {
     }
   });
 
+  it('eigene Extension mit dem Ordnernamen einer neu mitgelieferten → Tausch abgelehnt, nichts verändert', () => {
+    for (const ownHasSameFile of [true, false]) {
+      const { root, files } = oldProject();
+      // Eigene Extension „seo“ (nicht in `files`) – die neue Version bringt eine eigene „seo“ mit
+      if (ownHasSameFile) write(path.join(root, 'extensions/seo/index.ts'), 'EIGENE EXTENSION');
+      write(path.join(root, 'extensions/seo/helper.ts'), 'eigene Hilfe');
+      const staged = stagedProject(root);
+      write(path.join(staged, 'extensions/seo/index.ts'), 'MITGELIEFERT');
+      const before = hashTree(root, ['data']);
+      let error: (Error & { extensions?: string[] }) | undefined;
+      try {
+        swap(root, { mode: 'update', version: '0.6.0', staged, files, previousVersion: '0.5.0' }, {});
+      } catch (err) {
+        error = err as Error & { extensions?: string[] };
+      }
+      expect(error?.extensions).toEqual(['seo']);
+      expect(hashTree(root, ['data'])).toEqual(before);
+      expect(fs.existsSync(path.join(root, 'data/updates/previous'))).toBe(false);
+    }
+  });
+
   it('feindliche Einträge in `files` verschieben nichts außerhalb der Programmdateien', () => {
     const { root, files } = oldProject();
     const outside = path.join(path.dirname(root), `${path.basename(root)}-draussen.txt`);
@@ -489,6 +510,24 @@ describe('Wächter: Ende zu Ende', () => {
     expect(result).toMatchObject({ ok: true, version: '0.6.0' });
     expect((await getJson(`${url}/api/meta`)).body.version).toBe('0.6.0');
     expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+  });
+
+  it('eigene Extension im Weg → kein Tausch, alte Version läuft, Ergebnis nennt die Extension', async () => {
+    const { root, url, handover, updates } = await launcherProject(false);
+    write(path.join(root, 'extensions/seo/index.ts'), 'EIGENE EXTENSION');
+    write(path.join(handover.staged, 'extensions/seo/index.ts'), 'MITGELIEFERT');
+    await waitFor(() => getJson(`${url}/api/meta`));
+    write(path.join(updates, 'handover.json'), JSON.stringify(handover));
+    await getJson(`${url}/restart`);
+
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: false, version: '0.6.0' });
+    expect(result.message).toContain('„seo“');
+    expect(result.message).toContain('Es wurde nichts verändert.');
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(read(path.join(root, 'extensions/seo/index.ts'))).toBe('EIGENE EXTENSION');
+    // Kein Tausch → auch keine Datenbank zurückgespielt
+    expect(fs.existsSync(path.join(root, 'data/restore.json'))).toBe(false);
   });
 
   it('Übergabe ohne Tausch beim Start → verworfen, alte Version läuft, Ergebnis meldet den Abbruch', async () => {

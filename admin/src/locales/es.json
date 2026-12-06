@@ -1683,5 +1683,6 @@
  "Zurück zu Version {0} hat nicht geklappt.": "Volver a la versión {0} no funcionó.",
  "Zurück zu Version {0}?": "¿Volver a la versión {0}?",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la actualización no está disponible: los detalles están en Actividad.",
- "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la vuelta atrás no está disponible: los detalles están en Actividad."
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "El resultado de la vuelta atrás no está disponible: los detalles están en Actividad.",
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "Tu propia extensión «{0}» tiene el mismo nombre de carpeta que una extensión de la nueva versión."
 }

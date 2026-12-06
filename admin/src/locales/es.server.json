@@ -115,5 +115,6 @@
  "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "La nueva versión no se ha podido terminar de instalar. No se ha cambiado nada – vuelve a intentarlo más tarde.",
  "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "La nueva versión no se ha podido iniciar en la prueba. No se ha cambiado nada.",
  "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "La extensión «{0}» no se inicia con la versión {1}: {2}",
- "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "No se ha podido crear una copia de seguridad antes de la actualización. No se ha cambiado nada."
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "No se ha podido crear una copia de seguridad antes de la actualización. No se ha cambiado nada.",
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension, die Version {1} neu mitbringt. Das Update würde deine Extension überschreiben. Bitte gib deiner Extension einen anderen Namen (Ordner und Name in der Extension) und versuche es dann noch einmal. Es wurde nichts verändert.": "Tu propia extensión «{0}» tiene el mismo nombre de carpeta que una extensión que trae la versión {1}. La actualización sobrescribiría tu extensión. Da otro nombre a tu extensión (su carpeta y el nombre que contiene) y vuelve a intentarlo. No se ha cambiado nada."
 }

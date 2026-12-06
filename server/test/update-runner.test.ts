@@ -212,6 +212,32 @@ describe('Update ausführen', () => {
     expect(readJson(path.join(updates, 'handover.json')).files.sort()).toEqual(['package.json', 'server/src/alt.ts']);
   }, 60_000);
 
+  it('eigene Extension mit dem Ordnernamen einer neu mitgelieferten → Update abgelehnt, nichts überschrieben', async () => {
+    const hash = 'a'.repeat(64);
+    // Die laufende Version bringt „forms“ nicht mit – der Ordner gehört also der Website selbst
+    const { exit, updates, project, trial } = await setup({ projectManifest: { 'package.json': hash } });
+    write(path.join(project, 'extensions/forms/index.ts'), 'EIGENE EXTENSION\n');
+    expect((await start()).statusCode).toBe(202);
+    const p = await settle(exit);
+    expect(p.error).toMatchObject({ code: 'extension', args: ['forms', V] });
+    expect(p.error?.message).toContain('„forms“');
+    expect(p.error?.message).toContain('Es wurde nichts verändert');
+    // Vor dem Probelauf abgebrochen, keine Übergabe, die eigene Datei unangetastet
+    expect(trial).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+    expect(fs.existsSync(path.join(updates, V))).toBe(false);
+    expect(fs.readFileSync(path.join(project, 'extensions/forms/index.ts'), 'utf8')).toBe('EIGENE EXTENSION\n');
+    expect(t!.ctx.updateRunner.locked).toBe(false);
+  }, 60_000);
+
+  it('… eine schon mitgelieferte Extension (im Manifest der Installation) hält das Update nicht auf', async () => {
+    const hash = 'a'.repeat(64);
+    const { exit, project } = await setup({ projectManifest: { 'package.json': hash, 'extensions/forms/index.ts': hash } });
+    write(path.join(project, 'extensions/forms/index.ts'), 'alte mitgelieferte Fassung\n');
+    expect((await start()).statusCode).toBe(202);
+    expect((await settle(exit)).error).toBeNull();
+  }, 60_000);
+
   it('behält den Namen der Installation in package.json und package-lock.json (der Installer setzt den Ordnernamen)', async () => {
     const { exit, updates } = await setup({ projectPackage: { name: 'meine-website', version: INSTALLED, private: true } });
     expect((await start()).statusCode).toBe(202);

@@ -247,6 +247,7 @@ npm run cli -- help              # all commands
 - **Requirements:** start Elysium CMS with `npm start` (it runs the launcher – also in systemd or pm2) and let it write to its project folder. Elysium CMS looks for new versions on GitHub at most once a day, without sending anything about your installation; `ELYSIUM_UPDATE_CHECK=false` turns that off.
 - **In the terminal:** stop the server, run `npm run cli -- update`, then `npm start` – the launcher swaps the files and checks the new version.
 - **Docker or a Git checkout:** no one-click update – pull the new image, or `git pull` and `npm install`.
+- **Your own extensions** in `extensions/` are never replaced. If a new version brings an extension with the same folder name as one of yours, the update stops before changing anything and names the extension. Give your extension a different name (its folder and the `name` inside it), then update again – it then counts as a new extension, so switch it on again under **Settings → Extensions**.
 
 #### Installed before the update assistant (≤ 0.5.x)? Update once by hand
 

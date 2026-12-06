@@ -256,6 +256,32 @@ export function readSwapRecord(root, env = process.env) {
   return record && typeof record.version === 'string' && Array.isArray(record.moved) && Array.isArray(record.installed) ? record : null;
 }
 
+/** Ordner der Extensions im Programm (wie im Release-Paket) */
+const EXTENSIONS = 'extensions';
+
+/**
+ * Bringt die neue Version eine Extension mit, deren Ordner hier schon als eigene Extension liegt (keine ihrer
+ * Dateien gehört zu den Programmdateien der laufenden Version), würde der Tausch eigene Dateien überschreiben oder
+ * fremde dazumischen. Dann wird nicht getauscht – der Fehler fällt in die Planung und ändert nichts. Unveränderte
+ * Kopien (gleicher Inhalt) stören nicht. Die eigentliche Prüfung macht schon der Server vor dem Update; das hier
+ * fängt den Fall ab, dass die Extension erst danach angelegt wurde (z. B. bei einer vorbereiteten Übergabe der CLI).
+ */
+function checkOwnExtensions(root, stagedFiles, oldFiles, staged, guard) {
+  const shipped = new Set([...oldFiles].filter((rel) => rel.startsWith(`${EXTENSIONS}/`)).map((rel) => rel.split('/')[1]));
+  const clashes = new Set();
+  for (const rel of stagedFiles) {
+    const parts = rel.split('/');
+    if (parts[0] !== EXTENSIONS || parts.length < 3 || shipped.has(parts[1]) || guard(rel)) continue;
+    if (!exists(path.join(root, EXTENSIONS, parts[1]))?.isDirectory()) continue;
+    if (!sameContent(path.join(root, rel), path.join(staged, rel))) clashes.add(parts[1]);
+  }
+  if (!clashes.size) return;
+  const names = [...clashes].sort();
+  const err = new Error(`Eigene Extension im Weg: ${names.join(', ')}`);
+  err.extensions = names;
+  throw err;
+}
+
 /**
  * Tauscht die Programmdateien: `files` der laufenden Version nach `previous/` (vorher geleert), dann alles aus
  * `staged` an ihren Platz; `node_modules` als Ganzes. Dateien außerhalb von `files` bleiben liegen – außer der
@@ -281,6 +307,7 @@ export function swap(root, handover, env = process.env) {
       }),
   );
   const moved = [...oldFiles].filter((rel) => exists(path.join(root, rel)));
+  checkOwnExtensions(root, tree.files, oldFiles, staged, guard);
   const installed = [];
   for (const rel of tree.files) {
     if (guard(rel)) continue;
@@ -681,7 +708,10 @@ export async function run(opts = {}) {
       swap(root, handover, env);
     } catch (err) {
       say(`Tauschen fehlgeschlagen: ${err.message}`, true);
-      return fallBack(handover, 'Die Dateien der neuen Version ließen sich nicht einsetzen.', { database: false });
+      // Eigene Extension im Weg: Die Planung hat nichts angefasst – das sagt die Meldung auch so
+      const names = Array.isArray(err.extensions) ? err.extensions : [];
+      const own = names.length ? ` Deine eigene Extension „${names.join('“, „')}“ hat denselben Ordnernamen wie eine Extension der neuen Version. Es wurde nichts verändert.` : '';
+      return fallBack(handover, `Die Dateien der neuen Version ließen sich nicht einsetzen.${own}`, { database: false });
     }
     if (stopping) return finished(); // Übergabe bleibt: Der nächste Start prüft die neue Version
     return confirm(handover);
