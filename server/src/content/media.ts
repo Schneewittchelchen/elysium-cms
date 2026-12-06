@@ -1,4 +1,4 @@
-import { stripLocation, swapsSides } from '../lib/exif';
+import { ImageTooComplexError, stripLocation, swapsSides } from '../lib/exif';
 import fs from 'node:fs';
 import path from 'node:path';
 import { imageSize } from 'image-size';
@@ -141,7 +141,15 @@ export class MediaService {
   store(input: Buffer, originalName: string, userId: number | null, folderId: number | null = null): MediaRecord {
     if (folderId !== null) this.requireFolder(folderId);
     // Fotos ohne Standort speichern: Das Original ist öffentlich abrufbar
-    const { buf, orientation } = stripLocation(input);
+    let scrubbed: ReturnType<typeof stripLocation>;
+    try {
+      scrubbed = stripLocation(input);
+    } catch (err) {
+      // Präparierte oder sehr ungewöhnliche Datei: nicht ungeprüft annehmen (könnte einen Standort enthalten)
+      if (err instanceof ImageTooComplexError) throw badRequest(err.message);
+      throw err;
+    }
+    const { buf, orientation } = scrubbed;
     if (buf.length === 0) throw badRequest('Die Datei ist leer.');
     if (buf.length > MAX_UPLOAD_BYTES) throw badRequest('Die Datei ist zu groß (max. 25 MB).');
     const type = detectType(buf);

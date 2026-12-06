@@ -13,8 +13,40 @@
  *
  * Nebenbei wird die Ausrichtung gelesen: Hochkant fotografierte Bilder liegen oft quer in der Datei und tragen nur
  * den Vermerk „beim Anzeigen drehen“ – Breite und Höhe müssen dann getauscht werden.
+ *
+ * Schutz vor präparierten Dateien: Die Datei wird höchstens einmal kopiert, Entpacken ist insgesamt begrenzt, und
+ * die ganze Arbeit hat ein Budget, das mit der Dateigröße wächst. Ist es aufgebraucht (Verweise im Kreis, Tausende
+ * leere Einträge …), wirft `stripLocation` einen `ImageTooComplexError` – die Datei wird dann nicht angenommen,
+ * denn ungeprüft könnte sie einen Standort enthalten.
  */
 import zlib from 'node:zlib';
+
+/** Die Datei ist so ungewöhnlich aufgebaut, dass sie sich nicht in vertretbarer Zeit prüfen lässt */
+export class ImageTooComplexError extends Error {
+  constructor() {
+    super('Das Bild ist ungewöhnlich aufgebaut und ließ sich nicht prüfen. Bitte speichere es in einem Bildprogramm neu und lade es dann hoch.');
+  }
+}
+
+/** Verbleibende Arbeit (grob: gelesene Bytes bzw. Einträge) für den laufenden Aufruf von `stripLocation` */
+let budget = 0;
+function spend(units: number) {
+  budget -= units;
+  if (budget < 0) throw new ImageTooComplexError();
+}
+
+/** Höchstens eine Kopie der Datei – und zurückgegeben wird sie nur, wenn darin wirklich etwas entfernt wurde */
+function lazyCopy(input: Buffer) {
+  let copy: Buffer | null = null;
+  let changed = false;
+  return {
+    get: () => (copy ??= Buffer.from(input)),
+    mark(hit: boolean) {
+      if (hit) changed = true;
+    },
+    result: () => (changed && copy ? copy : input),
+  };
+}
 
 /** Bytes je Wert, nach EXIF-Datentyp (1 = BYTE … 12 = DOUBLE) */
 const TYPE_SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8];
@@ -45,6 +77,7 @@ function wipeGps(b: Buffer, tiff: number, end: number): boolean {
   for (let i = 0; i < entries; i++) {
     const entry = ifd0 + 2 + i * 12;
     if (!inside(entry, 12)) return false;
+    spend(12);
     if (u16(entry) !== GPS_POINTER) continue;
     const gps = tiff + u32(entry + 8);
     if (!inside(gps, 2)) return false;
@@ -52,11 +85,15 @@ function wipeGps(b: Buffer, tiff: number, end: number): boolean {
     for (let j = 0; j < count; j++) {
       const e = gps + 2 + j * 12;
       if (!inside(e, 12)) break;
+      spend(12);
       const size = (TYPE_SIZE[u16(e + 2)] ?? 0) * u32(e + 4);
       // Werte über 4 Bytes (die Koordinaten selbst) liegen an anderer Stelle – auch dort überschreiben
       if (size > 4) {
         const at = tiff + u32(e + 8);
-        if (inside(at, size)) b.fill(0, at, at + size);
+        if (inside(at, size)) {
+          spend(size);
+          b.fill(0, at, at + size);
+        }
       }
       b.fill(0, e, e + 12);
     }
@@ -76,6 +113,7 @@ function readOrientation(b: Buffer, tiff: number, end: number): number {
   for (let i = 0; i < entries; i++) {
     const entry = r.ifd0 + 2 + i * 12;
     if (!r.inside(entry, 12)) return 1;
+    spend(12);
     if (r.u16(entry) !== ORIENTATION) continue;
     const value = r.u16(entry + 8);
     return value >= 1 && value <= 8 ? value : 1;
@@ -94,6 +132,7 @@ const XMP_ATTRIBUTE = new RegExp(String.raw`\s${XMP_NAME}\s*=\s*(["'])`, 'g');
 const XMP_ELEMENT = new RegExp(String.raw`<(${XMP_NAME})(?=[\s/>])`, 'g');
 function wipeXmp(b: Buffer, start: number, end: number): boolean {
   if (start < 0 || end > b.length || start >= end) return false;
+  spend(end - start);
   // latin1: ein Zeichen je Byte – die Fundstellen sind direkt Byte-Positionen
   const text = b.toString('latin1', start, end);
   let hit = false;
@@ -142,7 +181,7 @@ const XMP_JPEG = 'http://ns.adobe.com/xap/1.0/\0';
 const XMP_JPEG_EXT = 'http://ns.adobe.com/xmp/extension/\0';
 
 function scrubJpeg(input: Buffer): Scrubbed {
-  let out: Buffer | null = null;
+  const out = lazyCopy(input);
   let orientation = 1;
   let seenExif = false;
   let pos = 2;
@@ -152,21 +191,20 @@ function scrubJpeg(input: Buffer): Scrubbed {
     const length = input.readUInt16BE(pos + 2);
     if (length < 2 || pos + 2 + length > input.length) break;
     const end = pos + 2 + length;
+    spend(4);
     if (marker === 0xe1 && length >= 16 && input.toString('latin1', pos + 4, pos + 10) === 'Exif\0\0') {
       if (!seenExif) orientation = readOrientation(input, pos + 10, end);
       seenExif = true;
-      const copy: Buffer = out ?? Buffer.from(input);
-      if (wipeGps(copy, pos + 10, end)) out = copy;
+      out.mark(wipeGps(out.get(), pos + 10, end));
     } else if (marker === 0xe1) {
       for (const ns of [XMP_JPEG, XMP_JPEG_EXT]) {
         if (length < ns.length + 2 || input.toString('latin1', pos + 4, pos + 4 + ns.length) !== ns) continue;
-        const copy: Buffer = out ?? Buffer.from(input);
-        if (wipeXmp(copy, pos + 4 + ns.length, end)) out = copy;
+        out.mark(wipeXmp(out.get(), pos + 4 + ns.length, end));
       }
     }
     pos = end;
   }
-  return { buf: out ?? input, orientation };
+  return { buf: out.result(), orientation };
 }
 
 // ---------------------------------------------------------------- PNG
@@ -193,15 +231,18 @@ function pngChunk(type: string, data: Buffer): Buffer {
   out.writeUInt32BE(crc32(out, 4, 8 + data.length), 8 + data.length);
   return out;
 }
-/** Größte entpackte XMP-Menge (Schutz vor gepackten Riesenblöcken) */
+/** Größte entpackte XMP-Menge je Block und für alle Blöcke einer Datei zusammen (Schutz vor gepackten Riesenblöcken) */
 const MAX_XMP_BYTES = 4 * 1024 * 1024;
+const MAX_XMP_BYTES_TOTAL = 8 * 1024 * 1024;
 
 function scrubPng(input: Buffer): Scrubbed {
   const parts: Buffer[] = [input.subarray(0, 8)];
   let changed = false;
   let orientation = 1;
+  let inflated = 0;
   let pos = 8;
   while (pos + 12 <= input.length) {
+    spend(12);
     const length = input.readUInt32BE(pos);
     const type = input.toString('latin1', pos + 4, pos + 8);
     const end = pos + 12 + length;
@@ -211,6 +252,7 @@ function scrubPng(input: Buffer): Scrubbed {
     let chunk = input.subarray(pos, end);
     if (type === 'eXIf') {
       orientation = readOrientation(input, dataStart, dataEnd);
+      spend(length);
       const copy = Buffer.from(chunk);
       if (wipeGps(copy, 8, 8 + length)) {
         copy.writeUInt32BE(crc32(copy, 4, 8 + length), 8 + length);
@@ -241,6 +283,7 @@ function scrubPng(input: Buffer): Scrubbed {
         }
         if (textStart > dataStart && textStart <= dataEnd) {
           if (!compressed) {
+            spend(length);
             const copy = Buffer.from(chunk);
             if (wipeXmp(copy, textStart - pos, 8 + length)) {
               copy.writeUInt32BE(crc32(copy, 4, 8 + length), 8 + length);
@@ -249,13 +292,21 @@ function scrubPng(input: Buffer): Scrubbed {
             }
           } else {
             let xmp: Buffer | null = null;
+            const room = Math.min(MAX_XMP_BYTES, MAX_XMP_BYTES_TOTAL - inflated);
             try {
-              xmp = zlib.inflateSync(input.subarray(textStart, dataEnd), { maxOutputLength: MAX_XMP_BYTES });
-            } catch {
+              spend(length);
+              xmp = room > 0 ? zlib.inflateSync(input.subarray(textStart, dataEnd), { maxOutputLength: room }) : null;
+            } catch (err) {
+              if (err instanceof ImageTooComplexError) throw err;
               xmp = null;
             }
+            if (xmp) {
+              inflated += xmp.length;
+              // Das Durchsuchen des Entpackten ist schon über MAX_XMP_BYTES_TOTAL begrenzt – nicht doppelt anrechnen
+              budget += xmp.length;
+            }
             if (!xmp) {
-              // Nicht lesbar: lieber weglassen, als einen Standort darin zu übersehen
+              // Nicht lesbar (oder schon zu viel entpackt): lieber weglassen, als einen Standort darin zu übersehen
               changed = true;
               pos = end;
               continue;
@@ -280,10 +331,11 @@ function scrubPng(input: Buffer): Scrubbed {
 // ---------------------------------------------------------------- WebP
 
 function scrubWebp(input: Buffer): Scrubbed {
-  let out: Buffer | null = null;
+  const out = lazyCopy(input);
   let orientation = 1;
   let pos = 12;
   while (pos + 8 <= input.length) {
+    spend(8);
     const type = input.toString('latin1', pos, pos + 4);
     const length = input.readUInt32LE(pos + 4);
     const start = pos + 8;
@@ -293,15 +345,13 @@ function scrubWebp(input: Buffer): Scrubbed {
       // manche Programme setzen „Exif\0\0“ davor
       const tiff = input.toString('latin1', start, start + 6) === 'Exif\0\0' ? start + 6 : start;
       orientation = readOrientation(input, tiff, end);
-      const copy: Buffer = out ?? Buffer.from(input);
-      if (wipeGps(copy, tiff, end)) out = copy;
+      out.mark(wipeGps(out.get(), tiff, end));
     } else if (type === 'XMP ') {
-      const copy: Buffer = out ?? Buffer.from(input);
-      if (wipeXmp(copy, start, end)) out = copy;
+      out.mark(wipeXmp(out.get(), start, end));
     }
     pos = end + (length & 1);
   }
-  return { buf: out ?? input, orientation };
+  return { buf: out.result(), orientation };
 }
 
 // ---------------------------------------------------------------- AVIF (ISO-Boxen)
@@ -325,6 +375,7 @@ function boxes(b: Buffer, start: number, end: number): Box[] {
       body = pos + 16;
     } else if (size === 0) size = end - pos;
     if (size < body - pos || pos + size > end) break;
+    spend(8);
     out.push({ type: b.toString('latin1', pos + 4, pos + 8), start: pos, body, end: pos + size });
     pos += size;
   }
@@ -338,9 +389,13 @@ function readUInt(b: Buffer, at: number, size: number): number {
   throw new RangeError('size');
 }
 
+/** Mehr Ausdehnungen (Teilstücke) zusammen hat kein echtes AVIF */
+const MAX_EXTENTS = 10_000;
+
 function scrubAvif(input: Buffer): Scrubbed {
-  let out: Buffer | null = null;
+  const out = lazyCopy(input);
   let orientation = 1;
+  let located = false;
   try {
     const meta = boxes(input, 0, input.length).find((x) => x.type === 'meta');
     if (!meta) return { buf: input, orientation };
@@ -376,6 +431,7 @@ function scrubAvif(input: Buffer): Scrubbed {
     if (irot && irot.body < irot.end) orientation = (input[irot.body]! & 3) % 2 === 1 ? 6 : 1;
 
     if (!exifItems.size && !xmpItems.size) return { buf: input, orientation };
+    located = true;
     const iloc = inner.find((x) => x.type === 'iloc');
     if (!iloc) return { buf: input, orientation };
     const idat = inner.find((x) => x.type === 'idat');
@@ -388,7 +444,13 @@ function scrubAvif(input: Buffer): Scrubbed {
     at += 2;
     const count = v < 2 ? input.readUInt16BE(at) : input.readUInt32BE(at);
     at += v < 2 ? 2 : 4;
-    for (let i = 0; i < count && at < iloc.end; i++) {
+    // Länge eines Eintrags ohne seine Ausdehnungen, und einer Ausdehnung
+    const head = (v < 2 ? 2 : 4) + (v === 1 || v === 2 ? 2 : 0) + 2 + baseSize + 2;
+    const extentSize = indexSize + offsetSize + lengthSize;
+    let total = 0;
+    const seen = new Set<string>();
+    for (let i = 0; i < count && at + head <= iloc.end; i++) {
+      spend(head);
       const id = v < 2 ? input.readUInt16BE(at) : input.readUInt32BE(at);
       at += v < 2 ? 2 : 4;
       let method = 0;
@@ -399,9 +461,12 @@ function scrubAvif(input: Buffer): Scrubbed {
       at += 2; // data_reference_index
       const base = readUInt(input, at, baseSize);
       at += baseSize;
-      const extents = input.readUInt16BE(at);
+      // Ohne Größenfelder belegt eine Ausdehnung keine Bytes – mehr als eine ergibt dann keinen Sinn
+      const extents = extentSize === 0 ? Math.min(1, input.readUInt16BE(at)) : input.readUInt16BE(at);
       at += 2;
-      for (let e = 0; e < extents; e++) {
+      for (let e = 0; e < extents && at + extentSize <= iloc.end; e++) {
+        if (++total > MAX_EXTENTS) throw new ImageTooComplexError();
+        spend(1 + extentSize);
         at += indexSize;
         const offset = readUInt(input, at, offsetSize);
         at += offsetSize;
@@ -414,19 +479,23 @@ function scrubAvif(input: Buffer): Scrubbed {
         const start = origin + base + offset;
         const end = length ? start + length : method === 0 ? input.length : idat!.end;
         if (start < 0 || end > input.length || start >= end) continue;
-        const copy: Buffer = out ?? Buffer.from(input);
+        // Derselbe Bereich nur einmal
+        if (seen.has(`${start}:${end}`)) continue;
+        seen.add(`${start}:${end}`);
         if (exifItems.has(id)) {
           // 4 Bytes: Abstand bis zum TIFF-Kopf
           if (start + 4 > end) continue;
-          const tiff = start + 4 + copy.readUInt32BE(start);
-          if (wipeGps(copy, tiff, end)) out = copy;
-        } else if (wipeXmp(copy, start, end)) out = copy;
+          const copy = out.get();
+          out.mark(wipeGps(copy, start + 4 + copy.readUInt32BE(start), end));
+        } else out.mark(wipeXmp(out.get(), start, end));
       }
     }
-  } catch {
-    /* unvollständige Kästen: nichts weiter zu finden */
+  } catch (err) {
+    if (err instanceof ImageTooComplexError) throw err;
+    // Unvollständige Kästen. Gibt es EXIF/XMP, lässt sich nicht sagen, ob ein Standort übersehen wurde
+    if (located) throw new ImageTooComplexError();
   }
-  return { buf: out ?? input, orientation };
+  return { buf: out.result(), orientation };
 }
 
 // ----------------------------------------------------------------
@@ -438,8 +507,16 @@ export interface Scrubbed {
   orientation: number;
 }
 
-/** Bild ohne Standortangaben – andere Dateien und Bilder ohne Standort kommen unverändert zurück */
+/** Arbeit je Byte der Datei, plus ein fester Sockel – reicht für echte Bilder (Metadaten sind kleiner als die Datei) */
+const BUDGET_PER_BYTE = 2;
+const BUDGET_BASE = 4 * 1024 * 1024;
+
+/**
+ * Bild ohne Standortangaben – andere Dateien und Bilder ohne Standort kommen unverändert zurück.
+ * Wirft `ImageTooComplexError`, wenn sich die Datei nicht in vertretbarer Zeit prüfen lässt.
+ */
 export function stripLocation(input: Buffer): Scrubbed {
+  budget = BUDGET_BASE + BUDGET_PER_BYTE * input.length;
   if (input.length >= 4 && input[0] === 0xff && input[1] === 0xd8) return scrubJpeg(input);
   if (input.length >= 8 && input.readUInt32BE(0) === 0x89504e47 && input.readUInt32BE(4) === 0x0d0a1a0a) return scrubPng(input);
   if (input.length >= 12 && input.toString('latin1', 0, 4) === 'RIFF' && input.toString('latin1', 8, 12) === 'WEBP') return scrubWebp(input);

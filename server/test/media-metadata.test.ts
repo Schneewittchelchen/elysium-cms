@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
+import { ImageTooComplexError, stripLocation } from '../src/lib/exif';
 
 /** Hochgeladene Bilder: Standort entfernen (alle Formate), Ausrichtung beachten. */
 let t: TestApp;
@@ -184,5 +186,84 @@ describe('Einbetten und Meldungen', () => {
     expect((await put({ 'content-type': 'application/json' }, '{kaputt')).json()).toMatchObject({ message: 'Die Anfrage enthält kein gültiges JSON.' });
     expect((await put({ 'content-type': 'text/xml' }, '<a/>')).json()).toMatchObject({ message: 'Dieses Datenformat wird hier nicht angenommen.' });
     expect((await put({ 'content-type': 'application/json' }, JSON.stringify({ x: 'a'.repeat(3 * 1024 * 1024) }))).json()).toMatchObject({ message: 'Die Anfrage ist zu groß.' });
+  });
+});
+
+describe('Präparierte Bilder', () => {
+  /** Muss schnell fertig sein – entweder mit Ergebnis oder mit der Meldung „ungewöhnlich aufgebaut“ */
+  function quick(buf: Buffer) {
+    const start = performance.now();
+    let outcome: 'ok' | 'rejected' = 'ok';
+    try {
+      stripLocation(buf);
+    } catch (err) {
+      expect(err).toBeInstanceOf(ImageTooComplexError);
+      outcome = 'rejected';
+    }
+    expect(performance.now() - start).toBeLessThan(1000);
+    return outcome;
+  }
+  const box = (type: string, body: Buffer) => {
+    const h = Buffer.alloc(8);
+    h.writeUInt32BE(8 + body.length);
+    h.write(type, 4, 'latin1');
+    return Buffer.concat([h, body]);
+  };
+  /** AVIF, dessen iloc-Einträge aus lauter Ausdehnungen ohne Bytes bestehen (alle Größenfelder 0) */
+  function avifBomb(items: number, entryId: number, pad = 0) {
+    const infe = Buffer.concat([Buffer.from([2, 0, 0, 0, 0, 1, 0, 0]), Buffer.from('Exif', 'latin1'), Buffer.from([0])]);
+    const iinf = box('iinf', Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 1]), box('infe', infe)]));
+    const entry = Buffer.from([0, entryId, 0, 0, 0xff, 0xff]);
+    const head = Buffer.from([0, 0, 0, 0, 0, 0, (items >> 8) & 255, items & 255]);
+    const iloc = box('iloc', Buffer.concat([head, ...Array<Buffer>(items).fill(entry)]));
+    return Buffer.concat([box('ftyp', Buffer.from('avifmif1miafavif', 'latin1')), box('meta', Buffer.concat([Buffer.alloc(4), iinf, iloc])), Buffer.alloc(pad)]);
+  }
+
+  it('AVIF mit leeren Ausdehnungen legt den Server nicht lahm', () => {
+    quick(avifBomb(10_000, 2));
+    quick(avifBomb(60_000, 2));
+    quick(avifBomb(1, 1, 5_000_000));
+  });
+
+  it('viele Metadaten-Abschnitte in JPEG und WebP: kein Kopieren der ganzen Datei je Abschnitt', () => {
+    const jpeg = (ns: string) => {
+      const body = Buffer.from(ns, 'latin1');
+      const seg = Buffer.concat([Buffer.from([0xff, 0xe1, 0, 0]), body]);
+      seg.writeUInt16BE(body.length + 2, 2);
+      return Buffer.concat([Buffer.from([0xff, 0xd8]), ...Array<Buffer>(3000).fill(seg), Buffer.from([0xff, 0xda]), Buffer.alloc(20_000_000)]);
+    };
+    quick(jpeg('http://ns.adobe.com/xap/1.0/\0x'));
+    quick(jpeg('Exif\0\0MM\0\x2a\0\0\0\x08\0\0'));
+    const junk = Buffer.concat([Buffer.from('JUNK', 'latin1'), Buffer.alloc(4), Buffer.alloc(20_000_000)]);
+    junk.writeUInt32LE(20_000_000, 4);
+    quick(Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBP', 'latin1'), ...Array<Buffer>(3000).fill(Buffer.from('EXIF\0\0\0\0', 'latin1')), junk]));
+  });
+
+  it('PNG mit vielen gepackten XMP-Blöcken: Entpacken ist insgesamt begrenzt', () => {
+    const xmp = zlib.deflateSync(Buffer.alloc(4 * 1024 * 1024 - 10, 0x20), { level: 9 });
+    const data = Buffer.concat([Buffer.from('XML:com.adobe.xmp\0\0', 'latin1'), xmp]);
+    const chunk = Buffer.alloc(12 + data.length);
+    chunk.writeUInt32BE(data.length);
+    chunk.write('zTXt', 4, 'latin1');
+    data.copy(chunk, 8);
+    quick(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ...Array<Buffer>(200).fill(chunk)]));
+    // Ein einzelner großer (gepackter) XMP-Block in einer kleinen Datei ist erlaubt
+    expect(quick(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk]))).toBe('ok');
+  });
+
+  it('Hochladen eines präparierten Bildes: schnell, und nie ein „Interner Serverfehler“', async () => {
+    t = await createTestApp();
+    for (const buf of [avifBomb(1, 1, 3_000_000), avifBomb(30_000, 1)]) {
+      const start = performance.now();
+      const res = await t.req({
+        method: 'POST',
+        url: '/api/admin/media',
+        cookie: t.token,
+        headers: { 'content-type': 'multipart/form-data; boundary=----e' },
+        payload: Buffer.concat([Buffer.from('------e\r\nContent-Disposition: form-data; name="file"; filename="x.avif"\r\nContent-Type: image/avif\r\n\r\n'), buf, Buffer.from('\r\n------e--\r\n')]),
+      });
+      expect(performance.now() - start).toBeLessThan(2000);
+      expect(res.statusCode).toBeLessThan(500);
+    }
   });
 });
