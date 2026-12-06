@@ -100,23 +100,47 @@ export interface UpdateServiceDeps {
   audit?: (userId: number | null, action: string, summary: string) => void;
 }
 
-/** Text unter `### Breaking changes` (Groß/Klein egal) bis zur nächsten Überschrift – alle solchen Abschnitte, ohne Leerzeilen am Rand */
+/**
+ * Text unter einer Überschrift „Breaking changes“ (Groß/Klein egal, meist `### Breaking changes`) – alle solchen
+ * Abschnitte, ohne Leerzeilen am Rand. Ein Abschnitt endet erst an einer gleich hohen oder höheren Überschrift:
+ * Unterüberschriften (`#### API`) gehören dazu. Dieselben Regeln wie `parseNotes` in der Oberfläche (admin/src/lib/update.ts):
+ * Kommentare (`<!-- … -->`) zählen nicht, `#` in Code-Blöcken ist keine Überschrift.
+ */
 export function breakingNotes(notes: string): string {
-  const lines = notes.split(/\r?\n/);
+  const lines = notes.replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '').split('\n');
   const out: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    if (!/^\s*###\s+breaking changes\s*#*\s*$/i.test(lines[i]!)) continue;
-    for (const line of lines.slice(i + 1)) {
-      if (/^\s*#{1,6}\s/.test(line)) break;
-      out.push(line);
+  /** Ebene der Überschrift „Breaking changes“, in deren Abschnitt wir gerade sind (0: in keinem) */
+  let level = 0;
+  let fence: string | null = null;
+  for (const line of lines) {
+    if (fence) {
+      if (line.trimStart().startsWith(fence)) fence = null;
+      if (level) out.push(line);
+      continue;
     }
+    const opens = /^\s*(```|~~~)/.exec(line);
+    if (opens) {
+      fence = opens[1]!;
+      if (level) out.push(line);
+      continue;
+    }
+    const heading = /^\s*(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    if (heading) {
+      const depth = heading[1]!.length;
+      if (level && depth <= level) level = 0;
+      if (/^breaking changes$/i.test(heading[2]!)) {
+        level = depth;
+        continue;
+      }
+    }
+    if (level) out.push(line);
   }
   while (out.length && !out[0]!.trim()) out.shift();
   while (out.length && !out.at(-1)!.trim()) out.pop();
   return out.join('\n');
 }
 
-/** Steht unter `### Breaking changes` (Groß/Klein egal) mindestens eine Zeile, bevor die nächste Überschrift kommt? */
+/** Steht unter „Breaking changes“ (siehe `breakingNotes`) mindestens eine Zeile? */
 export function hasBreakingChanges(notes: string): boolean {
   return breakingNotes(notes) !== '';
 }

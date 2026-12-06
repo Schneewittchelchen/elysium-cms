@@ -96,6 +96,22 @@ describe('Updates erkennen', () => {
     expect(breaking).toEqual({ '0.6.0': true, '0.7.0': true, '0.8.0': false });
   });
 
+  it('Breaking changes: Unterüberschriften gehören zum Abschnitt, erst eine gleich hohe oder höhere beendet ihn', () => {
+    // Nur eine Unterüberschrift darunter – zählt trotzdem
+    expect(hasBreakingChanges('### Breaking changes\n#### API\n- `ctx.get` heißt jetzt `ctx.fetch`')).toBe(true);
+    expect(breakingNotes('### Breaking changes\n#### API\n- a\n#### Daten\n- b\n### Fixes\n- c')).toBe('#### API\n- a\n#### Daten\n- b');
+    expect(breakingNotes('## Breaking changes\n- a\n### Details\n- b\n## Neu\n- c')).toBe('- a\n### Details\n- b');
+    // Leerer Abschnitt, gleich hohe Überschrift danach → keine
+    expect(hasBreakingChanges('### Breaking changes\n\n### Fixes\n- nichts')).toBe(false);
+    // Höhere Überschrift beendet ihn ebenso
+    expect(hasBreakingChanges('### Breaking changes\n## Version 2\n- x')).toBe(false);
+    // Kommentare zählen nicht, `#` im Code-Block ist keine Überschrift
+    expect(hasBreakingChanges('### Breaking changes\n<!-- hier eintragen -->\n### Fixes')).toBe(false);
+    expect(breakingNotes('### Breaking changes\n```sh\n# neu\nnpm run x\n```\n### Fixes')).toBe('```sh\n# neu\nnpm run x\n```');
+    // Mehrere Abschnitte werden zusammengefasst
+    expect(breakingNotes('### Breaking changes\n- a\n### Fixes\n- f\n### Breaking changes\n- b')).toBe('- a\n- b');
+  });
+
   it('fragt höchstens einmal am Tag – außer auf Knopfdruck', async () => {
     const { updates, fetchReleases } = await service('0.5.0', [release('v0.6.0')]);
     await updates.check(false);
