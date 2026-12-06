@@ -3,7 +3,8 @@ import type { AppConfig } from '../config';
 import type { DB } from '../db/connection';
 import { now } from '../db/connection';
 import { SettingsService } from './settings';
-import { PermissionRegistry } from '../auth/permissions';
+import { PermissionRegistry, grants } from '../auth/permissions';
+import { loadAuthUser } from '../auth/session';
 import { ExtensionManager } from '../extensions/manager';
 import { ContentTypeService, contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
 import { PageService } from '../content/pages';
@@ -111,6 +112,13 @@ export function createContext(
     if (!type || type.kind !== 'record') throw notFound(`Datensatz-Typ „${key}“ gibt es nicht.`);
     return type;
   };
+  const releases = new ReleaseService(db);
+  /** Änderung im Namen eines Benutzers: Was zu einer geplanten Veröffentlichung gehört, ändert nur, wer es veröffentlichen darf */
+  const changeable = (kind: 'page' | 'record', id: number, userId: number | null | undefined) => {
+    if (userId == null) return; // ohne Benutzer handelt die Extension selbst
+    const user = loadAuthUser(db, userId);
+    releases.assertChangeable(kind, id, (p) => !!user && grants(user.permissions, p));
+  };
   extensions.setContentApi(() => ({
     pages: {
       list: () => pages.all(),
@@ -163,6 +171,7 @@ export function createContext(
           }
         }
         if (!title && !changed) return page;
+        changeable('page', id, opts?.userId);
         return pages.update(id, { ...(title ? { title } : {}), ...(changed ? { meta } : {}) }, opts?.userId ?? null);
       },
       delete: (id, opts) => trash.deletePage(id, opts?.userId ?? null),
@@ -176,10 +185,14 @@ export function createContext(
         if (!page) return [];
         return versions.live(page)?.elements ?? elements.forPage(pageId, true);
       },
-      restore: (snapshot, opts) => elements.restore(snapshot, opts?.userId ?? null),
+      restore: (snapshot, opts) => {
+        changeable('page', Number(snapshot.row.page_id), opts?.userId);
+        return elements.restore(snapshot, opts?.userId ?? null);
+      },
       move: (id, index, opts) => {
         const el = elements.get(id);
         if (!el) throw notFound('Element nicht gefunden.');
+        changeable('page', el.pageId, opts?.userId);
         return elements.move(id, el.pageId, Math.max(0, Math.round(index)), opts?.userId ?? null);
       },
       update: (id, data, opts) => {
@@ -187,10 +200,13 @@ export function createContext(
         if (!el) throw notFound('Element nicht gefunden.');
         const type = contentTypes.get(el.type);
         if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
+        changeable('page', el.pageId, opts?.userId);
         return elements.update(id, { data: normalizeData(type.fields, data, values) }, opts?.userId ?? null);
       },
       delete: (id, opts) => {
-        if (!elements.get(id)) throw notFound('Element nicht gefunden.');
+        const el = elements.get(id);
+        if (!el) throw notFound('Element nicht gefunden.');
+        changeable('page', el.pageId, opts?.userId);
         elements.delete(id, opts?.userId ?? null);
       },
       create: (pageId, typeKey, data, opts) => {
@@ -199,6 +215,7 @@ export function createContext(
         if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
         const type = contentTypes.get(typeKey);
         if (!type || type.kind !== 'element') throw notFound(`Inhaltstyp „${typeKey}“ gibt es nicht.`);
+        changeable('page', pageId, opts?.userId);
         return elements.create(pageId, type.key, normalizeData(type.fields, data, values), opts?.index, opts?.userId ?? null);
       },
     },
@@ -231,6 +248,7 @@ export function createContext(
       },
       update: (id, data, opts) => {
         const t = recordType(records.require(id).type);
+        changeable('record', id, opts?.userId);
         const rec = records.update(id, normalizeData(t.fields, data, values), opts?.userId ?? null);
         return opts?.publish ? records.publish(rec.id, opts.userId ?? null, rec.data) : rec;
       },
@@ -272,6 +290,7 @@ export function createContext(
         setPage: (pageId, code, input, opts) => {
           const page = pages.get(pageId);
           if (!page) throw notFound('Seite nicht gefunden.');
+          changeable('page', pageId, opts?.userId);
           const title = input.title.trim().slice(0, 200);
           if (!title) throw badRequest('Titel fehlt.');
           const existing = translations.page(pageId, lang(code));
@@ -288,6 +307,7 @@ export function createContext(
           if (!el) throw notFound('Element nicht gefunden.');
           const type = contentTypes.get(el.type);
           if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
+          changeable('page', el.pageId, opts?.userId);
           const normalized = normalizeData(type.fields, data, values);
           translations.upsertElement(elementId, lang(code), normalized, opts?.userId ?? null);
           return normalized;
@@ -325,7 +345,7 @@ export function createContext(
     records,
     trash,
     library,
-    releases: new ReleaseService(db),
+    releases,
     visits: new VisitService(
       db,
       (path) => delivery.findByPath(path, false)?.page.id ?? null,

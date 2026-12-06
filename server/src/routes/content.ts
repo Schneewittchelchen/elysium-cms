@@ -70,6 +70,12 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!pages.isWithin(page.id, authOf(req).user.pageMounts)) throw forbidden('Diese Seite liegt außerhalb deines Bereichs.');
     return page;
   };
+  /** Zum Ändern: dazu noch keine geplante Veröffentlichung, die das Recht zum Veröffentlichen verlangt */
+  const assertEditable = (req: FastifyRequest, pageId: number) => {
+    const page = assertPage(req, pageId);
+    ctx.releases.assertChangeable('page', page.id, (p) => authOf(req).can(p));
+    return page;
+  };
   const assertParent = (req: FastifyRequest, parentId: number | null) => {
     const mounts = authOf(req).user.pageMounts;
     if (mounts === null) return;
@@ -146,7 +152,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.put('/api/admin/pages/:id/translations/:lang', { preHandler: guard('pages.edit') }, async (req) => {
     const auth = authOf(req);
-    const page = assertPage(req, parseId(req));
+    const page = assertEditable(req, parseId(req));
     const lang = langParam(req);
     const input = z
       .object({
@@ -182,7 +188,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.put('/api/admin/elements/:id/translations/:lang', { preHandler: guard('pages.edit') }, async (req) => {
     const el = elements.require(parseId(req));
-    assertPage(req, el.pageId);
+    assertEditable(req, el.pageId);
     const lang = langParam(req);
     if (el.settings.blockId && ctx.library.block(el.settings.blockId)) throw badRequest('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Vorlagen → Globale Blöcke).');
     const { data } = z.object({ data: z.unknown() }).parse(req.body);
@@ -193,7 +199,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.delete('/api/admin/elements/:id/translations/:lang', { preHandler: guard('pages.edit') }, async (req) => {
     const el = elements.require(parseId(req));
-    assertPage(req, el.pageId);
+    assertEditable(req, el.pageId);
     ctx.translations.deleteElement(el.id, langParam(req));
     return { ok: true };
   });
@@ -270,7 +276,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
       })
       .parse(req.body);
 
-    const before = assertPage(req, id);
+    const before = assertEditable(req, id);
     const scheduleChange =
       (input.publishAt !== undefined && input.publishAt !== before.publishAt) ||
       (input.unpublishAt !== undefined && input.unpublishAt !== before.unpublishAt);
@@ -424,7 +430,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   /** Unveröffentlichte Änderungen verwerfen → zurück auf den Live-Stand (vorher Sicherung) */
   app.post('/api/admin/pages/:id/discard', { preHandler: guard('pages.edit') }, async (req) => {
     const id = parseId(req);
-    const page = assertPage(req, id);
+    const page = assertEditable(req, id);
     ctx.versions.discard(id, uid(req));
     ctx.library.resync(id);
     ctx.audit(req, 'page.discard', 'page', id, `Änderungen an „${page.title}“ verworfen`);
@@ -447,7 +453,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/admin/versions/:id/restore', { preHandler: guard('pages.edit') }, async (req) => {
     const versionId = parseId(req);
     const { pageId } = ctx.versions.snapshot(versionId);
-    const page = assertPage(req, pageId);
+    const page = assertEditable(req, pageId);
     ctx.versions.restore(versionId, uid(req));
     ctx.library.resync(pageId);
     ctx.audit(req, 'page.restore', 'page', pageId, `Version von „${page.title}“ wiederhergestellt`);
@@ -459,7 +465,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const input = z
       .object({ parentId: z.number().int().positive().nullable(), index: z.number().int().min(0) })
       .parse(req.body);
-    const current = assertPage(req, id);
+    const current = assertEditable(req, id);
     // Auch beim reinen Umsortieren: Das Ziel muss im eigenen Bereich liegen (sonst ließe sich der Einstiegspunkt
     // zwischen fremden Seiten verschieben und deren Reihenfolge ändern). Ohne Seitenbereich ist das immer erlaubt.
     assertParent(req, input.parentId);
@@ -511,7 +517,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post('/api/admin/pages/:id/elements', { preHandler: guard('pages.edit') }, async (req) => {
     const pageId = parseId(req);
-    const page = assertPage(req, pageId);
+    const page = assertEditable(req, pageId);
     if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     const input = z
       .object({
@@ -538,7 +544,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   /** Elemente kopieren/einfügen bzw. duplizieren – Quelle darf eine andere Seite sein */
   app.post('/api/admin/pages/:id/elements/copy', { preHandler: guard('pages.edit') }, async (req) => {
     const pageId = parseId(req);
-    const page = assertPage(req, pageId);
+    const page = assertEditable(req, pageId);
     if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben.');
     const input = z
       .object({ elementIds: z.array(z.number().int().positive()).min(1).max(100), index: z.number().int().min(0).optional() })
@@ -560,7 +566,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.patch('/api/admin/elements/:id', { preHandler: guard('pages.edit') }, async (req) => {
     const id = parseId(req);
     const current = elements.require(id);
-    assertPage(req, current.pageId);
+    assertEditable(req, current.pageId);
     const input = z
       .object({
         data: z.unknown().optional(),
@@ -615,17 +621,17 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/admin/elements/:id/move', { preHandler: guard('pages.edit') }, async (req) => {
     const id = parseId(req);
     const current = elements.require(id);
-    assertPage(req, current.pageId);
+    assertEditable(req, current.pageId);
     const input = z
       .object({ pageId: z.number().int().positive().optional(), index: z.number().int().min(0) })
       .parse(req.body);
-    const targetPage = assertPage(req, input.pageId ?? current.pageId);
+    const targetPage = assertEditable(req, input.pageId ?? current.pageId);
     if (targetPage.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     return elements.move(id, targetPage.id, input.index, uid(req));
   });
 
   app.delete('/api/admin/elements/:id', { preHandler: guard('pages.edit') }, async (req) => {
-    assertPage(req, elements.require(parseId(req)).pageId);
+    assertEditable(req, elements.require(parseId(req)).pageId);
     const element = elements.delete(parseId(req), uid(req));
     void ctx.extensions.emit('element:afterDelete', { element, userId: uid(req) });
     return { ok: true };

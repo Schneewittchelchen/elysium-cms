@@ -32,7 +32,7 @@ Elysium CMS was designed from the start for a world where people and AI work on 
 - Content elements you define yourself – text, rich text, images, links, selects, repeaters, nested elements, references to records
 - Records (collections such as news, team members, products) with their own delivery endpoints
 - Working copy vs. live version: save without publishing, discard, version history and restore
-- Templates and global blocks (edit once, update everywhere), publications (publish several pages together, now or on a date), "publish all"
+- Templates and global blocks (edit once, update everywhere), publications (publish several pages together, now or on a date; while a date is set, only people who may publish can change the pages and records in it), "publish all"
 - Media library with folders, alt texts, focal point, on-the-fly image sizes and usage tracking
 - Trash, redirects, sitemap and robots.txt, full-text search, quality check (broken links, missing details)
 

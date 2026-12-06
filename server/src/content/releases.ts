@@ -1,11 +1,15 @@
 import type { DB } from '../db/connection';
 import { now } from '../db/connection';
-import { notFound } from '../lib/errors';
+import { forbidden, notFound } from '../lib/errors';
 
 /**
  * Veröffentlichungen (im Code „releases“): Änderungen an mehreren Seiten und Datensätzen bündeln und gemeinsam veröffentlichen – sofort oder zu
  * einem Termin („Kampagne geht Montag um 9 live“). Eine Veröffentlichung merkt sich nur, *was* dazugehört; veröffentlicht
  * wird der Arbeitsstand, den die Einträge in dem Moment haben.
+ *
+ * Zum Termin geht das mit den Rechten der Person online, die geplant hat. Was zu einer geplanten Veröffentlichung gehört,
+ * ändert bis dahin deshalb nur, wer es auch selbst veröffentlichen dürfte (`assertChangeable`) – sonst ginge ungeprüft
+ * mit hinaus, was jemand ohne dieses Recht nach der Planung eingetragen hat.
  */
 
 export type ReleaseItemKind = 'page' | 'record';
@@ -130,6 +134,29 @@ export class ReleaseService {
   due(at: string): ReleaseRecord[] {
     const rows = this.db.prepare(`${SELECT} WHERE r.status = 'open' AND r.publish_at IS NOT NULL AND r.publish_at <= ? ORDER BY r.publish_at`).all(at) as Row[];
     return rows.map((r) => this.toRelease(r));
+  }
+
+  /** Die (früheste) geplante Veröffentlichung, zu der ein Eintrag gehört – oder null */
+  scheduledFor(kind: ReleaseItemKind, itemId: number): { id: number; name: string; publishAt: string } | null {
+    return (
+      (this.db
+        .prepare(
+          "SELECT r.id, r.name, r.publish_at AS publishAt FROM releases r JOIN release_items i ON i.release_id = r.id WHERE r.status = 'open' AND r.publish_at IS NOT NULL AND i.kind = ? AND i.item_id = ? ORDER BY r.publish_at LIMIT 1",
+        )
+        .get(kind, itemId) as { id: number; name: string; publishAt: string } | undefined) ?? null
+    );
+  }
+
+  /** Gehört der Eintrag zu einer geplanten Veröffentlichung, ändert ihn bis zum Termin nur, wer ihn veröffentlichen darf */
+  assertChangeable(kind: ReleaseItemKind, itemId: number, can: (permission: string) => boolean) {
+    if (can(kind === 'page' ? 'pages.publish' : 'records.publish')) return;
+    const planned = this.scheduledFor(kind, itemId);
+    if (!planned) return;
+    throw forbidden(
+      kind === 'page'
+        ? `Diese Seite gehört zur geplanten Veröffentlichung „${planned.name}“. Bis zum Termin ändert sie nur, wer Seiten veröffentlichen darf.`
+        : `Dieser Datensatz gehört zur geplanten Veröffentlichung „${planned.name}“. Bis zum Termin ändert ihn nur, wer Datensätze veröffentlichen darf.`,
+    );
   }
 
   /** In welchen offenen Veröffentlichungen steckt ein Eintrag? (für den Hinweis im Editor) */

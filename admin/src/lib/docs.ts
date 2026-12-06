@@ -320,6 +320,7 @@ export function buildDocs(origin: string): DocChapter[] {
             { list: ['Unter **Veröffentlichungen** eine anlegen und Seiten oder Datensätze hinzufügen – oder direkt im Editor: Status der Seite → „Gemeinsam veröffentlichen“.', 'Die Liste zeigt vorab, was passieren wird: **geht online**, **wird aktualisiert** oder **keine Änderung**.', '„Jetzt veröffentlichen“ – oder **Termin** setzen („Montag, 9 Uhr“).'] },
             { p: 'Veröffentlicht wird der Stand, den die Einträge in dem Moment haben; bis dahin arbeitest du normal weiter. Es gilt ganz oder gar nicht: Scheitert ein Eintrag (z. B. ein Pflichtfeld fehlt), geht nichts online.' },
             { note: 'Ein Termin läuft mit den Rechten der Person, die ihn gesetzt hat – so, wie sie zum Zeitpunkt der Veröffentlichung sind. Klappt es nicht, steht der Grund an der Veröffentlichung.' },
+            { p: 'Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.' },
           ],
         },
         {

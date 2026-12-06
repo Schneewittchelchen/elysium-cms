@@ -49,6 +49,7 @@ export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
   app.patch('/api/admin/records/:id', { preHandler: guard('records.edit') }, async (req) => {
     const id = parseId(req);
     const current = ctx.records.require(id);
+    ctx.releases.assertChangeable('record', id, (p) => authOf(req).can(p));
     const type = recordType(current.type);
     const input = z.object({ data: z.unknown(), baseUpdatedAt: z.string().max(40).optional() }).parse(req.body);
     let data = normalizeData(type.fields, input.data, ctx.values);
@@ -76,6 +77,7 @@ export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post('/api/admin/records/:id/discard', { preHandler: guard('records.edit') }, async (req) => {
+    ctx.releases.assertChangeable('record', parseId(req), (p) => authOf(req).can(p));
     const item = ctx.records.discard(parseId(req), uid(req));
     ctx.audit(req, 'record.discard', 'record', item.id, `Änderungen an „${item.title}“ verworfen`);
     return item;
@@ -93,6 +95,7 @@ export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post('/api/admin/records/:id/versions/:versionId/restore', { preHandler: guard('records.edit') }, async (req) => {
     const { id, versionId } = versionParams.parse(req.params);
+    ctx.releases.assertChangeable('record', id, (p) => authOf(req).can(p));
     const type = recordType(ctx.records.require(id).type);
     // Der alte Stand wird an die heutigen Felder angepasst (Felder können seitdem dazugekommen oder weggefallen sein)
     const item = ctx.records.restoreVersion(id, normalizeDataLoose(type.fields, ctx.records.versionData(id, versionId), ctx.values), uid(req));

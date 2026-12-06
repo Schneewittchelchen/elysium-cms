@@ -21,6 +21,8 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
   };
   const contentPage = (req: FastifyRequest, pageId: number) => {
     const page = assertPage(req, pageId);
+    // Gehört die Seite zu einer geplanten Veröffentlichung, fügt bis zum Termin nur ein, wer veröffentlichen darf
+    ctx.releases.assertChangeable('page', page.id, (p) => authOf(req).can(p));
     if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     return page;
   };

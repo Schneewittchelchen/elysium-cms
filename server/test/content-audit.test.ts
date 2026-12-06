@@ -114,3 +114,117 @@ describe('Übersetzungsentwürfe bleiben Entwurf (CONT-2)', () => {
     expect(translated.body).toContain('UNREVIEWED DRAFT EN');
   });
 });
+
+describe('Geplante Veröffentlichungen (CONT-3, AUTH-5, AUTH-6)', () => {
+  const soon = () => new Date(Date.now() + 60_000).toISOString();
+  async function newsType() {
+    const ct = await api('POST', '/api/admin/content-types', { key: 'news', name: 'News', kind: 'record', fields: [{ key: 'title', label: 'Titel', type: 'text' }] });
+    expect(ct.statusCode, ct.body).toBe(200);
+  }
+  async function scheduled(items: { kind: 'page' | 'record'; id: number }[]) {
+    const rel = (await api('POST', '/api/admin/releases', { name: 'Montag' })).json() as { id: number };
+    for (const item of items) expect((await api('POST', `/api/admin/releases/${rel.id}/items`, item)).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/releases/${rel.id}/schedule`, { publishAt: soon() })).statusCode).toBe(200);
+    return rel.id;
+  }
+  const due = async (id: number) => {
+    t.ctx.db.prepare('UPDATE releases SET publish_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), id);
+    await t.ctx.jobs.get('releases')!();
+  };
+
+  it('Seiten in einer geplanten Veröffentlichung ändert bis zum Termin nur, wer veröffentlichen darf', async () => {
+    t = await createTestApp();
+    await languages();
+    const p = await page('Kampagne');
+    const el = await textEl(p.id, 'Freigegebener Text');
+    const other = await page('Anderes');
+    const u = await user('r@example.com', [await role('Schreiber', ['pages.view', 'pages.edit'])]);
+    const rel = await scheduled([{ kind: 'page', id: p.id }]);
+
+    const blocked = [
+      await api('POST', `/api/admin/pages/${p.id}/elements`, { type: 'text', data: { headline: 'UNREVIEWED EDITOR TEXT', body: doc('x') } }, u.token),
+      await api('PATCH', `/api/admin/elements/${el.id}`, { data: { headline: 'UNREVIEWED EDITOR TEXT', body: doc('x') } }, u.token),
+      await api('DELETE', `/api/admin/elements/${el.id}`, undefined, u.token),
+      await api('PATCH', `/api/admin/pages/${p.id}`, { title: 'Umbenannt' }, u.token),
+      await api('PUT', `/api/admin/pages/${p.id}/translations/en`, { title: 'Campaign', slug: 'campaign', status: 'draft', meta: {} }, u.token),
+      await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { headline: 'EN', body: doc('en') } }, u.token),
+      await api('POST', `/api/admin/elements/${el.id}/move`, { pageId: other.id, index: 0 }, u.token),
+    ];
+    for (const res of blocked) {
+      expect(res.statusCode, res.body).toBe(403);
+      expect(res.json().message).toContain('geplanten Veröffentlichung „Montag“');
+    }
+    // Ins Element einer anderen Seite verschieben/kopieren hinein geht ebenso wenig
+    const foreignEl = await textEl(other.id, 'Woanders');
+    expect((await api('POST', `/api/admin/elements/${foreignEl.id}/move`, { pageId: p.id, index: 0 }, u.token)).statusCode).toBe(403);
+    expect((await api('POST', `/api/admin/pages/${p.id}/elements/copy`, { elementIds: [foreignEl.id] }, u.token)).statusCode).toBe(403);
+    // Über die Schnittstelle für Extensions (z. B. KI-Assistent im Namen des Benutzers) ebenso
+    expect(() => t.ctx.extensions.contentApi().elements.update(el.id, { headline: 'KI', body: doc('ki') }, { userId: u.id })).toThrow(/geplanten Veröffentlichung/);
+    // Andere Seiten bearbeitet er weiter, und wer veröffentlichen darf, ändert auch die geplante Seite
+    expect((await api('POST', `/api/admin/pages/${other.id}/elements`, { type: 'text', data: { headline: 'frei', body: doc('frei') } }, u.token)).statusCode).toBe(200);
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { data: { headline: 'Vom Chef', body: doc('ok') } })).statusCode).toBe(200);
+
+    await due(rel);
+    const live = await pub('/page/kampagne');
+    expect(live.statusCode).toBe(200);
+    expect(live.body).toContain('Vom Chef');
+    expect(live.body).not.toContain('UNREVIEWED EDITOR TEXT');
+    // Nach dem Termin ist die Seite wieder frei
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { data: { headline: 'Später', body: doc('x') } }, u.token)).statusCode).toBe(200);
+  });
+
+  it('Datensätze in einer geplanten Veröffentlichung ändert nur, wer Datensätze veröffentlichen darf', async () => {
+    t = await createTestApp();
+    await newsType();
+    const rec = (await api('POST', '/api/admin/records', { type: 'news', data: { title: 'Geplant' } })).json() as { id: number };
+    const u = await user('r2@example.com', [await role('Schreiber2', ['pages.view', 'pages.edit', 'records.edit'])]);
+    await scheduled([{ kind: 'record', id: rec.id }]);
+    const res = await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'UNGEPRÜFT' } }, u.token);
+    expect(res.statusCode, res.body).toBe(403);
+    expect(res.json().message).toContain('geplanten Veröffentlichung');
+    expect((await api('PATCH', `/api/admin/records/${rec.id}`, { data: { title: 'Geprüft' } })).statusCode).toBe(200);
+  });
+
+  it('Datensätze kommen nur mit dem Recht, sie zu veröffentlichen, in eine geplante Veröffentlichung (AUTH-6)', async () => {
+    t = await createTestApp();
+    await newsType();
+    const u = await user('chef@example.com', [await role('Seitenchef', ['pages.view', 'pages.create', 'pages.edit', 'pages.publish', 'records.edit'])]);
+    const rec = (await api('POST', '/api/admin/records', { type: 'news', data: { title: 'Geheim' } }, u.token)).json() as { id: number };
+    expect((await api('POST', `/api/admin/records/${rec.id}/publish`, {}, u.token)).statusCode).toBe(403);
+    const rel = await scheduled([{ kind: 'page', id: (await page('A')).id }]);
+    const add = await api('POST', `/api/admin/releases/${rel}/items`, { kind: 'record', id: rec.id }, u.token);
+    expect(add.statusCode, add.body).toBe(403);
+    await due(rel);
+    expect(((await api('GET', `/api/admin/records/${rec.id}`)).json() as { status: string }).status).toBe('draft');
+  });
+
+  it('fremde Veröffentlichungen und Einträge außerhalb des eigenen Bereichs bleiben unangetastet (AUTH-5)', async () => {
+    t = await createTestApp();
+    const a = await page('Bereich A');
+    const b = await page('Bereich B');
+    const rel = (await api('POST', '/api/admin/releases', { name: 'Admin-Release' })).json() as { id: number };
+    await api('POST', `/api/admin/releases/${rel.id}/items`, { kind: 'page', id: b.id });
+    await api('POST', `/api/admin/releases/${rel.id}/items`, { kind: 'page', id: a.id });
+    const u = await user('a@example.com', [await role('Redaktion A', ['pages.view', 'pages.edit'], [a.id])]);
+    const lea = await user('lea@example.com', [await role('Veröffentlichen in A', ['pages.view', 'pages.edit', 'pages.publish'], [a.id])]);
+
+    expect((await api('POST', `/api/admin/releases/${rel.id}/items/remove`, { kind: 'page', id: b.id }, u.token)).statusCode).toBe(403);
+    expect((await api('POST', `/api/admin/releases/${rel.id}/items/remove`, { kind: 'page', id: b.id }, lea.token)).statusCode).toBe(403);
+    expect((await api('POST', `/api/admin/releases/${rel.id}/items/remove`, { kind: 'page', id: a.id }, u.token)).statusCode).toBe(403);
+    expect((await api('PATCH', `/api/admin/releases/${rel.id}`, { name: 'Weg damit' }, u.token)).statusCode).toBe(403);
+    expect((await api('DELETE', `/api/admin/releases/${rel.id}`, undefined, u.token)).statusCode).toBe(403);
+    // Mit fremder Seite darin löscht sie auch niemand, der nur einen Bereich hat
+    expect((await api('DELETE', `/api/admin/releases/${rel.id}`, undefined, lea.token)).statusCode).toBe(403);
+    expect(((await api('GET', `/api/admin/releases/${rel.id}`)).json() as { items: unknown[] }).items).toHaveLength(2);
+
+    // Die eigene Veröffentlichung verwaltet man weiter selbst
+    const mine = (await api('POST', '/api/admin/releases', { name: 'Meins' }, u.token)).json() as { id: number };
+    expect((await api('POST', `/api/admin/releases/${mine.id}/items`, { kind: 'page', id: a.id }, u.token)).statusCode).toBe(200);
+    expect((await api('PATCH', `/api/admin/releases/${mine.id}`, { name: 'Meins, umbenannt' }, u.token)).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/releases/${mine.id}/items/remove`, { kind: 'page', id: a.id }, u.token)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/releases/${mine.id}`, undefined, u.token)).statusCode).toBe(200);
+    // Wer veröffentlichen darf, räumt Einträge im eigenen Bereich auch aus fremden Veröffentlichungen
+    expect((await api('POST', `/api/admin/releases/${rel.id}/items/remove`, { kind: 'page', id: a.id }, lea.token)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/releases/${rel.id}`)).statusCode).toBe(200);
+  });
+});
