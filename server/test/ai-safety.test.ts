@@ -235,6 +235,7 @@ describe('EXT-4: Schreiben über ctx.content', () => {
     version: '1.0.0',
     setup(ctx) {
       writer = ctx;
+      ctx.registerRecordType({ key: 'notiz', name: 'Notiz', fields: [{ key: 'text', label: 'Text', type: 'text' }] });
       // Eigene Prüfungen gelten für eigene Schreibzugriffe nicht (sonst riefe sich eine Prüfung, die schreibt, endlos selbst auf)
       ctx.before('element:beforeSave', ({ data }) => {
         if (JSON.stringify(data).includes('EIGEN')) throw ctx.reject('eigene Prüfung');
@@ -271,12 +272,9 @@ describe('EXT-4: Schreiben über ctx.content', () => {
   it('Datensätze und Löschen von Seiten', async () => {
     saved.length = 0;
     await start({ extensions: [guardExt, writerExt] });
-    const types = writer.content.contentTypes.list().filter((x) => x.kind === 'record');
-    if (types.length) {
-      const type = types[0]!;
-      const text = type.fields.find((f) => f.type === 'text');
-      if (text) expect(() => writer.content.records.create(type.key, { [text.key]: 'FORBIDDEN' })).toThrow('nicht erlaubt');
-    }
+    expect(() => writer.content.records.create('notiz', { text: 'FORBIDDEN' })).toThrow('nicht erlaubt');
+    const note = writer.content.records.create('notiz', { text: 'gut' });
+    expect(() => writer.content.records.update(note.id, { text: 'FORBIDDEN' })).toThrow('nicht erlaubt');
     const page = writer.content.pages.create({ title: 'Geschützt' });
     const child = writer.content.pages.create({ title: 'Kind', parentId: page.id });
     expect(() => writer.content.pages.delete(page.id)).toThrow('Diese Seite bleibt.');
