@@ -5,7 +5,8 @@ import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
-import { UpdateService, type UpdateStatus } from '../src/core/updates';
+import { loadConfig } from '../src/config';
+import { UpdateService, breakingNotes, hasBreakingChanges, type UpdateStatus } from '../src/core/updates';
 
 /** Updates erkennen: Releases von GitHub (hier: Attrappe), Regeln für Pre-Releases, Gründe gegen ein Ein-Klick-Update, API. */
 let t: TestApp | undefined;
@@ -168,7 +169,32 @@ describe('Updates erkennen', () => {
     expect(log.warn).toHaveBeenCalled();
   });
 
-  it('ELYSIUM_UPDATE_FEED liest Releases aus einer Datei – nicht im Produktivbetrieb', async () => {
+  it('ELYSIUM_UPDATE_FEED gilt nur mit NODE_ENV=test oder development – nicht, wenn NODE_ENV fehlt (CLI)', () => {
+    const feed = path.join(tmpDir(), 'feed.json');
+    const saved = { NODE_ENV: process.env.NODE_ENV, ELYSIUM_UPDATE_FEED: process.env.ELYSIUM_UPDATE_FEED };
+    try {
+      process.env.ELYSIUM_UPDATE_FEED = feed;
+      const at = (nodeEnv: string | undefined) => {
+        if (nodeEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = nodeEnv;
+        const c = loadConfig();
+        return { feed: c.updateFeed, testing: c.updateTesting };
+      };
+      expect(at('test')).toEqual({ feed, testing: true });
+      expect(at('development')).toEqual({ feed, testing: true });
+      expect(at(undefined)).toEqual({ feed: null, testing: false });
+      expect(at('')).toEqual({ feed: null, testing: false });
+      expect(at('production')).toEqual({ feed: null, testing: false });
+      expect(at('staging')).toEqual({ feed: null, testing: false });
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it('ELYSIUM_UPDATE_FEED liest Releases aus einer Datei – nur zum Testen/Entwickeln', async () => {
     const feed = path.join(tmpDir(), 'feed.json');
     fs.writeFileSync(feed, JSON.stringify([release('v0.6.0')]));
     const fetch = vi.fn(async () => new Response('[]', { status: 200 }));
@@ -180,7 +206,8 @@ describe('Updates erkennen', () => {
       expect((await updates.status()).latest?.version).toBe('0.6.0');
       expect(fetch).not.toHaveBeenCalled();
 
-      updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: { ...t.ctx.config, production: true }, installed: '0.5.0' });
+      // Ohne NODE_ENV=test/development (z. B. in der CLI ohne NODE_ENV) zählt die Datei nicht – auch wenn sie gesetzt ist
+      updates = new UpdateService({ settings: t.ctx.settings, log: silentLog(), config: { ...t.ctx.config, updateTesting: false }, installed: '0.5.0' });
       await updates.check(true);
       expect(fetch).toHaveBeenCalledTimes(1);
     } finally {

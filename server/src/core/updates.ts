@@ -219,7 +219,8 @@ export class UpdateService {
     this.config = deps.config;
     this.installed = deps.installed ?? APP_VERSION;
     this.audit = deps.audit ?? (() => {});
-    const feed = !deps.config.production ? deps.config.updateFeed : null;
+    // Eigene Liste nur ausdrücklich zum Testen/Entwickeln (siehe `AppConfig.updateTesting`)
+    const feed = deps.config.updateTesting ? deps.config.updateFeed : null;
     this.fetchReleases = deps.fetchReleases ?? (feed ? async () => fromFeed(feed) : () => fetchFromGitHub(this.abort.signal));
   }
 

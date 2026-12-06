@@ -53,7 +53,13 @@ export interface AppConfig {
   projectDir: string;
   /** Nach neuen Versionen sehen (ELYSIUM_UPDATE_CHECK=false schaltet jede Anfrage nach außen ab) */
   updateCheck: boolean;
-  /** Releases aus dieser JSON-Datei statt von GitHub (ELYSIUM_UPDATE_FEED, nur außerhalb des Produktivbetriebs) */
+  /**
+   * Update-Assistent zum Testen/Entwickeln gelockert – nur mit NODE_ENV=test oder development (nicht schon, wenn
+   * NODE_ENV fehlt: In der CLI ist es meist leer): eigene Liste der Releases (ELYSIUM_UPDATE_FEED) und Downloads von
+   * jeder https-Adresse. Sonst nur die Releases auf GitHub.
+   */
+  updateTesting: boolean;
+  /** Releases aus dieser JSON-Datei statt von GitHub (ELYSIUM_UPDATE_FEED, nur mit `updateTesting`) */
   updateFeed: string | null;
   /**
    * Probelauf einer neuen Version vor dem Update (ELYSIUM_TRIAL=1, setzt der Update-Ablauf): an einer Kopie der
@@ -80,6 +86,7 @@ export function parseTrustProxy(value: string | undefined): boolean | string {
 
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const env = process.env;
+  const updateTesting = env.NODE_ENV === 'test' || env.NODE_ENV === 'development';
   const dataDir = path.resolve(overrides.dataDir ?? env.ELYSIUM_DATA_DIR ?? path.join(ROOT_DIR, 'data'));
   return {
     dataDir,
@@ -100,7 +107,8 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     launcher: env.ELYSIUM_LAUNCHER === '1',
     projectDir: ROOT_DIR,
     updateCheck: env.ELYSIUM_UPDATE_CHECK !== 'false',
-    updateFeed: env.ELYSIUM_UPDATE_FEED && env.NODE_ENV !== 'production' ? path.resolve(env.ELYSIUM_UPDATE_FEED) : null,
+    updateTesting,
+    updateFeed: env.ELYSIUM_UPDATE_FEED && updateTesting ? path.resolve(env.ELYSIUM_UPDATE_FEED) : null,
     trial: env.ELYSIUM_TRIAL === '1',
     ...overrides,
   };

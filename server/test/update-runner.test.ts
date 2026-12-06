@@ -542,7 +542,7 @@ describe('Probelauf mit echtem Server', () => {
     expect(exit).toHaveBeenCalledWith(75);
     // Der echte Server des Probelaufs lief mit eigenem Datenordner und eigenem Extension-Ordner
     const opts = trial.mock.calls[0]![0];
-    expect(opts.env).toMatchObject({ ELYSIUM_TRIAL: '1', ELYSIUM_DATA_DIR: path.join(updates, 'trial'), ELYSIUM_SKIP_ENV_FILE: '1', ELYSIUM_UPDATE_CHECK: 'false' });
+    expect(opts.env).toMatchObject({ NODE_ENV: 'production', ELYSIUM_TRIAL: '1', ELYSIUM_DATA_DIR: path.join(updates, 'trial'), ELYSIUM_SKIP_ENV_FILE: '1', ELYSIUM_UPDATE_CHECK: 'false' });
     expect(opts.env.ELYSIUM_LAUNCHER).toBeUndefined();
     expect(await trial.mock.results[0]!.value).toEqual({ ok: true, navigationOk: true, extensionErrors: [] });
     expect(fs.existsSync(path.join(updates, 'trial'))).toBe(false);
@@ -586,8 +586,8 @@ describe('Herunterladen', () => {
   it('nur https, im Produktivbetrieb nur von den Releases auf GitHub', async () => {
     const file = path.join(tmp(), 'x');
     const signal = new AbortController().signal;
-    const fails = async (production: boolean, url: string) => {
-      const err = await defaultDownload(production)(url, file, signal).then(() => null, (e: unknown) => e);
+    const fails = async (strict: boolean, url: string) => {
+      const err = await defaultDownload(strict)(url, file, signal).then(() => null, (e: unknown) => e);
       expect(err).toBeInstanceOf(UpdateError);
       expect((err as UpdateError).code).toBe('download');
     };
@@ -609,7 +609,7 @@ describe('Herunterladen', () => {
     expect(allowedDownloadUrl(`${prefix}v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz`, true)?.href).toBe(`${prefix}v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz`);
     expect(allowedDownloadUrl(`${prefix}v0.6.0/./manifest.json`, true)?.href).toBe(`${prefix}v0.6.0/manifest.json`);
     expect(allowedDownloadUrl(`${prefix}../../../../evil/repo/releases/download/v1/x.tar.gz`, true)).toBeNull();
-    // Außerhalb des Produktivbetriebs (eigener Feed): jede https-Adresse
+    // Nur mit NODE_ENV=test/development (eigener Feed): jede https-Adresse
     expect(allowedDownloadUrl('https://example.com/elysium-cms-1.0.0.tar.gz', false)?.href).toBe('https://example.com/elysium-cms-1.0.0.tar.gz');
   });
 });

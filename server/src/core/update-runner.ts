@@ -33,7 +33,7 @@ import { readLastRun, updatesDirOf, type LastRun, type ReleaseInfo, type UpdateP
  * schiefging (Ausgabe von tar, npm, dem Probelauf), steht nur im Server-Log.
  */
 
-/** Nur von hier lädt der Update-Ablauf im Produktivbetrieb herunter */
+/** Nur von hier lädt der Update-Ablauf herunter (außer mit NODE_ENV=test/development) */
 export const DOWNLOAD_PREFIX = 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/';
 /** So lange darf die neue Version im Probelauf brauchen, bis sie antwortet */
 const TRIAL_TIMEOUT_MS = 60_000;
@@ -254,10 +254,11 @@ const MAX_REDIRECTS = 5;
 /**
  * Darf von dieser Adresse heruntergeladen werden? Geprüft wird die Adresse so, wie `fetch` sie aufruft – also nach
  * dem Auflösen von `..`/`%2e%2e` –, nicht der rohe Text. Nur https, ohne Benutzername/Passwort, ohne kodierte Zeichen
- * im Pfad (Release-Dateien heißen schlicht, `%2f` könnte ein Server sonst als `/` lesen). Im Produktivbetrieb
- * zusätzlich nur von den Releases auf GitHub. Gibt die normalisierte Adresse zurück – oder null.
+ * im Pfad (Release-Dateien heißen schlicht, `%2f` könnte ein Server sonst als `/` lesen). Mit `strict` (immer, außer
+ * mit NODE_ENV=test oder development – siehe `AppConfig.updateTesting`) zusätzlich nur von den Releases auf GitHub.
+ * Gibt die normalisierte Adresse zurück – oder null.
  */
-export function allowedDownloadUrl(url: string, production: boolean): URL | null {
+export function allowedDownloadUrl(url: string, strict: boolean): URL | null {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -265,7 +266,7 @@ export function allowedDownloadUrl(url: string, production: boolean): URL | null
     return null;
   }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.pathname.includes('%')) return null;
-  if (production && !(parsed.origin === new URL(DOWNLOAD_PREFIX).origin && parsed.href.startsWith(DOWNLOAD_PREFIX))) return null;
+  if (strict && !(parsed.origin === new URL(DOWNLOAD_PREFIX).origin && parsed.href.startsWith(DOWNLOAD_PREFIX))) return null;
   return parsed;
 }
 
@@ -277,9 +278,9 @@ export function allowedDownloadUrl(url: string, production: boolean): URL | null
  * angefragte Adresse; Weiterleitungen werden von Hand verfolgt (höchstens 5) und müssen https bleiben. Dass der
  * Inhalt stimmt, sichern danach die Prüfsumme und das Manifest.
  */
-export function defaultDownload(production: boolean) {
+export function defaultDownload(strict: boolean) {
   return async (url: string, file: string, signal: AbortSignal) => {
-    let target = allowedDownloadUrl(url, production);
+    let target = allowedDownloadUrl(url, strict);
     if (!target) throw new UpdateError('download', `Adresse nicht erlaubt: ${url}`);
     const abort = AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]);
     let res: Response;
@@ -465,7 +466,8 @@ export class UpdateRunner {
     options: Partial<UpdateRunnerOptions> = {},
   ) {
     this.opts = {
-      download: options.download ?? defaultDownload(deps.config.production),
+      // Von beliebigen https-Adressen nur ausdrücklich zum Testen/Entwickeln – sonst (auch in der CLI ohne NODE_ENV) nur von GitHub
+      download: options.download ?? defaultDownload(!deps.config.updateTesting),
       install: options.install ?? ((dir, signal) => defaultInstall(dir, signal, deps.log)),
       trial: options.trial ?? runTrialServer,
       exit: options.exit ?? ((code) => process.exit(code)),
@@ -893,6 +895,8 @@ export class UpdateRunner {
   private trialEnv(dataDir: string, extensionsDir: string): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
+      // Wie unter dem Wächter: im Produktivbetrieb (die CLI läuft oft ohne NODE_ENV)
+      NODE_ENV: 'production',
       ELYSIUM_TRIAL: '1',
       ELYSIUM_DATA_DIR: dataDir,
       ELYSIUM_EXTENSIONS_DIR: extensionsDir,
