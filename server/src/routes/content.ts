@@ -419,8 +419,13 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     let translated = 0;
     if (translations) {
       for (const { page, t } of draftTranslations(req)) {
-        ctx.translations.upsertPage(page.id, t.lang, { title: t.title, slug: t.slug, meta: t.meta, status: 'published' }, auth.user.id);
-        translated++;
+        // Wie bei den Seiten: Ein Konflikt (z. B. belegter Pfad) hält die übrigen nicht auf, sondern steht in der Antwort
+        try {
+          ctx.translations.upsertPage(page.id, t.lang, { title: t.title, slug: t.slug, meta: t.meta, status: 'published' }, auth.user.id);
+          translated++;
+        } catch (err) {
+          failed.push({ title: t.title, message: err instanceof Error ? err.message.slice(0, 200) : 'Unbekannter Fehler' });
+        }
       }
     }
     ctx.audit(req, 'page.publish', 'page', null, `Alle veröffentlicht: ${done.length} Seiten${translated ? `, ${translated} Übersetzungen` : ''}`);

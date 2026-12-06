@@ -418,3 +418,26 @@ describe('Pfade in anderen Sprachen (CONT-10)', () => {
     expect(c.slug).not.toBe('products');
   });
 });
+
+describe('Alle veröffentlichen mit Übersetzungen (CONT-11)', () => {
+  it('macht bei einem Pfadkonflikt mit den übrigen Übersetzungen weiter und meldet ihn', async () => {
+    t = await createTestApp();
+    await languages();
+    const a = await page('A');
+    const b = await page('B');
+    const c = await page('C');
+    expect((await api('PUT', `/api/admin/pages/${c.id}/translations/en`, { title: 'C en', slug: 'c-en', status: 'draft', meta: {} })).statusCode).toBe(200);
+    // Bestand aus älteren Ständen: zwei Entwürfe mit demselben Pfad
+    const insert = t.ctx.db.prepare("INSERT INTO page_translations (page_id, lang, title, slug, meta, status, updated_at) VALUES (?, 'en', ?, 'same', '{}', 'draft', ?)");
+    insert.run(a.id, 'A en', new Date().toISOString());
+    insert.run(b.id, 'B en', new Date().toISOString());
+
+    const res = await api('POST', '/api/admin/pages/publish-all', { translations: true });
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json() as { published: number; translations: number; failed: { title: string; message: string }[] };
+    expect(body.published).toBe(3);
+    expect(body.translations).toBe(1);
+    expect(body.failed.map((f) => f.title).sort()).toEqual(['A en', 'B en']);
+    expect(t.ctx.translations.page(c.id, 'en')!.status).toBe('published');
+  });
+});
