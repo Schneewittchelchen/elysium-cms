@@ -67,7 +67,7 @@ Was der Server dabei für dich auflöst:
 
 ### Mehrsprachigkeit
 
-Sprachen legst du unter **Einstellungen → Sprachen** an; die erste ist die Standardsprache. Baum und Reihenfolge der Elemente teilen sich alle Sprachen (wie in TYPO3) – übersetzt werden Titel, Slug, SEO und die Inhalte der Elemente.
+Sprachen legst du unter **Einstellungen → Sprachen** an; die erste ist die Standardsprache. Baum und Reihenfolge der Elemente teilen sich alle Sprachen (wie in TYPO3) – übersetzt werden Titel, Slug, SEO und die Inhalte der Elemente. Pfade sind in jeder Sprache eindeutig; eine Seite ohne Übersetzung belegt dort den Pfad mit ihrem Slug der Standardsprache. Eine Adresse, die in einer Sprache schon belegt ist, wird deshalb abgelehnt – neue Seiten mit automatischem Slug weichen aus („produkte-2“).
 
 ```bash
 curl http://localhost:4000/page/en/products     # englische Fassung
@@ -81,7 +81,7 @@ curl http://localhost:4000/page/en/products     # englische Fassung
 
 **Alle veröffentlichen:** Im Seitenbaum über „…“ → „Alle veröffentlichen“ gehen alle Seiten mit offenen Änderungen (im eigenen Bereich) auf einmal online, Übersetzungs-Entwürfe auf Wunsch mit. Seiten mit festem Termin bleiben unberührt (`GET`/`POST /api/admin/pages/publish-all`).
 
-Die gewählte Sprache bleibt beim Wechsel der Seite erhalten. Im Seiten-Editor wählst du oben rechts die Sprache (eine Auswahlliste, die zu jeder Sprache sagt, wie weit sie ist). Sind die KI-Funktionen eingeschaltet, steht in jeder Übersetzung über den Inhalten „Mit KI übersetzen“. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
+Die gewählte Sprache bleibt beim Wechsel der Seite erhalten. Im Seiten-Editor wählst du oben rechts die Sprache (eine Auswahlliste, die zu jeder Sprache sagt, wie weit sie ist). Sind die KI-Funktionen eingeschaltet, steht in jeder Übersetzung über den Inhalten „Mit KI übersetzen“. Fehlt eine Übersetzung, wird (abschaltbar) die Standardsprache ausgeliefert – ebenso, solange die Übersetzung der Seite noch ein Entwurf ist: Übersetzte Element-Texte erscheinen erst, wenn die Übersetzung der Seite veröffentlicht ist. Jede Seitenantwort enthält `page.lang` und `page.alternates` (alle Sprachfassungen mit Pfad – für `hreflang`).
 
 ### Weiterleitungen
 
@@ -229,7 +229,7 @@ navigator.sendBeacon('https://cms.example.com/api/delivery/visit', JSON.stringif
 
 ### Live-Updates
 
-Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Elysium CMS meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Am einfachsten mit dem mitgelieferten Skript:
+Damit Besucher Veröffentlichtes sofort sehen, ohne neu zu laden, hält das Frontend einen Kanal zum Backend offen: `GET /api/delivery/events` (Server-Sent Events). Elysium CMS meldet dort `change` mit `{ event, pageId, path }`, sobald eine Seite veröffentlicht, zurückgezogen, verschoben, umbenannt oder gelöscht wird – nie Inhalte, und nichts über Entwürfe. Ist die Seite für Besucher (noch) nicht zu sehen – etwa mit späterem „Online ab“ oder unter einer Entwurfsseite –, kommt das Ereignis ohne `pageId` und `path` (beide `null`); das Frontend lädt dann einfach neu. Am einfachsten mit dem mitgelieferten Skript:
 
 ```html
 <script src="https://cms.example.com/live.js"></script>
@@ -320,7 +320,7 @@ Mitgeliefert werden: Kennzahlen, Schnellzugriff, Zuletzt bearbeitet, Noch nicht 
 
 - **Verschieben:** Seite ziehen und auf eine andere fallen lassen. Oberes Drittel = davor, Mitte = hinein, unteres Drittel = dahinter. Ganz unten erscheint beim Ziehen eine Zone „Auf oberste Ebene“.
 - **Anlegen:** `+` an einer Seite (Unterseite) oder `Neu` oben. Typen: *Seite*, *Ordner* (nur Gruppierung, nicht abrufbar), *Link* (Weiterleitung).
-- **Menü `…`:** Unterseite / Seite danach anlegen, duplizieren, veröffentlichen, JSON ansehen, löschen.
+- **Menü `…`:** Unterseite / Seite danach anlegen, duplizieren, veröffentlichen, JSON ansehen, löschen. Beim Duplizieren kommen die Übersetzungen mit – die der Seite als Entwurf mit eigener Adresse („…-kopie“).
 - Grüner Punkt = live, oranger Ring = Entwurf. Durchgestrichenes Auge = in Navigation versteckt.
 
 **Seite auswählen:** Überall, wo eine Seite gewählt wird (Link-Felder, Ziel einer Weiterleitung, Ziel beim Import), öffnet sich der Seitenbaum als Dialog – aufklappbar, mit Suche nach Titel oder Pfad – statt eines langen Dropdowns.
@@ -407,7 +407,9 @@ Beides liegt unter **Bausteine** und wird dort eingefügt, wo man auch neue Elem
 - **Vorlagen** sind gespeicherte Elemente – einzelne (Menü ··· am Element → „Als Vorlage speichern“) oder der Inhalt einer ganzen Seite (Menü ··· im Seitenbaum). Beim Einfügen entstehen **eigenständige Kopien** samt Einstellungen und Übersetzungen; die Vorlage hängt nicht an ihrer Quelle. Neue Seiten können mit einer Seiten-Vorlage starten. Gibt es einen Inhaltstyp nicht mehr, wird nur dieses Element übersprungen.
 - **Globale Blöcke** werden an **einer** Stelle gepflegt und erscheinen auf jeder Seite, die sie zeigt (z. B. ein Kontakt-Band). Auf der Seite steht dafür ein gewöhnliches Element, das auf den Block zeigt (`settings.blockId`); Typ und Inhalt nimmt die Auslieferung vom Block – auch bei bereits veröffentlichten Seiten, ohne dass sie neu veröffentlicht werden müssen. Frontends merken davon nichts: Sie bekommen ein normales Element. Sichtbarkeit, Zeitfenster und Sprungmarke bleiben je Seite einstellbar.
 
-Weil ein Block sofort überall wirkt, ändert ihn nur, wer veröffentlichen darf (`pages.publish`) – und wer auf Seitenbereiche beschränkt ist, nur solange der Block nirgends außerhalb davon steht. Einfügen darf ihn jeder, der Seiten bearbeitet. „Vom Block lösen“ macht aus dem Element wieder ein eigenständiges mit demselben Inhalt; wird ein Block gelöscht, passiert das auf allen Seiten.
+Weil ein Block sofort überall wirkt, ändert ihn nur, wer veröffentlichen darf (`pages.publish`) – und wer auf Seitenbereiche beschränkt ist, nur solange der Block nirgends außerhalb davon steht, weder im Arbeitsstand noch in der Live-Version einer Seite. Einfügen darf ihn jeder, der Seiten bearbeitet.
+
+**Seitenbereiche:** Vorlagen von Personen ohne Seitenbereich sind für alle geteilt – wie bisher. Vorlagen von Personen *mit* Seitenbereich können Entwürfe aus diesem Bereich enthalten: Wer selbst auf Seitenbereiche beschränkt ist, sieht sie nur, wenn sie aus einer Seite seines Bereichs stammen oder er sie selbst gespeichert hat. Ob eine Vorlage geteilt ist, wird beim Speichern festgehalten; eine spätere Rollenänderung ändert daran nichts. (Update auf 0.6.1: Ältere Vorlagen haben diesen Vermerk nicht – sie gelten als geteilt, solange die Person, die sie gespeichert hat, aktiv ist, Seitenrechte hat und keinen Seitenbereich. Bekommt ein Admin später einen Seitenbereich oder verliert er seine Rollen, sind seine älteren Vorlagen nur noch für ihn und Personen ohne Seitenbereich zu sehen.) Umbenennen und löschen darf eine Vorlage, wer sie gespeichert hat oder auf alle Seiten zugreift. Steht ein globaler Block nur auf unveröffentlichten Seiten außerhalb des Bereichs, bekommt er dessen Inhalt nicht zu sehen (`locked: true`, `data` leer) und kann ihn nicht einfügen; sobald der Block auf einer öffentlichen Seite steht oder in seinem Bereich verwendet wird, ist er für ihn wie gewohnt da. „Vom Block lösen“ macht aus dem Element wieder ein eigenständiges mit demselben Inhalt; wird ein Block gelöscht, passiert das auf allen Seiten.
 
 API: `GET/POST /api/admin/templates`, `POST /api/admin/pages/:id/elements/from-template`, `GET/POST/PATCH/DELETE /api/admin/blocks`, `POST /api/admin/pages/:id/elements/from-block`.
 
@@ -415,9 +417,9 @@ API: `GET/POST /api/admin/templates`, `POST /api/admin/pages/:id/elements/from-t
 
 Eine **Veröffentlichung** bündelt Seiten und Datensätze, die zusammen online gehen sollen – etwa alle Seiten einer Kampagne. Hinzufügen kann man unter **Veröffentlichungen** oder direkt im Editor (Status der Seite → „Gemeinsam veröffentlichen“). Im Code und in der API heißt das `releases`. Die Liste zeigt vorab, was das Veröffentlichen bewirkt: *geht online*, *wird aktualisiert* oder *keine Änderung*.
 
-- **Jetzt veröffentlichen** oder einen **Termin** setzen. Veröffentlicht wird der Arbeitsstand, den die Einträge in dem Moment haben.
+- **Jetzt veröffentlichen** oder einen **Termin** setzen. Veröffentlicht wird der Arbeitsstand, den die Einträge in dem Moment haben. Solange ein Termin gesetzt ist, ändert die Seiten darin (Elemente, Übersetzungen, Eigenschaften, Verschieben, Verwerfen, Version laden) nur, wer `pages.publish` hat, die Datensätze darin nur, wer `records.publish` hat – auch über MCP und die Inhalte-Schnittstelle für Extensions (`ctx.content`, wenn eine `userId` mitkommt). So geht zum Termin nichts mit online, was jemand ohne dieses Recht nach der Planung eingetragen hat. Wer das Recht nicht hat, sieht im Seiten- bzw. Datensatz-Editor einen Hinweis mit Termin und der Person, die geplant hat; dieselben Angaben stehen in der Meldung, falls er doch speichert (`GET /api/admin/releases/for/:kind/:id` liefert dafür `publishAt` und `scheduledBy`).
 - **Ganz oder gar nicht:** Erst wird alles geprüft (Rechte, Seitenbereiche, Pflichtfelder der Datensätze, Einsprüche von Extensions), dann in einer Transaktion geschrieben. Scheitert ein Eintrag, geht nichts online.
-- **Rechte:** Sammeln darf, wer Seiten bearbeitet (im eigenen Bereich). Veröffentlichen und planen braucht `pages.publish`, mit Datensätzen zusätzlich `records.publish`. Eine geplante Veröffentlichung ändert oder löscht nur, wer veröffentlichen darf.
+- **Rechte:** Sammeln darf, wer Seiten bearbeitet (im eigenen Bereich). Veröffentlichen und planen braucht `pages.publish`, mit Datensätzen zusätzlich `records.publish`. Eine geplante Veröffentlichung ändert oder löscht nur, wer veröffentlichen darf; einen Datensatz nimmt in sie nur auf, wer `records.publish` hat. Eine Veröffentlichung ohne Termin umbenennen, Einträge herausnehmen oder löschen darf, wer sie angelegt hat, wer `pages.publish` hat oder wer auf alle Seiten zugreift. Seiten außerhalb des eigenen Bereichs nimmt niemand mit Seitenbereich heraus, und eine Veröffentlichung mit solchen Seiten löscht er nicht.
 - **Termine** prüft der Server alle 20 Sekunden (und beim Start). Sie laufen mit den Rechten des Kontos, das den Termin gesetzt hat – so, wie sie *dann* sind. Klappt es nicht (Konto deaktiviert, Recht entzogen, Pflichtfeld fehlt), bleibt die Veröffentlichung offen, der Termin wird entfernt und der Grund steht dort und im Verlauf.
 
 Jede Seite bekommt dabei eine Version mit dem Vermerk „Veröffentlichung „Name““; Webhooks und Live-Updates feuern wie beim einzelnen Veröffentlichen.
@@ -446,8 +448,8 @@ Ordner sind reine Ordnung fürs Backend: Adressen der Dateien und die Delivery-A
 Gelöschte **Seiten** (samt Unterseiten, Elementen, Übersetzungen, Versionen und Weiterleitungen) und **Datensätze** landen 30 Tage im **Papierkorb** und lassen sich von dort vollständig wiederherstellen – mit ihren alten IDs, sodass Links aus anderen Seiten und Seitenbereiche von Rollen wieder stimmen.
 
 - War etwas veröffentlicht, kommt es nur dann wieder öffentlich zurück, wenn du veröffentlichen darfst – sonst als Entwurf.
-- Gibt es die frühere übergeordnete Seite nicht mehr, landet die Seite auf der obersten Ebene; ist ihr Pfad inzwischen belegt, bekommt sie einen neuen Slug. Beides steht in der Meldung.
-- „Endgültig löschen“ und „Papierkorb leeren“ gibt es für alle, die löschen dürfen; nach 30 Tagen räumt der Papierkorb sich selbst auf.
+- Gibt es die frühere übergeordnete Seite nicht mehr (oder ist sie inzwischen ein Link), landet die Seite auf der obersten Ebene; ist ihr Pfad inzwischen belegt, bekommt sie einen neuen Slug. Beides steht in der Meldung. Hat inzwischen eine andere Seite die übersetzte Adresse der zurückgeholten (z. B. `/en/products`), bekommt die zurückgeholte Übersetzung eine freie Adresse (`products-2`) und wird Entwurf – auch das steht in der Meldung. Wer auf Seitenbereiche beschränkt ist, kann eine Seite nur in seinen Bereich zurückholen – würde sie außerhalb landen, lehnt Elysium CMS ab, und jemand mit Zugriff auf alle Seiten muss sie wiederherstellen.
+- „Endgültig löschen“ und „Papierkorb leeren“ gibt es für alle, die löschen dürfen; nach 30 Tagen räumt der Papierkorb sich selbst auf. Einen veröffentlichten Datensatz löschen (und endgültig löschen) darf nur, wer `records.publish` hat – Löschen nimmt ihn sofort offline, wie „Zurückziehen“.
 
 Dateien aus der Medienverwaltung wandern nicht in den Papierkorb – sie werden direkt gelöscht.
 
@@ -517,7 +519,7 @@ Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seit
 - **Hinzufügen:** hängt die importierten Seiten als Entwürfe unter eine Zielseite
 - **Alles ersetzen:** z. B. um Staging nach Live zu übertragen
 
-IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben. Eine Importdatei gilt als nicht vertrauenswürdig: Alles darin läuft durch dieselben Prüfungen wie beim normalen Speichern (Felddefinitionen, Richtext-Whitelist, erlaubte Link-Schemata, Slugs).
+IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben. Globale Blöcke wandern nicht mit: Elemente, die im Export auf einen Block zeigten, kommen als gewöhnliche Elemente mit ihrem letzten Inhalt an. Ist eine übersetzte Adresse schon belegt (etwa beim Hinzufügen des eigenen Exports), bekommt die importierte Übersetzung eine freie Adresse und wird Entwurf; die Meldung nennt die Anzahl (`translationsMoved`). Eine Importdatei gilt als nicht vertrauenswürdig: Alles darin läuft durch dieselben Prüfungen wie beim normalen Speichern (Felddefinitionen, Richtext-Whitelist, erlaubte Link-Schemata, Slugs).
 
 ```bash
 npm run cli -- export sicherung.json --files

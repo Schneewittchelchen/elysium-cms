@@ -4,7 +4,8 @@ import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
 import { badRequest, forbidden } from '../lib/errors';
 import { emptyData, normalizeData, normalizeDataLoose } from '../content/fields';
-import type { BlockRecord } from '../content/library';
+import type { BlockRecord, TemplateInfo } from '../content/library';
+import { loadAuthUser } from '../auth/session';
 import { parseId } from './helpers';
 
 const nameSchema = z.string().trim().min(1, 'Name fehlt').max(120);
@@ -21,6 +22,8 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
   };
   const contentPage = (req: FastifyRequest, pageId: number) => {
     const page = assertPage(req, pageId);
+    // Gehört die Seite zu einer geplanten Veröffentlichung, fügt bis zum Termin nur ein, wer veröffentlichen darf
+    ctx.releases.assertChangeable('page', page.id, (p) => authOf(req).can(p));
     if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
     return page;
   };
@@ -35,7 +38,41 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ---------------------------------------------------------------- Vorlagen
 
-  app.get('/api/admin/templates', { preHandler: guard('pages.view') }, async () => library.templates());
+  /**
+   * Vorlagen von Personen ohne Seitenbereich gelten als geteilt: Jeder sieht und verwendet sie (wie vor 0.6.1). Eine
+   * Vorlage von jemandem mit Seitenbereich kann Entwürfe aus diesem Bereich enthalten – wer selbst auf Seitenbereiche
+   * beschränkt ist, sieht sie nur, wenn ihre Seite in seinem Bereich liegt (oder er sie gespeichert hat).
+   * Ob geteilt, wird beim Speichern festgehalten – eine spätere Rollenänderung macht eine Bereichsvorlage nie öffentlich.
+   */
+  const unrestrictedEditor = (user: { pageMounts: number[] | null; permissions: string[] } | null) =>
+    !!user && user.pageMounts === null && user.permissions.some((p) => p === '*' || p.startsWith('pages.'));
+  /** Nur für Vorlagen von vor 0.6.1 (ohne Vermerk): Hat die Person, die sie gespeichert hat, *heute* keinen Seitenbereich? */
+  const legacyShared = (cache: Map<number, boolean>, creatorId: number | null) => {
+    if (creatorId === null) return false;
+    let shared = cache.get(creatorId);
+    if (shared === undefined) cache.set(creatorId, (shared = unrestrictedEditor(loadAuthUser(ctx.db, creatorId))));
+    return shared;
+  };
+  const templateVisible = (req: FastifyRequest, t: TemplateInfo, cache = new Map<number, boolean>()) => {
+    const { user } = authOf(req);
+    if (user.pageMounts === null || t.createdById === user.id) return true;
+    if (t.shared ?? legacyShared(cache, t.createdById)) return true;
+    return t.sourcePageId !== null && pages.exists(t.sourcePageId) && pages.isWithin(t.sourcePageId, user.pageMounts);
+  };
+  /** Umbenennen und löschen: wer die Vorlage gespeichert hat oder auf alle Seiten zugreift */
+  const manageableTemplate = (req: FastifyRequest, id: number) => {
+    const t = library.template(id);
+    const { user } = authOf(req);
+    if (user.pageMounts !== null && t.createdById !== user.id) {
+      throw forbidden('Diese Vorlage hat jemand anderes gespeichert – umbenennen oder löschen kann sie nur diese Person oder wer auf alle Seiten zugreift.');
+    }
+    return t;
+  };
+
+  app.get('/api/admin/templates', { preHandler: guard('pages.view') }, async (req) => {
+    const cache = new Map<number, boolean>();
+    return library.templates().filter((t) => templateVisible(req, t, cache));
+  });
 
   /** Elemente einer Seite als Vorlage ablegen – einzelne (`elementIds`) oder die ganze Seite */
   app.post('/api/admin/templates', { preHandler: guard('pages.edit') }, async (req) => {
@@ -45,18 +82,18 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
     const page = assertPage(req, input.pageId);
     const captured = library.capture(page.id, input.elementIds);
     if (captured.length === 0) throw badRequest(input.elementIds ? 'Diese Elemente gibt es auf der Seite nicht (mehr).' : 'Diese Seite hat noch keine Inhalte, die sich als Vorlage speichern ließen.');
-    const template = library.createTemplate(input.name, input.elementIds ? 'element' : 'page', captured, uid(req));
+    const template = library.createTemplate(input.name, input.elementIds ? 'element' : 'page', captured, uid(req), page.id, unrestrictedEditor(authOf(req).user));
     ctx.audit(req, 'template.create', 'template', template.id, `Vorlage „${template.name}“ gespeichert (${captured.length} Element(e) von „${page.title}“)`);
     return template;
   });
 
   app.patch('/api/admin/templates/:id', { preHandler: guard('pages.edit') }, async (req) => {
     const { name } = z.object({ name: nameSchema }).parse(req.body);
-    return library.renameTemplate(parseId(req), name);
+    return library.renameTemplate(manageableTemplate(req, parseId(req)).id, name);
   });
 
   app.delete('/api/admin/templates/:id', { preHandler: guard('pages.edit') }, async (req) => {
-    const t = library.deleteTemplate(parseId(req));
+    const t = library.deleteTemplate(manageableTemplate(req, parseId(req)).id);
     ctx.audit(req, 'template.delete', 'template', t.id, `Vorlage „${t.name}“ gelöscht`);
     return { ok: true };
   });
@@ -66,13 +103,15 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
     const page = contentPage(req, parseId(req));
     const input = z.object({ templateId: z.number().int().positive(), index: z.number().int().min(0).optional() }).parse(req.body);
     const template = library.template(input.templateId);
+    if (!templateVisible(req, template)) throw forbidden('Diese Vorlage stammt von einer Seite außerhalb deines Bereichs.');
     const langs = otherLanguages();
     const usable = template.elements.flatMap((e) => {
       const type = contentTypes.get(e.type);
       if (!type || type.kind !== 'element') return [];
       // Der Block einer Vorlage kann inzwischen gelöscht sein – dann bleibt ein gewöhnliches Element
       const settings = { ...e.settings };
-      if (settings.blockId && !library.block(settings.blockId)) delete settings.blockId;
+      // Ebenso ein Block, dessen Inhalt dieser Benutzer nicht sehen darf (er käme sonst über die Verknüpfung herein)
+      if (settings.blockId && (!library.block(settings.blockId) || blockLocked(req, settings.blockId))) delete settings.blockId;
       return [{ type, entry: e, settings }];
     });
     if (usable.length === 0) throw badRequest('Die Inhaltstypen dieser Vorlage gibt es nicht mehr.');
@@ -100,21 +139,57 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ---------------------------------------------------------------- Globale Blöcke
 
-  /** Seiten, auf denen ein Block steht – nur die, die man selbst sehen darf, aber die Anzahl aller */
-  const describe = (req: FastifyRequest, block: BlockRecord, pageIds: number[]) => {
+  /**
+   * Seiten, auf denen ein Block steht: im Arbeitsstand und in Live-Versionen (die Auslieferung nimmt ihn auch dort).
+   * Die Live-Versionen zu durchsuchen kostet auf großen Websites Zeit – das geschieht höchstens einmal je Anfrage.
+   */
+  const livePagesOf = (blockId: number) => library.liveUsage(blockId).get(blockId) ?? [];
+  const blockPages = (blockId: number, live: number[]) => [...new Set([...library.usage(blockId).map((u) => u.pageId), ...live])];
+  const restricted = (req: FastifyRequest) => authOf(req).user.pageMounts !== null;
+
+  /**
+   * Inhalt eines Blocks verborgen? Für Benutzer mit Seitenbereich, wenn er nur auf Seiten außerhalb davon steht und dort
+   * noch nicht öffentlich ist – sonst lägen Entwürfe aus fremden Bereichen offen. Unbenutzte Blöcke sieht jeder.
+   */
+  const lockedFor = (req: FastifyRequest, pageIds: number[], livePageIds: number[], isPublic: (pageId: number) => boolean) => {
     const mounts = authOf(req).user.pageMounts;
-    const visible = pageIds.filter((id) => pages.isWithin(id, mounts));
-    return { ...block, usage: pageIds.length, pages: visible.map((id) => ({ id, title: pages.get(id)?.title ?? '' })) };
+    if (mounts === null || pageIds.length === 0) return false;
+    if (pageIds.some((id) => pages.isWithin(id, mounts))) return false;
+    // Steht er live auf einer öffentlichen Seite, ist sein Inhalt ohnehin für jeden zu sehen
+    return !livePageIds.some((id) => pages.get(id)?.status === 'published' && isPublic(id));
+  };
+  const publicCheck = () => {
+    const resolve = ctx.delivery.pathResolver();
+    return (pageId: number) => resolve(pageId) !== null;
+  };
+  const blockLocked = (req: FastifyRequest, blockId: number) => {
+    if (!restricted(req)) return false;
+    const live = livePagesOf(blockId);
+    return lockedFor(req, blockPages(blockId, live), live, publicCheck());
+  };
+
+  /** Seiten, auf denen ein Block steht – nur die, die man selbst sehen darf, aber die Anzahl aller */
+  const describe = (req: FastifyRequest, block: BlockRecord, pageIds: number[], livePageIds: number[] = [], isPublic = publicCheck()) => {
+    const mounts = authOf(req).user.pageMounts;
+    const all = [...new Set([...pageIds, ...livePageIds])];
+    const visible = all.filter((id) => pages.isWithin(id, mounts));
+    const locked = lockedFor(req, all, livePageIds, isPublic);
+    return {
+      ...block,
+      ...(locked ? { data: {}, translations: {}, locked: true } : {}),
+      usage: all.length,
+      pages: visible.map((id) => ({ id, title: pages.get(id)?.title ?? '' })),
+    };
   };
 
   /**
    * Ein Block wirkt sofort auf jeder Seite, die ihn zeigt – auch auf veröffentlichten. Ändern darf ihn deshalb nur,
    * wer veröffentlichen darf, und wer auf Seitenbereiche beschränkt ist, nur solange er nirgends außerhalb davon steht.
    */
-  const assertBlockScope = (req: FastifyRequest, blockId: number) => {
+  const assertBlockScope = (req: FastifyRequest, blockId: number, live?: number[]) => {
     const mounts = authOf(req).user.pageMounts;
     if (mounts === null) return;
-    if (library.usage(blockId).some((u) => !pages.isWithin(u.pageId, mounts))) {
+    if (blockPages(blockId, live ?? livePagesOf(blockId)).some((id) => !pages.isWithin(id, mounts))) {
       throw forbidden('Dieser Block steht auch auf Seiten außerhalb deines Bereichs – ändern kann ihn nur, wer auf alle Seiten zugreifen darf.');
     }
   };
@@ -129,7 +204,10 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/admin/blocks', { preHandler: guard('pages.view') }, async (req) => {
     const counts = library.usageCounts();
-    return library.blocks().map((b) => describe(req, b, counts.get(b.id) ?? []));
+    // Ein Durchgang durch alle Live-Versionen je Anfrage: Rechte (Seitenbereich) und Verwendung (z. B. vor dem Löschen)
+    const live = library.liveUsage();
+    const isPublic = publicCheck();
+    return library.blocks().map((b) => describe(req, b, counts.get(b.id) ?? [], live.get(b.id) ?? [], isPublic));
   });
 
   /** Neuer Block – leer (`type`) oder aus einem Element, das danach auf den Block zeigt (`elementId`) */
@@ -162,7 +240,8 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
   app.patch('/api/admin/blocks/:id', { preHandler: guard('pages.publish') }, async (req) => {
     const id = parseId(req);
     const block = library.requireBlock(id);
-    assertBlockScope(req, id);
+    const live = livePagesOf(id); // einmal: für die Bereichsprüfung und für die Meldung an die Frontends
+    assertBlockScope(req, id, live);
     const input = z
       .object({
         name: nameSchema.optional(),
@@ -184,10 +263,10 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
       }
     }
     const updated = library.updateBlock(id, { name: input.name, data, translations }, uid(req));
-    const pageIds = library.usage(id).map((u) => u.pageId);
+    const pageIds = blockPages(id, live);
     ctx.audit(req, 'block.update', 'block', id, `Globalen Block „${updated.name}“ geändert (auf ${new Set(pageIds).size} Seite(n))`);
     if (data !== undefined || translations !== undefined) announce(req, pageIds);
-    return describe(req, updated, [...new Set(pageIds)]);
+    return describe(req, updated, pageIds, live);
   });
 
   app.delete('/api/admin/blocks/:id', { preHandler: guard('pages.publish') }, async (req) => {
@@ -203,6 +282,7 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
     const page = contentPage(req, parseId(req));
     const input = z.object({ blockId: z.number().int().positive(), index: z.number().int().min(0).optional() }).parse(req.body);
     const block = library.requireBlock(input.blockId);
+    if (blockLocked(req, block.id)) throw forbidden('Dieser Block steht bisher nur auf unveröffentlichten Seiten außerhalb deines Bereichs – du kannst ihn deshalb noch nicht verwenden.');
     if (!contentTypes.get(block.type)) throw badRequest(`Inhaltstyp „${block.type}“ ist nicht verfügbar.`);
     const element = ctx.db.transaction(() => {
       const [el] = elements.insertMany(page.id, [{ type: block.type, data: block.data, hidden: false, settings: { blockId: block.id } }], input.index, uid(req));

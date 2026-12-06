@@ -5,6 +5,7 @@ import { PhArrowCounterClockwise, PhArrowLeft, PhCaretDown, PhCloudSlash, PhRock
 import FieldForm from '../../components/fields/FieldForm.vue';
 import PopMenu from '../../components/PopMenu.vue';
 import RecordVersions from '../../components/RecordVersions.vue';
+import ScheduledLock from '../../components/ScheduledLock.vue';
 import { ApiError, errorMessage, fieldErrors, http } from '../../lib/api';
 import { invalidateRecords, loadTypes, typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
@@ -207,6 +208,7 @@ const status = computed(() => (!live.value ? 'draft' : record.value?.contentChan
       </header>
 
       <div class="mx-auto max-w-[860px] px-12 pt-8 pb-24">
+        <ScheduledLock v-if="canEdit" kind="record" :id="record.id" class="mb-6" />
         <div v-if="conflict" class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[12px] bg-draft-soft px-5 py-3.5 text-[14px]">
           <PhWarning :size="18" class="shrink-0 text-draft" />
           <span v-if="conflict.self" class="min-w-0 flex-1">Du hast diesen Eintrag an anderer Stelle gespeichert (z. B. in einem anderen Tab), während er hier offen war.</span>

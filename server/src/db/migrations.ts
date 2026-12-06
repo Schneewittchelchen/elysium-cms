@@ -532,6 +532,25 @@ const migrations: Migration[] = [
       for (const r of rows) set.run(sourceHash(r.data), r.element_id, r.lang);
     },
   },
+  {
+    version: 22,
+    name: 'templates: remember the page they were saved from and whether they are shared',
+    up: /* sql */ `
+      -- Seite, aus der die Vorlage stammt (für Seitenbereiche); leer = vor dieser Version gespeichert.
+      -- Bewusst ohne Fremdschlüssel: Seiten aus dem Papierkorb kommen mit derselben ID zurück.
+      ALTER TABLE templates ADD COLUMN source_page_id INTEGER;
+      -- 1 = von jemandem ohne Seitenbereich gespeichert → für alle sichtbar; 0 = nur im Bereich; leer = vor dieser Version
+      ALTER TABLE templates ADD COLUMN shared INTEGER;
+    `,
+  },
+  {
+    version: 23,
+    name: 'release items: look up the releases of a page or record quickly',
+    up: /* sql */ `
+      -- Beim Speichern jeder Seite/jedes Datensatzes wird gefragt, ob er in einer geplanten Veröffentlichung steckt
+      CREATE INDEX release_items_item ON release_items(kind, item_id);
+    `,
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */

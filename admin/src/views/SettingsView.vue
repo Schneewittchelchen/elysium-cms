@@ -82,8 +82,9 @@ async function runImport() {
     fd.append('mode', importMode.value);
     if (importMode.value === 'merge' && importParent.value) fd.append('parentId', String(importParent.value));
     fd.append('file', importFile.value);
-    const res = await http.post<{ pages: number; elements: number; media: number; contentTypes: number }>('/api/admin/import', fd);
+    const res = await http.post<{ pages: number; elements: number; media: number; contentTypes: number; translationsMoved?: number }>('/api/admin/import', fd);
     toast.success(`Importiert: ${res.pages} Seiten, ${res.elements} Elemente, ${res.media} Dateien`);
+    if (res.translationsMoved) toast.success(`${res.translationsMoved} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.`);
     importFile.value = null;
     await loadPages();
   } catch (err) {

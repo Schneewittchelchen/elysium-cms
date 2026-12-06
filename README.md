@@ -35,7 +35,7 @@ What the AI can do is listed under [Features → AI](#features).
 - Content elements you define yourself – text, rich text, images, links, selects, repeaters, nested elements, references to records
 - Records (collections such as news, team members, products) with their own delivery endpoints
 - Working copy vs. live version: save without publishing, discard, version history and restore
-- Templates and global blocks (edit once, update everywhere), publications (publish several pages together, now or on a date), "publish all"
+- Templates and global blocks (edit once, update everywhere), publications (publish several pages together, now or on a date; while a date is set, only people who may publish can change the pages and records in it), "publish all"
 - Media library with folders, alt texts, focal point, on-the-fly image sizes and usage tracking
 - Trash, redirects, sitemap and robots.txt, full-text search, quality check (broken links, missing details)
 
@@ -61,7 +61,7 @@ What the AI can do is listed under [Features → AI](#features).
 - **Providers:** requests to AI providers go through the same guard as webhooks (no redirects, no internal addresses in production); a local model is reached with an address that literally says `localhost`, e.g. `http://localhost:11434/v1`. A saved API key is only sent to the provider and address it was entered for
 
 **Operations**
-- Roles and permissions, page areas (restrict a role to parts of the tree), optional 2FA and passkeys
+- Roles and permissions, page areas (restrict a role to parts of the tree; templates saved by area-restricted users and unpublished global blocks from other areas stay hidden – templates by users without an area restriction are shared with everyone, as before; area-restricted users' templates from before 0.6.1 are only visible to their creator and unrestricted users), optional 2FA and passkeys
 - Cookie-free visitor statistics, webhooks, live updates (Server-Sent Events)
 - One-click updates under **Settings → Update**: each release is verified, tried on a copy of your data and backed up first – if the new version doesn't come up, the previous one is back automatically
 - Automatic daily backups, export/import, CLI for installation and recovery
@@ -165,7 +165,7 @@ The response contains the page with its resolved elements (images with absolute 
 | `GET /api/delivery/records/:type` | Published records of a collection |
 | `GET /api/delivery/redirects` | All redirects |
 | `GET /api/delivery/types.ts` | TypeScript types generated from your content types |
-| `GET /api/delivery/events` | Live updates (Server-Sent Events) |
+| `GET /api/delivery/events` | Live updates (Server-Sent Events; `pageId`/`path` are `null` for pages visitors can't see yet) |
 | `GET /sitemap.xml`, `GET /robots.txt` | Generated automatically |
 
 Published pages are public by default; you can require a token under **Settings → API access**. Preview tokens also return drafts.

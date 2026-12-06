@@ -1,11 +1,15 @@
 import type { DB } from '../db/connection';
 import { now } from '../db/connection';
-import { notFound } from '../lib/errors';
+import { forbidden, notFound } from '../lib/errors';
 
 /**
  * Veröffentlichungen (im Code „releases“): Änderungen an mehreren Seiten und Datensätzen bündeln und gemeinsam veröffentlichen – sofort oder zu
  * einem Termin („Kampagne geht Montag um 9 live“). Eine Veröffentlichung merkt sich nur, *was* dazugehört; veröffentlicht
  * wird der Arbeitsstand, den die Einträge in dem Moment haben.
+ *
+ * Zum Termin geht das mit den Rechten der Person online, die geplant hat. Was zu einer geplanten Veröffentlichung gehört,
+ * ändert bis dahin deshalb nur, wer es auch selbst veröffentlichen dürfte (`assertChangeable`) – sonst ginge ungeprüft
+ * mit hinaus, was jemand ohne dieses Recht nach der Planung eingetragen hat.
  */
 
 export type ReleaseItemKind = 'page' | 'record';
@@ -132,10 +136,45 @@ export class ReleaseService {
     return rows.map((r) => this.toRelease(r));
   }
 
+  /** Die (früheste) geplante Veröffentlichung, zu der ein Eintrag gehört – oder null */
+  scheduledFor(kind: ReleaseItemKind, itemId: number): { id: number; name: string; publishAt: string; scheduledBy: string | null } | null {
+    return (
+      (this.db
+        .prepare(
+          `SELECT r.id, r.name, r.publish_at AS publishAt, u.name AS scheduledBy FROM releases r JOIN release_items i ON i.release_id = r.id
+             LEFT JOIN users u ON u.id = r.scheduled_by
+            WHERE r.status = 'open' AND r.publish_at IS NOT NULL AND i.kind = ? AND i.item_id = ? ORDER BY r.publish_at LIMIT 1`,
+        )
+        .get(kind, itemId) as { id: number; name: string; publishAt: string; scheduledBy: string | null } | undefined) ?? null
+    );
+  }
+
+  /**
+   * Gehört der Eintrag zu einer geplanten Veröffentlichung, ändert ihn bis zum Termin nur, wer ihn veröffentlichen darf.
+   * Erst wird nachgesehen, ob es überhaupt einen Termin gibt – `can` (lädt evtl. den Benutzer) nur, wenn ja.
+   */
+  assertChangeable(kind: ReleaseItemKind, itemId: number, can: (permission: string) => boolean) {
+    const planned = this.scheduledFor(kind, itemId);
+    if (!planned || can(kind === 'page' ? 'pages.publish' : 'records.publish')) return;
+    // Mit Zeitzone (Zeit des Servers, z. B. „MEZ“ oder „UTC“) – sonst wiche sie unbemerkt von der Anzeige im Editor ab
+    const when = new Date(planned.publishAt).toLocaleString('de-DE', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+    const who = planned.scheduledBy;
+    const ask = who ? `frag ${who} oder eine andere Person, die veröffentlichen darf` : 'frag eine Person, die veröffentlichen darf';
+    throw forbidden(
+      kind === 'page'
+        ? `Diese Seite ist für den ${when} geplant (Veröffentlichung „${planned.name}“${who ? `, von ${who}` : ''}). Bis dahin können sie nur Personen ändern, die Seiten veröffentlichen dürfen – ${ask}.`
+        : `Dieser Datensatz ist für den ${when} geplant (Veröffentlichung „${planned.name}“${who ? `, von ${who}` : ''}). Bis dahin können ihn nur Personen ändern, die Datensätze veröffentlichen dürfen – ${ask}.`,
+    );
+  }
+
   /** In welchen offenen Veröffentlichungen steckt ein Eintrag? (für den Hinweis im Editor) */
-  openFor(kind: ReleaseItemKind, itemId: number): { id: number; name: string; publishAt: string | null }[] {
+  openFor(kind: ReleaseItemKind, itemId: number): { id: number; name: string; publishAt: string | null; scheduledBy: string | null }[] {
     return this.db
-      .prepare("SELECT r.id, r.name, r.publish_at AS publishAt FROM releases r JOIN release_items i ON i.release_id = r.id WHERE r.status = 'open' AND i.kind = ? AND i.item_id = ? ORDER BY r.id")
-      .all(kind, itemId) as { id: number; name: string; publishAt: string | null }[];
+      .prepare(
+        `SELECT r.id, r.name, r.publish_at AS publishAt, CASE WHEN r.publish_at IS NULL THEN NULL ELSE u.name END AS scheduledBy
+           FROM releases r JOIN release_items i ON i.release_id = r.id LEFT JOIN users u ON u.id = r.scheduled_by
+          WHERE r.status = 'open' AND i.kind = ? AND i.item_id = ? ORDER BY r.id`,
+      )
+      .all(kind, itemId) as { id: number; name: string; publishAt: string | null; scheduledBy: string | null }[];
   }
 }

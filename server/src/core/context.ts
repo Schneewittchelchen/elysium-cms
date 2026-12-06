@@ -3,7 +3,8 @@ import type { AppConfig } from '../config';
 import type { DB } from '../db/connection';
 import { now } from '../db/connection';
 import { SettingsService } from './settings';
-import { PermissionRegistry } from '../auth/permissions';
+import { PermissionRegistry, grants } from '../auth/permissions';
+import { loadAuthUser } from '../auth/session';
 import { ExtensionManager } from '../extensions/manager';
 import type { ExtensionEvents, ExtensionGuards } from '../extensions/sdk';
 import { ContentTypeService, contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
@@ -90,11 +91,19 @@ export function createContext(
   const elements = new ElementService(db);
   const media = new MediaService(db, config.uploadsDir);
   const translations = new TranslationService(db, pages);
+  /** Alle Sprachen außer der Standardsprache */
+  const otherLanguages = () => {
+    const def = settings.defaultLanguage();
+    return settings.site().languages.map((l) => l.code).filter((c) => c !== def);
+  };
+  pages.setLanguagePathCheck((ids) => {
+    for (const code of otherLanguages()) translations.assertUniquePaths(code, ids);
+  });
   const versions = new VersionService(db);
   const records = new RecordService(db, (key) => contentTypes.get(key)?.fields ?? null);
   // Bestand/Import: veröffentlichte Seiten ohne Live-Version einfrieren
   if (settings.isInstalled()) versions.ensureLive();
-  const trash = new TrashService(db, pages, records);
+  const trash = new TrashService(db, pages, records, (ids) => translations.makeRoom(otherLanguages(), ids));
   const webhooks = new WebhookService(db, log, allowPrivateTargets, !config.trial);
   extensions.onAny((event, payload) => webhooks.dispatch(event, payload));
   const library = new LibraryService(db);
@@ -116,6 +125,16 @@ export function createContext(
   const before = <K extends keyof ExtensionGuards>(caller: string | null, event: K, payload: ExtensionGuards[K]['payload']) => extensions.runBeforeSync(event, payload, caller);
   /** Nachher-Ereignisse wie im Backend – erst nach dem laufenden (synchronen) Schreiben, also nach einer Transaktion */
   const after = <K extends keyof ExtensionEvents>(caller: string | null, event: K, payload: ExtensionEvents[K]) => queueMicrotask(() => void extensions.emit(event, payload, caller));
+  const releases = new ReleaseService(db);
+  /** Änderung im Namen eines Benutzers: Was zu einer geplanten Veröffentlichung gehört, ändert nur, wer es veröffentlichen darf */
+  const changeable = (kind: 'page' | 'record', id: number, userId: number | null | undefined) => {
+    if (userId == null) return; // ohne Benutzer handelt die Extension selbst
+    // Den Benutzer erst laden, wenn der Eintrag tatsächlich geplant ist (assertChangeable fragt dann erst nach)
+    releases.assertChangeable(kind, id, (p) => {
+      const user = loadAuthUser(db, userId);
+      return !!user && grants(user.permissions, p);
+    });
+  };
   extensions.setContentApi((caller) => ({
     pages: {
       list: () => pages.all(),
@@ -170,6 +189,7 @@ export function createContext(
           }
         }
         if (!title && !changed) return page;
+        changeable('page', id, opts?.userId);
         const updated = pages.update(id, { ...(title ? { title } : {}), ...(changed ? { meta } : {}) }, opts?.userId ?? null);
         after(caller, 'page:afterUpdate', { page: updated, userId: opts?.userId ?? null });
         return updated;
@@ -197,10 +217,14 @@ export function createContext(
         if (!page) return [];
         return versions.live(page)?.elements ?? elements.forPage(pageId, true);
       },
-      restore: (snapshot, opts) => elements.restore(snapshot, opts?.userId ?? null),
+      restore: (snapshot, opts) => {
+        changeable('page', Number(snapshot.row.page_id), opts?.userId);
+        return elements.restore(snapshot, opts?.userId ?? null);
+      },
       move: (id, index, opts) => {
         const el = elements.get(id);
         if (!el) throw notFound('Element nicht gefunden.');
+        changeable('page', el.pageId, opts?.userId);
         return elements.move(id, el.pageId, Math.max(0, Math.round(index)), opts?.userId ?? null);
       },
       update: (id, data, opts) => {
@@ -208,6 +232,7 @@ export function createContext(
         if (!el) throw notFound('Element nicht gefunden.');
         const type = contentTypes.get(el.type);
         if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
+        changeable('page', el.pageId, opts?.userId);
         const userId = opts?.userId ?? null;
         let checked = normalizeData(type.fields, data, values);
         // Wie im Backend: Extensions prüfen vorher (ablehnen oder verändern – Verändertes wird erneut geprüft)
@@ -218,7 +243,9 @@ export function createContext(
         return element;
       },
       delete: (id, opts) => {
-        if (!elements.get(id)) throw notFound('Element nicht gefunden.');
+        const el = elements.get(id);
+        if (!el) throw notFound('Element nicht gefunden.');
+        changeable('page', el.pageId, opts?.userId);
         const element = elements.delete(id, opts?.userId ?? null);
         after(caller, 'element:afterDelete', { element, userId: opts?.userId ?? null });
       },
@@ -228,6 +255,7 @@ export function createContext(
         if (page.kind !== 'page') throw badRequest('Nur Seiten können Inhalte haben (keine Ordner oder Links).');
         const type = contentTypes.get(typeKey);
         if (!type || type.kind !== 'element') throw notFound(`Inhaltstyp „${typeKey}“ gibt es nicht.`);
+        changeable('page', pageId, opts?.userId);
         const userId = opts?.userId ?? null;
         let checked = normalizeData(type.fields, data, values);
         const guarded = before(caller, 'element:beforeSave', { pageId, type: type.key, data: checked, element: null, userId });
@@ -273,6 +301,7 @@ export function createContext(
       update: (id, data, opts) => {
         const current = records.require(id);
         const t = recordType(current.type);
+        changeable('record', id, opts?.userId);
         let checked = normalizeData(t.fields, data, values);
         const guarded = before(caller, 'record:beforeSave', { type: t.key, data: checked, record: current, userId: opts?.userId ?? null });
         if (guarded.data !== checked) checked = normalizeData(t.fields, guarded.data, values);
@@ -319,6 +348,7 @@ export function createContext(
         setPage: (pageId, code, input, opts) => {
           const page = pages.get(pageId);
           if (!page) throw notFound('Seite nicht gefunden.');
+          changeable('page', pageId, opts?.userId);
           const title = input.title.trim().slice(0, 200);
           if (!title) throw badRequest('Titel fehlt.');
           const existing = translations.page(pageId, lang(code));
@@ -337,6 +367,7 @@ export function createContext(
           if (el.settings.blockId && library.block(el.settings.blockId)) throw badRequest('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Bausteine → Globale Blöcke).');
           const type = contentTypes.get(el.type);
           if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
+          changeable('page', el.pageId, opts?.userId);
           const normalized = normalizeData(type.fields, data, values);
           translations.upsertElement(elementId, lang(code), normalized, opts?.userId ?? null);
           return normalized;
@@ -374,7 +405,7 @@ export function createContext(
     records,
     trash,
     library,
-    releases: new ReleaseService(db),
+    releases,
     visits: new VisitService(
       db,
       (path) => delivery.findByPath(path, false)?.page.id ?? null,
