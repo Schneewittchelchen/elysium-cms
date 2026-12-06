@@ -384,7 +384,6 @@ Notes.props = ['blocks'];
       <!-- Neue Version -->
       <section v-else-if="latest" class="p-6">
         <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span class="size-2 shrink-0 rounded-full bg-brand" />
           <h2 class="text-[17px]">{{ `Version ${latest.version} ist da` }}</h2>
           <span v-if="latest.prerelease" class="badge">Beta</span>
           <span class="flex-1" />
