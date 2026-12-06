@@ -422,13 +422,15 @@ export default defineExtension({
           const run = store.create(user.id, user.name, `Website übersetzen: ${targets.map((l) => l.name).join(', ')} – ${scope.label}`);
           void (async () => {
             let ok = 0;
+            /** Veröffentlichte Übersetzungen, deren Titel und SEO-Angaben bleiben mussten (fehlendes Recht zu veröffentlichen) */
+            let kept = 0;
             const failed: string[] = [];
             let reason = '';
             for (const [i, job] of batch.entries()) {
               run.result = `${i} von ${batch.length} Übersetzungen fertig.`;
               store.save(run);
               try {
-                await editor.translatePage(job.pageId, job.lang, user.id, true);
+                if ((await editor.translatePage(job.pageId, job.lang, user, true)).kept) kept++;
                 ok++;
               } catch (err) {
                 failed.push(`${job.title} (${job.lang.name})`);
@@ -443,6 +445,7 @@ export default defineExtension({
             run.result = shorten(
               [
                 ok ? `${ok} ${ok === 1 ? 'Übersetzung' : 'Übersetzungen'} gespeichert. Bitte prüfen – online gehen sie erst, wenn du sie veröffentlichst.` : `Es ließ sich nichts übersetzen: ${reason}`,
+                kept ? `Bei ${kept} veröffentlichten ${kept === 1 ? 'Übersetzung blieben' : 'Übersetzungen blieben'} Titel und SEO-Angaben unverändert – sie wären sofort öffentlich, deshalb ändert sie nur, wer veröffentlichen darf.` : '',
                 failed.length && ok ? `Nicht geklappt: ${failed.join(', ')}.` : '',
                 rest > 0 ? `${rest} weitere stehen noch aus – starte den Auftrag dafür noch einmal.` : '',
               ]
@@ -476,6 +479,9 @@ export default defineExtension({
             };
             const missing = [...new Set(run.journal.map((e) => needed[e.t]).filter((p): p is string => !!p))].filter((p) => !user.can(p));
             if (missing.length) throw ctx.reject('Zum Zurücknehmen fehlen dir Rechte, die dabei gebraucht werden (z. B. Seiten löschen, Medien oder Inhaltstypen verwalten).');
+            // Titel und SEO-Angaben wirken bei veröffentlichten Seiten sofort – zurücksetzen darf sie dort nur, wer veröffentlichen darf
+            const live = run.journal.some((e) => e.t === 'page.update' && ctx.content.pages.get(e.id)?.status === 'published');
+            if (live && !user.can('pages.publish')) throw ctx.reject('Dieser Auftrag hat Titel oder SEO-Angaben einer Seite geändert, die inzwischen veröffentlicht ist. Dort wirkt das Zurücknehmen sofort – das darf nur, wer veröffentlichen darf.');
           }
           const { undone, kept } = undoRun(ctx, run.journal, user.id);
           run.status = 'undone';

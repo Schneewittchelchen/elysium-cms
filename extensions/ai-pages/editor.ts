@@ -29,6 +29,10 @@ const SYSTEM =
 /** Auswahl „Alle Sprachen“ beim Übersetzen */
 export const ALL_LANGUAGES = '*';
 
+/** Hinweis, wenn Titel und SEO-Angaben einer veröffentlichten Übersetzung unverändert geblieben sind */
+const KEPT = (languages: string) =>
+  `Titel und SEO-Angaben der veröffentlichten Übersetzung (${languages}) sind unverändert – sie wären sofort öffentlich, deshalb ändert sie nur, wer veröffentlichen darf.`;
+
 /** Bilder je Aktion am einzelnen Element */
 const MAX_IMAGES = 3;
 
@@ -235,9 +239,14 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
    * Übersetzt Titel, Adresse (Slug), Navigationstitel, SEO-Angaben und Elemente einer Seite in eine Sprache und
    * speichert das als Übersetzung (eine neue ist ein Entwurf; veröffentlicht wird sie von Hand). Eine vorhandene
    * Übersetzung wird überschrieben – nur die Adresse einer schon veröffentlichten bleibt, damit keine Links brechen.
+   * Titel und SEO-Angaben einer veröffentlichten Übersetzung wirken sofort (sie sind nicht versioniert) – sie ändert
+   * nur, wer veröffentlichen darf; sonst werden nur die Inhalte übersetzt (die gehen erst mit „Veröffentlichen“ live).
    */
-  async function translatePage(pageId: number, lang: { code: string; name: string }, userId: number, background = false) {
+  async function translatePage(pageId: number, lang: { code: string; name: string }, user: { id: number; can(permission: string): boolean }, background = false) {
+    const userId = user.id;
     const p = page(pageId);
+    const live = content.translations.page(pageId, lang.code)?.status === 'published';
+    const keepProperties = live && !user.can('pages.publish');
     const types = usable();
     const all = content.elements.forPage(pageId);
     const writable = all.filter((e) => types.has(e.type));
@@ -292,6 +301,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
         seoTitle: p.meta.seoTitle ? str(answer.seoTitle, 120) : '',
         seoDescription: p.meta.seoDescription ? str(answer.seoDescription, 320) : '',
       };
+      if (keepProperties) return;
       // Adresse: nicht mehr, sobald die Übersetzung online ist (sonst brechen Links). Bei der Startseite steht sie
       // nicht im Pfad und darf sich deshalb immer ändern.
       const slug = p.isHome || content.translations.page(pageId, lang.code)?.status !== 'published' ? str(answer.slug, 120) || texts.title : '';
@@ -304,7 +314,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
         content.translations.setPage(pageId, lang.code, texts, { userId: userId });
       }
     })();
-    return { done, total: all.length, address };
+    return { done, total: all.length, address, kept: keepProperties };
   }
 
   /**
@@ -395,14 +405,20 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       const targets = input === ALL_LANGUAGES ? langs : langs.filter((l) => l.code === input);
       if (!targets.length) throw ctx.reject('Diese Sprache ist nicht eingerichtet.');
       if (targets.length > 1) {
-        for (const lang of targets) await translatePage(pageId, lang, user.id);
-        return { message: `In ${targets.length} Sprachen übersetzt (${targets.map((l) => l.name).join(', ')}). Bitte prüfen – veröffentlicht wird jede Übersetzung erst durch dich.` };
+        const kept: string[] = [];
+        for (const lang of targets) if ((await translatePage(pageId, lang, user)).kept) kept.push(lang.name);
+        return {
+          message: `In ${targets.length} Sprachen übersetzt (${targets.map((l) => l.name).join(', ')}). Bitte prüfen – online gehen die Inhalte erst, wenn du sie veröffentlichst.${kept.length ? ` ${KEPT(kept.join(', '))}` : ''}`,
+        };
       }
       const lang = targets[0]!;
-      const { done, total, address } = await translatePage(pageId, lang, user.id);
+      const { done, total, address, kept } = await translatePage(pageId, lang, user);
       const rest = total - done;
+      const elements = `${done} von ${total} ${total === 1 ? 'Element' : 'Elementen'}${rest ? ` (${rest} ${rest === 1 ? 'bleibt' : 'bleiben'} von Hand zu übersetzen)` : ''}`;
       return {
-        message: `Nach ${lang.name} übersetzt: Titel${address ? ', Adresse' : ''} und ${done} von ${total} ${total === 1 ? 'Element' : 'Elementen'}${rest ? ` (${rest} ${rest === 1 ? 'bleibt' : 'bleiben'} von Hand zu übersetzen)` : ''}. Bitte prüfen – veröffentlicht wird die Übersetzung erst durch dich.`,
+        message: kept
+          ? `Nach ${lang.name} übersetzt: ${elements}. Bitte prüfen – online gehen die Inhalte erst, wenn du sie veröffentlichst. ${KEPT(lang.name)}`
+          : `Nach ${lang.name} übersetzt: Titel${address ? ', Adresse' : ''} und ${elements}. Bitte prüfen – veröffentlicht wird die Übersetzung erst durch dich.`,
       };
     },
   });

@@ -151,3 +151,55 @@ describe('EXT-2: Anfragen an die Adresse eines Anbieters', () => {
     await expect(guardedFetch('GET', `${local.base}/x`, { timeoutMs: 2000, allowPrivate: false, maxBytes: 1000 })).rejects.toThrow(/internen Netz/);
   });
 });
+
+describe('EXT-3: veröffentlichte Übersetzungen', () => {
+  async function published() {
+    await start();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    const kontakt = await pageByPath('/kontakt');
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/elements`, { type: 'text', data: { headline: 'Hallo', body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Text' }] }] } } })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+    expect((await api('PUT', `/api/admin/pages/${kontakt.id}/translations/en`, { title: 'Contact', slug: 'contact', meta: { seoTitle: 'Contact us' }, status: 'published' })).statusCode).toBe(200);
+    setModelRequestForTests(async (input: ModelRequestInput) => {
+      const els = (JSON.parse(input.user) as { elemente: { id: number; type: string; data: unknown }[] }).elemente;
+      return { stopReason: 'end_turn', text: JSON.stringify({ title: 'CHANGED BY AI', slug: 'x', navTitle: '', seoTitle: 'AI SEO', seoDescription: '', elements: els.map((e) => ({ id: e.id, type: e.type, data: e.data })) }) };
+    });
+    return kontakt;
+  }
+  const translation = async (id: number) => ((await api('GET', `/api/admin/pages/${id}/translations/en`)).json() as { translation: { title: string; status: string; meta: Record<string, string> }; elements: Record<string, unknown> });
+
+  it('ohne Recht zu veröffentlichen bleiben Titel und SEO einer veröffentlichten Übersetzung, wie sie sind', async () => {
+    const kontakt = await published();
+    const editor = await user('ed@example.com', ['pages.view', 'pages.edit', 'ext.ai-pages.generate']);
+    const res = await api('POST', '/api/admin/editor-actions/ai-pages/uebersetzen', { pageId: kontakt.id, input: 'en' }, editor);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().message).toContain('veröffentlichen darf');
+    const tr = await translation(kontakt.id);
+    expect(tr.translation).toMatchObject({ title: 'Contact', status: 'published', meta: { seoTitle: 'Contact us' } });
+    // Die Inhalte (versioniert, gehen erst mit „Veröffentlichen“ live) sind übersetzt
+    expect(Object.keys(tr.elements).length).toBeGreaterThan(0);
+
+    // Dasselbe beim Übersetzen der ganzen Website
+    expect((await api('POST', '/api/admin/modules/ai-pages/assistent/actions/uebersetzen', { values: { lang: 'en', scope: 'all' } }, editor)).statusCode).toBe(200);
+    for (let i = 0; i < 300 && ((await api('GET', '/api/admin/modules/ai-pages/assistent', undefined, editor)).json() as { view: { refresh?: number } }).view.refresh; i++) await new Promise((r) => setTimeout(r, 10));
+    expect((await translation(kontakt.id)).translation.title).toBe('Contact');
+
+    // Wer veröffentlichen darf, ändert sie
+    expect((await api('POST', '/api/admin/editor-actions/ai-pages/uebersetzen', { pageId: kontakt.id, input: 'en' })).statusCode).toBe(200);
+    expect((await translation(kontakt.id)).translation.title).toBe('CHANGED BY AI');
+  });
+
+  it('Zurücknehmen von Titel und SEO einer inzwischen veröffentlichten Seite braucht das Recht zu veröffentlichen', async () => {
+    await start();
+    const editor = await user('ed@example.com', ['pages.view', 'pages.edit', 'ext.ai-pages.generate']);
+    const created = (await api('POST', '/api/admin/pages', { title: 'Neu', slug: 'neu', parentId: null })).json() as { id: number };
+    setModelRequestForTests(async () => ({ stopReason: 'end_turn', text: JSON.stringify({ seoTitle: 'KI-Titel', seoDescription: 'KI-Beschreibung für die Seite.' }) }));
+    expect((await api('POST', '/api/admin/editor-actions/ai-pages/seo', { pageId: created.id }, editor)).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${created.id}/publish`, {})).statusCode).toBe(200);
+    const res = await api('POST', '/api/admin/modules/ai-pages/assistent/actions/zuruecknehmen', {}, editor);
+    expect(res.statusCode).toBe(422);
+    expect(res.json().message).toContain('veröffentlich');
+    expect(((await api('GET', `/api/admin/pages/${created.id}`)).json() as { meta: { seoTitle?: string } }).meta.seoTitle).toBe('KI-Titel');
+  });
+});
