@@ -797,7 +797,7 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs – in Produktion setzen |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name des Session-Cookies |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` schaltet das Nachsehen nach neuen Versionen ab (keine Anfragen an GitHub) |
-| `ELYSIUM_UPDATE_FEED` | – | Nur in der Entwicklung (im Produktivbetrieb ignoriert): Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten |
+| `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (z. B. `NODE_ENV=development npm run dev`); der Installer weist dann darauf hin |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 ### Backup

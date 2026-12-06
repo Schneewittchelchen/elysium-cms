@@ -12,8 +12,8 @@
  *
  * `ELYSIUM_UPDATE_FEED=<datei.json>` (nur mit NODE_ENV=test oder development): Releases aus dieser Datei statt von
  * GitHub – zum Entwickeln und für Tests. Dann sind auch `file://`-Adressen und Pfade (relativ zur Datei) erlaubt, und
- * nichts bindet das Paket mehr an GitHub. Strenger als im Server, weil NODE_ENV beim Aufruf über npx meist leer ist;
- * der Installer sagt außerdem sichtbar, dass die Liste aus der Datei kommt.
+ * nichts bindet das Paket mehr an GitHub. Dieselbe Regel wie im Server (dort `updateTesting`), weil NODE_ENV beim
+ * Aufruf über npx meist leer ist; der Installer sagt außerdem sichtbar, dass die Liste aus der Datei kommt.
  */
 import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
