@@ -1634,7 +1634,6 @@
  "Die vorherige Version ist nicht mehr vorhanden.": "以前のバージョンはもうありません。",
  "Die vorherige Version ließ sich nicht vollständig wiederherstellen.": "以前のバージョンを完全には復元できませんでした。",
  "Die vorherige Version startet nicht.": "以前のバージョンが起動しません。",
- "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung, die bisherigen werden aufbewahrt:": "次のプログラムファイルは手動で変更されています。更新で新しい版に置き換えられ、現在のものは保管されます：",
  "Diese Installation kennt ihre Programmdateien noch nicht genau – geänderte Dateien lassen sich beim ersten Update nicht erkennen.": "このインストールはまだ自分のプログラムファイルを正確に把握していません。最初の更新では、変更されたファイルを検出できません。",
  "Dieser Ordner wird mit Git verwaltet. Aktualisiere stattdessen mit `git pull` und danach `npm install`.": "このフォルダーは Git で管理されています。代わりに `git pull` の後に `npm install` で更新してください。",
  "Du kannst währenddessen weiterarbeiten. Nur kurz vor dem Neustart ist Speichern für einige Sekunden gesperrt.": "その間も作業を続けられます。再起動の直前に数秒間だけ保存できなくなります。",
@@ -1684,5 +1683,7 @@
  "Zurück zu Version {0}?": "バージョン {0} に戻しますか？",
  "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "更新の結果はありません。詳しくは「アクティビティ」をご覧ください。",
  "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "元に戻した結果はありません。詳しくは「アクティビティ」をご覧ください。",
- "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "あなたの拡張機能「{0}」は、新しいバージョンの拡張機能と同じフォルダー名です。"
+ "Deine eigene Extension „{0}“ hat denselben Ordnernamen wie eine Extension der neuen Version.": "あなたの拡張機能「{0}」は、新しいバージョンの拡張機能と同じフォルダー名です。",
+ "Diese Programmdateien wurden von Hand geändert. Das Update ersetzt sie durch die neue Fassung:": "次のプログラムファイルは手動で変更されています。更新で新しい版に置き換えられます：",
+ "Die bisherigen Fassungen liegen danach unter data/updates/previous/ – aber nur bis zum nächsten Update. Willst du sie behalten, kopiere sie vorher an einen anderen Ort.": "その後、現在の版は data/updates/previous/ にあります。ただし次の更新までです。残したい場合は、先に別の場所へコピーしてください。"
 }
