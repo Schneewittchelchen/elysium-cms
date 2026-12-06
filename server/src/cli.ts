@@ -7,6 +7,7 @@
  *   npm run cli -- reset-password       Passwort zurücksetzen & Konto entsperren
  *   npm run cli -- reset-2fa            Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
  *   npm run cli -- status               Zustand der Installation
+ *   npm run cli -- update               Nach einer neuen Version sehen und aktualisieren (Server vorher beenden)
  */
 import { loadConfig } from './config'; // zuerst: lädt .env
 import fs from 'node:fs';
@@ -21,6 +22,7 @@ import { hashPassword } from './lib/crypto';
 import { destroyUserSessions } from './auth/session';
 import { now } from './db/connection';
 import { listBackups, restoreBackup } from './core/backups';
+import { updateCommand } from './core/update-cli';
 
 const [command = 'help', ...args] = process.argv.slice(2);
 const config = loadConfig();
@@ -233,6 +235,15 @@ async function restoreCmd() {
   console.log(`Zurückgespielt: ${res.pages} Seiten, ${res.filesRestored} fehlende Dateien wiederhergestellt.${res.previous ? `\nBisheriger Stand: ${res.previous}` : ''}\nJetzt den Server wieder starten.`);
 }
 
+/** update [--check | --rollback] [--yes] – siehe core/update-cli.ts */
+async function updateCmd() {
+  process.exitCode = await updateCommand(args, {
+    config,
+    // Rückfrage nur im Terminal; in Skripten braucht es --yes
+    confirm: process.stdin.isTTY ? async (message) => bail(await p.confirm({ message, initialValue: false })) : null,
+  });
+}
+
 function help() {
   console.log(`
   Elysium CMS CLI
@@ -248,6 +259,10 @@ function help() {
   npm run cli -- backups            Vorhandene Sicherungen anzeigen
   npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (Server vorher stoppen)
   npm run cli -- status             Zustand anzeigen
+  npm run cli -- update --check     Nachsehen, ob es eine neue Version gibt
+  npm run cli -- update             Auf die neue Version aktualisieren (Server vorher beenden)
+  npm run cli -- update --yes       Ohne Rückfrage aktualisieren, auch bei größeren Änderungen
+  npm run cli -- update --rollback [--yes]   Zurück zur vorherigen Version (Server vorher beenden)
 `);
 }
 
@@ -262,6 +277,7 @@ const commands: Record<string, () => unknown> = {
   backups: backupsCmd,
   restore: restoreCmd,
   status,
+  update: updateCmd,
   help,
 };
 

@@ -100,17 +100,25 @@ export interface UpdateServiceDeps {
   audit?: (userId: number | null, action: string, summary: string) => void;
 }
 
-/** Steht unter `### Breaking changes` (Groß/Klein egal) mindestens eine Zeile, bevor die nächste Überschrift kommt? */
-export function hasBreakingChanges(notes: string): boolean {
+/** Text unter `### Breaking changes` (Groß/Klein egal) bis zur nächsten Überschrift – alle solchen Abschnitte, ohne Leerzeilen am Rand */
+export function breakingNotes(notes: string): string {
   const lines = notes.split(/\r?\n/);
+  const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     if (!/^\s*###\s+breaking changes\s*#*\s*$/i.test(lines[i]!)) continue;
     for (const line of lines.slice(i + 1)) {
       if (/^\s*#{1,6}\s/.test(line)) break;
-      if (line.trim()) return true;
+      out.push(line);
     }
   }
-  return false;
+  while (out.length && !out[0]!.trim()) out.shift();
+  while (out.length && !out.at(-1)!.trim()) out.pop();
+  return out.join('\n');
+}
+
+/** Steht unter `### Breaking changes` (Groß/Klein egal) mindestens eine Zeile, bevor die nächste Überschrift kommt? */
+export function hasBreakingChanges(notes: string): boolean {
+  return breakingNotes(notes) !== '';
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');

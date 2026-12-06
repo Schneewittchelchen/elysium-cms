@@ -127,6 +127,8 @@ export interface UpdateRunnerOptions {
   nodeVersion: string;
   /** Pause zwischen Übergabe und Beenden – Zeit für die Antwort an den Browser */
   exitDelayMs: number;
+  /** Meldet jeden neuen Schritt (für die Fortschrittszeilen der CLI) */
+  onStep: (step: UpdateStep) => void;
 }
 
 export interface UpdateRunnerDeps {
@@ -469,6 +471,7 @@ export class UpdateRunner {
         }),
       nodeVersion: options.nodeVersion ?? process.versions.node,
       exitDelayMs: options.exitDelayMs ?? 300,
+      onStep: options.onStep ?? (() => {}),
     };
   }
 
@@ -502,7 +505,7 @@ export class UpdateRunner {
   }
 
   /** Update auf `version` anstoßen – prüft synchron und läuft dann im Hintergrund (Fortschritt: `progress`) */
-  start(version: string, opts: { acceptBreaking: boolean; userId: number }): void {
+  start(version: string, opts: { acceptBreaking: boolean; userId: number | null }): void {
     this.assertIdle();
     if (this.deps.updates.blockers().length) throw new HttpError(409, 'not-allowed', MESSAGES.notAllowed);
     const release = this.deps.updates.release(version);
@@ -512,8 +515,17 @@ export class UpdateRunner {
     this.task = this.runUpdate(release, opts.userId).finally(() => (this.task = null));
   }
 
+  /**
+   * Wohin führt „Zurück zur vorherigen Version“? `version`: aufbewahrte Version (oder null); `backup`: Sicherung, die
+   * dabei zurückgespielt wird (null: Datenbank bleibt, wie sie ist; false: müsste zurück, aber die Sicherung fehlt).
+   */
+  rollbackPlan(): { version: string | null; backup: string | null | false } {
+    const version = this.keptVersion();
+    return { version, backup: version ? this.rollbackBackup() : null };
+  }
+
   /** Zurück zur aufbewahrten vorherigen Version (den Tausch macht wieder der Wächter) */
-  rollback(userId: number): void {
+  rollback(userId: number | null): void {
     this.assertIdle();
     // Für die Rückkehr wird nichts heruntergeladen – nur der Wächter und Schreibrechte zählen
     if (this.deps.updates.blockers().some((b) => b !== 'check-disabled')) throw new HttpError(409, 'not-allowed', MESSAGES.notAllowed);
@@ -581,10 +593,12 @@ export class UpdateRunner {
   private begin(version: string, step: UpdateStep) {
     this.active = true;
     this.current = { version, step, startedAt: new Date().toISOString(), error: null };
+    this.opts.onStep(step);
   }
 
   private step(step: UpdateStep) {
     if (this.current) this.current.step = step;
+    this.opts.onStep(step);
     if (this.abort.signal.aborted) throw new UpdateError('install', 'Server wird beendet');
   }
 
@@ -610,7 +624,7 @@ export class UpdateRunner {
     setTimeout(() => this.opts.exit(RESTART_CODE), this.opts.exitDelayMs);
   }
 
-  private async runUpdate(release: ReleaseInfo, userId: number) {
+  private async runUpdate(release: ReleaseInfo, userId: number | null) {
     const { version } = release;
     const workDir = path.join(this.dir, version);
     const trialDir = path.join(this.dir, 'trial');
@@ -731,7 +745,7 @@ export class UpdateRunner {
     }
   }
 
-  private async runRollback(target: string, backup: string | null, userId: number) {
+  private async runRollback(target: string, backup: string | null, userId: number | null) {
     const handoverFile = path.join(this.dir, 'handover.json');
     try {
       this.lock = true;

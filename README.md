@@ -176,7 +176,7 @@ npm run build                                   # builds the admin interface
 HOST=127.0.0.1 PORT=4000 npm start
 ```
 
-`npm start` runs Elysium CMS under a small launcher (`server/launcher.mjs`, no dependencies): it starts the server in production mode, passes Ctrl+C and stop signals on, and restarts it when asked. One-click updates in the admin need it – the launcher swaps the files after the server has stopped, checks that the new version comes up and switches back to the previous version (files and database) if it does not. So start Elysium CMS with `npm start`, also in a service manager. A systemd example:
+`npm start` runs Elysium CMS under a small launcher (`server/launcher.mjs`, no dependencies): it starts the server in production mode, passes Ctrl+C and stop signals on, and restarts it when asked. One-click updates in the admin need it – the launcher swaps the files after the server has stopped, checks that the new version comes up and switches back to the previous version (files and database) if it does not. So start Elysium CMS with `npm start`, also in a service manager. Without the launcher, stop the server and update from the terminal with `npm run cli -- update` (same steps, the CLI swaps the files itself). A systemd example:
 
 ```ini
 # /etc/systemd/system/elysium.service
@@ -220,6 +220,9 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 npm run cli -- backup            # back up now, e.g. before an update
 npm run cli -- backups           # list backups
 npm run cli -- restore <name>    # restore (with the server stopped)
+npm run cli -- update --check    # is there a new version?
+npm run cli -- update            # update from the terminal (with the server stopped; --yes skips the question)
+npm run cli -- update --rollback # back to the previous version (with the server stopped)
 npm run cli -- reset-password    # locked out? reset a password
 npm run cli -- help              # all commands
 ```

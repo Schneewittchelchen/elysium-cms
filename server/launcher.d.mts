@@ -48,6 +48,9 @@ export function serverEnv(root: string, env?: NodeJS.ProcessEnv): NodeJS.Process
 export function serverUrl(root: string, env?: NodeJS.ProcessEnv): string;
 export function dataDir(root: string, env?: NodeJS.ProcessEnv): string;
 export function updatesDir(root: string, env?: NodeJS.ProcessEnv): string;
+export function previousDir(root: string, env?: NodeJS.ProcessEnv): string;
+/** Schreibt `data/updates/result.json` (mit Zeitpunkt) */
+export function saveResult(root: string, result: { ok: boolean; version: string; message?: string }, env?: NodeJS.ProcessEnv): void;
 export function readSwapRecord(root: string, env?: NodeJS.ProcessEnv): SwapRecord | null;
 export function swap(root: string, handover: Handover, env?: NodeJS.ProcessEnv): void;
 /** Alte Dateien zurück, `previous/` bleibt liegen (wiederholbar) */
