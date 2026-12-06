@@ -105,14 +105,16 @@ describe('Website-Import: im Seiten-Assistenten', () => {
     t = await createTestApp({ demo: true, extensions: [aiPages] });
     await api('POST', '/api/admin/extensions/ai-pages/enable');
     await api('PUT', '/api/admin/extensions/ai-pages/settings', { confirm: false });
-    expect((await view()).blocks.some((b) => b.type === 'form' && b.title === 'Bestehende Website übernehmen')).toBe(true);
 
+    // Die Test-KI zuerst einrichten: Das Formular erscheint nur, wenn eine KI erreichbar ist –
+    // sonst hinge der Test davon ab, ob auf dem Rechner zufällig Claude Code oder Codex installiert ist
     const calls: ModelRequestInput[] = [];
     const empty = { read: [], createImages: [], createTypes: [], createPages: [], updatePages: [], deletePages: [], createRecords: [], done: true, summary: '' };
     setModelRequestForTests(async (input) => {
       calls.push(input);
       return { stopReason: 'end_turn', text: JSON.stringify({ ...empty, summary: 'Zwei Seiten übernommen.', createPages: [{ title: 'Tischlerei Müller', parent: '', seoTitle: '', seoDescription: 'Tischlerei in Köln', elements: [] }, { title: 'Anfahrt', parent: '', seoTitle: '', seoDescription: '', elements: [] }] }) };
     });
+    expect((await view()).blocks.some((b) => b.type === 'form' && b.title === 'Bestehende Website übernehmen')).toBe(true);
     const before = ((await api('GET', '/api/admin/pages')).json() as { id: number }[]).length;
     expect((await api('POST', `${MODULE}/actions/importieren`, { values: { url: origin, limit: '5' } })).statusCode).toBe(200);
     const done = await settled();
