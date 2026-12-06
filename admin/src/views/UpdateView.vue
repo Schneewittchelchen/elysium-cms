@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, type FunctionalComponent } from 'vue';
 import { useRoute } from 'vue-router';
-import { PhArrowCounterClockwise, PhCheck, PhCheckCircle, PhCircle, PhWarning, PhWarningCircle } from '@phosphor-icons/vue';
+import { PhArrowCounterClockwise, PhCheck, PhCheckCircle, PhCircle, PhInfo, PhWarning, PhWarningCircle } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import SectionTabs from '../components/SectionTabs.vue';
 import PageHeader from '../components/PageHeader.vue';
 import { SECTIONS } from '../lib/sections';
 import { errorMessage, http } from '../lib/api';
 import { confirmDialog, formatDate, relativeTime, storage, toast } from '../lib/ui';
-import { errorText, parseInline, parseNotes, resultText, useUpdateBadge, type Blocker, type NoteBlock, type ReleaseInfo, type UpdateStatus, type UpdateStep } from '../lib/update';
+import { errorText, parseInline, parseNotes, resolveWait, resultText, useUpdateBadge, type Blocker, type NoteBlock, type ReleaseInfo, type UpdateStatus, type UpdateStep, type UpdateWait } from '../lib/update';
 
 /**
  * Einstellungen → Update: installierte Version, neue Version mit ihren Hinweisen, Update mit einem Klick und der
@@ -25,27 +25,26 @@ const accepted = ref(false);
 const starting = ref(false);
 
 /** Angestoßenes Update bzw. Rückkehr, bis das Ergebnis da ist – gemerkt, damit Neuladen während des Neustarts nichts verliert */
-interface Waiting {
-  mode: 'update' | 'rollback';
-  version: string;
-  /** Zeitpunkt des letzten Ergebnisses vor dem Start – ein neues Ergebnis hat einen anderen */
-  before: string | null;
-  since: number;
-}
-const WAIT_LIMIT = 15 * 60_000;
+type Waiting = UpdateWait;
+/** Ältere gemerkte Wartezustände gelten nicht mehr (der Browser war zu) */
+const RESTORE_LIMIT = 60 * 60_000;
 const waitStore = storage<Waiting | null>('update-waiting', null);
 const stored = waitStore.get();
-const waiting = ref<Waiting | null>(stored && Date.now() - stored.since < WAIT_LIMIT ? stored : null);
+const waiting = ref<Waiting | null>(stored && Date.now() - stored.since < RESTORE_LIMIT ? stored : null);
 function setWaiting(next: Waiting | null) {
   waiting.value = next;
   waitStore.set(next);
 }
-/** Server antwortet gerade nicht (Neustart) – und seit wann */
+/** Server antwortet gerade nicht (Neustart) */
 const unreachable = ref(false);
-let downSince: number | null = null;
+/** Seit wann der Server wieder antwortet, ohne dass ein Update läuft (für die Schonfrist bis zum Ergebnis) */
+let backSince: number | null = null;
+/** Seit wann „Elysium CMS startet neu …“ zu sehen ist */
+let restartSince: number | null = null;
 /** Der Neustart dauert ungewöhnlich lange */
 const slow = ref(false);
-const outcome = ref<{ ok: boolean; mode: Waiting['mode']; version: string; message: string } | null>(null);
+/** `done`: Ergebnis da; `unknown`: Elysium CMS läuft wieder, aber ein Ergebnis gibt es nicht */
+const outcome = ref<{ kind: 'done' | 'unknown'; ok: boolean; mode: Waiting['mode']; version: string; installed: string; message: string } | null>(null);
 
 const progress = computed(() => status.value?.progress ?? null);
 const active = computed(() => !!progress.value && !progress.value.error);
@@ -75,7 +74,6 @@ async function load() {
     if (mine !== seq) return;
     status.value = next;
     unreachable.value = false;
-    downSince = null;
     loadError.value = '';
     follow(next);
   } catch (err) {
@@ -83,12 +81,13 @@ async function load() {
     // Während des Neustarts antwortet niemand – das gehört dazu
     if (waiting.value) {
       unreachable.value = true;
-      downSince ??= Date.now();
+      backSince = null;
     } else if (!status.value) loadError.value = errorMessage(err);
   } finally {
     if (mine === seq) {
-      if (waiting.value && Date.now() - waiting.value.since > WAIT_LIMIT) setWaiting(null);
-      slow.value = !!waiting.value && downSince !== null && Date.now() - downSince > 3 * 60_000;
+      const now = Date.now();
+      restartSince = restarting.value ? (restartSince ?? now) : null;
+      slow.value = restartSince !== null && now - restartSince > 3 * 60_000;
       schedule();
     }
   }
@@ -97,20 +96,25 @@ async function load() {
 /** Ein laufendes Update begleiten (auch eins, das jemand anderes angestoßen hat) und sein Ergebnis erkennen */
 function follow(next: UpdateStatus) {
   const p = next.progress;
-  if (p && !p.error && !waiting.value) {
+  const running = !!p && !p.error;
+  if (running && !waiting.value) {
     setWaiting({ mode: p.version === next.previous ? 'rollback' : 'update', version: p.version, before: next.lastResult?.at ?? null, since: Date.now() });
   }
   const w = waiting.value;
   if (!w) return;
-  // Abgebrochen, bevor neu gestartet wurde: Der Grund steht im Fortschritt
-  if (p?.error && p.version === w.version) return setWaiting(null);
-  const result = next.lastResult;
-  if (result && result.at !== w.before && result.version === w.version) {
-    outcome.value = { ok: result.ok, mode: w.mode, version: result.version, message: result.message };
-    setWaiting(null);
-    accepted.value = false;
-    void badge.refresh();
+  const now = Date.now();
+  backSince = running ? null : (backSince ?? now);
+  const r = resolveWait(w, next, backSince, now);
+  if (r.kind === 'wait') return;
+  // `failed`: abgebrochen, bevor neu gestartet wurde – der Grund steht im Fortschritt
+  if (r.kind !== 'failed') {
+    const done = r.kind === 'done';
+    outcome.value = { kind: r.kind, ok: done && r.ok, mode: w.mode, version: w.version, installed: next.installed, message: done ? r.message : '' };
   }
+  setWaiting(null);
+  backSince = null;
+  accepted.value = false;
+  void badge.refresh();
 }
 
 onMounted(async () => {
@@ -307,7 +311,17 @@ Notes.props = ['blocks'];
 
       <!-- Ergebnis nach dem Neustart -->
       <section v-if="outcome" class="p-6">
-        <div v-if="outcome.ok" class="flex gap-3">
+        <div v-if="outcome.kind === 'unknown'" class="flex gap-3">
+          <PhInfo :size="22" weight="fill" class="mt-px shrink-0 text-ink-3" />
+          <div>
+            <p class="text-[15.5px] font-medium">{{ `Elysium CMS läuft wieder mit Version ${outcome.installed}.` }}</p>
+            <p class="mt-1 text-[14.5px] text-ink-2">
+              {{ outcome.mode === 'update' ? 'Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.' : 'Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.' }}
+            </p>
+            <button class="btn mt-4" @click="reload">Seite neu laden</button>
+          </div>
+        </div>
+        <div v-else-if="outcome.ok" class="flex gap-3">
           <PhCheckCircle :size="22" weight="fill" class="mt-px shrink-0 text-published" />
           <div>
             <p class="text-[15.5px] font-medium">

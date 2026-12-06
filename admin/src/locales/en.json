@@ -1678,5 +1678,7 @@
  "Zu dieser Version gibt es keine Hinweise.": "There are no notes for this version.",
  "Zuletzt gesucht: {0}": "Last checked: {0}",
  "Zurück zu Version {0} hat nicht geklappt.": "Going back to version {0} didn’t work.",
- "Zurück zu Version {0}?": "Go back to version {0}?"
+ "Zurück zu Version {0}?": "Go back to version {0}?",
+ "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of the update isn’t available – details are in Activity.",
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "The result of going back isn’t available – details are in Activity."
 }

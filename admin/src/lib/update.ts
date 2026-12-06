@@ -85,6 +85,44 @@ export function useUpdateBadge(): { available: Ref<boolean>; version: Ref<string
   return { available, version, refresh };
 }
 
+// ---------------------------------------------------------------- Warten auf das Ergebnis
+
+/** Angestoßenes Update bzw. Rückkehr, bis das Ergebnis da ist */
+export interface UpdateWait {
+  mode: 'update' | 'rollback';
+  /** Zielversion: die neue Version bzw. bei der Rückkehr die vorherige */
+  version: string;
+  /** Zeitpunkt des letzten Ergebnisses vor dem Start – ein neues Ergebnis hat einen anderen */
+  before: string | null;
+  since: number;
+}
+export type WaitResolution =
+  /** Weiter warten (läuft noch, Neustart, oder das Ergebnis kann noch kommen) */
+  | { kind: 'wait' }
+  /** Vor dem Neustart abgebrochen – der Grund steht im Fortschritt */
+  | { kind: 'failed' }
+  /** Ergebnis da (vom Wächter – oder erkennbar an der laufenden Version) */
+  | { kind: 'done'; ok: boolean; message: string }
+  /** Der Server läuft wieder, aber ein Ergebnis gibt es nicht (etwa nach einer unterbrochenen Rückkehr) */
+  | { kind: 'unknown' };
+/** So lange darf das Ergebnis auf sich warten lassen, nachdem der Server wieder antwortet */
+export const RESULT_GRACE_MS = 45_000;
+
+/**
+ * Was bedeutet dieser Stand für das angestoßene Update? `backSince`: seit wann der Server wieder antwortet, ohne dass
+ * ein Update läuft (null: läuft noch oder antwortet nicht). Der Wächter schreibt sein Ergebnis, bevor er die
+ * bestätigte bzw. die vorherige Version freigibt – bleibt es trotzdem aus, entscheidet nach einer Schonfrist die
+ * laufende Version: Ist es die Zielversion, hat es geklappt; sonst ist das Ergebnis unbekannt.
+ */
+export function resolveWait(wait: UpdateWait, status: UpdateStatus, backSince: number | null, now: number): WaitResolution {
+  const p = status.progress;
+  if (p?.error && p.version === wait.version) return { kind: 'failed' };
+  const result = status.lastResult;
+  if (result && result.at !== wait.before && result.version === wait.version) return { kind: 'done', ok: result.ok, message: result.message };
+  if ((p && !p.error) || backSince === null || now - backSince < RESULT_GRACE_MS) return { kind: 'wait' };
+  return status.installed === wait.version ? { kind: 'done', ok: true, message: '' } : { kind: 'unknown' };
+}
+
 // ---------------------------------------------------------------- Meldungen
 
 /** Fehler eines abgebrochenen Updates in der Sprache der Oberfläche (Vorlage + Werte, sonst der fertige Text) */

@@ -1678,5 +1678,7 @@
  "Zu dieser Version gibt es keine Hinweise.": "此版本没有说明。",
  "Zuletzt gesucht: {0}": "上次检查：{0}",
  "Zurück zu Version {0} hat nicht geklappt.": "退回到版本 {0} 未成功。",
- "Zurück zu Version {0}?": "退回到版本 {0}？"
+ "Zurück zu Version {0}?": "退回到版本 {0}？",
+ "Das Ergebnis des Updates liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得更新的结果——详情请查看“活动记录”。",
+ "Das Ergebnis der Rückkehr liegt nicht vor – Einzelheiten stehen im Verlauf.": "没有获得退回的结果——详情请查看“活动记录”。"
 }
