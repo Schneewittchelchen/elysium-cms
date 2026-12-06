@@ -9,7 +9,8 @@ import { confirmDialog, formatBytes, formatDate, relativeTime, toast } from '../
 interface Backup {
   name: string;
   createdAt: string;
-  kind: 'auto' | 'manual';
+  kind: 'auto' | 'manual' | 'update';
+  label?: string;
   dbBytes: number;
   files: number;
   fileBytes: number;
@@ -77,7 +78,7 @@ async function remove(b: Backup) {
             <div class="min-w-0 flex-1">
               <p class="text-[14.5px] font-medium">{{ formatDate(b.createdAt) }} <span class="font-normal text-ink-3">· {{ relativeTime(b.createdAt) }}</span></p>
               <p class="truncate text-[13px] text-ink-3">
-                {{ b.kind === 'auto' ? 'automatisch' : 'von Hand' }} · {{ b.pages }} Seiten · {{ b.files }} {{ b.files === 1 ? 'Datei' : 'Dateien' }} · {{ formatBytes(b.dbBytes + b.fileBytes) }} ·
+                {{ b.kind === 'auto' ? 'automatisch' : b.kind === 'update' ? 'vor einem Update' : 'von Hand' }} · {{ b.pages }} Seiten · {{ b.files }} {{ b.files === 1 ? 'Datei' : 'Dateien' }} · {{ formatBytes(b.dbBytes + b.fileBytes) }} ·
                 <code class="text-[12px]">{{ b.name }}</code>
               </p>
             </div>

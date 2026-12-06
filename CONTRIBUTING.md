@@ -73,6 +73,32 @@ The admin interface is written in **German** in the source code. A Vite plugin m
 - Prefer small, readable functions over clever ones.
 - Commit messages in English: a short summary line, e.g. `Media: keep focal point when replacing an image`.
 
+## Releasing
+
+For maintainers. New installations and the update assistant only pick up **published** GitHub releases that carry the release package (`elysium-cms-<version>.tar.gz`, its `.sha256` file and `manifest.json`).
+
+1. **Bump the version** in the root `package.json` (SemVer, e.g. `0.6.0`, or `0.6.0-beta` for a pre-release). Commit it on `main`.
+2. **Tag the commit** with exactly that version, prefixed with `v`, and push the tag:
+
+   ```bash
+   git tag v0.6.0
+   git push origin v0.6.0
+   ```
+
+3. **The workflow builds the package** (`.github/workflows/release.yml`): it stops if tag and `package.json` don't match, runs `npm ci`, `npm test` and `npm run typecheck` (and stops if one fails), builds the admin interface, packs the release with `scripts/build-release.mjs` and attaches the three files to a **draft** release (marked as pre-release if the version has a suffix like `-beta`). To try the package locally: `node scripts/build-release.mjs out`.
+4. **Write the release notes** in the draft. If updating needs attention from people running Elysium CMS (a changed setting, a removed feature, an extension API change), add a section:
+
+   ```markdown
+   ### Breaking changes
+
+   - What changed and what to do about it.
+   ```
+
+   The update assistant shows this section and asks for confirmation before updating.
+
+   **First release with the update assistant:** installations of 0.5.x and older don't have it yet and have to update once by hand. Link (or copy) the section *"Installed before the update assistant (≤ 0.5.x)? Update once by hand"* from the README in the release notes.
+5. **Publish** the release. From then on the installer installs it, and existing installations see the update (pre-releases only reach installations that run a pre-release or a version below 1.0, and new installations only while there's no stable release).
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE), like the rest of the project.

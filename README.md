@@ -78,7 +78,9 @@ npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site
 
 `--allow-git=all` is needed because npm 12 and newer only install packages straight from GitHub when you allow it.
 
-The installer asks for the site name, port, frontend URLs (optional), your admin account, whether to add example pages, and which bundled extensions to turn on. It then copies the project into `my-site`, installs dependencies, builds the admin interface, sets up the database and – if you like – starts Elysium CMS and opens it in your browser.
+The installer asks for the site name, port, frontend URLs (optional), your admin account, whether to add example pages, and which bundled extensions to turn on. It then downloads the latest released version, checks it against its checksum, unpacks it into `my-site`, installs dependencies, sets up the database and – if you like – starts Elysium CMS and opens it in your browser. The release package comes with the admin interface already built and with a list of its files (`.elysium/manifest.json`), which the update assistant uses later.
+
+If no release package can be downloaded (offline, GitHub's rate limit, or no release published yet), the installer says so and offers to install the version it was delivered with instead (unattended: it does so automatically, with a warning). That works the same; only the first update can't tell whether program files were changed by hand. `--from-source` skips the download and installs the delivered version right away (for development).
 
 Unattended (CI, servers):
 
@@ -182,8 +184,28 @@ Details for each are in the built-in documentation (**Connect the website** and 
 ```bash
 npm install
 npm run build                                   # builds the admin interface
-NODE_ENV=production HOST=127.0.0.1 PORT=4000 npm start
+HOST=127.0.0.1 PORT=4000 npm start
 ```
+
+`npm start` runs Elysium CMS under a small launcher (`server/launcher.mjs`, no dependencies): it starts the server in production mode, passes Ctrl+C and stop signals on, and restarts it when asked. One-click updates in the admin need it – the launcher swaps the files after the server has stopped, checks that the new version comes up and switches back to the previous version (files and database) if it does not. So start Elysium CMS with `npm start`, also in a service manager. To update from the terminal, stop the server and run `npm run cli -- update`: it runs the same steps (download, verify, trial run, backup) and prepares the update; the next `npm start` swaps the files, checks the new version and switches back if it does not come up. A systemd example:
+
+```ini
+# /etc/systemd/system/elysium.service
+[Unit]
+Description=Elysium CMS
+After=network.target
+
+[Service]
+WorkingDirectory=/srv/elysium
+ExecStart=/usr/bin/npm start
+Restart=on-failure
+User=elysium
+
+[Install]
+WantedBy=multi-user.target
+```
+
+With pm2: `pm2 start npm --name elysium -- start`.
 
 One process serves everything: the admin at `/admin/`, pages at `/page/…`, the API at `/api/` and uploads at `/uploads/`. Put it behind a reverse proxy with HTTPS (Caddy, nginx, Traefik) and set `ELYSIUM_TRUST_PROXY` so cookies are marked secure and client IPs are detected correctly.
 
@@ -201,6 +223,8 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | `ELYSIUM_ALLOW_SCAFFOLD` | dev: on, prod: off | Allow creating extension skeletons from the admin |
 | `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | – | API keys (alternatively set in the admin under **Settings → AI**) |
+| `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions (no requests to GitHub) |
+| `ELYSIUM_UPDATE_FEED` | – | Development only (ignored in production): read releases from this JSON file instead of GitHub, to try the update assistant |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 **Backups:** Elysium CMS backs itself up daily to `data/backups/` (database and uploads, last 7 kept, each one verified). Copy that folder to another machine regularly – local backups do not protect against a failed server.
@@ -209,9 +233,32 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 npm run cli -- backup            # back up now, e.g. before an update
 npm run cli -- backups           # list backups
 npm run cli -- restore <name>    # restore (with the server stopped)
+npm run cli -- update --check    # is there a new version?
+npm run cli -- update            # prepare an update (server stopped; --yes skips the question), then npm start
+npm run cli -- update --rollback # prepare going back to the previous version, then npm start
 npm run cli -- reset-password    # locked out? reset a password
 npm run cli -- help              # all commands
 ```
+
+### Updating
+
+- **In the admin (one click):** when a new version is out, **Settings** gets a dot in the sidebar. Under **Settings → Update** you see what's new and click **Update now**: Elysium CMS downloads and verifies the release, starts it in a trial run against a copy of your database, makes a backup and restarts. If the new version doesn't come up, the previous one (files and database) is back automatically; **Back to …** returns to the previous version by hand.
+- **Requirements:** start Elysium CMS with `npm start` (it runs the launcher – also in systemd or pm2) and let it write to its project folder. Elysium CMS looks for new versions on GitHub at most once a day, without sending anything about your installation; `ELYSIUM_UPDATE_CHECK=false` turns that off.
+- **In the terminal:** stop the server, run `npm run cli -- update`, then `npm start` – the launcher swaps the files and checks the new version.
+- **Docker or a Git checkout:** no one-click update – pull the new image, or `git pull` and `npm install`.
+
+#### Installed before the update assistant (≤ 0.5.x)? Update once by hand
+
+Older installations don't have the launcher yet, so the first update to a version with the update assistant is done by hand. After that, updates work as described above.
+
+1. **Back up:** `npm run cli -- backup`.
+2. **Stop the server** (Ctrl+C, or `systemctl stop …` / `pm2 stop …`).
+3. **Download** `elysium-cms-<version>.tar.gz` and `manifest.json` from the [release](https://github.com/Schneewittchelchen/elysium-cms/releases) (optionally check the archive against the `.sha256` file).
+4. **Unpack over the project**, keeping `data/`, `.env` and your own extensions. For example: `tar -xzf elysium-cms-<version>.tar.gz --strip-components=1 -C /path/to/your/site`. The package contains neither `data/` nor `.env`; only extensions with the same name as a bundled one are overwritten. Files that no longer exist in the new version are not removed – that does no harm.
+5. **Install the dependencies:** `npm ci --omit=dev` in the project folder.
+6. **Let the installation know its program files:** copy `manifest.json` to `.elysium/manifest.json` (create the folder). That way the update assistant can tell later which program files were changed by hand.
+7. **Start with the launcher:** the new `package.json` already runs it as `npm start` (`"start": "node server/launcher.mjs"`). If you start Elysium CMS in systemd or pm2 with a different command, change it to `npm start`. The new `package.json` is named `elysium-cms`; put your own name back in if you like.
+8. **`npm start`** – then check **Settings → Update** in the admin.
 
 ---
 

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 import { useRouter } from 'vue-router';
 import {
+  PhArrowCircleUp,
   PhArrowElbowDownLeft,
   PhClockCounterClockwise,
   PhDatabase,
@@ -73,6 +74,7 @@ const staticItems = computed<Item[]>(() =>
     { id: 'nav-ext', group: 'Bereiche', label: 'Extensions', icon: PhPuzzlePiece, run: go('/extensions'), perm: 'extensions.manage' },
     { id: 'nav-log', group: 'Bereiche', label: 'Verlauf', icon: PhClockCounterClockwise, run: go('/activity'), perm: 'audit.view' },
     { id: 'nav-settings', group: 'Bereiche', label: 'Einstellungen', icon: PhGearSix, run: go('/settings'), perm: 'settings.manage' },
+    { id: 'nav-update', group: 'Bereiche', label: 'Update – Elysium CMS aktualisieren', icon: PhArrowCircleUp, run: go('/settings/update'), perm: 'settings.manage' },
     { id: 'nav-library', group: 'Bereiche', label: 'Vorlagen und globale Blöcke', icon: PhBookmarks, run: go('/library'), perm: 'pages.view' },
     { id: 'nav-releases', group: 'Bereiche', label: 'Veröffentlichungen – mehrere Seiten gemeinsam online stellen', icon: PhCalendarCheck, run: go('/releases'), perm: 'pages.view' },
     { id: 'nav-qm', group: 'Bereiche', label: 'Qualitätssicherung – Inhalte vor dem Veröffentlichen prüfen', icon: PhSealCheck, run: go('/qm'), perm: 'pages.view' },

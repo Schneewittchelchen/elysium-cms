@@ -8,8 +8,18 @@
  * Unbeaufsichtigt (CI/Deployment):
  *   npx --allow-git=all github:Schneewittchelchen/elysium-cms meine-seite --config install.json [--no-start]
  *
- * Die Vorlage ist das Elysium-CMS-Repo selbst: Von GitHub geladen, liegt der Installer darin unter
+ * Installiert wird das neueste veröffentlichte Release-Paket (geladen und geprüft in release.mjs); dessen
+ * manifest.json landet in .elysium/manifest.json – daran erkennt der Update-Assistent die Programmdateien.
+ * Lässt sich kein Paket laden (offline, GitHub-Limit, noch kein Paket veröffentlicht), installiert der Installer
+ * stattdessen den Stand, mit dem er selbst geliefert wurde (im Dialog nach Rückfrage, unbeaufsichtigt mit Warnung).
+ *
+ *   --from-source   gleich den mitgelieferten Stand installieren (Entwicklung, Tests) – ohne Manifest
+ *
+ * Dieser Stand ist das Elysium-CMS-Repo selbst: Von GitHub geladen, liegt der Installer darin unter
  * packages/create-elysium-cms – zwei Ebenen darüber steht das ganze Projekt.
+ *
+ * Nur für Tests: ELYSIUM_UPDATE_FEED=<datei.json> nimmt mit NODE_ENV=test/development die Releases aus einer Datei,
+ * ELYSIUM_INSTALLER_SKIP_NPM=1 lässt die npm-Schritte aus und nennt nur die Befehle.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +27,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import * as p from '@clack/prompts';
+import { ReleaseError, feedFile, installRelease } from './release.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -26,6 +37,9 @@ const option = (name) => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--config');
+const fromSource = flag('--from-source');
+/** Nur für Tests: npm-Schritte (Abhängigkeiten, Oberfläche bauen, Datenbank) auslassen und nur die Befehle nennen */
+const skipNpm = process.env.ELYSIUM_INSTALLER_SKIP_NPM === '1';
 
 const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', '.papierkorb', 'coverage', 'packages', '.env', '.DS_Store', 'site']);
 const isWin = process.platform === 'win32';
@@ -51,6 +65,13 @@ function run(cmd, args, { cwd, input, env } = {}) {
     else child.stdin.end();
     child.on('close', (code) => resolve({ code, output }));
   });
+}
+
+/** npm aufrufen – im Testmodus (ELYSIUM_INSTALLER_SKIP_NPM=1) nur den Befehl nennen und Erfolg melden */
+async function npm(args, opts) {
+  if (!skipNpm) return run('npm', args, opts);
+  p.log.info(`Testmodus, übersprungen: npm ${args.join(' ')}`);
+  return { code: 0, output: '{"ok":true}' };
 }
 
 function bail(value) {
@@ -117,9 +138,11 @@ function openBrowser(url) {
 
 // ---------------------------------------------------------------- Ablauf
 
+// Der mitgelieferte Stand: für --from-source und als Rückfall, wenn sich kein Release-Paket laden lässt
 const template = findTemplate();
-if (!template) {
-  console.error('Elysium-CMS-Vorlage nicht gefunden. Starte den Installer mit „npx --allow-git=all github:Schneewittchelchen/elysium-cms“ oder setze ELYSIUM_TEMPLATE auf den Pfad eines Elysium-CMS-Repos.');
+const NO_TEMPLATE = 'Elysium-CMS-Vorlage nicht gefunden. Starte den Installer mit „npx --allow-git=all github:Schneewittchelchen/elysium-cms“ oder setze ELYSIUM_TEMPLATE auf den Pfad eines Elysium-CMS-Repos.';
+if (!template && fromSource) {
+  console.error(NO_TEMPLATE);
   process.exit(1);
 }
 
@@ -200,8 +223,8 @@ if (configFile) {
 
   const demoContent = bail(await p.confirm({ message: 'Beispielseiten anlegen? (empfohlen zum Ausprobieren)', initialValue: true }));
 
-  // Nur anbieten, was die Vorlage wirklich mitbringt
-  const offered = EXTENSIONS.filter((e) => fs.existsSync(path.join(template, 'extensions', e.value)));
+  // Nur anbieten, was die Vorlage wirklich mitbringt (ohne Vorlage: alle – das Release-Paket enthält sie)
+  const offered = template ? EXTENSIONS.filter((e) => fs.existsSync(path.join(template, 'extensions', e.value))) : EXTENSIONS;
   const extensions = offered.length
     ? bail(
         await p.multiselect({
@@ -218,6 +241,7 @@ if (configFile) {
   p.note(
     [
       `Ordner      ${path.resolve(answers.dir)}`,
+      `Version     ${fromSource ? 'mitgelieferter Stand (--from-source)' : 'neueste veröffentlichte Version'}`,
       `Website     ${siteName}`,
       `Backend     http://localhost:${port}/admin/`,
       `API         http://localhost:${port}/page/…`,
@@ -251,12 +275,54 @@ if (typeof answers.dir !== 'string' || !/^[\w.\/\\:~ -]+$/.test(answers.dir)) {
 }
 
 const s = p.spinner();
+const targetExisted = fs.existsSync(target);
 
-// 1. Dateien kopieren
+// 1. Release-Paket laden, prüfen und entpacken (bei Erfolg liegen alle Dateien und .elysium/manifest.json im Ordner)
+let release = null;
+if (!fromSource) {
+  const feed = feedFile();
+  // Nicht still: Aus einer Datei bindet nichts das Paket an GitHub
+  if (feed) p.log.warn(`Versionen aus der Datei ${feed} statt von GitHub (ELYSIUM_UPDATE_FEED)`);
+  s.start('Neueste Version herunterladen und prüfen');
+  try {
+    release = await installRelease(target, { feed, onStatus: (version) => s.message(`Version ${version} herunterladen und prüfen`) });
+    s.stop(`Version ${release.version} heruntergeladen und geprüft`);
+  } catch (err) {
+    if (!(err instanceof ReleaseError)) throw err;
+    if (!template) {
+      s.stop(err.noRelease ? 'Noch keine veröffentlichte Version' : 'Die neueste Version ließ sich nicht herunterladen', 1);
+      if (!err.noRelease) p.log.warn(err.message);
+      p.cancel(NO_TEMPLATE);
+      process.exit(1);
+    }
+    if (err.noRelease) {
+      // Der Normalfall, bis das erste Release mit Paket erscheint – kein Fehler, keine Rückfrage
+      s.stop('Noch keine veröffentlichte Version – nehme den mitgelieferten Stand.');
+    } else {
+      s.stop('Die neueste Version ließ sich nicht herunterladen', 1);
+      p.log.warn(err.message);
+      if (err.detail) p.log.message(`Einzelheiten: ${err.detail}`);
+      const fallback = 'Stattdessen kann ich den Stand installieren, mit dem dieser Installer geliefert wurde. Er funktioniert genauso – nur kann das erste Update dann nicht erkennen, ob jemand Programmdateien verändert hat.';
+      if (configFile) {
+        p.log.warn(`${fallback} Das mache ich jetzt.`);
+      } else {
+        p.log.message(fallback);
+        if (!bail(await p.confirm({ message: 'Den mitgelieferten Stand installieren?', initialValue: true }))) {
+          if (!targetExisted) fs.rmSync(target, { recursive: true, force: true });
+          p.cancel('Abgebrochen – es wurde nichts angelegt.');
+          process.exit(1);
+        }
+      }
+    }
+  }
+}
+
 s.start('Projekt anlegen');
 fs.mkdirSync(target, { recursive: true });
-// Ohne lokale Reste: Abhängigkeiten, Daten, gepackte Installer, Datenbanken
-fs.cpSync(template, target, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) && !/\.(tgz|log|sqlite|sqlite3)(-shm|-wal)?$/i.test(path.basename(src)) });
+if (!release) {
+  // Mitgelieferter Stand, ohne lokale Reste: Abhängigkeiten, Daten, gepackte Installer, Datenbanken
+  fs.cpSync(template, target, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) && !/\.(tgz|log|sqlite|sqlite3)(-shm|-wal)?$/i.test(path.basename(src)) });
+}
 if (fs.existsSync(path.join(target, '_gitignore'))) fs.renameSync(path.join(target, '_gitignore'), path.join(target, '.gitignore'));
 // npm lässt .gitignore beim Laden von GitHub weg – ohne sie landeten Datenbank und Uploads leicht in Git
 if (!fs.existsSync(path.join(target, '.gitignore'))) {
@@ -267,19 +333,37 @@ if (!fs.existsSync(path.join(target, '.gitignore'))) {
 }
 const rootPkgPath = path.join(target, 'package.json');
 const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, 'utf8'));
-rootPkg.name = path.basename(target).toLowerCase().replace(/[^a-z0-9._-]/g, '-');
-// Das neue Projekt ist eine eigene Website, nicht das Elysium-CMS-Repo: ohne dessen Installer-Eintrag und Repo-Angaben
-delete rootPkg.bin;
-delete rootPkg.repository;
-delete rootPkg.homepage;
-delete rootPkg.bugs;
-if (rootPkg.dependencies) {
-  delete rootPkg.dependencies['@clack/prompts'];
-  if (!Object.keys(rootPkg.dependencies).length) delete rootPkg.dependencies;
+const projectName = path.basename(target).toLowerCase().replace(/[^a-z0-9._-]/g, '-');
+rootPkg.name = projectName;
+if (!release) {
+  // Das neue Projekt ist eine eigene Website, nicht das Elysium-CMS-Repo: ohne dessen Installer-Eintrag und Repo-Angaben.
+  // (Das Release-Paket ist schon so bereinigt – dort ändert sich nur der Name, sonst hielte der Update-Assistent die
+  // package.json für eine veränderte Programmdatei.)
+  delete rootPkg.bin;
+  delete rootPkg.repository;
+  delete rootPkg.homepage;
+  delete rootPkg.bugs;
+  if (rootPkg.dependencies) {
+    delete rootPkg.dependencies['@clack/prompts'];
+    if (!Object.keys(rootPkg.dependencies).length) delete rootPkg.dependencies;
+  }
+  rootPkg.private = true;
+  if (rootPkg.scripts) delete rootPkg.scripts['pack:installer']; // der Installer selbst wird nicht mitkopiert
 }
-rootPkg.private = true;
-if (rootPkg.scripts) delete rootPkg.scripts['pack:installer']; // der Installer selbst wird nicht mitkopiert
 fs.writeFileSync(rootPkgPath, `${JSON.stringify(rootPkg, null, 2)}\n`);
+// Lock-Datei des Release-Pakets: denselben Namen eintragen, damit `npm ci` sie als passend ansieht
+const lockPath = path.join(target, 'package-lock.json');
+const useCi = !!release && fs.existsSync(lockPath);
+if (useCi) {
+  try {
+    const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    lock.name = projectName;
+    if (lock.packages?.['']) lock.packages[''].name = projectName;
+    fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+  } catch {
+    // unlesbar: dann richtet npm sie beim Installieren selbst
+  }
+}
 fs.writeFileSync(
   path.join(target, '.env'),
   [
@@ -306,9 +390,14 @@ fs.writeFileSync(
 );
 s.stop('Projekt angelegt');
 
-// 2. Abhängigkeiten
+// 2. Abhängigkeiten – mit Lock-Datei des Release-Pakets genau die geprüften Versionen (npm ci)
 s.start('Abhängigkeiten installieren (kann eine Minute dauern)');
-let res = await run('npm', ['install', '--no-audit', '--no-fund'], { cwd: target });
+let res = await npm([useCi ? 'ci' : 'install', '--no-audit', '--no-fund'], { cwd: target });
+if (res.code !== 0 && useCi) {
+  // Passt die Lock-Datei doch nicht (z. B. andere npm-Version), richtet npm install sie neu ein
+  s.message('Abhängigkeiten installieren – zweiter Versuch');
+  res = await npm(['install', '--no-audit', '--no-fund'], { cwd: target });
+}
 if (res.code !== 0) {
   s.stop('npm install fehlgeschlagen', 1);
   console.error(res.output.slice(-3000));
@@ -316,19 +405,23 @@ if (res.code !== 0) {
 }
 s.stop('Abhängigkeiten installiert');
 
-// 3. Admin bauen
-s.start('Backend-Oberfläche bauen');
-res = await run('npm', ['run', 'build'], { cwd: target });
-if (res.code !== 0) {
-  s.stop('Build fehlgeschlagen', 1);
-  console.error(res.output.slice(-3000));
-  process.exit(1);
+// 3. Admin bauen – das Release-Paket bringt die Oberfläche fertig gebaut mit
+if (fs.existsSync(path.join(target, 'admin', 'dist', 'index.html'))) {
+  p.log.success('Backend-Oberfläche liegt fertig bei');
+} else {
+  s.start('Backend-Oberfläche bauen');
+  res = await npm(['run', 'build'], { cwd: target });
+  if (res.code !== 0) {
+    s.stop('Build fehlgeschlagen', 1);
+    console.error(res.output.slice(-3000));
+    process.exit(1);
+  }
+  s.stop('Backend-Oberfläche gebaut');
 }
-s.stop('Backend-Oberfläche gebaut');
 
 // 4. Installation (Passwort geht über stdin, nie über Kommandozeile oder Datei)
 s.start('Elysium CMS installieren');
-res = await run('npm', ['run', '--silent', 'cli', '--', 'install', '--json'], {
+res = await npm(['run', '--silent', 'cli', '--', 'install', '--json'], {
   cwd: target,
   input: JSON.stringify({
     site: { name: answers.siteName, frontends: answers.frontends },

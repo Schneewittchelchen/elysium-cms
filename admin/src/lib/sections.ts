@@ -6,6 +6,8 @@ export interface SectionTab {
   to: string;
   label: string;
   perm?: string;
+  /** Punkt am Reiter, solange es Neues gibt (`update`: neue Version von Elysium CMS) */
+  dot?: 'update';
 }
 
 export const SECTIONS = {
@@ -24,5 +26,6 @@ export const SECTIONS = {
     { to: '/ki', label: 'KI', perm: 'extensions.manage' },
     { to: '/api', label: 'API-Zugriff', perm: 'tokens.manage' },
     { to: '/extensions', label: 'Extensions', perm: 'extensions.manage' },
+    { to: '/settings/update', label: 'Update', perm: 'settings.manage', dot: 'update' },
   ],
 } satisfies Record<string, SectionTab[]>;

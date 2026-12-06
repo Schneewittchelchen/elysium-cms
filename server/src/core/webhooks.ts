@@ -127,6 +127,8 @@ export class WebhookService {
     private readonly db: DB,
     private readonly log: FastifyBaseLogger,
     private readonly allowPrivate = true,
+    /** Im Probelauf eines Updates (Kopie der Datenbank) wird nichts zugestellt */
+    private readonly deliver = true,
   ) {}
 
   private last(id: number): WebhookDelivery | null {
@@ -190,7 +192,7 @@ export class WebhookService {
 
   /** Ein Ereignis ist eingetreten: an alle eingeschalteten Webhooks schicken, die es abonniert haben (im Hintergrund) */
   dispatch(event: string, payload: unknown) {
-    if (this.closed || !EVENT_KEYS.includes(event)) return;
+    if (this.closed || !this.deliver || !EVENT_KEYS.includes(event)) return;
     const rows = this.db.prepare('SELECT * FROM webhooks WHERE active = 1').all() as Row[];
     for (const row of rows) {
       if (!parseJson<string[]>(row.events, []).includes(event)) continue;

@@ -99,5 +99,21 @@
  "Die Adresse der Delivery-API zum Kopieren – für die Entwicklung des Frontends.": "Het adres van de Delivery-API om te kopiëren – voor het bouwen van de frontend.",
  "Die letzten Aufträge an den Assistenten und was daraus geworden ist.": "De laatste opdrachten aan de assistent en wat ervan is geworden.",
  "Formular-Einsendungen": "Formulierinzendingen",
- "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "Hoeveel nieuwe inzendingen er zijn – met de laatste vier."
+ "Wie viele neue Einsendungen es gibt – mit den letzten vier.": "Hoeveel nieuwe inzendingen er zijn – met de laatste vier.",
+ "Elysium CMS wird gerade aktualisiert – bitte versuche es in einer Minute noch einmal.": "Elysium CMS wordt op dit moment bijgewerkt – probeer het over een minuut opnieuw.",
+ "Es läuft gerade schon ein Update.": "Er loopt al een update.",
+ "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "Een update met één klik is op deze server niet mogelijk.",
+ "Diese Version gibt es nicht (mehr). Bitte sieh zuerst nach neuen Versionen.": "Deze versie bestaat niet (meer). Zoek eerst naar nieuwe versies.",
+ "Diese Version bringt größere Änderungen mit. Bitte lies die Hinweise und bestätige, dass du sie gelesen hast.": "Deze versie brengt grotere wijzigingen mee. Lees de opmerkingen en bevestig dat je ze gelezen hebt.",
+ "Es ist keine vorherige Version aufbewahrt.": "Er is geen vorige versie bewaard.",
+ "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "De back-up van vóór de update bestaat niet meer. Zonder die back-up kan de vorige versie niet veilig worden teruggehaald.",
+ "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "De gedownloade update is onvolledig of beschadigd. Er is niets veranderd – probeer het later opnieuw.",
+ "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "De update kon niet worden gedownload. Er is niets veranderd – probeer het later opnieuw.",
+ "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "Er is niet genoeg vrije opslagruimte op de server. Er is niets veranderd.",
+ "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "Er is niet genoeg vrije opslagruimte op de server: de update heeft ongeveer {0} nodig, vrij is {1}. Er is niets veranderd.",
+ "Version {0} braucht eine neuere Node.js-Version ({1}), auf dem Server läuft {2}. Bitte zuerst Node.js aktualisieren – es wurde nichts verändert.": "Versie {0} heeft een nieuwere Node.js-versie nodig ({1}), op de server draait {2}. Werk eerst Node.js bij – er is niets veranderd.",
+ "Die neue Version ließ sich nicht fertig einrichten. Es wurde nichts verändert – bitte versuche es später noch einmal.": "De nieuwe versie kon niet volledig worden ingericht. Er is niets veranderd – probeer het later opnieuw.",
+ "Die neue Version ließ sich zur Probe nicht starten. Es wurde nichts verändert.": "De nieuwe versie kon bij de proefstart niet worden gestart. Er is niets veranderd.",
+ "Die Extension „{0}“ startet mit Version {1} nicht: {2}": "De extensie „{0}” start niet met versie {1}: {2}",
+ "Vor dem Update ließ sich keine Sicherung anlegen. Es wurde nichts verändert.": "Vóór de update kon geen back-up worden gemaakt. Er is niets veranderd."
 }

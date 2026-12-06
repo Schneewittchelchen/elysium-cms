@@ -411,7 +411,7 @@
  "Was er braucht": "必要なもの",
  "Was liegt hinter „Felder“?": "「フィールド」の中身は？",
  "Was nicht übersetzt ist, wird in der Standardsprache ausgeliefert.": "翻訳されていないものは、標準言語で配信されます。",
- "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions).": "関連するものは、1つのメニュー項目にまとまっています。タブは画面の上部にあります：**構成要素**（コンテンツタイプ · テンプレート · グローバルブロック）、**ユーザー**（ユーザー · ロール）、**設定**（一般 · AI · APIアクセス · 拡張機能）。",
+ "Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions · Update).": "関連するものは、1つのメニュー項目にまとまっています。タブは画面の上部にあります：**構成要素**（コンテンツタイプ · テンプレート · グローバルブロック）、**ユーザー**（ユーザー · ロール）、**設定**（一般 · AI · APIアクセス · 拡張機能 · アップデート）。",
  "Webhooks melden Änderungen an dein Frontend.": "Webhookは、変更をウェブサイトに知らせます。",
  "Webhooks und Extensions erreichen keine internen Adressen": "Webhookと拡張機能は、内部アドレスにはアクセスできません",
  "Welche Bausteine es gibt und welche Felder sie haben, legt ein **Inhaltstyp** fest (Menüpunkt „Bausteine“). Wie ein Baustein auf der Website aussieht, bestimmt das Frontend.": "どんな構成要素があり、どんなフィールドを持つかは、**コンテンツタイプ**が決めます（メニュー項目「構成要素」）。構成要素がウェブサイトでどう見えるかは、ウェブサイト側が決めます。",
@@ -546,5 +546,16 @@
  "„ohne Bridge“ über der Vorschau": "プレビュー上の「ブリッジなし」",
  "„Überschrift“ und Beispieltexte aus neu eingefügten Elementen": "新しく挿入した要素の「見出し」とサンプルテキスト",
  "⌘K / Strg+K": "⌘K / Ctrl+K",
- "⌘S / Strg+S": "⌘S / Ctrl+S"
+ "⌘S / Strg+S": "⌘S / Ctrl+S",
+ "**Jetzt aktualisieren**: Elysium CMS lädt die Version herunter, startet sie zur Probe mit einer Kopie deiner Inhalte und legt eine Sicherung an.": "**今すぐ更新**：Elysium CMS がバージョンをダウンロードし、コンテンツのコピーで試験起動して、バックアップを作成します。",
+ "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.": "ワンクリック更新には、`npm start` での起動（systemd や pm2 でも同様）とプロジェクトフォルダーへの書き込み権限が必要です。Docker ではイメージを、Git チェックアウトでは `git pull` で更新してください。",
+ "Elysium CMS aktualisieren": "Elysium CMS を更新する",
+ "Im Terminal": "ターミナルで",
+ "Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.": "新しいバージョンがあると、サイドバーの **設定** にドットが付き、概要にお知らせが表示されます。",
+ "Nachgesehen wird höchstens einmal am Tag bei GitHub – ohne Daten deiner Installation. `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.": "GitHub の確認は1日に最大1回で、インストールのデータは送信されません。`ELYSIUM_UPDATE_CHECK=false` でオフにできます。",
+ "npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start": "npm run cli -- update --check      # 新しいバージョンはある？\nnpm run cli -- update              # 更新を準備（先にサーバーを停止）、その後 npm start\nnpm run cli -- update --rollback   # 元に戻す準備、その後 npm start",
+ "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "新しいバージョンが起動しない場合は、以前のバージョンがコンテンツごと自動的に戻ります。**…に戻る** で自分で以前のバージョンに戻すこともできます。",
+ "Unter **Einstellungen → Update** mit einem Klick.": "**設定 → アップデート** からワンクリックで。",
+ "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**設定 → アップデート** に新機能が表示されます。大きな変更を含むバージョンでは、注意事項を読んだことを確認します。",
+ "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最後に Elysium CMS が再起動し、約1分間アクセスできなくなります。保存できないのは数秒間だけです。"
 }

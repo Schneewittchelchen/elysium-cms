@@ -34,7 +34,14 @@ export async function createTestApp(
     logLevel: 'silent',
     ...opts.config,
   });
-  const { app, ctx } = await buildApp(config, { logger: false, extensions: opts.extensions });
+  const { app, ctx } = await buildApp(config, {
+    logger: false,
+    extensions: opts.extensions,
+    fetchReleases: opts.fetchReleases,
+    installedVersion: opts.installedVersion,
+    // Ein Test beendet nie den Test-Prozess: Neustart-Wunsch des Update-Ablaufs ins Leere
+    updateRunner: { exit: () => {}, ...opts.updateRunner },
+  });
   await app.ready();
 
   const req: TestApp['req'] = ({ cookie, headers, ...rest }) =>
