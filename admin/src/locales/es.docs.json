@@ -359,7 +359,6 @@
  "Statistiken: Besucher und Aufrufe": "Estadísticas: visitantes y visitas",
  "Steht für sich: ein Produkt, eine Person, ein Standort. Seiten zeigen ihn nur an.": "Existe por sí solo: un producto, una persona, una sede. Las páginas solo lo muestran.",
  "Suche und Befehle: Seite öffnen, Bereich wechseln": "Búsqueda y comandos: abrir una página, cambiar de sección",
- "Terminal, Server-Einstellungen, Sicherungen.": "Terminal, ajustes del servidor, copias de seguridad.",
  "Textbereich": "Área de texto",
  "Texte direkt bearbeitbar machen": "Hacer que los textos se puedan editar directamente",
  "Tipp für Buttons: Nenne Text und Ziel gleich, etwa `ctaLabel` und `ctaLink` – dann findet der visuelle Editor beim Klick auf den Button das richtige Link-Feld.": "Consejo para botones: ponle al texto y al destino el mismo nombre, por ejemplo `ctaLabel` y `ctaLink`; así el editor visual encuentra el campo de enlace correcto al hacer clic en el botón.",
@@ -547,7 +546,6 @@
  "⌘K / Strg+K": "⌘K / Ctrl+K",
  "⌘S / Strg+S": "⌘S / Ctrl+S",
  "**Jetzt aktualisieren**: Elysium CMS lädt die Version herunter, startet sie zur Probe mit einer Kopie deiner Inhalte und legt eine Sicherung an.": "**Actualizar ahora**: Elysium CMS descarga la versión, la inicia de prueba con una copia de tus contenidos y crea una copia de seguridad.",
- "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.": "La actualización con un clic requiere iniciar con `npm start` (también en systemd o pm2) y permisos de escritura en la carpeta del proyecto. En Docker actualiza la imagen; en un checkout de Git, usa `git pull`.",
  "Elysium CMS aktualisieren": "Actualizar Elysium CMS",
  "Im Terminal": "En la terminal",
  "Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.": "Cuando hay una versión nueva, la barra lateral muestra un punto junto a **Ajustes** y el resumen muestra un aviso.",
@@ -559,5 +557,13 @@
  "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "Al final, Elysium CMS se reinicia y no estará disponible durante aproximadamente un minuto. Solo durante unos segundos no se puede guardar.",
  "Zum Anlegen fragt Elysium nach deinem Passwort. Die Agent- und Preview-Tokens eines Kontos werden widerrufen, wenn es sein Passwort ändert, die Authenticator-App einschaltet oder einen Passkey entfernt – und wenn ein Administrator Passwort oder Anmeldeschutz zurücksetzt. Delivery-Tokens bleiben. Zeigt deine Website Entwürfe, braucht sie danach einen neuen Preview-Token. Ohne Administrator-Rolle siehst du nur deine eigenen Tokens.": "Para crear un token, Elysium pide tu contraseña. Los tokens Agent y Preview de una cuenta se revocan cuando cambia su contraseña, activa la app de autenticación o elimina una passkey – y cuando un administrador restablece su contraseña o su protección de inicio de sesión. Los tokens Delivery se mantienen. Si tu web muestra borradores, después necesita un nuevo token Preview. Sin el rol de administrador solo ves tus propios tokens.",
  "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "En cuanto hay una fecha fijada, solo las personas que pueden publicar pueden cambiar las páginas y los registros que contiene. Así no se publica nada sin revisar.",
- "Gestrichelte Leiste zwischen den Elementen": "Barra discontinua entre los elementos"
+ "Gestrichelte Leiste zwischen den Elementen": "Barra discontinua entre los elementos",
+ "Terminal, Server-Einstellungen, Docker, Sicherungen.": "Terminal, ajustes del servidor, Docker, copias de seguridad.",
+ "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker holst du stattdessen das neue Image (`docker compose pull && docker compose up -d`), in einem Git-Checkout mit `git pull`.": "La actualización con un clic requiere iniciar Elysium CMS con `npm start` (también en systemd o pm2) y permisos de escritura en la carpeta del proyecto. En Docker, descarga en su lugar la nueva imagen (`docker compose pull && docker compose up -d`); en un checkout de Git, usa `git pull`.",
+ "Mit Docker betreiben": "Usar con Docker",
+ "Ein Container – Inhalte, Uploads und Sicherungen im Volume.": "Un contenedor: contenidos, archivos subidos y copias de seguridad en el volumen.",
+ "docker compose up -d                          # starten\ndocker compose logs elysium                   # beim ersten Start: Link zum Installations-Wizard\ndocker compose pull && docker compose up -d   # neue Version holen": "docker compose up -d                          # iniciar\ndocker compose logs elysium                   # primer inicio: enlace al asistente de instalación\ndocker compose pull && docker compose up -d   # obtener la nueva versión",
+ "In der `docker-compose.yml` `ELYSIUM_PUBLIC_URL` auf die Adresse setzen, unter der das Backend erreichbar ist. Das Volume bleibt bei jedem Update erhalten; die Datenbank wird vor jeder Umstellung gesichert.": "En `docker-compose.yml`, pon en `ELYSIUM_PUBLIC_URL` la dirección en la que se accede al backend. El volumen se conserva en cada actualización; la base de datos se respalda antes de cada migración.",
+ "Befehle im Terminal laufen im Container, zum Beispiel `docker compose exec elysium npm run cli -- reset-password`.": "Los comandos de terminal se ejecutan dentro del contenedor, por ejemplo `docker compose exec elysium npm run cli -- reset-password`.",
+ "Mit Docker: `docker compose pull && docker compose up -d` holt die neue Version.": "Con Docker: `docker compose pull && docker compose up -d` obtiene la nueva versión."
 }

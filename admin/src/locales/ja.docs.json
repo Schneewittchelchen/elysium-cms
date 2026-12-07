@@ -359,7 +359,6 @@
  "Statistiken: Besucher und Aufrufe": "統計：訪問者と閲覧数",
  "Steht für sich: ein Produkt, eine Person, ein Standort. Seiten zeigen ihn nur an.": "それだけで成り立つもの：製品、人、拠点。ページはそれを表示するだけです。",
  "Suche und Befehle: Seite öffnen, Bereich wechseln": "検索とコマンド：ページを開く、エリアを切り替える",
- "Terminal, Server-Einstellungen, Sicherungen.": "ターミナル、サーバーの設定、バックアップ。",
  "Textbereich": "テキストエリア",
  "Texte direkt bearbeitbar machen": "テキストを直接編集できるようにする",
  "Tipp für Buttons: Nenne Text und Ziel gleich, etwa `ctaLabel` und `ctaLink` – dann findet der visuelle Editor beim Klick auf den Button das richtige Link-Feld.": "ボタンのコツ：テキストとリンク先に対応する名前を付けます。例：`ctaLabel` と `ctaLink`。そうすると、ビジュアルエディタでボタンをクリックしたときに、正しいリンクフィールドが見つかります。",
@@ -547,7 +546,6 @@
  "⌘K / Strg+K": "⌘K / Ctrl+K",
  "⌘S / Strg+S": "⌘S / Ctrl+S",
  "**Jetzt aktualisieren**: Elysium CMS lädt die Version herunter, startet sie zur Probe mit einer Kopie deiner Inhalte und legt eine Sicherung an.": "**今すぐ更新**：Elysium CMS がバージョンをダウンロードし、コンテンツのコピーで試験起動して、バックアップを作成します。",
- "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.": "ワンクリック更新には、`npm start` での起動（systemd や pm2 でも同様）とプロジェクトフォルダーへの書き込み権限が必要です。Docker ではイメージを、Git チェックアウトでは `git pull` で更新してください。",
  "Elysium CMS aktualisieren": "Elysium CMS を更新する",
  "Im Terminal": "ターミナルで",
  "Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.": "新しいバージョンがあると、サイドバーの **設定** にドットが付き、概要にお知らせが表示されます。",
@@ -559,5 +557,13 @@
  "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最後に Elysium CMS が再起動し、約1分間アクセスできなくなります。保存できないのは数秒間だけです。",
  "Zum Anlegen fragt Elysium nach deinem Passwort. Die Agent- und Preview-Tokens eines Kontos werden widerrufen, wenn es sein Passwort ändert, die Authenticator-App einschaltet oder einen Passkey entfernt – und wenn ein Administrator Passwort oder Anmeldeschutz zurücksetzt. Delivery-Tokens bleiben. Zeigt deine Website Entwürfe, braucht sie danach einen neuen Preview-Token. Ohne Administrator-Rolle siehst du nur deine eigenen Tokens.": "トークンを作成するには、Elysium があなたのパスワードを求めます。アカウントがパスワードを変更したとき、認証アプリをオンにしたとき、パスキーを削除したとき、また管理者がそのパスワードやログイン保護をリセットしたとき、そのアカウントの Agent トークンと Preview トークンは取り消されます。Delivery トークンは残ります。ウェブサイトで下書きを表示している場合は、その後新しい Preview トークンが必要です。管理者ロールがない場合は、自分のトークンだけが表示されます。",
  "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "日時を設定すると、その中のページとレコードを変更できるのは公開権限を持つ人だけになります。これにより、確認されていない内容が一緒に公開されることはありません。",
- "Gestrichelte Leiste zwischen den Elementen": "要素の間の点線バー"
+ "Gestrichelte Leiste zwischen den Elementen": "要素の間の点線バー",
+ "Terminal, Server-Einstellungen, Docker, Sicherungen.": "ターミナル、サーバー設定、Docker、バックアップ。",
+ "Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker holst du stattdessen das neue Image (`docker compose pull && docker compose up -d`), in einem Git-Checkout mit `git pull`.": "ワンクリック更新には、Elysium CMS を `npm start` で起動していること（systemd や pm2 経由でも可）と、プロジェクトフォルダーへの書き込み権限が必要です。Docker では代わりに新しいイメージを取得し（`docker compose pull && docker compose up -d`）、Git のチェックアウトでは `git pull` を使います。",
+ "Mit Docker betreiben": "Docker で運用する",
+ "Ein Container – Inhalte, Uploads und Sicherungen im Volume.": "コンテナー 1 つ – コンテンツ、アップロード、バックアップはボリュームに保存。",
+ "docker compose up -d                          # starten\ndocker compose logs elysium                   # beim ersten Start: Link zum Installations-Wizard\ndocker compose pull && docker compose up -d   # neue Version holen": "docker compose up -d                          # 起動\ndocker compose logs elysium                   # 初回起動時: セットアップウィザードへのリンク\ndocker compose pull && docker compose up -d   # 新しいバージョンを取得",
+ "In der `docker-compose.yml` `ELYSIUM_PUBLIC_URL` auf die Adresse setzen, unter der das Backend erreichbar ist. Das Volume bleibt bei jedem Update erhalten; die Datenbank wird vor jeder Umstellung gesichert.": "`docker-compose.yml` の `ELYSIUM_PUBLIC_URL` に、バックエンドにアクセスできるアドレスを設定します。ボリュームは更新のたびに保持され、データベースは移行の前に毎回バックアップされます。",
+ "Befehle im Terminal laufen im Container, zum Beispiel `docker compose exec elysium npm run cli -- reset-password`.": "ターミナルのコマンドはコンテナー内で実行します。例: `docker compose exec elysium npm run cli -- reset-password`。",
+ "Mit Docker: `docker compose pull && docker compose up -d` holt die neue Version.": "Docker の場合: `docker compose pull && docker compose up -d` で新しいバージョンを取得します。"
 }
