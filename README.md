@@ -1,5 +1,10 @@
 # Elysium CMS
 
+[![Release](https://img.shields.io/github/v/release/Schneewittchelchen/elysium-cms?include_prereleases&label=release)](https://github.com/Schneewittchelchen/elysium-cms/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Schneewittchelchen/elysium-cms/tests.yml?branch=main&label=tests)](https://github.com/Schneewittchelchen/elysium-cms/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/github/license/Schneewittchelchen/elysium-cms)](LICENSE)
+[![Docker](https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/Schneewittchelchen/elysium-cms/pkgs/container/elysium-cms)
+
 **A headless CMS with AI built in – for editors who are not developers, and for developers who want a simple API.**
 
 ![Visual editing: click a headline on your own website and type](docs/images/visual-editing.gif)

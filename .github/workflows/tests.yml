@@ -1,0 +1,34 @@
+# Prüft jeden Push und jeden Pull Request: Tests und Typen.
+# Nur Leserecht, der Token wird nicht in .git/config gespeichert.
+# Die Actions sind an feste Commits gebunden (Kommentar: zugehörige Version).
+name: Tests
+
+on:
+  push:
+    branches: [main, development, 'feature/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+# Ein neuer Push bricht den noch laufenden Durchlauf desselben Branches ab
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Abhängigkeiten installieren
+        run: npm ci
+      - name: Tests
+        run: npm test
+      - name: Typen prüfen
+        run: npm run typecheck
