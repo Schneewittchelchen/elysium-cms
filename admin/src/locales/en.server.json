@@ -50,6 +50,8 @@
  "Optional: Elysium CMS schickt jede Einsendung als JSON an diese Adresse – z. B. an einen Dienst, der daraus eine E-Mail oder Chat-Nachricht macht.": "Optional: Elysium CMS sends every submission as JSON to this address – e.g. to a service that turns it into an email or chat message.",
  "Einsendungen aufbewahren (Tage)": "Keep submissions (days)",
  "Ältere Einsendungen werden von selbst gelöscht. Ohne Angabe: 180 Tage.": "Older submissions are deleted automatically. Without a value: 180 days.",
+ "Einsendungen per E-Mail an": "Email submissions to",
+ "Optional: eine oder mehrere Adressen, durch Komma getrennt (höchstens 5). Braucht den eingerichteten Mail-Versand (Einstellungen → E-Mail).": "Optional: one or more addresses, separated by commas (at most 5). Needs email sending to be set up (Settings → Email).",
  "Alte Einsendungen löschen": "Delete old submissions",
  "Lesezeit & Zitate": "Reading time & quotes",
  "Ergänzt jede ausgelieferte Seite um eine geschätzte Lesezeit und bringt den Inhaltstyp „Zitat“ mit.": "Adds an estimated reading time to every delivered page and provides the “Quote” content type.",

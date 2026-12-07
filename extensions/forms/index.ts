@@ -1,4 +1,5 @@
-import { defineExtension, type ModuleBlock } from '@elysium/server/extension';
+import { defineExtension, type MailLang, type ModuleBlock } from '@elysium/server/extension';
+import { formMailText } from './mail-texts';
 
 /**
  * Formulare: bringt das Element „Formular“ mit (Kontakt, Anfrage, Rückruf …). Redakteure stellen die Felder direkt
@@ -10,8 +11,8 @@ import { defineExtension, type ModuleBlock } from '@elysium/server/extension';
  * („website“ ist das unsichtbare Feld und bleibt leer; „elapsedMs“ ist die Zeit vom Anzeigen bis zum Absenden und
  * muss mitkommen – unter 1,5 Sekunden gilt als Automat)
  *
- * und die Einsendungen landen im Backend unter „Formulare“. Geprüft wird hier auf dem Server (Pflichtfelder,
- * E-Mail-Form, Längen) – was das Frontend prüft, ist nur Komfort. Gegen Spam: ein unsichtbares Feld, das Menschen
+ * und die Einsendungen landen im Backend unter „Formulare“ – auf Wunsch zusätzlich per Mail an bis zu 5 Adressen.
+ * Geprüft wird hier auf dem Server (Pflichtfelder, E-Mail-Form, Längen) – was das Frontend prüft, ist nur Komfort. Gegen Spam: ein unsichtbares Feld, das Menschen
  * leer lassen („website“), eine Mindestzeit zum Ausfüllen und ein Limit je Absender.
  */
 const TYPE = 'formular';
@@ -24,6 +25,11 @@ const FIELD_KINDS = [
 ];
 const MAX = { text: 300, email: 200, tel: 60, textarea: 5000 } as const;
 const DEFAULT_KEEP_DAYS = 180;
+/** Höchstens so viele Adressen bekommen eine Mail je Einsendung */
+const MAX_RECIPIENTS = 5;
+/** Wie die Prüfung von `ctx.mail` im Kern: Was hier durchgeht, nimmt `ctx.mail.send` als Adresse an */
+const MAIL_ADDRESS = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
+const isMailAddress = (s: string) => s.length <= 200 && MAIL_ADDRESS.test(s);
 
 interface FormField {
   label: string;
@@ -33,6 +39,10 @@ interface FormField {
 interface Entry {
   label: string;
   value: string;
+}
+/** Für die Mail: mit der Art des Felds, damit Kästchen in der Sprache der Mail „Ja“/„Nein“ heißen */
+interface MailEntry extends Entry {
+  type: string;
 }
 
 const shorten = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
@@ -51,6 +61,13 @@ export default defineExtension({
       placeholder: 'https://hooks.example.com/…',
       help: 'Optional: Elysium CMS schickt jede Einsendung als JSON an diese Adresse – z. B. an einen Dienst, der daraus eine E-Mail oder Chat-Nachricht macht.',
     },
+    {
+      key: 'notifyEmail',
+      label: 'Einsendungen per E-Mail an',
+      type: 'text',
+      placeholder: 'info@example.com, team@example.com',
+      help: 'Optional: eine oder mehrere Adressen, durch Komma getrennt (höchstens 5). Braucht den eingerichteten Mail-Versand (Einstellungen → E-Mail).',
+    },
     { key: 'keepDays', label: 'Einsendungen aufbewahren (Tage)', type: 'number', min: 1, max: 3650, placeholder: String(DEFAULT_KEEP_DAYS), help: 'Ältere Einsendungen werden von selbst gelöscht. Ohne Angabe: 180 Tage.' },
   ],
   setup(ctx) {
@@ -65,7 +82,7 @@ export default defineExtension({
         created_at TEXT NOT NULL
       );
     `);
-    const settings = () => ctx.settings<{ notifyUrl?: string; keepDays?: number }>();
+    const settings = () => ctx.settings<{ notifyUrl?: string; notifyEmail?: string; keepDays?: number }>();
     const keepDays = () => Math.min(Math.max(Math.round(Number(settings().keepDays) || DEFAULT_KEEP_DAYS), 1), 3650);
     const permission = ctx.registerPermission('view', 'Formular-Einsendungen ansehen und löschen');
 
@@ -140,6 +157,56 @@ export default defineExtension({
       }
     }
 
+    /** Adressen aus der Einstellung „Einsendungen per E-Mail an“: gültig, ohne doppelte, höchstens 5 */
+    function recipients(warn = false): string[] {
+      const list: string[] = [];
+      for (const part of String(settings().notifyEmail ?? '').split(',')) {
+        const address = part.trim();
+        if (!address) continue;
+        if (!isMailAddress(address)) {
+          if (warn) ctx.log.warn({ address: address.slice(0, 200) }, 'Formulare: ungültige Adresse für die Mail übersprungen');
+          continue;
+        }
+        if (!list.some((a) => a.toLowerCase() === address.toLowerCase())) list.push(address);
+        if (list.length === MAX_RECIPIENTS) break;
+      }
+      return list;
+    }
+
+    /** Einsendung per Mail – je Sprache der Empfänger eine Mail. Fehler landen im Protokoll, die Einsendung bleibt. */
+    async function mailOut(page: string, fields: MailEntry[]) {
+      try {
+        const to = recipients(true);
+        if (!to.length || !ctx.mail.available()) return;
+        const groups = new Map<MailLang, string[]>();
+        for (const address of to) {
+          const lang = ctx.mail.lang(address);
+          groups.set(lang, [...(groups.get(lang) ?? []), address]);
+        }
+        // Antworten gehen an die Person, die das Formular abgeschickt hat – nur mit einer einwandfreien Adresse
+        const sender = fields.find((f) => f.type === 'email')?.value ?? '';
+        const replyTo = isMailAddress(sender) ? sender : undefined;
+        const url = ctx.mail.adminUrl('/ext/forms/einsendungen');
+        for (const [lang, group] of groups) {
+          const lines = fields.map((f) => `${f.label}: ${f.type === 'checkbox' ? formMailText(lang, f.value === 'Ja' ? 'yes' : 'no') : f.value || '–'}`);
+          try {
+            await ctx.mail.send({
+              to: group,
+              subject: formMailText(lang, 'subject', { page }),
+              text: `${formMailText(lang, 'intro', { page })}\n\n${lines.join('\n')}`,
+              lang,
+              ...(replyTo ? { replyTo } : {}),
+              ...(url ? { link: { url, label: formMailText(lang, 'open') } } : {}),
+            });
+          } catch (err) {
+            ctx.log.warn({ err }, 'Formulare: Mail zur Einsendung konnte nicht gesendet werden');
+          }
+        }
+      } catch (err) {
+        ctx.log.warn({ err }, 'Formulare: Mail zur Einsendung konnte nicht gesendet werden');
+      }
+    }
+
     ctx.routes((app) => {
       // Öffentlich – deshalb mit Limit je Absender und engen Grenzen für die Größe
       app.post('/submit/:id', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } }, bodyLimit: 64 * 1024 }, async (req, reply) => {
@@ -159,13 +226,13 @@ export default defineExtension({
 
         const values = Array.isArray(body.values) ? body.values : [];
         const errors: Record<number, string> = {};
-        const entries: Entry[] = [];
+        const fields: MailEntry[] = [];
         form.fields.forEach((field, i) => {
           const raw = values[i];
           if (field.type === 'checkbox') {
             const checked = raw === true || raw === 'true' || raw === 'on';
             if (field.required && !checked) errors[i] = 'Bitte ankreuzen.';
-            entries.push({ label: field.label, value: checked ? 'Ja' : 'Nein' });
+            fields.push({ label: field.label, value: checked ? 'Ja' : 'Nein', type: field.type });
             return;
           }
           const value = (typeof raw === 'string' ? raw : '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim();
@@ -174,8 +241,10 @@ export default defineExtension({
             if (field.required) errors[i] = 'Bitte ausfüllen.';
           } else if (value.length > max) errors[i] = `Höchstens ${max} Zeichen.`;
           else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) errors[i] = 'Das ist keine gültige E-Mail-Adresse.';
-          entries.push({ label: field.label, value: field.type === 'textarea' ? value : value.replace(/\s+/g, ' ') });
+          fields.push({ label: field.label, value: field.type === 'textarea' ? value : value.replace(/\s+/g, ' '), type: field.type });
         });
+        // Gespeichert (und an die Benachrichtigung geschickt) werden nur Bezeichnung und Wert – wie bisher
+        const entries: Entry[] = fields.map(({ label, value }) => ({ label, value }));
         if (Object.keys(errors).length) return reply.code(422).send({ error: 'INVALID_FIELDS', message: 'Bitte prüfe deine Angaben.', fields: errors });
         if (!entries.some((e) => e.value && e.value !== 'Nein')) return reply.code(422).send({ error: 'EMPTY', message: 'Das Formular ist leer.' });
 
@@ -183,6 +252,7 @@ export default defineExtension({
           .prepare('INSERT INTO ext_forms_submissions (element_id, page_id, page_title, data, created_at) VALUES (?, ?, ?, ?, ?)')
           .run(elementId, form.pageId, form.pageTitle, JSON.stringify(entries), new Date().toISOString());
         void notify({ id: Number(res.lastInsertRowid), page: form.pageTitle, fields: entries });
+        void mailOut(form.pageTitle, fields);
         return success;
       });
     });
@@ -239,6 +309,12 @@ export default defineExtension({
       view: ({ user }) => {
         const rows = (ctx.db.prepare('SELECT * FROM ext_forms_submissions ORDER BY id DESC LIMIT 200').all() as Row[]).filter((r) => mine(user, r.page_id));
         const unread = rows.filter((r) => !r.is_read).length;
+        const to = recipients();
+        const mailed = !to.length
+          ? []
+          : ctx.mail.available()
+            ? [{ label: 'Benachrichtigung', value: to.join(', ') }]
+            : [{ label: 'Benachrichtigung', value: 'Mail-Versand aus', hint: 'Adressen sind eingetragen, aber der Mail-Versand ist nicht eingerichtet oder ausgeschaltet (Einstellungen → E-Mail).' }];
         const blocks: ModuleBlock[] = [
           {
             type: 'stats',
@@ -246,6 +322,7 @@ export default defineExtension({
               { label: 'Neu', value: unread },
               { label: 'Gesamt', value: rows.length },
               { label: 'Aufbewahrung', value: `${keepDays()} Tage`, hint: 'Ältere Einsendungen löscht Elysium CMS von selbst – einstellbar unter Extensions.' },
+              ...mailed,
             ],
           },
           {

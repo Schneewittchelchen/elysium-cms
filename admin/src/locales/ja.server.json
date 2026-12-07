@@ -60,6 +60,8 @@
  "Zugang zur KI": "AIの利用設定",
  "z. B. Unser Werkstatt-Service: schnell, fair, mit Leihwagen – dazu ein passendes Bild. Oder: kürzer und persönlicher. Leer lassen für: sprachlich glätten.": "例：当社の整備サービス：速くて適正価格、代車付き。それに合う画像もお願いします。または：もっと短く、親しみやすく。空欄の場合は、言い回しを整えます。",
  "Ältere Einsendungen werden von selbst gelöscht. Ohne Angabe: 180 Tage.": "古い送信内容は自動的に削除されます。指定しない場合は180日です。",
+ "Einsendungen per E-Mail an": "送信内容をメールで送る宛先",
+ "Optional: eine oder mehrere Adressen, durch Komma getrennt (höchstens 5). Braucht den eingerichteten Mail-Versand (Einstellungen → E-Mail).": "任意：1つ以上のアドレスをカンマ区切りで（最大5件）。メール送信の設定が必要です（設定 → メール）。",
  "Kennzahlen": "主要な数値",
  "Seiten, Entwürfe, Elemente und Dateien auf einen Blick.": "ページ、下書き、要素、ファイルをひと目で。",
  "Schnellzugriff": "クイックアクセス",
