@@ -365,6 +365,8 @@ The admin interface is written in German; a Vite plugin makes its texts translat
 
 Issues and pull requests are welcome. Please run `npm test` and `npm run typecheck` before opening a pull request, and keep changes focused.
 
+Questions, ideas or something you built with Elysium CMS? Head over to [Discussions](https://github.com/Schneewittchelchen/elysium-cms/discussions) – ask in **Q&A**, suggest features in **Ideas**, show your site in **Show and tell**. What's planned is on the [roadmap](https://github.com/users/Schneewittchelchen/projects/1).
+
 ## Security
 
 Please do not report security issues in public issues – see [SECURITY.md](SECURITY.md).
