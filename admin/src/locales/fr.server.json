@@ -148,5 +148,9 @@
  "Höchstens 200 Zeichen": "200 caractères maximum",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Ce lien a expiré ou a déjà été utilisé.",
  "Bitte bestätige mit deinem Passkey.": "Veuillez confirmer avec votre passkey.",
- "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "Ce passkey n’appartient pas à ce compte ou n’a pas pu être confirmé."
+ "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "Ce passkey n’appartient pas à ce compte ou n’a pas pu être confirmé.",
+ "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "Avec une invitation, la personne définit elle-même son mot de passe.",
+ "Passwort fehlt": "Mot de passe manquant",
+ "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Cette personne a déjà un mot de passe – envoyez-lui plutôt un lien de réinitialisation.",
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Cette personne n’a pas encore accepté l’invitation – renvoyez-lui plutôt l’invitation."
 }

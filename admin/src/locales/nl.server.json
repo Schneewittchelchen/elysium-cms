@@ -148,5 +148,9 @@
  "Höchstens 200 Zeichen": "Maximaal 200 tekens",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Deze link is verlopen of al gebruikt.",
  "Bitte bestätige mit deinem Passkey.": "Bevestig met je passkey.",
- "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "Deze passkey hoort niet bij dit account of kon niet worden bevestigd."
+ "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "Deze passkey hoort niet bij dit account of kon niet worden bevestigd.",
+ "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "Bij een uitnodiging stelt de persoon zelf een wachtwoord in.",
+ "Passwort fehlt": "Wachtwoord ontbreekt",
+ "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Deze persoon heeft al een wachtwoord – stuur in plaats daarvan een link om het opnieuw in te stellen.",
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Deze persoon heeft de uitnodiging nog niet geaccepteerd – stuur de uitnodiging in plaats daarvan opnieuw."
 }

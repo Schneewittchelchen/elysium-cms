@@ -148,5 +148,9 @@
  "Höchstens 200 Zeichen": "200 文字以内",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "このリンクは有効期限が切れているか、すでに使用されています。",
  "Bitte bestätige mit deinem Passkey.": "パスキーで確認してください。",
- "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "このパスキーはこのアカウントのものではないか、確認できませんでした。"
+ "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "このパスキーはこのアカウントのものではないか、確認できませんでした。",
+ "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "招待の場合、パスワードは本人が設定します。",
+ "Passwort fehlt": "パスワードがありません",
+ "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "この人はすでにパスワードを設定しています。代わりにリセット用のリンクを送信してください。",
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "この人はまだ招待を承諾していません。代わりに招待を再送信してください。"
 }

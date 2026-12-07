@@ -8,7 +8,7 @@ import { UI_LANGUAGES, createSession, destroySession, destroyUserSessions, revok
 import { LoginGuard, MAX_PER_ACCOUNT, MIN_NETWORKS_FOR_LOCK } from '../auth/login-guard';
 import { authOf, guard } from '../auth/guard';
 import { useSecondFactor } from '../auth/totp';
-import { voidLinks } from '../auth/links';
+import { INVITED_PASSWORD, voidLinks } from '../auth/links';
 import { clearSessionCookie, emailSchema, passwordSchema, sessionToken, setSessionCookie } from './helpers';
 
 const LOCK_MINUTES = 15;
@@ -58,7 +58,9 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       | { id: number; password_hash: string; is_active: number; failed_logins: number; locked_until: string | null; totp_enabled_at: string | null }
       | undefined;
 
-    if (!user) {
+    // Eingeladen und noch ohne Passwort: rechnen wie bei einer unbekannten Adresse – der Platzhalter passt nie,
+    // und die Antwortzeit verrät nicht, dass es das Konto gibt
+    if (!user || user.password_hash === INVITED_PASSWORD) {
       await verifyPassword(password, await getDummyHash());
       throw invalid();
     }
@@ -141,6 +143,8 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     ctx.db
       .prepare('UPDATE users SET name = ?, email = ?, ui_language = ?, updated_at = ? WHERE id = ?')
       .run(body.name, body.email, body.uiLanguage ?? auth.user.uiLanguage, now(), auth.user.id);
+    // Neue Adresse: Ein Link, der noch an die alte ging, setzt nichts mehr
+    if (body.email !== auth.user.email.toLowerCase()) voidLinks(ctx.db, auth.user.id);
     return { ok: true };
   });
 

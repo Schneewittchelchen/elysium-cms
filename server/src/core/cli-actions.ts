@@ -47,9 +47,9 @@ export async function importFromCli(ctx: AppContext, bundle: unknown, opts: Retu
  * Konto bleibt deaktiviert – außer `activate` ist ausdrücklich gesetzt. Gibt zurück, ob das Konto danach aktiv ist.
  */
 export function setPasswordFromCli(db: DB, userId: number, hash: string, activate: boolean): { active: boolean } {
-  db.prepare(`UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL${activate ? ', is_active = 1' : ''}, updated_at = ? WHERE id = ?`).run(hash, now(), userId);
-  // Ein offener Link zum Zurücksetzen setzt danach nichts mehr
-  voidLinks(db, userId, 'reset');
+  db.prepare(`UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL, invited_at = NULL${activate ? ', is_active = 1' : ''}, updated_at = ? WHERE id = ?`).run(hash, now(), userId);
+  // Offene Links (Zurücksetzen, Einladung) setzen danach nichts mehr; eine offene Einladung ist damit erledigt
+  voidLinks(db, userId);
   const row = db.prepare('SELECT is_active FROM users WHERE id = ?').get(userId) as { is_active: number } | undefined;
   return { active: row?.is_active === 1 };
 }

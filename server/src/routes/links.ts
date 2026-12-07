@@ -4,7 +4,7 @@ import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { hashPassword } from '../lib/crypto';
 import { HttpError, notFound } from '../lib/errors';
-import { createLink, findLink, useLink, voidLinks } from '../auth/links';
+import { createLink, findLink, stillInvited, useLink, voidLinks } from '../auth/links';
 import { destroyUserSessions, revokeUserTokens } from '../auth/session';
 import { ChallengeStore, WebAuthnError, verifyAssertion } from '../auth/webauthn';
 import { MailError } from '../core/mail';
@@ -102,7 +102,8 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/auth/link', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const { token } = z.object({ token: z.string().max(200).default('') }).parse(req.query ?? {});
     const link = findLink(db, token);
-    if (!link) throw gone();
+    // Eine Einladung gilt nur, solange das Konto noch keine Anmeldung hat
+    if (!link || (link.kind === 'invite' && !stillInvited(db, link.userId))) throw gone();
     const user = db.prepare('SELECT email, name, is_active FROM users WHERE id = ?').get(link.userId) as { email: string; name: string; is_active: number };
     // Einladungen betrifft das nicht: Ein eingeladenes Konto hat noch keine Passkeys
     const credentials = link.kind === 'reset' ? passkeysOf(link.userId) : [];
@@ -159,6 +160,9 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
     db.transaction(() => {
       // Nur der erste von zwei gleichzeitigen Aufrufen (doppelter Klick, zwei Tabs) setzt das Passwort
       if (!useLink(db, link.id)) throw gone();
+      // Einladung: nur, solange das Konto weder Passwort noch Passkey hat – geprüft im selben Schritt wie das Setzen.
+      // Sonst überschriebe ein alter Einladungs-Link ein Konto, ohne dass dessen Passkey bestätigt wurde.
+      if (link.kind === 'invite' && !stillInvited(db, link.userId)) throw gone();
       db.prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL, invited_at = NULL, updated_at = ? WHERE id = ?').run(hash, now(), link.userId);
       voidLinks(db, link.userId);
     })();

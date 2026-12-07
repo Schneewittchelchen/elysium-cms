@@ -148,5 +148,9 @@
  "Höchstens 200 Zeichen": "Al massimo 200 caratteri",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Questo link è scaduto o è già stato usato.",
  "Bitte bestätige mit deinem Passkey.": "Conferma con la tua passkey.",
- "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "Questa passkey non appartiene a questo account o non è stato possibile confermarla."
+ "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "Questa passkey non appartiene a questo account o non è stato possibile confermarla.",
+ "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "Con un invito, la persona imposta da sé la propria password.",
+ "Passwort fehlt": "Manca la password",
+ "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Questa persona ha già una password – inviale invece un link per reimpostarla.",
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Questa persona non ha ancora accettato l’invito – invialo di nuovo."
 }

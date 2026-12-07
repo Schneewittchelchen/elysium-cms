@@ -10,6 +10,19 @@ export type LinkKind = 'reset' | 'invite';
 
 /** Gültigkeit: Zurücksetzen eine Stunde, Einladung 7 Tage */
 export const LINK_LIFETIME_MS: Record<LinkKind, number> = { reset: 60 * 60_000, invite: 7 * 24 * 60 * 60_000 };
+/** Platzhalter im Passwort-Feld eingeladener Konten – kein scrypt-Hash, passt also nie */
+export const INVITED_PASSWORD = '!invited';
+
+/**
+ * Noch eingeladen: Einladung offen, kein Passwort und keine Passkeys. Nur dann darf ein Einladungs-Link ein Passwort
+ * setzen – er fragt keinen Passkey ab und darf so nie ein Konto übernehmen, das schon eine Anmeldung hat.
+ */
+export function stillInvited(db: DB, userId: number): boolean {
+  return !!db
+    .prepare('SELECT 1 FROM users u WHERE u.id = ? AND u.invited_at IS NOT NULL AND u.password_hash = ? AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)')
+    .get(userId, INVITED_PASSWORD);
+}
+
 /** Abgelaufene und benutzte Links bleiben so lange stehen (z. B. für „Einladung abgelaufen“), dann werden sie gelöscht */
 const KEEP_MS = 30 * 24 * 60 * 60_000;
 

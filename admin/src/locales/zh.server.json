@@ -148,5 +148,9 @@
  "Höchstens 200 Zeichen": "最多 200 个字符",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "此链接已过期或已被使用。",
  "Bitte bestätige mit deinem Passkey.": "请用你的通行密钥确认。",
- "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "此通行密钥不属于该账户，或无法确认。"
+ "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "此通行密钥不属于该账户，或无法确认。",
+ "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "通过邀请时，由对方自行设置密码。",
+ "Passwort fehlt": "缺少密码",
+ "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "此人已有密码——请改为发送重置链接。",
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "此人尚未接受邀请——请改为重新发送邀请。"
 }

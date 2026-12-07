@@ -148,5 +148,9 @@
  "Höchstens 200 Zeichen": "At most 200 characters",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "This link has expired or has already been used.",
  "Bitte bestätige mit deinem Passkey.": "Please confirm with your passkey.",
- "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "This passkey does not belong to this account or could not be confirmed."
+ "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "This passkey does not belong to this account or could not be confirmed.",
+ "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "With an invitation, the person sets their own password.",
+ "Passwort fehlt": "Password is missing",
+ "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "This person already has a password – send them a reset link instead.",
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "This person hasn’t accepted the invitation yet – resend the invitation instead."
 }
