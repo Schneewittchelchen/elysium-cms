@@ -1,18 +1,18 @@
 {
   "Hallo {name},": "Bonjour {name},",
   "Hallo,": "Bonjour,",
-  "Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:": "Si le bouton ne fonctionne pas, copie ce lien dans ton navigateur :",
+  "Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:": "Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :",
   "Neues Passwort für {site}": "Nouveau mot de passe pour {site}",
-  "für dein Konto bei {site} wurde ein neues Passwort angefordert. Über diesen Link legst du es fest:": "Un nouveau mot de passe a été demandé pour ton compte sur {site}. Ce lien te permet de le définir :",
+  "für dein Konto bei {site} wurde ein neues Passwort angefordert. Über diesen Link legst du es fest:": "Un nouveau mot de passe a été demandé pour votre compte sur {site}. Ce lien vous permet de le définir :",
   "Neues Passwort festlegen": "Définir un nouveau mot de passe",
   "Der Link gilt eine Stunde und funktioniert nur einmal.": "Le lien est valable une heure et ne fonctionne qu’une seule fois.",
-  "Wenn du kein neues Passwort angefordert hast, kannst du diese Mail einfach ignorieren. Dein bisheriges Passwort bleibt gültig.": "Si tu n’as pas demandé de nouveau mot de passe, tu peux simplement ignorer cet e-mail. Ton mot de passe actuel reste valable.",
+  "Wenn du kein neues Passwort angefordert hast, kannst du diese Mail einfach ignorieren. Dein bisheriges Passwort bleibt gültig.": "Si vous n’avez pas demandé de nouveau mot de passe, vous pouvez simplement ignorer cet e-mail. Votre mot de passe actuel reste valable.",
   "Einladung zu {site}": "Invitation à {site}",
-  "{invitedBy} hat dich zu {site} eingeladen. Über diesen Link legst du dein Passwort fest:": "{invitedBy} t’invite à rejoindre {site}. Ce lien te permet de définir ton mot de passe :",
+  "{invitedBy} hat dich zu {site} eingeladen. Über diesen Link legst du dein Passwort fest:": "{invitedBy} vous invite à rejoindre {site}. Ce lien vous permet de définir votre mot de passe :",
   "Einladung annehmen": "Accepter l’invitation",
   "Der Link gilt 7 Tage.": "Le lien est valable 7 jours.",
-  "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Ton compte doit encore être activé par un administrateur. Tu pourras ensuite te connecter.",
-  "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "Si tu ne t’attendais pas à cette invitation, ignore simplement cet e-mail.",
+  "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Votre compte doit encore être activé par un administrateur. Vous pourrez ensuite vous connecter.",
+  "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "Si vous ne vous attendiez pas à cette invitation, ignorez simplement cet e-mail.",
   "Test-Mail von {site}": "E-mail de test de {site}",
-  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "L’envoi d’e-mails depuis {site} fonctionne. Tu peux simplement supprimer cet e-mail de test."
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "L’envoi d’e-mails depuis {site} fonctionne. Vous pouvez simplement supprimer cet e-mail de test."
 }
