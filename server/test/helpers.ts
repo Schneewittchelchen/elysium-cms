@@ -15,6 +15,8 @@ export interface TestApp {
   app: FastifyInstance;
   ctx: Awaited<ReturnType<typeof buildApp>>['ctx'];
   token: string;
+  /** Gesendete Mails (nur mit `mail: 'capture'`) */
+  mails: { from: string; to: string; subject: string; text: string; html: string }[];
   /** Request mit CSRF-Header und optionalem Session-Cookie */
   req(opts: InjectOptions & { cookie?: string }): Promise<LightMyRequestResponse>;
   login(email: string, password: string): Promise<string>;
@@ -22,7 +24,14 @@ export interface TestApp {
 }
 
 export async function createTestApp(
-  opts: { install?: boolean; demo?: boolean; realExtensions?: boolean; config?: Partial<ReturnType<typeof loadConfig>> } & BuildOptions = {},
+  opts: {
+    install?: boolean;
+    demo?: boolean;
+    realExtensions?: boolean;
+    config?: Partial<ReturnType<typeof loadConfig>>;
+    /** Mails nicht senden, sondern in `mails` sammeln */
+    mail?: 'capture';
+  } & BuildOptions = {},
 ): Promise<TestApp> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-test-'));
   const config = loadConfig({
@@ -32,8 +41,11 @@ export async function createTestApp(
     extensionsDir: opts.realExtensions ? path.join(ROOT_DIR, 'extensions') : path.join(dataDir, 'no-extensions'),
     installToken: 'test-install-token',
     logLevel: 'silent',
+    // SMTP-Werte aus der Umgebung des Rechners gelten in Tests nie – sonst gingen echte Mails raus
+    smtp: undefined,
     ...opts.config,
   });
+  const mails: TestApp['mails'] = [];
   const { app, ctx } = await buildApp(config, {
     logger: false,
     extensions: opts.extensions,
@@ -41,6 +53,7 @@ export async function createTestApp(
     installedVersion: opts.installedVersion,
     // Ein Test beendet nie den Test-Prozess: Neustart-Wunsch des Update-Ablaufs ins Leere
     updateRunner: { exit: () => {}, ...opts.updateRunner },
+    mailTransport: opts.mail === 'capture' ? () => ({ sendMail: async (m) => void mails.push(m) }) : opts.mailTransport,
   });
   await app.ready();
 
@@ -71,6 +84,7 @@ export async function createTestApp(
     app,
     ctx,
     token,
+    mails,
     req,
     login,
     close: async () => {

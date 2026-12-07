@@ -1,0 +1,125 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createTestApp, type TestApp } from './helpers';
+import { MailError, validateSmtp, type MailSettings, type SmtpConfig } from '../src/core/mail';
+import { loadConfig } from '../src/config';
+
+const SMTP: SmtpConfig = {
+  host: 'smtp.example.com',
+  port: 587,
+  security: 'starttls',
+  user: 'cms',
+  password: 'geheim',
+  fromAddress: 'cms@example.com',
+  fromName: 'Elysium',
+};
+const SETTINGS: MailSettings = { ...SMTP, baseUrl: null };
+
+let t: TestApp | null = null;
+afterEach(async () => {
+  await t?.close();
+  t = null;
+});
+
+describe('MailService', () => {
+  it('env wins entirely', async () => {
+    t = await createTestApp({ config: { smtp: { host: 'B', port: 25, security: 'none', user: null, password: null, fromAddress: 'env@example.com', fromName: null } } });
+    t.ctx.settings.set('mail', { ...SETTINGS, host: 'A' });
+    const smtp = t.ctx.mail.smtp();
+    expect(smtp?.host).toBe('B');
+    expect(t.ctx.mail.source()).toBe('env');
+    // Benutzer und Passwort kommen aus der Umgebung (dort nicht gesetzt), nicht aus den Einstellungen
+    expect(smtp?.user).toBeNull();
+    expect(smtp?.password).toBeNull();
+    expect(smtp?.fromAddress).toBe('env@example.com');
+  });
+
+  it('reads SMTP from the environment, all or nothing', () => {
+    const keys = ['ELYSIUM_SMTP_HOST', 'ELYSIUM_SMTP_PORT', 'ELYSIUM_SMTP_SECURE', 'ELYSIUM_SMTP_USER', 'ELYSIUM_SMTP_PASSWORD', 'ELYSIUM_MAIL_FROM'];
+    const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    try {
+      for (const k of keys) delete process.env[k];
+      expect(loadConfig().smtp).toBeUndefined();
+      Object.assign(process.env, { ELYSIUM_SMTP_HOST: 'smtp.example.com', ELYSIUM_SMTP_PORT: '465', ELYSIUM_MAIL_FROM: 'Elysium <cms@example.com>' });
+      expect(loadConfig().smtp).toEqual({ host: 'smtp.example.com', port: 465, security: 'tls', user: null, password: null, fromAddress: 'cms@example.com', fromName: 'Elysium' });
+      Object.assign(process.env, { ELYSIUM_SMTP_PORT: '', ELYSIUM_SMTP_SECURE: 'ssl', ELYSIUM_SMTP_USER: 'u', ELYSIUM_SMTP_PASSWORD: 'p', ELYSIUM_MAIL_FROM: 'cms@example.com' });
+      // Unbekannte Verschlüsselung wird nie zu „unverschlüsselt“
+      expect(loadConfig().smtp).toEqual({ host: 'smtp.example.com', port: 587, security: 'starttls', user: 'u', password: 'p', fromAddress: 'cms@example.com', fromName: null });
+    } finally {
+      for (const k of keys) if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+
+  it('reads the settings without environment, and reports nothing when incomplete', async () => {
+    t = await createTestApp();
+    expect(t.ctx.mail.source()).toBe('none');
+    expect(t.ctx.mail.smtp()).toBeNull();
+    t.ctx.settings.set('mail', { ...SETTINGS, fromAddress: '' });
+    expect(t.ctx.mail.smtp()).toBeNull();
+    t.ctx.settings.set('mail', SETTINGS);
+    expect(t.ctx.mail.source()).toBe('settings');
+    expect(t.ctx.mail.smtp()).toEqual(SMTP);
+  });
+
+  it('not configured without base URL', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    t.ctx.settings.set('mail', SETTINGS);
+    expect(t.ctx.mail.smtp()).not.toBeNull();
+    expect(t.ctx.mail.baseUrl()).toBeNull();
+    expect(t.ctx.mail.configured()).toBe(false);
+    t.ctx.settings.set('mail', { ...SETTINGS, baseUrl: 'https://cms.example.com' });
+    expect(t.ctx.mail.configured()).toBe(true);
+  });
+
+  it('publicUrl beats saved base URL', async () => {
+    t = await createTestApp({ config: { publicUrl: 'https://a.example' } });
+    t.ctx.settings.set('mail', { ...SETTINGS, baseUrl: 'https://b.example' });
+    expect(t.ctx.mail.baseUrl()).toBe('https://a.example');
+  });
+
+  it('refuses plain text to remote hosts', () => {
+    const plain = { ...SMTP, security: 'none' as const };
+    expect(() => validateSmtp(plain)).toThrow(/Ohne Verschlüsselung/);
+    for (const host of ['localhost', 'mailpit', '127.0.0.1', '::1']) expect(() => validateSmtp({ ...plain, host })).not.toThrow();
+    expect(() => validateSmtp({ ...SMTP, security: 'tls' })).not.toThrow();
+  });
+
+  it('send uses the configured sender', async () => {
+    t = await createTestApp({ mail: 'capture' });
+    t.ctx.settings.set('mail', SETTINGS);
+    await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '<p>Text</p>' });
+    expect(t.mails).toHaveLength(1);
+    expect(t.mails[0]).toMatchObject({ from: '"Elysium" <cms@example.com>', to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '<p>Text</p>' });
+    // Ohne Namen nur die Adresse
+    t.ctx.settings.set('mail', { ...SETTINGS, fromName: null });
+    await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '<p>Text</p>' });
+    expect(t.mails[1]?.from).toBe('cms@example.com');
+  });
+
+  it('refuses to send without setup', async () => {
+    t = await createTestApp({ mail: 'capture' });
+    await expect(t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' })).rejects.toBeInstanceOf(MailError);
+    expect(t.mails).toHaveLength(0);
+  });
+
+  it('translates transport errors', async () => {
+    const failing = (err: unknown) => () => ({ sendMail: () => Promise.reject(err) });
+    const cases: [unknown, string][] = [
+      [{ code: 'EAUTH' }, 'Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.'],
+      [{ code: 'ECONNECTION' }, 'Mail-Server nicht erreichbar – Server und Port prüfen.'],
+      [{ code: 'ETIMEDOUT' }, 'Mail-Server nicht erreichbar – Server und Port prüfen.'],
+      [{ code: 'ESOCKET', reason: 'self-signed certificate', message: 'self-signed certificate in certificate chain' }, 'Zertifikat des Mail-Servers ist ungültig.'],
+    ];
+    for (const [err, message] of cases) {
+      const app = await createTestApp({ mailTransport: failing(err) });
+      try {
+        app.ctx.settings.set('mail', SETTINGS);
+        const result = await app.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }).catch((e: unknown) => e);
+        expect(result).toBeInstanceOf(MailError);
+        expect((result as MailError).message).toBe(message);
+      } finally {
+        await app.close();
+      }
+    }
+  });
+});

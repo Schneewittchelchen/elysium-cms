@@ -16,6 +16,7 @@ import { LoginGuard } from '../auth/login-guard';
 import { BackupService } from './backups';
 import { UpdateService } from './updates';
 import { UpdateRunner, type UpdateRunnerOptions } from './update-runner';
+import { MailService, type MailTransportFactory } from './mail';
 import { mediaUsage } from '../content/usage';
 import { DeliveryService } from '../content/delivery';
 import { TranslationService } from '../content/translations';
@@ -61,6 +62,8 @@ export interface AppContext {
   updates: UpdateService;
   /** Update ausführen (Download, Probelauf, Sperre, Übergabe an den Wächter) */
   updateRunner: UpdateRunner;
+  /** E-Mails per SMTP (Passwort vergessen, Einladungen) */
+  mail: MailService;
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
   install: { token: string | null };
@@ -77,6 +80,8 @@ export function createContext(
     installed?: string;
     /** Teile des Update-Ablaufs austauschen (für Tests) */
     updateRunner?: Partial<UpdateRunnerOptions>;
+    /** Versandweg für Mails austauschen (für Tests) */
+    mailTransport?: MailTransportFactory;
   } = {},
 ): AppContext {
   const settings = new SettingsService(db);
@@ -417,6 +422,7 @@ export function createContext(
     backups,
     updates,
     updateRunner,
+    mail: new MailService(config, settings, opts.mailTransport),
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {

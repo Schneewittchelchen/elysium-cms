@@ -37,6 +37,7 @@ import { uploadRoutes } from './routes/uploads';
 import { previewRoutes } from './routes/preview';
 import type { ExtensionDefinition } from './extensions/sdk';
 import { MESSAGES as UPDATE_MESSAGES, type UpdateRunnerOptions } from './core/update-runner';
+import type { MailTransportFactory } from './core/mail';
 import { clientNetwork } from './lib/net';
 
 export interface BuildOptions {
@@ -49,6 +50,8 @@ export interface BuildOptions {
   installedVersion?: string;
   /** Teile des Update-Ablaufs austauschen – Download, npm, Probelauf, Beenden (für Tests) */
   updateRunner?: Partial<UpdateRunnerOptions>;
+  /** Versandweg für Mails austauschen (für Tests) */
+  mailTransport?: MailTransportFactory;
 }
 
 /** Diese Anfragen ändern nichts – sie gehen auch während eines Updates durch */
@@ -98,6 +101,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     fetchReleases: options.fetchReleases,
     installed: options.installedVersion,
     updateRunner: { exit: exitForUpdate, ...options.updateRunner },
+    mailTransport: options.mailTransport,
   });
   app.addHook('onClose', async () => {
     ctx.updateRunner.close();
