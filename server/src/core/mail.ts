@@ -34,11 +34,16 @@ export type MailTransportFactory = (cfg: SmtpConfig) => {
   sendMail(m: { from: string; to: string; subject: string; text: string; html: string }): Promise<unknown>;
 };
 
-/** Versand fehlgeschlagen – die Meldung ist für Menschen gedacht */
+/**
+ * Versand fehlgeschlagen – die Meldung ist ein fester Satz für Menschen (übersetzbar), `detail` die Antwort des
+ * Mail-Servers, falls sie mehr verrät (z. B. „550 Absender nicht erlaubt“)
+ */
 export class MailError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
+  readonly detail?: string;
+  constructor(message: string, options?: { cause?: unknown; detail?: string }) {
     super(message, options);
     this.name = 'MailError';
+    if (options?.detail) this.detail = options.detail;
   }
 }
 
@@ -49,6 +54,7 @@ const MESSAGES = {
   unreachable: 'Mail-Server nicht erreichbar – Server und Port prüfen.',
   certificate: 'Zertifikat des Mail-Servers ist ungültig.',
   failed: 'Die Mail konnte nicht gesendet werden.',
+  trial: 'Beim Probelauf eines Updates werden keine Mails gesendet.',
 };
 
 /** Lokal: localhost, Loopback oder ein Name ohne Punkt (Docker-Dienst wie „mailpit“) – keine IPv6-Adresse außer ::1 */
@@ -70,17 +76,18 @@ function formatFrom(cfg: SmtpConfig): string {
 }
 
 /** Fehler von nodemailer in klare deutsche Meldungen übersetzen */
-function describeError(err: unknown): string {
+function describeError(err: unknown): MailError {
   const e = (err && typeof err === 'object' ? err : {}) as { code?: unknown; originalCode?: unknown; reason?: unknown; message?: unknown; response?: unknown };
   const code = typeof e.code === 'string' ? e.code : '';
   const detail = [e.originalCode, e.reason, e.message].filter((v) => typeof v === 'string').join(' ');
-  if (code === 'EAUTH' || code === 'ENOAUTH') return MESSAGES.auth;
+  const fail = (message: string, reply?: string) => new MailError(message, { cause: err, detail: reply });
+  if (code === 'EAUTH' || code === 'ENOAUTH') return fail(MESSAGES.auth);
   // Zertifikatsfehler kommen als Socket- oder TLS-Fehler; die Ursache steht im ursprünglichen Code bzw. Text
-  if ((code === 'ESOCKET' || code === 'ETLS') && /cert|self[- ]signed|unable_to_verify/i.test(detail)) return MESSAGES.certificate;
-  if (['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET'].includes(code)) return MESSAGES.unreachable;
+  if ((code === 'ESOCKET' || code === 'ETLS') && /cert|self[- ]signed|unable_to_verify/i.test(detail)) return fail(MESSAGES.certificate);
+  if (['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET'].includes(code)) return fail(MESSAGES.unreachable);
   // Sonst die Antwort des Servers mitgeben (z. B. „550 Absender nicht erlaubt“) – sie erklärt meist, was fehlt
   const response = typeof e.response === 'string' ? e.response.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
-  return response ? `${MESSAGES.failed} Antwort des Mail-Servers: ${response}` : MESSAGES.failed;
+  return fail(MESSAGES.failed, response || undefined);
 }
 
 /** Standard-Versandweg: SMTP über nodemailer, mit festen Zeitlimits (Verbindung 10 s, Senden 20 s) */
@@ -90,6 +97,8 @@ export const smtpTransport: MailTransportFactory = (cfg) =>
     port: cfg.port,
     secure: cfg.security === 'tls',
     requireTLS: cfg.security === 'starttls',
+    // „Keine“ heißt keine: sonst schaltet nodemailer von sich aus auf STARTTLS um, wenn der Server es anbietet
+    ignoreTLS: cfg.security === 'none',
     ...(cfg.user ? { auth: { user: cfg.user, pass: cfg.password ?? '' } } : {}),
     connectionTimeout: 10_000,
     socketTimeout: 20_000,
@@ -147,6 +156,8 @@ export class MailService {
   }
 
   async send(m: OutgoingMail): Promise<void> {
+    // Der Probelauf eines Updates arbeitet an einer Kopie der Datenbank – Mails von dort gingen an echte Personen
+    if (this.config.trial) throw new MailError(MESSAGES.trial);
     const cfg = this.smtp();
     if (!cfg) throw new MailError(MESSAGES.notConfigured);
     // Auch Werte aus der Umgebung gehen nie unverschlüsselt an einen fremden Server
@@ -156,9 +167,11 @@ export class MailService {
       throw new MailError(PLAIN_TEXT_REMOTE, { cause: err });
     }
     try {
-      await this.transport(cfg).sendMail({ from: formatFrom(cfg), to: m.to, subject: m.subject, text: m.text, html: m.html });
+      // Der Betreff enthält z. B. den Namen der Website – ein Zeilenumbruch darin ergäbe eine neue Kopfzeile
+      const subject = m.subject.replace(/[\r\n]+/g, ' ').trim();
+      await this.transport(cfg).sendMail({ from: formatFrom(cfg), to: m.to, subject, text: m.text, html: m.html });
     } catch (err) {
-      throw new MailError(describeError(err), { cause: err });
+      throw describeError(err);
     }
   }
 }

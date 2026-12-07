@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
-import { MailError, validateSmtp, type MailSettings, type SmtpConfig } from '../src/core/mail';
+import { MailError, smtpTransport, validateSmtp, type MailSettings, type SmtpConfig } from '../src/core/mail';
+import { HttpError } from '../src/lib/errors';
 import { loadConfig } from '../src/config';
 
 const SMTP: SmtpConfig = {
@@ -80,8 +81,43 @@ describe('MailService', () => {
   it('refuses plain text to remote hosts', () => {
     const plain = { ...SMTP, security: 'none' as const };
     expect(() => validateSmtp(plain)).toThrow(/Ohne Verschlüsselung/);
+    // Als Eingabefehler (400), nicht als Serverfehler
+    const err = (() => {
+      try {
+        validateSmtp(plain);
+      } catch (e) {
+        return e;
+      }
+    })();
+    expect(err).toBeInstanceOf(HttpError);
+    expect((err as HttpError).statusCode).toBe(400);
     for (const host of ['localhost', 'mailpit', '127.0.0.1', '::1']) expect(() => validateSmtp({ ...plain, host })).not.toThrow();
     expect(() => validateSmtp({ ...SMTP, security: 'tls' })).not.toThrow();
+  });
+
+  it('without encryption nodemailer does not switch to STARTTLS on its own', () => {
+    const options = (cfg: SmtpConfig) => (smtpTransport(cfg) as unknown as { options: { secure?: boolean; requireTLS?: boolean; ignoreTLS?: boolean } }).options;
+    // Gewählt ist „keine“ – ein lokaler Relay mit eigenem Zertifikat darf daran nicht scheitern
+    expect(options({ ...SMTP, host: 'mailpit', security: 'none' })).toMatchObject({ secure: false, requireTLS: false, ignoreTLS: true });
+    expect(options({ ...SMTP, security: 'starttls' })).toMatchObject({ secure: false, requireTLS: true, ignoreTLS: false });
+    expect(options({ ...SMTP, security: 'tls' })).toMatchObject({ secure: true, ignoreTLS: false });
+  });
+
+  it('sends nothing in an update trial run', async () => {
+    // Der Probelauf arbeitet an einer Kopie der Datenbank – Mails von dort gingen an echte Personen
+    t = await createTestApp({ mail: 'capture', config: { trial: true } });
+    t.ctx.settings.set('mail', SETTINGS);
+    const err = await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MailError);
+    expect((err as MailError).message).toBe('Beim Probelauf eines Updates werden keine Mails gesendet.');
+    expect(t.mails).toHaveLength(0);
+  });
+
+  it('subject stays on one line', async () => {
+    t = await createTestApp({ mail: 'capture' });
+    t.ctx.settings.set('mail', SETTINGS);
+    await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo\r\nBcc: y@example.com\n', text: 'Text', html: '' });
+    expect(t.mails[0]?.subject).toBe('Hallo Bcc: y@example.com');
   });
 
   it('send uses the configured sender', async () => {
@@ -109,6 +145,7 @@ describe('MailService', () => {
       [{ code: 'ECONNECTION' }, 'Mail-Server nicht erreichbar – Server und Port prüfen.'],
       [{ code: 'ETIMEDOUT' }, 'Mail-Server nicht erreichbar – Server und Port prüfen.'],
       [{ code: 'ESOCKET', reason: 'self-signed certificate', message: 'self-signed certificate in certificate chain' }, 'Zertifikat des Mail-Servers ist ungültig.'],
+      [{ code: 'EENVELOPE' }, 'Die Mail konnte nicht gesendet werden.'],
     ];
     for (const [err, message] of cases) {
       const app = await createTestApp({ mailTransport: failing(err) });
@@ -117,9 +154,21 @@ describe('MailService', () => {
         const result = await app.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }).catch((e: unknown) => e);
         expect(result).toBeInstanceOf(MailError);
         expect((result as MailError).message).toBe(message);
+        expect((result as MailError).detail).toBeUndefined();
       } finally {
         await app.close();
       }
     }
+  });
+
+  it('keeps the server reply apart from the message', async () => {
+    // Die Meldung bleibt ein fester Satz (übersetzbar), die Antwort des Servers steht daneben
+    const response = '550 5.7.1   Sender\r\n address rejected';
+    t = await createTestApp({ mailTransport: () => ({ sendMail: () => Promise.reject({ code: 'EENVELOPE', response }) }) });
+    t.ctx.settings.set('mail', SETTINGS);
+    const err = (await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }).catch((e: unknown) => e)) as MailError;
+    expect(err).toBeInstanceOf(MailError);
+    expect(err.message).toBe('Die Mail konnte nicht gesendet werden.');
+    expect(err.detail).toBe('550 5.7.1 Sender address rejected');
   });
 });
