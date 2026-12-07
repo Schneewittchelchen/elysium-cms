@@ -130,5 +130,19 @@
  "Die Anfrage ist ungültig.": "Het verzoek is ongeldig.",
  "Die Datei ist zu groß (max. 25 MB).": "Het bestand is te groot (max. 25 MB).",
  "Die Datei ist zu groß (max. 512 MB).": "Het bestand is te groot (max. 512 MB).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Er zijn te veel bestanden voor een export met bestanden (samen meer dan 150 MB). Exporteer zonder bestanden en kopieer de map ‘uploads’ apart – of maak onder Instellingen → Back-ups een back-up, daar zit alles in."
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Er zijn te veel bestanden voor een export met bestanden (samen meer dan 150 MB). Exporteer zonder bestanden en kopieer de map ‘uploads’ apart – of maak onder Instellingen → Back-ups een back-up, daar zit alles in.",
+ "Der Mail-Versand ist nicht eingerichtet.": "Het versturen van e-mail is niet ingesteld.",
+ "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "Aanmelden bij de mailserver is mislukt – controleer gebruikersnaam of wachtwoord.",
+ "Mail-Server nicht erreichbar – Server und Port prüfen.": "Mailserver niet bereikbaar – controleer server en poort.",
+ "Zertifikat des Mail-Servers ist ungültig.": "Het certificaat van de mailserver is ongeldig.",
+ "Die Mail konnte nicht gesendet werden.": "De e-mail kon niet worden verstuurd.",
+ "Beim Probelauf eines Updates werden keine Mails gesendet.": "Tijdens een proefrun van een update worden geen e-mails verstuurd.",
+ "Ohne Verschlüsselung nur an einen lokalen Mail-Server (z. B. Mailpit) – sonst STARTTLS oder TLS wählen.": "Zonder versleuteling alleen naar een lokale mailserver (bijv. Mailpit) – kies anders STARTTLS of TLS.",
+ "Die Werte für den Mail-Server kommen aus Umgebungsvariablen und lassen sich hier nicht ändern.": "De waarden voor de mailserver komen uit omgevingsvariabelen en kunnen hier niet worden gewijzigd.",
+ "Die Adresse für Links kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL und lässt sich hier nicht ändern.": "Het adres voor links komt uit de omgevingsvariabele ELYSIUM_PUBLIC_URL en kan hier niet worden gewijzigd.",
+ "Bitte ohne Zeilenumbruch": "Graag zonder regeleinde",
+ "Bitte eine Adresse wie https://cms.example.com angeben": "Vul een adres in zoals https://cms.example.com",
+ "Bitte den Server angeben": "Vul de server in",
+ "Bitte einen Port zwischen 1 und 65535 angeben": "Vul een poort tussen 1 en 65535 in",
+ "Bitte eine Verschlüsselung wählen": "Kies een versleuteling"
 }

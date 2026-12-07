@@ -130,5 +130,19 @@
  "Die Anfrage ist ungültig.": "La requête n’est pas valide.",
  "Die Datei ist zu groß (max. 25 MB).": "Le fichier est trop volumineux (max. 25 Mo).",
  "Die Datei ist zu groß (max. 512 MB).": "Le fichier est trop volumineux (max. 512 Mo).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Il y a trop de fichiers pour un export avec fichiers (plus de 150 Mo au total). Exportez sans fichiers et copiez le dossier « uploads » séparément – ou créez une sauvegarde sous Paramètres → Sauvegardes, elle contient tout."
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Il y a trop de fichiers pour un export avec fichiers (plus de 150 Mo au total). Exportez sans fichiers et copiez le dossier « uploads » séparément – ou créez une sauvegarde sous Paramètres → Sauvegardes, elle contient tout.",
+ "Der Mail-Versand ist nicht eingerichtet.": "L’envoi d’e-mails n’est pas configuré.",
+ "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "La connexion au serveur de messagerie a échoué – vérifiez le nom d’utilisateur ou le mot de passe.",
+ "Mail-Server nicht erreichbar – Server und Port prüfen.": "Serveur de messagerie injoignable – vérifiez le serveur et le port.",
+ "Zertifikat des Mail-Servers ist ungültig.": "Le certificat du serveur de messagerie n’est pas valide.",
+ "Die Mail konnte nicht gesendet werden.": "L’e-mail n’a pas pu être envoyé.",
+ "Beim Probelauf eines Updates werden keine Mails gesendet.": "Aucun e-mail n’est envoyé pendant l’essai d’une mise à jour.",
+ "Ohne Verschlüsselung nur an einen lokalen Mail-Server (z. B. Mailpit) – sonst STARTTLS oder TLS wählen.": "Sans chiffrement uniquement vers un serveur de messagerie local (p. ex. Mailpit) – sinon choisissez STARTTLS ou TLS.",
+ "Die Werte für den Mail-Server kommen aus Umgebungsvariablen und lassen sich hier nicht ändern.": "Les valeurs du serveur de messagerie proviennent de variables d’environnement et ne peuvent pas être modifiées ici.",
+ "Die Adresse für Links kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL und lässt sich hier nicht ändern.": "L’adresse des liens provient de la variable d’environnement ELYSIUM_PUBLIC_URL et ne peut pas être modifiée ici.",
+ "Bitte ohne Zeilenumbruch": "Sans saut de ligne, s’il vous plaît",
+ "Bitte eine Adresse wie https://cms.example.com angeben": "Indiquez une adresse comme https://cms.example.com",
+ "Bitte den Server angeben": "Indiquez le serveur",
+ "Bitte einen Port zwischen 1 und 65535 angeben": "Indiquez un port entre 1 et 65535",
+ "Bitte eine Verschlüsselung wählen": "Choisissez un chiffrement"
 }

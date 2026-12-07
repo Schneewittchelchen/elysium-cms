@@ -130,5 +130,19 @@
  "Die Anfrage ist ungültig.": "リクエストが無効です。",
  "Die Datei ist zu groß (max. 25 MB).": "ファイルが大きすぎます（最大 25 MB）。",
  "Die Datei ist zu groß (max. 512 MB).": "ファイルが大きすぎます（最大 512 MB）。",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "ファイル付きでエクスポートするにはファイルが多すぎます（合計 150 MB 超）。ファイルなしでエクスポートし、「uploads」フォルダーを別途コピーしてください。または「設定 → バックアップ」でバックアップを作成してください。すべてが含まれます。"
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "ファイル付きでエクスポートするにはファイルが多すぎます（合計 150 MB 超）。ファイルなしでエクスポートし、「uploads」フォルダーを別途コピーしてください。または「設定 → バックアップ」でバックアップを作成してください。すべてが含まれます。",
+ "Der Mail-Versand ist nicht eingerichtet.": "メール送信が設定されていません。",
+ "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "メールサーバーへのログインに失敗しました。ユーザー名またはパスワードを確認してください。",
+ "Mail-Server nicht erreichbar – Server und Port prüfen.": "メールサーバーに接続できません。サーバーとポートを確認してください。",
+ "Zertifikat des Mail-Servers ist ungültig.": "メールサーバーの証明書が無効です。",
+ "Die Mail konnte nicht gesendet werden.": "メールを送信できませんでした。",
+ "Beim Probelauf eines Updates werden keine Mails gesendet.": "アップデートの試験実行中はメールを送信しません。",
+ "Ohne Verschlüsselung nur an einen lokalen Mail-Server (z. B. Mailpit) – sonst STARTTLS oder TLS wählen.": "暗号化なしはローカルのメールサーバー（例: Mailpit）のみです。それ以外は STARTTLS または TLS を選んでください。",
+ "Die Werte für den Mail-Server kommen aus Umgebungsvariablen und lassen sich hier nicht ändern.": "メールサーバーの値は環境変数で設定されているため、ここでは変更できません。",
+ "Die Adresse für Links kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL und lässt sich hier nicht ändern.": "リンクのアドレスは環境変数 ELYSIUM_PUBLIC_URL で設定されているため、ここでは変更できません。",
+ "Bitte ohne Zeilenumbruch": "改行は使えません",
+ "Bitte eine Adresse wie https://cms.example.com angeben": "https://cms.example.com のようなアドレスを入力してください",
+ "Bitte den Server angeben": "サーバーを入力してください",
+ "Bitte einen Port zwischen 1 und 65535 angeben": "1〜65535 のポートを入力してください",
+ "Bitte eine Verschlüsselung wählen": "暗号化方式を選んでください"
 }

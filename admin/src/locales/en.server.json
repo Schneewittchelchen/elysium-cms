@@ -130,5 +130,19 @@
  "Die Anfrage ist ungültig.": "The request is invalid.",
  "Die Datei ist zu groß (max. 25 MB).": "The file is too large (max. 25 MB).",
  "Die Datei ist zu groß (max. 512 MB).": "The file is too large (max. 512 MB).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "There are too many files for an export with files (over 150 MB in total). Export without files and copy the “uploads” folder separately – or create a backup under Settings → Backups, it contains everything."
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "There are too many files for an export with files (over 150 MB in total). Export without files and copy the “uploads” folder separately – or create a backup under Settings → Backups, it contains everything.",
+ "Der Mail-Versand ist nicht eingerichtet.": "Sending email is not set up.",
+ "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "Signing in to the mail server failed – check the username or password.",
+ "Mail-Server nicht erreichbar – Server und Port prüfen.": "Mail server not reachable – check the server and port.",
+ "Zertifikat des Mail-Servers ist ungültig.": "The mail server’s certificate is invalid.",
+ "Die Mail konnte nicht gesendet werden.": "The email couldn’t be sent.",
+ "Beim Probelauf eines Updates werden keine Mails gesendet.": "No emails are sent during an update test run.",
+ "Ohne Verschlüsselung nur an einen lokalen Mail-Server (z. B. Mailpit) – sonst STARTTLS oder TLS wählen.": "Without encryption only to a local mail server (e.g. Mailpit) – otherwise choose STARTTLS or TLS.",
+ "Die Werte für den Mail-Server kommen aus Umgebungsvariablen und lassen sich hier nicht ändern.": "The mail server values come from environment variables and can’t be changed here.",
+ "Die Adresse für Links kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL und lässt sich hier nicht ändern.": "The address for links comes from the environment variable ELYSIUM_PUBLIC_URL and can’t be changed here.",
+ "Bitte ohne Zeilenumbruch": "Please don’t use line breaks",
+ "Bitte eine Adresse wie https://cms.example.com angeben": "Please enter an address like https://cms.example.com",
+ "Bitte den Server angeben": "Please enter the server",
+ "Bitte einen Port zwischen 1 und 65535 angeben": "Please enter a port between 1 and 65535",
+ "Bitte eine Verschlüsselung wählen": "Please choose an encryption method"
 }

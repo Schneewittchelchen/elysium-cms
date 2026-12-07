@@ -130,5 +130,19 @@
  "Die Anfrage ist ungültig.": "La solicitud no es válida.",
  "Die Datei ist zu groß (max. 25 MB).": "El archivo es demasiado grande (máx. 25 MB).",
  "Die Datei ist zu groß (max. 512 MB).": "El archivo es demasiado grande (máx. 512 MB).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Hay demasiados archivos para una exportación con archivos (más de 150 MB en total). Exporta sin archivos y copia la carpeta «uploads» por separado, o crea una copia de seguridad en Ajustes → Copias de seguridad: lo contiene todo."
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Hay demasiados archivos para una exportación con archivos (más de 150 MB en total). Exporta sin archivos y copia la carpeta «uploads» por separado, o crea una copia de seguridad en Ajustes → Copias de seguridad: lo contiene todo.",
+ "Der Mail-Versand ist nicht eingerichtet.": "El envío de correos no está configurado.",
+ "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "No se pudo iniciar sesión en el servidor de correo: revisa el nombre de usuario o la contraseña.",
+ "Mail-Server nicht erreichbar – Server und Port prüfen.": "No se puede conectar con el servidor de correo: revisa el servidor y el puerto.",
+ "Zertifikat des Mail-Servers ist ungültig.": "El certificado del servidor de correo no es válido.",
+ "Die Mail konnte nicht gesendet werden.": "No se pudo enviar el correo.",
+ "Beim Probelauf eines Updates werden keine Mails gesendet.": "Durante la prueba de una actualización no se envían correos.",
+ "Ohne Verschlüsselung nur an einen lokalen Mail-Server (z. B. Mailpit) – sonst STARTTLS oder TLS wählen.": "Sin cifrado solo a un servidor de correo local (p. ej. Mailpit); si no, elige STARTTLS o TLS.",
+ "Die Werte für den Mail-Server kommen aus Umgebungsvariablen und lassen sich hier nicht ändern.": "Los valores del servidor de correo vienen de variables de entorno y no se pueden cambiar aquí.",
+ "Die Adresse für Links kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL und lässt sich hier nicht ändern.": "La dirección para los enlaces viene de la variable de entorno ELYSIUM_PUBLIC_URL y no se puede cambiar aquí.",
+ "Bitte ohne Zeilenumbruch": "Sin saltos de línea, por favor",
+ "Bitte eine Adresse wie https://cms.example.com angeben": "Indica una dirección como https://cms.example.com",
+ "Bitte den Server angeben": "Indica el servidor",
+ "Bitte einen Port zwischen 1 und 65535 angeben": "Indica un puerto entre 1 y 65535",
+ "Bitte eine Verschlüsselung wählen": "Elige un cifrado"
 }
