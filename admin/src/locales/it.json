@@ -1709,5 +1709,8 @@
  "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} file mancavano già sul server e non sono nel backup:",
  "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "Il bordo verde è il nodo con il contrassegno: determina cornice, pulsanti di inserimento e la porzione dell’anteprima.",
  "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "Clicca sui testi e scrivi · un clic su un pulsante apre la sua destinazione, un clic su un'immagine apre l'immagine · la barra tratteggiata tra gli elementi ne inserisce di nuovi",
- "Elysium CMS läuft in einem Docker-Container. Hol dir die neue Version mit `docker compose pull` und starte mit `docker compose up -d` neu – Inhalte, Uploads und Sicherungen bleiben im Volume erhalten.": "Elysium CMS è in esecuzione in un container Docker. Scarica la nuova versione con `docker compose pull` e riavvia con `docker compose up -d`: contenuti, file e backup restano nel volume."
+ "Elysium CMS läuft in einem Docker-Container. Hol dir die neue Version mit `docker compose pull` und starte mit `docker compose up -d` neu – Inhalte, Uploads und Sicherungen bleiben im Volume erhalten.": "Elysium CMS è in esecuzione in un container Docker. Scarica la nuova versione con `docker compose pull` e riavvia con `docker compose up -d`: contenuti, file e backup restano nel volume.",
+ "Alles, was sich nicht direkt anklicken lässt: Auswahlen, Listen, leere Felder, Einstellungen": "Tutto ciò che non si può cliccare direttamente: scelte, elenchi, campi vuoti, impostazioni",
+ "Hier ein neues Element einfügen": "Inserisci qui un nuovo elemento",
+ "Mit KI überarbeiten: beschreiben, was anders werden soll": "Rielabora con l’IA: descrivi cosa deve cambiare"
 }

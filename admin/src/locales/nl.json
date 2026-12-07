@@ -1709,5 +1709,8 @@
  "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} bestanden ontbraken al op de server en zitten niet in de back-up:",
  "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "De groene rand is het knooppunt met de markering: die bepaalt het kader, de invoegknoppen en het deel dat in het voorbeeld getoond wordt.",
  "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "Klik op teksten en typ · een klik op een knop opent het linkdoel, een klik op een afbeelding de afbeelding · de gestippelde balk tussen de elementen voegt nieuwe in",
- "Elysium CMS läuft in einem Docker-Container. Hol dir die neue Version mit `docker compose pull` und starte mit `docker compose up -d` neu – Inhalte, Uploads und Sicherungen bleiben im Volume erhalten.": "Elysium CMS draait in een Docker-container. Haal de nieuwe versie op met `docker compose pull` en start opnieuw met `docker compose up -d` – inhoud, uploads en back-ups blijven in het volume."
+ "Elysium CMS läuft in einem Docker-Container. Hol dir die neue Version mit `docker compose pull` und starte mit `docker compose up -d` neu – Inhalte, Uploads und Sicherungen bleiben im Volume erhalten.": "Elysium CMS draait in een Docker-container. Haal de nieuwe versie op met `docker compose pull` en start opnieuw met `docker compose up -d` – inhoud, uploads en back-ups blijven in het volume.",
+ "Alles, was sich nicht direkt anklicken lässt: Auswahlen, Listen, leere Felder, Einstellungen": "Alles wat je niet direct kunt aanklikken: keuzes, lijsten, lege velden, instellingen",
+ "Hier ein neues Element einfügen": "Hier een nieuw element invoegen",
+ "Mit KI überarbeiten: beschreiben, was anders werden soll": "Herschrijven met AI: beschrijf wat er anders moet"
 }

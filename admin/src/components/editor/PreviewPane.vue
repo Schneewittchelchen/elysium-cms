@@ -125,6 +125,26 @@ function anchorOf(rect: unknown, point?: unknown): Anchor | null {
   return { left: x(px(r.left, 0)), top: y(px(r.top, 0)), right: x(px(r.right, deviceWidth.value)), bottom: y(px(r.bottom, 0)) };
 }
 
+/** Beschriftungen in der Sprache der Oberfläche und die Markenfarbe – damit die Knöpfe in der Vorschau aussehen wie hier */
+function bridgeLook() {
+  const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim();
+  return {
+    labels: {
+      add: 'Element hinzufügen',
+      addTitle: 'Hier ein neues Element einfügen',
+      fields: 'Felder',
+      fieldsTitle: 'Alles, was sich nicht direkt anklicken lässt: Auswahlen, Listen, leere Felder, Einstellungen',
+      ai: 'KI',
+      aiTitle: 'Mit KI überarbeiten: beschreiben, was anders werden soll',
+      up: 'Nach oben',
+      down: 'Nach unten',
+      duplicate: 'Duplizieren',
+      remove: 'Löschen',
+    },
+    accent: /^#[0-9a-f]{3,8}$/i.test(brand) ? brand : '#12a150',
+  };
+}
+
 function onMessage(e: MessageEvent) {
   if (e.source !== frame.value?.contentWindow || e.data?.source !== 'elysium-bridge') return;
   // Nur das eingestellte Frontend darf steuern – nicht eine fremde Seite, zu der im iframe navigiert wurde
@@ -132,7 +152,7 @@ function onMessage(e: MessageEvent) {
   if (e.data.type === 'ready') {
     connected.value = true;
     // Handschlag: erst danach nimmt die Bridge Klicks/Eingaben an und schickt Daten zurück
-    frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', type: 'hello', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
+    frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', type: 'hello', structure: !!props.structure, ai: !!props.ai, scale: scale.value, ...bridgeLook() }, origin.value);
     push();
   }
   if (e.data.type === 'structure' && props.structure) {
@@ -159,7 +179,7 @@ function onMessage(e: MessageEvent) {
 watch(
   () => [props.structure, props.ai, scale.value],
   () => {
-    if (connected.value && origin.value) frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', type: 'mode', structure: !!props.structure, ai: !!props.ai, scale: scale.value }, origin.value);
+    if (connected.value && origin.value) frame.value?.contentWindow?.postMessage({ source: 'elysium-admin', type: 'mode', structure: !!props.structure, ai: !!props.ai, scale: scale.value, ...bridgeLook() }, origin.value);
   },
 );
 defineExpose({
