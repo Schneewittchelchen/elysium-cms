@@ -20,6 +20,8 @@ export const session = reactive({
   logoUrl: null as string | null,
   faviconUrl: null as string | null,
   languages: [{ code: 'de', name: 'Deutsch' }] as Language[],
+  /** Mail-Versand eingerichtet – dann gibt es „Passwort vergessen?“ und Einladungen per E-Mail */
+  mail: false,
 });
 
 const DEFAULT_FAVICON = { href: '/admin/favicon.svg', type: 'image/svg+xml' };
@@ -37,7 +39,7 @@ function applyBranding(logoUrl?: string | null, faviconUrl?: string | null) {
 export async function loadSession(force = false) {
   if (session.ready && !force) return;
   const meta = await http
-    .get<{ installed: boolean; siteName: string | null; version: string; brandColor?: string; logoUrl?: string | null; faviconUrl?: string | null }>('/api/meta')
+    .get<{ installed: boolean; siteName: string | null; version: string; brandColor?: string; logoUrl?: string | null; faviconUrl?: string | null; mail?: boolean }>('/api/meta')
     .catch(() => null);
   session.brandColor = meta?.brandColor ?? 'green';
   applyBrand(session.brandColor);
@@ -45,6 +47,7 @@ export async function loadSession(force = false) {
   session.installed = meta?.installed ?? true;
   session.siteName = meta?.siteName ?? '';
   session.version = meta?.version ?? '';
+  session.mail = meta?.mail ?? false;
   session.user = null;
   if (session.installed) {
     const me = await http.get<{ user: User }>('/api/auth/me').catch(() => null);

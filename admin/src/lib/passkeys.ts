@@ -28,9 +28,12 @@ export interface CreationOptions {
 }
 export interface RequestOptions {
   challenge: string;
-  rpId: string;
+  /** Fehlt sie, nimmt der Browser die eigene Adresse */
+  rpId?: string;
   timeout: number;
   userVerification: UserVerificationRequirement;
+  /** Nur diese Passkeys kommen in Frage (z. B. die eines bestimmten Kontos) */
+  allowCredentials?: { type: 'public-key'; id: string }[];
 }
 
 export async function createPasskey(options: CreationOptions) {
@@ -55,7 +58,14 @@ export async function createPasskey(options: CreationOptions) {
 }
 
 export async function getPasskey(options: RequestOptions) {
-  const credential = (await navigator.credentials.get({ publicKey: { ...options, challenge: toBytes(options.challenge) } })) as PublicKeyCredential | null;
+  const { allowCredentials, ...rest } = options;
+  const credential = (await navigator.credentials.get({
+    publicKey: {
+      ...rest,
+      challenge: toBytes(options.challenge),
+      ...(allowCredentials ? { allowCredentials: allowCredentials.map((c) => ({ ...c, id: toBytes(c.id) })) } : {}),
+    },
+  })) as PublicKeyCredential | null;
   if (!credential) throw new DOMException('Abgebrochen', 'NotAllowedError');
   const response = credential.response as AuthenticatorAssertionResponse;
   return {

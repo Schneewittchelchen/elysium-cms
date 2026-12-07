@@ -304,6 +304,8 @@ export interface AdminUser {
   roles: { id: number; name: string }[];
   /** Sprache der Oberfläche; null = Standard (Deutsch) */
   uiLanguage: string | null;
+  /** Offene Einladung (noch kein Passwort gesetzt); `expired`: der Link gilt nicht mehr */
+  invitation: { sentAt: string; expired: boolean } | null;
 }
 
 export interface ApiToken {

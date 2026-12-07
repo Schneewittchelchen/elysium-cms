@@ -6,23 +6,25 @@ export interface Toast {
   id: number;
   tone: 'success' | 'error';
   message: string;
+  /** Zweite, kleinere Zeile – z. B. die Antwort eines anderen Servers */
+  detail?: string;
 }
 
 export const toasts = reactive<Toast[]>([]);
 let nextId = 1;
 
-function push(tone: Toast['tone'], message: string) {
+function push(tone: Toast['tone'], message: string, detail?: string) {
   const id = nextId++;
-  toasts.push({ id, tone, message });
+  toasts.push({ id, tone, message, ...(detail ? { detail } : {}) });
   setTimeout(() => {
     const i = toasts.findIndex((t) => t.id === id);
     if (i >= 0) toasts.splice(i, 1);
-  }, tone === 'error' ? 6000 : 3200);
+  }, tone === 'error' ? (detail ? 9000 : 6000) : 3200);
 }
 
 export const toast = {
   success: (message: string) => push('success', message),
-  error: (message: string) => push('error', message),
+  error: (message: string, detail?: string) => push('error', message, detail),
 };
 
 // ---------------------------------------------------------------- Bestätigungsdialog

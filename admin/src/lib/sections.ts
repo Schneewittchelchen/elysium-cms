@@ -23,6 +23,7 @@ export const SECTIONS = {
   ],
   settings: [
     { to: '/settings', label: 'Allgemein', perm: 'settings.manage' },
+    { to: '/settings/mail', label: 'E-Mail', perm: 'settings.manage' },
     { to: '/ki', label: 'KI', perm: 'extensions.manage' },
     { to: '/api', label: 'API-Zugriff', perm: 'tokens.manage' },
     { to: '/extensions', label: 'Extensions', perm: 'extensions.manage' },
