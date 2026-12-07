@@ -271,6 +271,12 @@ nav .links a{padding:12px 10px;font-size:16px;color:var(--ink)}
 nav.open .links{animation:drop .18s ease-out both}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js .reveal{opacity:1}}
 
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.way{display:grid;gap:10px;min-width:0}
+.way-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.way-h b{font-weight:600}.way-h span{font-size:13.5px;color:var(--ink3)}
+.way .cmd{width:100%}
+@media(max-width:900px){.ways{grid-template-columns:1fr}}
+
 /* Ausprobieren: der visuelle Editor im Kleinen (links), die JSON-Antwort (rechts) – Formen, Leiste, Fenster und
    Speichern-Leiste wie im Backend bzw. in der Vorschau-Bridge */
 .try{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr);gap:18px;align-items:stretch}
