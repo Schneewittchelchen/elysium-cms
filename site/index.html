@@ -50,6 +50,7 @@
       Elysium CMS
     </a>
     <div class="links" id="menu">
+      <a href="#try">Try it</a>
       <a href="#features">Features</a>
       <a href="#agencies">For agencies</a>
       <a href="#compare">Compare</a>
@@ -126,6 +127,38 @@
         </ul>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="band" id="try">
+  <div class="wrap">
+    <div class="head">
+      <span class="kicker">Try it</span>
+      <h2>Edit a real page. Watch the JSON.</h2>
+      <p>This is how editing in Elysium feels – and what your frontend receives. Click any text and type, click the image or the button, open an element's fields, add or move elements, switch the language – then publish.</p>
+    </div>
+    <div class="try reveal">
+      <div class="try-site">
+        <div class="try-bar">
+          <span class="try-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div class="seg" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="de" aria-pressed="false">DE</button></div>
+          <div class="seg" role="group" aria-label="Preview size"><button type="button" data-dev="desktop" aria-pressed="true" aria-label="Desktop"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button><button type="button" data-dev="phone" aria-pressed="false" aria-label="Phone"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg></button></div>
+          <span class="badge live js-try-state"><span class="dot"></span>Live</span>
+        </div>
+        <div class="try-stage js-try-stage"><div class="try-page js-try-page"><noscript><p class="try-noscript">Turn on JavaScript to try the editor.</p></noscript></div></div>
+        <div class="try-foot">
+          <span class="try-hint"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="js-try-hint">Click a text and type</span></span>
+          <button class="btn sm js-try-discard" type="button" disabled>Discard</button>
+          <button class="btn primary sm js-try-publish" type="button" disabled>Publish</button>
+        </div>
+        <div class="try-pop js-try-pop" role="dialog" hidden></div>
+      </div>
+      <div class="try-api">
+        <div class="try-api-h"><code class="js-try-path">GET /page/</code><span class="badge js-try-api-state">published</span></div>
+        <pre class="js-try-json" aria-live="polite" aria-label="JSON response"></pre>
+      </div>
+    </div>
+    <p class="try-note">An interactive preview right in your browser – nothing is saved. Sample content. <a href="#install">Install Elysium</a> for the real thing.</p>
   </div>
 </section>
 
@@ -437,6 +470,147 @@
   };
   burger.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
   for (const a of document.querySelectorAll('#menu a')) a.addEventListener('click', () => setMenu(false));
+  // Ausprobieren: eine kleine Seite wie im visuellen Editor – Texte, Bild, Knopf, Felder, Einstellungen, Sprachen; die JSON-Antwort folgt live
+  {
+    const page = document.querySelector('.js-try-page');
+    if (page) {
+      const $ = (s) => document.querySelector(s);
+      const stage = $('.js-try-stage'), pop = $('.js-try-pop'), out = $('.js-try-json'), hint = $('.js-try-hint');
+      const stateEl = $('.js-try-state'), apiState = $('.js-try-api-state'), pathEl = $('.js-try-path');
+      const publishBtn = $('.js-try-publish'), discardBtn = $('.js-try-discard'), site = $('.try-site');
+      const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+      const clone = (o) => JSON.parse(JSON.stringify(o));
+      const T = (en, de) => ({ en, de });
+      const IMAGES = { dunes: 'Dunes', forest: 'Forest', sea: 'Sea' };
+      const LINKS = [['/', 'Home'], ['/work', 'Work'], ['/about', 'About'], ['/contact', 'Contact']];
+      const NAMES = { hero: 'Hero', tiles: 'Tiles', quote: 'Quote', cta: 'Call to action' };
+      const X = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+      const SLIDERS = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
+      let nextId = 15;
+      const make = {
+        tiles: () => ({ id: nextId++, type: 'tiles', langs: ['en', 'de'], hidden: false, data: { columns: 3, items: [{ title: T('Plan', 'Planen'), text: T('Layouts that fit the way you work.', 'Grundrisse, die zu deiner Arbeit passen.') }, { title: T('Build', 'Bauen'), text: T('Furniture made for your rooms.', 'Möbel, gemacht für deine Räume.') }, { title: T('Care', 'Pflegen'), text: T('We stay around after moving day.', 'Wir bleiben auch nach dem Einzug da.') }] } }),
+        quote: () => ({ id: nextId++, type: 'quote', langs: ['en', 'de'], hidden: false, data: { quote: T('They listened first and designed second.', 'Erst zugehört, dann entworfen.'), name: 'Mara Lind' } }),
+        cta: () => ({ id: nextId++, type: 'cta', langs: ['en', 'de'], hidden: false, data: { title: T('Ready for a new space?', 'Bereit für neue Räume?'), tone: 'light', cta: { label: T('Get in touch', 'Kontakt aufnehmen'), link: '/contact' } } }),
+      };
+      const hero = { id: 12, type: 'hero', langs: ['en', 'de'], hidden: false, data: { headline: T('Design that feels like home.', 'Design, das sich wie Zuhause anfühlt.'), subline: T('We plan and build interiors for small studios and big ideas.', 'Wir planen und bauen Räume für kleine Studios und große Ideen.'), image: 'dunes', imagePosition: 'right', cta: { label: T('Book a call', 'Termin buchen'), link: '/contact' } } };
+      const tiles = make.tiles(); tiles.id = 13;
+      const quote = make.quote(); quote.id = 14; quote.langs = ['en'];
+      let draft = { elements: [hero, tiles, quote] };
+      let live = clone(draft), lang = 'en', hot = '', popFor = null;
+      const outdated = new Set();
+      const get = (path) => path.split('.').reduce((o, k) => o[k], draft.elements);
+      const key = (path) => { const n = path.indexOf('.'); return draft.elements[Number(path.slice(0, n))].id + path.slice(n); };
+      const ed = (path, cls, label) => { const v = get(path); const old = lang === 'de' && outdated.has(key(path)) ? ' old' : ''; return `<span class="${cls}${old}" contenteditable="plaintext-only" spellcheck="false" data-k="${path}" aria-label="${esc(label)}">${esc(v[lang])}</span>`; };
+      const rail = (at) => `<button type="button" class="tp-rail" data-act="add" data-at="${at}"><span>+ Add element</span></button>`;
+      const renderPage = () => {
+        const els = draft.elements.map((el, i) => {
+          const off = el.hidden || !el.langs.includes(lang);
+          const stale = lang === 'de' && [...outdated].some((p) => p.startsWith(el.id + '.'));
+          const note = stale ? ' · original changed' : el.hidden ? ' · hidden' : !el.langs.includes(lang) ? ` · not in ${lang.toUpperCase()}` : '';
+          const tools = `<div class="tp-tools"><span class="tp-name">${NAMES[el.type]}${note}</span><button type="button" data-act="up" data-i="${i}" aria-label="Move up"${i ? '' : ' disabled'}>↑</button><button type="button" data-act="down" data-i="${i}" aria-label="Move down"${i < draft.elements.length - 1 ? '' : ' disabled'}>↓</button><button type="button" data-act="dup" data-i="${i}" aria-label="Duplicate">⧉</button><button type="button" data-act="fields" data-i="${i}">Fields</button><button type="button" data-act="remove" data-i="${i}" aria-label="Delete">✕</button></div>`;
+          let body = '';
+          if (el.type === 'hero') body = `<div class="tp-hero${el.data.imagePosition === 'left' ? ' left' : ''}"><div>${ed(i + '.data.headline', 'tp-h1', 'Headline')}${ed(i + '.data.subline', 'tp-sub', 'Subline')}${ed(i + '.data.cta.label', 'tp-btn', 'Button text')}</div><button type="button" class="tp-img img-${el.data.image}" data-act="image" data-i="${i}" aria-label="Replace image"></button></div>`;
+          if (el.type === 'tiles') body = `<div class="tp-tiles c${el.data.columns}">${el.data.items.map((_, j) => `<div class="tp-tile">${ed(`${i}.data.items.${j}.title`, 'tp-t', 'Tile title')}${ed(`${i}.data.items.${j}.text`, 'tp-tx', 'Tile text')}</div>`).join('')}</div>`;
+          if (el.type === 'quote') body = `<figure class="tp-quote">“${ed(i + '.data.quote', '', 'Quote')}”<figcaption>${esc(el.data.name)}</figcaption></figure>`;
+          if (el.type === 'cta') body = `<div class="tp-cta ${el.data.tone}">${ed(i + '.data.title', 'tp-ct', 'Title')}${ed(i + '.data.cta.label', 'tp-btn', 'Button text')}</div>`;
+          return `${rail(i)}<section class="tp-el${off ? ' off' : ''}${stale ? ' stale' : ''}" data-i="${i}">${tools}${body}</section>`;
+        }).join('');
+        page.innerHTML = `<div class="tp-nav" aria-hidden="true"><b>Studio North</b><span>Work</span><span>About</span><span>Contact</span></div>${els}${rail(draft.elements.length)}`;
+      };
+      const localize = (d) => { if (d && typeof d === 'object' && 'en' in d && 'de' in d) return d[lang]; if (Array.isArray(d)) return d.map(localize); if (d && typeof d === 'object') return Object.fromEntries(Object.entries(d).map(([k, v]) => [k, k === 'image' ? { url: `https://cms.example.com/uploads/${v}.jpg` } : k === 'link' ? { path: v } : localize(v)])); return d; };
+      const pageJson = () => ({ page: { title: 'Home', path: lang === 'de' ? '/de' : '/', lang, elements: draft.elements.filter((e) => !e.hidden && e.langs.includes(lang)).map((e) => ({ id: e.id, type: e.type, data: localize(e.data) })) } });
+      const renderJson = () => {
+        const dirty = JSON.stringify(draft) !== JSON.stringify(live);
+        const hotVal = hot ? esc(JSON.stringify(String(get(hot)[lang] ?? ''))) : null;
+        out.innerHTML = esc(JSON.stringify(pageJson(), null, 2)).replace(/^(\s*)(&quot;[^&]*?&quot;)(:)/gm, '$1<span class="k">$2</span>$3').replace(/: (&quot;.*?&quot;)(,?)$/gm, (m, v, c) => `: <span class="s${hotVal && v === hotVal ? ' hot' : ''}">${v}</span>${c}`);
+        pathEl.textContent = `GET /page${lang === 'de' ? '/de' : '/'}`;
+        stateEl.className = 'badge js-try-state ' + (dirty ? 'draft' : 'live');
+        stateEl.innerHTML = dirty ? '<span class="dot draft"></span>Unsaved changes' : '<span class="dot"></span>Live';
+        apiState.textContent = dirty ? 'live version until you publish' : 'published';
+        publishBtn.disabled = discardBtn.disabled = !dirty;
+      };
+      const refresh = (msg) => { renderPage(); renderJson(); if (msg) hint.textContent = msg; };
+      // Kleines Fenster am Angeklickten – wie im Editor: ein einzelnes Feld ohne Kopf, „Fields“ mit Kopf und Einstellungen
+      const closePop = () => { pop.hidden = true; pop.innerHTML = ''; popFor = null; };
+      const place = (anchor) => {
+        const a = anchor.getBoundingClientRect(), s = site.getBoundingClientRect(), w = pop.offsetWidth;
+        pop.style.left = Math.max(8, Math.min(a.left - s.left, s.width - w - 8)) + 'px';
+        pop.style.top = (a.bottom - s.top + 8) + 'px';
+      };
+      const openPop = (anchor, html, tag) => { pop.innerHTML = html; pop.hidden = false; popFor = tag; place(anchor); };
+      const single = (label, inner) => `<button type="button" class="pop-x" data-pop="close" aria-label="Close">${X}</button><div class="pop-body"><label class="fl">${label}</label>${inner}</div>`;
+      const fieldsPop = (i, tab) => {
+        const el = draft.elements[i], d = el.data;
+        const head = `<header class="pop-head"><b>${NAMES[el.type]}</b>${el.hidden ? '<span class="badge">hidden</span>' : ''}<button type="button" class="pop-icon${tab === 'settings' ? ' on' : ''}" data-pop="tab" data-i="${i}" aria-pressed="${tab === 'settings'}" title="Settings: hide, languages">${SLIDERS}</button><button type="button" class="pop-icon" data-pop="close" aria-label="Close">${X}</button></header>`;
+        let body = '';
+        if (tab === 'settings') body = `<label class="pop-check"><input type="checkbox" data-set="hidden" data-i="${i}"${el.hidden ? ' checked' : ''}> Hide element</label><div class="fl" style="margin-top:12px">Show in languages</div>${['en', 'de'].map((l) => `<label class="pop-check"><input type="checkbox" data-set="lang" data-l="${l}" data-i="${i}"${el.langs.includes(l) ? ' checked' : ''}> ${l === 'en' ? 'English' : 'Deutsch'}</label>`).join('')}`;
+        else if (el.type === 'hero') body = `<label class="fl" for="tp-pos">Image position</label><select class="inp" id="tp-pos" data-field="imagePosition" data-i="${i}"><option value="right"${d.imagePosition === 'right' ? ' selected' : ''}>Right</option><option value="left"${d.imagePosition === 'left' ? ' selected' : ''}>Left</option></select>`;
+        else if (el.type === 'tiles') body = `<label class="fl" for="tp-cols">Columns</label><select class="inp" id="tp-cols" data-field="columns" data-i="${i}"><option value="3"${d.columns === 3 ? ' selected' : ''}>3</option><option value="2"${d.columns === 2 ? ' selected' : ''}>2</option></select>`;
+        else if (el.type === 'quote') body = `<label class="fl" for="tp-name">Name</label><input class="inp" id="tp-name" data-field="name" data-i="${i}" value="${esc(d.name)}" maxlength="40">`;
+        else if (el.type === 'cta') body = `<label class="fl" for="tp-tone">Colour</label><select class="inp" id="tp-tone" data-field="tone" data-i="${i}"><option value="light"${d.tone === 'light' ? ' selected' : ''}>Light</option><option value="dark"${d.tone === 'dark' ? ' selected' : ''}>Dark</option></select>`;
+        if (tab !== 'settings') body += '<p class="pop-note">Texts, buttons and images you click directly on the page.</p>';
+        return `${head}<div class="pop-body">${body}</div>`;
+      };
+      page.addEventListener('input', (e) => {
+        const f = e.target.closest('[data-k]'); if (!f) return;
+        if (f.textContent.length > 90) f.textContent = f.textContent.slice(0, 90);
+        const k = f.dataset.k; get(k)[lang] = f.textContent.replace(/\s+/g, ' ').trim(); hot = k;
+        if (lang === 'en') outdated.add(key(k)); else outdated.delete(key(k));
+        renderJson();
+      });
+      page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('[data-k]')) { e.preventDefault(); e.target.blur(); } });
+      page.addEventListener('focusin', (e) => {
+        const f = e.target.closest('[data-k]'); if (!f) return;
+        if (f.classList.contains('tp-btn')) {
+          const path = f.dataset.k.replace(/\.label$/, ''), cur = get(path).link;
+          openPop(f, single('Button link', `<select class="inp" data-link-path="${path}">${LINKS.map(([p, n]) => `<option value="${p}"${p === cur ? ' selected' : ''}>${n} · ${p}</option>`).join('')}</select><p class="pop-note">Type the button text right in the button.</p>`), 'link');
+          hint.textContent = 'Type in the button – its link target is next to it';
+        } else if (popFor !== 'fields') { closePop(); hint.textContent = 'Typing goes straight into the page'; }
+      });
+      page.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-act]'); if (!b) return;
+        const i = Number(b.dataset.i), act = b.dataset.act, els = draft.elements;
+        if (act === 'up' || act === 'down') { const j = act === 'up' ? i - 1 : i + 1; [els[i], els[j]] = [els[j], els[i]]; hot = ''; closePop(); refresh('Moved – the order in the JSON follows'); }
+        if (act === 'dup') { const c = clone(els[i]); c.id = nextId++; els.splice(i + 1, 0, c); hot = ''; closePop(); refresh('Duplicated'); }
+        if (act === 'remove') { els.splice(i, 1); hot = ''; closePop(); refresh('Deleted – publish to make it final, or discard'); }
+        if (act === 'fields') openPop(b, fieldsPop(i, 'fields'), 'fields');
+        if (act === 'image') { const cur = els[i].data.image; openPop(b, single('Image', `<div class="pop-preview img-${cur}"></div><div class="pop-imgs">${Object.entries(IMAGES).map(([k, n]) => `<button type="button" class="img-${k}" data-img="${k}" data-i="${i}" aria-pressed="${cur === k}" aria-label="${n}"></button>`).join('')}</div><p class="pop-note">Pick another image from the media library.</p>`), 'image'); }
+        if (act === 'add') openPop(b, `<header class="pop-head"><b>Add element</b><button type="button" class="pop-icon" data-pop="close" aria-label="Close">${X}</button></header><div class="pop-body pop-list">${Object.entries({ tiles: 'Tiles', quote: 'Quote', cta: 'Call to action' }).map(([t, n]) => `<button type="button" data-add="${t}" data-at="${b.dataset.at}">${n}</button>`).join('')}</div>`, 'add');
+      });
+      pop.addEventListener('click', (e) => {
+        const t = e.target.closest('button'); if (!t) return;
+        if (t.dataset.pop === 'close') closePop();
+        if (t.dataset.pop === 'tab') { const i = Number(t.dataset.i); const on = t.getAttribute('aria-pressed') !== 'true'; pop.innerHTML = fieldsPop(i, on ? 'settings' : 'fields'); }
+        if (t.dataset.img) { draft.elements[Number(t.dataset.i)].data.image = t.dataset.img; hot = ''; closePop(); refresh('Image replaced'); }
+        if (t.dataset.add) { draft.elements.splice(Number(t.dataset.at), 0, make[t.dataset.add]()); hot = ''; closePop(); refresh('Added with placeholder text – click it to write your own'); }
+      });
+      pop.addEventListener('change', (e) => {
+        const t = e.target, i = Number(t.dataset.i), el = draft.elements[i];
+        if (t.dataset.linkPath) { get(t.dataset.linkPath).link = t.value; hot = ''; renderJson(); hint.textContent = 'Link target changed'; return; }
+        if (t.dataset.field) { el.data[t.dataset.field] = t.dataset.field === 'columns' ? Number(t.value) : t.value; hot = ''; renderPage(); renderJson(); return; }
+        if (t.dataset.set === 'hidden') el.hidden = t.checked;
+        if (t.dataset.set === 'lang') el.langs = t.checked ? [...new Set([...el.langs, t.dataset.l])] : el.langs.filter((x) => x !== t.dataset.l);
+        hot = ''; renderPage(); renderJson(); pop.innerHTML = fieldsPop(i, 'settings');
+        hint.textContent = el.hidden ? 'Hidden – gone from the JSON' : !el.langs.includes(lang) ? `Not shown in ${lang.toUpperCase()} – gone from that JSON` : 'Shown again';
+      });
+      pop.addEventListener('input', (e) => { const t = e.target; if (t.dataset.field === 'name') { draft.elements[Number(t.dataset.i)].data.name = t.value; renderPage(); renderJson(); } });
+      document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.tp-btn,[data-act]')) closePop(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
+      for (const b of document.querySelectorAll('#try [data-lang]')) b.addEventListener('click', () => {
+        lang = b.dataset.lang; hot = '';
+        for (const x of document.querySelectorAll('#try [data-lang]')) x.setAttribute('aria-pressed', String(x === b));
+        closePop(); refresh(lang === 'de' && outdated.size ? 'German: texts underlined in orange changed in English since' : lang === 'de' ? 'Each language keeps its own texts' : 'Click a text and type');
+      });
+      for (const b of document.querySelectorAll('#try [data-dev]')) b.addEventListener('click', () => {
+        stage.classList.toggle('phone', b.dataset.dev === 'phone');
+        for (const x of document.querySelectorAll('#try [data-dev]')) x.setAttribute('aria-pressed', String(x === b));
+        closePop();
+      });
+      publishBtn.addEventListener('click', () => { live = clone(draft); hot = ''; renderJson(); hint.textContent = 'Published – your frontend now gets exactly this'; });
+      discardBtn.addEventListener('click', () => { draft = clone(live); outdated.clear(); hot = ''; closePop(); refresh('Discarded – back to the live version'); });
+      refresh();
+    }
+  }
   // Fragen weich auf- und zuklappen (ohne JavaScript oder mit „weniger Bewegung“ klappt es wie gewohnt)
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'animate' in Element.prototype) {
     const EASE = 'cubic-bezier(.25,.8,.25,1)';
