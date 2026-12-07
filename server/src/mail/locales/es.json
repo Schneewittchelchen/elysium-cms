@@ -1,0 +1,18 @@
+{
+  "Hallo {name},": "Hola, {name}:",
+  "Hallo,": "Hola:",
+  "Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:": "Si el botón no funciona, copia este enlace en tu navegador:",
+  "Neues Passwort für {site}": "Nueva contraseña para {site}",
+  "für dein Konto bei {site} wurde ein neues Passwort angefordert. Über diesen Link legst du es fest:": "Se ha solicitado una nueva contraseña para tu cuenta en {site}. Con este enlace puedes establecerla:",
+  "Neues Passwort festlegen": "Establecer nueva contraseña",
+  "Der Link gilt eine Stunde und funktioniert nur einmal.": "El enlace es válido durante una hora y solo funciona una vez.",
+  "Wenn du kein neues Passwort angefordert hast, kannst du diese Mail einfach ignorieren. Dein bisheriges Passwort bleibt gültig.": "Si no has solicitado una nueva contraseña, puedes ignorar este correo sin más. Tu contraseña actual sigue siendo válida.",
+  "Einladung zu {site}": "Invitación a {site}",
+  "{invitedBy} hat dich zu {site} eingeladen. Über diesen Link legst du dein Passwort fest:": "{invitedBy} te ha invitado a {site}. Con este enlace puedes establecer tu contraseña:",
+  "Einladung annehmen": "Aceptar invitación",
+  "Der Link gilt 7 Tage.": "El enlace es válido durante 7 días.",
+  "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Un administrador todavía tiene que activar tu cuenta. Después podrás iniciar sesión.",
+  "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "Si no esperabas esta invitación, simplemente ignora este correo.",
+  "Test-Mail von {site}": "Correo de prueba de {site}",
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "El envío de correos de {site} funciona. Puedes eliminar este correo de prueba sin más."
+}

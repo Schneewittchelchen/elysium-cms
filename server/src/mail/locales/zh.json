@@ -1,0 +1,18 @@
+{
+  "Hallo {name},": "{name}，你好！",
+  "Hallo,": "你好！",
+  "Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:": "如果按钮无法使用，请将以下链接复制到浏览器中打开：",
+  "Neues Passwort für {site}": "{site} 的新密码",
+  "für dein Konto bei {site} wurde ein neues Passwort angefordert. Über diesen Link legst du es fest:": "有人为你在 {site} 的账户申请了新密码。请通过以下链接设置：",
+  "Neues Passwort festlegen": "设置新密码",
+  "Der Link gilt eine Stunde und funktioniert nur einmal.": "该链接在 1 小时内有效，且只能使用一次。",
+  "Wenn du kein neues Passwort angefordert hast, kannst du diese Mail einfach ignorieren. Dein bisheriges Passwort bleibt gültig.": "如果你没有申请新密码，忽略这封邮件即可。你当前的密码仍然有效。",
+  "Einladung zu {site}": "邀请你加入 {site}",
+  "{invitedBy} hat dich zu {site} eingeladen. Über diesen Link legst du dein Passwort fest:": "{invitedBy} 邀请你加入 {site}。请通过以下链接设置你的密码：",
+  "Einladung annehmen": "接受邀请",
+  "Der Link gilt 7 Tage.": "该链接在 7 天内有效。",
+  "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "你的账户还需要管理员启用，启用后即可登录。",
+  "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "如果你不认识这份邀请，忽略这封邮件即可。",
+  "Test-Mail von {site}": "来自 {site} 的测试邮件",
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "{site} 的邮件发送功能正常。你可以直接删除这封测试邮件。"
+}

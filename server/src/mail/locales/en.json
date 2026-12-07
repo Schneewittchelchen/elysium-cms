@@ -1,0 +1,18 @@
+{
+  "Hallo {name},": "Hi {name},",
+  "Hallo,": "Hi,",
+  "Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:": "If the button doesn’t work, copy this link into your browser:",
+  "Neues Passwort für {site}": "New password for {site}",
+  "für dein Konto bei {site} wurde ein neues Passwort angefordert. Über diesen Link legst du es fest:": "A new password was requested for your account at {site}. Use this link to set it:",
+  "Neues Passwort festlegen": "Set new password",
+  "Der Link gilt eine Stunde und funktioniert nur einmal.": "The link is valid for one hour and works only once.",
+  "Wenn du kein neues Passwort angefordert hast, kannst du diese Mail einfach ignorieren. Dein bisheriges Passwort bleibt gültig.": "If you didn’t request a new password, you can simply ignore this email. Your current password stays valid.",
+  "Einladung zu {site}": "Invitation to {site}",
+  "{invitedBy} hat dich zu {site} eingeladen. Über diesen Link legst du dein Passwort fest:": "{invitedBy} has invited you to {site}. Use this link to set your password:",
+  "Einladung annehmen": "Accept invitation",
+  "Der Link gilt 7 Tage.": "The link is valid for 7 days.",
+  "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Your account still needs to be activated by an administrator. After that, you can sign in.",
+  "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "If you weren’t expecting this invitation, just ignore this email.",
+  "Test-Mail von {site}": "Test email from {site}",
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "Sending email from {site} works. You can simply delete this test email."
+}
