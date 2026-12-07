@@ -16,13 +16,22 @@ services:
     ports:
       - "4000:4000"
     environment:
-      # The address people use to reach the CMS (used for links and media URLs)
+      # The address people use to reach the CMS (used for links and media URLs).
+      # Links in emails (password reset, invitations) point here too – so it must be right before you send any.
       ELYSIUM_PUBLIC_URL: http://localhost:4000
       # Behind a reverse proxy with HTTPS (Caddy, Traefik, nginx …):
       # ELYSIUM_PUBLIC_URL: https://cms.example.com
       # ELYSIUM_TRUST_PROXY: "true"
       # Optional AI features with an API key (or set it later in the admin):
       # ANTHROPIC_API_KEY: ...
+      # Optional: email for "Forgot password?" and invitations (or set it later under Settings → Email).
+      # Once ELYSIUM_SMTP_HOST is set, all mail server values come from here.
+      # ELYSIUM_SMTP_HOST: smtp.example.com
+      # ELYSIUM_SMTP_PORT: "587"
+      # ELYSIUM_SMTP_SECURE: starttls   # starttls, tls or none (none only for a local mail server)
+      # ELYSIUM_SMTP_USER: cms@example.com
+      # ELYSIUM_SMTP_PASSWORD: ...
+      # ELYSIUM_MAIL_FROM: "Elysium <cms@example.com>"
     volumes:
       - elysium-data:/data
 

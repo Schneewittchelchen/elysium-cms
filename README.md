@@ -61,6 +61,7 @@ What the AI can do is listed under [Features → AI](#features).
 - **Providers:** requests to AI providers go through the same guard as webhooks (no redirects, no internal addresses in production); a local model is reached with an address that literally says `localhost`, e.g. `http://localhost:11434/v1`. A saved API key is only sent to the provider and address it was entered for
 
 **Operations**
+- Password reset and invitations by email: "Forgot password?" on the sign-in page, invite people instead of passing on a password, send someone a reset link from the user list – with any SMTP provider, set up under **Settings → Email** ([details](#email))
 - Roles and permissions, page areas (restrict a role to parts of the tree; templates saved by area-restricted users and unpublished global blocks from other areas stay hidden – templates by users without an area restriction are shared with everyone, as before; area-restricted users' templates from before 0.6.1 are only visible to their creator and unrestricted users), optional 2FA and passkeys
 - Cookie-free visitor statistics, webhooks, live updates (Server-Sent Events)
 - One-click updates under **Settings → Update**: each release is verified, tried on a copy of your data and backed up first – if the new version doesn't come up, the previous one is back automatically
@@ -189,7 +190,7 @@ The response contains the page with its resolved elements (images with absolute 
 
 Published pages are public by default; you can require a token under **Settings → API access**. Preview tokens also return drafts.
 
-Creating a token asks for your current password. A user's **Agent and Preview tokens are revoked** when they change their password, when an admin sets a new password for them (or `npm run cli -- reset-password` runs), and when their sign-in protection is reset (user list or `npm run cli -- reset-2fa`), and when they turn on the authenticator app or remove a passkey. A website that shows drafts then needs a new Preview token. Delivery tokens stay, so your website keeps working – revoke them by hand if you suspect misuse. Administrators see and revoke all tokens; other users with "Manage API tokens" only their own.
+Creating a token asks for your current password. A user's **Agent and Preview tokens are revoked** when they change their password or set a new one through a link from an email, when an admin sets a new password for them (or `npm run cli -- reset-password` runs), and when their sign-in protection is reset (user list or `npm run cli -- reset-2fa`), and when they turn on the authenticator app or remove a passkey. A website that shows drafts then needs a new Preview token. Delivery tokens stay, so your website keeps working – revoke them by hand if you suspect misuse. Administrators see and revoke all tokens; other users with "Manage API tokens" only their own.
 
 **Optional scripts for your website**
 
@@ -255,7 +256,7 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | --- | --- | --- |
 | `PORT` | `4000` | Server port |
 | `HOST` | `127.0.0.1` | Bind address (local only by default) |
-| `ELYSIUM_PUBLIC_URL` | – | Public URL of the backend, e.g. `https://cms.example.com` – used for media URLs and the setup link in the log; set it in production |
+| `ELYSIUM_PUBLIC_URL` | – | Public URL of the backend, e.g. `https://cms.example.com` – used for media URLs, links in emails and the setup link in the log; set it in production |
 | `ELYSIUM_TRUST_PROXY` | `false` | `true` for proxies on the same machine or private network, or a list of proxy addresses |
 | `ELYSIUM_DATA_DIR` | `./data` | Database, uploads and backups |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension folder |
@@ -263,6 +264,12 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | `ELYSIUM_ALLOW_SCAFFOLD` | dev: on, prod: off | Allow creating extension skeletons from the admin |
 | `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features (on Windows `claude.exe` and the npm starter `claude.cmd` are found automatically) |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | – | API keys (alternatively set in the admin under **Settings → AI**) |
+| `ELYSIUM_SMTP_HOST` | – | Outgoing mail server for password reset and invitations. Once set, all mail server values come from the environment (see [Email](#email)) |
+| `ELYSIUM_SMTP_PORT` | `587` (`465` with `tls`, `25` with `none`) | Mail server port |
+| `ELYSIUM_SMTP_SECURE` | `tls` on port 465, otherwise `starttls` | `starttls`, `tls` or `none` – `none` only for a mail server on the same machine or Docker network |
+| `ELYSIUM_SMTP_USER` | – | User name at the mail server (leave out if it needs no sign-in) |
+| `ELYSIUM_SMTP_PASSWORD` | – | Password at the mail server |
+| `ELYSIUM_MAIL_FROM` | – | Sender, e.g. `cms@example.com` or `Elysium <cms@example.com>` – required with `ELYSIUM_SMTP_HOST` |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions (no requests to GitHub) |
 | `ELYSIUM_UPDATE_FEED` | – | Testing only: read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (e.g. `NODE_ENV=development npm run dev`); the installer then prints a warning |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
@@ -279,6 +286,30 @@ npm run cli -- update --rollback # prepare going back to the previous version, t
 npm run cli -- reset-password    # locked out? reset a password (a deactivated account stays deactivated unless --activate)
 npm run cli -- help              # all commands
 ```
+
+### Email
+
+Elysium CMS sends email for two things: **Forgot password?** on the sign-in page, and **invitations** – a new user gets a link and chooses their own password, so you never have to pass one on. Admins can also send someone a reset link from the user list (menu ⋯). Without email set up, everything works as before: no "Forgot password?" link, and new users are created with a password.
+
+Set it up under **Settings → Email**: outgoing mail server (SMTP), port, encryption, user name and password, sender address and name, and the **address for links** in emails. **Send me a test email** checks it. Any provider with SMTP works – for example Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo or your own server. Gmail and Google Workspace usually need an app password. To try it locally, [Mailpit](https://mailpit.axllent.org) catches every mail (port `1025`, encryption "None").
+
+Or set it with environment variables (Docker, `.env`):
+
+```bash
+ELYSIUM_SMTP_HOST=smtp.example.com
+ELYSIUM_SMTP_PORT=587
+ELYSIUM_SMTP_SECURE=starttls          # starttls, tls or none
+ELYSIUM_SMTP_USER=cms@example.com
+ELYSIUM_SMTP_PASSWORD=…
+ELYSIUM_MAIL_FROM="Elysium <cms@example.com>"
+```
+
+- **All or nothing:** once `ELYSIUM_SMTP_HOST` is set, every mail server value and the sender come from the environment; the admin shows them read-only (never the password).
+- **Links in emails** point to `ELYSIUM_PUBLIC_URL`, otherwise to the address saved under **Settings → Email** – never to the address of the incoming request. If it says `localhost`, the links only work on the server itself; the tab warns you. The Docker example sets `http://localhost:4000`, so change it before sending mail.
+- **Encryption:** STARTTLS (usually port 587) or TLS (usually 465). Unencrypted only to a local mail server: `localhost`, `127.0.0.1`, `::1` or a name without a dot, such as a Docker service called `mailpit`.
+- **Links:** a reset link is valid for 1 hour, an invitation for 7 days; each works once, and only the newest one counts. Setting a password ends all of that person's sessions. The authenticator app is still asked for at the next sign-in, and accounts with a passkey confirm the reset with it.
+
+Flows, limits and API details are in the [reference](docs/referenz.md#e-mail) (German).
 
 ### Updating
 
