@@ -4,6 +4,7 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/Schneewittchelchen/elysium-cms/tests.yml?branch=main&label=tests)](https://github.com/Schneewittchelchen/elysium-cms/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/github/license/Schneewittchelchen/elysium-cms)](LICENSE)
 [![Docker](https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/Schneewittchelchen/elysium-cms/pkgs/container/elysium-cms)
+[![Roadmap](https://img.shields.io/badge/roadmap-what's%20next-8250df)](https://github.com/users/Schneewittchelchen/projects/1)
 
 **A headless CMS with AI built in – for editors who are not developers, and for developers who want a simple API.**
 
