@@ -1708,6 +1708,6 @@
  "Geprüft – aber nicht alle Dateien waren vorhanden": "Vérifiée – mais tous les fichiers n’étaient pas présents",
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Un fichier manquait déjà sur le serveur et ne figure pas dans la sauvegarde :",
  "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} fichiers manquaient déjà sur le serveur et ne figurent pas dans la sauvegarde :",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · der gestrichelte Knopf an den Kanten fügt Elemente ein": "Cliquez sur les textes et tapez · un clic sur un bouton ouvre la cible de son lien, un clic sur une image ouvre l’image · le bouton en pointillés sur les bords insère des éléments",
- "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "Le bord vert est le nœud portant le repère : il détermine le cadre, les boutons d’insertion et la partie affichée dans l’aperçu."
+ "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "Le bord vert est le nœud portant le repère : il détermine le cadre, les boutons d’insertion et la partie affichée dans l’aperçu.",
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "Cliquez sur les textes et tapez · un clic sur un bouton ouvre la cible de son lien, un clic sur une image ouvre l’image · la barre en pointillés entre les éléments en insère de nouveaux"
 }

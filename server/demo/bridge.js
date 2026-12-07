@@ -92,11 +92,12 @@
     '.elysium-ui button[disabled]{opacity:.3;cursor:default;background:none}' +
     '.elysium-ui button.elysium-labeled{display:flex;align-items:center;gap:6px;width:auto;padding:0 11px 0 9px;margin-right:2px;font:600 13.5px/1 system-ui,-apple-system,sans-serif;color:#fff;white-space:nowrap}' +
     '.elysium-ui button.elysium-ai{color:#e9b8ff}' +
-    // Einfügen: derselbe gestrichelte Knopf wie im Editor („Element einfügen“) – mittig auf der Kante, mit Beschriftung
-    '.elysium-ui .elysium-add{padding:0;border-radius:999px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.14);transform:translate(-50%,-50%)}' +
-    '.elysium-ui .elysium-add button{display:flex;align-items:center;gap:6px;width:auto;height:30px;padding:0 14px 0 10px;box-sizing:border-box;border:1.5px dashed #a1a1aa;border-radius:999px;color:#52525b;font:500 13px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}' +
-    '.elysium-ui .elysium-add button:hover{border-color:#12a150;color:#12a150;background:#f2fbf5}' +
-    '.elysium-ui .elysium-add svg{width:16px;height:16px}' +
+    // Einfügen: gestrichelte Leisten vor, zwischen und nach den Elementen – immer sichtbar, aber zurückhaltend,
+    // wie „Element hinzufügen“ im Seiteneditor
+    '.elysium-rails{all:initial;position:absolute;top:0;left:0;z-index:2147482999;pointer-events:none}' +
+    '.elysium-rails .elysium-rail{all:initial;position:absolute;display:flex;align-items:center;justify-content:center;gap:6px;height:26px;box-sizing:border-box;border:1.5px dashed #a1a1aa;border-radius:8px;background:rgba(255,255,255,.88);color:#71717a;font:500 12.5px/1 system-ui,-apple-system,sans-serif;white-space:nowrap;cursor:pointer;opacity:.6;pointer-events:auto;transition:opacity .15s,color .15s,border-color .15s,background-color .15s}' +
+    '.elysium-rails .elysium-rail:hover,.elysium-rails .elysium-rail:focus-visible{opacity:1;border-color:#12a150;color:#12a150;background:#f2fbf5;outline:none}' +
+    '.elysium-rails svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;pointer-events:none}' +
     '.elysium-ui svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}';
 
   /** Nachrichten gehen nur an den verbundenen Editor – nie an eine beliebige einbettende Seite. */
@@ -178,16 +179,7 @@
     ['up', 'down', 'duplicate', 'remove'].forEach(function (action) {
       tools.appendChild(button(action, LABELS[action], function () { post({ type: 'structure', action: action, id: id() }); hideUi(); }));
     });
-    var before = document.createElement('div');
-    before.className = 'elysium-add';
-    var addLabel = function (b) { b.appendChild(document.createTextNode('Element einfügen')); return b; };
-    before.appendChild(addLabel(button('add', 'Element davor einfügen', function () { post({ type: 'structure', action: 'insert', beforeId: id() }); })));
-    var after = document.createElement('div');
-    after.className = 'elysium-add';
-    after.appendChild(addLabel(button('add', 'Element danach einfügen', function () { post({ type: 'structure', action: 'insert', afterId: id() }); })));
     ui.appendChild(tools);
-    ui.appendChild(before);
-    ui.appendChild(after);
     ui.addEventListener('mouseenter', function () { clearTimeout(hideTimer); });
     ui.addEventListener('mouseleave', scheduleHide);
     document.body.appendChild(ui);
@@ -220,13 +212,73 @@
     parts[0].style.transform = 'scale(' + uiScale + ')';
     parts[0].style.top = toolsTop + 'px';
     parts[0].style.left = toolsLeft + 'px';
-    // Die beiden „+“ sitzen mittig auf der oberen und unteren Kante
-    parts[1].style.transform = parts[2].style.transform = 'translate(-50%,-50%) scale(' + uiScale + ')';
-    parts[1].style.top = top + 'px';
-    parts[1].style.left = left + r.width / 2 + 'px';
-    parts[2].style.top = top + r.height + 'px';
-    parts[2].style.left = left + r.width / 2 + 'px';
   }
+  // ---------------------------------------------------------------- Einfügen: Leisten zwischen den Elementen
+  var rails = null; // Ebene mit den Leisten
+  var railsKey = ''; // zuletzt gesetzte Positionen – nur schreiben, wenn sie sich ändern
+  function railButton() {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'elysium-rail';
+    b.title = 'Hier ein neues Element einfügen';
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + ICONS.add + '"/></svg>';
+    b.appendChild(document.createTextNode('Element einfügen'));
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var spot = b.elysiumSpot;
+      if (!spot) return;
+      post(spot.beforeId != null ? { type: 'structure', action: 'insert', beforeId: spot.beforeId } : { type: 'structure', action: 'insert', afterId: spot.afterId });
+    });
+    return b;
+  }
+  function placeRails() {
+    var list = structure && !editing && adminOrigin ? topLevelList() : [];
+    if (!list.length) {
+      if (rails) rails.style.display = 'none';
+      railsKey = '';
+      return;
+    }
+    if (!rails) {
+      rails = document.createElement('div');
+      rails.className = 'elysium-rails';
+      rails.setAttribute('data-elysium-ui', '');
+      document.body.appendChild(rails);
+    }
+    rails.style.display = '';
+    measureInset();
+    var sx = window.scrollX, sy = window.scrollY;
+    var boxes = list.map(function (el) { return el.getBoundingClientRect(); });
+    var idOf = function (el) { return Number(el.getAttribute('data-elysium-element')); };
+    var spots = [];
+    for (var k = 0; k <= list.length; k++) {
+      var a = boxes[k - 1], b = boxes[k];
+      var left = Math.min(a ? a.left : Infinity, b ? b.left : Infinity);
+      var right = Math.max(a ? a.right : -Infinity, b ? b.right : -Infinity);
+      var y = !a ? b.top : !b ? a.bottom : (a.bottom + b.top) / 2;
+      spots.push({ x: left + sx + 16, w: Math.max(120, right - left - 32), y: Math.max(14 * uiScale, y + sy), beforeId: b ? idOf(list[k]) : null, afterId: b ? null : idOf(list[k - 1]) });
+    }
+    var key = JSON.stringify(spots) + uiScale + ',' + topInset;
+    if (key === railsKey) return;
+    railsKey = key;
+    while (rails.children.length < spots.length) rails.appendChild(railButton());
+    while (rails.children.length > spots.length) rails.removeChild(rails.lastChild);
+    spots.forEach(function (spot, i) {
+      var r = rails.children[i];
+      r.elysiumSpot = spot;
+      r.style.left = spot.x + 'px';
+      r.style.top = spot.y + 'px';
+      r.style.width = spot.w / uiScale + 'px';
+      r.style.transformOrigin = 'left center';
+      r.style.transform = 'translateY(-50%) scale(' + uiScale + ')';
+      // Unter einer festen Kopfzeile der Website: ausblenden statt darüberlegen
+      r.style.visibility = spot.y - sy < topInset + 13 * uiScale ? 'hidden' : '';
+    });
+  }
+  setInterval(placeRails, 250);
+  window.addEventListener('resize', placeRails);
+  window.addEventListener('scroll', placeRails, { passive: true });
+
   /** Höhe einer Kopfzeile, die die Website oben festhält (fixed/sticky) – darunter bleibt die Leiste stehen */
   var topInset = 0;
   function measureInset() {
@@ -393,6 +445,7 @@
     stopEdit();
     hideUi();
     editing = field;
+    placeRails();
     field.setAttribute('contenteditable', 'plaintext-only');
     if (field.contentEditable !== 'plaintext-only') field.setAttribute('contenteditable', 'true'); // ältere Browser
     field.setAttribute('spellcheck', 'true');
@@ -404,6 +457,7 @@
     if (!editing) return;
     editing.removeAttribute('contenteditable');
     editing = null;
+    placeRails();
     if (deferred) {
       var p = deferred;
       deferred = null;
@@ -596,6 +650,8 @@
       if (typeof d.scale === 'number' && d.scale > 0) uiScale = Math.min(2.5, Math.max(1, 1 / d.scale));
       placed = '';
       if (!structure) hideUi();
+      railsKey = '';
+      placeRails();
     }
     if (d.type === 'highlight') highlight(Number(d.id), !!d.edit, 0);
     if (d.type === 'isolate') isolate(Number(d.id), 0);

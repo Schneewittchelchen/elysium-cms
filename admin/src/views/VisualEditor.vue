@@ -650,7 +650,7 @@ onBeforeUnmount(() => {
         v-if="!quick.open && !dirtyCount && !hintSeen"
         class="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#18181b]/90 py-1.5 pr-1.5 pl-4 text-[13px] whitespace-nowrap text-white shadow-pop ring-1 ring-white/10"
       >
-        <PhCursorText :size="15" /> Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · der gestrichelte Knopf an den Kanten fügt Elemente ein
+        <PhCursorText :size="15" /> Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein
         <button type="button" class="grid size-6 place-items-center rounded-full hover:bg-white/15" aria-label="Hinweis ausblenden" @click="dismissHint">
           <PhX :size="13" />
         </button>

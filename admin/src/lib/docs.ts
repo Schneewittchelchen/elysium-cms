@@ -273,7 +273,7 @@ export function buildDocs(origin: string): DocChapter[] {
           lead: 'Anklicken, was du ändern willst.',
           figure: 'visual',
           blocks: [
-            { table: [['Text', 'anklicken und tippen'], ['Button', 'anklicken: im Button schreiben, daneben das Link-Ziel wählen'], ['Bild', 'anklicken: tauschen oder entfernen'], ['Gestrichelter Knopf an den Kanten', 'neues Element davor oder danach'], ['Leiste oben rechts', 'Felder, KI, verschieben, duplizieren, löschen'], ['„KI“ in der Leiste', 'sagen, was anders werden soll („kürzer“, „lockerer“) – die KI überarbeitet das Element']] },
+            { table: [['Text', 'anklicken und tippen'], ['Button', 'anklicken: im Button schreiben, daneben das Link-Ziel wählen'], ['Bild', 'anklicken: tauschen oder entfernen'], ['Gestrichelte Leiste zwischen den Elementen', 'neues Element davor oder danach'], ['Leiste oben rechts', 'Felder, KI, verschieben, duplizieren, löschen'], ['„KI“ in der Leiste', 'sagen, was anders werden soll („kürzer“, „lockerer“) – die KI überarbeitet das Element']] },
           ],
           more: { label: 'Was liegt hinter „Felder“?', blocks: [{ p: 'Alles, was sich nicht anklicken lässt: Auswahlen, Einträge von Listen, noch leere Felder – und über das Regler-Symbol die Einstellungen eines Elements (ausblenden, Zeitraum, Sprungmarke).' }] },
         },

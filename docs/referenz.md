@@ -354,7 +354,7 @@ Unter **Seiten** steht jedes Element eingeklappt als Zeile; ein Klick klappt sei
 
 ### Elemente kopieren, einfügen & duplizieren
 
-Jedes Element hat beim Hovern **Kopieren** und **Duplizieren**. Kopierte Elemente lassen sich auf derselben oder jeder anderen Seite einfügen – zwischen zwei Elementen (neben dem gestrichelten Knopf) oder unten neben „Element hinzufügen“. Die Zwischenablage gilt auch über Browser-Tabs hinweg und bleibt erhalten, bis du sie leerst (×) – so kannst du ein Element mehrfach einfügen.
+Jedes Element hat beim Hovern **Kopieren** und **Duplizieren**. Kopierte Elemente lassen sich auf derselben oder jeder anderen Seite einfügen – zwischen zwei Elementen (neben der gestrichelten Leiste) oder unten neben „Element hinzufügen“. Die Zwischenablage gilt auch über Browser-Tabs hinweg und bleibt erhalten, bis du sie leerst (×) – so kannst du ein Element mehrfach einfügen.
 
 Kopiert wird der gespeicherte Stand inklusive Einstellungen, Sichtbarkeit, Übersetzungen und verschachtelter Elemente. Auf Live-Seiten landet die Kopie wie jede Änderung im Arbeitsstand und geht erst mit „Veröffentlichen“ live.
 
@@ -367,7 +367,7 @@ Unter **Visuell bearbeiten** in der Navigation läuft dein Frontend groß in der
 - **Speichern & veröffentlichen**: speichert alles und schaltet die Seite in einem Schritt live.
 - **Live speichern**: ist die Seite schon live, sind die Änderungen damit sofort sichtbar.
 
-**Seite direkt in der Vorschau aufbauen:** Fährst du über ein Element, erscheint an seiner Ober- und Unterkante je ein gestrichelter Knopf **Element einfügen** (neues Element davor bzw. danach) und oben rechts Knöpfe für die übrigen Felder, zum Verschieben, Duplizieren und Löschen. Ein neues Element kommt mit Platzhaltern („Überschrift“, „Hier steht dein Text …“, Links zeigen vorläufig auf die Startseite), damit es samt Buttons sofort zu sehen ist; der erste Text ist gleich markiert – einfach lostippen. Bilder bleiben leer und werden über **Felder** gesetzt. Auf einer leeren Seite steht stattdessen „Erstes Element hinzufügen“ in der Mitte. Die Knöpfe gibt es nur mit Bearbeitungsrecht und in der Standardsprache.
+**Seite direkt in der Vorschau aufbauen:** Vor, zwischen und nach den Elementen steht immer eine dezente, gestrichelte Leiste **Element einfügen** (neues Element genau an dieser Stelle). Fährst du über ein Element, erscheinen oben rechts Knöpfe für die übrigen Felder, zum Verschieben, Duplizieren und Löschen. Ein neues Element kommt mit Platzhaltern („Überschrift“, „Hier steht dein Text …“, Links zeigen vorläufig auf die Startseite), damit es samt Buttons sofort zu sehen ist; der erste Text ist gleich markiert – einfach lostippen. Bilder bleiben leer und werden über **Felder** gesetzt. Auf einer leeren Seite steht stattdessen „Erstes Element hinzufügen“ in der Mitte. Die Knöpfe gibt es nur mit Bearbeitungsrecht und in der Standardsprache.
 
 Damit das klappt, bindet das Frontend ein kleines Skript ein und markiert seine Elemente und Textfelder:
 

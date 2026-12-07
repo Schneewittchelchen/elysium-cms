@@ -1708,6 +1708,6 @@
  "Geprüft – aber nicht alle Dateien waren vorhanden": "Checked – but not all files were there",
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "One file was already missing on the server and is not in the backup:",
  "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} files were already missing on the server and are not in the backup:",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · der gestrichelte Knopf an den Kanten fügt Elemente ein": "Click texts and type · clicking a button opens its link target, clicking an image opens the image · the dashed button at the edges inserts elements",
- "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "The green edge is the node with the marker: it determines the frame, the insert buttons and the section shown in the preview."
+ "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "The green edge is the node with the marker: it determines the frame, the insert buttons and the section shown in the preview.",
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "Click texts and type · clicking a button opens its link target, clicking an image opens the image · the dashed bar between elements inserts new ones"
 }
