@@ -10,7 +10,7 @@ You will get an answer as soon as possible. Once a fix is available, the issue w
 
 ## Supported versions
 
-Elysium CMS is in alpha. Security fixes are made on the `main` branch only – please always run the latest version.
+Elysium CMS is in beta. Security fixes go into the latest release only – please always run the latest version (one click under **Settings → Update**, or `docker compose pull && docker compose up -d`).
 
 ## Scope
 
