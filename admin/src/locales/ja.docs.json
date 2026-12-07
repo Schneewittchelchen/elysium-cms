@@ -575,7 +575,7 @@
  "Auf der Anmeldeseite fordert jede Person selbst einen Link an. Er gilt eine Stunde und funktioniert nur einmal.": "ログイン画面で、本人がリンクをリクエストします。有効期限は1時間で、使えるのは一度だけです。",
  "Ohne eingerichteten Mail-Versand bleibt alles wie bisher: Du legst das Passwort selbst fest, und die Anmeldeseite zeigt kein „Passwort vergessen?“.": "メール送信を設定していない場合は、これまでどおりです。パスワードは管理者が設定し、ログイン画面に「パスワードをお忘れですか？」は表示されません。",
  "Ist eine Einladung nicht angekommen, bleibt das Konto trotzdem bestehen. Schick sie über das Menü „⋯“ noch einmal.": "招待が届かなかった場合でも、アカウントは残ります。「⋯」メニューからもう一度送信してください。",
- "Es gilt immer nur der neueste Link. Änderst du die E-Mail-Adresse einer Person, gilt auch dieser nicht mehr.": "有効なのは常に最新のリンクだけです。メールアドレスを変更すると、そのリンクも使えなくなります。",
+ "Es gilt immer nur der neueste Link dieser Art. Änderst du die E-Mail-Adresse einer Person, gilt auch dieser nicht mehr.": "有効なのは常に、種類ごとに最新のリンクだけです。メールアドレスを変更すると、そのリンクも使えなくなります。",
  "Mit dem neuen Passwort ist die Person überall abgemeldet. Nutzt sie eine Authenticator-App, fragt die Anmeldung danach weiter nach dem Code.": "新しいパスワードを設定すると、すべての場所でログアウトされます。認証アプリを使っている場合、その後のログインでも引き続きコードが必要です。",
  "Hat die Person einen Passkey, bestätigt sie das neue Passwort damit. Ist der Passkey weg, setzt du zuerst ihren Anmeldeschutz zurück.": "パスキーを持っている場合は、新しいパスワードをパスキーで確認します。パスキーをなくした場合は、先にログイン保護をリセットしてください。",
  "Deaktivierte Konten bekommen bei „Passwort vergessen?“ keine Mail. Wer eingeladen ist, aber noch deaktiviert, legt sein Passwort fest und kann sich anmelden, sobald du das Konto freischaltest.": "無効化されたアカウントには、「パスワードをお忘れですか？」のメールは届きません。招待済みでまだ無効のユーザーはパスワードを設定でき、アカウントを有効にした時点でログインできます。",

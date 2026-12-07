@@ -575,7 +575,7 @@
  "Auf der Anmeldeseite fordert jede Person selbst einen Link an. Er gilt eine Stunde und funktioniert nur einmal.": "在登录页面上，每个人都可以自行申请链接。链接有效期为一小时，且只能使用一次。",
  "Ohne eingerichteten Mail-Versand bleibt alles wie bisher: Du legst das Passwort selbst fest, und die Anmeldeseite zeigt kein „Passwort vergessen?“.": "未设置邮件发送时，一切照旧：由你自己设置密码，登录页面也不会显示“忘记密码？”。",
  "Ist eine Einladung nicht angekommen, bleibt das Konto trotzdem bestehen. Schick sie über das Menü „⋯“ noch einmal.": "邀请未送达时，账户仍会保留。请通过“⋯”菜单重新发送。",
- "Es gilt immer nur der neueste Link. Änderst du die E-Mail-Adresse einer Person, gilt auch dieser nicht mehr.": "始终只有最新的链接有效。更改某人的电子邮件地址后，该链接也会失效。",
+ "Es gilt immer nur der neueste Link dieser Art. Änderst du die E-Mail-Adresse einer Person, gilt auch dieser nicht mehr.": "每种链接始终只有最新的一个有效。更改某人的电子邮件地址后，该链接也会失效。",
  "Mit dem neuen Passwort ist die Person überall abgemeldet. Nutzt sie eine Authenticator-App, fragt die Anmeldung danach weiter nach dem Code.": "设置新密码后，该用户会在所有地方退出登录。如果使用验证器应用，之后登录时仍需输入验证码。",
  "Hat die Person einen Passkey, bestätigt sie das neue Passwort damit. Ist der Passkey weg, setzt du zuerst ihren Anmeldeschutz zurück.": "如果对方有通行密钥，需要用它确认新密码。如果通行密钥丢失，请先重置其登录保护。",
  "Deaktivierte Konten bekommen bei „Passwort vergessen?“ keine Mail. Wer eingeladen ist, aber noch deaktiviert, legt sein Passwort fest und kann sich anmelden, sobald du das Konto freischaltest.": "已停用的账户不会收到“忘记密码？”邮件。已受邀但仍处于停用状态的用户可以设置密码，在你启用账户后即可登录。",
@@ -587,9 +587,9 @@
  "**Adresse für Links** prüfen: Dort führen die Links in den Mails hin. Vorgeschlagen ist die Adresse, unter der du das Backend gerade geöffnet hast.": "检查 **链接地址**：邮件中的链接会指向这里。默认建议的是你当前打开后台所用的地址。",
  "Auf **Test-Mail an mich senden** klicken. Kommt die Mail bei dir an, ist alles bereit.": "点击 **给我发送测试邮件**。收到邮件就说明一切就绪。",
  "Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo oder dem eigenen Server. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "任何提供 SMTP 的服务商都可以使用，例如 Google Workspace、Microsoft 365、Mailgun、Postmark、Brevo 或你自己的服务器。使用 Gmail 和 Google Workspace 时，通常需要应用专用密码，而不是你的常规密码。",
- "Die Zeile oben im Reiter zeigt, ob der Mail-Versand eingerichtet ist – oder was noch fehlt.": "选项卡顶部的一行会显示邮件发送是否已设置好，或者还缺少什么。",
- "Alles lässt sich auch als Umgebungsvariablen festlegen (Docker, `.env`). Ist `ELYSIUM_SMTP_HOST` gesetzt, kommen alle Werte für den Mail-Server von dort, und der Reiter zeigt sie nur an.": "所有设置也都可以通过环境变量完成（Docker、`.env`）。设置了 `ELYSIUM_SMTP_HOST` 后，邮件服务器的所有值都来自环境变量，选项卡中只显示、不可修改。",
+ "Die Zeile oben im Reiter zeigt, ob der Mail-Versand eingerichtet ist – oder was noch fehlt.": "标签页顶部的一行会显示邮件发送是否已设置好，或者还缺少什么。",
+ "Alles lässt sich auch als Umgebungsvariablen festlegen (Docker, `.env`). Ist `ELYSIUM_SMTP_HOST` gesetzt, kommen alle Werte für den Mail-Server von dort, und der Reiter zeigt sie nur an.": "所有设置也都可以通过环境变量完成（Docker、`.env`）。设置了 `ELYSIUM_SMTP_HOST` 后，邮件服务器的所有值都来自环境变量，标签页中只显示、不可修改。",
  "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"": "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"",
  "Umgebungsvariablen": "环境变量",
- "Ist `ELYSIUM_PUBLIC_URL` gesetzt, führen die Links in Mails dorthin. Zeigt die Adresse auf localhost, funktionieren die Links nur auf dem Server selbst – der Reiter warnt dann.": "设置了 `ELYSIUM_PUBLIC_URL` 时，邮件中的链接会指向该地址。如果地址指向 localhost，链接只能在服务器本机上使用——此时选项卡会发出警告。"
+ "Ist `ELYSIUM_PUBLIC_URL` gesetzt, führen die Links in Mails dorthin. Zeigt die Adresse auf localhost, funktionieren die Links nur auf dem Server selbst – der Reiter warnt dann.": "设置了 `ELYSIUM_PUBLIC_URL` 时，邮件中的链接会指向该地址。如果地址指向 localhost，链接只能在服务器本机上使用——此时标签页会发出警告。"
 }

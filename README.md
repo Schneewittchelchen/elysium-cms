@@ -291,7 +291,7 @@ npm run cli -- help              # all commands
 
 Elysium CMS sends email for two things: **Forgot password?** on the sign-in page, and **invitations** – a new user gets a link and chooses their own password, so you never have to pass one on. Admins can also send someone a reset link from the user list (menu ⋯). Without email set up, everything works as before: no "Forgot password?" link, and new users are created with a password.
 
-Set it up under **Settings → Email**: outgoing mail server (SMTP), port, encryption, user name and password, sender address and name, and the **address for links** in emails. **Send me a test email** checks it. Any provider with SMTP works – for example Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo or your own server. Gmail and Google Workspace usually need an app password. To try it locally, [Mailpit](https://mailpit.axllent.org) catches every mail (port `1025`, encryption "None").
+Set it up under **Settings → Email**: outgoing mail server (SMTP), port, encryption, user name and password, sender address and name, and the **address for links** in emails. **Send me a test email** checks it. Any provider with SMTP works – for example Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo or your own server. Gmail and Google Workspace usually need an app password. To try it locally, [Mailpit](https://mailpit.axllent.org) catches every mail (port `1025`, encryption "None (local only)").
 
 Or set it with environment variables (Docker, `.env`):
 
@@ -307,7 +307,7 @@ ELYSIUM_MAIL_FROM="Elysium <cms@example.com>"
 - **All or nothing:** once `ELYSIUM_SMTP_HOST` is set, every mail server value and the sender come from the environment; the admin shows them read-only (never the password).
 - **Links in emails** point to `ELYSIUM_PUBLIC_URL`, otherwise to the address saved under **Settings → Email** – never to the address of the incoming request. If it says `localhost`, the links only work on the server itself; the tab warns you. The Docker example sets `http://localhost:4000`, so change it before sending mail.
 - **Encryption:** STARTTLS (usually port 587) or TLS (usually 465). Unencrypted only to a local mail server: `localhost`, `127.0.0.1`, `::1` or a name without a dot, such as a Docker service called `mailpit`.
-- **Links:** a reset link is valid for 1 hour, an invitation for 7 days; each works once, and only the newest one counts. Setting a password ends all of that person's sessions. The authenticator app is still asked for at the next sign-in, and accounts with a passkey confirm the reset with it.
+- **Links:** a reset link is valid for 1 hour, an invitation for 7 days; each works once, and only the newest one of each kind counts. Setting a password ends all of that person's sessions. The authenticator app is still asked for at the next sign-in, and accounts with a passkey confirm the reset with it.
 
 Flows, limits and API details are in the [reference](docs/referenz.md#e-mail) (German).
 

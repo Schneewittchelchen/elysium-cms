@@ -226,7 +226,7 @@ export function buildDocs(origin: string): DocChapter[] {
                 list: [
                   'Ohne eingerichteten Mail-Versand bleibt alles wie bisher: Du legst das Passwort selbst fest, und die Anmeldeseite zeigt kein „Passwort vergessen?“.',
                   'Ist eine Einladung nicht angekommen, bleibt das Konto trotzdem bestehen. Schick sie über das Menü „⋯“ noch einmal.',
-                  'Es gilt immer nur der neueste Link. Änderst du die E-Mail-Adresse einer Person, gilt auch dieser nicht mehr.',
+                  'Es gilt immer nur der neueste Link dieser Art. Änderst du die E-Mail-Adresse einer Person, gilt auch dieser nicht mehr.',
                   'Mit dem neuen Passwort ist die Person überall abgemeldet. Nutzt sie eine Authenticator-App, fragt die Anmeldung danach weiter nach dem Code.',
                   'Hat die Person einen Passkey, bestätigt sie das neue Passwort damit. Ist der Passkey weg, setzt du zuerst ihren Anmeldeschutz zurück.',
                   'Deaktivierte Konten bekommen bei „Passwort vergessen?“ keine Mail. Wer eingeladen ist, aber noch deaktiviert, legt sein Passwort fest und kann sich anmelden, sobald du das Konto freischaltest.',
