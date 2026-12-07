@@ -357,6 +357,21 @@ describe('Gründe gegen ein Ein-Klick-Update', () => {
     expect(status.blockers).not.toContain('check-disabled');
   });
 
+  it('im Docker-Container: nur dieser eine Grund', async () => {
+    const before = process.env.ELYSIUM_DOCKER;
+    process.env.ELYSIUM_DOCKER = '1';
+    try {
+      const projectDir = tmpDir();
+      fs.writeFileSync(path.join(projectDir, '.git'), 'gitdir: /irgendwo\n');
+      t = await createTestApp({ config: { projectDir }, fetchReleases: async () => [] });
+      const status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;
+      expect(status.blockers).toEqual(['docker']);
+    } finally {
+      if (before === undefined) delete process.env.ELYSIUM_DOCKER;
+      else process.env.ELYSIUM_DOCKER = before;
+    }
+  });
+
   it('mit Wächter und ohne .git: keiner dieser beiden Gründe', async () => {
     t = await createTestApp({ config: { projectDir: tmpDir(), launcher: true }, fetchReleases: async () => [] });
     const status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;

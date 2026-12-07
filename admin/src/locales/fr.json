@@ -1636,7 +1636,6 @@
  "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "Une mise à jour en un clic n’est pas possible sur ce serveur.",
  "Elysium CMS darf seine Programmdateien nicht ändern. Lass die Schreibrechte für den Projektordner prüfen.": "Elysium CMS n’a pas le droit de modifier ses fichiers du programme. Faites vérifier les droits d’écriture du dossier du projet.",
  "Elysium CMS ist auf dem neuesten Stand.": "Elysium CMS est à jour.",
- "Elysium CMS läuft in einem Docker-Container. Aktualisiere stattdessen den Container mit dem neuen Image (zum Beispiel mit `docker compose pull`) und starte ihn neu.": "Elysium CMS fonctionne dans un conteneur Docker. Mettez plutôt à jour le conteneur avec la nouvelle image (par exemple avec `docker compose pull`) et redémarrez-le.",
  "Elysium CMS läuft wieder mit Version {0}.": "Elysium CMS fonctionne de nouveau avec la version {0}.",
  "Elysium CMS startet neu …": "Elysium CMS redémarre …",
  "Elysium CMS wurde nicht mit `npm start` gestartet. Starte es mit `npm start`, dann geht das Update hier mit einem Klick. Oder im Terminal: Server beenden, `npm run cli -- update` ausführen und wieder mit `npm start` starten.": "Elysium CMS n’a pas été démarré avec `npm start`. Démarrez-le avec `npm start`, et la mise à jour se fera ici en un clic. Ou dans le terminal : arrêtez le serveur, exécutez `npm run cli -- update` et redémarrez avec `npm start`.",
@@ -1709,5 +1708,6 @@
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Un fichier manquait déjà sur le serveur et ne figure pas dans la sauvegarde :",
  "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} fichiers manquaient déjà sur le serveur et ne figurent pas dans la sauvegarde :",
  "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "Le bord vert est le nœud portant le repère : il détermine le cadre, les boutons d’insertion et la partie affichée dans l’aperçu.",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "Cliquez sur les textes et tapez · un clic sur un bouton ouvre la cible de son lien, un clic sur une image ouvre l’image · la barre en pointillés entre les éléments en insère de nouveaux"
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "Cliquez sur les textes et tapez · un clic sur un bouton ouvre la cible de son lien, un clic sur une image ouvre l’image · la barre en pointillés entre les éléments en insère de nouveaux",
+ "Elysium CMS läuft in einem Docker-Container. Hol dir die neue Version mit `docker compose pull` und starte mit `docker compose up -d` neu – Inhalte, Uploads und Sicherungen bleiben im Volume erhalten.": "Elysium CMS fonctionne dans un conteneur Docker. Récupérez la nouvelle version avec `docker compose pull` et redémarrez avec `docker compose up -d` – contenus, fichiers et sauvegardes restent dans le volume."
 }

@@ -1636,7 +1636,6 @@
  "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "A one-click update isn’t possible on this server.",
  "Elysium CMS darf seine Programmdateien nicht ändern. Lass die Schreibrechte für den Projektordner prüfen.": "Elysium CMS isn’t allowed to change its program files. Have the write permissions for the project folder checked.",
  "Elysium CMS ist auf dem neuesten Stand.": "Elysium CMS is up to date.",
- "Elysium CMS läuft in einem Docker-Container. Aktualisiere stattdessen den Container mit dem neuen Image (zum Beispiel mit `docker compose pull`) und starte ihn neu.": "Elysium CMS runs in a Docker container. Update the container with the new image instead (for example with `docker compose pull`) and restart it.",
  "Elysium CMS läuft wieder mit Version {0}.": "Elysium CMS is running version {0} again.",
  "Elysium CMS startet neu …": "Elysium CMS is restarting …",
  "Elysium CMS wurde nicht mit `npm start` gestartet. Starte es mit `npm start`, dann geht das Update hier mit einem Klick. Oder im Terminal: Server beenden, `npm run cli -- update` ausführen und wieder mit `npm start` starten.": "Elysium CMS wasn’t started with `npm start`. Start it with `npm start` and you can update here with one click. Or in the terminal: stop the server, run `npm run cli -- update` and start it again with `npm start`.",
@@ -1709,5 +1708,6 @@
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "One file was already missing on the server and is not in the backup:",
  "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} files were already missing on the server and are not in the backup:",
  "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "The green edge is the node with the marker: it determines the frame, the insert buttons and the section shown in the preview.",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "Click texts and type · clicking a button opens its link target, clicking an image opens the image · the dashed bar between elements inserts new ones"
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "Click texts and type · clicking a button opens its link target, clicking an image opens the image · the dashed bar between elements inserts new ones",
+ "Elysium CMS läuft in einem Docker-Container. Hol dir die neue Version mit `docker compose pull` und starte mit `docker compose up -d` neu – Inhalte, Uploads und Sicherungen bleiben im Volume erhalten.": "Elysium CMS is running in a Docker container. Get the new version with `docker compose pull` and restart with `docker compose up -d` – content, uploads and backups stay in the volume."
 }

@@ -1636,7 +1636,6 @@
  "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "このサーバーではワンクリック更新はできません。",
  "Elysium CMS darf seine Programmdateien nicht ändern. Lass die Schreibrechte für den Projektordner prüfen.": "Elysium CMS は自分のプログラムファイルを変更できません。プロジェクトフォルダーの書き込み権限を確認してもらってください。",
  "Elysium CMS ist auf dem neuesten Stand.": "Elysium CMS は最新です。",
- "Elysium CMS läuft in einem Docker-Container. Aktualisiere stattdessen den Container mit dem neuen Image (zum Beispiel mit `docker compose pull`) und starte ihn neu.": "Elysium CMS は Docker コンテナーで動作しています。代わりに新しいイメージでコンテナーを更新し（例：`docker compose pull`）、再起動してください。",
  "Elysium CMS läuft wieder mit Version {0}.": "Elysium CMS は再びバージョン {0} で動作しています。",
  "Elysium CMS startet neu …": "Elysium CMS を再起動しています …",
  "Elysium CMS wurde nicht mit `npm start` gestartet. Starte es mit `npm start`, dann geht das Update hier mit einem Klick. Oder im Terminal: Server beenden, `npm run cli -- update` ausführen und wieder mit `npm start` starten.": "Elysium CMS は `npm start` で起動されていません。`npm start` で起動すれば、ここでワンクリックで更新できます。またはターミナルで：サーバーを停止し、`npm run cli -- update` を実行してから `npm start` で再起動してください。",
@@ -1709,5 +1708,6 @@
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "1 件のファイルは以前からサーバー上になく、バックアップに含まれていません：",
  "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} 件のファイルは以前からサーバー上になく、バックアップに含まれていません：",
  "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "緑の枠は、マーカー付きのノードです。枠、挿入ボタン、プレビューの表示範囲を決めます。",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "テキストをクリックして入力 · ボタンをクリックするとリンク先が開き、画像をクリックすると画像が開きます · 要素の間の点線バーで新しい要素を挿入"
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "テキストをクリックして入力 · ボタンをクリックするとリンク先が開き、画像をクリックすると画像が開きます · 要素の間の点線バーで新しい要素を挿入",
+ "Elysium CMS läuft in einem Docker-Container. Hol dir die neue Version mit `docker compose pull` und starte mit `docker compose up -d` neu – Inhalte, Uploads und Sicherungen bleiben im Volume erhalten.": "Elysium CMS は Docker コンテナで動いています。`docker compose pull` で新しいバージョンを取得し、`docker compose up -d` で再起動してください。コンテンツ、アップロード、バックアップはボリュームに残ります。"
 }
