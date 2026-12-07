@@ -55,7 +55,8 @@ const smtpSchema = z.object({
  *
  *   GET  /api/admin/mail       – Woher die Werte kommen, ob alles eingerichtet ist – nie das Passwort
  *   PUT  /api/admin/mail       – Speichern; kommen die SMTP-Werte aus der Umgebung, nur die Adresse für Links
- *   POST /api/admin/mail/test  – Test-Mail an die eigene Adresse
+ *   PUT  /api/admin/mail/enabled – Schalter „Mails senden“ (auch bei Werten aus der Umgebung)
+ *   POST /api/admin/mail/test  – Test-Mail an die eigene Adresse – geht auch bei ausgeschaltetem Versand
  */
 export async function mailRoutes(app: FastifyInstance, ctx: AppContext) {
   const stored = () => ctx.settings.get<Partial<MailSettings>>('mail', {});
@@ -67,6 +68,8 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext) {
     return {
       source,
       configured: ctx.mail.configured(),
+      enabled: ctx.mail.enabled(),
+      available: ctx.mail.available(),
       smtp: s
         ? { host: s.host ?? '', port: s.port ?? null, security: s.security ?? 'starttls', user: s.user || null, fromAddress: s.fromAddress ?? '', fromName: s.fromName || null }
         : null,
@@ -106,6 +109,8 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext) {
         fromAddress: input.fromAddress,
         fromName: input.fromName,
         baseUrl: input.baseUrl !== undefined ? input.baseUrl : (current.baseUrl ?? null),
+        // Der Schalter hat eine eigene Route – beim Speichern bleibt er, wie er ist
+        ...(current.enabled !== undefined ? { enabled: current.enabled } : {}),
       };
     }
     // Nur tatsächliche Änderungen speichern und protokollieren – erneutes Speichern ohne Änderung bleibt still
@@ -117,11 +122,22 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext) {
     return view();
   });
 
+  app.put('/api/admin/mail/enabled', { preHandler: guard('settings.manage') }, async (req) => {
+    const { enabled } = z.object({ enabled: z.boolean() }).parse(req.body ?? {});
+    // Nur eine echte Änderung speichern und protokollieren; die übrigen Werte bleiben, wie sie sind
+    if (ctx.mail.enabled() !== enabled) {
+      ctx.settings.set('mail', { ...stored(), enabled });
+      ctx.audit(req, 'mail.enabled', 'settings', 'mail', enabled ? 'Mail-Versand eingeschaltet' : 'Mail-Versand ausgeschaltet');
+    }
+    return view();
+  });
+
   app.post('/api/admin/mail/test', { preHandler: guard('settings.manage'), config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
     const { user } = authOf(req);
     const mail = testMail({ lang: mailLangOf(user.uiLanguage), to: user.email, siteName: ctx.settings.site().name, baseUrl: ctx.mail.baseUrl() });
     try {
-      await ctx.mail.send(mail);
+      // Auch bei ausgeschaltetem Versand – so lässt sich vor dem Einschalten prüfen, ob alles ankommt
+      await ctx.mail.send(mail, { evenIfOff: true });
     } catch (err) {
       if (!(err instanceof MailError)) throw err;
       // Der ursprüngliche Fehler nur ins Log – hat der Mail-Server nichts geantwortet, steht dort, woran es lag

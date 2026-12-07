@@ -397,6 +397,28 @@ describe('Link zum Zurücksetzen aus der Benutzerverwaltung', () => {
     expect(t.ctx.db.prepare('SELECT COUNT(*) AS c FROM auth_links').get()).toEqual({ c: 1 });
   });
 
+  it('switched off: no invitations or links, a link sent earlier still works', async () => {
+    await setup();
+    const { id: bea } = await invite();
+    const token = lastInviteTo(BEA.email);
+    const eva = await createUser('eva@example.com', [await role('Ansehen', ['pages.view'])]);
+    expect((await api('PUT', '/api/admin/mail/enabled', { enabled: false })).statusCode).toBe(200);
+    // Beim Anlegen einladen: dieselbe Meldung wie ohne Einrichtung
+    const created = await api('POST', '/api/admin/users', { name: 'Cleo', email: 'cleo@example.com', invite: true, roleIds: [adminRoleId()] });
+    expect(created.statusCode).toBe(400);
+    expect(created.json()).toMatchObject({ message: 'Der Mail-Versand ist nicht eingerichtet.' });
+    expect(userRow('cleo@example.com')).toBeUndefined();
+    for (const url of [`/api/admin/users/${eva}/reset-link`, `/api/admin/users/${bea}/invite`]) {
+      const res = await api('POST', url, {});
+      expect(res.statusCode, url).toBe(400);
+      expect(res.json()).toMatchObject({ message: 'Der Mail-Versand ist nicht eingerichtet.' });
+    }
+    expect(t.mails).toHaveLength(1);
+    // Die Einladung von vorher lässt sich weiterhin annehmen
+    expect((await useToken(token)).statusCode).toBe(200);
+    expect((await login(BEA.email, NEW_PASSWORD)).statusCode).toBe(200);
+  });
+
   it('a manager restricted to a page area only reaches people in that area', async () => {
     await setup();
     const page = async (title: string) => ((await api('POST', '/api/admin/pages', { title, parentId: null })).json() as { id: number }).id;

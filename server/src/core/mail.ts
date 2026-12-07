@@ -16,10 +16,14 @@ export interface SmtpConfig {
   fromName: string | null;
 }
 
-/** Gespeicherte Einstellungen (Schlüssel `mail`) – dazu die Adresse für Links in Mails */
+/**
+ * Gespeicherte Einstellungen (Schlüssel `mail`) – dazu die Adresse für Links in Mails und der Schalter „Mails senden“
+ * (fehlt er, ist der Versand an)
+ */
 export interface MailSettings extends Omit<SmtpConfig, 'password'> {
   password: string | null;
   baseUrl: string | null;
+  enabled?: boolean;
 }
 
 export interface OutgoingMail {
@@ -27,11 +31,13 @@ export interface OutgoingMail {
   subject: string;
   text: string;
   html: string;
+  /** Antworten gehen an diese Adresse statt an den Absender */
+  replyTo?: string;
 }
 
 /** Baut den Versandweg – im Betrieb `nodemailer`, in Tests ein Fake */
 export type MailTransportFactory = (cfg: SmtpConfig) => {
-  sendMail(m: { from: string; to: string; subject: string; text: string; html: string }): Promise<unknown>;
+  sendMail(m: { from: string; to: string; subject: string; text: string; html: string; replyTo?: string }): Promise<unknown>;
 };
 
 /**
@@ -50,6 +56,7 @@ export class MailError extends Error {
 const PLAIN_TEXT_REMOTE = 'Ohne Verschlüsselung nur an einen lokalen Mail-Server (z. B. Mailpit) – sonst STARTTLS oder TLS wählen.';
 const MESSAGES = {
   notConfigured: 'Der Mail-Versand ist nicht eingerichtet.',
+  off: 'Der Mail-Versand ist ausgeschaltet.',
   auth: 'Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.',
   unreachable: 'Mail-Server nicht erreichbar – Server und Port prüfen.',
   certificate: 'Zertifikat des Mail-Servers ist ungültig.',
@@ -184,9 +191,21 @@ export class MailService {
     return !!smtp && !refusesPlainText(smtp) && !!this.baseUrl();
   }
 
-  async send(m: OutgoingMail): Promise<void> {
+  /** Schalter „Mails senden“ – gilt auch, wenn die SMTP-Werte aus der Umgebung kommen; fehlt er, ist der Versand an */
+  enabled(): boolean {
+    return this.stored().enabled !== false;
+  }
+
+  /** Verfügbar heißt: eingerichtet und eingeschaltet – nur dann bietet Elysium etwas an, das eine Mail verschickt */
+  available(): boolean {
+    return this.configured() && this.enabled();
+  }
+
+  /** Mit `evenIfOff` geht die Mail auch bei ausgeschaltetem Versand – nur für die Test-Mail an die eigene Adresse */
+  async send(m: OutgoingMail, opts: { evenIfOff?: boolean } = {}): Promise<void> {
     // Der Probelauf eines Updates arbeitet an einer Kopie der Datenbank – Mails von dort gingen an echte Personen
     if (this.config.trial) throw new MailError(MESSAGES.trial);
+    if (!opts.evenIfOff && !this.enabled()) throw new MailError(MESSAGES.off);
     const cfg = this.smtp();
     if (!cfg) throw new MailError(MESSAGES.notConfigured);
     // Auch Werte aus der Umgebung gehen nie unverschlüsselt an einen fremden Server
@@ -198,7 +217,9 @@ export class MailService {
     try {
       // Der Betreff enthält z. B. den Namen der Website – ein Zeilenumbruch darin ergäbe eine neue Kopfzeile
       const subject = m.subject.replace(/[\r\n]+/g, ' ').trim();
-      await this.transport(cfg).sendMail({ from: formatFrom(cfg), to: m.to, subject, text: m.text, html: m.html });
+      // Ebenso die Antwortadresse (kommt z. B. aus einem Formular)
+      const replyTo = m.replyTo?.replace(/[\r\n]+/g, ' ').trim();
+      await this.transport(cfg).sendMail({ from: formatFrom(cfg), to: m.to, subject, text: m.text, html: m.html, ...(replyTo ? { replyTo } : {}) });
     } catch (err) {
       throw describeError(err);
     }

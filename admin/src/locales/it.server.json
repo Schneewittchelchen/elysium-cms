@@ -132,6 +132,7 @@
  "Die Datei ist zu groß (max. 512 MB).": "Il file è troppo grande (max. 512 MB).",
  "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Ci sono troppi file per un’esportazione con file (oltre 150 MB in totale). Esporta senza file e copia la cartella “uploads” separatamente – oppure crea un backup in Impostazioni → Backup, che contiene tutto.",
  "Der Mail-Versand ist nicht eingerichtet.": "L’invio di e-mail non è configurato.",
+ "Der Mail-Versand ist ausgeschaltet.": "L’invio di e-mail è disattivato.",
  "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "Accesso al server di posta non riuscito – controlla nome utente o password.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "Server di posta non raggiungibile – controlla server e porta.",
  "Zertifikat des Mail-Servers ist ungültig.": "Il certificato del server di posta non è valido.",

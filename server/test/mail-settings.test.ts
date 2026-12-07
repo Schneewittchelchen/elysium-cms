@@ -23,13 +23,14 @@ afterEach(async () => {
 
 const get = (app: TestApp, cookie = app.token) => app.req({ method: 'GET', url: '/api/admin/mail', cookie });
 const put = (app: TestApp, payload: unknown, cookie = app.token) => app.req({ method: 'PUT', url: '/api/admin/mail', payload: payload as object, cookie });
+const setEnabled = (app: TestApp, enabled: unknown, cookie = app.token) => app.req({ method: 'PUT', url: '/api/admin/mail/enabled', payload: { enabled } as object, cookie });
 
 describe('mail settings API', () => {
   it('GET never returns the password', async () => {
     t = await createTestApp({ config: { publicUrl: undefined } });
     const before = await get(t);
     expect(before.statusCode).toBe(200);
-    expect(before.json()).toEqual({ source: 'none', configured: false, smtp: null, passwordSet: false, baseUrl: null, baseUrlFromEnv: false, plainTextRefused: false });
+    expect(before.json()).toEqual({ source: 'none', configured: false, enabled: true, available: false, smtp: null, passwordSet: false, baseUrl: null, baseUrlFromEnv: false, plainTextRefused: false });
 
     const saved = await put(t, BODY);
     expect(saved.statusCode).toBe(200);
@@ -39,6 +40,8 @@ describe('mail settings API', () => {
     expect(res.json()).toEqual({
       source: 'settings',
       configured: true,
+      enabled: true,
+      available: true,
       smtp: { host: 'smtp.example.com', port: 587, security: 'starttls', user: 'cms', fromAddress: 'cms@example.com', fromName: 'Elysium' },
       passwordSet: true,
       baseUrl: 'https://cms.example.com',
@@ -246,5 +249,68 @@ describe('mail settings API', () => {
     expect(res.body).not.toContain('ECONNREFUSED');
     const entries = lines.join('').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { msg?: string; cause?: unknown });
     expect(entries.find((e) => e.msg === 'Test-Mail nicht gesendet')?.cause).toEqual({ code: 'ECONNECTION', message: 'connect ECONNREFUSED 10.0.0.1:587' });
+  });
+
+  it('the switch turns sending off and on, and is logged', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    await put(t, BODY);
+    const entries = () => t!.ctx.db.prepare("SELECT summary FROM audit_log WHERE action = 'mail.enabled' ORDER BY id").all() as { summary: string }[];
+    const off = await setEnabled(t, false);
+    expect(off.statusCode, off.body).toBe(200);
+    expect(off.json()).toMatchObject({ enabled: false, configured: true, available: false });
+    expect((await t.req({ method: 'GET', url: '/api/meta' })).json().mail).toBe(false);
+    expect(entries()).toEqual([{ summary: 'Mail-Versand ausgeschaltet' }]);
+    // Nochmals aus: keine Änderung, kein zweiter Eintrag
+    expect((await setEnabled(t, false)).statusCode).toBe(200);
+    expect(entries()).toHaveLength(1);
+    const on = await setEnabled(t, true);
+    expect(on.json()).toMatchObject({ enabled: true, configured: true, available: true });
+    expect(entries()).toEqual([{ summary: 'Mail-Versand ausgeschaltet' }, { summary: 'Mail-Versand eingeschaltet' }]);
+    expect((await t.req({ method: 'GET', url: '/api/meta' })).json().mail).toBe(true);
+    // Die übrigen Werte bleiben, wie sie sind
+    expect(t.ctx.mail.smtp()).toMatchObject({ host: BODY.host, password: BODY.password });
+    // Nur true oder false
+    expect((await setEnabled(t, 'nein')).statusCode).toBe(422);
+  });
+
+  it('saving server values keeps the switch off', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    await put(t, BODY);
+    await setEnabled(t, false);
+    const saved = await put(t, { ...BODY, fromName: 'Neu' });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ enabled: false, available: false });
+    expect(t.ctx.mail.enabled()).toBe(false);
+  });
+
+  it('the switch works with env config', async () => {
+    t = await createTestApp({ config: { smtp: ENV_SMTP, publicUrl: 'https://cms.example.com' } });
+    expect((await get(t)).json()).toMatchObject({ source: 'env', configured: true, enabled: true, available: true });
+    const off = await setEnabled(t, false);
+    expect(off.statusCode).toBe(200);
+    expect(off.json()).toMatchObject({ source: 'env', configured: true, enabled: false, available: false });
+    expect(t.ctx.settings.get<Record<string, unknown>>('mail', {})).toEqual({ enabled: false });
+    // Auch ohne Einrichtung lässt sich der Schalter setzen
+    await t.close();
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    expect((await setEnabled(t, false)).json()).toMatchObject({ source: 'none', enabled: false, available: false });
+  });
+
+  it('test mail still goes out when switched off', async () => {
+    t = await createTestApp({ mail: 'capture', config: { publicUrl: undefined } });
+    await put(t, BODY);
+    await setEnabled(t, false);
+    const res = await t.req({ method: 'POST', url: '/api/admin/mail/test', cookie: t.token });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(t.mails).toHaveLength(1);
+  });
+
+  it('the switch needs settings.manage', async () => {
+    t = await createTestApp();
+    const role = (await t.req({ method: 'POST', url: '/api/admin/roles', payload: { name: 'Schreiben', permissions: ['pages.view', 'pages.edit'] }, cookie: t.token })).json() as { id: number };
+    await t.req({ method: 'POST', url: '/api/admin/users', payload: { name: 'Eva Editor', email: 'eva@example.com', password: 'auch-geheim-456', roleIds: [role.id] }, cookie: t.token });
+    const eva = await t.login('eva@example.com', 'auch-geheim-456');
+    expect((await setEnabled(t, false, eva)).statusCode).toBe(403);
+    expect(t.ctx.mail.enabled()).toBe(true);
   });
 });

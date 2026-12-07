@@ -91,7 +91,7 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
   }
 
   app.post('/api/auth/forgot', { config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } }, async (req) => {
-    if (!ctx.mail.configured()) throw notFound('Der Mail-Versand ist nicht eingerichtet.');
+    if (!ctx.mail.available()) throw notFound('Der Mail-Versand ist nicht eingerichtet.');
     const { email } = forgotSchema.parse(req.body);
     // Erst antworten, dann arbeiten: So verraten weder Antwort noch Antwortzeit, ob es das Konto gibt
     setImmediate(() => {

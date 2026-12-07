@@ -151,6 +151,36 @@ describe('MailService', () => {
     expect(t.mails[1]?.from).toBe('cms@example.com');
   });
 
+  it('send refuses when switched off', async () => {
+    t = await createTestApp({ mail: 'capture' });
+    t.ctx.settings.set('mail', { ...SETTINGS, baseUrl: 'https://cms.example.com', enabled: false });
+    expect(t.ctx.mail.configured()).toBe(true);
+    expect(t.ctx.mail.enabled()).toBe(false);
+    expect(t.ctx.mail.available()).toBe(false);
+    const mail = { to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' };
+    const err = await t.ctx.mail.send(mail).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MailError);
+    expect((err as MailError).message).toBe('Der Mail-Versand ist ausgeschaltet.');
+    expect(t.mails).toHaveLength(0);
+    // Die Test-Mail geht trotzdem
+    await t.ctx.mail.send(mail, { evenIfOff: true });
+    expect(t.mails).toHaveLength(1);
+    // Fehlt der Wert, ist der Versand an
+    t.ctx.settings.set('mail', { ...SETTINGS, baseUrl: 'https://cms.example.com' });
+    expect(t.ctx.mail.enabled()).toBe(true);
+    expect(t.ctx.mail.available()).toBe(true);
+  });
+
+  it('replyTo is passed on without line breaks', async () => {
+    t = await createTestApp({ mail: 'capture' });
+    t.ctx.settings.set('mail', SETTINGS);
+    await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '', replyTo: 'eva@example.com\r\nBcc: y@example.com' });
+    expect(t.mails[0]?.replyTo).toBe('eva@example.com Bcc: y@example.com');
+    // Ohne Antwortadresse keine Kopfzeile
+    await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' });
+    expect(t.mails[1]).not.toHaveProperty('replyTo');
+  });
+
   it('refuses to send without setup', async () => {
     t = await createTestApp({ mail: 'capture' });
     await expect(t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' })).rejects.toBeInstanceOf(MailError);

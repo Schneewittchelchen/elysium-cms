@@ -241,7 +241,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     const auth = authOf(req);
     const input = userInput.parse(req.body);
     assertCanAssign(auth, input.roleIds);
-    if (input.invite && !ctx.mail.configured()) throw badRequest('Der Mail-Versand ist nicht eingerichtet.');
+    if (input.invite && !ctx.mail.available()) throw badRequest('Der Mail-Versand ist nicht eingerichtet.');
     if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(input.email)) {
       throw conflict('Diese E-Mail-Adresse wird bereits verwendet.');
     }
@@ -272,7 +272,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     const user = mailTarget(id);
     if (!user) throw notFound('Benutzer nicht gefunden.');
     assertCanManageUser(auth, id);
-    if (!ctx.mail.configured()) throw badRequest('Der Mail-Versand ist nicht eingerichtet.');
+    if (!ctx.mail.available()) throw badRequest('Der Mail-Versand ist nicht eingerichtet.');
     if (!stillInvited(db, id)) throw conflict('Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.');
     const token = createLink(db, id, 'invite', auth.user.id);
     const result = await sendInvite(req, auth, user, token, true);
@@ -288,7 +288,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!user) throw notFound('Benutzer nicht gefunden.');
     assertCanManageUser(auth, id);
     if (id === auth.user.id) throw badRequest('Dein eigenes Passwort änderst du im Profil – mit deinem aktuellen Passwort.');
-    if (!ctx.mail.configured()) throw badRequest('Der Mail-Versand ist nicht eingerichtet.');
+    if (!ctx.mail.available()) throw badRequest('Der Mail-Versand ist nicht eingerichtet.');
     // Dieselbe Regel wie beim erneuten Einladen, nur umgekehrt: Jedes Konto bekommt genau eins von beiden
     if (stillInvited(db, id)) throw conflict('Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.');
     // Wie bei „Passwort vergessen“ ohne Urheber am Link – wer ihn ausgelöst hat, steht im Aktivitätsprotokoll

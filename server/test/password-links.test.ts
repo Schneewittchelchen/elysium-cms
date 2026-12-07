@@ -173,6 +173,19 @@ describe('Passwort vergessen', () => {
     expect(t.mails).toHaveLength(0);
   });
 
+  it('404 when sending is switched off, an earlier link still works', async () => {
+    await setup();
+    const earlier = createLink(t.ctx.db, adminId(), 'reset', null);
+    expect((await api('PUT', '/api/admin/mail/enabled', { enabled: false })).statusCode).toBe(200);
+    const res = await forgot(ADMIN.email);
+    expect(res.statusCode).toBe(404);
+    expect(res.json().message).toBe('Der Mail-Versand ist nicht eingerichtet.');
+    expect(t.mails).toHaveLength(0);
+    // Einlösen braucht keinen Versand
+    expect((await useToken(earlier)).statusCode).toBe(200);
+    expect((await login(ADMIN.email, NEW_PASSWORD)).statusCode).toBe(200);
+  });
+
   it('is rate limited per network', async () => {
     await setup();
     for (let i = 0; i < 5; i++) expect((await forgot(`x${i}@example.com`)).statusCode).toBe(200);

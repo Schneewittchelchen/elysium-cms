@@ -132,6 +132,7 @@
  "Die Datei ist zu groß (max. 512 MB).": "El archivo es demasiado grande (máx. 512 MB).",
  "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Hay demasiados archivos para una exportación con archivos (más de 150 MB en total). Exporta sin archivos y copia la carpeta «uploads» por separado, o crea una copia de seguridad en Ajustes → Copias de seguridad: lo contiene todo.",
  "Der Mail-Versand ist nicht eingerichtet.": "El envío de correos no está configurado.",
+ "Der Mail-Versand ist ausgeschaltet.": "El envío de correos está desactivado.",
  "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "No se pudo iniciar sesión en el servidor de correo: revisa el nombre de usuario o la contraseña.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "No se puede conectar con el servidor de correo: revisa el servidor y el puerto.",
  "Zertifikat des Mail-Servers ist ungültig.": "El certificado del servidor de correo no es válido.",

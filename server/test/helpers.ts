@@ -16,7 +16,7 @@ export interface TestApp {
   ctx: Awaited<ReturnType<typeof buildApp>>['ctx'];
   token: string;
   /** Gesendete Mails (nur mit `mail: 'capture'`) */
-  mails: { from: string; to: string; subject: string; text: string; html: string }[];
+  mails: { from: string; to: string; subject: string; text: string; html: string; replyTo?: string }[];
   /** Request mit CSRF-Header und optionalem Session-Cookie */
   req(opts: InjectOptions & { cookie?: string }): Promise<LightMyRequestResponse>;
   login(email: string, password: string): Promise<string>;
