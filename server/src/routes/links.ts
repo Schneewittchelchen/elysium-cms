@@ -59,13 +59,12 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
   }
 
   /** Läuft nach der Antwort: Konto suchen, Link anlegen, Mail senden. Fehler landen im Log und im Aktivitätsprotokoll. */
-  async function sendResetMail(email: string) {
+  async function sendResetMail(email: string, ip: string) {
     if (!db.open) return;
     const user = db.prepare('SELECT id, email, name, is_active, ui_language FROM users WHERE email = ?').get(email) as
       | { id: number; email: string; name: string; is_active: number; ui_language: string | null }
       | undefined;
-    const base = ctx.mail.baseUrl();
-    if (!user || !user.is_active || !base || !mayMail(user.id)) return;
+    if (!user || !user.is_active || !mayMail(user.id)) return;
     const token = createLink(db, user.id, 'reset', null);
     const mail = resetMail({
       lang: mailLangOf(user.ui_language),
@@ -73,14 +72,15 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
       name: user.name,
       siteName: ctx.settings.site().name,
       // Die Adresse kommt aus der Konfiguration bzw. den Einstellungen – nie aus dem Host-Header dieser Anfrage
-      url: `${base}/admin/reset?token=${token}`,
+      // (eingerichtet heißt: Es gibt eine Adresse – geprüft vor der Antwort)
+      url: `${ctx.mail.baseUrl()!}/admin/reset?token=${token}`,
     });
     try {
       await ctx.mail.send(mail);
     } catch (err) {
       const reason = err instanceof MailError ? `${err.message}${err.detail ? ` (${err.detail})` : ''}` : 'Unerwarteter Fehler';
       ctx.log.warn({ userId: user.id, reason }, 'Mail zum Zurücksetzen des Passworts nicht gesendet');
-      if (db.open) ctx.audit(null, 'auth.reset.mail-failed', 'user', user.id, `Mail zum Zurücksetzen des Passworts an ${user.email} nicht gesendet: ${reason}`);
+      if (db.open) ctx.audit({ ip }, 'auth.reset.mail-failed', 'user', user.id, `Mail zum Zurücksetzen des Passworts an ${user.email} nicht gesendet: ${reason}`);
     }
   }
 
@@ -89,7 +89,7 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
     const { email } = forgotSchema.parse(req.body);
     // Erst antworten, dann arbeiten: So verraten weder Antwort noch Antwortzeit, ob es das Konto gibt
     setImmediate(() => {
-      sendResetMail(email.toLowerCase()).catch((err: unknown) => {
+      sendResetMail(email.toLowerCase(), req.ip).catch((err: unknown) => {
         ctx.log.warn({ reason: err instanceof Error ? err.message : String(err) }, 'Anfrage „Passwort vergessen“ nicht bearbeitet');
       });
     });
@@ -143,7 +143,7 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
       result = verifyAssertion(given.credential.response, { challenge, ...rp }, { publicKey: row.public_key, alg: row.alg, counter: row.counter });
     } catch (err) {
       if (!(err instanceof WebAuthnError)) throw err;
-      ctx.audit(null, 'auth.passkey.refused', 'user', userId, `Passkey „${row.name}“ beim Zurücksetzen des Passworts abgelehnt: ${err.message}`);
+      ctx.audit({ ip: req.ip }, 'auth.passkey.refused', 'user', userId, `Passkey „${row.name}“ beim Zurücksetzen des Passworts abgelehnt: ${err.message}`);
       throw passkeyRefused();
     }
     db.prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?').run(result.counter, now(), row.id);
@@ -169,7 +169,8 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
     const revoked = revokeUserTokens(db, link.userId);
     const invite = link.kind === 'invite';
     const tokens = revoked ? ` (${revoked} Agent-/Preview-Tokens widerrufen)` : '';
-    ctx.audit(null, invite ? 'auth.invite.accepted' : 'auth.reset.done', 'user', link.userId, `${invite ? 'Einladung angenommen und Passwort gesetzt' : 'Passwort über Link aus der Mail neu gesetzt'}${tokens}`);
+    // Nur die Adresse der Anfrage: Wer in diesem Browser angemeldet ist, hat das Passwort nicht gesetzt
+    ctx.audit({ ip: req.ip }, invite ? 'auth.invite.accepted' : 'auth.reset.done', 'user', link.userId, `${invite ? 'Einladung angenommen und Passwort gesetzt' : 'Passwort über Link aus der Mail neu gesetzt'}${tokens}`);
     const { email } = db.prepare('SELECT email FROM users WHERE id = ?').get(link.userId) as { email: string };
     // Keine Sitzung: Angemeldet wird danach wie gewohnt (mit Code, falls die Authenticator-App eingeschaltet ist)
     return { ok: true, email };

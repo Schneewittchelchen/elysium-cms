@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, createTestApp, type TestApp } from './helpers';
 import { Authenticator, ORIGIN } from './passkey-device';
@@ -42,6 +43,19 @@ async function createEditor(isActive = true) {
   const res = await api('POST', '/api/admin/users', { ...EDITOR, roleIds: [(role.json() as { id: number }).id], isActive });
   expect(res.statusCode, res.body).toBe(200);
   return (res.json() as { id: number }).id;
+}
+
+/** Log der App mitlesen (JSON-Zeilen von pino) */
+function logCapture() {
+  const text: string[] = [];
+  const stream = new Writable({
+    write(chunk, _encoding, done) {
+      text.push(String(chunk));
+      done();
+    },
+  });
+  const entries = () => text.join('').split('\n').filter(Boolean).map((line) => JSON.parse(line) as { level: number; msg?: string; reason?: string });
+  return { stream, text: () => text.join(''), entries };
 }
 
 /**
@@ -118,15 +132,22 @@ describe('Passwort vergessen', () => {
         throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNECTION' });
       },
     });
-    await setup({ mailTransport: failing });
+    const log = logCapture();
+    await setup({ mailTransport: failing, logStream: log.stream, config: { logLevel: 'warn' } });
     const res = await forgot(ADMIN.email);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
     const entry = () =>
-      t.ctx.db.prepare("SELECT entity_id, summary FROM audit_log WHERE action = 'auth.reset.mail-failed'").get() as { entity_id: string; summary: string } | undefined;
+      t.ctx.db.prepare("SELECT user_id, entity_id, summary, ip FROM audit_log WHERE action = 'auth.reset.mail-failed'").get() as
+        | { user_id: number | null; entity_id: string; summary: string; ip: string | null }
+        | undefined;
     await vi.waitFor(() => expect(entry()).toBeTruthy());
-    expect(entry()!.entity_id).toBe(String(adminId()));
+    expect(entry()).toMatchObject({ user_id: null, entity_id: String(adminId()), ip: '127.0.0.1' });
     expect(entry()!.summary).toContain('Mail-Server nicht erreichbar');
+    // … und im Log des Servers (Warnung, nur der Grund)
+    const warning = log.entries().find((e) => e.msg === 'Mail zum Zurücksetzen des Passworts nicht gesendet');
+    expect(warning).toMatchObject({ level: 40 });
+    expect(warning!.reason).toContain('Mail-Server nicht erreichbar');
   });
 
   it('404 without mail setup', async () => {
@@ -262,6 +283,9 @@ describe('Einmal-Link', () => {
     expect((await api('GET', '/api/auth/me', undefined, editorSession)).statusCode).toBe(401);
     expect((await login(EDITOR.email, NEW_PASSWORD)).statusCode).toBe(200);
     expect((await login(ADMIN.email, ADMIN.password)).statusCode).toBe(200);
+    // Im Protokoll: von wo – aber nicht die Administratorin als Handelnde
+    const entry = t.ctx.db.prepare("SELECT user_id, entity_id, ip FROM audit_log WHERE action = 'auth.reset.done'").get();
+    expect(entry).toEqual({ user_id: null, entity_id: String(editorId), ip: '127.0.0.1' });
   });
 
   it('authenticator app is still required', async () => {
@@ -278,9 +302,18 @@ describe('Einmal-Link', () => {
   it('passkey accounts must confirm a passkey', async () => {
     await setup();
     const HOST = { origin: ORIGIN, host: 'localhost:4000' };
-    const device = new Authenticator();
-    const options = (await api('POST', '/api/auth/passkeys/options', { currentPassword: ADMIN.password }, t.token, HOST)).json() as { id: string; publicKey: { challenge: string } };
-    expect((await api('POST', '/api/auth/passkeys', { id: options.id, name: 'Handy', credential: device.create(options.publicKey.challenge) }, t.token, HOST)).statusCode).toBe(200);
+    const register = async (device: Authenticator, cookie: string, password: string) => {
+      const options = (await api('POST', '/api/auth/passkeys/options', { currentPassword: password }, cookie, HOST)).json() as { id: string; publicKey: { challenge: string } };
+      const res = await api('POST', '/api/auth/passkeys', { id: options.id, name: 'Handy', credential: device.create(options.publicKey.challenge) }, cookie, HOST);
+      expect(res.statusCode, res.body).toBe(200);
+    };
+    // Ein Gerät, das bei jeder Nutzung hochzählt
+    const device = new Authenticator('ec', true);
+    await register(device, t.token, ADMIN.password);
+    // Ein Passkey, der einem anderen Konto gehört
+    await createEditor();
+    const stranger = new Authenticator();
+    await register(stranger, await t.login(EDITOR.email, EDITOR.password), EDITOR.password);
 
     const token = createLink(t.ctx.db, adminId(), 'reset', null);
     type Info = { passkey: boolean; publicKey: { id: string; publicKey: { challenge: string; rpId?: string; allowCredentials: { type: string; id: string }[] } } };
@@ -297,9 +330,8 @@ describe('Einmal-Link', () => {
     const without = await useToken(token, NEW_PASSWORD, {}, null, HOST);
     expect(without.statusCode).toBe(401);
     expect((await getLink(token, HOST)).statusCode).toBe(200);
-    // Ein Passkey eines anderen Geräts zählt nicht
+    // Der Passkey eines anderen Kontos zählt nicht
     const next = (await getLink(token, HOST)).json() as Info;
-    const stranger = new Authenticator();
     const wrong = await useToken(token, NEW_PASSWORD, { passkey: { id: next.publicKey.id, credential: stranger.get(next.publicKey.publicKey.challenge) } }, null, HOST);
     expect(wrong.statusCode).toBe(401);
     expect((await login(ADMIN.email, NEW_PASSWORD)).statusCode).toBe(401);
@@ -307,11 +339,31 @@ describe('Einmal-Link', () => {
     const last = (await getLink(token, HOST)).json() as Info;
     const ok = await useToken(token, NEW_PASSWORD, { passkey: { id: last.publicKey.id, credential: device.get(last.publicKey.publicKey.challenge) } }, null, HOST);
     expect(ok.statusCode, ok.body).toBe(200);
+    // Der Zähler des Geräts ist übernommen – eine Kopie mit altem Stand fiele beim nächsten Mal auf
+    const stored = t.ctx.db.prepare('SELECT counter, last_used_at FROM passkeys WHERE credential_id = ?').get(device.credentialId.toString('base64url')) as {
+      counter: number;
+      last_used_at: string | null;
+    };
+    expect(device.counter).toBe(1);
+    expect(stored.counter).toBe(1);
+    expect(stored.last_used_at).toBeTruthy();
     expect((await login(ADMIN.email, NEW_PASSWORD)).statusCode).toBe(200);
     expect((await getLink(token, HOST)).statusCode).toBe(410);
   });
 
-  it('keeps tokens out of the request log', () => {
+  it('keeps the token out of the server log', async () => {
+    const log = logCapture();
+    await setup({ mail: 'capture', logStream: log.stream, config: { logLevel: 'info' } });
+    const token = createLink(t.ctx.db, adminId(), 'reset', null);
+    expect((await getLink(token)).statusCode).toBe(200);
+    expect((await api('GET', `/admin/reset?token=${token}`, undefined, null)).statusCode).toBeLessThan(500);
+    const requests = log.entries().filter((e) => e.msg === 'incoming request');
+    expect(requests.length).toBeGreaterThan(0);
+    expect(log.text()).toContain('/api/auth/link?token=***');
+    expect(log.text()).not.toContain(token);
+  });
+
+  it('hides tokens in logged addresses', () => {
     expect(hideTokens('/api/auth/link?token=abc_DEF-123')).toBe('/api/auth/link?token=***');
     expect(hideTokens('/admin/reset?x=1&token=abc&y=2')).toBe('/admin/reset?x=1&token=***&y=2');
     expect(hideTokens('/api/pages?preview=1')).toBe('/api/pages?preview=1');

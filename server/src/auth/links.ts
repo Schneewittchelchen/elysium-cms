@@ -44,7 +44,7 @@ export function createLink(db: DB, userId: number, kind: LinkKind, createdBy: nu
 
 /** Nur Links, die noch nicht benutzt und nicht abgelaufen sind */
 export function findLink(db: DB, token: string): FoundLink | null {
-  if (!token || token.length > 100) return null;
+  if (!token || token.length > 200) return null;
   const row = db.prepare('SELECT id, user_id, kind, expires_at FROM auth_links WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?').get(sha256(token), now()) as
     | { id: number; user_id: number; kind: LinkKind; expires_at: string }
     | undefined;

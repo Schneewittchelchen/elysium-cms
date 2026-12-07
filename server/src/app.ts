@@ -54,6 +54,8 @@ export interface BuildOptions {
   updateRunner?: Partial<UpdateRunnerOptions>;
   /** Versandweg für Mails austauschen (für Tests) */
   mailTransport?: MailTransportFactory;
+  /** Log hierhin schreiben statt auf die Konsole (für Tests) */
+  logStream?: NodeJS.WritableStream;
 }
 
 /** Diese Anfragen ändern nichts – sie gehen auch während eines Updates durch */
@@ -95,7 +97,7 @@ const isAdminArea = (url: string) => {
 
 export async function buildApp(config: AppConfig, options: BuildOptions = {}): Promise<{ app: FastifyInstance; ctx: AppContext }> {
   const serverOptions: FastifyServerOptions = {
-    logger: options.logger === false ? false : { level: config.logLevel, serializers: { req: logRequest } },
+    logger: options.logger === false ? false : { level: config.logLevel, serializers: { req: logRequest }, ...(options.logStream ? { stream: options.logStream } : {}) },
     trustProxy: config.trustProxy,
     bodyLimit: 2 * 1024 * 1024,
   };

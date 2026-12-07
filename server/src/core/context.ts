@@ -67,7 +67,11 @@ export interface AppContext {
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
   install: { token: string | null };
-  audit(req: FastifyRequest | null, action: string, entity: string, entityId: string | number | null, summary: string): void;
+  /**
+   * Eintrag ins Aktivitätsprotokoll. `req`: wer angemeldet handelt, und von wo. Nur `{ ip }`: von wo, ohne dass jemand
+   * Angemeldetes als Handelnde/r gilt (z. B. Links aus Mails – im selben Browser kann jemand anderes angemeldet sein).
+   */
+  audit(req: FastifyRequest | { ip: string } | null, action: string, entity: string, entityId: string | number | null, summary: string): void;
 }
 
 export function createContext(
@@ -426,10 +430,11 @@ export function createContext(
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {
+      const auth = req && 'auth' in req ? req.auth : null;
       // Handelt ein KI-Agent mit dem Token einer Person, steht das im Verlauf dabei
-      const agent = req?.auth?.agent;
+      const agent = auth?.agent;
       const text = agent ? `${summary.slice(0, 420)} (über Agent-Token „${agent.name.slice(0, 60)}“)` : summary;
-      auditStmt.run(req?.auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), text.slice(0, 500), req?.ip ?? null, now());
+      auditStmt.run(auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), text.slice(0, 500), req?.ip ?? null, now());
     },
   };
 }

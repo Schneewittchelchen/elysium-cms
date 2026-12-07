@@ -47,7 +47,9 @@ export async function createTestApp(
   });
   const mails: TestApp['mails'] = [];
   const { app, ctx } = await buildApp(config, {
-    logger: false,
+    // Log nur, wenn ein Test es mitlesen will
+    logger: !!opts.logStream,
+    logStream: opts.logStream,
     extensions: opts.extensions,
     fetchReleases: opts.fetchReleases,
     installedVersion: opts.installedVersion,
