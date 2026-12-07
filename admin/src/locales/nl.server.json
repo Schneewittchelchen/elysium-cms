@@ -133,6 +133,7 @@
  "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Er zijn te veel bestanden voor een export met bestanden (samen meer dan 150 MB). Exporteer zonder bestanden en kopieer de map ‘uploads’ apart – of maak onder Instellingen → Back-ups een back-up, daar zit alles in.",
  "Der Mail-Versand ist nicht eingerichtet.": "Het versturen van e-mail is niet ingesteld.",
  "Der Mail-Versand ist ausgeschaltet.": "Het versturen van e-mail staat uit.",
+ "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Te veel e-mails in korte tijd – maximaal 60 per uur.",
  "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "Aanmelden bij de mailserver is mislukt – controleer gebruikersnaam of wachtwoord.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "Mailserver niet bereikbaar – controleer server en poort.",
  "Zertifikat des Mail-Servers ist ungültig.": "Het certificaat van de mailserver is ongeldig.",

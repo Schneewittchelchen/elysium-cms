@@ -94,6 +94,8 @@ export function createContext(
   const allowPrivateTargets = !config.production || process.env.ELYSIUM_WEBHOOKS_ALLOW_PRIVATE === 'true';
   // Im Probelauf eines Updates (Kopie der Datenbank) verschicken weder Extensions noch Webhooks etwas
   const extensions = new ExtensionManager(db, log, permissions, allowPrivateTargets, !config.trial);
+  const mail = new MailService(config, settings, opts.mailTransport);
+  extensions.setMail(mail, () => settings.defaultLanguage());
   const contentTypes = new ContentTypeService(db, extensions);
   const pages = new PageService(db);
   extensions.setPageAccess((req, pageId) => !!req.auth && pages.exists(pageId) && pages.isWithin(pageId, req.auth.user.pageMounts));
@@ -426,7 +428,7 @@ export function createContext(
     backups,
     updates,
     updateRunner,
-    mail: new MailService(config, settings, opts.mailTransport),
+    mail,
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {

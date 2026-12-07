@@ -597,12 +597,34 @@ Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werd
 | `ctx.on('page:afterPublish', …)` | Auf Ereignisse reagieren (nachher) |
 | `ctx.before('element:beforeSave', …)` | **Vorher eingreifen**: prüfen, mit `throw ctx.reject('Grund')` ablehnen oder Daten verändert zurückgeben. Gilt auch, wenn andere Extensions (z. B. der KI-Assistent) über `ctx.content` schreiben |
 | `ctx.request(url, { method, body, allowLoopback })` | **Anfrage mit Antwort** an eine im Backend einstellbare Adresse (z. B. die Schnittstelle eines Anbieters): dieselben Sperren wie `ctx.post`/`ctx.get`, keine Weiterleitungen, bis 10 Minuten und 10 MB. `allowLoopback` erlaubt im Produktivbetrieb Dienste auf diesem Rechner – nur, wenn die Adresse ausdrücklich `localhost`, `127.x.x.x` oder `[::1]` lautet |
+| `ctx.mail.send({ to, subject, text, link })` | **Mail senden** über den unter Einstellungen → E-Mail eingerichteten Versand, im Layout der Mails von Elysium CMS – Einzelheiten unten |
 | `ctx.transform('delivery:page', …)` | Ausgeliefertes JSON erweitern |
 | `ctx.routes((app, { guard, pageAllowed }) => …)` | Eigene API unter `/api/ext/<name>/…` |
 | `ctx.schedule({ key, label, everyMinutes, run })` | **Regelmäßige Aufgabe** – letzter Lauf und „Jetzt ausführen“ stehen unter „Installiert“ |
 | `settings: [...]` + `ctx.settings()` | Einstellungsformular im Backend |
 | `ctx.registerPermission(key, label)` | Eigenes Recht für Rollen |
 | `ctx.db`, `ctx.log` | Datenbank (better-sqlite3) und Protokoll |
+
+**Mails senden** (`ctx.mail`):
+
+```ts
+if (ctx.mail.available()) {
+  await ctx.mail.send({
+    to: 'team@example.com',
+    subject: 'Neue Anfrage',
+    text: 'Über das Kontaktformular kam eine neue Anfrage.\n\nName: Bea',
+    replyTo: 'bea@example.org',
+    lang: ctx.mail.lang('team@example.com'),
+    link: { url: ctx.mail.adminUrl('/ext/forms/einsendungen')!, label: 'Ansehen' },
+  });
+}
+```
+
+- `available()`: Versand eingerichtet und eingeschaltet (im Probelauf eines Updates nie) – nur dann etwas anbieten, das eine Mail verschickt.
+- `send(…)`: `to` ist eine Adresse oder eine Liste mit höchstens 10 – mehrere Empfänger bekommen **eine** gemeinsame Mail. Leerzeilen in `text` trennen Absätze, einfache Zeilenumbrüche bleiben erhalten; alles wird maskiert (kein eigenes HTML). `link` wird zum Knopf, darunter steht die Adresse; nur `http://` und `https://`. `replyTo`: genau eine Adresse, an die Antworten gehen. Ungültige Angaben lehnt `send` mit einem Fehler ab.
+- **Höchstens 60 Mails pro Stunde je Extension**; darüber, bei ausgeschaltetem oder nicht eingerichtetem Versand, im Probelauf eines Updates und wenn der Mail-Server ablehnt, kommt ein `MailError` mit einer Meldung für Menschen. Aufrufe, die nicht gesendet werden, zählen nicht mit.
+- `lang(email)`: Sprache für eine Adresse – die Sprache der Oberfläche des Kontos mit dieser Adresse, sonst die Standardsprache der Website (falls es eine der Sprachen der Oberfläche ist), sonst Englisch. Ohne `lang` gilt für `send` dieselbe Regel wie für eine Adresse ohne Konto; davon hängt der Hinweis unter dem Knopf ab, Betreff und Text schreibt die Extension selbst.
+- `adminUrl('/pfad')`: Adresse einer Backend-Seite für Links in Mails (`<Adresse für Links>/admin/pfad`), `null`, solange keine Adresse eingetragen ist.
 
 **Bausteine einer Modul-Ansicht** (`view()` gibt `{ title, description, blocks }` zurück):
 

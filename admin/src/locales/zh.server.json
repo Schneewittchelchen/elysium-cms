@@ -133,6 +133,7 @@
  "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "文件太多，无法连同文件一起导出（总计超过 150 MB）。请不带文件导出，并单独复制“uploads”文件夹——或在“设置 → 备份”中创建备份，备份包含全部内容。",
  "Der Mail-Versand ist nicht eingerichtet.": "尚未设置邮件发送。",
  "Der Mail-Versand ist ausgeschaltet.": "邮件发送已关闭。",
+ "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "短时间内邮件过多——每小时最多 60 封。",
  "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "登录邮件服务器失败——请检查用户名或密码。",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "无法连接邮件服务器——请检查服务器和端口。",
  "Zertifikat des Mail-Servers ist ungültig.": "邮件服务器的证书无效。",

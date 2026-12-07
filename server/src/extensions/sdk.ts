@@ -22,8 +22,9 @@ import type { ContentTypeDef, DeliveryNavItem, DeliveryPage, ElementRecord, Medi
 import type { RecordItem } from '../content/records';
 import type { ElementSnapshot } from '../content/elements';
 import type { MediaUse } from '../content/usage';
+import type { MailLang } from '../mail/messages';
 
-export type { FieldDef, ContentTypeDef, DeliveryNavItem, DeliveryPage, ElementRecord, ElementSnapshot, MediaFolder, MediaRecord, MediaUse, PageRecord, PageTranslation, RecordItem };
+export type { FieldDef, ContentTypeDef, DeliveryNavItem, DeliveryPage, ElementRecord, ElementSnapshot, MailLang, MediaFolder, MediaRecord, MediaUse, PageRecord, PageTranslation, RecordItem };
 
 export interface ExtensionEvents {
   'page:afterCreate': { page: PageRecord; userId: number | null };
@@ -356,6 +357,25 @@ export interface ExtensionContentType {
   fields: FieldDef[];
 }
 
+/**
+ * Mails über den im Backend eingerichteten Versand – im Layout der Mails von Elysium (Absätze, optional ein Knopf).
+ * Höchstens 60 Mails je Stunde und Extension.
+ */
+export interface ExtensionMail {
+  /** Eingerichtet und eingeschaltet (im Probelauf eines Updates nie) – nur dann etwas anbieten, das eine Mail verschickt */
+  available(): boolean;
+  /** Sprache für eine Adresse: die des Kontos mit dieser Adresse, sonst die Standardsprache der Website (falls es eine Mail-Sprache ist), sonst Englisch */
+  lang(email: string): MailLang;
+  /** Adresse einer Backend-Seite für Links in Mails, z. B. `adminUrl('/ext/forms/einsendungen')` – `null`, solange keine Adresse eingetragen ist */
+  adminUrl(path: string): string | null;
+  /**
+   * Eine Mail senden – mehrere Empfänger (höchstens 10) bekommen dieselbe Mail. `text`: Leerzeilen trennen Absätze.
+   * `replyTo`: genau eine Adresse. `link.url` nur mit http(s). Ungültige Angaben: `Error`; ausgeschaltet, nicht
+   * eingerichtet, Probelauf, über dem Limit oder vom Mail-Server abgelehnt: `MailError` mit einer Meldung für Menschen.
+   */
+  send(m: { to: string | string[]; subject: string; text: string; replyTo?: string; lang?: MailLang; link?: { url: string; label: string } }): Promise<void>;
+}
+
 export interface ExtensionContext {
   readonly name: string;
   readonly db: DB;
@@ -404,6 +424,8 @@ export interface ExtensionContext {
     url: string,
     options?: { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: unknown; timeoutMs?: number; maxBytes?: number; allowLoopback?: boolean },
   ): Promise<{ status: number; type: string; location: string | null; body: string }>;
+  /** Mails senden (siehe ExtensionMail) */
+  readonly mail: ExtensionMail;
   /** Inhaltstyp aus Code registrieren (im Backend schreibgeschützt). */
   registerContentType(def: ExtensionContentType): void;
   /** Datensatz-Typ (Sammlung) aus Code registrieren – z. B. als eigene Datenablage. Erscheint unter „Datensätze“. */

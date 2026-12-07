@@ -133,6 +133,7 @@
  "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "ファイル付きでエクスポートするにはファイルが多すぎます（合計 150 MB 超）。ファイルなしでエクスポートし、「uploads」フォルダーを別途コピーしてください。または「設定 → バックアップ」でバックアップを作成してください。すべてが含まれます。",
  "Der Mail-Versand ist nicht eingerichtet.": "メール送信が設定されていません。",
  "Der Mail-Versand ist ausgeschaltet.": "メール送信はオフになっています。",
+ "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "短時間に送信するメールが多すぎます。1時間あたり最大60通までです。",
  "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "メールサーバーへのログインに失敗しました。ユーザー名またはパスワードを確認してください。",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "メールサーバーに接続できません。サーバーとポートを確認してください。",
  "Zertifikat des Mail-Servers ist ungültig.": "メールサーバーの証明書が無効です。",

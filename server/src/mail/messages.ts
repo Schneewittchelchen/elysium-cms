@@ -152,3 +152,24 @@ export function testMail(p: { lang: MailLang; to: string; siteName: string; base
     after: [],
   });
 }
+
+/**
+ * Mail einer Extension (`ctx.mail.send`) im selben Layout: Leerzeilen trennen Absätze, einfache Zeilenumbrüche
+ * bleiben welche; alles wird maskiert, der Link wird zum Knopf (Beschriftung von der Extension, Hinweis darunter übersetzt)
+ */
+export function extensionMail(p: { lang: MailLang; to: string; subject: string; text: string; link?: { url: string; label: string } }): OutgoingMail {
+  const t = translator(p.lang);
+  const paragraphs = p.text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => ({ text: s, html: escapeHtml(s).replace(/\n/g, '<br>') }));
+  return render(p.to, {
+    lang: p.lang,
+    subject: p.subject,
+    before: paragraphs,
+    ...(p.link ? { link: { url: p.link.url, button: escapeHtml(p.link.label), fallback: t.html(T.linkFallback) } } : {}),
+    after: [],
+  });
+}

@@ -133,6 +133,7 @@
  "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "There are too many files for an export with files (over 150 MB in total). Export without files and copy the “uploads” folder separately – or create a backup under Settings → Backups, it contains everything.",
  "Der Mail-Versand ist nicht eingerichtet.": "Sending email is not set up.",
  "Der Mail-Versand ist ausgeschaltet.": "Sending email is turned off.",
+ "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Too many emails in a short time – at most 60 per hour.",
  "Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.": "Signing in to the mail server failed – check the username or password.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "Mail server not reachable – check the server and port.",
  "Zertifikat des Mail-Servers ist ungültig.": "The mail server’s certificate is invalid.",
