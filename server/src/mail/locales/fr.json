@@ -14,5 +14,6 @@
   "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Votre compte doit encore être activé par un administrateur. Vous pourrez ensuite vous connecter.",
   "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "Si vous ne vous attendiez pas à cette invitation, ignorez simplement cet e-mail.",
   "Test-Mail von {site}": "E-mail de test de {site}",
-  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "L’envoi d’e-mails depuis {site} fonctionne. Vous pouvez simplement supprimer cet e-mail de test."
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "L’envoi d’e-mails depuis {site} fonctionne. Vous pouvez simplement supprimer cet e-mail de test.",
+  "Links in Mails führen zu {url}": "Les liens dans les e-mails mènent à {url}"
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
-import { MailError, smtpTransport, validateSmtp, type MailSettings, type SmtpConfig } from '../src/core/mail';
+import { MailError, mailCause, smtpTransport, validateSmtp, type MailSettings, type SmtpConfig } from '../src/core/mail';
 import { HttpError } from '../src/lib/errors';
 import { loadConfig } from '../src/config';
 
@@ -72,6 +72,19 @@ describe('MailService', () => {
     expect(t.ctx.mail.configured()).toBe(true);
   });
 
+  it('not configured when plain text would go to a remote server', async () => {
+    // ELYSIUM_SMTP_SECURE=none mit einem fremden Server: Jede Mail würde abgelehnt – also gilt das als nicht eingerichtet
+    const env = { ...SMTP, security: 'none' as const };
+    t = await createTestApp({ config: { publicUrl: 'https://cms.example.com', smtp: env } });
+    expect(t.ctx.mail.smtp()).not.toBeNull();
+    expect(t.ctx.mail.configured()).toBe(false);
+    expect((await t.req({ method: 'GET', url: '/api/meta' })).json().mail).toBe(false);
+    await t.close();
+    // Ein lokaler Server (Mailpit) darf unverschlüsselt
+    t = await createTestApp({ config: { publicUrl: 'https://cms.example.com', smtp: { ...env, host: 'mailpit' } } });
+    expect(t.ctx.mail.configured()).toBe(true);
+  });
+
   it('publicUrl beats saved base URL', async () => {
     t = await createTestApp({ config: { publicUrl: 'https://a.example' } });
     t.ctx.settings.set('mail', { ...SETTINGS, baseUrl: 'https://b.example' });
@@ -101,6 +114,12 @@ describe('MailService', () => {
     expect(options({ ...SMTP, host: 'mailpit', security: 'none' })).toMatchObject({ secure: false, requireTLS: false, ignoreTLS: true });
     expect(options({ ...SMTP, security: 'starttls' })).toMatchObject({ secure: false, requireTLS: true, ignoreTLS: false });
     expect(options({ ...SMTP, security: 'tls' })).toMatchObject({ secure: true, ignoreTLS: false });
+  });
+
+  it('waits at most 10 s for the server greeting', () => {
+    // Port 465 mit STARTTLS: Der Server wartet auf TLS, die Begrüßung kommt nie – ohne Limit wartete nodemailer 30 s
+    const options = (smtpTransport({ ...SMTP, port: 465 }) as unknown as { options: Record<string, unknown> }).options;
+    expect(options).toMatchObject({ connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 });
   });
 
   it('sends nothing in an update trial run', async () => {
@@ -146,6 +165,11 @@ describe('MailService', () => {
       [{ code: 'ETIMEDOUT' }, 'Mail-Server nicht erreichbar – Server und Port prüfen.'],
       [{ code: 'ESOCKET', reason: 'self-signed certificate', message: 'self-signed certificate in certificate chain' }, 'Zertifikat des Mail-Servers ist ungültig.'],
       [{ code: 'EENVELOPE' }, 'Die Mail konnte nicht gesendet werden.'],
+      // STARTTLS verlangt, der Server bietet es nicht an
+      [
+        { code: 'ETLS', message: 'Can\'t upgrade connection: STARTTLS not supported' },
+        'Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).',
+      ],
     ];
     for (const [err, message] of cases) {
       const app = await createTestApp({ mailTransport: failing(err) });
@@ -159,6 +183,16 @@ describe('MailService', () => {
         await app.close();
       }
     }
+  });
+
+  it('keeps the original error for the log', async () => {
+    // Ohne Antwort des Servers (Verbindung abgelehnt) bleibt der ursprüngliche Fehler erhalten – fürs Log
+    t = await createTestApp({ mailTransport: () => ({ sendMail: () => Promise.reject(Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:587'), { code: 'ECONNECTION' })) }) });
+    t.ctx.settings.set('mail', SETTINGS);
+    const err = (await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }).catch((e: unknown) => e)) as MailError;
+    expect(err.detail).toBeUndefined();
+    expect(mailCause(err)).toEqual({ code: 'ECONNECTION', message: 'connect ECONNREFUSED 10.0.0.1:587' });
+    expect(mailCause(new MailError('Der Mail-Versand ist nicht eingerichtet.'))).toBeUndefined();
   });
 
   it('keeps the server reply apart from the message', async () => {

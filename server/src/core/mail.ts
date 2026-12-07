@@ -53,6 +53,7 @@ const MESSAGES = {
   auth: 'Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.',
   unreachable: 'Mail-Server nicht erreichbar – Server und Port prüfen.',
   certificate: 'Zertifikat des Mail-Servers ist ungültig.',
+  noStarttls: 'Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).',
   failed: 'Die Mail konnte nicht gesendet werden.',
   trial: 'Beim Probelauf eines Updates werden keine Mails gesendet.',
 };
@@ -64,9 +65,26 @@ function isLocalHost(host: string): boolean {
   return !!h && !h.includes('.') && !h.includes(':');
 }
 
+/** Unverschlüsselt zu einem fremden Server – das lehnt Elysium ab */
+export function refusesPlainText(cfg: Pick<SmtpConfig, 'host' | 'security'>): boolean {
+  return cfg.security === 'none' && !isLocalHost(cfg.host);
+}
+
 /** Unverschlüsselt nur zu einem lokalen Mail-Server – sonst gingen Passwort und Links im Klartext durchs Netz */
 export function validateSmtp(cfg: Pick<SmtpConfig, 'host' | 'security'>): void {
-  if (cfg.security === 'none' && !isLocalHost(cfg.host)) throw badRequest(PLAIN_TEXT_REMOTE);
+  if (refusesPlainText(cfg)) throw badRequest(PLAIN_TEXT_REMOTE);
+}
+
+/**
+ * Der ursprüngliche Fehler hinter einem MailError (Code und Text von nodemailer, z. B. „ECONNREFUSED“) – nur fürs Log
+ * des Servers, nicht für die Oberfläche: Er hilft, wenn der Mail-Server selbst nichts geantwortet hat.
+ */
+export function mailCause(err: MailError): { code?: string; message?: string } | undefined {
+  const c = err.cause;
+  if (!c || typeof c !== 'object') return undefined;
+  const { code, message } = c as { code?: unknown; message?: unknown };
+  const out = { ...(typeof code === 'string' ? { code } : {}), ...(typeof message === 'string' && message ? { message: message.slice(0, 300) } : {}) };
+  return out.code || out.message ? out : undefined;
 }
 
 /** Absender wie im Mail-Kopf üblich: `"Name" <adresse>` oder nur die Adresse */
@@ -86,11 +104,17 @@ function describeError(err: unknown): MailError {
   if (code === 'EAUTH' || code === 'ENOAUTH') return fail(MESSAGES.auth);
   // Zertifikatsfehler kommen als Socket- oder TLS-Fehler; die Ursache steht im ursprünglichen Code bzw. Text
   if ((code === 'ESOCKET' || code === 'ETLS') && /cert|self[- ]signed|unable_to_verify/i.test(detail)) return fail(MESSAGES.certificate);
+  // STARTTLS verlangt, der Server bietet es nicht an – meist die falsche Verschlüsselung zum Port
+  if (code === 'ETLS') return fail(MESSAGES.noStarttls);
   if (['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET'].includes(code)) return fail(MESSAGES.unreachable);
   return fail(MESSAGES.failed);
 }
 
-/** Standard-Versandweg: SMTP über nodemailer, mit festen Zeitlimits (Verbindung 10 s, Senden 20 s) */
+/**
+ * Standard-Versandweg: SMTP über nodemailer, mit festen Zeitlimits (Verbindung 10 s, Begrüßung des Servers 10 s,
+ * Senden 20 s). Die Begrüßung bleibt etwa aus, wenn auf Port 465 (TLS) STARTTLS gewählt ist – ohne eigenes Limit
+ * wartete nodemailer 30 s.
+ */
 export const smtpTransport: MailTransportFactory = (cfg) =>
   nodemailer.createTransport({
     host: cfg.host,
@@ -101,6 +125,7 @@ export const smtpTransport: MailTransportFactory = (cfg) =>
     ignoreTLS: cfg.security === 'none',
     ...(cfg.user ? { auth: { user: cfg.user, pass: cfg.password ?? '' } } : {}),
     connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
     socketTimeout: 20_000,
   });
 
@@ -150,9 +175,13 @@ export class MailService {
     return url ? url.replace(/\/+$/, '') : null;
   }
 
-  /** Eingerichtet heißt: Server und Absender stehen fest, und Links in Mails haben eine Adresse */
+  /**
+   * Eingerichtet heißt: Server und Absender stehen fest, Links in Mails haben eine Adresse, und der Versand ginge auch
+   * hinaus (unverschlüsselt nur an einen lokalen Server – das gilt auch für Werte aus der Umgebung)
+   */
   configured(): boolean {
-    return !!this.smtp() && !!this.baseUrl();
+    const smtp = this.smtp();
+    return !!smtp && !refusesPlainText(smtp) && !!this.baseUrl();
   }
 
   async send(m: OutgoingMail): Promise<void> {

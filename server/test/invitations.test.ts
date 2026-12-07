@@ -130,6 +130,9 @@ describe('Einladungen', () => {
     expect((await api('PATCH', '/api/auth/me', { name: ADMIN.name, email: ADMIN.email, uiLanguage: 'fr' })).statusCode).toBe(200);
     await invite({ email: 'cleo@example.com' });
     expect(mailsTo('cleo@example.com').at(-1)!.text).toContain('vous invite');
+    // Die Seite hinter dem Link nennt dieselbe Sprache wie die Mail
+    expect((await getLink(lastInviteTo(BEA.email))).json()).toMatchObject({ uiLanguage: 'en' });
+    expect((await getLink(lastInviteTo('cleo@example.com'))).json()).toMatchObject({ uiLanguage: 'fr' });
   });
 
   it('resend replaces the old link', async () => {
@@ -297,6 +300,27 @@ describe('Einladungen', () => {
     expect(again.statusCode).toBe(200);
     expect(again.json()).toEqual({ ok: true, mailSent: false, mailError: UNREACHABLE });
   });
+
+  it('a failed resend keeps the invitation that already went out', async () => {
+    let down = false;
+    const sent: string[] = [];
+    const flaky = () => ({
+      sendMail: async (m: { text: string }) => {
+        if (down) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNECTION' });
+        sent.push(m.text);
+      },
+    });
+    await setup({ mailTransport: flaky });
+    const { id } = await invite();
+    const first = inviteToken(sent[0]!);
+    down = true;
+    const again = await api('POST', `/api/admin/users/${id}/invite`, {});
+    expect(again.json()).toEqual({ ok: true, mailSent: false, mailError: UNREACHABLE });
+    // Der erste Link gilt weiter, der neue (nie zugestellte) ist weg – die Liste zeigt die Einladung weiter als offen
+    expect((await getLink(first)).statusCode).toBe(200);
+    expect(t.ctx.db.prepare("SELECT COUNT(*) AS n FROM auth_links WHERE kind = 'invite'").get()).toEqual({ n: 1 });
+    expect((await listed(BEA.email)).invitation).toMatchObject({ expired: false });
+  });
 });
 
 describe('Link zum Zurücksetzen aus der Benutzerverwaltung', () => {
@@ -318,6 +342,29 @@ describe('Link zum Zurücksetzen aus der Benutzerverwaltung', () => {
     expect(audit.user_id).toBe(userRow(ADMIN.email)!.id);
     expect(audit.summary).toContain('eva@example.com');
     expect(audit.summary).not.toContain(token);
+  });
+
+  it('a failed reset mail keeps the earlier reset link', async () => {
+    let down = false;
+    const sent: string[] = [];
+    const flaky = () => ({
+      sendMail: async (m: { text: string }) => {
+        if (down) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNECTION' });
+        sent.push(m.text);
+      },
+    });
+    await setup({ mailTransport: flaky });
+    const eva = await createUser('eva@example.com', [await role('Ansehen', ['pages.view'])]);
+    expect((await api('POST', `/api/admin/users/${eva}/reset-link`, {})).json()).toEqual({ ok: true, mailSent: true });
+    const earlier = resetToken(sent[0]!);
+    down = true;
+    expect((await api('POST', `/api/admin/users/${eva}/reset-link`, {})).json()).toEqual({ ok: true, mailSent: false, mailError: UNREACHABLE });
+    expect((await getLink(earlier)).statusCode).toBe(200);
+    // Ging die neue Mail hinaus, gilt nur noch sie
+    down = false;
+    expect((await api('POST', `/api/admin/users/${eva}/reset-link`, {})).json()).toEqual({ ok: true, mailSent: true });
+    expect((await getLink(earlier)).statusCode).toBe(410);
+    expect((await getLink(resetToken(sent[1]!))).statusCode).toBe(200);
   });
 
   it('is refused for open invitations, unknown people and the own account', async () => {

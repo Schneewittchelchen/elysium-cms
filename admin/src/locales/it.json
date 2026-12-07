@@ -1769,5 +1769,12 @@
  "Wohin die Links zum Zurücksetzen und in Einladungen führen.": "Dove portano i link per reimpostare e quelli degli inviti.",
  "Zurück zur Anmeldung": "Torna all’accesso",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Questo link è scaduto o è già stato usato.",
- ", ": ", "
+ ", ": ", ",
+ "Adresse für Links (oder ELYSIUM_PUBLIC_URL)": "Indirizzo per i link (o ELYSIUM_PUBLIC_URL)",
+ "Das Passwort ist zu einfach": "La password è troppo semplice",
+ "Höchstens 200 Zeichen": "Al massimo 200 caratteri",
+ "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "I link nelle e-mail puntano a localhost – modifica l’indirizzo per i link.",
+ "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "Non configurato – senza crittografia le e-mail vanno solo a un server di posta locale. Scegli STARTTLS o TLS.",
+ "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "Impostato tramite variabili d’ambiente – manca: {0}",
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Impostato tramite variabili d’ambiente – senza crittografia (ELYSIUM_SMTP_SECURE=none) le e-mail vanno solo a un server di posta locale. Imposta starttls o tls."
 }

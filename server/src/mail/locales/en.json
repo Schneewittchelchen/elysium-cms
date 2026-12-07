@@ -14,5 +14,6 @@
   "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Your account still needs to be activated by an administrator. After that, you can sign in.",
   "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "If you weren’t expecting this invitation, just ignore this email.",
   "Test-Mail von {site}": "Test email from {site}",
-  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "Sending email from {site} works. You can simply delete this test email."
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "Sending email from {site} works. You can simply delete this test email.",
+  "Links in Mails führen zu {url}": "Links in emails lead to {url}"
 }

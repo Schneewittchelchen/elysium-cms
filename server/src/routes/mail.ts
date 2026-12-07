@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
 import { badRequest } from '../lib/errors';
-import { MailError, validateSmtp, type MailSettings, type SmtpConfig } from '../core/mail';
+import { MailError, mailCause, refusesPlainText, validateSmtp, type MailSettings, type SmtpConfig } from '../core/mail';
 import { mailLangOf, testMail } from '../mail/messages';
 import { emailSchema } from './helpers';
 
@@ -73,6 +73,8 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext) {
       passwordSet: !!s?.password,
       baseUrl: ctx.mail.baseUrl(),
       baseUrlFromEnv: !!ctx.config.publicUrl,
+      // Unverschlüsselt an einen fremden Server: Gesendet würde nichts (geht nur über Umgebungsvariablen – gespeichert wird so etwas nicht)
+      plainTextRefused: !!s?.host && refusesPlainText({ host: s.host, security: s.security ?? 'starttls' }),
     };
   };
 
@@ -117,11 +119,13 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post('/api/admin/mail/test', { preHandler: guard('settings.manage'), config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
     const { user } = authOf(req);
-    const mail = testMail({ lang: mailLangOf(user.uiLanguage), to: user.email, siteName: ctx.settings.site().name });
+    const mail = testMail({ lang: mailLangOf(user.uiLanguage), to: user.email, siteName: ctx.settings.site().name, baseUrl: ctx.mail.baseUrl() });
     try {
       await ctx.mail.send(mail);
     } catch (err) {
       if (!(err instanceof MailError)) throw err;
+      // Der ursprüngliche Fehler nur ins Log – hat der Mail-Server nichts geantwortet, steht dort, woran es lag
+      ctx.log.warn({ reason: err.message, detail: err.detail, cause: mailCause(err) }, 'Test-Mail nicht gesendet');
       ctx.audit(req, 'mail.test', 'settings', 'mail', `Test-Mail an ${user.email} fehlgeschlagen: ${err.message}${err.detail ? ` (${err.detail})` : ''}`);
       // Fester Satz als Meldung (übersetzbar), die Antwort des Mail-Servers daneben
       throw badRequest(err.message, err.detail ? { detail: err.detail } : undefined);

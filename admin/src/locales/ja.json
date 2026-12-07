@@ -1769,5 +1769,12 @@
  "Wohin die Links zum Zurücksetzen und in Einladungen führen.": "リセット用リンクと招待のリンクの行き先です。",
  "Zurück zur Anmeldung": "ログインに戻る",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "このリンクは有効期限が切れているか、すでに使用されています。",
- ", ": "、"
+ ", ": "、",
+ "Adresse für Links (oder ELYSIUM_PUBLIC_URL)": "リンクのアドレス（または ELYSIUM_PUBLIC_URL）",
+ "Das Passwort ist zu einfach": "パスワードが単純すぎます",
+ "Höchstens 200 Zeichen": "200 文字以内",
+ "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "メール内のリンクが localhost を指しています。リンクのアドレスを変更してください。",
+ "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "未設定 – 暗号化なしでは、メールはローカルのメールサーバーにしか送信されません。STARTTLS または TLS を選んでください。",
+ "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "環境変数で設定済み – 不足している項目：{0}",
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "環境変数で設定済み – 暗号化なし（ELYSIUM_SMTP_SECURE=none）では、メールはローカルのメールサーバーにしか送信されません。starttls または tls を設定してください。"
 }

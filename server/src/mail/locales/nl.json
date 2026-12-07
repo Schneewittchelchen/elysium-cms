@@ -14,5 +14,6 @@
   "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Je account moet nog door een beheerder worden geactiveerd. Daarna kun je inloggen.",
   "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "Had je deze uitnodiging niet verwacht? Negeer deze e-mail dan gewoon.",
   "Test-Mail von {site}": "Testmail van {site}",
-  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "Het versturen van e-mail via {site} werkt. Je kunt deze testmail gewoon verwijderen."
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "Het versturen van e-mail via {site} werkt. Je kunt deze testmail gewoon verwijderen.",
+  "Links in Mails führen zu {url}": "Links in e-mails verwijzen naar {url}"
 }

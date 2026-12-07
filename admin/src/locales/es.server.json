@@ -152,5 +152,6 @@
  "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "Con una invitación, la persona establece su propia contraseña.",
  "Passwort fehlt": "Falta la contraseña",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Esta persona ya tiene contraseña: envíale un enlace para restablecerla.",
- "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Esta persona aún no ha aceptado la invitación: vuelve a enviársela."
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Esta persona aún no ha aceptado la invitación: vuelve a enviársela.",
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "El servidor de correo no ofrece cifrado STARTTLS: revisa el cifrado y el puerto (TLS suele ir en el puerto 465, STARTTLS en el 587)."
 }

@@ -14,5 +14,6 @@
   "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Un administrador todavía tiene que activar tu cuenta. Después podrás iniciar sesión.",
   "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "Si no esperabas esta invitación, simplemente ignora este correo.",
   "Test-Mail von {site}": "Correo de prueba de {site}",
-  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "El envío de correos de {site} funciona. Puedes eliminar este correo de prueba sin más."
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "El envío de correos de {site} funciona. Puedes eliminar este correo de prueba sin más.",
+  "Links in Mails führen zu {url}": "Los enlaces de los correos llevan a {url}"
 }

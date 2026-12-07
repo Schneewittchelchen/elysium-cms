@@ -58,6 +58,16 @@ describe('Mail-Texte', () => {
     }
   });
 
+  it('test mail names the link address, escaped in HTML', () => {
+    const test = testMail({ lang: 'de', to: 'ada@example.com', siteName: 'Meine Seite', baseUrl: 'https://cms.example.com/a?b=<c>&d' });
+    expect(test.text).toContain('Links in Mails führen zu https://cms.example.com/a?b=<c>&d');
+    expect(test.html).toContain('Links in Mails führen zu https://cms.example.com/a?b=&lt;c&gt;&amp;d');
+    expect(test.html).not.toContain('<c>');
+    expect(testMail({ lang: 'fr', to: 'ada@example.com', siteName: 'S', baseUrl: 'https://cms.example.com' }).text).toContain('Les liens dans les e-mails mènent à https://cms.example.com');
+    // Ohne Adresse entfällt die Zeile
+    expect(testMail({ lang: 'de', to: 'ada@example.com', siteName: 'S', baseUrl: null }).text).not.toContain('Links in Mails');
+  });
+
   it('mentions activation only for inactive accounts', () => {
     const sentence = 'Administrator freigeschaltet';
     expect(inviteMail({ ...INVITE, lang: 'de' }).text).not.toContain(sentence);

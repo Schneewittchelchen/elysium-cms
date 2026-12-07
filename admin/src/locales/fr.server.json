@@ -152,5 +152,6 @@
  "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "Avec une invitation, la personne définit elle-même son mot de passe.",
  "Passwort fehlt": "Mot de passe manquant",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Cette personne a déjà un mot de passe – envoyez-lui plutôt un lien de réinitialisation.",
- "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Cette personne n’a pas encore accepté l’invitation – renvoyez-lui plutôt l’invitation."
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Cette personne n’a pas encore accepté l’invitation – renvoyez-lui plutôt l’invitation.",
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "Le serveur de messagerie ne propose pas le chiffrement STARTTLS – vérifiez le chiffrement et le port (TLS généralement port 465, STARTTLS généralement 587)."
 }

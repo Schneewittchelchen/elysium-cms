@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, createTestApp, type TestApp } from './helpers';
 import { Authenticator, ORIGIN } from './passkey-device';
-import { createLink } from '../src/auth/links';
+import { createLink, dropLink, voidOlderLinks } from '../src/auth/links';
 import { setPasswordFromCli } from '../src/core/cli-actions';
 import { hashPassword } from '../src/lib/crypto';
 import { totpAt, totpStep } from '../src/auth/totp';
@@ -54,7 +54,7 @@ function logCapture() {
       done();
     },
   });
-  const entries = () => text.join('').split('\n').filter(Boolean).map((line) => JSON.parse(line) as { level: number; msg?: string; reason?: string });
+  const entries = () => text.join('').split('\n').filter(Boolean).map((line) => JSON.parse(line) as { level: number; msg?: string; reason?: string; cause?: unknown });
   return { stream, text: () => text.join(''), entries };
 }
 
@@ -134,6 +134,8 @@ describe('Passwort vergessen', () => {
     });
     const log = logCapture();
     await setup({ mailTransport: failing, logStream: log.stream, config: { logLevel: 'warn' } });
+    // Ein früher geschickter Link gilt weiter, wenn die neue Mail nicht hinausgeht
+    const earlier = createLink(t.ctx.db, adminId(), 'reset', null);
     const res = await forgot(ADMIN.email);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
@@ -148,6 +150,20 @@ describe('Passwort vergessen', () => {
     const warning = log.entries().find((e) => e.msg === 'Mail zum Zurücksetzen des Passworts nicht gesendet');
     expect(warning).toMatchObject({ level: 40 });
     expect(warning!.reason).toContain('Mail-Server nicht erreichbar');
+    // Der ursprüngliche Fehler steht im Log (der Mail-Server hat nichts geantwortet) – nicht im Aktivitätsprotokoll
+    expect(warning!.cause).toEqual({ code: 'ECONNECTION', message: 'connect ECONNREFUSED' });
+    expect(entry()!.summary).not.toContain('ECONNREFUSED');
+    expect((await getLink(earlier)).statusCode).toBe(200);
+    expect(t.ctx.db.prepare('SELECT COUNT(*) AS n FROM auth_links').get()).toEqual({ n: 1 });
+  });
+
+  it('a new mail ends the earlier link only once it is out', async () => {
+    await setup();
+    const earlier = createLink(t.ctx.db, adminId(), 'reset', null);
+    expect((await forgot(ADMIN.email)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(mailsTo(ADMIN.email)).toHaveLength(1));
+    expect((await getLink(earlier)).statusCode).toBe(410);
+    expect((await getLink(tokenOf(mailsTo(ADMIN.email)[0]!.text))).statusCode).toBe(200);
   });
 
   it('404 without mail setup', async () => {
@@ -171,7 +187,7 @@ describe('Einmal-Link', () => {
     await setup();
     const res = await getLink(createLink(t.ctx.db, adminId(), 'reset', null));
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json()).toEqual({ kind: 'reset', email: 'a***@example.com', name: ADMIN.name, passkey: false, inactive: false });
+    expect(res.json()).toEqual({ kind: 'reset', email: 'a***@example.com', name: ADMIN.name, passkey: false, inactive: false, uiLanguage: null });
     const gone = await getLink('gibt-es-nicht');
     expect(gone.statusCode).toBe(410);
     expect(gone.json().error).toBe('LINK_GONE');
@@ -222,14 +238,49 @@ describe('Einmal-Link', () => {
     expect(Date.parse(row.expires_at) - Date.parse(row.created_at)).toBe(7 * 24 * 60 * 60_000);
   });
 
-  it('only the newest link counts', async () => {
+  it('names the language of the mail, so the page can follow it', async () => {
+    await setup();
+    t.ctx.db.prepare('UPDATE users SET ui_language = ? WHERE id = ?').run('en', adminId());
+    expect((await getLink(createLink(t.ctx.db, adminId(), 'reset', null))).json()).toMatchObject({ uiLanguage: 'en' });
+    // Unbekannte Werte nennt die Antwort nicht
+    t.ctx.db.prepare('UPDATE users SET ui_language = ? WHERE id = ?').run('xx', adminId());
+    expect((await getLink(createLink(t.ctx.db, adminId(), 'reset', null))).json()).toMatchObject({ uiLanguage: null });
+  });
+
+  it('only the newest link counts, once its mail is out', async () => {
     await setup();
     const old = createLink(t.ctx.db, adminId(), 'reset', null);
     const fresh = createLink(t.ctx.db, adminId(), 'reset', null);
+    // Ein neuer Link allein ändert nichts – erst wenn seine Mail hinaus ist, gelten ältere nicht mehr
+    expect((await getLink(old)).statusCode).toBe(200);
+    createLink(t.ctx.db, adminId(), 'invite', adminId());
+    voidOlderLinks(t.ctx.db, fresh);
     expect((await getLink(old)).statusCode).toBe(410);
     expect((await useToken(old)).statusCode).toBe(410);
     expect((await getLink(fresh)).statusCode).toBe(200);
+    // Nur dieselbe Art: Der Einladungs-Link bleibt offen
+    expect(t.ctx.db.prepare("SELECT used_at FROM auth_links WHERE kind = 'invite'").get()).toEqual({ used_at: null });
     expect((await useToken(fresh)).statusCode).toBe(200);
+  });
+
+  it('two links at once never void each other', async () => {
+    await setup();
+    const first = createLink(t.ctx.db, adminId(), 'reset', null);
+    const second = createLink(t.ctx.db, adminId(), 'reset', null);
+    // Die zweite Mail ist zuerst hinaus, dann die erste: Der neueste Link bleibt
+    voidOlderLinks(t.ctx.db, second);
+    voidOlderLinks(t.ctx.db, first);
+    expect((await getLink(first)).statusCode).toBe(410);
+    expect((await getLink(second)).statusCode).toBe(200);
+  });
+
+  it('a link whose mail failed disappears, the earlier one stays', async () => {
+    await setup();
+    const earlier = createLink(t.ctx.db, adminId(), 'reset', null);
+    const failed = createLink(t.ctx.db, adminId(), 'reset', null);
+    dropLink(t.ctx.db, failed);
+    expect((await getLink(failed)).statusCode).toBe(410);
+    expect((await getLink(earlier)).statusCode).toBe(200);
   });
 
   it('password change voids reset links', async () => {

@@ -55,13 +55,27 @@ export function t(key: string, args?: unknown[]): string {
 /** Gebietsschema für Datum und Zahlen */
 t.locale = UI_LANGUAGES.find((l) => l.code === uiLanguage)!.locale as string;
 
-/** Die Wahl des angemeldeten Benutzers übernehmen (null = noch nichts gewählt); lädt neu, wenn sie von der laufenden abweicht */
-export function applyUiLanguage(code: string | null | undefined) {
-  if (!known(code)) return;
+/** Hat sich der Browser schon eine Sprache gemerkt (von einer Anmeldung oder einer früheren Wahl)? */
+export function hasUiLanguageChoice(): boolean {
+  try {
+    return known(localStorage.getItem(KEY));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Die Wahl des angemeldeten Benutzers übernehmen (null = noch nichts gewählt); lädt neu, wenn sie von der laufenden
+ * abweicht. Gibt true zurück, wenn die Seite gleich neu lädt.
+ */
+export function applyUiLanguage(code: string | null | undefined): boolean {
+  if (!known(code)) return false;
   try {
     localStorage.setItem(KEY, code);
   } catch {
-    return;
+    return false;
   }
-  if (code !== uiLanguage) location.reload();
+  if (code === uiLanguage) return false;
+  location.reload();
+  return true;
 }

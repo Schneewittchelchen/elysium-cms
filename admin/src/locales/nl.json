@@ -1769,5 +1769,12 @@
  "Wohin die Links zum Zurücksetzen und in Einladungen führen.": "Waar de resetlinks en de links in uitnodigingen naartoe leiden.",
  "Zurück zur Anmeldung": "Terug naar inloggen",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Deze link is verlopen of al gebruikt.",
- ", ": ", "
+ ", ": ", ",
+ "Adresse für Links (oder ELYSIUM_PUBLIC_URL)": "Adres voor links (of ELYSIUM_PUBLIC_URL)",
+ "Das Passwort ist zu einfach": "Het wachtwoord is te eenvoudig",
+ "Höchstens 200 Zeichen": "Maximaal 200 tekens",
+ "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "Links in e-mails wijzen naar localhost – pas het adres voor links aan.",
+ "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "Niet ingesteld – zonder versleuteling gaan e-mails alleen naar een lokale mailserver. Kies STARTTLS of TLS.",
+ "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "Ingesteld via omgevingsvariabelen – ontbreekt: {0}",
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Ingesteld via omgevingsvariabelen – zonder versleuteling (ELYSIUM_SMTP_SECURE=none) gaan e-mails alleen naar een lokale mailserver. Stel starttls of tls in."
 }

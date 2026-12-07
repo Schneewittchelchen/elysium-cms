@@ -14,7 +14,7 @@ import { errorMessage, fieldErrors, http } from '../lib/api';
 import { session } from '../lib/session';
 import { confirmDialog, initials, relativeTime, toast } from '../lib/ui';
 import type { AdminUser, Role } from '../lib/types';
-import { UI_LANGUAGES, applyUiLanguage, t } from '../lib/i18n';
+import { UI_LANGUAGES, applyUiLanguage, t, uiLanguage } from '../lib/i18n';
 
 const users = ref<AdminUser[]>([]);
 const roles = ref<Role[]>([]);
@@ -57,7 +57,8 @@ function openEditor(user?: AdminUser) {
     password: '',
     roleIds: user?.roles.map((r) => r.id) ?? roles.value.filter((r) => r.name === 'Redaktion').map((r) => r.id),
     isActive: user?.isActive ?? true,
-    uiLanguage: user?.uiLanguage ?? 'de',
+    // Neue Personen: die Sprache des Admins, der sie anlegt – darin geht auch die Einladung hinaus
+    uiLanguage: user ? (user.uiLanguage ?? 'de') : (session.user?.uiLanguage ?? uiLanguage),
     invite: !user && session.mail,
     errors: {},
   });

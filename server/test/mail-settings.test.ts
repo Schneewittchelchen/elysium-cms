@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ADMIN, createTestApp, type TestApp } from './helpers';
 import type { SmtpConfig } from '../src/core/mail';
@@ -28,7 +29,7 @@ describe('mail settings API', () => {
     t = await createTestApp({ config: { publicUrl: undefined } });
     const before = await get(t);
     expect(before.statusCode).toBe(200);
-    expect(before.json()).toEqual({ source: 'none', configured: false, smtp: null, passwordSet: false, baseUrl: null, baseUrlFromEnv: false });
+    expect(before.json()).toEqual({ source: 'none', configured: false, smtp: null, passwordSet: false, baseUrl: null, baseUrlFromEnv: false, plainTextRefused: false });
 
     const saved = await put(t, BODY);
     expect(saved.statusCode).toBe(200);
@@ -42,6 +43,7 @@ describe('mail settings API', () => {
       passwordSet: true,
       baseUrl: 'https://cms.example.com',
       baseUrlFromEnv: false,
+      plainTextRefused: false,
     });
   });
 
@@ -105,6 +107,21 @@ describe('mail settings API', () => {
     expect(JSON.stringify(view)).not.toContain('env-geheim');
     // Die gespeicherten SMTP-Werte bleiben, wie sie sind (hier: keine)
     expect(t.ctx.settings.get<Record<string, unknown>>('mail', {})).toEqual({ baseUrl: 'https://cms.example.com' });
+  });
+
+  it('env without sender and link address shows what is missing', async () => {
+    // Die Felder sind gesperrt – der Reiter nennt dann die fehlenden Variablen, dafür braucht er die leeren Werte
+    t = await createTestApp({ config: { smtp: { ...ENV_SMTP, fromAddress: '' }, publicUrl: undefined } });
+    expect((await get(t)).json()).toMatchObject({ source: 'env', configured: false, smtp: { host: 'smtp.env.example', fromAddress: '' }, baseUrl: null, baseUrlFromEnv: false, plainTextRefused: false });
+  });
+
+  it('env with plain text to a remote server is not set up, and says why', async () => {
+    t = await createTestApp({ config: { smtp: { ...ENV_SMTP, security: 'none', port: 25 }, publicUrl: 'https://cms.example.com' } });
+    expect((await get(t)).json()).toMatchObject({ source: 'env', configured: false, plainTextRefused: true });
+    expect((await t.req({ method: 'GET', url: '/api/meta' })).json().mail).toBe(false);
+    await t.close();
+    t = await createTestApp({ config: { smtp: { ...ENV_SMTP, host: 'mailpit', security: 'none', port: 1025 }, publicUrl: 'https://cms.example.com' } });
+    expect((await get(t)).json()).toMatchObject({ configured: true, plainTextRefused: false });
   });
 
   it('base URL from the environment cannot be changed here', async () => {
@@ -196,6 +213,8 @@ describe('mail settings API', () => {
     expect(res.json()).toEqual({ ok: true });
     expect(t.mails).toHaveLength(1);
     expect(t.mails[0]).toMatchObject({ to: ADMIN.email, subject: 'Test email from Testseite', from: '"Elysium" <cms@example.com>' });
+    // Nennt die Adresse, zu der Links in Mails führen
+    expect(t.mails[0]!.text).toContain('Links in emails lead to https://cms.example.com');
     const audit = t.ctx.db.prepare("SELECT action FROM audit_log WHERE action LIKE 'mail.%' ORDER BY id").all() as { action: string }[];
     // Auch der missglückte Versuch steht im Protokoll
     expect(audit.map((a) => a.action)).toEqual(['mail.test', 'mail.settings', 'mail.test']);
@@ -208,5 +227,24 @@ describe('mail settings API', () => {
     const res = await t.req({ method: 'POST', url: '/api/admin/mail/test', cookie: t.token });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({ error: 'BAD_REQUEST', message: 'Die Mail konnte nicht gesendet werden.', details: { detail: reply } });
+  });
+
+  it('a failed test mail logs the original error, the answer stays a fixed sentence', async () => {
+    const lines: string[] = [];
+    const stream = new Writable({
+      write(chunk, _encoding, done) {
+        lines.push(String(chunk));
+        done();
+      },
+    });
+    const refused = () => ({ sendMail: () => Promise.reject(Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:587'), { code: 'ECONNECTION' })) });
+    t = await createTestApp({ config: { publicUrl: undefined, logLevel: 'warn' }, logStream: stream, mailTransport: refused });
+    await put(t, BODY);
+    const res = await t.req({ method: 'POST', url: '/api/admin/mail/test', cookie: t.token });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toBe('Mail-Server nicht erreichbar – Server und Port prüfen.');
+    expect(res.body).not.toContain('ECONNREFUSED');
+    const entries = lines.join('').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { msg?: string; cause?: unknown });
+    expect(entries.find((e) => e.msg === 'Test-Mail nicht gesendet')?.cause).toEqual({ code: 'ECONNECTION', message: 'connect ECONNREFUSED 10.0.0.1:587' });
   });
 });

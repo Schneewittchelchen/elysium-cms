@@ -33,13 +33,15 @@ export interface FoundLink {
   expiresAt: string;
 }
 
-/** Neuer Link: Ältere offene Links derselben Art für diese Person gelten nicht mehr. Gibt das Token zurück (nur für die Mail). */
+/**
+ * Neuer Link – ältere offene Links derselben Art gelten weiter, bis die Mail mit dem neuen hinaus ist: Danach ruft der
+ * Aufrufer `voidOlderLinks` auf, schlägt der Versand fehl `dropLink`. So nimmt eine fehlgeschlagene Mail niemandem den
+ * Link, den er schon hat. Gibt das Token zurück (nur für die Mail).
+ */
 export function createLink(db: DB, userId: number, kind: LinkKind, createdBy: number | null): string {
   const token = randomToken(32);
   const t = Date.now();
-  const ts = new Date(t).toISOString();
   db.transaction(() => {
-    db.prepare('UPDATE auth_links SET used_at = ? WHERE user_id = ? AND kind = ? AND used_at IS NULL').run(ts, userId, kind);
     // Aufräumen bei Gelegenheit, wie bei abgelaufenen Sitzungen
     const old = new Date(t - KEEP_MS).toISOString();
     db.prepare('DELETE FROM auth_links WHERE expires_at < ? OR used_at < ?').run(old, old);
@@ -47,12 +49,28 @@ export function createLink(db: DB, userId: number, kind: LinkKind, createdBy: nu
       userId,
       kind,
       sha256(token),
-      ts,
+      new Date(t).toISOString(),
       new Date(t + LINK_LIFETIME_MS[kind]).toISOString(),
       createdBy,
     );
   })();
   return token;
+}
+
+/**
+ * Die Mail mit diesem Link ist hinaus: Ältere offene Links derselben Art für diese Person gelten nicht mehr. Nur ältere –
+ * zwei gleichzeitige Anfragen machen so nicht gegenseitig ihre Links ungültig, der neueste bleibt.
+ */
+export function voidOlderLinks(db: DB, token: string): void {
+  db.prepare(
+    `UPDATE auth_links SET used_at = ? WHERE used_at IS NULL
+        AND EXISTS (SELECT 1 FROM auth_links n WHERE n.token_hash = ? AND n.user_id = auth_links.user_id AND n.kind = auth_links.kind AND n.id > auth_links.id)`,
+  ).run(now(), sha256(token));
+}
+
+/** Die Mail mit diesem Link ging nicht hinaus: Er verschwindet wieder, ältere Links gelten weiter */
+export function dropLink(db: DB, token: string): void {
+  db.prepare('DELETE FROM auth_links WHERE token_hash = ?').run(sha256(token));
 }
 
 /** Nur Links, die noch nicht benutzt und nicht abgelaufen sind */

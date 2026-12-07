@@ -1769,5 +1769,12 @@
  "Wohin die Links zum Zurücksetzen und in Einladungen führen.": "Où mènent les liens de réinitialisation et ceux des invitations.",
  "Zurück zur Anmeldung": "Retour à la connexion",
  "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Ce lien a expiré ou a déjà été utilisé.",
- ", ": ", "
+ ", ": ", ",
+ "Adresse für Links (oder ELYSIUM_PUBLIC_URL)": "Adresse des liens (ou ELYSIUM_PUBLIC_URL)",
+ "Das Passwort ist zu einfach": "Le mot de passe est trop simple",
+ "Höchstens 200 Zeichen": "200 caractères maximum",
+ "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "Les liens des e-mails pointent vers localhost – veuillez ajuster l’adresse des liens.",
+ "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "Non configuré – sans chiffrement, les e-mails ne partent que vers un serveur de messagerie local. Veuillez choisir STARTTLS ou TLS.",
+ "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "Défini par des variables d’environnement – il manque : {0}",
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Défini par des variables d’environnement – sans chiffrement (ELYSIUM_SMTP_SECURE=none), les e-mails ne partent que vers un serveur de messagerie local. Veuillez définir starttls ou tls."
 }

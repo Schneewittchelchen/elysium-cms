@@ -4,10 +4,10 @@ import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { hashPassword } from '../lib/crypto';
 import { HttpError, notFound } from '../lib/errors';
-import { createLink, findLink, stillInvited, useLink, voidLinks } from '../auth/links';
-import { destroyUserSessions, revokeUserTokens } from '../auth/session';
+import { createLink, dropLink, findLink, stillInvited, useLink, voidLinks, voidOlderLinks } from '../auth/links';
+import { UI_LANGUAGES, destroyUserSessions, revokeUserTokens } from '../auth/session';
 import { ChallengeStore, WebAuthnError, verifyAssertion } from '../auth/webauthn';
-import { MailError } from '../core/mail';
+import { MailError, mailCause } from '../core/mail';
 import { mailLangOf, resetMail } from '../mail/messages';
 import { assertionSchema, relyingParty, userHandle } from './security';
 import { passwordSchema } from './helpers';
@@ -78,10 +78,16 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
     try {
       await ctx.mail.send(mail);
     } catch (err) {
+      // Nicht hinaus: Der neue Link verschwindet, ein früher geschickter gilt weiter
+      if (db.open) dropLink(db, token);
       const reason = err instanceof MailError ? `${err.message}${err.detail ? ` (${err.detail})` : ''}` : 'Unerwarteter Fehler';
-      ctx.log.warn({ userId: user.id, reason }, 'Mail zum Zurücksetzen des Passworts nicht gesendet');
+      const cause = err instanceof MailError ? mailCause(err) : undefined;
+      ctx.log.warn({ userId: user.id, reason, cause }, 'Mail zum Zurücksetzen des Passworts nicht gesendet');
       if (db.open) ctx.audit({ ip }, 'auth.reset.mail-failed', 'user', user.id, `Mail zum Zurücksetzen des Passworts an ${user.email} nicht gesendet: ${reason}`);
+      return;
     }
+    // Erst jetzt, da die neue Mail hinaus ist, gelten ältere Links zum Zurücksetzen nicht mehr
+    if (db.open) voidOlderLinks(db, token);
   }
 
   app.post('/api/auth/forgot', { config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } }, async (req) => {
@@ -104,10 +110,25 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
     const link = findLink(db, token);
     // Eine Einladung gilt nur, solange das Konto noch keine Anmeldung hat
     if (!link || (link.kind === 'invite' && !stillInvited(db, link.userId))) throw gone();
-    const user = db.prepare('SELECT email, name, is_active FROM users WHERE id = ?').get(link.userId) as { email: string; name: string; is_active: number };
+    // Sprache wie die der Mail: die der Person, bei einer Einladung ohne eigene Wahl die des einladenden Admins
+    const user = db
+      .prepare(
+        `SELECT u.email, u.name, u.is_active,
+                COALESCE(u.ui_language, CASE WHEN l.kind = 'invite' THEN (SELECT c.ui_language FROM users c WHERE c.id = l.created_by) END) AS lang
+           FROM auth_links l JOIN users u ON u.id = l.user_id WHERE l.id = ?`,
+      )
+      .get(link.id) as { email: string; name: string; is_active: number; lang: string | null };
     // Einladungen betrifft das nicht: Ein eingeladenes Konto hat noch keine Passkeys
     const credentials = link.kind === 'reset' ? passkeysOf(link.userId) : [];
-    const info = { kind: link.kind, email: maskEmail(user.email), name: user.name, passkey: credentials.length > 0, inactive: !user.is_active };
+    const info = {
+      kind: link.kind,
+      email: maskEmail(user.email),
+      name: user.name,
+      passkey: credentials.length > 0,
+      inactive: !user.is_active,
+      // Die Seite erscheint in der Sprache der Mail (null: keine Wahl – dann Deutsch wie die Mail)
+      uiLanguage: user.lang && (UI_LANGUAGES as readonly string[]).includes(user.lang) ? user.lang : null,
+    };
     if (!credentials.length) return info;
     // Ein GET von derselben Adresse nennt meist keinen Origin – dann nimmt der Browser seine eigene Adresse (geprüft wird beim Setzen)
     const rpId = req.headers.origin ? relyingParty(ctx, req).rpId : undefined;

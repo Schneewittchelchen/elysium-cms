@@ -14,5 +14,6 @@
   "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "アカウントはまだ管理者による有効化が必要です。有効化されるとログインできるようになります。",
   "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "この招待に心当たりがない場合は、このメールを無視してください。",
   "Test-Mail von {site}": "{site} からのテストメール",
-  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "{site} からのメール送信は正常に動作しています。このテストメールは削除してかまいません。"
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "{site} からのメール送信は正常に動作しています。このテストメールは削除してかまいません。",
+  "Links in Mails führen zu {url}": "メール内のリンクの宛先は {url} です"
 }

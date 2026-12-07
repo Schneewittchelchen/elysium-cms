@@ -8,6 +8,7 @@ import { ApiError, errorMessage, fieldErrors, http } from '../lib/api';
 import { loadSession, session } from '../lib/session';
 import { getPasskey, passkeyProblem, type RequestOptions } from '../lib/passkeys';
 import { toast } from '../lib/ui';
+import { applyUiLanguage, hasUiLanguageChoice } from '../lib/i18n';
 
 /**
  * Passwort setzen über einen Link aus einer Mail: „/reset“ (Passwort vergessen, vom Admin geschickt) und „/invite“
@@ -22,6 +23,8 @@ interface LinkInfo {
   passkey: boolean;
   /** Das Konto ist noch nicht freigeschaltet */
   inactive: boolean;
+  /** Sprache der Mail (null: keine eigene Wahl – Deutsch) */
+  uiLanguage: string | null;
   publicKey?: { id: string; publicKey: RequestOptions };
 }
 
@@ -71,7 +74,12 @@ let done = false;
 async function load() {
   if (!token) return void (state.value = 'gone');
   try {
-    info.value = await http.get<LinkInfo>(`/api/auth/link?token=${encodeURIComponent(token)}`);
+    const fresh = await http.get<LinkInfo>(`/api/auth/link?token=${encodeURIComponent(token)}`);
+    // Die Seite in der Sprache der Mail – nur, solange sich der Browser noch keine Sprache gemerkt hat. Die Wahl wird
+    // gespeichert, bevor die Seite neu lädt: Danach (und auf der Anmeldeseite) gilt sie, ein zweites Neuladen gibt es nicht.
+    // Das Token übersteht das Neuladen (sessionStorage).
+    if (!hasUiLanguageChoice() && applyUiLanguage(fresh.uiLanguage)) return;
+    info.value = fresh;
     state.value = 'ready';
   } catch (err) {
     if (err instanceof ApiError && err.status === 410) {
@@ -91,6 +99,14 @@ function retry() {
   void load();
 }
 
+/** Regeln für Passwörter wie auf dem Server (passwordSchema): 10 bis 200 Zeichen, mindestens 5 verschiedene */
+function passwordProblem(password: string): string | null {
+  if (password.length < 10) return 'Mindestens 10 Zeichen';
+  if (password.length > 200) return 'Höchstens 200 Zeichen';
+  if (new Set(password).size < 5) return 'Das Passwort ist zu einfach';
+  return null;
+}
+
 const site = computed(() => session.siteName || 'Elysium CMS');
 const heading = computed(() => (info.value?.kind === 'invite' ? `Willkommen bei ${site.value}` : 'Neues Passwort'));
 
@@ -98,9 +114,10 @@ async function submit() {
   if (busy.value || done || !info.value) return;
   error.value = '';
   form.errors = {};
-  // Vorher prüfen, was sich prüfen lässt – sonst bestätigt man den Passkey umsonst
-  if (form.next.length < 10) {
-    form.errors = { next: 'Mindestens 10 Zeichen.' };
+  // Vorher prüfen, was sich prüfen lässt (dieselben Regeln wie auf dem Server) – sonst bestätigt man den Passkey umsonst
+  const rule = passwordProblem(form.next);
+  if (rule) {
+    form.errors = { next: rule };
     return;
   }
   if (form.next !== form.confirm) {

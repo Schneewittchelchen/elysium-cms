@@ -32,6 +32,7 @@ const T = {
   inviteIgnore: 'Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.',
   testSubject: 'Test-Mail von {site}',
   testBody: 'der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.',
+  testLinks: 'Links in Mails führen zu {url}',
 } as const;
 
 /** Alle deutschen Schlüssel – jede Sprachdatei muss genau diese enthalten (geprüft im Test) */
@@ -140,14 +141,14 @@ export function inviteMail(p: {
   });
 }
 
-/** Test-Mail aus den Einstellungen */
-export function testMail(p: { lang: MailLang; to: string; siteName: string }): OutgoingMail {
+/** Test-Mail aus den Einstellungen – nennt die Adresse, zu der Links in Mails führen (fehlt sie, entfällt die Zeile) */
+export function testMail(p: { lang: MailLang; to: string; siteName: string; baseUrl?: string | null }): OutgoingMail {
   const t = translator(p.lang);
   const vars = { site: p.siteName };
   return render(p.to, {
     lang: p.lang,
     subject: t.text(T.testSubject, vars),
-    before: [both(t, T.helloPlain), both(t, T.testBody, vars)],
+    before: [both(t, T.helloPlain), both(t, T.testBody, vars), ...(p.baseUrl ? [both(t, T.testLinks, { url: p.baseUrl })] : [])],
     after: [],
   });
 }

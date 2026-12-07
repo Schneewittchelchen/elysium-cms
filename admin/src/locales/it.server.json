@@ -152,5 +152,6 @@
  "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "Con un invito, la persona imposta da sé la propria password.",
  "Passwort fehlt": "Manca la password",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Questa persona ha già una password – inviale invece un link per reimpostarla.",
- "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Questa persona non ha ancora accettato l’invito – invialo di nuovo."
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Questa persona non ha ancora accettato l’invito – invialo di nuovo.",
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "Il server di posta non offre la crittografia STARTTLS – controlla crittografia e porta (TLS di solito porta 465, STARTTLS di solito 587)."
 }

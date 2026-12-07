@@ -152,5 +152,6 @@
  "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "With an invitation, the person sets their own password.",
  "Passwort fehlt": "Password is missing",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "This person already has a password – send them a reset link instead.",
- "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "This person hasn’t accepted the invitation yet – resend the invitation instead."
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "This person hasn’t accepted the invitation yet – resend the invitation instead.",
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "The mail server doesn’t offer STARTTLS encryption – check the encryption and port (TLS usually port 465, STARTTLS usually 587)."
 }

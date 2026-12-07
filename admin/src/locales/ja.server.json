@@ -152,5 +152,6 @@
  "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "招待の場合、パスワードは本人が設定します。",
  "Passwort fehlt": "パスワードがありません",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "この人はすでにパスワードを設定しています。代わりにリセット用のリンクを送信してください。",
- "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "この人はまだ招待を承諾していません。代わりに招待を再送信してください。"
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "この人はまだ招待を承諾していません。代わりに招待を再送信してください。",
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "メールサーバーが STARTTLS による暗号化に対応していません。暗号化方式とポートを確認してください（TLS は通常ポート 465、STARTTLS は通常 587）。"
 }

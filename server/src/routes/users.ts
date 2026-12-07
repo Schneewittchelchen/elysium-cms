@@ -7,8 +7,8 @@ import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { ALL, grants } from '../auth/permissions';
 import { authOf, guard } from '../auth/guard';
 import { UI_LANGUAGES, destroyUserSessions, revokeUserTokens, type AuthContext } from '../auth/session';
-import { INVITED_PASSWORD, createLink, stillInvited, voidLinks } from '../auth/links';
-import { MailError, type OutgoingMail } from '../core/mail';
+import { INVITED_PASSWORD, createLink, dropLink, stillInvited, voidLinks, voidOlderLinks } from '../auth/links';
+import { MailError, mailCause, type OutgoingMail } from '../core/mail';
 import { inviteMail, mailLangOf, resetMail } from '../mail/messages';
 import { emailSchema, parseId, passwordSchema } from './helpers';
 
@@ -197,13 +197,20 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       // Unerwarteter Fehler (kein Mail-Fehler): Er geht als 500 hinaus – das Konto bzw. der Link besteht dann schon
       if (!(err instanceof MailError)) throw err;
       const reason = `${err.message}${err.detail ? ` (${err.detail})` : ''}`;
-      ctx.log.warn({ userId, reason }, 'Mail aus der Benutzerverwaltung nicht gesendet');
+      // Der ursprüngliche Fehler (Code und Text) nur ins Log – hilft, wenn der Mail-Server selbst nichts geantwortet hat
+      ctx.log.warn({ userId, reason, cause: mailCause(err) }, 'Mail aus der Benutzerverwaltung nicht gesendet');
       ctx.audit(req, action, 'user', userId, summary(`nicht gesendet: ${reason}`));
       return { mailSent: false, mailError: err.message };
     }
     ctx.audit(req, action, 'user', userId, summary('gesendet'));
     return { mailSent: true };
   }
+
+  /**
+   * Nach dem Versand eines neuen Links: Ist die Mail hinaus, gelten ältere Links derselben Art nicht mehr; sonst
+   * verschwindet der neue, und der zuletzt geschickte gilt weiter.
+   */
+  const settleLink = (token: string, result: MailResult) => (result.mailSent ? voidOlderLinks(db, token) : dropLink(db, token));
 
   type MailTarget = { id: number; email: string; name: string; is_active: number; ui_language: string | null };
 
@@ -252,7 +259,8 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     })();
     ctx.audit(req, 'user.create', 'user', id, `Benutzer ${input.email} angelegt${token ? ' und eingeladen' : ''}`);
     if (!token) return { id };
-    // Schlägt der Versand fehl, bleibt das Konto: Die Einladung lässt sich erneut senden
+    // Schlägt der Versand fehl, bleibt das Konto: Die Einladung lässt sich erneut senden. Ältere Links gibt es hier
+    // nicht – der neue bleibt also stehen, damit die Liste die Einladung als offen zeigt (erneut senden ersetzt ihn)
     const target = { id, email: input.email, name: input.name, is_active: input.isActive ? 1 : 0, ui_language: input.uiLanguage ?? null };
     return { id, ...(await sendInvite(req, auth, target, token, false)) };
   });
@@ -267,7 +275,9 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!ctx.mail.configured()) throw badRequest('Der Mail-Versand ist nicht eingerichtet.');
     if (!stillInvited(db, id)) throw conflict('Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.');
     const token = createLink(db, id, 'invite', auth.user.id);
-    return { ok: true, ...(await sendInvite(req, auth, user, token, true)) };
+    const result = await sendInvite(req, auth, user, token, true);
+    settleLink(token, result);
+    return { ok: true, ...result };
   });
 
   /** Link zum Zurücksetzen per Mail – statt das Passwort selbst festzulegen. Dieselben Prüfungen wie beim Ändern. */
@@ -290,7 +300,9 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       siteName: ctx.settings.site().name,
       url: `${ctx.mail.baseUrl()!}/admin/reset?token=${token}`,
     });
-    return { ok: true, ...(await deliver(req, id, mail, 'user.reset-link', (result) => `Link zum Zurücksetzen des Passworts an ${user.email} ${result}`)) };
+    const result = await deliver(req, id, mail, 'user.reset-link', (r) => `Link zum Zurücksetzen des Passworts an ${user.email} ${r}`);
+    settleLink(token, result);
+    return { ok: true, ...result };
   });
 
   // Ohne Defaults: fehlende Felder bleiben unverändert (statt Rollen zu leeren / zu reaktivieren)

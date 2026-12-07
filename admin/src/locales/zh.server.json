@@ -152,5 +152,6 @@
  "Bei einer Einladung legt die Person ihr Passwort selbst fest.": "通过邀请时，由对方自行设置密码。",
  "Passwort fehlt": "缺少密码",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "此人已有密码——请改为发送重置链接。",
- "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "此人尚未接受邀请——请改为重新发送邀请。"
+ "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "此人尚未接受邀请——请改为重新发送邀请。",
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "邮件服务器不支持 STARTTLS 加密——请检查加密方式和端口（TLS 通常使用 465 端口，STARTTLS 通常使用 587）。"
 }

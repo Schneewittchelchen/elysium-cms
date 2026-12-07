@@ -24,6 +24,8 @@ interface MailView {
   passwordSet: boolean;
   baseUrl: string | null;
   baseUrlFromEnv: boolean;
+  /** Unverschlüsselt an einen fremden Server – Elysium CMS sendet so nicht */
+  plainTextRefused: boolean;
 }
 
 /** Üblicher Port je Verschlüsselung – wechselt mit, solange der Port noch der übliche der vorigen Wahl ist */
@@ -85,14 +87,27 @@ const passwordPlaceholder = computed(() => (view.value?.passwordSet && !hostChan
 const status = computed(() => {
   const v = view.value;
   if (!v) return null;
+  // Trennzeichen je Sprache (Japanisch und Chinesisch: „、“)
+  const list = (items: string[]) => items.filter(Boolean).join(t(', '));
+  if (v.plainTextRefused) {
+    const text =
+      v.source === 'env'
+        ? 'Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.'
+        : 'Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.';
+    return { ok: false, text };
+  }
+  if (!v.configured && v.source === 'env') {
+    // Die Felder sind gesperrt – also die Variablen nennen, die fehlen (die Adresse für Links lässt sich auch unten eintragen)
+    const missing = list([!v.smtp?.fromAddress ? 'ELYSIUM_MAIL_FROM' : '', !v.baseUrl ? 'Adresse für Links (oder ELYSIUM_PUBLIC_URL)' : '']);
+    return { ok: false, text: `Über Umgebungsvariablen gesetzt – es fehlt: ${missing}` };
+  }
   if (!v.configured) {
-    const missing = [
+    const missing = list([
       !v.smtp?.host ? 'Server für ausgehende Mails (SMTP)' : '',
       !v.smtp?.fromAddress ? 'Absender-Adresse' : '',
       !v.baseUrl ? 'Adresse für Links' : '',
-    ].filter(Boolean);
-    // Trennzeichen je Sprache (Japanisch und Chinesisch: „、“)
-    return { ok: false, text: `Nicht eingerichtet – es fehlt: ${missing.join(t(', '))}` };
+    ]);
+    return { ok: false, text: `Nicht eingerichtet – es fehlt: ${missing}` };
   }
   return { ok: true, text: v.source === 'env' ? 'Über Umgebungsvariablen gesetzt' : 'Eingerichtet' };
 });
@@ -252,7 +267,8 @@ async function sendTest() {
               <input id="mail-base-url" v-model="draft.baseUrl" class="input input-mono" maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://cms.example.com" :readonly="view.baseUrlFromEnv" />
             </FieldWrap>
             <p v-if="localLinks" class="flex gap-2.5 rounded-[10px] bg-draft-soft px-4 py-3 text-[14px] text-ink-2" role="alert">
-              <PhWarning :size="17" class="mt-px shrink-0 text-draft" /> Links in Mails zeigen auf localhost – ELYSIUM_PUBLIC_URL anpassen.
+              <PhWarning :size="17" class="mt-px shrink-0 text-draft" />
+              {{ view.baseUrlFromEnv ? 'Links in Mails zeigen auf localhost – ELYSIUM_PUBLIC_URL anpassen.' : 'Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.' }}
             </p>
           </div>
         </section>

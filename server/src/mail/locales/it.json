@@ -14,5 +14,6 @@
   "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Il tuo account deve ancora essere attivato da un amministratore. Dopodiché potrai accedere.",
   "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "Se non ti aspettavi questo invito, ignora semplicemente questa email.",
   "Test-Mail von {site}": "Email di prova da {site}",
-  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "L’invio di email da {site} funziona. Puoi semplicemente eliminare questa email di prova."
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "L’invio di email da {site} funziona. Puoi semplicemente eliminare questa email di prova.",
+  "Links in Mails führen zu {url}": "I link nelle email portano a {url}"
 }
