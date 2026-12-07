@@ -312,23 +312,42 @@ describe('Link zum Zurücksetzen aus der Benutzerverwaltung', () => {
     expect((await getLink(token)).json()).toMatchObject({ kind: 'reset' });
     expect((await useToken(token)).statusCode).toBe(200);
     expect((await login('eva@example.com', NEW_PASSWORD)).statusCode).toBe(200);
-    const audit = t.ctx.db.prepare("SELECT summary FROM audit_log WHERE action = 'user.reset-link'").get() as { summary: string };
+    // Wie bei „Passwort vergessen“ ohne Urheber am Link – wer ihn ausgelöst hat, steht im Aktivitätsprotokoll
+    expect(t.ctx.db.prepare("SELECT created_by FROM auth_links WHERE kind = 'reset'").get()).toEqual({ created_by: null });
+    const audit = t.ctx.db.prepare("SELECT user_id, summary FROM audit_log WHERE action = 'user.reset-link'").get() as { user_id: number; summary: string };
+    expect(audit.user_id).toBe(userRow(ADMIN.email)!.id);
     expect(audit.summary).toContain('eva@example.com');
     expect(audit.summary).not.toContain(token);
   });
 
-  it('is refused for open invitations and without mail setup', async () => {
+  it('is refused for open invitations, unknown people and the own account', async () => {
     await setup();
     const { id } = await invite();
-    expect((await api('POST', `/api/admin/users/${id}/reset-link`, {})).statusCode).toBe(409);
-    expect(t.ctx.db.prepare("SELECT COUNT(*) AS c FROM auth_links WHERE kind = 'reset'").get()).toEqual({ c: 0 });
+    const res = await api('POST', `/api/admin/users/${id}/reset-link`, {});
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ message: 'Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.' });
     expect((await api('POST', '/api/admin/users/9999/reset-link', {})).statusCode).toBe(404);
+    const own = await api('POST', `/api/admin/users/${userRow(ADMIN.email)!.id}/reset-link`, {});
+    expect(own.statusCode).toBe(400);
+    expect(own.json()).toMatchObject({ message: 'Dein eigenes Passwort änderst du im Profil – mit deinem aktuellen Passwort.' });
+    expect(t.ctx.db.prepare("SELECT COUNT(*) AS c FROM auth_links WHERE kind = 'reset'").get()).toEqual({ c: 0 });
+    expect(mailsTo(ADMIN.email)).toHaveLength(0);
+  });
 
-    await t.close();
-    t = await createTestApp({ mail: 'capture', config: { publicUrl: PUBLIC } });
-    const ada = userRow(ADMIN.email)!.id;
-    expect((await api('POST', `/api/admin/users/${ada}/reset-link`, {})).statusCode).toBe(400);
-    expect(t.mails).toHaveLength(0);
+  it('reset link and resend need mail setup', async () => {
+    await setup();
+    const { id: bea } = await invite();
+    const eva = await createUser('eva@example.com', [await role('Ansehen', ['pages.view'])]);
+    // Mail-Versand wieder abgeschaltet (Einstellungen geleert)
+    t.ctx.settings.set('mail', {});
+    expect(t.ctx.mail.configured()).toBe(false);
+    for (const url of [`/api/admin/users/${eva}/reset-link`, `/api/admin/users/${bea}/invite`]) {
+      const res = await api('POST', url, {});
+      expect(res.statusCode, url).toBe(400);
+      expect(res.json()).toMatchObject({ message: 'Der Mail-Versand ist nicht eingerichtet.' });
+    }
+    expect(t.mails).toHaveLength(1);
+    expect(t.ctx.db.prepare('SELECT COUNT(*) AS c FROM auth_links').get()).toEqual({ c: 1 });
   });
 
   it('a manager restricted to a page area only reaches people in that area', async () => {

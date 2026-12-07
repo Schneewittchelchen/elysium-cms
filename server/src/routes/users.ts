@@ -194,6 +194,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     try {
       await ctx.mail.send(mail);
     } catch (err) {
+      // Unerwarteter Fehler (kein Mail-Fehler): Er geht als 500 hinaus – das Konto bzw. der Link besteht dann schon
       if (!(err instanceof MailError)) throw err;
       const reason = `${err.message}${err.detail ? ` (${err.detail})` : ''}`;
       ctx.log.warn({ userId, reason }, 'Mail aus der Benutzerverwaltung nicht gesendet');
@@ -227,8 +228,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       (result) => `Einladung an ${user.email}${again ? ' erneut' : ''} ${result}`,
     );
 
-  const mailTarget = (id: number) =>
-    db.prepare('SELECT id, email, name, is_active, ui_language, password_hash FROM users WHERE id = ?').get(id) as (MailTarget & { password_hash: string }) | undefined;
+  const mailTarget = (id: number) => db.prepare('SELECT id, email, name, is_active, ui_language FROM users WHERE id = ?').get(id) as MailTarget | undefined;
 
   app.post('/api/admin/users', { preHandler: guard('users.manage') }, async (req) => {
     const auth = authOf(req);
@@ -279,8 +279,10 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     assertCanManageUser(auth, id);
     if (id === auth.user.id) throw badRequest('Dein eigenes Passwort änderst du im Profil – mit deinem aktuellen Passwort.');
     if (!ctx.mail.configured()) throw badRequest('Der Mail-Versand ist nicht eingerichtet.');
-    if (user.password_hash === INVITED_PASSWORD) throw conflict('Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.');
-    const token = createLink(db, id, 'reset', auth.user.id);
+    // Dieselbe Regel wie beim erneuten Einladen, nur umgekehrt: Jedes Konto bekommt genau eins von beiden
+    if (stillInvited(db, id)) throw conflict('Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.');
+    // Wie bei „Passwort vergessen“ ohne Urheber am Link – wer ihn ausgelöst hat, steht im Aktivitätsprotokoll
+    const token = createLink(db, id, 'reset', null);
     const mail = resetMail({
       lang: langFor(auth, user),
       to: user.email,
