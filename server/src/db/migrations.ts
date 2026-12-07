@@ -581,7 +581,8 @@ function backupBefore(db: Database.Database, version: number) {
   db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
 }
 
-export function migrate(db: Database.Database) {
+/** Bringt die Datenbank auf den neuesten Stand – mit `upTo` nur bis zu dieser Version (für Tests, die eine ältere nachbauen) */
+export function migrate(db: Database.Database, upTo = Infinity) {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -591,7 +592,7 @@ export function migrate(db: Database.Database) {
     (db.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]).map((r) => r.version),
   );
   for (const m of migrations) {
-    if (applied.has(m.version)) continue;
+    if (applied.has(m.version) || m.version > upTo) continue;
     if (m.rebuild) {
       backupBefore(db, m.version);
       // DROP TABLE würde sonst die ON-DELETE-Regeln auslösen; lässt sich nur außerhalb einer Transaktion umschalten
