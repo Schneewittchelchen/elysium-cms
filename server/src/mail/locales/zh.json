@@ -12,7 +12,7 @@
   "Einladung annehmen": "接受邀请",
   "Der Link gilt 7 Tage.": "该链接在 7 天内有效。",
   "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "你的账户还需要管理员启用，启用后即可登录。",
-  "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "如果你不认识这份邀请，忽略这封邮件即可。",
+  "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "如果你没有预料到这份邀请，忽略这封邮件即可。",
   "Test-Mail von {site}": "来自 {site} 的测试邮件",
   "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "{site} 的邮件发送功能正常。你可以直接删除这封测试邮件。"
 }

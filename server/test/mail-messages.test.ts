@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { UI_LANGUAGES } from '../src/auth/session';
 import { MAIL_KEYS, inviteMail, mailLangOf, resetMail, testMail } from '../src/mail/messages';
 
@@ -70,11 +70,33 @@ describe('Mail-Texte', () => {
     const reset = resetMail({ ...RESET, lang: 'en' });
     expect(reset.subject).toBe('New password for Meine Seite');
     expect(reset.html).toContain('<html lang="en">');
-    expect(inviteMail({ ...INVITE, lang: 'fr' }).text).toContain('Ada Admin');
+    expect(inviteMail({ ...INVITE, lang: 'fr' }).text).toContain('Ada Admin vous invite à rejoindre Meine Seite.');
     const test = testMail({ lang: 'nl', to: 'ada@example.com', siteName: 'Meine Seite' });
     expect(test.to).toBe('ada@example.com');
     expect(test.subject).toContain('Meine Seite');
     expect(test.subject).not.toBe(testMail({ lang: 'de', to: 'ada@example.com', siteName: 'Meine Seite' }).subject);
+  });
+
+  it('keeps placeholders in values literal', () => {
+    const reset = resetMail({ ...RESET, lang: 'de', name: 'Eve {site}' });
+    expect(reset.text).toContain('Hallo Eve {site},');
+    expect(reset.html).toContain('Hallo Eve {site},');
+  });
+
+  it('uses German for a key missing in a language file', async () => {
+    const en = JSON.parse(fs.readFileSync(path.join(LOCALES, 'en.json'), 'utf8')) as Record<string, string>;
+    delete en['Der Link gilt eine Stunde und funktioniert nur einmal.'];
+    vi.resetModules();
+    vi.doMock('../src/mail/locales/en.json', () => ({ default: en }));
+    try {
+      const fresh = await import('../src/mail/messages');
+      const reset = fresh.resetMail({ ...RESET, lang: 'en' });
+      expect(reset.text).toContain('Der Link gilt eine Stunde und funktioniert nur einmal.');
+      expect(reset.subject).toBe('New password for Meine Seite');
+    } finally {
+      vi.doUnmock('../src/mail/locales/en.json');
+      vi.resetModules();
+    }
   });
 
   it('falls back to German', () => {
