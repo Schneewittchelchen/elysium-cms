@@ -1,0 +1,181 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { ADMIN, createTestApp, type TestApp } from './helpers';
+import type { SmtpConfig } from '../src/core/mail';
+
+const BODY = {
+  host: 'smtp.example.com',
+  port: 587,
+  security: 'starttls',
+  user: 'cms',
+  password: 'sehr-geheimes-mailpasswort',
+  fromAddress: 'cms@example.com',
+  fromName: 'Elysium',
+  baseUrl: 'https://cms.example.com',
+};
+const ENV_SMTP: SmtpConfig = { host: 'smtp.env.example', port: 465, security: 'tls', user: 'env', password: 'env-geheim', fromAddress: 'env@example.com', fromName: null };
+
+let t: TestApp | null = null;
+afterEach(async () => {
+  await t?.close();
+  t = null;
+});
+
+const get = (app: TestApp, cookie = app.token) => app.req({ method: 'GET', url: '/api/admin/mail', cookie });
+const put = (app: TestApp, payload: unknown, cookie = app.token) => app.req({ method: 'PUT', url: '/api/admin/mail', payload: payload as object, cookie });
+
+describe('mail settings API', () => {
+  it('GET never returns the password', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    const before = await get(t);
+    expect(before.statusCode).toBe(200);
+    expect(before.json()).toEqual({ source: 'none', configured: false, smtp: null, passwordSet: false, baseUrl: null, baseUrlFromEnv: false });
+
+    const saved = await put(t, BODY);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.body).not.toContain(BODY.password);
+    const res = await get(t);
+    expect(res.body).not.toContain(BODY.password);
+    expect(res.json()).toEqual({
+      source: 'settings',
+      configured: true,
+      smtp: { host: 'smtp.example.com', port: 587, security: 'starttls', user: 'cms', fromAddress: 'cms@example.com', fromName: 'Elysium' },
+      passwordSet: true,
+      baseUrl: 'https://cms.example.com',
+      baseUrlFromEnv: false,
+    });
+  });
+
+  it('PUT without password keeps it', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    await put(t, BODY);
+    const { password: _, ...withoutPassword } = BODY;
+    expect((await put(t, { ...withoutPassword, port: 2525, fromName: 'Neu' })).statusCode).toBe(200);
+    expect(t.ctx.mail.smtp()).toMatchObject({ port: 2525, fromName: 'Neu', password: BODY.password });
+    // null löscht es
+    expect((await put(t, { ...withoutPassword, password: null })).statusCode).toBe(200);
+    expect(t.ctx.mail.smtp()?.password).toBeNull();
+    expect((await get(t)).json().passwordSet).toBe(false);
+  });
+
+  it('a new server needs the password again', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    await put(t, BODY);
+    const { password: _, ...withoutPassword } = BODY;
+    // Sonst ginge das gespeicherte Passwort an einen anderen Server
+    expect((await put(t, { ...withoutPassword, host: 'mail.other.example' })).statusCode).toBe(200);
+    expect(t.ctx.mail.smtp()).toMatchObject({ host: 'mail.other.example', password: null });
+  });
+
+  it('PUT with env config only changes baseUrl', async () => {
+    t = await createTestApp({ config: { smtp: ENV_SMTP, publicUrl: undefined } });
+    const res = await put(t, BODY);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toBe('Die Werte für den Mail-Server kommen aus Umgebungsvariablen und lassen sich hier nicht ändern.');
+    expect(t.ctx.mail.baseUrl()).toBeNull();
+
+    expect((await put(t, { baseUrl: 'https://cms.example.com/' })).statusCode).toBe(200);
+    const view = (await get(t)).json();
+    expect(view).toMatchObject({ source: 'env', configured: true, passwordSet: true, baseUrl: 'https://cms.example.com', baseUrlFromEnv: false });
+    expect(view.smtp).toEqual({ host: 'smtp.env.example', port: 465, security: 'tls', user: 'env', fromAddress: 'env@example.com', fromName: null });
+    expect(JSON.stringify(view)).not.toContain('env-geheim');
+    // Die gespeicherten SMTP-Werte bleiben, wie sie sind (hier: keine)
+    expect(t.ctx.settings.get<Record<string, unknown>>('mail', {})).toEqual({ baseUrl: 'https://cms.example.com' });
+  });
+
+  it('base URL from the environment cannot be changed here', async () => {
+    t = await createTestApp({ config: { publicUrl: 'https://public.example' } });
+    expect((await get(t)).json()).toMatchObject({ baseUrl: 'https://public.example', baseUrlFromEnv: true });
+    const res = await put(t, BODY);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toBe('Die Adresse für Links kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL und lässt sich hier nicht ändern.');
+    const { baseUrl: _, ...withoutBaseUrl } = BODY;
+    expect((await put(t, withoutBaseUrl)).statusCode).toBe(200);
+    expect((await get(t)).json()).toMatchObject({ configured: true, baseUrl: 'https://public.example' });
+  });
+
+  it('validates the values', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    const invalid = async (patch: Record<string, unknown>, field: string) => {
+      const res = await put(t!, { ...BODY, ...patch });
+      expect(res.statusCode, JSON.stringify(patch)).toBe(422);
+      expect(Object.keys(res.json().details.fields), JSON.stringify(patch)).toContain(field);
+    };
+    // Zeilenumbrüche würden im Mail-Kopf zu neuen Kopfzeilen
+    await invalid({ host: 'smtp.example.com\r\nX: y' }, 'host');
+    await invalid({ user: 'cms\nX' }, 'user');
+    await invalid({ password: 'a\rb' }, 'password');
+    await invalid({ fromName: 'Elysium\r\nBcc: x@example.com' }, 'fromName');
+    await invalid({ fromAddress: 'cms@example.com\r\nBcc: x@example.com' }, 'fromAddress');
+    await invalid({ baseUrl: 'https://cms.example.com\n/x' }, 'baseUrl');
+    await invalid({ fromAddress: 'keine-adresse' }, 'fromAddress');
+    await invalid({ port: 0 }, 'port');
+    await invalid({ port: 65536 }, 'port');
+    await invalid({ security: 'ssl' }, 'security');
+    await invalid({ baseUrl: 'ftp://cms.example.com' }, 'baseUrl');
+    await invalid({ baseUrl: 'https://cms.example.com/?x=1' }, 'baseUrl');
+    await invalid({ host: '' }, 'host');
+    expect(t.ctx.settings.get('mail', null)).toBeNull();
+
+    // Unverschlüsselt nur zu einem lokalen Mail-Server – schon beim Speichern
+    const plain = await put(t, { ...BODY, security: 'none' });
+    expect(plain.statusCode).toBe(400);
+    expect(plain.json().message).toMatch(/^Ohne Verschlüsselung/);
+    expect((await put(t, { ...BODY, host: 'mailpit', port: 1025, security: 'none', user: null, password: null })).statusCode).toBe(200);
+
+    // Schrägstrich am Ende fällt weg, leere Felder werden zu null
+    expect((await put(t, { ...BODY, baseUrl: 'https://cms.example.com/elysium/', user: '', fromName: '' })).statusCode).toBe(200);
+    expect((await get(t)).json()).toMatchObject({ baseUrl: 'https://cms.example.com/elysium', smtp: { user: null, fromName: null } });
+    expect((await put(t, { ...BODY, baseUrl: null })).statusCode).toBe(200);
+    expect((await get(t)).json()).toMatchObject({ baseUrl: null, configured: false });
+  });
+
+  it('meta reports mail only when complete', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    const meta = async () => (await t!.req({ method: 'GET', url: '/api/meta' })).json().mail;
+    expect(await meta()).toBe(false);
+    await put(t, { ...BODY, baseUrl: null });
+    expect(await meta()).toBe(false);
+    await put(t, BODY);
+    expect(await meta()).toBe(true);
+  });
+
+  it('needs settings.manage', async () => {
+    t = await createTestApp();
+    const role = (await t.req({ method: 'POST', url: '/api/admin/roles', payload: { name: 'Schreiben', permissions: ['pages.view', 'pages.edit'] }, cookie: t.token })).json() as { id: number };
+    await t.req({ method: 'POST', url: '/api/admin/users', payload: { name: 'Eva Editor', email: 'eva@example.com', password: 'auch-geheim-456', roleIds: [role.id] }, cookie: t.token });
+    const eva = await t.login('eva@example.com', 'auch-geheim-456');
+    expect((await get(t, eva)).statusCode).toBe(403);
+    expect((await put(t, BODY, eva)).statusCode).toBe(403);
+    expect((await t.req({ method: 'POST', url: '/api/admin/mail/test', cookie: eva })).statusCode).toBe(403);
+    expect((await get(t, '')).statusCode).toBe(401);
+  });
+
+  it('test mail goes to me', async () => {
+    t = await createTestApp({ mail: 'capture', config: { publicUrl: undefined } });
+    // Ohne Einrichtung: klare Meldung statt Versand
+    const missing = await t.req({ method: 'POST', url: '/api/admin/mail/test', cookie: t.token });
+    expect(missing.statusCode).toBe(400);
+    expect(missing.json().message).toBe('Der Mail-Versand ist nicht eingerichtet.');
+
+    await put(t, BODY);
+    // In der Sprache der Person, die angemeldet ist
+    t.ctx.db.prepare('UPDATE users SET ui_language = ? WHERE email = ?').run('en', ADMIN.email);
+    const res = await t.req({ method: 'POST', url: '/api/admin/mail/test', cookie: t.token });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true });
+    expect(t.mails).toHaveLength(1);
+    expect(t.mails[0]).toMatchObject({ to: ADMIN.email, subject: 'Test email from Testseite', from: '"Elysium" <cms@example.com>' });
+    const audit = t.ctx.db.prepare("SELECT action FROM audit_log WHERE action LIKE 'mail.%' ORDER BY id").all() as { action: string }[];
+    // Auch der missglückte Versuch steht im Protokoll
+    expect(audit.map((a) => a.action)).toEqual(['mail.test', 'mail.settings', 'mail.test']);
+  });
+
+  it('test mail reports the server reply separately', async () => {
+    const reply = '550 5.7.1 Sender address rejected';
+    t = await createTestApp({ config: { publicUrl: undefined }, mailTransport: () => ({ sendMail: () => Promise.reject(Object.assign(new Error('rejected'), { code: 'EENVELOPE', response: reply })) }) });
+    await put(t, BODY);
+    const res = await t.req({ method: 'POST', url: '/api/admin/mail/test', cookie: t.token });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: 'BAD_REQUEST', message: 'Die Mail konnte nicht gesendet werden.', details: { detail: reply } });
+  });
+});

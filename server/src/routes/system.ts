@@ -53,6 +53,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     brandColor: ctx.settings.site().brandColor,
     ...branding(),
     version: APP_VERSION,
+    // Mail-Versand eingerichtet: Davon hängt ab, ob die Anmeldeseite „Passwort vergessen?“ zeigt
+    mail: ctx.mail.configured(),
   }));
 
   // Für alle Angemeldeten: Basisinfos zur Website (z. B. Frontend-Links im Editor)

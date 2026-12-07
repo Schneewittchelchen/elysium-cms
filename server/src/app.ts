@@ -31,6 +31,7 @@ import { recordRoutes } from './routes/records';
 import { moduleRoutes } from './routes/modules';
 import { trashRoutes } from './routes/trash';
 import { systemRoutes } from './routes/system';
+import { mailRoutes } from './routes/mail';
 import { updateRoutes } from './routes/updates';
 import { deliveryRoutes } from './routes/delivery';
 import { uploadRoutes } from './routes/uploads';
@@ -270,6 +271,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await moduleRoutes(app, ctx);
   await trashRoutes(app, ctx);
   await systemRoutes(app, ctx);
+  await mailRoutes(app, ctx);
   await updateRoutes(app, ctx);
   await collabRoutes(app, ctx);
   await qualityRoutes(app, ctx);
