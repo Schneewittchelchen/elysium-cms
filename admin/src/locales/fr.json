@@ -1742,7 +1742,7 @@
  "Keine (nur lokal)": "Aucun (local uniquement)",
  "Kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL.": "Provient de la variable d’environnement ELYSIUM_PUBLIC_URL.",
  "Link senden": "Envoyer le lien",
- "Link zum Zurücksetzen": "Lien de réinitialisation",
+ "Link zum Zurücksetzen": "Envoyer un lien de réinitialisation",
  "Link zum Zurücksetzen an {0} gesendet": "Lien de réinitialisation envoyé à {0}",
  "Links in Mails": "Liens dans les e-mails",
  "Links in Mails zeigen auf localhost – ELYSIUM_PUBLIC_URL anpassen.": "Les liens des e-mails pointent vers localhost – ajustez ELYSIUM_PUBLIC_URL.",
@@ -1768,5 +1768,6 @@
  "Willkommen bei {0}": "Bienvenue sur {0}",
  "Wohin die Links zum Zurücksetzen und in Einladungen führen.": "Où mènent les liens de réinitialisation et ceux des invitations.",
  "Zurück zur Anmeldung": "Retour à la connexion",
- "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Ce lien a expiré ou a déjà été utilisé."
+ "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Ce lien a expiré ou a déjà été utilisé.",
+ ", ": ", "
 }

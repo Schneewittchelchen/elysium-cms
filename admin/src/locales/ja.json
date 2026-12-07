@@ -1768,5 +1768,6 @@
  "Willkommen bei {0}": "{0} へようこそ",
  "Wohin die Links zum Zurücksetzen und in Einladungen führen.": "リセット用リンクと招待のリンクの行き先です。",
  "Zurück zur Anmeldung": "ログインに戻る",
- "Dieser Link ist abgelaufen oder wurde schon benutzt.": "このリンクは有効期限が切れているか、すでに使用されています。"
+ "Dieser Link ist abgelaufen oder wurde schon benutzt.": "このリンクは有効期限が切れているか、すでに使用されています。",
+ ", ": "、"
 }

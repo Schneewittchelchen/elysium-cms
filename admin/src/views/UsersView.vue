@@ -148,7 +148,11 @@ async function resetSecurity(u: AdminUser) {
 }
 
 /** Einladung erneut senden bzw. Link zum Zurücksetzen – ein Fehler beim Versand ändert nichts am Konto */
+/** Mails, die gerade hinausgehen – ein schneller zweiter Klick schickt nichts */
+const sending = new Set<number>();
 async function sendMail(u: AdminUser, kind: 'invite' | 'reset-link') {
+  if (sending.has(u.id)) return;
+  sending.add(u.id);
   try {
     const res = await http.post<{ ok: boolean; mailSent: boolean; mailError?: string }>(`/api/admin/users/${u.id}/${kind}`);
     if (!res.mailSent) toast.error(t(res.mailError ?? ''));
@@ -156,6 +160,8 @@ async function sendMail(u: AdminUser, kind: 'invite' | 'reset-link') {
     await load();
   } catch (err) {
     toast.error(errorMessage(err));
+  } finally {
+    sending.delete(u.id);
   }
 }
 

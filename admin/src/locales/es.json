@@ -1742,7 +1742,7 @@
  "Keine (nur lokal)": "Ninguno (solo local)",
  "Kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL.": "Viene de la variable de entorno ELYSIUM_PUBLIC_URL.",
  "Link senden": "Enviar enlace",
- "Link zum Zurücksetzen": "Enlace para restablecer",
+ "Link zum Zurücksetzen": "Enviar enlace para restablecer",
  "Link zum Zurücksetzen an {0} gesendet": "Enlace para restablecer enviado a {0}",
  "Links in Mails": "Enlaces en los correos",
  "Links in Mails zeigen auf localhost – ELYSIUM_PUBLIC_URL anpassen.": "Los enlaces de los correos apuntan a localhost: ajusta ELYSIUM_PUBLIC_URL.",
@@ -1768,5 +1768,6 @@
  "Willkommen bei {0}": "Te damos la bienvenida a {0}",
  "Wohin die Links zum Zurücksetzen und in Einladungen führen.": "Adónde llevan los enlaces para restablecer y los de las invitaciones.",
  "Zurück zur Anmeldung": "Volver al inicio de sesión",
- "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Este enlace ha caducado o ya se ha usado."
+ "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Este enlace ha caducado o ya se ha usado.",
+ ", ": ", "
 }

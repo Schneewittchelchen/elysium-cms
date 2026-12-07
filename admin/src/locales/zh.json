@@ -1768,5 +1768,6 @@
  "Willkommen bei {0}": "欢迎来到 {0}",
  "Wohin die Links zum Zurücksetzen und in Einladungen führen.": "重置链接和邀请中的链接指向的地址。",
  "Zurück zur Anmeldung": "返回登录",
- "Dieser Link ist abgelaufen oder wurde schon benutzt.": "此链接已过期或已被使用。"
+ "Dieser Link ist abgelaufen oder wurde schon benutzt.": "此链接已过期或已被使用。",
+ ", ": "、"
 }

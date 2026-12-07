@@ -28,8 +28,28 @@ interface LinkInfo {
 const route = useRoute();
 const router = useRouter();
 
-// Das Token steht nur im Speicher: sofort aus der Adressleiste (und damit aus Verlauf, Lesezeichen und Referer) entfernen
-const token = typeof route.query.token === 'string' ? route.query.token : '';
+// Das Token kommt sofort aus der Adressleiste (und damit aus Verlauf, Lesezeichen und Referer). Damit ein Neuladen
+// (oder ein Handy, das den Tab wiederherstellt) nicht „abgelaufen“ zeigt, merkt sich nur dieser Tab das Token – bis
+// das Passwort gesetzt ist oder der Server den Link nicht mehr kennt.
+const TOKEN_KEY = `elysium:link-token:${String(route.name)}`;
+function remembered(): string {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+function remember(value: string | null) {
+  try {
+    if (value) sessionStorage.setItem(TOKEN_KEY, value);
+    else sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* ohne Speicher: dann eben nur bis zum Neuladen */
+  }
+}
+const fromQuery = typeof route.query.token === 'string' ? route.query.token : '';
+const token = fromQuery || remembered();
+if (fromQuery) remember(fromQuery);
 if ('token' in route.query) router.replace({ query: {} });
 
 // Solange die Seite offen ist, schickt der Browser keine Herkunft mit – falls doch einmal ein Link nach außen geht
@@ -54,14 +74,22 @@ async function load() {
     info.value = await http.get<LinkInfo>(`/api/auth/link?token=${encodeURIComponent(token)}`);
     state.value = 'ready';
   } catch (err) {
-    if (err instanceof ApiError && err.status === 410) state.value = 'gone';
-    else {
+    if (err instanceof ApiError && err.status === 410) {
+      remember(null);
+      state.value = 'gone';
+    } else {
       error.value = errorMessage(err);
       state.value = 'failed';
     }
   }
 }
 void load();
+
+function retry() {
+  error.value = '';
+  state.value = 'loading';
+  void load();
+}
 
 const site = computed(() => session.siteName || 'Elysium CMS');
 const heading = computed(() => (info.value?.kind === 'invite' ? `Willkommen bei ${site.value}` : 'Neues Passwort'));
@@ -93,6 +121,7 @@ async function submit() {
     }
     const res = await http.post<{ ok: boolean; email: string }>('/api/auth/link', { token, password: form.next, passkey });
     done = true;
+    remember(null);
     // Die Sitzungen der Person enden. Wer in diesem Browser als jemand anderes angemeldet ist, bleibt es – die
     // Anmeldeseite führte dann ohnehin zur Übersicht.
     await loadSession(true);
@@ -103,6 +132,7 @@ async function submit() {
   } catch (err) {
     if (done) return;
     if (err instanceof ApiError && err.status === 410) {
+      remember(null);
       state.value = 'gone';
       return;
     }
@@ -120,7 +150,10 @@ async function reloadChallenge() {
     const fresh = await http.get<LinkInfo>(`/api/auth/link?token=${encodeURIComponent(token)}`);
     if (!done) info.value = fresh;
   } catch (err) {
-    if (!done && err instanceof ApiError && err.status === 410) state.value = 'gone';
+    if (!done && err instanceof ApiError && err.status === 410) {
+      remember(null);
+      state.value = 'gone';
+    }
   }
 }
 
@@ -142,6 +175,7 @@ function requestNewLink() {
         </div>
         <p v-if="state === 'gone' && isInvite" class="text-[14.5px] leading-relaxed text-ink-2">Bitte frag nach einer neuen Einladung.</p>
         <button v-else-if="state === 'gone' && session.mail" type="button" class="btn btn-primary btn-lg w-full" @click="requestNewLink">Neuen Link anfordern</button>
+        <button v-else-if="state === 'failed'" type="button" class="btn btn-primary btn-lg w-full" @click="retry">Erneut versuchen</button>
       </div>
     </template>
 

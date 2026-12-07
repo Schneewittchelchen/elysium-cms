@@ -1742,7 +1742,7 @@
  "Keine (nur lokal)": "Nessuna (solo locale)",
  "Kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL.": "Proviene dalla variabile d’ambiente ELYSIUM_PUBLIC_URL.",
  "Link senden": "Invia link",
- "Link zum Zurücksetzen": "Link per reimpostare",
+ "Link zum Zurücksetzen": "Invia link per reimpostare",
  "Link zum Zurücksetzen an {0} gesendet": "Link per reimpostare inviato a {0}",
  "Links in Mails": "Link nelle e-mail",
  "Links in Mails zeigen auf localhost – ELYSIUM_PUBLIC_URL anpassen.": "I link nelle e-mail puntano a localhost – modifica ELYSIUM_PUBLIC_URL.",
@@ -1768,5 +1768,6 @@
  "Willkommen bei {0}": "Ti diamo il benvenuto su {0}",
  "Wohin die Links zum Zurücksetzen und in Einladungen führen.": "Dove portano i link per reimpostare e quelli degli inviti.",
  "Zurück zur Anmeldung": "Torna all’accesso",
- "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Questo link è scaduto o è già stato usato."
+ "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Questo link è scaduto o è già stato usato.",
+ ", ": ", "
 }

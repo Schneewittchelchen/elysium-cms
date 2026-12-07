@@ -91,7 +91,8 @@ const status = computed(() => {
       !v.smtp?.fromAddress ? 'Absender-Adresse' : '',
       !v.baseUrl ? 'Adresse für Links' : '',
     ].filter(Boolean);
-    return { ok: false, text: `Nicht eingerichtet – es fehlt: ${missing.join(', ')}` };
+    // Trennzeichen je Sprache (Japanisch und Chinesisch: „、“)
+    return { ok: false, text: `Nicht eingerichtet – es fehlt: ${missing.join(t(', '))}` };
   }
   return { ok: true, text: v.source === 'env' ? 'Über Umgebungsvariablen gesetzt' : 'Eingerichtet' };
 });
