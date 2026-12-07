@@ -1,0 +1,27 @@
+# Nichts Lokales ins Image: Abhängigkeiten werden neu installiert, Daten und Geheimnisse bleiben draußen
+node_modules
+**/node_modules
+admin/dist
+data
+**/*.sqlite
+**/*.sqlite-*
+.env
+.env.*
+**/*.log
+**/*.tgz
+coverage
+.git
+.github
+.claude
+.superpowers
+.idea
+.vscode
+.DS_Store
+graphify-out
+packages
+site
+docs/images
+docs/superpowers
+extensions/.papierkorb
+Dockerfile
+docker-compose.yml
