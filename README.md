@@ -71,7 +71,7 @@ What the AI can do is listed under [Features → AI](#features).
 
 ## Requirements
 
-- **Node.js 22** or newer
+- **Node.js 22** or newer – or **Docker**
 - macOS, Linux or Windows
 - No database server – Elysium CMS uses SQLite (a single file in `data/`)
 
@@ -107,7 +107,26 @@ npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site --config insta
 }
 ```
 
-### Option 2: Clone the repository
+### Option 2: Docker
+
+```bash
+curl -O https://raw.githubusercontent.com/Schneewittchelchen/elysium-cms/main/docker-compose.yml
+docker compose up -d
+docker compose logs elysium    # shows the link to the setup wizard
+```
+
+The image (`ghcr.io/schneewittchelchen/elysium-cms`, for amd64 and arm64 – Raspberry Pi and most NAS included) runs Elysium CMS as an unprivileged user and keeps the database, uploads and backups in the volume `elysium-data` (`/data` in the container). Open the link from the logs, create your admin account, done. Set `ELYSIUM_PUBLIC_URL` in `docker-compose.yml` to the address people use to reach the CMS.
+
+Without Compose:
+
+```bash
+docker run -d --name elysium -p 4000:4000 -v elysium-data:/data \
+  -e ELYSIUM_PUBLIC_URL=http://localhost:4000 ghcr.io/schneewittchelchen/elysium-cms:latest
+```
+
+To build the image yourself from a clone: `docker build -t elysium-cms .`
+
+### Option 3: Clone the repository
 
 ```bash
 git clone https://github.com/Schneewittchelchen/elysium-cms.git
@@ -192,6 +211,14 @@ Details for each are in the built-in documentation (**Connect the website** and 
 
 ---
 
+## Where to run it
+
+- **Your website** (Nuxt, Next, Astro, …) can live anywhere – including Vercel, Netlify or Cloudflare Pages. It only fetches JSON from Elysium CMS.
+- **Elysium CMS itself** needs a process that keeps running and a disk that keeps its files (the SQLite database and uploads). That rules out serverless platforms such as Vercel or Netlify Functions, but leaves plenty:
+  - a small VPS (e.g. Hetzner, DigitalOcean) or your own server – with the installer or Docker,
+  - a NAS (Synology, Unraid, QNAP) or a home server – with Docker,
+  - platforms that run containers with a persistent volume: Railway, Fly.io, Render (with a disk), Coolify, Dokku.
+
 ## Running in production
 
 ```bash
@@ -258,7 +285,8 @@ npm run cli -- help              # all commands
 - **In the admin (one click):** when a new version is out, **Settings** gets a dot in the sidebar. Under **Settings → Update** you see what's new and click **Update now**: Elysium CMS downloads and verifies the release, starts it in a trial run against a copy of your database, makes a backup and restarts. If the new version doesn't come up, the previous one (files and database) is back automatically; **Back to …** returns to the previous version by hand.
 - **Requirements:** start Elysium CMS with `npm start` (it runs the launcher – also in systemd or pm2) and let it write to its project folder. Elysium CMS looks for new versions on GitHub at most once a day, without sending anything about your installation; `ELYSIUM_UPDATE_CHECK=false` turns that off.
 - **In the terminal:** stop the server, run `npm run cli -- update`, then `npm start` – the launcher swaps the files and checks the new version.
-- **Docker or a Git checkout:** no one-click update – pull the new image, or `git pull` and `npm install`.
+- **Docker:** the admin still tells you when a new version is out. Update with `docker compose pull && docker compose up -d` – content, uploads and backups stay in the volume, and migrations run on start (the database is backed up before each one). Tools like Watchtower can do this automatically.
+- **Git checkout:** `git pull` and `npm install`.
 - **Program files changed by hand** (the update page lists them) are replaced by the new version. The old versions then sit in `data/updates/previous/` – but only until the next update, which empties that folder. Copy them somewhere else if you want to keep them.
 - **Admin tabs that were already open** reload once by themselves on the next page change after an update (with a short notice), so they use the new interface.
 - **Your own extensions** in `extensions/` are never replaced. If a new version brings an extension with the same folder name as one of yours, the update stops before changing anything and names the extension. Give your extension a different name (its folder and the `name` inside it), then update again – it then counts as a new extension, so switch it on again under **Settings → Extensions**.

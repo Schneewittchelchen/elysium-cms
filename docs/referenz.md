@@ -793,6 +793,20 @@ NODE_ENV=production HOST=0.0.0.0 PORT=4000 npm start
 
 Dann liefert ein einziger Prozess alles aus: Admin unter `/admin/`, Seiten-JSON unter `/page/…`, API unter `/api/`, Dateien unter `/uploads/`.
 
+### Mit Docker
+
+```bash
+curl -O https://raw.githubusercontent.com/Schneewittchelchen/elysium-cms/main/docker-compose.yml
+docker compose up -d
+docker compose logs elysium     # Link zum Installations-Wizard
+```
+
+Das Image `ghcr.io/schneewittchelchen/elysium-cms` (amd64 und arm64) startet den Server als unprivilegierten Benutzer mit `HOST=0.0.0.0`, `PORT=4000` und `ELYSIUM_DATA_DIR=/data`. Datenbank, Uploads und Sicherungen liegen im Volume `/data`. `ELYSIUM_PUBLIC_URL` in der `docker-compose.yml` auf die Adresse setzen, unter der das Backend erreichbar ist – dann zeigt auch der Wizard-Link dorthin. Eine Gesundheitsprüfung (`/api/meta`) ist eingebaut. Selbst bauen: `docker build -t elysium-cms .`
+
+**Updates:** Im Container gibt es kein Update mit einem Klick (die Programmdateien gehören zum Image). Das Backend meldet neue Versionen trotzdem; aktualisiert wird mit `docker compose pull && docker compose up -d`. Migrationen laufen beim Start, die Datenbank wird vorher gesichert. Ob Elysium im Container läuft, erkennt es an `ELYSIUM_DOCKER=1` (im Image gesetzt) oder `/.dockerenv`.
+
+**Wo betreiben?** Die Website selbst kann überall liegen, auch auf Vercel oder Netlify. Elysium CMS braucht einen dauerhaft laufenden Prozess und eine Festplatte, die erhalten bleibt (SQLite und Uploads) – also einen VPS, ein NAS, einen eigenen Server oder Plattformen mit dauerhaftem Volume (Railway, Fly.io, Render mit Disk, Coolify, Dokku), nicht Serverless-Funktionen.
+
 Betreibe Elysium CMS hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) und setze `ELYSIUM_TRUST_PROXY=true`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden. Läuft der Proxy auf demselben Rechner, lass `HOST=127.0.0.1` – dann ist der Port von außen gar nicht erreichbar.
 
 `ELYSIUM_TRUST_PROXY=true` glaubt den `X-Forwarded-*`-Headern nur von Proxys auf demselben Rechner oder im privaten Netz (Loopback, 10.x, 172.16–31.x, 192.168.x). Steht dein Proxy woanders, trag seine Adresse(n) ein, z. B. `ELYSIUM_TRUST_PROXY=203.0.113.10`. Clients aus dem Internet können ihre IP oder den Hostnamen so nicht fälschen.
