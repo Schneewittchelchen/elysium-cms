@@ -827,7 +827,7 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
 | `ELYSIUM_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
 | `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
-| `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs – in Produktion setzen |
+| `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs und den Link zum Installations-Wizard im Log – in Produktion setzen |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name des Session-Cookies |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` schaltet das Nachsehen nach neuen Versionen ab (keine Anfragen an GitHub) |
 | `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (z. B. `NODE_ENV=development npm run dev`); der Installer weist dann darauf hin |
@@ -860,7 +860,7 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Im Backend mit einem Klick:** Gibt es eine neue Version, bekommt **Einstellungen** in der Seitenleiste einen Punkt. Unter **Einstellungen → Update** stehen die Neuerungen; **Jetzt aktualisieren** lädt das Release herunter, prüft es, startet es zur Probe an einer Kopie der Datenbank, legt eine Sicherung an und startet neu. Kommt die neue Version nicht hoch, sind die vorherige Version und ihre Datenbank automatisch zurück; **Zurück zu …** holt die vorherige Version auch von Hand zurück.
 - **Voraussetzungen:** Start mit `npm start` (läuft über den Wächter – auch in systemd oder pm2) und Schreibrechte im Projektordner. Nach neuen Versionen wird höchstens einmal am Tag bei GitHub gesehen, ohne Daten der Installation; `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.
 - **Im Terminal:** Server beenden, `npm run cli -- update`, danach `npm start` – der Wächter tauscht die Dateien und prüft die neue Version. `npm run cli -- update --rollback` bereitet die Rückkehr vor.
-- **Docker oder Git-Checkout:** kein Update mit einem Klick – neues Image ziehen bzw. `git pull` und `npm install`.
+- **Docker oder Git-Checkout:** kein Update mit einem Klick – in Docker `docker compose pull && docker compose up -d` (siehe [Mit Docker](#mit-docker)), im Git-Checkout `git pull` und `npm install`. Die Update-Seite zeigt dann genau diesen Weg an.
 - **Von Hand geänderte Programmdateien** (die Update-Seite nennt sie) ersetzt das Update durch die neue Fassung. Die bisherigen liegen danach unter `data/updates/previous/` – aber nur bis zum nächsten Update, das diesen Ordner leert. Wer sie behalten will, kopiert sie vorher woandershin.
 - **Schon offene Tabs** mit dem Backend laden nach einem Update beim nächsten Seitenwechsel einmal von selbst neu (mit kurzem Hinweis), damit sie die neue Oberfläche nutzen.
 - **Eigene Extensions** in `extensions/` werden nie ersetzt. Bringt eine neue Version eine Extension mit demselben Ordnernamen wie eine eigene mit, bricht das Update ab, bevor sich etwas ändert, und nennt die Extension. Dann der eigenen einen anderen Namen geben (Ordner und `name` darin) und erneut aktualisieren – sie gilt danach als neue Extension und muss unter **Einstellungen → Extensions** wieder eingeschaltet werden.
@@ -961,6 +961,7 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 |---------|--------|
 | Server-API, Delivery, Rechte, Extensions | ✅ fertig, durch Tests abgedeckt |
 | Installations-Wizard, Login | ✅ |
+| Installation per `npx` oder Docker-Image (amd64, arm64), Update mit einem Klick | ✅ |
 | Seitenbaum (Drag & Drop) & Seiten-Editor (Inhalte, Eigenschaften, SEO) | ✅ |
 | Admin-Ansichten: Übersicht, Inhaltstypen-Baukasten, Medien, Benutzer, Rollen, API-Zugriff, Extensions, Verlauf, Einstellungen, Konto | ✅ |
 | Vorlagen & globale Blöcke, mehrere Seiten gemeinsam und zum Termin veröffentlichen, Qualitätssicherung, Live-Updates, Website-Import | ✅ |
@@ -970,7 +971,7 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 | Statistiken ohne Cookies (Besucher, Aufrufe, meistbesuchte Seiten, Herkunft) | ✅ |
 | KI: Seiten anlegen, füllen und übersetzen (Claude, Codex, OpenAI, Gemini, andere), Oberfläche in acht Sprachen, Elemente je Sprache | ✅ |
 
-Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail, Docker-Image, mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
+Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail, mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
 
 ## Lizenz
 

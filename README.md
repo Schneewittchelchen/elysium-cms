@@ -255,7 +255,7 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | --- | --- | --- |
 | `PORT` | `4000` | Server port |
 | `HOST` | `127.0.0.1` | Bind address (local only by default) |
-| `ELYSIUM_PUBLIC_URL` | – | Public URL of the backend, e.g. `https://cms.example.com` – set it in production |
+| `ELYSIUM_PUBLIC_URL` | – | Public URL of the backend, e.g. `https://cms.example.com` – used for media URLs and the setup link in the log; set it in production |
 | `ELYSIUM_TRUST_PROXY` | `false` | `true` for proxies on the same machine or private network, or a list of proxy addresses |
 | `ELYSIUM_DATA_DIR` | `./data` | Database, uploads and backups |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension folder |
