@@ -94,10 +94,11 @@
     '.elysium-ui button.elysium-ai{color:#e9b8ff}' +
     // Einfügen: gestrichelte Leisten vor, zwischen und nach den Elementen – immer sichtbar, aber zurückhaltend,
     // wie „Element hinzufügen“ im Seiteneditor
+    '.elysium-gap{all:initial;display:block;height:0;pointer-events:none}' +
     '.elysium-rails{all:initial;position:absolute;top:0;left:0;z-index:2147482999;pointer-events:none}' +
-    '.elysium-rails .elysium-rail{all:initial;position:absolute;display:flex;align-items:center;justify-content:center;gap:6px;height:26px;box-sizing:border-box;border:1.5px dashed #a1a1aa;border-radius:8px;background:rgba(255,255,255,.88);color:#71717a;font:500 12.5px/1 system-ui,-apple-system,sans-serif;white-space:nowrap;cursor:pointer;opacity:.6;pointer-events:auto;transition:opacity .15s,color .15s,border-color .15s,background-color .15s}' +
-    '.elysium-rails .elysium-rail:hover,.elysium-rails .elysium-rail:focus-visible{opacity:1;border-color:#12a150;color:#12a150;background:#f2fbf5;outline:none}' +
-    '.elysium-rails svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;pointer-events:none}' +
+    '.elysium-rails .elysium-rail{all:initial;position:absolute;display:flex;align-items:center;justify-content:center;gap:8px;height:48px;box-sizing:border-box;border:1px dashed #d6d6db;border-radius:14px;background:transparent;color:#52525b;font:600 14.5px/1 system-ui,-apple-system,sans-serif;white-space:nowrap;overflow:hidden;cursor:pointer;pointer-events:auto;transition:color .15s,border-color .15s,background-color .15s}' +
+    '.elysium-rails .elysium-rail:hover,.elysium-rails .elysium-rail:focus-visible{border-color:var(--elysium-brand,#12a150);color:var(--elysium-brand,#12a150);background:rgba(18,161,80,.06);background:color-mix(in srgb,var(--elysium-brand,#12a150) 6%,transparent);outline:none}' +
+    '.elysium-rails svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;pointer-events:none}' +
     '.elysium-ui svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}';
 
   /** Nachrichten gehen nur an den verbundenen Editor – nie an eine beliebige einbettende Seite. */
@@ -115,6 +116,7 @@
   // ---------------------------------------------------------------- Aufbau der Seite direkt in der Vorschau
   var structure = false; // darf die Person hier Elemente anlegen, verschieben, löschen? (sagt der Editor)
   var aiOn = false; // bietet der Editor eine KI für Elemente an?
+  var accent = null; // Markenfarbe des Backends für die Leisten
   var uiScale = 1; // Ausgleich für die verkleinerte Darstellung der Vorschau (1 = unverkleinert)
   var ui = null; // Knöpfe am Element unter der Maus
   var uiFor = null;
@@ -129,7 +131,13 @@
     duplicate: 'M9 9h10v10H9zM5 15V5h10',
     remove: 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12',
   };
-  var LABELS = { up: 'Nach oben', down: 'Nach unten', duplicate: 'Duplizieren', remove: 'Löschen' };
+  // Beschriftungen – der Editor schickt sie in der Sprache der Oberfläche (hello/mode); bis dahin Deutsch
+  var LABELS = {
+    up: 'Nach oben', down: 'Nach unten', duplicate: 'Duplizieren', remove: 'Löschen', fields: 'Felder', ai: 'KI', add: 'Element hinzufügen',
+    fieldsTitle: 'Alles, was sich nicht direkt anklicken lässt: Auswahlen, Listen, leere Felder, Einstellungen',
+    aiTitle: 'Mit KI überarbeiten: beschreiben, was anders werden soll',
+    addTitle: 'Hier ein neues Element einfügen',
+  };
 
   /** Element der obersten Ebene (mit eigener Nummer) – verschachtelte Elemente gehören zu ihrem äußeren */
   function topLevel(node) {
@@ -160,21 +168,21 @@
     var id = function () { return Number(uiFor.getAttribute('data-elysium-element')); };
     var tools = document.createElement('div');
     // Was sich nicht direkt im Bild tippen lässt (Link eines Buttons, Bild, Auswahl …): kleines Fenster im Editor, gleich hier am Element
-    var fields = button('fields', 'Alles, was sich nicht direkt anklicken lässt: Auswahlen, Listen, leere Felder, Einstellungen', function (e) {
+    var fields = button('fields', LABELS.fieldsTitle, function (e) {
       select(uiFor, uiFor, { kind: 'element' }, e);
       hideUi();
     });
     // Beschriftet: ein Symbol allein verrät nicht, was dahinter liegt
     fields.className = 'elysium-labeled';
-    fields.appendChild(document.createTextNode('Felder'));
+    fields.appendChild(document.createTextNode(LABELS.fields));
     tools.appendChild(fields);
     // KI am Element (nur wenn der Editor sie anbietet): beschreiben, was anders werden soll – gleich hier
-    var ai = button('ai', 'Mit KI überarbeiten: beschreiben, was anders werden soll', function (e) {
+    var ai = button('ai', LABELS.aiTitle, function (e) {
       select(uiFor, uiFor, { kind: 'ai' }, e);
       hideUi();
     });
     ai.className = 'elysium-labeled elysium-ai';
-    ai.appendChild(document.createTextNode('KI'));
+    ai.appendChild(document.createTextNode(LABELS.ai));
     tools.appendChild(ai);
     ['up', 'down', 'duplicate', 'remove'].forEach(function (action) {
       tools.appendChild(button(action, LABELS[action], function () { post({ type: 'structure', action: action, id: id() }); hideUi(); }));
@@ -214,15 +222,22 @@
     parts[0].style.left = toolsLeft + 'px';
   }
   // ---------------------------------------------------------------- Einfügen: Leisten zwischen den Elementen
+  // Vor, zwischen und nach den Elementen steht eine gestrichelte Leiste – wie im Seiten-Editor. Damit sie nie über
+  // Inhalt liegt, bekommt sie echten Platz: Reicht der Abstand zwischen zwei Elementen nicht, schiebt ein leerer
+  // Abstandhalter (in der Seite, vor dem Element) sie auseinander. Vor dem ersten und nach dem letzten Element steht
+  // immer einer. Breite: die Inhaltsspalte der Website (ihr Container), nicht die volle Breite eines Abschnitts.
+  var RAIL = 48; // Höhe der Leiste, unverkleinert
+  var ROOM = RAIL + 16; // Platz, den sie braucht (8 px darüber und darunter)
   var rails = null; // Ebene mit den Leisten
   var railsKey = ''; // zuletzt gesetzte Positionen – nur schreiben, wenn sie sich ändern
+  var gapsFor = ''; // Elemente, Breite und Maßstab, für die die Abstandhalter bemessen sind
+  var gaps = []; // Abstandhalter in der Seite
+  var tailGap = null;
   function railButton() {
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'elysium-rail';
-    b.title = 'Hier ein neues Element einfügen';
-    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + ICONS.add + '"/></svg>';
-    b.appendChild(document.createTextNode('Element einfügen'));
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + ICONS.add + '"/></svg><span></span>';
     b.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -232,13 +247,57 @@
     });
     return b;
   }
+  function gapEl() {
+    var g = document.createElement('div');
+    g.className = 'elysium-gap';
+    g.setAttribute('data-elysium-ui', '');
+    g.setAttribute('aria-hidden', 'true');
+    return g;
+  }
+  function removeGaps() {
+    gaps.concat(tailGap ? [tailGap] : []).forEach(function (g) { if (g.parentNode) g.parentNode.removeChild(g); });
+    gaps = [];
+    tailGap = null;
+    gapsFor = '';
+  }
+  /** Inhaltsspalte eines Elements: das Element selbst – oder bei einem Abschnitt über die volle Breite sein Container */
+  var columns = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function columnOf(el, r) {
+    var full = window.innerWidth || document.documentElement.clientWidth;
+    if (r.width < full - 4) return { left: r.left, right: r.right };
+    var hit = columns && columns.get(el);
+    if (!hit || hit.w !== r.width) {
+      hit = { w: r.width, dl: 16, dr: 16 };
+      var all = el.querySelectorAll('*');
+      for (var i = 0; i < all.length && i < 400; i++) {
+        var c = all[i].getBoundingClientRect();
+        if (c.height > 0 && c.width >= r.width * 0.5 && c.width <= r.width - 8) { hit.dl = c.left - r.left; hit.dr = r.right - c.right; break; }
+      }
+      if (columns) columns.set(el, hit);
+    }
+    return { left: r.left + hit.dl, right: r.right - hit.dr };
+  }
+  /** Nächstes sichtbares Geschwister davor bzw. danach (ohne eigene Abstandhalter) */
+  function neighbour(el, dir) {
+    for (var n = dir < 0 ? el.previousElementSibling : el.nextElementSibling; n; n = dir < 0 ? n.previousElementSibling : n.nextElementSibling) {
+      if (n.hasAttribute('data-elysium-ui')) continue;
+      var r = n.getBoundingClientRect();
+      var pos = getComputedStyle(n).position;
+      if (r.height > 0 && pos !== 'absolute' && pos !== 'fixed') return r;
+    }
+    return null;
+  }
   function placeRails() {
-    var list = structure && !editing && adminOrigin ? topLevelList() : [];
-    if (!list.length) {
+    var all = structure && adminOrigin ? topLevelList() : [];
+    if (!all.length) {
       if (rails) rails.style.display = 'none';
+      removeGaps();
       railsKey = '';
       return;
     }
+    // Elemente ohne Höhe (z. B. leere Spalten) zählen nicht – sonst stünden zwei Leisten direkt hintereinander
+    var list = all.filter(function (el) { return el.getBoundingClientRect().height > 1; });
+    if (!list.length) list = all.slice(0, 1);
     if (!rails) {
       rails = document.createElement('div');
       rails.className = 'elysium-rails';
@@ -246,37 +305,103 @@
       document.body.appendChild(rails);
     }
     rails.style.display = '';
+    if (accent) {
+      rails.style.setProperty('--elysium-brand', accent);
+    }
     measureInset();
+    var idOf = function (el) { return Number(el.getAttribute('data-elysium-element')); };
+    var room = ROOM * uiScale;
+
+    // Abstandhalter: einer vor jedem Element, einer nach dem letzten. Ändern sich Elemente, Breite oder Maßstab, fängt
+    // die Bemessung von vorn an (Abstände der Website sind oft je Breite anders).
+    var sig = list.map(idOf).join(',') + '|' + window.innerWidth + '|' + uiScale;
+    if (sig !== gapsFor) {
+      removeGaps();
+      gapsFor = sig;
+    }
+    list.forEach(function (el, i) {
+      var g = gaps[i] || (gaps[i] = gapEl());
+      if (g.nextSibling !== el) el.parentNode.insertBefore(g, el);
+    });
+    var last = list[list.length - 1];
+    if (!tailGap) tailGap = gapEl();
+    if (tailGap.previousSibling !== last) last.parentNode.insertBefore(tailGap, last.nextSibling);
+
     var sx = window.scrollX, sy = window.scrollY;
     var boxes = list.map(function (el) { return el.getBoundingClientRect(); });
-    var idOf = function (el) { return Number(el.getAttribute('data-elysium-element')); };
     var spots = [];
+    var grow = false;
     for (var k = 0; k <= list.length; k++) {
       var a = boxes[k - 1], b = boxes[k];
-      var left = Math.min(a ? a.left : Infinity, b ? b.left : Infinity);
-      var right = Math.max(a ? a.right : -Infinity, b ? b.right : -Infinity);
-      var y = !a ? b.top : !b ? a.bottom : (a.bottom + b.top) / 2;
-      spots.push({ x: left + sx + 16, w: Math.max(120, right - left - 32), y: Math.max(14 * uiScale, y + sy), beforeId: b ? idOf(list[k]) : null, afterId: b ? null : idOf(list[k - 1]) });
+      var g = k < list.length ? gaps[k] : tailGap;
+      var h = parseFloat(g.style.height) || 0;
+      // Was darüber bzw. darunter liegt: das Nachbarelement, am Rand das nächste Geschwister der Website
+      var above = a || neighbour(list[0], -1);
+      var below = b || neighbour(last, 1);
+      var top, bottom;
+      if (above && below && below.top >= above.bottom - 1) {
+        top = above.bottom;
+        bottom = below.top;
+      } else if (!a) {
+        top = g.getBoundingClientRect().top;
+        bottom = b.top;
+      } else if (!b) {
+        top = a.bottom;
+        bottom = g.getBoundingClientRect().bottom;
+      } else {
+        continue; // nebeneinander statt untereinander: hier passt keine Leiste
+      }
+      // Zu wenig Platz: Abstandhalter wachsen lassen
+      var missing = room - (bottom - top);
+      if (missing > 0.5) {
+        g.style.height = h + missing + 'px';
+        grow = true;
+      }
+      var ca = a ? columnOf(list[k - 1], a) : null;
+      var cb = b ? columnOf(list[k], b) : null;
+      var left = Math.max(8, Math.min(ca ? ca.left : Infinity, cb ? cb.left : Infinity));
+      var right = Math.min((window.innerWidth || 0) - 8, Math.max(ca ? ca.right : -Infinity, cb ? cb.right : -Infinity));
+      spots.push({ x: left + sx, w: Math.max(120, right - left), y: (top + bottom) / 2 + sy, beforeId: b ? idOf(list[k]) : null, afterId: b ? null : idOf(last) });
     }
-    var key = JSON.stringify(spots) + uiScale + ',' + topInset;
-    if (key === railsKey) return;
-    railsKey = key;
+    if (grow) {
+      railsKey = '';
+      return; // die Seite hat sich verschoben – gleich noch einmal messen
+    }
+    var key = JSON.stringify(spots) + uiScale + ',' + LABELS.add;
+    if (key !== railsKey) {
+      railsKey = key;
+      layRails(spots);
+    }
+    // Beim Tippen und unter einer festen Kopfzeile der Website: ausblenden (der Platz bleibt, nichts springt).
+    // Hängt vom Scrollen ab – deshalb bei jedem Aufruf, nicht nur wenn sich die Positionen ändern.
+    for (var v = 0; v < rails.children.length; v++) {
+      var y = rails.children[v].elysiumSpot.y - sy;
+      var hide = editing || y < topInset + RAIL / 2 * uiScale ? 'hidden' : '';
+      if (rails.children[v].style.visibility !== hide) rails.children[v].style.visibility = hide;
+    }
+  }
+  function layRails(spots) {
     while (rails.children.length < spots.length) rails.appendChild(railButton());
     while (rails.children.length > spots.length) rails.removeChild(rails.lastChild);
     spots.forEach(function (spot, i) {
       var r = rails.children[i];
       r.elysiumSpot = spot;
+      r.title = LABELS.addTitle;
+      r.lastChild.textContent = LABELS.add;
       r.style.left = spot.x + 'px';
       r.style.top = spot.y + 'px';
       r.style.width = spot.w / uiScale + 'px';
       r.style.transformOrigin = 'left center';
       r.style.transform = 'translateY(-50%) scale(' + uiScale + ')';
-      // Unter einer festen Kopfzeile der Website: ausblenden statt darüberlegen
-      r.style.visibility = spot.y - sy < topInset + 13 * uiScale ? 'hidden' : '';
     });
   }
-  setInterval(placeRails, 250);
-  window.addEventListener('resize', placeRails);
+  function tick() {
+    placeRails();
+    // Hat die Seite gerade Platz geschaffen, sofort nachmessen statt erst beim nächsten Takt
+    if (!railsKey && rails && rails.style.display !== 'none') placeRails();
+  }
+  setInterval(tick, 250);
+  window.addEventListener('resize', tick);
   window.addEventListener('scroll', placeRails, { passive: true });
 
   /** Höhe einer Kopfzeile, die die Website oben festhält (fixed/sticky) – darunter bleibt die Leiste stehen */
@@ -648,6 +773,12 @@
       structure = !!d.structure;
       aiOn = !!d.ai;
       if (typeof d.scale === 'number' && d.scale > 0) uiScale = Math.min(2.5, Math.max(1, 1 / d.scale));
+      if (d.labels && typeof d.labels === 'object') {
+        for (var l in LABELS) if (typeof d.labels[l] === 'string' && d.labels[l]) LABELS[l] = d.labels[l].slice(0, 200);
+        // Knöpfe am Element mit den neuen Beschriftungen neu bauen
+        if (ui) { hideUi(); if (ui.parentNode) ui.parentNode.removeChild(ui); ui = null; }
+      }
+      if (typeof d.accent === 'string' && /^#[0-9a-f]{3,8}$/i.test(d.accent)) accent = d.accent;
       placed = '';
       if (!structure) hideUi();
       railsKey = '';
