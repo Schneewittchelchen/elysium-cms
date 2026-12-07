@@ -135,7 +135,7 @@
     <div class="head">
       <span class="kicker">Try it</span>
       <h2>Edit a real page. Watch the JSON.</h2>
-      <p>This is the visual editor, shrunk to fit this page. Click a text and type, click the button or the image, hover an element for its tools, insert new ones – then save and publish and see what your frontend receives.</p>
+      <p>This is the visual editor, shrunk to fit this page. Click a text and type, click the button or the image, hover an element for its tools, insert new ones with the dashed bars – then save and publish and see what your frontend receives.</p>
     </div>
     <div class="try reveal">
       <div class="try-app">
@@ -159,7 +159,7 @@
           <div class="ta-frame js-ta-frame"><div class="try-page js-try-page"><noscript><p class="try-noscript">Turn on JavaScript to try the editor.</p></noscript></div></div>
           <div class="ta-save js-ta-save" hidden><span class="dot draft"></span><span class="js-ta-count">1 unsaved change</span><button type="button" class="btn sm ghost js-ta-discard">Discard</button><button type="button" class="btn sm js-ta-saveonly">Save</button><button type="button" class="btn primary sm js-ta-publish">Save &amp; publish</button></div>
         </div>
-        <div class="ta-hint"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 4H7M12 4v16M9 20h6"/></svg><span class="js-try-hint">Click texts and type · clicking a button opens its link target, clicking an image opens the image · the dashed button at the edges inserts elements</span></div>
+        <div class="ta-hint"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 4H7M12 4v16M9 20h6"/></svg><span class="js-try-hint">Click texts and type · clicking a button opens its link target, clicking an image opens the image · the dashed bar between elements inserts new ones</span></div>
         <div class="try-pop js-try-pop" role="dialog" hidden></div>
       </div>
       <div class="try-api">
@@ -522,7 +522,7 @@
       const get = (path) => path.split('.').reduce((o, k) => o[k], draft.elements);
       const key = (path) => { const n = path.indexOf('.'); return draft.elements[Number(path.slice(0, n))].id + path.slice(n); };
       const ed = (path, cls, label) => { const v = get(path); const old = lang === 'de' && outdated.has(key(path)) ? ' old' : ''; return `<span class="${cls}${old}" contenteditable="plaintext-only" spellcheck="false" data-k="${path}" aria-label="${esc(label)}">${esc(v[lang])}</span>`; };
-      const ins = (at, pos) => `<button type="button" class="tp-ins ${pos}" data-act="add" data-at="${at}" aria-label="Insert element">${I.plus}<span>Insert element</span></button>`;
+      const rail = (at) => `<button type="button" class="tp-rail" data-act="add" data-at="${at}">${I.plus}Insert element</button>`;
       const btnHtml = (i, path, cls = 'tp-btn') => `<span class="${cls}-wrap">${ed(path + '.label', cls, 'Button text')}</span>`;
       // Seite zeichnen: Elemente mit Leiste (oben rechts, dunkel) und Einfüge-Knöpfen auf den Kanten – wie in der Vorschau des Editors
       const renderPage = () => {
@@ -530,7 +530,7 @@
         const els = draft.elements.map((el, i) => {
           const off = el.hidden || !el.langs.includes(lang);
           const stale = lang === 'de' && [...outdated].some((p) => p.startsWith(el.id + '.'));
-          const tools = canEdit ? `<div class="tp-tools" role="toolbar" aria-label="${NAMES[el.type]}"><button type="button" class="lab" data-act="fields" data-i="${i}">${I.sliders}Fields</button><button type="button" data-act="up" data-i="${i}" aria-label="Move up"${i ? '' : ' disabled'}>${I.up}</button><button type="button" data-act="down" data-i="${i}" aria-label="Move down"${i < draft.elements.length - 1 ? '' : ' disabled'}>${I.down}</button><button type="button" data-act="dup" data-i="${i}" aria-label="Duplicate">${I.dup}</button><button type="button" data-act="remove" data-i="${i}" aria-label="Delete">${I.del}</button></div>${ins(i, 'top')}${ins(i + 1, 'bottom')}` : `<div class="tp-tools" role="toolbar"><button type="button" class="lab" data-act="fields" data-i="${i}">${I.sliders}Fields</button></div>`;
+          const tools = canEdit ? `<div class="tp-tools" role="toolbar" aria-label="${NAMES[el.type]}"><button type="button" class="lab" data-act="fields" data-i="${i}">${I.sliders}Fields</button><button type="button" data-act="up" data-i="${i}" aria-label="Move up"${i ? '' : ' disabled'}>${I.up}</button><button type="button" data-act="down" data-i="${i}" aria-label="Move down"${i < draft.elements.length - 1 ? '' : ' disabled'}>${I.down}</button><button type="button" data-act="dup" data-i="${i}" aria-label="Duplicate">${I.dup}</button><button type="button" data-act="remove" data-i="${i}" aria-label="Delete">${I.del}</button></div>` : `<div class="tp-tools" role="toolbar"><button type="button" class="lab" data-act="fields" data-i="${i}">${I.sliders}Fields</button></div>`;
           const flag = off ? `<span class="tp-flag">${el.hidden ? 'Hidden' : 'Not shown in ' + lang.toUpperCase()}</span>` : stale ? '<span class="tp-flag warn">Original changed</span>' : '';
           let body = '';
           const d = el.data;
@@ -538,10 +538,10 @@
           if (el.type === 'tiles') body = `<div class="tp-tiles c${d.columns}">${d.items.map((_, j) => `<div class="tp-tile">${ed(`${i}.data.items.${j}.title`, 'tp-t', 'Tile title')}${ed(`${i}.data.items.${j}.text`, 'tp-tx', 'Tile text')}</div>`).join('')}</div>`;
           if (el.type === 'quote') body = `<figure class="tp-quote">“${ed(i + '.data.quote', '', 'Quote')}”<figcaption>${esc(d.name)}</figcaption></figure>`;
           if (el.type === 'cta') body = `<div class="tp-cta ${d.tone}">${ed(i + '.data.title', 'tp-ct', 'Title')}${btnHtml(i, i + '.data.cta')}</div>`;
-          return `<section class="tp-el${off ? ' off' : ''}${stale ? ' stale' : ''}${act === i ? ' act' : ''}" data-i="${i}">${flag}${tools}${body}</section>`;
+          return `${canEdit ? rail(i) : ''}<section class="tp-el${off ? ' off' : ''}${stale ? ' stale' : ''}${act === i ? ' act' : ''}" data-i="${i}">${flag}${tools}${body}</section>`;
         }).join('');
         const nav = `<div class="tp-nav" aria-hidden="true"><b>Studio North</b><span>${lang === 'de' ? 'Projekte' : 'Work'}</span><span>${lang === 'de' ? 'Über uns' : 'About'}</span><span>${lang === 'de' ? 'Kontakt' : 'Contact'}</span></div>`;
-        page.innerHTML = nav + (draft.elements.length ? els : `<button type="button" class="tp-first" data-act="add" data-at="0">${I.plus}Add first element</button>`);
+        page.innerHTML = nav + (draft.elements.length ? els + (canEdit ? rail(draft.elements.length) : '') : `<button type="button" class="tp-first" data-act="add" data-at="0">${I.plus}Add first element</button>`);
       };
       const linkJson = (l) => (l.kind === 'page' ? { path: l.path } : l.kind === 'url' ? { url: l.url, newTab: l.newTab } : null);
       const localize = (d, L) => { if (d && typeof d === 'object' && 'en' in d && 'de' in d) return d[L]; if (Array.isArray(d)) return d.map((x) => localize(x, L)); if (d && typeof d === 'object') return Object.fromEntries(Object.entries(d).map(([k, v]) => [k, k === 'image' ? (v ? { url: `https://cms.example.com/uploads/${IMAGES[v][0]}` } : null) : k === 'link' ? linkJson(v) : localize(v, L)])); return d; };
