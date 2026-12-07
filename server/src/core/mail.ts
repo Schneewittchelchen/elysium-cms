@@ -46,10 +46,13 @@ export type MailTransportFactory = (cfg: SmtpConfig) => {
  */
 export class MailError extends Error {
   readonly detail?: string;
-  constructor(message: string, options?: { cause?: unknown; detail?: string }) {
+  /** Abgelehnt, bevor der Mail-Server angesprochen wurde (Probelauf, ausgeschaltet, nicht eingerichtet, unverschlüsselt) */
+  readonly refused: boolean;
+  constructor(message: string, options?: { cause?: unknown; detail?: string; refused?: boolean }) {
     super(message, options);
     this.name = 'MailError';
     if (options?.detail) this.detail = options.detail;
+    this.refused = options?.refused ?? false;
   }
 }
 
@@ -204,15 +207,15 @@ export class MailService {
   /** Mit `evenIfOff` geht die Mail auch bei ausgeschaltetem Versand – nur für die Test-Mail an die eigene Adresse */
   async send(m: OutgoingMail, opts: { evenIfOff?: boolean } = {}): Promise<void> {
     // Der Probelauf eines Updates arbeitet an einer Kopie der Datenbank – Mails von dort gingen an echte Personen
-    if (this.config.trial) throw new MailError(MESSAGES.trial);
-    if (!opts.evenIfOff && !this.enabled()) throw new MailError(MESSAGES.off);
+    if (this.config.trial) throw new MailError(MESSAGES.trial, { refused: true });
+    if (!opts.evenIfOff && !this.enabled()) throw new MailError(MESSAGES.off, { refused: true });
     const cfg = this.smtp();
-    if (!cfg) throw new MailError(MESSAGES.notConfigured);
+    if (!cfg) throw new MailError(MESSAGES.notConfigured, { refused: true });
     // Auch Werte aus der Umgebung gehen nie unverschlüsselt an einen fremden Server
     try {
       validateSmtp(cfg);
     } catch (err) {
-      throw new MailError(PLAIN_TEXT_REMOTE, { cause: err });
+      throw new MailError(PLAIN_TEXT_REMOTE, { cause: err, refused: true });
     }
     try {
       // Der Betreff enthält z. B. den Namen der Website – ein Zeilenumbruch darin ergäbe eine neue Kopfzeile

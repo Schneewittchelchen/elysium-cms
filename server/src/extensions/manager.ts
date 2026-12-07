@@ -396,10 +396,13 @@ export class ExtensionManager {
         try {
           await service.send({ ...mail, ...(replyTo ? { replyTo } : {}) });
         } catch (err) {
-          // Nicht gesendet (ausgeschaltet, nicht eingerichtet, Probelauf, Mail-Server) – zählt nicht
-          const log = this.mailLog.get(name);
-          const i = log?.indexOf(now) ?? -1;
-          if (i !== -1) log!.splice(i, 1);
+          // Zählt nur nicht, wenn der Kern vor dem Senden abgelehnt hat (ausgeschaltet, nicht eingerichtet, Probelauf).
+          // Ein Fehler beim Mail-Server zählt: Sonst bremste nichts eine Extension, die es immer wieder versucht.
+          if (err instanceof MailError && err.refused) {
+            const log = this.mailLog.get(name);
+            const i = log?.indexOf(now) ?? -1;
+            if (i !== -1) log!.splice(i, 1);
+          }
           throw err;
         }
       },

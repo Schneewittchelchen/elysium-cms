@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
-import { MailError } from '../src/core/mail';
+import { MailError, type MailTransportFactory } from '../src/core/mail';
 import { defineExtension, type ExtensionMail } from '../src/extensions/sdk';
 
 /** Mails aus Extensions: `ctx.mail` mit Prüfung der Adressen, Standard-Layout und Limit je Extension */
@@ -17,7 +17,7 @@ const LIMIT = 'Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.';
 const api = (method: string, url: string, payload?: unknown) => t.req({ method: method as 'GET', url, payload: payload as object, cookie: t.token });
 
 /** App mit eingeschalteter Test-Extension; `mail` ist deren `ctx.mail` */
-async function setup(opts: { publicUrl?: string | null; smtp?: boolean; trial?: boolean } = {}) {
+async function setup(opts: { publicUrl?: string | null; smtp?: boolean; trial?: boolean; transport?: MailTransportFactory } = {}) {
   let mail: ExtensionMail | null = null;
   const def = defineExtension({
     name: 'mail-test',
@@ -27,7 +27,7 @@ async function setup(opts: { publicUrl?: string | null; smtp?: boolean; trial?: 
     },
   });
   const publicUrl = opts.publicUrl === undefined ? PUBLIC : opts.publicUrl;
-  t = await createTestApp({ mail: 'capture', extensions: [def], config: { ...(publicUrl ? { publicUrl } : {}), ...(opts.trial ? { trial: true } : {}) } });
+  t = await createTestApp({ ...(opts.transport ? { mailTransport: opts.transport } : { mail: 'capture' }), extensions: [def], config: { ...(publicUrl ? { publicUrl } : {}), ...(opts.trial ? { trial: true } : {}) } });
   expect((await api('POST', '/api/admin/extensions/mail-test/enable')).statusCode).toBe(200);
   if (opts.smtp !== false) {
     const res = await api('PUT', '/api/admin/mail', SMTP);
@@ -109,6 +109,41 @@ describe('ctx.mail', () => {
     vi.setSystemTime(new Date('2026-12-07T11:00:01Z'));
     await mail.send(m);
     expect(t.mails).toHaveLength(61);
+  });
+
+  it('calls refused before sending do not count', async () => {
+    const mail = await setup();
+    const m = { to: 'a@example.com', subject: 'Hallo', text: 'Text' };
+    expect((await api('PUT', '/api/admin/mail/enabled', { enabled: false })).statusCode).toBe(200);
+    for (let i = 0; i < 3; i++) expect((await failure(mail.send(m)))!.message).toBe('Der Mail-Versand ist ausgeschaltet.');
+    expect((await api('PUT', '/api/admin/mail/enabled', { enabled: true })).statusCode).toBe(200);
+    for (let i = 0; i < 60; i++) await mail.send(m);
+    expect((await failure(mail.send(m)))!.message).toBe(LIMIT);
+    expect(t.mails).toHaveLength(60);
+  });
+
+  it('failed attempts at the mail server count', async () => {
+    // Ein Mail-Server, der nicht antwortet: Jeder Versuch zählt, sonst bremste nichts eine Extension, die es immer wieder versucht
+    let reachable = false;
+    const sent: string[] = [];
+    const mail = await setup({
+      transport: () => ({
+        sendMail: async (m) => {
+          if (!reachable) throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNECTION' });
+          sent.push(m.to);
+        },
+      }),
+    });
+    const m = { to: 'a@example.com', subject: 'Hallo', text: 'Text' };
+    for (let i = 0; i < 10; i++) {
+      const err = await failure(mail.send(m));
+      expect(err).toBeInstanceOf(MailError);
+      expect(err!.message).toBe('Mail-Server nicht erreichbar – Server und Port prüfen.');
+    }
+    reachable = true;
+    for (let i = 0; i < 50; i++) await mail.send(m);
+    expect((await failure(mail.send(m)))!.message).toBe(LIMIT);
+    expect(sent).toHaveLength(50);
   });
 
   it('respects the switch and the trial run', async () => {
