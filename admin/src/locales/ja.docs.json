@@ -581,7 +581,7 @@
  "Deaktivierte Konten bekommen bei „Passwort vergessen?“ keine Mail. Wer eingeladen ist, aber noch deaktiviert, legt sein Passwort fest und kann sich anmelden, sobald du das Konto freischaltest.": "無効化されたアカウントには、「パスワードをお忘れですか？」のメールは届きません。招待済みでまだ無効のユーザーはパスワードを設定でき、アカウントを有効にした時点でログインできます。",
  "Bei „Passwort vergessen?“ geht an eine Adresse höchstens alle 5 Minuten eine Mail, 5 am Tag. Fordert jemand anderes Links für diese Adresse an, kann die Grenze schon erreicht sein. Der zuletzt geschickte Link gilt trotzdem eine Stunde, und über **Link zum Zurücksetzen** kannst du jederzeit einen neuen schicken.": "「パスワードをお忘れですか？」のメールは、同じアドレスに5分に1通、1日5通までです。ほかの誰かがそのアドレスのリンクをリクエストすると、上限に達していることがあります。その場合も最後に送られたリンクは1時間有効で、**リセット用リンクを送信** からいつでも新しいリンクを送れます。",
  "E-Mail einrichten": "メールの設定",
- "Unter **Einstellungen → E-Mail** – für „Passwort vergessen?“ und Einladungen.": "**設定 → メール** で設定します。「パスワードをお忘れですか？」と招待に使います。",
+ "Unter **Einstellungen → E-Mail** – für „Passwort vergessen?“, Einladungen und Einsendungen aus Formularen.": "**設定 → メール** で設定します。「パスワードをお忘れですか？」、招待、フォームの送信内容に使います。",
  "Die Angaben deines Mail-Anbieters eintragen: Server für ausgehende Mails, Port, Verschlüsselung, Benutzername und Passwort.": "メールプロバイダーの情報を入力します：送信メールサーバー、ポート、暗号化、ユーザー名、パスワード。",
  "Absender-Adresse und Absender-Name festlegen – so erscheinen die Mails im Postfach.": "差出人アドレスと差出人名を設定します。受信箱ではこのように表示されます。",
  "**Adresse für Links** prüfen: Dort führen die Links in den Mails hin. Vorgeschlagen ist die Adresse, unter der du das Backend gerade geöffnet hast.": "**リンクのアドレス** を確認します。メール内のリンクはここへ移動します。今バックエンドを開いているアドレスが提案されます。",

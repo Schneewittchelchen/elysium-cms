@@ -581,7 +581,7 @@
  "Deaktivierte Konten bekommen bei „Passwort vergessen?“ keine Mail. Wer eingeladen ist, aber noch deaktiviert, legt sein Passwort fest und kann sich anmelden, sobald du das Konto freischaltest.": "已停用的账户不会收到“忘记密码？”邮件。已受邀但仍处于停用状态的用户可以设置密码，在你启用账户后即可登录。",
  "Bei „Passwort vergessen?“ geht an eine Adresse höchstens alle 5 Minuten eine Mail, 5 am Tag. Fordert jemand anderes Links für diese Adresse an, kann die Grenze schon erreicht sein. Der zuletzt geschickte Link gilt trotzdem eine Stunde, und über **Link zum Zurücksetzen** kannst du jederzeit einen neuen schicken.": "“忘记密码？”每 5 分钟最多向同一地址发送一封邮件，每天最多 5 封。如果有其他人为该地址申请链接，上限可能已经用完。最后发送的链接仍然有效一小时，你也可以随时通过 **发送重置链接** 发送新链接。",
  "E-Mail einrichten": "设置电子邮件",
- "Unter **Einstellungen → E-Mail** – für „Passwort vergessen?“ und Einladungen.": "在 **设置 → 电子邮件** 中设置，用于“忘记密码？”和邀请。",
+ "Unter **Einstellungen → E-Mail** – für „Passwort vergessen?“, Einladungen und Einsendungen aus Formularen.": "在 **设置 → 电子邮件** 中设置，用于“忘记密码？”、邀请和表单提交内容。",
  "Die Angaben deines Mail-Anbieters eintragen: Server für ausgehende Mails, Port, Verschlüsselung, Benutzername und Passwort.": "填写邮件服务商提供的信息：发件服务器、端口、加密方式、用户名和密码。",
  "Absender-Adresse und Absender-Name festlegen – so erscheinen die Mails im Postfach.": "设置发件人地址和发件人名称——邮件在收件箱中就会这样显示。",
  "**Adresse für Links** prüfen: Dort führen die Links in den Mails hin. Vorgeschlagen ist die Adresse, unter der du das Backend gerade geöffnet hast.": "检查 **链接地址**：邮件中的链接会指向这里。默认建议的是你当前打开后台所用的地址。",

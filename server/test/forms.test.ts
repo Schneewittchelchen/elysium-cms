@@ -198,16 +198,23 @@ describe('Formulare per Mail', () => {
 
   it('no reply-to for a smuggled header', async () => {
     const { elementId } = await setup(true, { notifyEmail: 'info@example.com' });
+    // Ein Zeilenumbruch scheitert schon an der Prüfung des Formulars
     const res = await submit(elementId, { values: ['Max', 'max@example.com\r\nBcc: x@evil.test', '', true] });
-    if (res.statusCode === 200) {
-      await vi.waitFor(() => expect(t.mails).toHaveLength(1));
-      expect(t.mails[0]!.replyTo).toBeUndefined();
-    } else {
-      expect(res.statusCode).toBe(422);
-      await settle();
-      expect(t.mails).toHaveLength(0);
-    }
-    for (const m of t.mails) expect(Object.keys(m).map((k) => k.toLowerCase())).not.toContain('bcc');
+    expect(res.statusCode).toBe(422);
+    await settle();
+    expect(t.mails).toHaveLength(0);
+  });
+
+  it('no reply-to for an address only the form check accepts', async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'info@example.com' });
+    // Besteht die lockere Prüfung des Formulars, nicht aber die strenge des Mail-Versands: Mail geht trotzdem raus
+    const res = await submit(elementId, { values: ['Max', 'max@example.com,evil', '', true] });
+    expect(res.statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(1));
+    expect(t.mails[0]!.replyTo).toBeUndefined();
+    await settle();
+    expect(t.mails).toHaveLength(1);
+    expect(await rows()).toHaveLength(1);
   });
 
   it('switched off: no mail, a hint in the module', async () => {
@@ -221,6 +228,19 @@ describe('Formulare per Mail', () => {
       label: 'Benachrichtigung',
       value: 'Mail-Versand aus',
       hint: 'Adressen sind eingetragen, aber der Mail-Versand ist nicht eingerichtet oder ausgeschaltet (Einstellungen → E-Mail).',
+    });
+  });
+
+  it('only invalid addresses: no mail, a hint in the module', async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'info@example' });
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    await settle();
+    expect(t.mails).toHaveLength(0);
+    expect(await rows()).toHaveLength(1);
+    expect((await view()).blocks[0]!.items).toContainEqual({
+      label: 'Benachrichtigung',
+      value: 'Adresse ungültig',
+      hint: 'Keine der eingetragenen Adressen ist gültig – bitte die Adressen prüfen (Extensions → Formulare).',
     });
   });
 

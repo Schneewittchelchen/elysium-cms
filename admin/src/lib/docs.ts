@@ -736,7 +736,7 @@ export function buildDocs(origin: string): DocChapter[] {
         },
         {
           title: 'E-Mail einrichten',
-          lead: 'Unter **Einstellungen → E-Mail** – für „Passwort vergessen?“ und Einladungen.',
+          lead: 'Unter **Einstellungen → E-Mail** – für „Passwort vergessen?“, Einladungen und Einsendungen aus Formularen.',
           blocks: [
             {
               steps: [

@@ -154,7 +154,7 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
           <dl v-if="block.type === 'stats'" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div v-for="s in block.items" :key="s.label" class="card px-5 py-4">
               <dt class="text-[13.5px] text-ink-3">{{ s.label }}</dt>
-              <dd class="mt-1 text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">{{ s.value }}</dd>
+              <dd class="mt-1 text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums wrap-anywhere">{{ s.value }}</dd>
               <dd v-if="s.hint" class="mt-1 text-[13px] text-ink-3">{{ s.hint }}</dd>
             </div>
           </dl>

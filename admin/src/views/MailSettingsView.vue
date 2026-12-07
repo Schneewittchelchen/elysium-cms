@@ -13,7 +13,7 @@ import { toast } from '../lib/ui';
 import { t } from '../lib/i18n';
 
 /**
- * Einstellungen → E-Mail: worüber Elysium CMS Mails verschickt (für „Passwort vergessen“ und Einladungen).
+ * Einstellungen → E-Mail: worüber Elysium CMS Mails verschickt (für „Passwort vergessen“, Einladungen und Formulare).
  * Kommen die Werte aus Umgebungsvariablen, sind die Felder schreibgeschützt – die Adresse für Links bleibt
  * bearbeitbar, solange sie nicht ebenfalls aus der Umgebung kommt (ELYSIUM_PUBLIC_URL). Der Schalter „Mails senden“ gilt
  * immer und speichert sofort.
@@ -191,7 +191,7 @@ async function sendTest() {
 <template>
   <ViewFrame width="narrow">
     <SectionTabs :tabs="SECTIONS.settings" />
-    <PageHeader title="E-Mail" description="Damit Elysium CMS Mails verschicken kann – für „Passwort vergessen“ und Einladungen.">
+    <PageHeader title="E-Mail" description="Damit Elysium CMS Mails verschicken kann – für „Passwort vergessen“, Einladungen und Einsendungen aus Formularen.">
       <button v-if="view && !readOnly" class="btn btn-primary" form="mail-form" :disabled="!dirty || saving">Speichern</button>
     </PageHeader>
 

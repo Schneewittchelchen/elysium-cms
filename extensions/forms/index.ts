@@ -310,8 +310,11 @@ export default defineExtension({
         const rows = (ctx.db.prepare('SELECT * FROM ext_forms_submissions ORDER BY id DESC LIMIT 200').all() as Row[]).filter((r) => mine(user, r.page_id));
         const unread = rows.filter((r) => !r.is_read).length;
         const to = recipients();
+        // Adressen eingetragen, aber keine gültig: sonst ginge still keine Mail raus
         const mailed = !to.length
-          ? []
+          ? String(settings().notifyEmail ?? '').trim()
+            ? [{ label: 'Benachrichtigung', value: 'Adresse ungültig', hint: 'Keine der eingetragenen Adressen ist gültig – bitte die Adressen prüfen (Extensions → Formulare).' }]
+            : []
           : ctx.mail.available()
             ? [{ label: 'Benachrichtigung', value: to.join(', ') }]
             : [{ label: 'Benachrichtigung', value: 'Mail-Versand aus', hint: 'Adressen sind eingetragen, aber der Mail-Versand ist nicht eingerichtet oder ausgeschaltet (Einstellungen → E-Mail).' }];
