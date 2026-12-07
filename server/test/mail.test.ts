@@ -171,4 +171,23 @@ describe('MailService', () => {
     expect(err.message).toBe('Die Mail konnte nicht gesendet werden.');
     expect(err.detail).toBe('550 5.7.1 Sender address rejected');
   });
+
+  it('keeps the server reply for known errors too', async () => {
+    const cases: [Record<string, string>, string, string][] = [
+      [{ code: 'EAUTH', response: '535 5.7.8 Authentication credentials invalid' }, 'Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.', '535 5.7.8 Authentication credentials invalid'],
+      [{ code: 'ECONNECTION', response: '421 Service not available' }, 'Mail-Server nicht erreichbar – Server und Port prüfen.', '421 Service not available'],
+      [{ code: 'ETLS', reason: 'certificate has expired', response: '454 TLS not available' }, 'Zertifikat des Mail-Servers ist ungültig.', '454 TLS not available'],
+    ];
+    for (const [failure, message, detail] of cases) {
+      const app = await createTestApp({ mailTransport: () => ({ sendMail: () => Promise.reject(failure) }) });
+      try {
+        app.ctx.settings.set('mail', SETTINGS);
+        const err = (await app.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }).catch((e: unknown) => e)) as MailError;
+        expect(err.message).toBe(message);
+        expect(err.detail).toBe(detail);
+      } finally {
+        await app.close();
+      }
+    }
+  });
 });

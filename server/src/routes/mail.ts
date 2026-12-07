@@ -5,18 +5,22 @@ import { authOf, guard } from '../auth/guard';
 import { badRequest } from '../lib/errors';
 import { MailError, validateSmtp, type MailSettings, type SmtpConfig } from '../core/mail';
 import { mailLangOf, testMail } from '../mail/messages';
+import { emailSchema } from './helpers';
 
 const SMTP_FROM_ENV = 'Die Werte für den Mail-Server kommen aus Umgebungsvariablen und lassen sich hier nicht ändern.';
 const BASE_URL_FROM_ENV = 'Die Adresse für Links kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL und lässt sich hier nicht ändern.';
 const SMTP_KEYS = ['host', 'port', 'security', 'user', 'password', 'fromAddress', 'fromName'] as const;
+/** Längen wie anderswo im Backend: alles höchstens 200 Zeichen */
+const MAX = 200;
+const TOO_LONG = `Höchstens ${MAX} Zeichen`;
 
 /** Ein Zeilenumbruch in einem dieser Werte würde im Mail-Kopf bzw. im SMTP-Gespräch zu einer neuen Zeile */
 const NO_BREAKS = /^[^\r\n]*$/;
 const LINE_BREAK = 'Bitte ohne Zeilenumbruch';
-const line = (max: number) => z.string().regex(NO_BREAKS, LINE_BREAK).trim().max(max);
+const line = () => z.string().regex(NO_BREAKS, LINE_BREAK).trim().max(MAX, TOO_LONG);
 /** Leer heißt: nicht gesetzt */
-const optionalLine = (max: number) =>
-  line(max)
+const optionalLine = () =>
+  line()
     .nullish()
     .transform((v) => v || null);
 
@@ -26,7 +30,7 @@ const baseUrlSchema = z
   .string()
   .regex(NO_BREAKS, LINE_BREAK)
   .trim()
-  .max(300)
+  .max(MAX, TOO_LONG)
   .pipe(z.url({ protocol: /^https?$/, error: BASE_URL_INVALID }))
   .refine((u) => !/[?#]/.test(u) && !new URL(u).username && !new URL(u).password, BASE_URL_INVALID)
   .transform((u) => u.replace(/\/+$/, ''))
@@ -34,14 +38,14 @@ const baseUrlSchema = z
 
 const PORT_INVALID = 'Bitte einen Port zwischen 1 und 65535 angeben';
 const smtpSchema = z.object({
-  host: line(253).min(1, 'Bitte den Server angeben'),
+  host: line().min(1, 'Bitte den Server angeben'),
   port: z.int({ error: PORT_INVALID }).min(1, PORT_INVALID).max(65535, PORT_INVALID),
   security: z.enum(['starttls', 'tls', 'none'], { error: 'Bitte eine Verschlüsselung wählen' }),
-  user: optionalLine(200),
-  /** Fehlt es, bleibt das gespeicherte; null löscht es */
-  password: z.string().regex(NO_BREAKS, LINE_BREAK).min(1).max(500).nullable().optional(),
-  fromAddress: z.string().trim().pipe(z.email('Ungültige E-Mail-Adresse').max(200)),
-  fromName: optionalLine(120),
+  user: optionalLine(),
+  /** Fehlt es oder ist es leer, bleibt das gespeicherte; null löscht es */
+  password: z.string().regex(NO_BREAKS, LINE_BREAK).max(MAX, TOO_LONG).nullable().optional(),
+  fromAddress: z.string().trim().pipe(emailSchema),
+  fromName: optionalLine(),
   /** Fehlt sie, bleibt die gespeicherte */
   baseUrl: baseUrlSchema.optional(),
 });
@@ -89,19 +93,25 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext) {
       validateSmtp(input);
       // Das gespeicherte Passwort gilt nur für denselben Server – sonst ginge es an ein anderes Ziel
       const sameServer = (current.host ?? '').trim().toLowerCase() === input.host.toLowerCase();
+      const kept = sameServer ? (current.password ?? null) : null;
       next = {
         host: input.host,
         port: input.port,
         security: input.security,
         user: input.user,
-        password: input.password !== undefined ? input.password : sameServer ? (current.password ?? null) : null,
+        // Weggelassen oder leer: das gespeicherte behalten
+        password: input.password === undefined || input.password === '' ? kept : input.password,
         fromAddress: input.fromAddress,
         fromName: input.fromName,
         baseUrl: input.baseUrl !== undefined ? input.baseUrl : (current.baseUrl ?? null),
       };
     }
-    ctx.settings.set('mail', next);
-    ctx.audit(req, 'mail.settings', 'settings', 'mail', 'Mail-Einstellungen geändert');
+    // Nur tatsächliche Änderungen speichern und protokollieren – erneutes Speichern ohne Änderung bleibt still
+    const keys = new Set([...Object.keys(current), ...Object.keys(next)] as (keyof MailSettings)[]);
+    if ([...keys].some((k) => (current[k] ?? null) !== (next[k] ?? null))) {
+      ctx.settings.set('mail', next);
+      ctx.audit(req, 'mail.settings', 'settings', 'mail', 'Mail-Einstellungen geändert');
+    }
     return view();
   });
 

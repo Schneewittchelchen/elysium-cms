@@ -57,6 +57,31 @@ describe('mail settings API', () => {
     expect((await get(t)).json().passwordSet).toBe(false);
   });
 
+  it('an empty password field keeps the stored one', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    await put(t, BODY);
+    // Ein leeres Feld im Formular heißt „nicht geändert“
+    expect((await put(t, { ...BODY, password: '' })).statusCode).toBe(200);
+    expect(t.ctx.mail.smtp()?.password).toBe(BODY.password);
+    // Gilt aber nur für denselben Server
+    expect((await put(t, { ...BODY, host: 'mail.other.example', password: '' })).statusCode).toBe(200);
+    expect(t.ctx.mail.smtp()?.password).toBeNull();
+  });
+
+  it('logs only real changes', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    const count = () => (t!.ctx.db.prepare("SELECT COUNT(*) AS c FROM audit_log WHERE action = 'mail.settings'").get() as { c: number }).c;
+    await put(t, BODY);
+    expect(count()).toBe(1);
+    // Nochmals gespeichert, ohne etwas zu ändern (auch ohne Passwort)
+    const { password: _, ...withoutPassword } = BODY;
+    expect((await put(t, BODY)).statusCode).toBe(200);
+    expect((await put(t, withoutPassword)).statusCode).toBe(200);
+    expect(count()).toBe(1);
+    await put(t, { ...BODY, fromName: 'Neu' });
+    expect(count()).toBe(2);
+  });
+
   it('a new server needs the password again', async () => {
     t = await createTestApp({ config: { publicUrl: undefined } });
     await put(t, BODY);
@@ -114,6 +139,12 @@ describe('mail settings API', () => {
     await invalid({ baseUrl: 'ftp://cms.example.com' }, 'baseUrl');
     await invalid({ baseUrl: 'https://cms.example.com/?x=1' }, 'baseUrl');
     await invalid({ host: '' }, 'host');
+    // Längen mit deutscher Meldung
+    for (const [field, value] of [['host', 'a'.repeat(201)], ['user', 'a'.repeat(201)], ['password', 'a'.repeat(201)], ['fromName', 'a'.repeat(201)], ['fromAddress', `cms@${`${'a'.repeat(50)}.`.repeat(4)}com`], ['baseUrl', `https://cms.example.com/${'a'.repeat(190)}`]] as const) {
+      const res = await put(t, { ...BODY, [field]: value });
+      expect(res.statusCode, field).toBe(422);
+      expect(res.json().details.fields[field], field).toBe('Höchstens 200 Zeichen');
+    }
     expect(t.ctx.settings.get('mail', null)).toBeNull();
 
     // Unverschlüsselt nur zu einem lokalen Mail-Server – schon beim Speichern

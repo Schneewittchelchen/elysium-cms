@@ -144,5 +144,6 @@
  "Bitte eine Adresse wie https://cms.example.com angeben": "Indica un indirizzo come https://cms.example.com",
  "Bitte den Server angeben": "Indica il server",
  "Bitte einen Port zwischen 1 und 65535 angeben": "Indica una porta tra 1 e 65535",
- "Bitte eine Verschlüsselung wählen": "Scegli una crittografia"
+ "Bitte eine Verschlüsselung wählen": "Scegli una crittografia",
+ "Höchstens 200 Zeichen": "Al massimo 200 caratteri"
 }

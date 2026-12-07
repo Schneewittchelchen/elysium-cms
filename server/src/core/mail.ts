@@ -80,14 +80,14 @@ function describeError(err: unknown): MailError {
   const e = (err && typeof err === 'object' ? err : {}) as { code?: unknown; originalCode?: unknown; reason?: unknown; message?: unknown; response?: unknown };
   const code = typeof e.code === 'string' ? e.code : '';
   const detail = [e.originalCode, e.reason, e.message].filter((v) => typeof v === 'string').join(' ');
-  const fail = (message: string, reply?: string) => new MailError(message, { cause: err, detail: reply });
+  // Die Antwort des Servers geht immer mit (z. B. „550 Absender nicht erlaubt“) – sie erklärt oft, was genau fehlt
+  const response = typeof e.response === 'string' ? e.response.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  const fail = (message: string) => new MailError(message, { cause: err, detail: response || undefined });
   if (code === 'EAUTH' || code === 'ENOAUTH') return fail(MESSAGES.auth);
   // Zertifikatsfehler kommen als Socket- oder TLS-Fehler; die Ursache steht im ursprünglichen Code bzw. Text
   if ((code === 'ESOCKET' || code === 'ETLS') && /cert|self[- ]signed|unable_to_verify/i.test(detail)) return fail(MESSAGES.certificate);
   if (['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET'].includes(code)) return fail(MESSAGES.unreachable);
-  // Sonst die Antwort des Servers mitgeben (z. B. „550 Absender nicht erlaubt“) – sie erklärt meist, was fehlt
-  const response = typeof e.response === 'string' ? e.response.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
-  return fail(MESSAGES.failed, response || undefined);
+  return fail(MESSAGES.failed);
 }
 
 /** Standard-Versandweg: SMTP über nodemailer, mit festen Zeitlimits (Verbindung 10 s, Senden 20 s) */
