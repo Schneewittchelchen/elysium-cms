@@ -551,6 +551,24 @@ const migrations: Migration[] = [
       CREATE INDEX release_items_item ON release_items(kind, item_id);
     `,
   },
+  {
+    version: 24,
+    name: 'mail: one-time links for password reset and invitations',
+    up: /* sql */ `
+      -- Links aus Mails (Passwort zurücksetzen, Einladung): gespeichert nur der SHA-256 des Tokens, gültig bis expires_at, nur einmal
+      CREATE TABLE auth_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('reset','invite')),
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+      );
+      CREATE INDEX auth_links_user ON auth_links(user_id, kind);
+      -- Eingeladen, Passwort noch nicht gesetzt (wird beim Setzen geleert)
+      ALTER TABLE users ADD COLUMN invited_at TEXT;
+    `,
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */

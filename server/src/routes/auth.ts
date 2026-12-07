@@ -8,6 +8,7 @@ import { UI_LANGUAGES, createSession, destroySession, destroyUserSessions, revok
 import { LoginGuard, MAX_PER_ACCOUNT, MIN_NETWORKS_FOR_LOCK } from '../auth/login-guard';
 import { authOf, guard } from '../auth/guard';
 import { useSecondFactor } from '../auth/totp';
+import { voidLinks } from '../auth/links';
 import { clearSessionCookie, emailSchema, passwordSchema, sessionToken, setSessionCookie } from './helpers';
 
 const LOCK_MINUTES = 15;
@@ -149,6 +150,8 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     await assertCurrentPassword(auth.user.id, body.currentPassword);
     const hash = await hashPassword(body.newPassword);
     ctx.db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, now(), auth.user.id);
+    // Ein Link aus „Passwort vergessen“ setzt danach nichts mehr
+    voidLinks(ctx.db, auth.user.id, 'reset');
     destroyUserSessions(ctx.db, auth.user.id, auth.sessionId);
     const revokedTokens = revokeUserTokens(ctx.db, auth.user.id);
     ctx.audit(req, 'auth.password', 'user', auth.user.id, `Eigenes Passwort geändert${revokedTokens ? ` (${revokedTokens} Agent-/Preview-Tokens widerrufen)` : ''}`);

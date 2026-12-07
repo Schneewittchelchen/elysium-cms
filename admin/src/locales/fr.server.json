@@ -145,5 +145,8 @@
  "Bitte den Server angeben": "Indiquez le serveur",
  "Bitte einen Port zwischen 1 und 65535 angeben": "Indiquez un port entre 1 et 65535",
  "Bitte eine Verschlüsselung wählen": "Choisissez un chiffrement",
- "Höchstens 200 Zeichen": "200 caractères maximum"
+ "Höchstens 200 Zeichen": "200 caractères maximum",
+ "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Ce lien a expiré ou a déjà été utilisé.",
+ "Bitte bestätige mit deinem Passkey.": "Veuillez confirmer avec votre passkey.",
+ "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "Ce passkey n’appartient pas à ce compte ou n’a pas pu être confirmé."
 }

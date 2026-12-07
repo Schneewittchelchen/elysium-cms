@@ -17,7 +17,41 @@ const b64u = (max: number) => z.string().min(1).max(max).regex(/^[A-Za-z0-9_-]+$
 const passwordField = z.string().min(1, 'Bitte das aktuelle Passwort eingeben').max(200);
 
 /** Kennung, die der Passkey für das Konto speichert – keine E-Mail, nichts Persönliches */
-const userHandle = (userId: number) => Buffer.from(`elysium-user-${userId}`).toString('base64url');
+export const userHandle = (userId: number) => Buffer.from(`elysium-user-${userId}`).toString('base64url');
+
+/**
+ * Adresse, an die Passkeys gebunden werden. Ist ELYSIUM_PUBLIC_URL gesetzt, gilt nur sie; sonst die Adresse, unter der
+ * das Backend gerade aufgerufen wird (der Browser nennt sie im Origin-Header, sie muss zum Host der Anfrage passen).
+ */
+export function relyingParty(ctx: AppContext, req: FastifyRequest) {
+  const header = req.headers.origin;
+  let url: URL | null = null;
+  try {
+    url = typeof header === 'string' ? new URL(header) : null;
+  } catch {
+    url = null;
+  }
+  if (!url || !/^https?:$/.test(url.protocol)) throw badRequest('Passkeys brauchen einen Browser, der seine Adresse nennt.');
+  const own = ctx.config.publicUrl ? new URL(ctx.config.publicUrl).origin === url.origin : url.host === req.host;
+  // In der Entwicklung läuft das Backend oft hinter dem Dev-Server des Admins (anderer Port)
+  const local = !ctx.config.production && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (!own && !local) throw badRequest('Passkeys funktionieren nur unter der eigenen Adresse des Backends.');
+  return { origin: url.origin, rpId: url.hostname };
+}
+
+/** Antwort des Browsers beim Anmelden mit Passkey: die ausgegebene Aufgabe (`id`) und die Signatur des Geräts */
+export const assertionSchema = z.object({
+  id: b64u(40),
+  credential: z.object({
+    id: b64u(1400),
+    response: z.object({
+      clientDataJSON: b64u(8000),
+      authenticatorData: b64u(4000),
+      signature: b64u(4000),
+      userHandle: b64u(200).nullish(),
+    }),
+  }),
+});
 
 /**
  * Anmeldeschutz, den jede Person für sich einschalten kann – nichts davon ist Pflicht:
@@ -30,26 +64,6 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
   const challenges = new ChallengeStore();
   /** Begonnene Einrichtung der App: erst nach dem ersten richtigen Code wird das Geheimnis gespeichert */
   const pendingTotp = new Map<number, { secret: string; expires: number }>();
-
-  /**
-   * Adresse, an die Passkeys gebunden werden. Ist ELYSIUM_PUBLIC_URL gesetzt, gilt nur sie; sonst die Adresse, unter der
-   * das Backend gerade aufgerufen wird (der Browser nennt sie im Origin-Header, sie muss zum Host der Anfrage passen).
-   */
-  function relyingParty(req: FastifyRequest) {
-    const header = req.headers.origin;
-    let url: URL | null = null;
-    try {
-      url = typeof header === 'string' ? new URL(header) : null;
-    } catch {
-      url = null;
-    }
-    if (!url || !/^https?:$/.test(url.protocol)) throw badRequest('Passkeys brauchen einen Browser, der seine Adresse nennt.');
-    const own = ctx.config.publicUrl ? new URL(ctx.config.publicUrl).origin === url.origin : url.host === req.host;
-    // In der Entwicklung läuft das Backend oft hinter dem Dev-Server des Admins (anderer Port)
-    const local = !ctx.config.production && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-    if (!own && !local) throw badRequest('Passkeys funktionieren nur unter der eigenen Adresse des Backends.');
-    return { origin: url.origin, rpId: url.hostname };
-  }
 
   const securityOf = (userId: number) => {
     const row = db.prepare('SELECT totp_enabled_at, recovery_codes FROM users WHERE id = ?').get(userId) as { totp_enabled_at: string | null; recovery_codes: string };
@@ -130,7 +144,7 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/auth/passkeys/options', { preHandler: guard(), ...limited }, async (req) => {
     const auth = authOf(req);
     const body = z.object({ currentPassword: passwordField }).parse(req.body);
-    const rp = relyingParty(req);
+    const rp = relyingParty(ctx, req);
     const existing = db.prepare('SELECT credential_id FROM passkeys WHERE user_id = ?').all(auth.user.id) as { credential_id: string }[];
     if (existing.length >= MAX_PASSKEYS) throw conflict(`Mehr als ${MAX_PASSKEYS} Passkeys pro Konto sind nicht möglich.`);
     // Ein Passkey ist ein vollwertiger Zugang – mit einer gekaperten Sitzung allein soll sich keiner anlegen lassen
@@ -166,7 +180,7 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/auth/passkeys', { preHandler: guard(), ...limited }, async (req) => {
     const auth = authOf(req);
     const body = registration.parse(req.body);
-    const rp = relyingParty(req);
+    const rp = relyingParty(ctx, req);
     const challenge = challenges.take(body.id, 'register', auth.user.id);
     if (!challenge) throw badRequest('Das hat zu lange gedauert – bitte noch einmal versuchen.');
     let key;
@@ -201,30 +215,18 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
   // ---------------------------------------------------------------- Mit Passkey anmelden
 
   app.post('/api/auth/passkey-login/options', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
-    const rp = relyingParty(req);
+    const rp = relyingParty(ctx, req);
     const { id, challenge } = challenges.issue('login', null);
     // Ohne Liste erlaubter Passkeys: Der Browser zeigt die für diese Adresse gespeicherten an – niemand muss vorher
     // eine E-Mail-Adresse nennen, und das Backend verrät nicht, welche Konten es gibt.
     return { id, publicKey: { challenge, rpId: rp.rpId, timeout: 300_000, userVerification: 'required' } };
   });
 
-  const assertion = z.object({
-    id: b64u(40),
-    credential: z.object({
-      id: b64u(1400),
-      response: z.object({
-        clientDataJSON: b64u(8000),
-        authenticatorData: b64u(4000),
-        signature: b64u(4000),
-        userHandle: b64u(200).nullish(),
-      }),
-    }),
-  });
   const refused = () => new HttpError(401, 'INVALID_PASSKEY', 'Mit diesem Passkey ist hier keine Anmeldung möglich.');
 
   app.post('/api/auth/passkey-login', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const body = assertion.parse(req.body);
-    const rp = relyingParty(req);
+    const body = assertionSchema.parse(req.body);
+    const rp = relyingParty(ctx, req);
     const challenge = challenges.take(body.id, 'login', null);
     if (!challenge) throw badRequest('Das hat zu lange gedauert – bitte noch einmal versuchen.');
     const row = db

@@ -7,6 +7,7 @@ import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { ALL, grants } from '../auth/permissions';
 import { authOf, guard } from '../auth/guard';
 import { UI_LANGUAGES, destroyUserSessions, revokeUserTokens, type AuthContext } from '../auth/session';
+import { voidLinks } from '../auth/links';
 import { emailSchema, parseId, passwordSchema } from './helpers';
 
 interface RoleRow {
@@ -217,6 +218,8 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       if (input.uiLanguage !== undefined) sets.push('ui_language = ?'), params.push(input.uiLanguage);
       if (hash) sets.push('password_hash = ?, failed_logins = 0, locked_until = NULL'), params.push(hash);
       db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...params, id);
+      // Neues Passwort: Ein offener Link zum Zurücksetzen setzt danach nichts mehr
+      if (hash) voidLinks(db, id, 'reset');
       if (input.roleIds) {
         db.prepare('DELETE FROM user_roles WHERE user_id = ?').run(id);
         const link = db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');

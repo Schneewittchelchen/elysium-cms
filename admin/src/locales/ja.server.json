@@ -145,5 +145,8 @@
  "Bitte den Server angeben": "サーバーを入力してください",
  "Bitte einen Port zwischen 1 und 65535 angeben": "1〜65535 のポートを入力してください",
  "Bitte eine Verschlüsselung wählen": "暗号化方式を選んでください",
- "Höchstens 200 Zeichen": "200 文字以内"
+ "Höchstens 200 Zeichen": "200 文字以内",
+ "Dieser Link ist abgelaufen oder wurde schon benutzt.": "このリンクは有効期限が切れているか、すでに使用されています。",
+ "Bitte bestätige mit deinem Passkey.": "パスキーで確認してください。",
+ "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "このパスキーはこのアカウントのものではないか、確認できませんでした。"
 }

@@ -18,6 +18,7 @@ import { sessionToken } from './routes/helpers';
 import { installRoutes } from './routes/install';
 import { authRoutes } from './routes/auth';
 import { securityRoutes } from './routes/security';
+import { linkRoutes } from './routes/links';
 import { mcpRoutes } from './routes/mcp';
 import { collabRoutes } from './routes/collab';
 import { qualityRoutes } from './routes/quality';
@@ -76,6 +77,17 @@ const pathOf = (url: string) => {
   }
 };
 const isAdminApi = (path: string) => path.startsWith('/api/admin') || path.startsWith('/api/auth') || path.startsWith('/api/install');
+/** Tokens in der Adresse (Einmal-Links aus Mails, Installation) kommen nie im Klartext ins Protokoll */
+export const hideTokens = (url: string) => url.replace(/([?&]token=)[^&#]*/gi, '$1***');
+/** Wie Fastifys eigene Darstellung einer Anfrage im Log – nur ohne Tokens in der Adresse */
+const logRequest = (req: { method?: string; url?: string; host?: string; ip?: string; socket?: { remotePort?: number } }) => ({
+  method: req.method,
+  url: hideTokens(req.url ?? ''),
+  host: req.host,
+  remoteAddress: req.ip,
+  remotePort: req.socket?.remotePort,
+});
+
 const isAdminArea = (url: string) => {
   const path = pathOf(url);
   return isAdminApi(path) || path.startsWith('/admin');
@@ -83,7 +95,7 @@ const isAdminArea = (url: string) => {
 
 export async function buildApp(config: AppConfig, options: BuildOptions = {}): Promise<{ app: FastifyInstance; ctx: AppContext }> {
   const serverOptions: FastifyServerOptions = {
-    logger: options.logger === false ? false : { level: config.logLevel },
+    logger: options.logger === false ? false : { level: config.logLevel, serializers: { req: logRequest } },
     trustProxy: config.trustProxy,
     bodyLimit: 2 * 1024 * 1024,
   };
@@ -265,6 +277,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await installRoutes(app, ctx);
   await authRoutes(app, ctx);
   await securityRoutes(app, ctx);
+  await linkRoutes(app, ctx);
   await userRoutes(app, ctx);
   await contentRoutes(app, ctx);
   await recordRoutes(app, ctx);

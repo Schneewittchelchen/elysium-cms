@@ -1,0 +1,63 @@
+import type { DB } from '../db/connection';
+import { now } from '../db/connection';
+import { randomToken, sha256 } from '../lib/crypto';
+
+/**
+ * Einmal-Links aus Mails: Passwort zurücksetzen (`reset`) und Einladung (`invite`).
+ * Gespeichert wird nur der SHA-256 des Tokens – wer die Datenbank liest, kann damit keinen Link bauen.
+ */
+export type LinkKind = 'reset' | 'invite';
+
+/** Gültigkeit: Zurücksetzen eine Stunde, Einladung 7 Tage */
+export const LINK_LIFETIME_MS: Record<LinkKind, number> = { reset: 60 * 60_000, invite: 7 * 24 * 60 * 60_000 };
+/** Abgelaufene und benutzte Links bleiben so lange stehen (z. B. für „Einladung abgelaufen“), dann werden sie gelöscht */
+const KEEP_MS = 30 * 24 * 60 * 60_000;
+
+export interface FoundLink {
+  id: number;
+  userId: number;
+  kind: LinkKind;
+  expiresAt: string;
+}
+
+/** Neuer Link: Ältere offene Links derselben Art für diese Person gelten nicht mehr. Gibt das Token zurück (nur für die Mail). */
+export function createLink(db: DB, userId: number, kind: LinkKind, createdBy: number | null): string {
+  const token = randomToken(32);
+  const t = Date.now();
+  const ts = new Date(t).toISOString();
+  db.transaction(() => {
+    db.prepare('UPDATE auth_links SET used_at = ? WHERE user_id = ? AND kind = ? AND used_at IS NULL').run(ts, userId, kind);
+    // Aufräumen bei Gelegenheit, wie bei abgelaufenen Sitzungen
+    const old = new Date(t - KEEP_MS).toISOString();
+    db.prepare('DELETE FROM auth_links WHERE expires_at < ? OR used_at < ?').run(old, old);
+    db.prepare('INSERT INTO auth_links (user_id, kind, token_hash, created_at, expires_at, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
+      userId,
+      kind,
+      sha256(token),
+      ts,
+      new Date(t + LINK_LIFETIME_MS[kind]).toISOString(),
+      createdBy,
+    );
+  })();
+  return token;
+}
+
+/** Nur Links, die noch nicht benutzt und nicht abgelaufen sind */
+export function findLink(db: DB, token: string): FoundLink | null {
+  if (!token || token.length > 100) return null;
+  const row = db.prepare('SELECT id, user_id, kind, expires_at FROM auth_links WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?').get(sha256(token), now()) as
+    | { id: number; user_id: number; kind: LinkKind; expires_at: string }
+    | undefined;
+  return row ? { id: row.id, userId: row.user_id, kind: row.kind, expiresAt: row.expires_at } : null;
+}
+
+/** Link verbrauchen – true nur für genau den einen Aufruf, der ihn als Erster benutzt (doppelter Klick, zwei Tabs) */
+export function useLink(db: DB, id: number): boolean {
+  return db.prepare('UPDATE auth_links SET used_at = ? WHERE id = ? AND used_at IS NULL').run(now(), id).changes === 1;
+}
+
+/** Offene Links einer Person ungültig machen – alle oder nur eine Art */
+export function voidLinks(db: DB, userId: number, kind?: LinkKind): void {
+  if (kind) db.prepare('UPDATE auth_links SET used_at = ? WHERE user_id = ? AND kind = ? AND used_at IS NULL').run(now(), userId, kind);
+  else db.prepare('UPDATE auth_links SET used_at = ? WHERE user_id = ? AND used_at IS NULL').run(now(), userId);
+}

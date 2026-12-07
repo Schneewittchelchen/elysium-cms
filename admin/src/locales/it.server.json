@@ -145,5 +145,8 @@
  "Bitte den Server angeben": "Indica il server",
  "Bitte einen Port zwischen 1 und 65535 angeben": "Indica una porta tra 1 e 65535",
  "Bitte eine Verschlüsselung wählen": "Scegli una crittografia",
- "Höchstens 200 Zeichen": "Al massimo 200 caratteri"
+ "Höchstens 200 Zeichen": "Al massimo 200 caratteri",
+ "Dieser Link ist abgelaufen oder wurde schon benutzt.": "Questo link è scaduto o è già stato usato.",
+ "Bitte bestätige mit deinem Passkey.": "Conferma con la tua passkey.",
+ "Dieser Passkey gehört nicht zu diesem Konto oder konnte nicht bestätigt werden.": "Questa passkey non appartiene a questo account o non è stato possibile confermarla."
 }
