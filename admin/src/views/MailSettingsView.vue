@@ -6,6 +6,7 @@ import SectionTabs from '../components/SectionTabs.vue';
 import { SECTIONS } from '../lib/sections';
 import PageHeader from '../components/PageHeader.vue';
 import FieldWrap from '../components/FieldWrap.vue';
+import ToggleSwitch from '../components/ToggleSwitch.vue';
 import { ApiError, errorMessage, fieldErrors, http } from '../lib/api';
 import { session } from '../lib/session';
 import { toast } from '../lib/ui';
@@ -14,12 +15,17 @@ import { t } from '../lib/i18n';
 /**
  * Einstellungen → E-Mail: worüber Elysium CMS Mails verschickt (für „Passwort vergessen“ und Einladungen).
  * Kommen die Werte aus Umgebungsvariablen, sind die Felder schreibgeschützt – die Adresse für Links bleibt
- * bearbeitbar, solange sie nicht ebenfalls aus der Umgebung kommt (ELYSIUM_PUBLIC_URL).
+ * bearbeitbar, solange sie nicht ebenfalls aus der Umgebung kommt (ELYSIUM_PUBLIC_URL). Der Schalter „Mails senden“ gilt
+ * immer und speichert sofort.
  */
 type Security = 'starttls' | 'tls' | 'none';
 interface MailView {
   source: 'env' | 'settings' | 'none';
   configured: boolean;
+  /** Schalter „Mails senden“ */
+  enabled: boolean;
+  /** Eingerichtet und eingeschaltet – nur dann bietet das Backend Mails an */
+  available: boolean;
   smtp: { host: string; port: number | null; security: Security; user: string | null; fromAddress: string; fromName: string | null } | null;
   passwordSet: boolean;
   baseUrl: string | null;
@@ -57,7 +63,7 @@ function adopt(v: MailView) {
   baseline.value = snapshot();
   // Noch keine Adresse: die, unter der das Backend gerade offen ist – zählt als Änderung, bis sie gespeichert ist
   if (!v.baseUrl) draft.value.baseUrl = location.origin;
-  session.mail = v.configured;
+  session.mail = v.available;
 }
 
 onMounted(async () => {
@@ -67,6 +73,18 @@ onMounted(async () => {
     toast.error(errorMessage(err));
   }
 });
+
+/** Eigener Request – das Formular und Ungespeichertes darin bleiben, wie sie sind */
+async function toggleSending(enabled: boolean) {
+  try {
+    const v = await http.put<MailView>('/api/admin/mail/enabled', { enabled });
+    view.value = v;
+    session.mail = v.available;
+    toast.success(enabled ? 'Mail-Versand eingeschaltet' : 'Mail-Versand ausgeschaltet');
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+}
 
 function pickSecurity(next: Security) {
   const before = draft.value.security;
@@ -109,6 +127,7 @@ const status = computed(() => {
     ]);
     return { ok: false, text: `Nicht eingerichtet – es fehlt: ${missing}` };
   }
+  if (!v.enabled) return { ok: false, text: 'Ausgeschaltet' };
   return { ok: true, text: v.source === 'env' ? 'Über Umgebungsvariablen gesetzt' : 'Eingerichtet' };
 });
 
@@ -187,6 +206,18 @@ async function sendTest() {
       </div>
 
       <form id="mail-form" ref="formEl" class="divide-y divide-line border-y border-line" @submit.prevent="save">
+        <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+          <div>
+            <h2>Versand</h2>
+          </div>
+          <ToggleSwitch
+            :model-value="view.enabled"
+            label="Mails senden"
+            description="Aus: Elysium CMS verschickt keine Mails – kein „Passwort vergessen“, keine Einladungen, keine Formular-Mails. Die Einstellungen bleiben gespeichert, die Test-Mail geht trotzdem."
+            @update:model-value="toggleSending($event)"
+          />
+        </section>
+
         <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
           <div>
             <h2>Mail-Server</h2>

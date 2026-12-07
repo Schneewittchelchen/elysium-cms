@@ -1776,5 +1776,11 @@
  "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "Links in e-mails wijzen naar localhost – pas het adres voor links aan.",
  "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "Niet ingesteld – zonder versleuteling gaan e-mails alleen naar een lokale mailserver. Kies STARTTLS of TLS.",
  "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "Ingesteld via omgevingsvariabelen – ontbreekt: {0}",
- "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Ingesteld via omgevingsvariabelen – zonder versleuteling (ELYSIUM_SMTP_SECURE=none) gaan e-mails alleen naar een lokale mailserver. Stel starttls of tls in."
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Ingesteld via omgevingsvariabelen – zonder versleuteling (ELYSIUM_SMTP_SECURE=none) gaan e-mails alleen naar een lokale mailserver. Stel starttls of tls in.",
+ "Versand": "Verzenden",
+ "Mails senden": "E-mails versturen",
+ "Aus: Elysium CMS verschickt keine Mails – kein „Passwort vergessen“, keine Einladungen, keine Formular-Mails. Die Einstellungen bleiben gespeichert, die Test-Mail geht trotzdem.": "Uit: Elysium CMS verstuurt geen e-mails – geen “Wachtwoord vergeten”, geen uitnodigingen, geen formuliermails. De instellingen blijven bewaard, de testmail wordt toch verstuurd.",
+ "Ausgeschaltet": "Uitgeschakeld",
+ "Mail-Versand eingeschaltet": "Versturen van e-mail ingeschakeld",
+ "Mail-Versand ausgeschaltet": "Versturen van e-mail uitgeschakeld"
 }

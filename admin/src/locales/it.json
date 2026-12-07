@@ -1776,5 +1776,11 @@
  "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "I link nelle e-mail puntano a localhost – modifica l’indirizzo per i link.",
  "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "Non configurato – senza crittografia le e-mail vanno solo a un server di posta locale. Scegli STARTTLS o TLS.",
  "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "Impostato tramite variabili d’ambiente – manca: {0}",
- "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Impostato tramite variabili d’ambiente – senza crittografia (ELYSIUM_SMTP_SECURE=none) le e-mail vanno solo a un server di posta locale. Imposta starttls o tls."
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Impostato tramite variabili d’ambiente – senza crittografia (ELYSIUM_SMTP_SECURE=none) le e-mail vanno solo a un server di posta locale. Imposta starttls o tls.",
+ "Versand": "Invio",
+ "Mails senden": "Invia e-mail",
+ "Aus: Elysium CMS verschickt keine Mails – kein „Passwort vergessen“, keine Einladungen, keine Formular-Mails. Die Einstellungen bleiben gespeichert, die Test-Mail geht trotzdem.": "Disattivato: Elysium CMS non invia e-mail – niente «Password dimenticata», niente inviti, niente e-mail dei moduli. Le impostazioni restano salvate, l’e-mail di prova parte comunque.",
+ "Ausgeschaltet": "Disattivato",
+ "Mail-Versand eingeschaltet": "Invio di e-mail attivato",
+ "Mail-Versand ausgeschaltet": "Invio di e-mail disattivato"
 }

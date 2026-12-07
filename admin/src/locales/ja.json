@@ -1776,5 +1776,11 @@
  "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "メール内のリンクが localhost を指しています。リンクのアドレスを変更してください。",
  "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "未設定 – 暗号化なしでは、メールはローカルのメールサーバーにしか送信されません。STARTTLS または TLS を選んでください。",
  "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "環境変数で設定済み – 不足している項目：{0}",
- "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "環境変数で設定済み – 暗号化なし（ELYSIUM_SMTP_SECURE=none）では、メールはローカルのメールサーバーにしか送信されません。starttls または tls を設定してください。"
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "環境変数で設定済み – 暗号化なし（ELYSIUM_SMTP_SECURE=none）では、メールはローカルのメールサーバーにしか送信されません。starttls または tls を設定してください。",
+ "Versand": "送信",
+ "Mails senden": "メールを送信",
+ "Aus: Elysium CMS verschickt keine Mails – kein „Passwort vergessen“, keine Einladungen, keine Formular-Mails. Die Einstellungen bleiben gespeichert, die Test-Mail geht trotzdem.": "オフ：Elysium CMS はメールを送信しません。「パスワードをお忘れですか？」、招待、フォームのメールも送られません。設定は保存されたままで、テストメールは送信できます。",
+ "Ausgeschaltet": "オフ",
+ "Mail-Versand eingeschaltet": "メール送信をオンにしました",
+ "Mail-Versand ausgeschaltet": "メール送信をオフにしました"
 }

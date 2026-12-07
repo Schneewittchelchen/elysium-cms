@@ -1776,5 +1776,11 @@
  "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "邮件中的链接指向 localhost——请调整链接地址。",
  "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "尚未设置——不加密时，邮件只能发送到本地邮件服务器。请选择 STARTTLS 或 TLS。",
  "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "通过环境变量设置——缺少：{0}",
- "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "通过环境变量设置——不加密（ELYSIUM_SMTP_SECURE=none）时，邮件只能发送到本地邮件服务器。请设置 starttls 或 tls。"
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "通过环境变量设置——不加密（ELYSIUM_SMTP_SECURE=none）时，邮件只能发送到本地邮件服务器。请设置 starttls 或 tls。",
+ "Versand": "发送",
+ "Mails senden": "发送邮件",
+ "Aus: Elysium CMS verschickt keine Mails – kein „Passwort vergessen“, keine Einladungen, keine Formular-Mails. Die Einstellungen bleiben gespeichert, die Test-Mail geht trotzdem.": "关闭时：Elysium CMS 不发送任何邮件——没有“忘记密码”、没有邀请、也没有表单邮件。设置会保留，测试邮件仍会发送。",
+ "Ausgeschaltet": "已关闭",
+ "Mail-Versand eingeschaltet": "邮件发送已开启",
+ "Mail-Versand ausgeschaltet": "邮件发送已关闭"
 }

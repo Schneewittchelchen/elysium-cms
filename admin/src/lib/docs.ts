@@ -748,6 +748,7 @@ export function buildDocs(origin: string): DocChapter[] {
             },
             { p: 'Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo oder dem eigenen Server. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.' },
             { p: 'Die Zeile oben im Reiter zeigt, ob der Mail-Versand eingerichtet ist – oder was noch fehlt.' },
+            { p: 'Mit **Mails senden** schaltest du den Versand aus, ohne etwas zu löschen – zum Beispiel auf einer Staging-Kopie, die keine Mails an echte Personen schicken darf. Schon verschickte Links funktionieren weiter, und die Test-Mail geht trotzdem.' },
           ],
           more: {
             label: 'Für den Betrieb',

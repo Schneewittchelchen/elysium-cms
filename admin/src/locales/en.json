@@ -1776,5 +1776,11 @@
  "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "Links in emails point to localhost – please adjust the address for links.",
  "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "Not set up – without encryption, emails only go to a local mail server. Please choose STARTTLS or TLS.",
  "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "Set via environment variables – missing: {0}",
- "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Set via environment variables – without encryption (ELYSIUM_SMTP_SECURE=none), emails only go to a local mail server. Please set starttls or tls."
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Set via environment variables – without encryption (ELYSIUM_SMTP_SECURE=none), emails only go to a local mail server. Please set starttls or tls.",
+ "Versand": "Sending",
+ "Mails senden": "Send emails",
+ "Aus: Elysium CMS verschickt keine Mails – kein „Passwort vergessen“, keine Einladungen, keine Formular-Mails. Die Einstellungen bleiben gespeichert, die Test-Mail geht trotzdem.": "Off: Elysium CMS sends no emails – no “Forgot password”, no invitations, no form emails. The settings stay saved, and the test email still goes out.",
+ "Ausgeschaltet": "Turned off",
+ "Mail-Versand eingeschaltet": "Sending email turned on",
+ "Mail-Versand ausgeschaltet": "Sending email turned off"
 }

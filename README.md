@@ -291,7 +291,7 @@ npm run cli -- help              # all commands
 
 Elysium CMS sends email for two things: **Forgot password?** on the sign-in page, and **invitations** – a new user gets a link and chooses their own password, so you never have to pass one on. Admins can also send someone a reset link from the user list (menu ⋯). Without email set up, everything works as before: no "Forgot password?" link, and new users are created with a password.
 
-Set it up under **Settings → Email**: outgoing mail server (SMTP), port, encryption, user name and password, sender address and name, and the **address for links** in emails. **Send me a test email** checks it. Any provider with SMTP works – for example Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo or your own server. Gmail and Google Workspace usually need an app password. To try it locally, [Mailpit](https://mailpit.axllent.org) catches every mail (port `1025`, encryption "None (local only)").
+Set it up under **Settings → Email**: outgoing mail server (SMTP), port, encryption, user name and password, sender address and name, and the **address for links** in emails. **Send me a test email** checks it. Any provider with SMTP works – for example Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo or your own server. Gmail and Google Workspace usually need an app password. To try it locally, [Mailpit](https://mailpit.axllent.org) catches every mail (port `1025`, encryption "None (local only)"). The **Send emails** switch on the same tab turns all sending off without losing the settings – for example on a staging copy with real accounts; links already sent keep working, and the test email still goes out.
 
 Or set it with environment variables (Docker, `.env`):
 

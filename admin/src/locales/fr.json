@@ -1776,5 +1776,11 @@
  "Links in Mails zeigen auf localhost – bitte die Adresse für Links anpassen.": "Les liens des e-mails pointent vers localhost – veuillez ajuster l’adresse des liens.",
  "Nicht eingerichtet – ohne Verschlüsselung gehen Mails nur an einen lokalen Mail-Server. Bitte STARTTLS oder TLS wählen.": "Non configuré – sans chiffrement, les e-mails ne partent que vers un serveur de messagerie local. Veuillez choisir STARTTLS ou TLS.",
  "Über Umgebungsvariablen gesetzt – es fehlt: {0}": "Défini par des variables d’environnement – il manque : {0}",
- "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Défini par des variables d’environnement – sans chiffrement (ELYSIUM_SMTP_SECURE=none), les e-mails ne partent que vers un serveur de messagerie local. Veuillez définir starttls ou tls."
+ "Über Umgebungsvariablen gesetzt – ohne Verschlüsselung (ELYSIUM_SMTP_SECURE=none) gehen Mails nur an einen lokalen Mail-Server. Bitte starttls oder tls setzen.": "Défini par des variables d’environnement – sans chiffrement (ELYSIUM_SMTP_SECURE=none), les e-mails ne partent que vers un serveur de messagerie local. Veuillez définir starttls ou tls.",
+ "Versand": "Envoi",
+ "Mails senden": "Envoyer des e-mails",
+ "Aus: Elysium CMS verschickt keine Mails – kein „Passwort vergessen“, keine Einladungen, keine Formular-Mails. Die Einstellungen bleiben gespeichert, die Test-Mail geht trotzdem.": "Désactivé : Elysium CMS n’envoie aucun e-mail – pas de « Mot de passe oublié », pas d’invitations, pas d’e-mails de formulaire. Les paramètres restent enregistrés, l’e-mail de test part quand même.",
+ "Ausgeschaltet": "Désactivé",
+ "Mail-Versand eingeschaltet": "Envoi d’e-mails activé",
+ "Mail-Versand ausgeschaltet": "Envoi d’e-mails désactivé"
 }
