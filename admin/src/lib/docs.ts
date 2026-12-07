@@ -273,7 +273,7 @@ export function buildDocs(origin: string): DocChapter[] {
           lead: 'Anklicken, was du ändern willst.',
           figure: 'visual',
           blocks: [
-            { table: [['Text', 'anklicken und tippen'], ['Button', 'anklicken: im Button schreiben, daneben das Link-Ziel wählen'], ['Bild', 'anklicken: tauschen oder entfernen'], ['„+“ an den Kanten', 'neues Element davor oder danach'], ['Leiste oben rechts', 'Felder, KI, verschieben, duplizieren, löschen'], ['„KI“ in der Leiste', 'sagen, was anders werden soll („kürzer“, „lockerer“) – die KI überarbeitet das Element']] },
+            { table: [['Text', 'anklicken und tippen'], ['Button', 'anklicken: im Button schreiben, daneben das Link-Ziel wählen'], ['Bild', 'anklicken: tauschen oder entfernen'], ['Gestrichelte Leiste zwischen den Elementen', 'neues Element davor oder danach'], ['Leiste oben rechts', 'Felder, KI, verschieben, duplizieren, löschen'], ['„KI“ in der Leiste', 'sagen, was anders werden soll („kürzer“, „lockerer“) – die KI überarbeitet das Element']] },
           ],
           more: { label: 'Was liegt hinter „Felder“?', blocks: [{ p: 'Alles, was sich nicht anklicken lässt: Auswahlen, Einträge von Listen, noch leere Felder – und über das Regler-Symbol die Einstellungen eines Elements (ausblenden, Zeitraum, Sprungmarke).' }] },
         },
@@ -682,8 +682,8 @@ export function buildDocs(origin: string): DocChapter[] {
       title: 'Betrieb',
       icon: 'server',
       audience: 'Betrieb',
-      intro: 'Terminal, Server-Einstellungen, Sicherungen.',
-      summary: ['Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.', 'Elysium CMS sichert täglich Datenbank und Dateien.', 'Hinter einem Proxy `ELYSIUM_PUBLIC_URL` und `ELYSIUM_TRUST_PROXY` setzen.'],
+      intro: 'Terminal, Server-Einstellungen, Docker, Sicherungen.',
+      summary: ['Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.', 'Elysium CMS sichert täglich Datenbank und Dateien.', 'Hinter einem Proxy `ELYSIUM_PUBLIC_URL` und `ELYSIUM_TRUST_PROXY` setzen.', 'Mit Docker: `docker compose pull && docker compose up -d` holt die neue Version.'],
       sections: [
         {
           title: 'Befehle im Terminal',
@@ -704,6 +704,15 @@ export function buildDocs(origin: string): DocChapter[] {
           more: { label: 'Hinter einem Reverse Proxy', blocks: [{ p: '`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen.' }] },
         },
         {
+          title: 'Mit Docker betreiben',
+          lead: 'Ein Container – Inhalte, Uploads und Sicherungen im Volume.',
+          blocks: [
+            { code: `docker compose up -d                          # starten\ndocker compose logs elysium                   # beim ersten Start: Link zum Installations-Wizard\ndocker compose pull && docker compose up -d   # neue Version holen` },
+            { p: 'In der `docker-compose.yml` `ELYSIUM_PUBLIC_URL` auf die Adresse setzen, unter der das Backend erreichbar ist. Das Volume bleibt bei jedem Update erhalten; die Datenbank wird vor jeder Umstellung gesichert.' },
+            { p: 'Befehle im Terminal laufen im Container, zum Beispiel `docker compose exec elysium npm run cli -- reset-password`.' },
+          ],
+        },
+        {
           title: 'Elysium CMS aktualisieren',
           lead: 'Unter **Einstellungen → Update** mit einem Klick.',
           blocks: [
@@ -720,7 +729,7 @@ export function buildDocs(origin: string): DocChapter[] {
           more: {
             label: 'Für den Betrieb',
             blocks: [
-              { p: 'Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker aktualisierst du stattdessen das Image, in einem Git-Checkout mit `git pull`.' },
+              { p: 'Das Update mit einem Klick braucht den Start mit `npm start` (auch in systemd oder pm2) und Schreibrechte im Projektordner. In Docker holst du stattdessen das neue Image (`docker compose pull && docker compose up -d`), in einem Git-Checkout mit `git pull`.' },
               {
                 title: 'Im Terminal',
                 code: `npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start`,

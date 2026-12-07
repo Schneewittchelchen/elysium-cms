@@ -229,7 +229,7 @@ const stepIndex = computed(() => (restarting.value ? STEPS.length - 1 : Math.max
 // ---------------------------------------------------------------- Gründe gegen ein Update mit einem Klick
 
 const BLOCKER_TEXTS: Record<Blocker, string> = {
-  docker: 'Elysium CMS läuft in einem Docker-Container. Aktualisiere stattdessen den Container mit dem neuen Image (zum Beispiel mit `docker compose pull`) und starte ihn neu.',
+  docker: 'Elysium CMS läuft in einem Docker-Container. Hol dir die neue Version mit `docker compose pull` und starte mit `docker compose up -d` neu – Inhalte, Uploads und Sicherungen bleiben im Volume erhalten.',
   git: 'Dieser Ordner wird mit Git verwaltet. Aktualisiere stattdessen mit `git pull` und danach `npm install`.',
   'no-launcher': 'Elysium CMS wurde nicht mit `npm start` gestartet. Starte es mit `npm start`, dann geht das Update hier mit einem Klick. Oder im Terminal: Server beenden, `npm run cli -- update` ausführen und wieder mit `npm start` starten.',
   readonly: 'Elysium CMS darf seine Programmdateien nicht ändern. Lass die Schreibrechte für den Projektordner prüfen.',

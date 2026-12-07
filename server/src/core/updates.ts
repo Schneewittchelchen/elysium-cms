@@ -317,7 +317,13 @@ export class UpdateService {
   blockers(): Blocker[] {
     const out: Blocker[] = [];
     const dir = this.config.projectDir;
-    if (fs.existsSync('/.dockerenv')) out.push('docker');
+    // Im Container wird das Image getauscht, nicht die Dateien – dort zählt nur dieser eine Grund
+    // (Wächter, Schreibrechte usw. spielen dann keine Rolle und würden nur verwirren)
+    if (process.env.ELYSIUM_DOCKER === '1' || fs.existsSync('/.dockerenv')) {
+      out.push('docker');
+      if (!this.config.updateCheck) out.push('check-disabled');
+      return out;
+    }
     if (fs.existsSync(path.join(dir, '.git'))) out.push('git');
     if (!this.config.launcher) out.push('no-launcher');
     try {

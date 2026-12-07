@@ -1,0 +1,30 @@
+# Elysium CMS with Docker
+#
+#   docker compose up -d          start
+#   docker compose logs elysium   first start: shows the link to the setup wizard
+#   docker compose pull && docker compose up -d   update to the latest version
+#
+# Content, uploads and backups live in the volume "elysium-data" and survive updates.
+
+services:
+  elysium:
+    image: ghcr.io/schneewittchelchen/elysium-cms:latest
+    # Or build it yourself from a clone of the repository:
+    # build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "4000:4000"
+    environment:
+      # The address people use to reach the CMS (used for links and media URLs)
+      ELYSIUM_PUBLIC_URL: http://localhost:4000
+      # Behind a reverse proxy with HTTPS (Caddy, Traefik, nginx …):
+      # ELYSIUM_PUBLIC_URL: https://cms.example.com
+      # ELYSIUM_TRUST_PROXY: "true"
+      # Optional AI features with an API key (or set it later in the admin):
+      # ANTHROPIC_API_KEY: ...
+    volumes:
+      - elysium-data:/data
+
+volumes:
+  elysium-data:

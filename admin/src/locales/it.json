@@ -319,7 +319,6 @@
  "Die bisherigen Codes gelten danach nicht mehr.": "I codici precedenti non varranno più.",
  "Die erste Sprache ist die Standardsprache (URL ohne Präfix). Weitere Sprachen sind unter": "La prima lingua è quella predefinita (URL senza prefisso). Le altre lingue sono raggiungibili sotto",
  "Die ganze Installation – Datenbank und hochgeladene Dateien. Jede Sicherung wird nach dem Anlegen geprüft.": "L’intera installazione – database e file caricati. Ogni backup viene verificato dopo la creazione.",
- "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, „+“-Knöpfe und den Ausschnitt der Vorschau.": "Il bordo verde è il nodo con il contrassegno: determina cornice, pulsanti «+» e la porzione dell’anteprima.",
  "Die letzten 50 Nachrichten, neueste zuerst": "Gli ultimi 50 messaggi, i più recenti per primi",
  "Diese Extension zeigt hier noch nichts an.": "Questa estensione qui non mostra ancora nulla.",
  "Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften": "Questa pagina (con le sottopagine) esiste solo in questi ambienti: si imposta in Proprietà",
@@ -1105,7 +1104,6 @@
  "Testnachricht zugestellt (Antwort {0}, {1} ms)": "Messaggio di prova consegnato (risposta {0}, {1} ms)",
  "Text": "Testo",
  "Text eingeben …": "Scrivi il testo …",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · „+“ fügt Elemente ein": "Clicca sui testi e scrivi · un clic su un pulsante apre la sua destinazione, un clic su un'immagine apre l'immagine · «+» inserisce elementi",
  "Tiptap": "Tiptap",
  "Titel": "Titolo",
  "Titel ({0})": "Titolo ({0})",
@@ -1638,7 +1636,6 @@
  "Ein Update mit einem Klick ist auf diesem Server nicht möglich.": "Un aggiornamento con un clic non è possibile su questo server.",
  "Elysium CMS darf seine Programmdateien nicht ändern. Lass die Schreibrechte für den Projektordner prüfen.": "Elysium CMS non può modificare i propri file di programma. Fai controllare i permessi di scrittura della cartella del progetto.",
  "Elysium CMS ist auf dem neuesten Stand.": "Elysium CMS è aggiornato.",
- "Elysium CMS läuft in einem Docker-Container. Aktualisiere stattdessen den Container mit dem neuen Image (zum Beispiel mit `docker compose pull`) und starte ihn neu.": "Elysium CMS gira in un container Docker. Aggiorna invece il container con la nuova immagine (ad esempio con `docker compose pull`) e riavvialo.",
  "Elysium CMS läuft wieder mit Version {0}.": "Elysium CMS funziona di nuovo con la versione {0}.",
  "Elysium CMS startet neu …": "Elysium CMS si sta riavviando …",
  "Elysium CMS wurde nicht mit `npm start` gestartet. Starte es mit `npm start`, dann geht das Update hier mit einem Klick. Oder im Terminal: Server beenden, `npm run cli -- update` ausführen und wieder mit `npm start` starten.": "Elysium CMS non è stato avviato con `npm start`. Avvialo con `npm start` e potrai aggiornare qui con un clic. Oppure nel terminale: arresta il server, esegui `npm run cli -- update` e riavvialo con `npm start`.",
@@ -1709,5 +1706,8 @@
  "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nuovo indirizzo per la traduzione {0} (ora bozza), perché quello vecchio è occupato",
  "Geprüft – aber nicht alle Dateien waren vorhanden": "Verificato – ma non tutti i file erano presenti",
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Un file mancava già sul server e non è nel backup:",
- "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} file mancavano già sul server e non sono nel backup:"
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} file mancavano già sul server e non sono nel backup:",
+ "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "Il bordo verde è il nodo con il contrassegno: determina cornice, pulsanti di inserimento e la porzione dell’anteprima.",
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein": "Clicca sui testi e scrivi · un clic su un pulsante apre la sua destinazione, un clic su un'immagine apre l'immagine · la barra tratteggiata tra gli elementi ne inserisce di nuovi",
+ "Elysium CMS läuft in einem Docker-Container. Hol dir die neue Version mit `docker compose pull` und starte mit `docker compose up -d` neu – Inhalte, Uploads und Sicherungen bleiben im Volume erhalten.": "Elysium CMS è in esecuzione in un container Docker. Scarica la nuova versione con `docker compose pull` e riavvia con `docker compose up -d`: contenuti, file e backup restano nel volume."
 }
