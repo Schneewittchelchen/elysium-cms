@@ -87,7 +87,7 @@ async function changePassword() {
             <FieldWrap label="Neues Passwort" hint="Mindestens 10 Zeichen." :error="pw.errors.next">
               <input v-model="pw.next" class="input" type="password" autocomplete="new-password" />
             </FieldWrap>
-            <FieldWrap label="Wiederholen" :error="pw.errors.confirm">
+            <FieldWrap label="Passwort wiederholen" :error="pw.errors.confirm">
               <input v-model="pw.confirm" class="input" type="password" autocomplete="new-password" />
             </FieldWrap>
           </div>
