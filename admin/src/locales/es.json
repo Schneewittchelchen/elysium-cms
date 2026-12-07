@@ -319,7 +319,6 @@
  "Die bisherigen Codes gelten danach nicht mehr.": "Los códigos anteriores dejarán de valer.",
  "Die erste Sprache ist die Standardsprache (URL ohne Präfix). Weitere Sprachen sind unter": "El primer idioma es el idioma principal (URL sin prefijo). Los demás idiomas están disponibles en",
  "Die ganze Installation – Datenbank und hochgeladene Dateien. Jede Sicherung wird nach dem Anlegen geprüft.": "La instalación completa – base de datos y archivos subidos. Cada copia de seguridad se comprueba después de crearla.",
- "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, „+“-Knöpfe und den Ausschnitt der Vorschau.": "El borde verde es el nodo con la marca: determina el marco, los botones “+” y el fragmento que muestra la vista previa.",
  "Die letzten 50 Nachrichten, neueste zuerst": "Los últimos 50 mensajes, los más recientes primero",
  "Diese Extension zeigt hier noch nichts an.": "Esta extensión aún no muestra nada aquí.",
  "Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften": "Esta página (con sus subpáginas) solo existe en estos entornos; se ajusta en Propiedades",
@@ -1105,7 +1104,6 @@
  "Testnachricht zugestellt (Antwort {0}, {1} ms)": "Mensaje de prueba entregado (respuesta {0}, {1} ms)",
  "Text": "Texto",
  "Text eingeben …": "Escribe el texto …",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · „+“ fügt Elemente ein": "Haz clic en los textos y escribe · Un clic en un botón abre su destino de enlace, un clic en una imagen abre la imagen · «+» inserta elementos",
  "Tiptap": "Tiptap",
  "Titel": "Título",
  "Titel ({0})": "Título ({0})",
@@ -1709,5 +1707,7 @@
  "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nueva dirección para la traducción {0} (ahora borrador), porque la anterior está ocupada",
  "Geprüft – aber nicht alle Dateien waren vorhanden": "Comprobada, pero no estaban todos los archivos",
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Un archivo ya faltaba en el servidor y no está en la copia de seguridad:",
- "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} archivos ya faltaban en el servidor y no están en la copia de seguridad:"
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} archivos ya faltaban en el servidor y no están en la copia de seguridad:",
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · der gestrichelte Knopf an den Kanten fügt Elemente ein": "Haz clic en los textos y escribe · Un clic en un botón abre su destino de enlace, un clic en una imagen abre la imagen · el botón discontinuo en los bordes inserta elementos",
+ "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "El borde verde es el nodo con la marca: determina el marco, los botones de inserción y el fragmento que muestra la vista previa."
 }

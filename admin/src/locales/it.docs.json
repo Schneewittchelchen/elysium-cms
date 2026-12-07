@@ -538,7 +538,6 @@
  "Übersetzung fehlt": "Traduzione mancante",
  "Übersetzungen haben die Sprache vorn im Pfad.": "Le traduzioni hanno la lingua all’inizio del percorso.",
  "öffentliche Adresse – nötig für Passkeys hinter einem Proxy und für CDN-Caching": "indirizzo pubblico – necessario per le passkey dietro un proxy e per la cache della CDN",
- "„+“ an den Kanten": "«+» ai bordi",
  "„Alle“ bzw. „Keine“ rechts schaltet die ganze Gruppe; ein Klick auf die Zeile klappt die einzelnen Rechte auf.": "«Tutti» o «Nessuno» a destra attiva l’intero gruppo; un clic sulla riga apre i singoli permessi.",
  "„Jetzt veröffentlichen“ – oder **Termin** setzen („Montag, 9 Uhr“).": "«Pubblica ora» – oppure imposta una **data** («lunedì, ore 9»).",
  "„KI“ in der Leiste": "«IA» nella barra",
@@ -559,5 +558,6 @@
  "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "In **Impostazioni → Aggiornamento** trovi le novità. Se la versione porta modifiche importanti, confermi di aver letto le note.",
  "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "Alla fine Elysium CMS si riavvia e non è raggiungibile per circa un minuto. Il salvataggio è bloccato solo per qualche secondo.",
  "Zum Anlegen fragt Elysium nach deinem Passwort. Die Agent- und Preview-Tokens eines Kontos werden widerrufen, wenn es sein Passwort ändert, die Authenticator-App einschaltet oder einen Passkey entfernt – und wenn ein Administrator Passwort oder Anmeldeschutz zurücksetzt. Delivery-Tokens bleiben. Zeigt deine Website Entwürfe, braucht sie danach einen neuen Preview-Token. Ohne Administrator-Rolle siehst du nur deine eigenen Tokens.": "Per creare un token, Elysium chiede la tua password. I token Agent e Preview di un account vengono revocati quando cambia la password, attiva l’app di autenticazione o rimuove una passkey – e quando un amministratore ne reimposta la password o la protezione d’accesso. I token Delivery restano. Se il tuo sito mostra bozze, dopo gli serve un nuovo token Preview. Senza il ruolo di amministratore vedi solo i tuoi token.",
- "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "Una volta fissata una data, solo chi può pubblicare può modificare le pagine e i record che contiene. Così non va online nulla di non controllato."
+ "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "Una volta fissata una data, solo chi può pubblicare può modificare le pagine e i record che contiene. Così non va online nulla di non controllato.",
+ "Gestrichelter Knopf an den Kanten": "Pulsante tratteggiato sui bordi"
 }

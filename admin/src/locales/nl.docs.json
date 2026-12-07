@@ -538,7 +538,6 @@
  "Übersetzung fehlt": "Vertaling ontbreekt",
  "Übersetzungen haben die Sprache vorn im Pfad.": "Vertalingen hebben de taal vooraan in het pad.",
  "öffentliche Adresse – nötig für Passkeys hinter einem Proxy und für CDN-Caching": "openbaar adres – nodig voor passkeys achter een proxy en voor CDN-caching",
- "„+“ an den Kanten": "“+” aan de randen",
  "„Alle“ bzw. „Keine“ rechts schaltet die ganze Gruppe; ein Klick auf die Zeile klappt die einzelnen Rechte auf.": "“Alle” resp. “Geen” rechts schakelt de hele groep; een klik op de regel klapt de afzonderlijke rechten open.",
  "„Jetzt veröffentlichen“ – oder **Termin** setzen („Montag, 9 Uhr“).": "“Nu publiceren” – of stel een **tijdstip** in (“maandag, 9 uur”).",
  "„KI“ in der Leiste": "“AI” in de balk",
@@ -559,5 +558,6 @@
  "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "Onder **Instellingen → Update** staat wat er nieuw is. Brengt de versie grotere wijzigingen mee, dan bevestig je dat je de opmerkingen hebt gelezen.",
  "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "Tot slot start Elysium CMS opnieuw en is het ongeveer een minuut niet bereikbaar. Opslaan is maar een paar seconden geblokkeerd.",
  "Zum Anlegen fragt Elysium nach deinem Passwort. Die Agent- und Preview-Tokens eines Kontos werden widerrufen, wenn es sein Passwort ändert, die Authenticator-App einschaltet oder einen Passkey entfernt – und wenn ein Administrator Passwort oder Anmeldeschutz zurücksetzt. Delivery-Tokens bleiben. Zeigt deine Website Entwürfe, braucht sie danach einen neuen Preview-Token. Ohne Administrator-Rolle siehst du nur deine eigenen Tokens.": "Om een token aan te maken vraagt Elysium om je wachtwoord. De Agent- en Preview-tokens van een account worden ingetrokken als het zijn wachtwoord wijzigt, de authenticator-app inschakelt of een passkey verwijdert – en als een beheerder het wachtwoord of de aanmeldbeveiliging terugzet. Delivery-tokens blijven. Toont je website concepten, dan heeft ze daarna een nieuw Preview-token nodig. Zonder beheerdersrol zie je alleen je eigen tokens.",
- "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "Zodra er een datum is ingesteld, kunnen alleen mensen die mogen publiceren de pagina’s en records erin wijzigen. Zo gaat er niets ongecontroleerd mee online."
+ "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "Zodra er een datum is ingesteld, kunnen alleen mensen die mogen publiceren de pagina’s en records erin wijzigen. Zo gaat er niets ongecontroleerd mee online.",
+ "Gestrichelter Knopf an den Kanten": "Gestippelde knop aan de randen"
 }

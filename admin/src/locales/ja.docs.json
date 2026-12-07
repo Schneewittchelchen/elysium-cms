@@ -538,7 +538,6 @@
  "Übersetzung fehlt": "翻訳がない",
  "Übersetzungen haben die Sprache vorn im Pfad.": "翻訳では、パスの先頭に言語が付きます。",
  "öffentliche Adresse – nötig für Passkeys hinter einem Proxy und für CDN-Caching": "公開アドレス – プロキシの内側でのパスキーとCDNキャッシュに必要です",
- "„+“ an den Kanten": "端の「+」",
  "„Alle“ bzw. „Keine“ rechts schaltet die ganze Gruppe; ein Klick auf die Zeile klappt die einzelnen Rechte auf.": "右側の「すべて」または「なし」でグループ全体を切り替えます。行をクリックすると、個々の権限が開きます。",
  "„Jetzt veröffentlichen“ – oder **Termin** setzen („Montag, 9 Uhr“).": "「今すぐ公開」を選ぶか、**日時**を設定します（「月曜9時」など）。",
  "„KI“ in der Leiste": "バーの「AI」",
@@ -559,5 +558,6 @@
  "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**設定 → アップデート** に新機能が表示されます。大きな変更を含むバージョンでは、注意事項を読んだことを確認します。",
  "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最後に Elysium CMS が再起動し、約1分間アクセスできなくなります。保存できないのは数秒間だけです。",
  "Zum Anlegen fragt Elysium nach deinem Passwort. Die Agent- und Preview-Tokens eines Kontos werden widerrufen, wenn es sein Passwort ändert, die Authenticator-App einschaltet oder einen Passkey entfernt – und wenn ein Administrator Passwort oder Anmeldeschutz zurücksetzt. Delivery-Tokens bleiben. Zeigt deine Website Entwürfe, braucht sie danach einen neuen Preview-Token. Ohne Administrator-Rolle siehst du nur deine eigenen Tokens.": "トークンを作成するには、Elysium があなたのパスワードを求めます。アカウントがパスワードを変更したとき、認証アプリをオンにしたとき、パスキーを削除したとき、また管理者がそのパスワードやログイン保護をリセットしたとき、そのアカウントの Agent トークンと Preview トークンは取り消されます。Delivery トークンは残ります。ウェブサイトで下書きを表示している場合は、その後新しい Preview トークンが必要です。管理者ロールがない場合は、自分のトークンだけが表示されます。",
- "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "日時を設定すると、その中のページとレコードを変更できるのは公開権限を持つ人だけになります。これにより、確認されていない内容が一緒に公開されることはありません。"
+ "Ist ein Termin gesetzt, können nur noch Personen, die veröffentlichen dürfen, die Seiten und Datensätze darin ändern. So geht nichts ungeprüft mit online.": "日時を設定すると、その中のページとレコードを変更できるのは公開権限を持つ人だけになります。これにより、確認されていない内容が一緒に公開されることはありません。",
+ "Gestrichelter Knopf an den Kanten": "端の点線ボタン"
 }

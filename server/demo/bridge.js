@@ -92,8 +92,11 @@
     '.elysium-ui button[disabled]{opacity:.3;cursor:default;background:none}' +
     '.elysium-ui button.elysium-labeled{display:flex;align-items:center;gap:6px;width:auto;padding:0 11px 0 9px;margin-right:2px;font:600 13.5px/1 system-ui,-apple-system,sans-serif;color:#fff;white-space:nowrap}' +
     '.elysium-ui button.elysium-ai{color:#e9b8ff}' +
-    '.elysium-ui .elysium-add{padding:0;border-radius:999px;background:#12a150;transform:translate(-50%,-50%)}' +
-    '.elysium-ui .elysium-add button{width:28px;height:28px;border-radius:999px}' +
+    // Einfügen: derselbe gestrichelte Knopf wie im Editor („Element einfügen“) – mittig auf der Kante, mit Beschriftung
+    '.elysium-ui .elysium-add{padding:0;border-radius:999px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.14);transform:translate(-50%,-50%)}' +
+    '.elysium-ui .elysium-add button{display:flex;align-items:center;gap:6px;width:auto;height:30px;padding:0 14px 0 10px;box-sizing:border-box;border:1.5px dashed #a1a1aa;border-radius:999px;color:#52525b;font:500 13px/1 system-ui,-apple-system,sans-serif;white-space:nowrap}' +
+    '.elysium-ui .elysium-add button:hover{border-color:#12a150;color:#12a150;background:#f2fbf5}' +
+    '.elysium-ui .elysium-add svg{width:16px;height:16px}' +
     '.elysium-ui svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}';
 
   /** Nachrichten gehen nur an den verbundenen Editor – nie an eine beliebige einbettende Seite. */
@@ -177,10 +180,11 @@
     });
     var before = document.createElement('div');
     before.className = 'elysium-add';
-    before.appendChild(button('add', 'Element davor einfügen', function () { post({ type: 'structure', action: 'insert', beforeId: id() }); }));
+    var addLabel = function (b) { b.appendChild(document.createTextNode('Element einfügen')); return b; };
+    before.appendChild(addLabel(button('add', 'Element davor einfügen', function () { post({ type: 'structure', action: 'insert', beforeId: id() }); })));
     var after = document.createElement('div');
     after.className = 'elysium-add';
-    after.appendChild(button('add', 'Element danach einfügen', function () { post({ type: 'structure', action: 'insert', afterId: id() }); }));
+    after.appendChild(addLabel(button('add', 'Element danach einfügen', function () { post({ type: 'structure', action: 'insert', afterId: id() }); })));
     ui.appendChild(tools);
     ui.appendChild(before);
     ui.appendChild(after);

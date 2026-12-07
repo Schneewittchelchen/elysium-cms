@@ -319,7 +319,6 @@
  "Die bisherigen Codes gelten danach nicht mehr.": "The previous codes will no longer work.",
  "Die erste Sprache ist die Standardsprache (URL ohne Präfix). Weitere Sprachen sind unter": "The first language is the default language (URL without prefix). Other languages are available under",
  "Die ganze Installation – Datenbank und hochgeladene Dateien. Jede Sicherung wird nach dem Anlegen geprüft.": "The whole installation – database and uploaded files. Every backup is checked after it is created.",
- "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, „+“-Knöpfe und den Ausschnitt der Vorschau.": "The green edge is the node with the marker: it determines the frame, the “+” buttons and the section shown in the preview.",
  "Die letzten 50 Nachrichten, neueste zuerst": "The last 50 messages, newest first",
  "Diese Extension zeigt hier noch nichts an.": "This extension doesn’t show anything here yet.",
  "Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften": "This page (including subpages) exists only in these environments – set under Properties",
@@ -1105,7 +1104,6 @@
  "Testnachricht zugestellt (Antwort {0}, {1} ms)": "Test message delivered (response {0}, {1} ms)",
  "Text": "Text",
  "Text eingeben …": "Enter text …",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · „+“ fügt Elemente ein": "Click texts and type · clicking a button opens its link target, clicking an image opens the image · “+” inserts elements",
  "Tiptap": "Tiptap",
  "Titel": "Title",
  "Titel ({0})": "Title ({0})",
@@ -1709,5 +1707,7 @@
  "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "new address for the {0} translation (now a draft), because its old one is taken",
  "Geprüft – aber nicht alle Dateien waren vorhanden": "Checked – but not all files were there",
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "One file was already missing on the server and is not in the backup:",
- "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} files were already missing on the server and are not in the backup:"
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} files were already missing on the server and are not in the backup:",
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · der gestrichelte Knopf an den Kanten fügt Elemente ein": "Click texts and type · clicking a button opens its link target, clicking an image opens the image · the dashed button at the edges inserts elements",
+ "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "The green edge is the node with the marker: it determines the frame, the insert buttons and the section shown in the preview."
 }

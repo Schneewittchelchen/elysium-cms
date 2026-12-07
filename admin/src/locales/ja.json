@@ -319,7 +319,6 @@
  "Die bisherigen Codes gelten danach nicht mehr.": "これまでのコードは使えなくなります。",
  "Die erste Sprache ist die Standardsprache (URL ohne Präfix). Weitere Sprachen sind unter": "最初の言語が標準言語です（プレフィックスなしのURL）。ほかの言語は",
  "Die ganze Installation – Datenbank und hochgeladene Dateien. Jede Sicherung wird nach dem Anlegen geprüft.": "データベースとアップロード済みファイルを含む、インストール全体です。バックアップは作成後に毎回チェックされます。",
- "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, „+“-Knöpfe und den Ausschnitt der Vorschau.": "緑の枠は、マーカー付きのノードです。枠、「+」ボタン、プレビューの表示範囲を決めます。",
  "Die letzten 50 Nachrichten, neueste zuerst": "直近50件のメッセージ(新しい順)",
  "Diese Extension zeigt hier noch nichts an.": "この拡張機能は、まだここに何も表示しません。",
  "Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften": "このページ（下位ページを含む）は次の環境にだけあります。設定は「プロパティ」で行います",
@@ -1105,7 +1104,6 @@
  "Testnachricht zugestellt (Antwort {0}, {1} ms)": "テストメッセージを配信しました(応答 {0}、{1} ms)",
  "Text": "テキスト",
  "Text eingeben …": "テキストを入力 …",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · „+“ fügt Elemente ein": "テキストをクリックして入力 · ボタンをクリックするとリンク先が開き、画像をクリックすると画像が開きます · 「+」で要素を挿入",
  "Tiptap": "Tiptap",
  "Titel": "タイトル",
  "Titel ({0})": "タイトル({0})",
@@ -1709,5 +1707,7 @@
  "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "{0} の翻訳に新しいアドレスを付けました（現在は下書き）。古いアドレスが使われているためです",
  "Geprüft – aber nicht alle Dateien waren vorhanden": "確認済み – ただし一部のファイルがありませんでした",
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "1 件のファイルは以前からサーバー上になく、バックアップに含まれていません：",
- "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} 件のファイルは以前からサーバー上になく、バックアップに含まれていません："
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} 件のファイルは以前からサーバー上になく、バックアップに含まれていません：",
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · der gestrichelte Knopf an den Kanten fügt Elemente ein": "テキストをクリックして入力 · ボタンをクリックするとリンク先が開き、画像をクリックすると画像が開きます · 端の点線ボタンで要素を挿入",
+ "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "緑の枠は、マーカー付きのノードです。枠、挿入ボタン、プレビューの表示範囲を決めます。"
 }

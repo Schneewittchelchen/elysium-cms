@@ -319,7 +319,6 @@
  "Die bisherigen Codes gelten danach nicht mehr.": "De bestaande codes werken daarna niet meer.",
  "Die erste Sprache ist die Standardsprache (URL ohne Präfix). Weitere Sprachen sind unter": "De eerste taal is de standaardtaal (URL zonder voorvoegsel). Andere talen zijn bereikbaar onder",
  "Die ganze Installation – Datenbank und hochgeladene Dateien. Jede Sicherung wird nach dem Anlegen geprüft.": "De hele installatie – database en geüploade bestanden. Elke back-up wordt na het aanmaken gecontroleerd.",
- "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, „+“-Knöpfe und den Ausschnitt der Vorschau.": "De groene rand is het knooppunt met de markering: die bepaalt het kader, de “+”-knoppen en het deel dat in het voorbeeld getoond wordt.",
  "Die letzten 50 Nachrichten, neueste zuerst": "De laatste 50 berichten, nieuwste eerst",
  "Diese Extension zeigt hier noch nichts an.": "Deze extensie toont hier nog niets.",
  "Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften": "Deze pagina (inclusief subpagina’s) bestaat alleen in deze omgevingen – in te stellen onder Eigenschappen",
@@ -1105,7 +1104,6 @@
  "Testnachricht zugestellt (Antwort {0}, {1} ms)": "Testbericht afgeleverd (antwoord {0}, {1} ms)",
  "Text": "Tekst",
  "Text eingeben …": "Tekst invoeren …",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · „+“ fügt Elemente ein": "Klik op teksten en typ · een klik op een knop opent het linkdoel, een klik op een afbeelding de afbeelding · “+” voegt elementen toe",
  "Tiptap": "Tiptap",
  "Titel": "Titel",
  "Titel ({0})": "Titel ({0})",
@@ -1709,5 +1707,7 @@
  "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nieuw adres voor de vertaling {0} (nu concept), omdat het oude bezet is",
  "Geprüft – aber nicht alle Dateien waren vorhanden": "Gecontroleerd – maar niet alle bestanden waren aanwezig",
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Eén bestand ontbrak al op de server en zit niet in de back-up:",
- "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} bestanden ontbraken al op de server en zitten niet in de back-up:"
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} bestanden ontbraken al op de server en zitten niet in de back-up:",
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · der gestrichelte Knopf an den Kanten fügt Elemente ein": "Klik op teksten en typ · een klik op een knop opent het linkdoel, een klik op een afbeelding de afbeelding · de gestippelde knop aan de randen voegt elementen in",
+ "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "De groene rand is het knooppunt met de markering: die bepaalt het kader, de invoegknoppen en het deel dat in het voorbeeld getoond wordt."
 }

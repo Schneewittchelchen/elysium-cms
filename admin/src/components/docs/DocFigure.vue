@@ -104,7 +104,7 @@ const box = 'rounded-[10px] border border-line bg-surface';
         <div class="rounded-[6px] border border-dashed border-line-strong px-4 py-3 text-[12px] text-ink-3">nächstes Element <span class="font-mono">…="43"</span></div>
         <p class="rounded-[6px] bg-sunk px-3 py-2 text-[12px] text-ink-3">Fußzeile</p>
       </div>
-      <p class="mt-3 w-[470px] text-[12.5px] leading-snug text-ink-3">Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, „+“-Knöpfe und den Ausschnitt der Vorschau.</p>
+      <p class="mt-3 w-[470px] text-[12.5px] leading-snug text-ink-3">Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.</p>
     </div>
 
     <!-- Agent → Token → Elysium CMS -->

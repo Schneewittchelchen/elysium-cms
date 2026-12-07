@@ -319,7 +319,6 @@
  "Die bisherigen Codes gelten danach nicht mehr.": "I codici precedenti non varranno più.",
  "Die erste Sprache ist die Standardsprache (URL ohne Präfix). Weitere Sprachen sind unter": "La prima lingua è quella predefinita (URL senza prefisso). Le altre lingue sono raggiungibili sotto",
  "Die ganze Installation – Datenbank und hochgeladene Dateien. Jede Sicherung wird nach dem Anlegen geprüft.": "L’intera installazione – database e file caricati. Ogni backup viene verificato dopo la creazione.",
- "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, „+“-Knöpfe und den Ausschnitt der Vorschau.": "Il bordo verde è il nodo con il contrassegno: determina cornice, pulsanti «+» e la porzione dell’anteprima.",
  "Die letzten 50 Nachrichten, neueste zuerst": "Gli ultimi 50 messaggi, i più recenti per primi",
  "Diese Extension zeigt hier noch nichts an.": "Questa estensione qui non mostra ancora nulla.",
  "Diese Seite (samt Unterseiten) gibt es nur in diesen Umgebungen – einstellbar unter Eigenschaften": "Questa pagina (con le sottopagine) esiste solo in questi ambienti: si imposta in Proprietà",
@@ -1105,7 +1104,6 @@
  "Testnachricht zugestellt (Antwort {0}, {1} ms)": "Messaggio di prova consegnato (risposta {0}, {1} ms)",
  "Text": "Testo",
  "Text eingeben …": "Scrivi il testo …",
- "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · „+“ fügt Elemente ein": "Clicca sui testi e scrivi · un clic su un pulsante apre la sua destinazione, un clic su un'immagine apre l'immagine · «+» inserisce elementi",
  "Tiptap": "Tiptap",
  "Titel": "Titolo",
  "Titel ({0})": "Titolo ({0})",
@@ -1709,5 +1707,7 @@
  "neue Adresse für die Übersetzung {0} (jetzt Entwurf), weil ihre alte belegt ist": "nuovo indirizzo per la traduzione {0} (ora bozza), perché quello vecchio è occupato",
  "Geprüft – aber nicht alle Dateien waren vorhanden": "Verificato – ma non tutti i file erano presenti",
  "Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:": "Un file mancava già sul server e non è nel backup:",
- "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} file mancavano già sul server e non sono nel backup:"
+ "{0} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:": "{0} file mancavano già sul server e non sono nel backup:",
+ "Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · der gestrichelte Knopf an den Kanten fügt Elemente ein": "Clicca sui testi e scrivi · un clic su un pulsante apre la sua destinazione, un clic su un'immagine apre l'immagine · il pulsante tratteggiato sui bordi inserisce elementi",
+ "Die grüne Kante ist der Knoten mit der Markierung: Sie bestimmt Rahmen, Einfüge-Knöpfe und den Ausschnitt der Vorschau.": "Il bordo verde è il nodo con il contrassegno: determina cornice, pulsanti di inserimento e la porzione dell’anteprima."
 }
