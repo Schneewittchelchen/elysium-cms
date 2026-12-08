@@ -48,6 +48,7 @@ What the AI can do is listed under [Features → AI](#features).
 - Comments and presence ("who else is on this page")
 - Multilingual content: translate pages, elements and global blocks; show elements only in certain languages; get notified when the original changed after translating
 - Admin interface in eight languages (Deutsch, English, Français, Español, Italiano, Nederlands, 中文, 日本語), chosen per user
+- Guided tours for new users: a short walkthrough of the admin on the dashboard, and each area (pages, visual editing, building blocks, records, media, users) offers its own tour on the first visit – optional, switched off per user under **My account**
 
 **AI** (optional – turn it on under **Settings → AI**)
 - **Page assistant:** describe what you need in your own words ("a spring sale page with a hero, three product tiles and an FAQ, in English and German") – it plans the pages and elements, writes the texts and asks before it applies anything; it also revises existing pages

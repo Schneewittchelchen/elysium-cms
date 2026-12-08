@@ -592,5 +592,14 @@
  "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"": "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"",
  "Umgebungsvariablen": "环境变量",
  "Ist `ELYSIUM_PUBLIC_URL` gesetzt, führen die Links in Mails dorthin. Zeigt die Adresse auf localhost, funktionieren die Links nur auf dem Server selbst – der Reiter warnt dann.": "设置了 `ELYSIUM_PUBLIC_URL` 时，邮件中的链接会指向该地址。如果地址指向 localhost，链接只能在服务器本机上使用——此时标签页会发出警告。",
- "Mit **Mails senden** schaltest du den Versand aus, ohne etwas zu löschen – zum Beispiel auf einer Staging-Kopie, die keine Mails an echte Personen schicken darf. Schon verschickte Links funktionieren weiter, und die Test-Mail geht trotzdem.": "用 **发送邮件** 可以关闭发送，而不删除任何设置——例如在不应给真实用户发邮件的预发布（staging）副本上。已发出的链接仍然有效，测试邮件也照常发送。"
+ "Mit **Mails senden** schaltest du den Versand aus, ohne etwas zu löschen – zum Beispiel auf einer Staging-Kopie, die keine Mails an echte Personen schicken darf. Schon verschickte Links funktionieren weiter, und die Test-Mail geht trotzdem.": "用 **发送邮件** 可以关闭发送，而不删除任何设置——例如在不应给真实用户发邮件的预发布（staging）副本上。已发出的链接仍然有效，测试邮件也照常发送。",
+ "Führungen": "导览",
+ "im Angebot „Keine Führungen mehr anbieten“ wählen – oder unter **Mein Konto** ausschalten": "在推荐中选择“不再推荐导览”——或在**我的账户**中关闭",
+ "Keine Angebote mehr": "不再推荐",
+ "Kurze Rundgänge, die an Ort und Stelle zeigen, was wofür da ist.": "简短的导览，就地告诉你各部分是做什么用的。",
+ "mit dem × oder der Esc-Taste": "点击 × 或按 Esc 键",
+ "Nach einem Update auf diese Version bekommen nur neue Benutzer die Angebote. Wer schon ein Konto hatte, schaltet sie unter **Mein Konto** ein.": "更新到此版本后，只有新用户会收到导览推荐。已有账户的用户可在**我的账户**中开启。",
+ "Führung ansehen": "观看导览",
+ "Neue Benutzer werden auf der **Übersicht** begrüßt und bekommen eine Führung durch die Oberfläche angeboten. Beim ersten Besuch eines Bereichs – etwa **Seiten**, **Visuell bearbeiten** oder **Medien** – wird unten rechts dessen Führung angeboten. Sie hebt nacheinander hervor, worum es geht, und erklärt es in ein, zwei Sätzen.": "新用户会在**概览**中受到欢迎，并会被推荐一个界面导览。首次进入某个区域时（例如**页面**、**可视化编辑**或**媒体**），右下角会推荐该区域的导览。它会依次突出显示相关内容，并用一两句话加以说明。",
+ "unter **Mein Konto** – jederzeit, auch noch einmal": "在**我的账户**中——随时都可以，也可以再看一次"
 }

@@ -592,5 +592,14 @@
  "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"": "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"",
  "Umgebungsvariablen": "環境変数",
  "Ist `ELYSIUM_PUBLIC_URL` gesetzt, führen die Links in Mails dorthin. Zeigt die Adresse auf localhost, funktionieren die Links nur auf dem Server selbst – der Reiter warnt dann.": "`ELYSIUM_PUBLIC_URL` を設定すると、メール内のリンクはそのアドレスへ移動します。localhost を指している場合、リンクはサーバー上でしか機能しません。そのときはタブに警告が表示されます。",
- "Mit **Mails senden** schaltest du den Versand aus, ohne etwas zu löschen – zum Beispiel auf einer Staging-Kopie, die keine Mails an echte Personen schicken darf. Schon verschickte Links funktionieren weiter, und die Test-Mail geht trotzdem.": "**メールを送信** をオフにすると、何も削除せずに送信を止められます。たとえば、実在の人にメールを送ってはいけないステージング用のコピーで使います。送信済みのリンクはそのまま使え、テストメールも送信できます。"
+ "Mit **Mails senden** schaltest du den Versand aus, ohne etwas zu löschen – zum Beispiel auf einer Staging-Kopie, die keine Mails an echte Personen schicken darf. Schon verschickte Links funktionieren weiter, und die Test-Mail geht trotzdem.": "**メールを送信** をオフにすると、何も削除せずに送信を止められます。たとえば、実在の人にメールを送ってはいけないステージング用のコピーで使います。送信済みのリンクはそのまま使え、テストメールも送信できます。",
+ "Führungen": "ガイドツアー",
+ "im Angebot „Keine Führungen mehr anbieten“ wählen – oder unter **Mein Konto** ausschalten": "提案の中で「今後ガイドツアーを提案しない」を選ぶ – または**マイアカウント**でオフにする",
+ "Keine Angebote mehr": "今後の提案を止める",
+ "Kurze Rundgänge, die an Ort und Stelle zeigen, was wofür da ist.": "それぞれの機能が何のためにあるのかを、その場で紹介する短いガイドツアーです。",
+ "mit dem × oder der Esc-Taste": "×またはEscキーで",
+ "Nach einem Update auf diese Version bekommen nur neue Benutzer die Angebote. Wer schon ein Konto hatte, schaltet sie unter **Mein Konto** ein.": "このバージョンへのアップデート後は、新しいユーザーにだけ提案が表示されます。すでにアカウントを持っていた人は、**マイアカウント**でオンにします。",
+ "Führung ansehen": "ガイドツアーを見る",
+ "Neue Benutzer werden auf der **Übersicht** begrüßt und bekommen eine Führung durch die Oberfläche angeboten. Beim ersten Besuch eines Bereichs – etwa **Seiten**, **Visuell bearbeiten** oder **Medien** – wird unten rechts dessen Führung angeboten. Sie hebt nacheinander hervor, worum es geht, und erklärt es in ein, zwei Sätzen.": "新しいユーザーは**概要**で歓迎され、画面全体を案内するガイドツアーが提案されます。**ページ**、**ビジュアル編集**、**メディア**などのエリアを初めて開くと、右下にそのエリアのガイドツアーが提案されます。ガイドツアーでは、大事な部分を順番に強調表示し、1、2文で説明します。",
+ "unter **Mein Konto** – jederzeit, auch noch einmal": "**マイアカウント**から – いつでも、もう一度でも"
 }

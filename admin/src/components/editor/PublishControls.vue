@@ -114,7 +114,7 @@ async function unpublish() {
 
 <template>
   <!-- Einziger Ort für den Seitenstatus: Chip (mit Menü) + die eine Aktion, die gerade dran ist -->
-  <div v-if="page.kind === 'page'" class="flex items-center gap-2">
+  <div v-if="page.kind === 'page'" class="flex items-center gap-2" data-tour="page-status">
     <PopMenu :width="250">
       <template #trigger>
         <button

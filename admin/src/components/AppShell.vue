@@ -31,6 +31,8 @@ import {
 import BrandMark from './BrandMark.vue';
 import PopMenu from './PopMenu.vue';
 import CommandPalette from './CommandPalette.vue';
+import TourHost from './TourHost.vue';
+import TourOffer from './TourOffer.vue';
 import { can, logout, session } from '../lib/session';
 import { SECTIONS, type SectionTab } from '../lib/sections';
 import { openPalette } from '../lib/palette';
@@ -54,6 +56,8 @@ interface NavItem {
   tabs?: SectionTab[];
   /** Punkt in der Primärfarbe: Hier gibt es Neues (der Text erklärt, was) */
   dot?: string | null;
+  /** Woran Führungen den Eintrag finden: seine Adresse, auch wenn er zu einem anderen Reiter des Bereichs führt */
+  tour?: string;
 }
 
 /** Ist dieser Menüpunkt gerade offen? Zählt auch, was darunter liegt – etwa ein Kapitel der Dokumentation. */
@@ -109,9 +113,9 @@ const groups = computed(() => {
   ];
   // Bereiche: zur ersten Ansicht führen, die man sehen darf – ohne eine einzige entfällt der Eintrag
   const resolve = (i: NavItem): NavItem | null => {
-    if (!i.tabs) return !i.perm || can(i.perm) ? i : null;
+    if (!i.tabs) return !i.perm || can(i.perm) ? { ...i, tour: i.to } : null;
     const first = i.tabs.find((t) => !t.perm || can(t.perm));
-    return first ? { ...i, to: first.to } : null;
+    return first ? { ...i, to: first.to, tour: i.to } : null;
   };
   return all.map((g) => ({ ...g, items: g.items.flatMap((i) => resolve(i) ?? []) })).filter((g) => g.items.length);
 });
@@ -181,6 +185,7 @@ async function signOut() {
 
       <button
         v-if="collapsed"
+        data-tour="nav-search"
         class="mx-auto mb-6 grid size-10 place-items-center rounded-sm border border-line-strong bg-surface text-ink-2 transition-colors hover:border-ink-3/60 hover:text-ink"
         :title="`Suchen (${isMac ? '⌘' : 'Strg+'}K)`"
         @click="openPalette()"
@@ -189,6 +194,7 @@ async function signOut() {
       </button>
       <button
         v-else
+        data-tour="nav-search"
         class="mb-6 flex h-10 items-center gap-3 rounded-sm border border-line-strong bg-surface px-3 text-[14.5px] text-ink-3 transition-colors hover:border-ink-3/60 hover:text-ink-2"
         @click="openPalette()"
       >
@@ -212,6 +218,7 @@ async function signOut() {
               :href="href"
               class="relative mb-1.5 flex h-10 items-center gap-3 rounded-[10px] border text-[15px] no-underline transition-colors hover:no-underline"
               :title="collapsed ? (item.dot ? `${item.label} · ${item.dot}` : item.label) : undefined"
+              :data-tour="`nav:${item.tour}`"
               :class="[
                 // Aktiv: dieselbe Bubble wie das geöffnete Profil und seine Menüs – Fläche, Rand, leichter Schatten
                 on(item, isActive, isExactActive)
@@ -247,6 +254,7 @@ async function signOut() {
         <!-- Geöffnet sieht das Profil aus wie das Menü darüber: gleiche Fläche, Rand, Rundung und Schatten -->
         <template #trigger="{ open: menuOpen }">
           <button
+            data-tour="nav-profile"
             class="flex items-center gap-3 rounded-md border py-2 text-left transition-[background-color,border-color,box-shadow]"
             :class="[
               collapsed ? 'w-[52px] justify-center' : 'w-full px-2',
@@ -279,11 +287,14 @@ async function signOut() {
     </nav>
 
     <!-- Arbeitsfläche -->
-    <main class="min-w-0 flex-1 overflow-hidden rounded-[18px] bg-paper shadow-[0_0_0_1px_var(--line)]">
+    <!-- tabindex: Nach einer Führung kehrt der Fokus hierher zurück, wenn es seine alte Stelle nicht mehr gibt -->
+    <main tabindex="-1" class="min-w-0 flex-1 overflow-hidden rounded-[18px] bg-paper shadow-[0_0_0_1px_var(--line)] focus:outline-none">
       <RouterView />
     </main>
 
     <CommandPalette />
+    <TourOffer />
+    <TourHost />
   </div>
 </template>
 

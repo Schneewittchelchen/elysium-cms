@@ -175,10 +175,10 @@ function toggleRole(id: number) {
   <ViewFrame>
     <SectionTabs :tabs="SECTIONS.users" />
     <PageHeader title="Benutzer" description="Wer Zugriff auf das Backend hat – und mit welcher Rolle.">
-      <button class="btn btn-primary" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Benutzer anlegen</button>
+      <button class="btn btn-primary" data-tour="users-new" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Benutzer anlegen</button>
     </PageHeader>
 
-    <div class="card overflow-hidden">
+    <div class="card overflow-hidden" data-tour="users-list">
       <div v-if="loading" class="h-48 animate-pulse bg-sunk" />
       <EmptyState v-else-if="users.length === 0" :icon="PhUsers" title="Keine Benutzer" />
       <div v-else class="overflow-x-auto">

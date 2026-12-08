@@ -39,7 +39,7 @@ watch(() => route.fullPath, load);
       <header class="flex items-center gap-2 px-5 pt-7 pb-4">
         <h2 class="text-[22px] font-semibold tracking-[-0.03em]">Datensätze</h2>
       </header>
-      <nav class="flex-1 overflow-y-auto px-3 pb-6">
+      <nav class="flex-1 overflow-y-auto px-3 pb-6" data-tour="records-types">
         <div v-if="loading" class="flex flex-col gap-1.5 px-1">
           <div v-for="i in 3" :key="i" class="h-9 animate-pulse rounded-[10px] bg-sunk" />
         </div>
@@ -58,6 +58,7 @@ watch(() => route.fullPath, load);
         <RouterLink
           v-if="can('contentTypes.manage')"
           to="/content-types/new?kind=record"
+          data-tour="records-add-type"
           class="mt-2 flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-ink-3 no-underline transition-colors hover:bg-ink/[0.045] hover:text-ink hover:no-underline"
         >
           <PhPlus :size="15" /> Sammlung anlegen

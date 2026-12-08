@@ -28,7 +28,7 @@ function active(t: SectionTab) {
 </script>
 
 <template>
-  <nav v-if="visible.length > 1" class="seg mb-7" aria-label="Bereich">
+  <nav v-if="visible.length > 1" class="seg mb-7" aria-label="Bereich" data-tour="section-tabs">
     <RouterLink v-for="t in visible" :key="t.to" :to="t.to" class="seg-item hover:no-underline" :aria-pressed="active(t)" :aria-current="active(t) ? 'page' : undefined">{{ t.label }}<span v-if="t.dot === 'update' && update.available.value" class="size-2 rounded-full bg-brand" role="img" :title="`Version ${update.version.value} ist da`" :aria-label="`Version ${update.version.value} ist da`" /></RouterLink>
   </nav>
 </template>

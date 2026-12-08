@@ -56,7 +56,7 @@ const statusOf = (r: Summary) => (r.status !== 'published' ? 'draft' : r.content
     <div class="mx-auto max-w-[1000px] px-12 pt-10 pb-24">
       <div class="flex items-center gap-3">
         <h1 class="min-w-0 flex-1 truncate">{{ type?.name ?? typeKey }}</h1>
-        <button v-if="can('records.edit')" class="btn btn-primary" :disabled="creating" @click="create">
+        <button v-if="can('records.edit')" data-tour="records-new" class="btn btn-primary" :disabled="creating" @click="create">
           <PhPlus :size="15" weight="bold" /> Neu
         </button>
       </div>

@@ -4,7 +4,7 @@ import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { getDummyHash, hashPassword, verifyPassword } from '../lib/crypto';
 import { HttpError, badRequest, conflict } from '../lib/errors';
-import { UI_LANGUAGES, createSession, destroySession, destroyUserSessions, revokeUserTokens } from '../auth/session';
+import { MAX_SEEN_TOURS, TOUR_ID, UI_LANGUAGES, createSession, destroySession, destroyUserSessions, parseTours, revokeUserTokens } from '../auth/session';
 import { LoginGuard, MAX_PER_ACCOUNT, MIN_NETWORKS_FOR_LOCK } from '../auth/login-guard';
 import { authOf, guard } from '../auth/guard';
 import { useSecondFactor } from '../auth/totp';
@@ -146,6 +146,24 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     // Neue Adresse: Ein Link, der noch an die alte ging, setzt nichts mehr
     if (body.email !== auth.user.email.toLowerCase()) voidLinks(ctx.db, auth.user.id);
     return { ok: true };
+  });
+
+  /**
+   * Führungen durch die Oberfläche, je Benutzer: `seen` merkt eine Führung als gesehen (angeboten wird sie dann nicht
+   * mehr), `offers` schaltet die Angebote aus oder ein.
+   */
+  app.put('/api/auth/tours', { preHandler: guard() }, async (req) => {
+    const auth = authOf(req);
+    const body = z
+      .object({ seen: z.string().regex(TOUR_ID).optional(), offers: z.boolean().optional() })
+      .parse(req.body ?? {});
+    // Frisch aus der Datenbank: Der Stand der Sitzung kann älter sein als ein zweiter Tab
+    const row = ctx.db.prepare('SELECT tours FROM users WHERE id = ?').get(auth.user.id) as { tours: string | null };
+    const tours = parseTours(row.tours);
+    if (body.offers !== undefined) tours.offers = body.offers;
+    if (body.seen && !tours.seen.includes(body.seen)) tours.seen = [...tours.seen, body.seen].slice(-MAX_SEEN_TOURS);
+    ctx.db.prepare('UPDATE users SET tours = ? WHERE id = ?').run(JSON.stringify(tours), auth.user.id);
+    return { tours };
   });
 
   app.post('/api/auth/password', { preHandler: guard(), config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {

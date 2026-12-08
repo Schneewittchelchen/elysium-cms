@@ -569,6 +569,17 @@ const migrations: Migration[] = [
       ALTER TABLE users ADD COLUMN invited_at TEXT;
     `,
   },
+  {
+    version: 25,
+    name: 'tours: which guided tours a user has seen',
+    up: /* sql */ `
+      -- Führungen durch die Oberfläche (JSON): {"seen":["pages",…],"offers":false} – leer = noch nichts gesehen, Angebote an
+      ALTER TABLE users ADD COLUMN tours TEXT;
+      -- Wer sich schon einmal angemeldet hat, kennt sich aus: keine Angebote (einschaltbar unter „Mein Konto“).
+      -- Neue Konten und Eingeladene, die noch nie da waren, bekommen sie.
+      UPDATE users SET tours = '{"offers":false,"seen":[]}' WHERE last_login_at IS NOT NULL;
+    `,
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */

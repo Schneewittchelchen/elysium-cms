@@ -60,6 +60,15 @@ export function buildDocs(origin: string): DocChapter[] {
           ],
         },
         {
+          title: 'Führungen',
+          lead: 'Kurze Rundgänge, die an Ort und Stelle zeigen, was wofür da ist.',
+          blocks: [
+            { p: 'Neue Benutzer werden auf der **Übersicht** begrüßt und bekommen eine Führung durch die Oberfläche angeboten. Beim ersten Besuch eines Bereichs – etwa **Seiten**, **Visuell bearbeiten** oder **Medien** – wird unten rechts dessen Führung angeboten. Sie hebt nacheinander hervor, worum es geht, und erklärt es in ein, zwei Sätzen.' },
+            { table: [['Führung ansehen', 'unter **Mein Konto** – jederzeit, auch noch einmal'], ['Führung beenden', 'mit dem × oder der Esc-Taste'], ['Keine Angebote mehr', 'im Angebot „Keine Führungen mehr anbieten“ wählen – oder unter **Mein Konto** ausschalten']] },
+            { note: 'Nach einem Update auf diese Version bekommen nur neue Benutzer die Angebote. Wer schon ein Konto hatte, schaltet sie unter **Mein Konto** ein.' },
+          ],
+        },
+        {
           title: 'Schneller arbeiten',
           lead: 'Drei Handgriffe, die sich lohnen.',
           blocks: [{ table: [['⌘K / Strg+K', 'Suche und Befehle: Seite öffnen, Bereich wechseln'], ['⌘S / Strg+S', 'speichern – auch mitten in der Vorschau'], ['Ziehen am Griff', 'Elemente und Seiten umsortieren']] }],

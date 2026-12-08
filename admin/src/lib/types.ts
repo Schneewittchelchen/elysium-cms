@@ -46,6 +46,8 @@ export interface User {
   pageMounts: number[] | null;
   /** Gewählte Sprache der Oberfläche; null = Standard (Deutsch) */
   uiLanguage: string | null;
+  /** Führungen durch die Oberfläche: werden sie angeboten, und welche hat diese Person schon gesehen */
+  tours: { offers: boolean; seen: string[] };
 }
 
 export type PageKind = 'page' | 'folder' | 'link';

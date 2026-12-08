@@ -298,13 +298,13 @@ const kindIcon = computed(() =>
               </span>
               <span class="flex-1" />
               <template v-if="page.kind !== 'folder'">
-                <RouterLink v-if="page.kind === 'page'" :to="`/visual/${page.id}`" class="btn btn-ghost btn-sm hover:no-underline" title="Frontend groß anzeigen und Elemente per Klick bearbeiten">
+                <RouterLink v-if="page.kind === 'page'" :to="`/visual/${page.id}`" data-tour="page-visual" class="btn btn-ghost btn-sm hover:no-underline" title="Frontend groß anzeigen und Elemente per Klick bearbeiten">
                   <PhMonitorPlay :size="15" /> Visuell bearbeiten
                 </RouterLink>
                 <EditorActions v-if="page.kind === 'page' && can('pages.edit') && !translating" target="page" :page-id="page.id" :unsaved="dirtyCount > 0" />
                 <PopMenu :width="280">
                   <template #trigger>
-                    <button class="btn btn-ghost btn-sm"><PhEye :size="15" /> Ansehen <PhCaretDown :size="11" /></button>
+                    <button class="btn btn-ghost btn-sm" data-tour="page-view"><PhEye :size="15" /> Ansehen <PhCaretDown :size="11" /></button>
                   </template>
                   <button v-for="f in session.frontends" :key="f.name" class="menu-item h-auto py-2" @click="openFrontend(f.url)">
                     <PhGlobeHemisphereWest :size="17" />
@@ -332,7 +332,7 @@ const kindIcon = computed(() =>
               <LanguageMenu v-if="multilingual && page.kind !== 'folder'" :current="lang" :state="langState" :outdated="langOutdated" :disabled="aiTranslating" @select="switchLang" />
             </div>
 
-            <nav class="-mb-px mt-5 flex gap-2" role="tablist">
+            <nav class="-mb-px mt-5 flex gap-2" role="tablist" data-tour="page-tabs">
               <button v-if="page.kind === 'page'" class="tab" role="tab" :aria-selected="tab === 'content'" @click="tab = 'content'">
                 <PhStack :size="16" /> Inhalte <span class="rounded-full bg-sunk px-1.5 font-mono text-[12px] font-medium text-ink-3">{{ elements.length }}</span>
               </button>
@@ -381,6 +381,7 @@ const kindIcon = computed(() =>
           </div>
           <ElementsPanel
             v-else-if="tab === 'content' && page.kind === 'page'"
+            data-tour="page-content"
             ref="elementsPanel"
             :key="`${lang}-${panelKey}`"
             v-model:elements="elements"
