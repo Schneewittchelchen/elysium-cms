@@ -196,6 +196,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
 footer .f{display:flex;flex-wrap:wrap;gap:6px 20px;margin-left:auto}
 footer a{text-decoration:none}
 footer a:hover{color:var(--ink)}
+/* Footer: Zeile mit den Seiten für einzelne Anwendungsfälle, links ausgerichtet über der Fußzeile */
+footer .uses{margin-bottom:14px}
+footer .uses .f{margin-left:0}
 /* Legal pages */
 .legal{padding-block:clamp(36px,6vw,64px)}
 .legal .wrap{max-width:760px}

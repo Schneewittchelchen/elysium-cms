@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Elysium CMS – Open-source headless CMS with visual editing</title>
-<meta name="description" content="Elysium CMS is an open-source headless CMS with AI built in: editors work right on your real website, an AI assistant drafts, fills, illustrates and translates, developers get clean JSON – one Node.js process with SQLite, MIT-licensed.">
+<meta name="description" content="Open-source headless CMS: editors work right on your real website, developers get clean JSON. Optional AI, one Node.js process with SQLite, MIT.">
 <meta property="og:title" content="Elysium CMS – the headless CMS editors actually like">
 <meta property="og:description" content="Edit right on your real website. Clean JSON for developers. One Node.js process, SQLite, MIT.">
 <meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
@@ -50,12 +50,12 @@
       Elysium CMS
     </a>
     <div class="links" id="menu">
-      <a href="#try">Try it</a>
-      <a href="#features">Features</a>
-      <a href="#agencies">For agencies</a>
-      <a href="#compare">Compare</a>
-      <a href="#developers">Developers</a>
-      <a href="#faq">FAQ</a>
+      <a href="headless-cms-visual-editor/">Visual editor</a>
+      <a href="self-hosted-cms/">Self-hosted</a>
+      <a href="sqlite-cms/">SQLite</a>
+      <a href="ai-cms/">AI</a>
+      <a href="mcp-cms/">MCP</a>
+      <a href="cms-for-agencies/">Agencies</a>
       <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
     </div>
     <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
@@ -183,7 +183,7 @@
       <div class="txt reveal">
         <span class="kicker">Visual editing</span>
         <h2>Click the headline. Type. Done.</h2>
-        <p>Your own website runs inside the editor. Editors change texts where they read them, swap images where they see them, and add sections exactly where they belong.</p>
+        <p>Your own website runs inside the editor. Editors change texts where they read them, swap images where they see them, and add sections exactly where they belong. <a href="headless-cms-visual-editor/">How visual editing works in a headless CMS</a></p>
         <ul class="ticks">
           <li><span>Add, move, duplicate and delete elements in place</span></li>
           <li><span>Check desktop, tablet and phone before publishing</span></li>
@@ -253,11 +253,11 @@
       <div class="txt reveal">
         <span class="kicker">AI, on your terms</span>
         <h2>An assistant that proposes. You decide.</h2>
-        <p>Describe a page in plain words and get a complete draft. Fill a single element, revise a section, or import an existing website. Nothing changes until someone confirms it – and everything can be undone.</p>
+        <p>Describe a page in plain words and get a complete draft. Fill a single element, revise a section, or import an existing website. Nothing changes until someone confirms it – and everything can be undone. <a href="ai-cms/">More on AI content management</a></p>
         <ul class="ticks">
           <li><span>Uses Claude Code or Codex on your server – no API key needed</span></li>
           <li><span>Or any provider: Anthropic, OpenAI, Gemini, Mistral, Ollama …</span></li>
-          <li><span>Agents connect via MCP with exactly one user's permissions</span></li>
+          <li><span>Agents connect via <a href="mcp-cms/">MCP</a> with exactly one user's permissions</span></li>
           <li><span>Prefer no AI? Everything works without it.</span></li>
         </ul>
       </div>
@@ -281,7 +281,7 @@
       <div class="txt reveal">
         <span class="kicker">Runs itself</span>
         <h2>The CMS you forget you're hosting.</h2>
-        <p>One Node.js process and one folder. No database server to patch, no queue, no cloud bill that grows with every editor.</p>
+        <p>One Node.js process and one folder. No database server to patch, no queue, no cloud bill that grows with every editor. <a href="self-hosted-cms/">Why self-host your CMS</a></p>
         <ul class="ticks">
           <li><span>Updates in one click – tested on a copy of your data, switched back automatically if anything goes wrong</span></li>
           <li><span>Daily backups, each one checked, restored with one command</span></li>
@@ -316,7 +316,7 @@
     <div class="head">
       <span class="kicker">For agencies</span>
       <h2>Hand over the website, not a support contract.</h2>
-      <p>Build the frontend you want, define the blocks your client may use, and let them run their own website – without calling you for every typo.</p>
+      <p>Build the frontend you want, define the blocks your client may use, and let them run their own website – without calling you for every typo. <a href="cms-for-agencies/">Elysium for agencies</a></p>
     </div>
     <div class="agency">
       <div class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 14h8"/></svg><h3>Your design stays intact</h3><p>Clients work with the content elements you defined. They change content, not the layout.</p></div>
@@ -401,7 +401,7 @@
       <details><summary>Can I use it for client projects?</summary><p>Yes. The MIT license allows commercial use, including websites you build for clients. If you publish a modified version of Elysium itself, give it its own name and logo – "based on Elysium CMS" is welcome.</p></details>
       <details><summary>Why not just use WordPress?</summary><p>If you want themes and plugins in one system, WordPress is a fine choice. Elysium is for when you build the frontend yourself and want structured content, a small API and an editor that still shows the real page.</p></details>
       <details><summary>Do I need an AI subscription?</summary><p>No. AI features are optional. If you use them, Elysium can work with Claude Code or Codex already on your server, or with an API key from Anthropic, OpenAI, Google Gemini or any OpenAI-compatible provider such as Mistral, OpenRouter or Ollama.</p></details>
-      <details><summary>What do I need to run it?</summary><p>Node.js 22 or newer on macOS, Linux or Windows – or Docker. No database server: content lives in a SQLite file inside the project folder. In production, put it behind a reverse proxy with HTTPS.</p></details>
+      <details><summary>What do I need to run it?</summary><p>Node.js 22 or newer on macOS, Linux or Windows – or Docker. No database server: content lives in a <a href="sqlite-cms/">SQLite file</a> inside the project folder. In production, put it behind a reverse proxy with HTTPS.</p></details>
       <details><summary>Can I host it on Vercel or Netlify?</summary><p>Your website, yes – it only fetches JSON. Elysium CMS itself needs a process that keeps running and a disk for its database and uploads, so it runs on a small VPS, a NAS, your own server or platforms with a persistent volume such as Railway, Fly.io, Render or Coolify.</p></details>
       <details><summary>Who builds Elysium?</summary><p>Elysium is developed by Nico Pabst as an independent open-source project. Every change is covered by automated tests and reviewed before it is merged.</p></details>
     </div>
@@ -437,6 +437,17 @@
 </section>
 
 <footer>
+  <div class="wrap uses">
+    <span>Use cases</span>
+    <div class="f">
+      <a href="headless-cms-visual-editor/">Headless CMS with visual editor</a>
+      <a href="self-hosted-cms/">Self-hosted CMS</a>
+      <a href="sqlite-cms/">SQLite CMS</a>
+      <a href="ai-cms/">AI content management</a>
+      <a href="mcp-cms/">CMS with MCP server</a>
+      <a href="cms-for-agencies/">CMS for agencies</a>
+    </div>
+  </div>
   <div class="wrap">
     <a class="mark" href="#top" style="font-size:15px">
       <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
