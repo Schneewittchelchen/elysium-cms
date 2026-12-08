@@ -58,7 +58,7 @@
   <div class="hero-text">
     <span class="badge live"><span class="dot"></span>MCP server · built in</span>
     <h1>A CMS with a built-in MCP server.</h1>
-    <p class="lead">Connect Claude, Cursor or your own agent to your website content. Elysium’s MCP server offers 27 tools for pages, elements, records, media and translations – and an agent never gets more rights than the person who created its token.</p>
+    <p class="lead">Connect Claude Code, Cursor or your own agent to your website content. Elysium’s MCP server offers 27 tools for pages, elements, records, media and translations – and an agent never gets more rights than the person who created its token.</p>
     <div class="cta">
       <a class="btn primary" href="#install">Install in 5 minutes</a>
       <a class="btn" href="https://github.com/Schneewittchelchen/elysium-cms">View on GitHub</a>
@@ -77,6 +77,9 @@
           </div>
         </div></div>
 </header>
+<section class="strip" aria-label="The MCP server in numbers">
+  <div class="wrap"><div><b>27</b><span>tools for pages, elements, records, media, translations</span></div><div><b>9</b><span>of them read only – for read-only tokens</span></div><div><b>1 user</b><span>whose rights an agent token carries</span></div><div><b>0</b><span>extra services – it's part of Elysium</span></div></div>
+</section>
 <section class="band">
   <div class="wrap split">
     <div>
@@ -87,7 +90,7 @@
       </div>
       <ul class="ticks">
         <li><span><b>Create a token.</b> Under API access, choose the type <b>Agent</b> – or <b>Agent · read only</b> for agents that should only look.</span></li>
-        <li><span><b>Add the server to your agent.</b> Type HTTP, address <code>https://cms.example.com/api/mcp</code>, the token in the <code>Authorization</code> header. Cursor and other MCP clients take the same two values.</span></li>
+        <li><span><b>Add the server to your agent.</b> Type HTTP, address <code>https://cms.example.com/api/mcp</code>, the token in the <code>Authorization</code> header. Other MCP clients that accept a custom header take the same two values.</span></li>
       </ul>
     </div>
     <pre aria-label="Adding Elysium to Claude Code"><span class="c"># Claude Code</span>
@@ -98,7 +101,7 @@ claude mcp add --transport http elysium \
 </section>
 <section class="band sunk">
   <div class="wrap">
-    <div class="topic">
+    <div class="topic flip">
       <div class="txt reveal">
         <span class="kicker">Permissions</span>
         <h2>An agent is never more than a user.</h2>
@@ -118,29 +121,23 @@ claude mcp add --transport http elysium \
         </div>
       </div>
     </div>
-    <div class="topic flip">
-      <div class="txt reveal">
-        <span class="kicker">Reviewable</span>
-        <h2>Agents follow the same rules as people.</h2>
-        <p>Every MCP tool calls the same route the admin uses, so the same checks apply. What an agent writes lands in the working copy and only goes live through <code>publish_page</code> – if the user may publish at all.</p>
-        <ul class="ticks">
-          <li><span>Deleted pages and records go to the trash</span></li>
-          <li><span>The activity log marks every action “via agent token”</span></li>
-          <li><span>Version history lets you restore what an agent changed</span></li>
-        </ul>
-      </div>
-      <div class="canvas reveal">
-        <div class="ui">
-          <div class="ui-h">Activity</div>
-          <div class="row"><span class="grow">Alt texts for 14 images</span><span class="muted">via agent token · Lena</span></div>
-          <div class="row"><span class="grow">“Spring sale” translated to French</span><span class="muted">via agent token · Lena</span></div>
-          <div class="row"><span class="grow">“Spring sale” published</span><span class="muted">Lena</span></div>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
 <section class="band">
+  <div class="wrap">
+    <div class="head">
+      <span class="kicker">Reviewable</span>
+      <h2>How an agent's change goes live.</h2>
+      <p>Every MCP tool calls the same route the admin uses, so agents follow the same rules as people.</p>
+    </div>
+    <div class="steps">
+      <div class="card reveal"><h3>The agent writes</h3><p>Changes from <code>update_element</code>, <code>create_page</code> and friends land in the working copy – visitors don't see them yet.</p></div>
+      <div class="card reveal"><h3>People can check</h3><p>The activity log marks every action “via agent token”. Unwanted edits are discarded; deleted pages and records wait in the trash.</p></div>
+      <div class="card reveal"><h3>Someone publishes</h3><p>The agent calls <code>publish_page</code> – only if its user may publish – or a colleague puts the page live in the admin.</p></div>
+    </div>
+  </div>
+</section>
+<section class="band sunk">
   <div class="wrap">
     <div class="head">
       <span class="kicker">27 tools</span>
@@ -153,7 +150,7 @@ claude mcp add --transport http elysium \
     </div>
   </div>
 </section>
-<section class="band sunk">
+<section class="band">
   <div class="wrap">
     <div class="head">
       <span class="kicker">Ideas</span>
@@ -172,7 +169,7 @@ claude mcp add --transport http elysium \
   <div class="wrap">
     <div class="head"><h2>Questions</h2></div>
     <div class="faq">
-      <details><summary>Which MCP clients work with Elysium?</summary><p>Any client that supports MCP over HTTP with a custom header – for example Claude Code, Claude, Cursor or an agent you build yourself.</p></details>
+      <details><summary>Which MCP clients work with Elysium?</summary><p>Clients that connect to MCP servers over HTTP and let you set an <code>Authorization</code> header – for example Claude Code, Cursor or an agent you build yourself. Elysium authenticates with that token, not with OAuth.</p></details>
       <details><summary>Do I have to turn on the AI features for MCP?</summary><p>No. The MCP server works with an agent token on its own; the AI assistant under Settings → AI is a separate, optional feature.</p></details>
       <details><summary>Can an agent publish or delete content?</summary><p>Only if the user behind the token may do that. Writes land in the working copy, publishing needs <code>publish_page</code>, and deleted content goes to the trash.</p></details>
       <details><summary>How do I stop an agent?</summary><p>Revoke its token under API access. Removing a right from the user, deactivating the account or changing its password also takes effect immediately.</p></details>

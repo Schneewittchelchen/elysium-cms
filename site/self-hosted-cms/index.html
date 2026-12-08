@@ -80,6 +80,9 @@
         </div>
       </div></div>
 </header>
+<section class="strip" aria-label="Self-hosting Elysium in numbers">
+  <div class="wrap"><div><b>1 process</b><span>Node.js – no database server next to it</span></div><div><b>Daily</b><span>backups of database and uploads, each checked</span></div><div><b>1 click</b><span>updates, with an automatic way back</span></div><div><b>0 seats</b><span>every feature MIT, for any team size</span></div></div>
+</section>
 <section class="band">
   <div class="wrap">
     <div class="head">
@@ -96,36 +99,35 @@
 </section>
 <section class="band sunk">
   <div class="wrap">
-    <div class="topic">
-      <div class="txt reveal">
-        <span class="kicker">Updates</span>
-        <h2>Updates without the weekend plan.</h2>
-        <p>When a new version is out, Settings shows a dot. One click on <b>Update now</b> and Elysium does the careful part for you.</p>
-        <ul class="ticks">
-          <li><span>Downloads the release and checks it against its checksum</span></li>
-          <li><span>Starts it in a trial run against a copy of your database</span></li>
-          <li><span>Makes a backup, then restarts on the new version</span></li>
-          <li><span>If the new version doesn't come up, the previous one – files and database – is back automatically</span></li>
-        </ul>
-      </div>
-      <div class="canvas reveal">
-        <pre aria-label="Updating from the terminal"><span class="c"># with Docker</span>
-docker compose pull &amp;&amp; docker compose up -d
-
-<span class="c"># from the terminal, server stopped</span>
-npm run cli -- update --check
-npm run cli -- update
-npm start  <span class="c"># switches back if it fails</span></pre>
-      </div>
+    <div class="head">
+      <span class="kicker">The chores</span>
+      <h2>Who does what when you self-host.</h2>
+      <p>Self-hosting usually means a list of jobs nobody wants. Elysium takes most of them off that list – here is what is left for you.</p>
     </div>
-    <div class="topic flip">
+    <div class="scroll reveal">
+      <table class="cmp">
+        <thead><tr><th scope="col"></th><th scope="col" class="us">Elysium</th><th scope="col">You</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Backups</th><td data-l="Elysium" class="us">Daily, database and uploads together, each one checked, the last seven kept</td><td data-l="You">Copy <code>data/backups/</code> to a second machine now and then</td></tr>
+          <tr><th scope="row">Updates</th><td data-l="Elysium" class="us">Verifies the release, tries it on a copy of your data, backs up, switches</td><td data-l="You">Click <b>Update now</b> – or, with Docker, pull the new image</td></tr>
+          <tr><th scope="row">Going back</th><td data-l="Elysium" class="us">Automatic if the new version doesn't come up; by hand with <b>Back to …</b></td><td data-l="You">Nothing</td></tr>
+          <tr><th scope="row">Sign-in security</th><td data-l="Elysium" class="us">Roles, page areas, optional authenticator app and passkeys</td><td data-l="You">Decide who gets which role</td></tr>
+          <tr><th scope="row">HTTPS</th><td data-l="Elysium" class="us">Runs behind any reverse proxy</td><td data-l="You">Put one in front, e.g. Caddy or nginx</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+<section class="band">
+  <div class="wrap">
+    <div class="topic">
       <div class="txt reveal">
         <span class="kicker">Backups</span>
         <h2>Backups you don't have to remember.</h2>
-        <p>Every day, Elysium backs up the database and the uploads to <code>data/backups/</code>, keeps the last seven and checks each one. Restoring is one command. Copy that folder to a second machine now and then – a backup on the same disk doesn't help if the server fails.</p>
+        <p>Elysium writes its backups to <code>data/backups/</code> by itself and checks each one before it counts. If you want one right now – before a bigger change, say – it's a single command, and so is bringing one back.</p>
       </div>
       <div class="canvas reveal">
-        <pre aria-label="Backup commands"><span class="c"># back up now, e.g. before a bigger change</span>
+        <pre aria-label="Backup commands"><span class="c"># back up now</span>
 npm run cli -- backup
 
 <span class="c"># list the backups</span>
@@ -135,31 +137,9 @@ npm run cli -- backups
 npm run cli -- restore &lt;name&gt;</pre>
       </div>
     </div>
-    <div class="topic">
-      <div class="txt reveal">
-        <span class="kicker">Security</span>
-        <h2>Hardened by default, not by checklist.</h2>
-        <p>Self-hosting shouldn't mean configuring security yourself. Elysium ships with sensible protection switched on, and real attacks are written down as tests so they stay fixed.</p>
-        <ul class="ticks">
-          <li><span>Roles decide what someone may do; page areas decide where</span></li>
-          <li><span>Optional authenticator app and passkeys for sign-in</span></li>
-          <li><span>Agent and preview tokens are revoked when their owner changes the password</span></li>
-          <li><span>The Docker image runs as an unprivileged user</span></li>
-        </ul>
-      </div>
-      <div class="canvas reveal">
-        <div class="ui">
-          <div class="ui-h">Sign-in protection</div>
-          <div class="row"><span class="grow">Password</span><span class="badge live"><span class="dot"></span>Set</span></div>
-          <div class="row"><span class="grow">Authenticator app</span><span class="badge live"><span class="dot"></span>On</span></div>
-          <div class="row"><span class="grow">Passkeys</span><span class="muted">2 devices</span></div>
-          <div class="row"><span class="grow">Role</span><span class="muted">Editor · area “Shop”</span></div>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
-<section class="band">
+<section class="band sunk">
   <div class="wrap">
     <div class="head">
       <span class="kicker">Where it runs</span>
@@ -168,7 +148,7 @@ npm run cli -- restore &lt;name&gt;</pre>
     </div>
     <div class="agency">
       <div class="card reveal"><h3>A small VPS</h3><p>Hetzner, DigitalOcean or your own server – with the installer or with Docker. A reverse proxy in front takes care of HTTPS.</p></div>
-      <div class="card reveal"><h3>A NAS or home server</h3><p>Synology, Unraid or QNAP with Docker. The image is built for amd64 and arm64, so a Raspberry Pi works too.</p></div>
+      <div class="card reveal"><h3>A NAS or home server</h3><p>Synology, Unraid or QNAP with Docker. The image is built for amd64 and arm64, so a Raspberry Pi with a 64-bit system works too.</p></div>
       <div class="card reveal"><h3>Container platforms</h3><p>Railway, Fly.io, Render with a disk, Coolify or Dokku – anything with a persistent volume. Serverless functions won't do.</p></div>
     </div>
     <p class="fine">Your website itself can still live on Vercel, Netlify or Cloudflare Pages: it only fetches JSON from Elysium. Running sites for clients? See <a href="../cms-for-agencies/">Elysium for agencies</a>.</p>
@@ -179,10 +159,10 @@ npm run cli -- restore &lt;name&gt;</pre>
     <div class="head"><h2>Questions</h2></div>
     <div class="faq">
       <details><summary>What does it cost to self-host Elysium?</summary><p>The software is free under the MIT license, with every feature included. You only pay for the server it runs on, and Elysium is modest: one process without a database server runs fine on an entry-level VPS.</p></details>
-      <details><summary>How much maintenance does it need?</summary><p>Very little. Backups run daily on their own, and updates take one click: each release is tried on a copy of your data first and rolled back automatically if it fails. What stays with you is copying the backups to another machine.</p></details>
-      <details><summary>Do I need Docker?</summary><p>No. The installer needs Node.js 22 or newer on macOS, Linux or Windows. Docker is an alternative for servers and NAS systems – then you update by pulling the new image.</p></details>
-      <details><summary>Can I move to another server later?</summary><p>Yes. A backup contains the database and the uploads. Install Elysium on the new server, copy the backup over and restore it with <code>npm run cli -- restore</code>. With Docker, move the <code>elysium-data</code> volume.</p></details>
-      <details><summary>Is it ready for production?</summary><p>Elysium is in beta, but covered by tests, security-hardened and backed up daily. Until version 1.0 an update may change the API or the extension interface; the release notes say when your frontend needs an adjustment.</p></details>
+      <details><summary>How much maintenance does it need?</summary><p>Very little. Backups run on their own, and an update is one click in the admin – tried on a copy of your data first and rolled back automatically if it fails. With Docker you pull the new image instead. What stays with you is copying the backups to another machine.</p></details>
+      <details><summary>Do I need Docker?</summary><p>No. The installer needs Node.js 22 or newer on macOS, Linux or Windows. Docker is an alternative for servers and NAS systems.</p></details>
+      <details><summary>Can I move to another server later?</summary><p>Yes. Install Elysium on the new server, copy a backup into its <code>data/backups/</code> folder – together with your <code>.env</code> and any extensions of your own – and run <code>npm run cli -- restore &lt;name&gt;</code>. With Docker, move the <code>elysium-data</code> volume.</p></details>
+      <details><summary>Is it ready for production?</summary><p>It is a beta that is already used in production: covered by tests, security-hardened and backed up daily. Before 1.0, a release can still change the API or the extension interface – when it does, its release notes tell you.</p></details>
     </div>
   </div>
 </section>
@@ -199,7 +179,7 @@ npm run cli -- restore &lt;name&gt;</pre>
     <p class="fine">Documentation: <a href="https://github.com/Schneewittchelchen/elysium-cms#where-to-run-it">Where to run it</a> · <a href="https://github.com/Schneewittchelchen/elysium-cms#running-in-production">Running in production</a> · <a href="https://github.com/Schneewittchelchen/elysium-cms#updating">Updating</a></p>
     <div class="final" style="margin-top:clamp(40px,6vw,64px)">
       <div>
-        <h2>Free, open source and yours to run.</h2>
+        <h2>Your server, your CMS, your rules.</h2>
         <p>MIT-licensed and made by an independent developer. Stars on GitHub help the project grow.</p>
       </div>
       <div class="cta">

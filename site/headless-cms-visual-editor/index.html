@@ -73,48 +73,52 @@
 </header>
 <section class="band">
   <div class="wrap">
-    <div class="topic">
-      <div class="txt reveal">
-        <span class="kicker">For editors</span>
-        <h2>Edit the page you are looking at.</h2>
-        <p>No form that only vaguely resembles the website, no preview button to hit after every change. The editor shows your real frontend, and that is where editing happens.</p>
-        <ul class="ticks">
-          <li><span>Click a text and type, click an image to swap it</span></li>
-          <li><span>Add, move, duplicate and delete elements right where they sit</span></li>
-          <li><span>Switch between desktop, tablet and phone before publishing</span></li>
-          <li><span>Let AI fill a block in a small window where you clicked – <a href="../ai-cms/">optional</a></span></li>
-        </ul>
-      </div>
-      <div class="canvas reveal">
-        <div class="browser">
-          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>cms.example.com/admin/visual</span></div>
-          <img src="../images/visual-editor.png" width="3200" height="2000" loading="lazy" alt="The visual editor: page tree on the left, the real website on the right.">
-        </div>
-      </div>
+    <div class="head">
+      <span class="kicker">For editors</span>
+      <h2>Edit the page you are looking at.</h2>
+      <p>No form that only vaguely resembles the website, no preview button to hit after every change. The editor shows your real frontend next to the page tree, and that is where editing happens.</p>
     </div>
-    <div class="topic flip">
-      <div class="txt reveal">
-        <span class="kicker">For developers</span>
-        <h2>Your frontend stays yours.</h2>
-        <p>Add one script to your site and mark which parts belong to which element and field. Markup, CSS and framework remain your choice – Elysium doesn't generate templates or ship a theme.</p>
-        <ul class="ticks">
-          <li><span>Works with Nuxt, Next, Astro or plain HTML</span></li>
-          <li><span>Content elements you define: texts, rich text, images, links, selects, repeaters, nested elements</span></li>
-          <li><span>A second script, <code>live.js</code>, tells your site when a page is published</span></li>
-        </ul>
-      </div>
-      <div class="canvas reveal">
-        <pre aria-label="Connecting a page to the visual editor"><span class="c">&lt;!-- on your website --&gt;</span>
-&lt;script src="https://cms.example.com/<span class="s">bridge.js</span>"&gt;&lt;/script&gt;
-
-&lt;section <span class="k">data-elysium-element</span>="42"&gt;
-  &lt;h2 <span class="k">data-elysium-field</span>="headline"&gt;…&lt;/h2&gt;
-&lt;/section&gt;</pre>
-      </div>
+    <div class="browser reveal">
+      <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>cms.example.com/admin/visual</span></div>
+      <img src="../images/visual-editor.png" width="3200" height="2000" loading="lazy" alt="The visual editor: page tree on the left, the real website on the right.">
+    </div>
+    <div class="ends" style="margin-top:28px">
+      <div><b>Click and type</b><br><span>Texts change where they are read</span></div>
+      <div><b>Swap images</b><br><span>Pick from the media library in place</span></div>
+      <div><b>Arrange the page</b><br><span>Add, move, duplicate and delete elements</span></div>
+      <div><b>Check every size</b><br><span>Desktop, tablet and phone before publishing</span></div>
+      <div><b>Fill with AI</b><br><span><a href="../ai-cms/">Optional</a>, in a small window where you clicked</span></div>
+      <div><b>Every language</b><br><span>Switch the language and edit the translation</span></div>
     </div>
   </div>
 </section>
 <section class="band sunk">
+  <div class="wrap split">
+    <pre aria-label="Connecting a page to the visual editor"><span class="c">&lt;!-- on your website --&gt;</span>
+&lt;script src="https://cms.example.com/<span class="s">bridge.js</span>"&gt;&lt;/script&gt;
+
+&lt;section <span class="k">data-elysium-element</span>="42"&gt;
+  &lt;h2 <span class="k">data-elysium-field</span>="headline"&gt;…&lt;/h2&gt;
+&lt;/section&gt;
+
+<span class="c">&lt;!-- optional: react when a page is published --&gt;</span>
+&lt;script src="https://cms.example.com/<span class="s">live.js</span>"&gt;&lt;/script&gt;</pre>
+    <div>
+      <div class="head" style="margin-bottom:0">
+        <span class="kicker">For developers</span>
+        <h2>Your frontend stays yours.</h2>
+        <p>Add one script and mark which parts of your markup belong to which element and field. Markup, CSS and framework remain your choice – Elysium doesn't impose a theme.</p>
+      </div>
+      <div class="ends">
+        <div><code>bridge.js</code><br><span>Lets the editor show and edit your page</span></div>
+        <div><code>data-elysium-element</code><br><span>Ties a section to an element</span></div>
+        <div><code>data-elysium-field</code><br><span>Ties a tag to a field of it</span></div>
+        <div><code>live.js</code><br><span>Optional, tells your site about publishing</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="band">
   <div class="wrap">
     <div class="head">
       <span class="kicker">Visual, but safe</span>
@@ -126,24 +130,38 @@
       <div class="card reveal"><h3>Working copy and live version</h3><p>Saving keeps changes in a working copy. Visitors see them only after someone publishes – now or on a date.</p></div>
       <div class="card reveal"><h3>History with restore</h3><p>Earlier versions stay in the version history. Restore one with a click if a change turns out wrong.</p></div>
       <div class="card reveal"><h3>Work together</h3><p>See who else is on the page and leave comments right on it, instead of sending screenshots around.</p></div>
-      <div class="card reveal"><h3>Every language in place</h3><p>Switch the language and edit the translation on the same page. Elysium flags texts whose original changed since.</p></div>
+      <div class="card reveal"><h3>Translations in context</h3><p>Translate on the page itself. Elysium flags texts whose original changed since they were translated.</p></div>
       <div class="card reveal"><h3>Edit once, update everywhere</h3><p>Global blocks such as a footer or a banner are edited in one place and appear on every page that uses them.</p></div>
     </div>
   </div>
 </section>
-<section class="band">
+<section class="band sunk">
   <div class="wrap">
     <div class="head">
       <span class="kicker">Still headless</span>
-      <h2>Clean JSON for every page.</h2>
-      <p>The visual editor doesn't change what your website receives. It fetches a page by its path – <code>GET /page/&lt;path&gt;</code> – and renders it however you like, statically or on request.</p>
+      <h2>Two views of the same content.</h2>
+      <p>The visual editor doesn't change what your website receives. Editors get the page, your frontend gets clean data.</p>
     </div>
-    <ul class="ticks">
-      <li><span>Images arrive with absolute URLs and sizes, links with the current path of their target page</span></li>
-      <li><span>Rich text comes as structured JSON, never as an HTML string</span></li>
-      <li><span>TypeScript types are generated from your content elements</span></li>
-      <li><span>A route list with every path in every language feeds static site generators</span></li>
-    </ul>
+    <div class="vs">
+      <div class="card reveal">
+        <h3>What editors see</h3>
+        <ul class="ticks" style="margin:0">
+          <li><span>Their real website, in your design</span></li>
+          <li><span>Unpublished changes before visitors see them</span></li>
+          <li><span>A flag when an original changed after translating</span></li>
+          <li><span>Who else is working on the page right now</span></li>
+        </ul>
+      </div>
+      <div class="card reveal">
+        <h3>What your frontend gets</h3>
+        <ul class="ticks" style="margin:0">
+          <li><span>A page as JSON, fetched by its path</span></li>
+          <li><span>Images with absolute URLs and sizes</span></li>
+          <li><span>Rich text as structured JSON, never an HTML string</span></li>
+          <li><span>TypeScript types generated from your content elements</span></li>
+        </ul>
+      </div>
+    </div>
     <p class="fine">Building sites for clients? <a href="../cms-for-agencies/">How agencies hand over a site with Elysium</a>. Curious about the stack? It all runs on <a href="../sqlite-cms/">one SQLite file</a>.</p>
   </div>
 </section>
@@ -155,7 +173,7 @@
       <details><summary>Do editors need to know HTML?</summary><p>No. They click texts and type, pick images from the media library and insert the content elements you defined. Everything else is your frontend’s job.</p></details>
       <details><summary>Can editors break the layout?</summary><p>Not by accident. The visual editor only offers what your content elements allow: editing a field, swapping an image, inserting, moving or removing a whole element. Styling and structure inside an element come from your code.</p></details>
       <details><summary>Is there also a form-based editor?</summary><p>Yes. Every page can also be edited in the page editor with fields and a live preview of each element. Both work on the same content, so editors use whichever suits the task.</p></details>
-      <details><summary>Is the content still usable without the visual editor?</summary><p>Of course. The JSON API is the same either way; the visual editing script is optional and only adds editing to your existing pages.</p></details>
+      <details><summary>Do I have to use the visual editor?</summary><p>No. The JSON API is the same either way; the visual editing script is optional and only adds editing to your existing pages.</p></details>
     </div>
   </div>
 </section>

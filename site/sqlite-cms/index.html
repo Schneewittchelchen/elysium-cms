@@ -58,19 +58,22 @@
   <div class="hero-text">
     <span class="badge live"><span class="dot"></span>SQLite · one file</span>
     <h1>A headless CMS on SQLite. No database server.</h1>
-    <p class="lead">Elysium keeps pages, records, users and settings in a single SQLite file next to your uploads. Install it with one command – there is no Postgres or MySQL to set up, secure or upgrade.</p>
+    <p class="lead">Elysium keeps your content and users in a single SQLite file next to your uploads. Install it with one command – there is no Postgres or MySQL to set up, secure or upgrade.</p>
     <div class="cta">
       <a class="btn primary" href="#install">Install in 5 minutes</a>
       <a class="btn" href="https://github.com/Schneewittchelchen/elysium-cms">View on GitHub</a>
     </div>
     <div class="facts"><span><span class="dot"></span>One file in data/</span><span><span class="dot"></span>Nothing else to run</span><span><span class="dot"></span>Node.js 22 or Docker</span></div>
   </div>
-  <div class="canvas"><pre aria-label="The data folder"><span class="c"># everything Elysium stores</span>
+  <div class="canvas"><pre aria-label="The data folder"><span class="c"># what Elysium keeps in data/</span>
 data/
-├── <span class="k">*.sqlite</span>      <span class="c"># pages, records, users, settings</span>
+├── <span class="k">*.sqlite</span>      <span class="c"># content and users</span>
 ├── <span class="k">uploads/</span>      <span class="c"># images and files</span>
 └── <span class="k">backups/</span>      <span class="c"># daily, checked</span></pre></div>
 </header>
+<section class="strip" aria-label="Elysium on SQLite in numbers">
+  <div class="wrap"><div><b>1 file</b><span>holds pages, records and users</span></div><div><b>0</b><span>database servers to install or patch</span></div><div><b>1 folder</b><span>to back up, move or mount</span></div><div><b>1 command</b><span>from nothing to a running CMS</span></div></div>
+</section>
 <section class="band">
   <div class="wrap">
     <div class="head">
@@ -92,7 +95,7 @@ data/
         <ul class="ticks" style="margin:0">
           <li><span><b>One process, one folder</b> – the database is a file in <code>data/</code>.</span></li>
           <li><span><b>Nothing to connect:</b> it starts with a fresh database on first run.</span></li>
-          <li><span><b>Backups hold everything</b> – database and uploads together.</span></li>
+          <li><span><b>Backups hold both</b> – database and uploads together.</span></li>
           <li><span><b>One thing to update:</b> migrations run on start, after a backup.</span></li>
         </ul>
       </div>
@@ -101,35 +104,21 @@ data/
 </section>
 <section class="band sunk">
   <div class="wrap">
-    <div class="topic">
-      <div class="txt reveal">
-        <span class="kicker">Everything in one place</span>
-        <h2>What one file makes easy.</h2>
-        <p>Because the whole CMS state sits in one directory, everyday operations become file operations. Set <code>ELYSIUM_DATA_DIR</code> to put it wherever you like; in Docker it's the volume <code>elysium-data</code>.</p>
-        <ul class="ticks">
-          <li><span><b>Setup:</b> one command, then a wizard in the browser</span></li>
-          <li><span><b>Backups:</b> daily and checked, the last seven kept</span></li>
-          <li><span><b>Moving servers:</b> restore a backup on the new machine</span></li>
-          <li><span><b>Search:</b> full-text search across your content, built in</span></li>
-        </ul>
-      </div>
-      <div class="canvas reveal">
-        <div class="ui">
-          <div class="ui-h">Your data folder<span class="badge" style="margin-left:auto">Sample</span></div>
-          <div class="row"><span class="flag">DB</span><span class="grow">Database</span><span class="muted">one file</span></div>
-          <div class="row"><span class="flag">UP</span><span class="grow">Uploads</span><span class="muted">1,284 files</span></div>
-          <div class="row"><span class="flag">BK</span><span class="grow">Backups</span><span class="badge live"><span class="dot"></span>7, all checked</span></div>
-        </div>
-      </div>
+    <div class="head">
+      <span class="kicker">Day to day</span>
+      <h2>What one file makes easy.</h2>
+      <p>With the whole CMS in one directory, everyday operations become file operations. <code>ELYSIUM_DATA_DIR</code> puts that directory wherever you like; in Docker it's the volume <code>elysium-data</code>.</p>
     </div>
-    <div class="topic flip">
-      <div class="txt reveal">
-        <span class="kicker">For your frontend</span>
-        <h2>The database stays an implementation detail.</h2>
-        <p>Your website never talks to SQLite. It fetches published pages as JSON by their path, lists every route for static builds and can listen for live updates when someone publishes. Editors meanwhile work on the real page in the <a href="../headless-cms-visual-editor/">visual editor</a>.</p>
-      </div>
-      <div class="canvas reveal">
-        <pre aria-label="Fetching a page"><span class="c">$ curl https://cms.example.com/page/about</span>
+    <div class="agency">
+      <div class="card reveal"><h3>Setting up</h3><p>One command creates the project and an empty database; a wizard in the browser does the rest.</p><p><code>npx … my-site</code></p></div>
+      <div class="card reveal"><h3>Backing up</h3><p>A backup is a checked copy of the database file plus the uploads – daily on its own, or whenever you ask.</p><p><code>npm run cli -- backup</code></p></div>
+      <div class="card reveal"><h3>Moving</h3><p>Copy a backup to the new machine and restore it there. No dump, no import script, no version mismatch.</p><p><code>npm run cli -- restore &lt;name&gt;</code></p></div>
+    </div>
+  </div>
+</section>
+<section class="band">
+  <div class="wrap split">
+    <pre aria-label="Fetching a page"><span class="c">$ curl https://cms.example.com/page/about</span>
 {
   <span class="k">"page"</span>: {
     <span class="k">"title"</span>: <span class="s">"About us"</span>,
@@ -137,21 +126,39 @@ data/
     <span class="k">"elements"</span>: [ … ]
   }
 }</pre>
+    <div>
+      <div class="head" style="margin-bottom:0">
+        <span class="kicker">For your frontend</span>
+        <h2>The database stays an implementation detail.</h2>
+        <p>Your website never talks to SQLite. It asks Elysium for JSON – while editors work on the real page in the <a href="../headless-cms-visual-editor/">visual editor</a>.</p>
+      </div>
+      <div class="ends">
+        <div><code>/page/about</code><br><span>Published page, found by its path</span></div>
+        <div><code>/api/delivery/routes</code><br><span>All paths in all languages</span></div>
+        <div><code>/api/delivery/records/news</code><br><span>A collection such as news</span></div>
+        <div><code>/api/delivery/events</code><br><span>A message whenever something is published</span></div>
       </div>
     </div>
   </div>
 </section>
-<section class="band">
+<section class="band sunk">
   <div class="wrap">
     <div class="head">
       <span class="kicker">Good to know</span>
       <h2>Where SQLite is the right fit – and where it isn't.</h2>
-      <p>Choosing a single file is a trade-off. Here is what it means in practice.</p>
+      <p>Choosing a single file is a trade-off. Here is what it means for common setups.</p>
     </div>
-    <div class="agency">
-      <div class="card reveal"><h3>Built for one process</h3><p>Elysium runs as one process on one machine. If you need several CMS servers behind a load balancer, it isn't the right tool.</p></div>
-      <div class="card reveal"><h3>Needs a real disk</h3><p>The database file must survive restarts, so serverless functions are out. A small VPS, a NAS or a container with a volume is enough.</p></div>
-      <div class="card reveal"><h3>Visitors don't hit the CMS</h3><p>Static and server-rendered frontends fetch JSON when they build or render; your site can sit on a CDN while Elysium stays small.</p></div>
+    <div class="scroll reveal">
+      <table class="cmp">
+        <thead><tr><th scope="col"></th><th scope="col" class="us">With Elysium</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">One website, a team of editors</th><td data-l="With Elysium" class="us">Good fit – one process and one file are built for exactly this</td></tr>
+          <tr><th scope="row">Static site or CDN in front</th><td data-l="With Elysium" class="us">Good fit – static builds fetch JSON at build time, so visitors don't reach the CMS</td></tr>
+          <tr><th scope="row">Server-rendered frontend</th><td data-l="With Elysium" class="us">Works – your server fetches pages from Elysium as it renders them</td></tr>
+          <tr><th scope="row">Several CMS servers behind a load balancer</th><td data-l="With Elysium" class="us">Not supported – Elysium runs as one process</td></tr>
+          <tr><th scope="row">Serverless hosting for the CMS itself</th><td data-l="With Elysium" class="us">Not possible – the database file needs a disk that survives restarts</td></tr>
+        </tbody>
+      </table>
     </div>
     <p class="fine">Planning to run it yourself? The <a href="../self-hosted-cms/">self-hosted CMS</a> page covers updates, backups and security in day-to-day operation.</p>
   </div>
@@ -162,8 +169,8 @@ data/
     <div class="faq">
       <details><summary>Is SQLite enough for a production website?</summary><p>For a website CMS and its editors, yes: Elysium is built around one process with SQLite, covered by tests and backed up daily. If you need several CMS servers sharing one database, choose a different system.</p></details>
       <details><summary>Where is the database file?</summary><p>In the <code>data/</code> folder of your installation, or wherever <code>ELYSIUM_DATA_DIR</code> points. In Docker it lives in the volume <code>elysium-data</code>, mounted at <code>/data</code>.</p></details>
-      <details><summary>Can I use Postgres or MySQL instead?</summary><p>No. Elysium only uses SQLite – that’s what keeps it to one process and one folder. Your frontend gets JSON either way.</p></details>
-      <details><summary>How do backups work with one file?</summary><p>A backup is simply a checked copy of the database file plus the uploads, written daily to <code>data/backups/</code>. <code>npm run cli -- backup</code> makes one on demand, <code>npm run cli -- restore</code> brings one back.</p></details>
+      <details><summary>Can I use Postgres or MySQL instead?</summary><p>No. Elysium only uses SQLite – that's what keeps it to one process and one folder. Your frontend gets JSON either way.</p></details>
+      <details><summary>Do visitors of my website load the CMS?</summary><p>Only as much as your frontend asks it to. A static build fetches everything at build time. A server-rendered site fetches pages while rendering, and the optional statistics and live-update scripts talk to Elysium from the browser.</p></details>
     </div>
   </div>
 </section>
