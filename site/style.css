@@ -86,6 +86,9 @@ nav.open .burger .close{display:block}
 .chip.a{left:-6px;top:58%}
 .chip.b{right:7%;top:4px}
 .chip.c{left:30%;bottom:6px}
+/* Unterseiten: Hero mit Oberflächen-Ausschnitt statt Screenshot – rechts mit Rand, weil nichts über die Kante läuft */
+.hero.framed{padding-right:max(4vw,16px)}
+.hero.framed .canvas .badge{margin-bottom:0}
 /* Strip */
 .strip{border-top:1px solid var(--line);background:var(--surface2)}
 .strip .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}

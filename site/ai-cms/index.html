@@ -54,7 +54,7 @@
   </div>
 </nav>
 
-<header class="hero" id="top">
+<header class="hero framed" id="top">
   <div class="hero-text">
     <span class="badge live"><span class="dot"></span>AI · optional</span>
     <h1>AI content management that asks before it changes anything.</h1>
@@ -65,11 +65,18 @@
     </div>
     <div class="facts"><span><span class="dot"></span>Claude Code or Codex – no API key</span><span><span class="dot"></span>Any OpenAI-compatible provider</span><span><span class="dot"></span>Works without AI too</span></div>
   </div>
-  <div class="stage">
-    <div class="shot"><img src="../images/visual-editor.png" width="3200" height="2000" alt="The Elysium admin with the AI assistant available on pages and elements."></div>
-    <div class="chip b"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#g1)" d="M12 2c.5 4.8 2.6 7.5 8 8-5.4.5-7.5 3.2-8 8-.5-4.8-2.6-7.5-8-8 5.4-.5 7.5-3.2 8-8Z"/></svg><span>Translated with AI<small>Whole site · only outdated texts</small></span></div>
-    <div class="chip a"><span class="dot"></span><span>Proposal applied<small>Can be undone</small></span></div>
-  </div>
+  <div class="canvas"><div class="stack">
+          <div class="msg user">Add a page for our autumn workshop with a hero, the programme as tiles and a sign-up call to action.</div>
+          <div class="msg prop">
+            <div class="t"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#g1)" d="M12 2c.5 4.8 2.6 7.5 8 8-5.4.5-7.5 3.2-8 8-.5-4.8-2.6-7.5-8-8 5.4-.5 7.5-3.2 8-8Z"/></svg>Page assistant · proposal</div>
+            <ul>
+              <li>New draft page <b>/autumn-workshop</b></li>
+              <li>Hero, tiles ×4 for the programme, call to action</li>
+              <li>Texts in English and German</li>
+            </ul>
+            <div class="cta"><span class="btn primary">Apply</span><span class="btn">Discard</span></div>
+          </div>
+        </div></div>
 </header>
 <section class="band">
   <div class="wrap">
@@ -85,17 +92,13 @@
         </ul>
       </div>
       <div class="canvas reveal">
-        <div class="stack">
-          <div class="msg user">Add a page for our autumn workshop with a hero, the programme as tiles and a sign-up call to action.</div>
-          <div class="msg prop">
-            <div class="t"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#g1)" d="M12 2c.5 4.8 2.6 7.5 8 8-5.4.5-7.5 3.2-8 8-.5-4.8-2.6-7.5-8-8 5.4-.5 7.5-3.2 8-8Z"/></svg>Page assistant · proposal</div>
-            <ul>
-              <li>New draft page <b>/autumn-workshop</b></li>
-              <li>Hero, tiles ×4 for the programme, call to action</li>
-              <li>Texts in English and German</li>
-            </ul>
-            <div class="cta"><span class="btn primary">Apply</span><span class="btn">Discard</span></div>
-          </div>
+        <div class="ui">
+          <div class="ui-h">Plan · one new page<span class="btn ai sm"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#g1)" d="M12 2c.5 4.8 2.6 7.5 8 8-5.4.5-7.5 3.2-8 8-.5-4.8-2.6-7.5-8-8 5.4-.5 7.5-3.2 8-8Z"/></svg>Apply</span></div>
+          <div class="row"><span class="grow">/autumn-workshop</span><span class="badge draft">New draft</span></div>
+          <div class="row"><span class="grow">Hero</span><span class="muted">headline, subline, image</span></div>
+          <div class="row"><span class="grow">Tiles ×4</span><span class="muted">the programme</span></div>
+          <div class="row"><span class="grow">Call to action</span><span class="muted">sign-up</span></div>
+          <div class="row"><span class="grow">Languages</span><span class="muted">English, German</span></div>
         </div>
       </div>
     </div>

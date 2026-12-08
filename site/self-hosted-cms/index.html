@@ -54,7 +54,7 @@
   </div>
 </nav>
 
-<header class="hero" id="top">
+<header class="hero framed" id="top">
   <div class="hero-text">
     <span class="badge live"><span class="dot"></span>Self-hosted · open source</span>
     <h1>A self-hosted CMS that looks after itself.</h1>
@@ -65,11 +65,20 @@
     </div>
     <div class="facts"><span><span class="dot"></span>Node.js 22 or Docker</span><span><span class="dot"></span>Your server, your data</span><span><span class="dot"></span>MIT, every feature included</span></div>
   </div>
-  <div class="stage">
-    <div class="shot"><img src="../images/visual-editor.png" width="3200" height="2000" alt="The Elysium admin running on your own server: page tree on the left, the website on the right."></div>
-    <div class="chip a"><span class="dot"></span><span>Backup checked<small>Today, 03:12 · database and uploads</small></span></div>
-    <div class="chip c"><span class="badge brand">✓</span><span>Update tried on a copy first<small>Switches back if it fails</small></span></div>
-  </div>
+  <div class="canvas"><div class="two">
+        <div class="ui">
+          <div class="ui-h">Update to the new version<span class="badge live" style="margin-left:auto"><span class="dot"></span>Running</span></div>
+          <div class="row"><span class="grow">Checksum verified</span><span class="badge live">Done</span></div>
+          <div class="row"><span class="grow">Trial run on a copy of your data</span><span class="badge live">Done</span></div>
+          <div class="row"><span class="grow">Backup before switching</span><span class="badge live">Done</span></div>
+          <div class="row"><span class="grow">New version answers</span><span class="muted">Otherwise: back automatically</span></div>
+        </div>
+        <div class="ui">
+          <div class="ui-h">Backups<span class="muted" style="margin-left:auto;font-weight:400">last 7 kept</span></div>
+          <div class="row"><span class="grow">Today, 03:12</span><span class="muted">database + uploads</span><span class="badge live">Checked</span></div>
+          <div class="row"><span class="grow">Yesterday, 03:11</span><span class="muted">database + uploads</span><span class="badge live">Checked</span></div>
+        </div>
+      </div></div>
 </header>
 <section class="band">
   <div class="wrap">
@@ -100,13 +109,13 @@
         </ul>
       </div>
       <div class="canvas reveal">
-        <div class="ui">
-          <div class="ui-h">Update to the new version<span class="badge live" style="margin-left:auto"><span class="dot"></span>Running</span></div>
-          <div class="row"><span class="grow">Checksum verified</span><span class="badge live">Done</span></div>
-          <div class="row"><span class="grow">Trial run on a copy of your data</span><span class="badge live">Done</span></div>
-          <div class="row"><span class="grow">Backup before switching</span><span class="badge live">Done</span></div>
-          <div class="row"><span class="grow">New version answers</span><span class="muted">Otherwise: back automatically</span></div>
-        </div>
+        <pre aria-label="Updating from the terminal"><span class="c"># with Docker</span>
+docker compose pull &amp;&amp; docker compose up -d
+
+<span class="c"># from the terminal, server stopped</span>
+npm run cli -- update --check
+npm run cli -- update
+npm start  <span class="c"># switches back if it fails</span></pre>
       </div>
     </div>
     <div class="topic flip">

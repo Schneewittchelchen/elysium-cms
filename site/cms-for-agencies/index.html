@@ -54,7 +54,7 @@
   </div>
 </nav>
 
-<header class="hero" id="top">
+<header class="hero framed" id="top">
   <div class="hero-text">
     <span class="badge live"><span class="dot"></span>For agencies</span>
     <h1>An open-source CMS for agencies that hand sites over.</h1>
@@ -65,11 +65,19 @@
     </div>
     <div class="facts"><span><span class="dot"></span>One install per client</span><span><span class="dot"></span>No per-seat fees</span><span><span class="dot"></span>MIT for client work</span></div>
   </div>
-  <div class="stage">
-    <div class="shot"><img src="../images/visual-editor.png" width="3200" height="2000" alt="A client&#x27;s website open in the Elysium visual editor, with the page tree on the left."></div>
-    <div class="chip a"><span class="dot"></span><span>Shop team<small>Can edit /shop and below</small></span></div>
-    <div class="chip c"><span class="badge brand">8</span><span>Admin languages<small>Each editor picks their own</small></span></div>
-  </div>
+  <div class="canvas"><div class="two">
+        <div class="ui">
+          <div class="ui-h">Client installations<span class="badge" style="margin-left:auto">Sample</span></div>
+          <div class="row"><span class="flag">SN</span><span class="grow">cms.studio-north.com</span><span class="badge live"><span class="dot"></span>Backup today</span></div>
+          <div class="row"><span class="flag">BW</span><span class="grow">cms.bakery-weber.de</span><span class="badge live"><span class="dot"></span>Backup today</span></div>
+          <div class="row"><span class="flag">AL</span><span class="grow">content.alpine-lodge.at</span><span class="badge draft">Update available</span></div>
+        </div>
+        <div class="ui">
+          <div class="ui-h">Admin of Studio North</div>
+          <div class="row"><span class="grow">Logo and favicon</span><span class="badge live"><span class="dot"></span>The client’s own</span></div>
+          <div class="row"><span class="grow">Editors</span><span class="muted">6 · Deutsch, English</span></div>
+        </div>
+      </div></div>
 </header>
 <section class="band">
   <div class="wrap">
@@ -99,12 +107,14 @@
         </ul>
       </div>
       <div class="canvas reveal">
-        <div class="ui">
-          <div class="ui-h">Client installations<span class="badge" style="margin-left:auto">Sample</span></div>
-          <div class="row"><span class="flag">SN</span><span class="grow">cms.studio-north.com</span><span class="badge live"><span class="dot"></span>Backup today</span></div>
-          <div class="row"><span class="flag">BW</span><span class="grow">cms.bakery-weber.de</span><span class="badge live"><span class="dot"></span>Backup today</span></div>
-          <div class="row"><span class="flag">AL</span><span class="grow">content.alpine-lodge.at</span><span class="badge draft">Update available</span></div>
-        </div>
+        <pre aria-label="One container per client"><span class="c"># one install per client – own volume, own data</span>
+docker run -d -p 4001:4000 \
+  -v <span class="s">studio-north</span>:/data \
+  ghcr.io/schneewittchelchen/elysium-cms
+
+docker run -d -p 4002:4000 \
+  -v <span class="s">bakery-weber</span>:/data \
+  ghcr.io/schneewittchelchen/elysium-cms</pre>
       </div>
     </div>
     <div class="topic flip">

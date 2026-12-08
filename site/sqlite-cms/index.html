@@ -54,7 +54,7 @@
   </div>
 </nav>
 
-<header class="hero" id="top">
+<header class="hero framed" id="top">
   <div class="hero-text">
     <span class="badge live"><span class="dot"></span>SQLite · one file</span>
     <h1>A headless CMS on SQLite. No database server.</h1>
@@ -65,11 +65,11 @@
     </div>
     <div class="facts"><span><span class="dot"></span>One file in data/</span><span><span class="dot"></span>Nothing else to run</span><span><span class="dot"></span>Node.js 22 or Docker</span></div>
   </div>
-  <div class="stage">
-    <div class="shot"><img src="../images/visual-editor.png" width="3200" height="2000" alt="The Elysium admin: all content shown here is stored in one SQLite file."></div>
-    <div class="chip a"><span class="dot"></span><span>Ready to edit<small>No database to configure</small></span></div>
-    <div class="chip c"><span class="badge brand">1</span><span>One folder<small>Database, uploads, backups</small></span></div>
-  </div>
+  <div class="canvas"><pre aria-label="The data folder"><span class="c"># everything Elysium stores</span>
+data/
+├── <span class="k">*.sqlite</span>      <span class="c"># pages, records, users, settings</span>
+├── <span class="k">uploads/</span>      <span class="c"># images and files</span>
+└── <span class="k">backups/</span>      <span class="c"># daily, checked</span></pre></div>
 </header>
 <section class="band">
   <div class="wrap">
@@ -114,11 +114,12 @@
         </ul>
       </div>
       <div class="canvas reveal">
-        <pre aria-label="The data folder"><span class="c"># everything Elysium stores</span>
-data/
-├── <span class="k">*.sqlite</span>      <span class="c"># pages, records, users, settings</span>
-├── <span class="k">uploads/</span>      <span class="c"># images and files</span>
-└── <span class="k">backups/</span>      <span class="c"># daily, checked</span></pre>
+        <div class="ui">
+          <div class="ui-h">Your data folder<span class="badge" style="margin-left:auto">Sample</span></div>
+          <div class="row"><span class="flag">DB</span><span class="grow">Database</span><span class="muted">one file</span></div>
+          <div class="row"><span class="flag">UP</span><span class="grow">Uploads</span><span class="muted">1,284 files</span></div>
+          <div class="row"><span class="flag">BK</span><span class="grow">Backups</span><span class="badge live"><span class="dot"></span>7, all checked</span></div>
+        </div>
       </div>
     </div>
     <div class="topic flip">
