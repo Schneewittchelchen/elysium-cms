@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLite CMS – a headless CMS without a database server</title>
+<meta name="description" content="Elysium CMS keeps all content in one SQLite file: no Postgres or MySQL to set up, backups that include everything, easy moves. Headless and MIT.">
+<meta property="og:title" content="Elysium CMS – a headless CMS on SQLite">
+<meta property="og:description" content="Elysium CMS keeps all content in one SQLite file: no Postgres or MySQL to set up, backups that include everything, easy moves. Headless and MIT.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/sqlite-cms/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Elysium CMS – a headless CMS on SQLite">
+<meta name="twitter:description" content="Elysium CMS keeps all content in one SQLite file: no Postgres or MySQL to set up, backups that include everything, easy moves. Headless and MIT.">
+<meta name="twitter:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/sqlite-cms/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#f08a4b"/><stop offset=".5" stop-color="#e0679a"/><stop offset="1" stop-color="#5b8fe8"/></linearGradient></defs></svg>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../self-hosted-cms/">Self-hosted</a>
+      <a href="../sqlite-cms/" aria-current="page">SQLite</a>
+      <a href="../ai-cms/">AI</a>
+      <a href="../mcp-cms/">MCP</a>
+      <a href="../cms-for-agencies/">Agencies</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.150-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.530-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<header class="hero framed" id="top">
+  <div class="hero-text">
+    <span class="badge live"><span class="dot"></span>SQLite · one file</span>
+    <h1>A headless CMS on SQLite. No database server.</h1>
+    <p class="lead">Elysium keeps your content and users in a single SQLite file next to your uploads. Install it with one command – there is no Postgres or MySQL to set up, secure or upgrade.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Install in 5 minutes</a>
+      <a class="btn" href="https://github.com/Schneewittchelchen/elysium-cms">View on GitHub</a>
+    </div>
+    <div class="facts"><span><span class="dot"></span>One file in data/</span><span><span class="dot"></span>Nothing else to run</span><span><span class="dot"></span>Node.js 22 or Docker</span></div>
+  </div>
+  <div class="canvas"><pre aria-label="The data folder"><span class="c"># what Elysium keeps in data/</span>
+data/
+├── <span class="k">*.sqlite</span>      <span class="c"># content and users</span>
+├── <span class="k">uploads/</span>      <span class="c"># images and files</span>
+└── <span class="k">backups/</span>      <span class="c"># daily, checked</span></pre></div>
+</header>
+<section class="strip" aria-label="Elysium on SQLite in numbers">
+  <div class="wrap"><div><b>1 file</b><span>holds pages, records and users</span></div><div><b>0</b><span>database servers to install or patch</span></div><div><b>1 folder</b><span>to back up, move or mount</span></div><div><b>1 command</b><span>from nothing to a running CMS</span></div></div>
+</section>
+<section class="band">
+  <div class="wrap">
+    <div class="head">
+      <h2>One process instead of a stack.</h2>
+      <p>Most headless CMS expect a database server next to them. For a website CMS, that's often more machinery than the job needs.</p>
+    </div>
+    <div class="vs">
+      <div class="card old reveal">
+        <h3>CMS plus database server</h3>
+        <ul>
+          <li>Install, secure and tune Postgres or MySQL</li>
+          <li>Connection strings, database users and passwords</li>
+          <li>Back up the database and the uploads separately</li>
+          <li>Two services to upgrade and monitor</li>
+        </ul>
+      </div>
+      <div class="card reveal">
+        <h3>Elysium on SQLite</h3>
+        <ul class="ticks" style="margin:0">
+          <li><span><b>One process, one folder</b> – the database is a file in <code>data/</code>.</span></li>
+          <li><span><b>Nothing to connect:</b> it starts with a fresh database on first run.</span></li>
+          <li><span><b>Backups hold both</b> – database and uploads together.</span></li>
+          <li><span><b>One thing to update:</b> migrations run on start, after a backup.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="band sunk">
+  <div class="wrap">
+    <div class="head">
+      <span class="kicker">Day to day</span>
+      <h2>What one file makes easy.</h2>
+      <p>With the whole CMS in one directory, everyday operations become file operations. <code>ELYSIUM_DATA_DIR</code> puts that directory wherever you like; in Docker it's the volume <code>elysium-data</code>.</p>
+    </div>
+    <div class="agency">
+      <div class="card reveal"><h3>Setting up</h3><p>One command creates the project and an empty database; a wizard in the browser does the rest.</p><p><code>npx … my-site</code></p></div>
+      <div class="card reveal"><h3>Backing up</h3><p>A backup is a checked copy of the database file plus the uploads – daily on its own, or whenever you ask.</p><p><code>npm run cli -- backup</code></p></div>
+      <div class="card reveal"><h3>Moving</h3><p>Copy a backup to the new machine and restore it there. No dump, no import script, no version mismatch.</p><p><code>npm run cli -- restore &lt;name&gt;</code></p></div>
+    </div>
+  </div>
+</section>
+<section class="band">
+  <div class="wrap split">
+    <pre aria-label="Fetching a page"><span class="c">$ curl https://cms.example.com/page/about</span>
+{
+  <span class="k">"page"</span>: {
+    <span class="k">"title"</span>: <span class="s">"About us"</span>,
+    <span class="k">"path"</span>: <span class="s">"/about"</span>,
+    <span class="k">"elements"</span>: [ … ]
+  }
+}</pre>
+    <div>
+      <div class="head" style="margin-bottom:0">
+        <span class="kicker">For your frontend</span>
+        <h2>The database stays an implementation detail.</h2>
+        <p>Your website never talks to SQLite. It asks Elysium for JSON – while editors work on the real page in the <a href="../headless-cms-visual-editor/">visual editor</a>.</p>
+      </div>
+      <div class="ends">
+        <div><code>/page/about</code><br><span>Published page, found by its path</span></div>
+        <div><code>/api/delivery/routes</code><br><span>All paths in all languages</span></div>
+        <div><code>/api/delivery/records/news</code><br><span>A collection such as news</span></div>
+        <div><code>/api/delivery/events</code><br><span>A message whenever something is published</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="band sunk">
+  <div class="wrap">
+    <div class="head">
+      <span class="kicker">Good to know</span>
+      <h2>Where SQLite is the right fit – and where it isn't.</h2>
+      <p>Choosing a single file is a trade-off. Here is what it means for common setups.</p>
+    </div>
+    <div class="scroll reveal">
+      <table class="cmp">
+        <thead><tr><th scope="col"></th><th scope="col" class="us">With Elysium</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">One website, a team of editors</th><td data-l="With Elysium" class="us">Good fit – one process and one file are built for exactly this</td></tr>
+          <tr><th scope="row">Static site or CDN in front</th><td data-l="With Elysium" class="us">Good fit – static builds fetch JSON at build time, so visitors don't reach the CMS</td></tr>
+          <tr><th scope="row">Server-rendered frontend</th><td data-l="With Elysium" class="us">Works – your server fetches pages from Elysium as it renders them</td></tr>
+          <tr><th scope="row">Several CMS servers behind a load balancer</th><td data-l="With Elysium" class="us">Not supported – Elysium runs as one process</td></tr>
+          <tr><th scope="row">Serverless hosting for the CMS itself</th><td data-l="With Elysium" class="us">Not possible – the database file needs a disk that survives restarts</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Planning to run it yourself? The <a href="../self-hosted-cms/">self-hosted CMS</a> page covers updates, backups and security in day-to-day operation.</p>
+  </div>
+</section>
+<section class="band sunk" id="faq">
+  <div class="wrap">
+    <div class="head"><h2>Questions</h2></div>
+    <div class="faq">
+      <details><summary>Is SQLite enough for a production website?</summary><p>For a website CMS and its editors, yes: Elysium is built around one process with SQLite, covered by tests and backed up daily. If you need several CMS servers sharing one database, choose a different system.</p></details>
+      <details><summary>Where is the database file?</summary><p>In the <code>data/</code> folder of your installation, or wherever <code>ELYSIUM_DATA_DIR</code> points. In Docker it lives in the volume <code>elysium-data</code>, mounted at <code>/data</code>.</p></details>
+      <details><summary>Can I use Postgres or MySQL instead?</summary><p>No. Elysium only uses SQLite – that's what keeps it to one process and one folder. Your frontend gets JSON either way.</p></details>
+      <details><summary>Do visitors of my website load the CMS?</summary><p>Only as much as your frontend asks it to. A static build fetches everything at build time. A server-rendered site fetches pages while rendering, and the optional statistics and live-update scripts talk to Elysium from the browser.</p></details>
+    </div>
+  </div>
+</section>
+<section class="band" id="install">
+  <div class="wrap">
+    <div class="head">
+      <h2>One command. No database to prepare.</h2>
+      <p>With Node.js or Docker – the SQLite database is created on first start, then a setup wizard opens in the browser.</p>
+    </div>
+    <div class="ways">
+      <div class="way"><div class="way-h"><b>With Node.js</b><span>Installer, one-click updates in the admin</span></div><div class="cmd"><span class="p">$</span><code id="install-cmd">npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site</code><button class="copy" type="button" data-copy="install-cmd">Copy</button></div></div>
+      <div class="way"><div class="way-h"><b>With Docker</b><span>For servers, NAS, Coolify, Railway …</span></div><div class="cmd"><span class="p">$</span><code id="docker-cmd">docker run -d -p 4000:4000 -v elysium-data:/data ghcr.io/schneewittchelchen/elysium-cms</code><button class="copy" type="button" data-copy="docker-cmd">Copy</button></div></div>
+    </div>
+    <p class="fine">Documentation: <a href="https://github.com/Schneewittchelchen/elysium-cms#requirements">Requirements</a> · <a href="https://github.com/Schneewittchelchen/elysium-cms#installation">Installation</a> · <a href="https://github.com/Schneewittchelchen/elysium-cms#running-in-production">Running in production</a></p>
+    <div class="final" style="margin-top:clamp(40px,6vw,64px)">
+      <div>
+        <h2>Small enough to forget, complete enough to rely on.</h2>
+        <p>Open source under the MIT license – one folder, one process, nothing hidden.</p>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Schneewittchelchen/elysium-cms">Star on GitHub</a>
+        <a class="btn" href="../headless-cms-visual-editor/">Headless CMS with visual editor</a>
+      </div>
+    </div>
+  </div>
+</section>
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../impressum.html">Impressum</a>
+      <a href="../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script>
+{
+  const root = document.documentElement;
+  for (const t of document.querySelectorAll('.js-theme')) {
+    t.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      if (next === 'dark') root.dataset.theme = 'dark'; else delete root.dataset.theme;
+      try { localStorage.setItem('elysium-site-theme', next); } catch {}
+    });
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+    const els = [...document.querySelectorAll('.reveal')].filter((el) => el.getBoundingClientRect().top > innerHeight);
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    }, { rootMargin: '0px 0px -8% 0px' });
+    for (const el of els) io.observe(el);
+    root.classList.add('js');
+    for (const el of document.querySelectorAll('.reveal')) if (!els.includes(el)) el.classList.add('in');
+  }
+  const nav = document.querySelector('nav');
+  const burger = document.getElementById('burger');
+  const setMenu = (open) => {
+    nav.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  };
+  burger.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+  for (const a of document.querySelectorAll('#menu a')) a.addEventListener('click', () => setMenu(false));
+  // Fragen weich auf- und zuklappen (ohne JavaScript oder mit „weniger Bewegung“ klappt es wie gewohnt)
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'animate' in Element.prototype) {
+    const EASE = 'cubic-bezier(.25,.8,.25,1)';
+    for (const d of document.querySelectorAll('#faq details')) {
+      const s = d.querySelector('summary');
+      const body = d.querySelector('p');
+      let anim = null;
+      let fade = null;
+      s.addEventListener('click', (e) => {
+        e.preventDefault();
+        const from = d.offsetHeight;
+        if (anim) anim.cancel();
+        if (fade) { fade.cancel(); fade = null; }
+        const closing = d.open && !d.classList.contains('closing');
+        if (closing) {
+          d.classList.add('closing');
+          const to = s.offsetHeight + (d.offsetHeight - d.clientHeight);
+          // Text zuerst ausblenden, damit er nicht beim Schrumpfen abgeschnitten wird
+          fade = body?.animate({ opacity: [1, 0], transform: ['none', 'translateY(-6px)'] }, { duration: 120, easing: 'ease-out', fill: 'forwards' }) ?? null;
+          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 300, easing: EASE });
+          anim.onfinish = () => { d.open = false; d.classList.remove('closing'); fade?.cancel(); fade = null; anim = null; };
+        } else {
+          d.classList.remove('closing');
+          d.open = true;
+          const to = d.offsetHeight;
+          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 300, easing: EASE });
+          body?.animate({ opacity: [0, 1], transform: ['translateY(-6px)', 'none'] }, { duration: 220, delay: 80, easing: 'ease-out', fill: 'backwards' });
+          anim.onfinish = () => { anim = null; };
+        }
+      });
+    }
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  matchMedia('(min-width: 901px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      const text = document.getElementById(b.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Select & copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+}
+</script>
+</body>
+</html>
