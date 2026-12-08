@@ -132,9 +132,9 @@ npm run cli -- restore &lt;name&gt;</pre>
         <h2>Hardened by default, not by checklist.</h2>
         <p>Self-hosting shouldn't mean configuring security yourself. Elysium ships with sensible protection switched on, and real attacks are written down as tests so they stay fixed.</p>
         <ul class="ticks">
-          <li><span>Roles and page areas limit people to their part of the site</span></li>
+          <li><span>Roles decide what someone may do; page areas decide where</span></li>
           <li><span>Optional authenticator app and passkeys for sign-in</span></li>
-          <li><span>API tokens are revoked when their owner changes the password</span></li>
+          <li><span>Agent and preview tokens are revoked when their owner changes the password</span></li>
           <li><span>The Docker image runs as an unprivileged user</span></li>
         </ul>
       </div>
@@ -155,10 +155,10 @@ npm run cli -- restore &lt;name&gt;</pre>
     <div class="head">
       <span class="kicker">Where it runs</span>
       <h2>Small server, NAS or container platform.</h2>
-      <p>Elysium needs a process that keeps running and a disk that keeps its files. That's all – there is no separate database server, because content lives in a single file (more on that on the <a href="../sqlite-cms/">SQLite CMS</a> page).</p>
+      <p>All Elysium asks for is a long-running process and a disk whose files survive restarts – there is no separate database server, because content lives in a single file (more on that on the <a href="../sqlite-cms/">SQLite CMS</a> page).</p>
     </div>
     <div class="agency">
-      <div class="card reveal"><h3>A small VPS</h3><p>Hetzner, DigitalOcean or your own server – with the installer or with Docker. In production, put it behind a reverse proxy with HTTPS.</p></div>
+      <div class="card reveal"><h3>A small VPS</h3><p>Hetzner, DigitalOcean or your own server – with the installer or with Docker. A reverse proxy in front takes care of HTTPS.</p></div>
       <div class="card reveal"><h3>A NAS or home server</h3><p>Synology, Unraid or QNAP with Docker. The image is built for amd64 and arm64, so a Raspberry Pi works too.</p></div>
       <div class="card reveal"><h3>Container platforms</h3><p>Railway, Fly.io, Render with a disk, Coolify or Dokku – anything with a persistent volume. Serverless functions won't do.</p></div>
     </div>
@@ -169,7 +169,7 @@ npm run cli -- restore &lt;name&gt;</pre>
   <div class="wrap">
     <div class="head"><h2>Questions</h2></div>
     <div class="faq">
-      <details><summary>What does it cost to self-host Elysium?</summary><p>The software is free under the MIT license, with every feature included. You only pay for the server it runs on – one Node.js process with SQLite fits on the smallest VPS.</p></details>
+      <details><summary>What does it cost to self-host Elysium?</summary><p>The software is free under the MIT license, with every feature included. You only pay for the server it runs on, and Elysium is modest: one process without a database server runs fine on an entry-level VPS.</p></details>
       <details><summary>How much maintenance does it need?</summary><p>Very little. Backups run daily on their own, and updates take one click: each release is tried on a copy of your data first and rolled back automatically if it fails. What stays with you is copying the backups to another machine.</p></details>
       <details><summary>Do I need Docker?</summary><p>No. The installer needs Node.js 22 or newer on macOS, Linux or Windows. Docker is an alternative for servers and NAS systems – then you update by pulling the new image.</p></details>
       <details><summary>Can I move to another server later?</summary><p>Yes. A backup contains the database and the uploads. Install Elysium on the new server, copy the backup over and restore it with <code>npm run cli -- restore</code>. With Docker, move the <code>elysium-data</code> volume.</p></details>
@@ -191,7 +191,7 @@ npm run cli -- restore &lt;name&gt;</pre>
     <div class="final" style="margin-top:clamp(40px,6vw,64px)">
       <div>
         <h2>Free, open source and yours to run.</h2>
-        <p>MIT-licensed, made by an independent developer. A star on GitHub helps others find it.</p>
+        <p>MIT-licensed and made by an independent developer. Stars on GitHub help the project grow.</p>
       </div>
       <div class="cta">
         <a class="btn primary" href="https://github.com/Schneewittchelchen/elysium-cms">Star on GitHub</a>

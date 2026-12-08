@@ -162,7 +162,7 @@ data/
       <details><summary>Is SQLite enough for a production website?</summary><p>For a website CMS and its editors, yes: Elysium is built around one process with SQLite, covered by tests and backed up daily. If you need several CMS servers sharing one database, choose a different system.</p></details>
       <details><summary>Where is the database file?</summary><p>In the <code>data/</code> folder of your installation, or wherever <code>ELYSIUM_DATA_DIR</code> points. In Docker it lives in the volume <code>elysium-data</code>, mounted at <code>/data</code>.</p></details>
       <details><summary>Can I use Postgres or MySQL instead?</summary><p>No. Elysium only uses SQLite – that’s what keeps it to one process and one folder. Your frontend gets JSON either way.</p></details>
-      <details><summary>How do backups work with one file?</summary><p>Elysium backs up the database and the uploads daily into <code>data/backups/</code> and checks every backup. <code>npm run cli -- backup</code> makes one on demand, <code>npm run cli -- restore</code> brings one back.</p></details>
+      <details><summary>How do backups work with one file?</summary><p>A backup is simply a checked copy of the database file plus the uploads, written daily to <code>data/backups/</code>. <code>npm run cli -- backup</code> makes one on demand, <code>npm run cli -- restore</code> brings one back.</p></details>
     </div>
   </div>
 </section>
@@ -180,7 +180,7 @@ data/
     <div class="final" style="margin-top:clamp(40px,6vw,64px)">
       <div>
         <h2>Small enough to forget, complete enough to rely on.</h2>
-        <p>Open source under the MIT license. A star on GitHub helps others find it.</p>
+        <p>Open source under the MIT license – one folder, one process, nothing hidden.</p>
       </div>
       <div class="cta">
         <a class="btn primary" href="https://github.com/Schneewittchelchen/elysium-cms">Star on GitHub</a>
