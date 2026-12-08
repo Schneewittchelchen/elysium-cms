@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosted headless CMS for Node.js – Elysium CMS</title>
+<meta name="description" content="Run your own headless CMS: one Node.js process, daily verified backups, one-click updates that roll back on failure. Open source, MIT, no paid tiers.">
+<meta property="og:title" content="Elysium CMS – a self-hosted CMS that looks after itself">
+<meta property="og:description" content="Run your own headless CMS: one Node.js process, daily verified backups, one-click updates that roll back on failure. Open source, MIT, no paid tiers.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/self-hosted-cms/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Elysium CMS – a self-hosted CMS that looks after itself">
+<meta name="twitter:description" content="Run your own headless CMS: one Node.js process, daily verified backups, one-click updates that roll back on failure. Open source, MIT, no paid tiers.">
+<meta name="twitter:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/self-hosted-cms/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#f08a4b"/><stop offset=".5" stop-color="#e0679a"/><stop offset="1" stop-color="#5b8fe8"/></linearGradient></defs></svg>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../self-hosted-cms/" aria-current="page">Self-hosted</a>
+      <a href="../sqlite-cms/">SQLite</a>
+      <a href="../ai-cms/">AI</a>
+      <a href="../mcp-cms/">MCP</a>
+      <a href="../cms-for-agencies/">Agencies</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.150-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.530-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-text">
+    <span class="badge live"><span class="dot"></span>Self-hosted · open source</span>
+    <h1>A self-hosted CMS that looks after itself.</h1>
+    <p class="lead">Elysium runs on your server and keeps your content in your own folder. It also takes care of the chores that usually come with self-hosting: backups, updates and sign-in security. No SaaS bill, no seats, no feature behind a paywall.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Install in 5 minutes</a>
+      <a class="btn" href="https://github.com/Schneewittchelchen/elysium-cms">View on GitHub</a>
+    </div>
+    <div class="facts"><span><span class="dot"></span>Node.js 22 or Docker</span><span><span class="dot"></span>Your server, your data</span><span><span class="dot"></span>MIT, every feature included</span></div>
+  </div>
+  <div class="stage">
+    <div class="shot"><img src="../images/visual-editor.png" width="3200" height="2000" alt="The Elysium admin running on your own server: page tree on the left, the website on the right."></div>
+    <div class="chip a"><span class="dot"></span><span>Backup checked<small>Today, 03:12 · database and uploads</small></span></div>
+    <div class="chip c"><span class="badge brand">✓</span><span>Update tried on a copy first<small>Switches back if it fails</small></span></div>
+  </div>
+</header>
+<section class="band">
+  <div class="wrap">
+    <div class="head">
+      <span class="kicker">Why self-host</span>
+      <h2>Your content, on your terms.</h2>
+      <p>A hosted CMS is convenient until the pricing page changes. Running Elysium yourself costs a small server and a few minutes a month – and nobody else decides what your editors may use.</p>
+    </div>
+    <div class="agency">
+      <div class="card reveal"><h3>Your data stays with you</h3><p>The database, uploads and backups live in one folder on your server – or in one Docker volume. Nothing is stored in a vendor's cloud.</p></div>
+      <div class="card reveal"><h3>Costs that don't grow with the team</h3><p>No price per editor, per locale or per API call. Add colleagues, languages and pages without opening a budget discussion.</p></div>
+      <div class="card reveal"><h3>No feature behind a plan</h3><p>Version history, scheduled publishing, roles and page areas, visitor statistics, AI: all MIT-licensed, all in the same download.</p></div>
+    </div>
+  </div>
+</section>
+<section class="band sunk">
+  <div class="wrap">
+    <div class="topic">
+      <div class="txt reveal">
+        <span class="kicker">Updates</span>
+        <h2>Updates without the weekend plan.</h2>
+        <p>When a new version is out, Settings shows a dot. One click on <b>Update now</b> and Elysium does the careful part for you.</p>
+        <ul class="ticks">
+          <li><span>Downloads the release and checks it against its checksum</span></li>
+          <li><span>Starts it in a trial run against a copy of your database</span></li>
+          <li><span>Makes a backup, then restarts on the new version</span></li>
+          <li><span>If the new version doesn't come up, the previous one – files and database – is back automatically</span></li>
+        </ul>
+      </div>
+      <div class="canvas reveal">
+        <div class="ui">
+          <div class="ui-h">Update to the new version<span class="badge live" style="margin-left:auto"><span class="dot"></span>Running</span></div>
+          <div class="row"><span class="grow">Checksum verified</span><span class="badge live">Done</span></div>
+          <div class="row"><span class="grow">Trial run on a copy of your data</span><span class="badge live">Done</span></div>
+          <div class="row"><span class="grow">Backup before switching</span><span class="badge live">Done</span></div>
+          <div class="row"><span class="grow">New version answers</span><span class="muted">Otherwise: back automatically</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="topic flip">
+      <div class="txt reveal">
+        <span class="kicker">Backups</span>
+        <h2>Backups you don't have to remember.</h2>
+        <p>Every day, Elysium backs up the database and the uploads to <code>data/backups/</code>, keeps the last seven and checks each one. Restoring is one command. Copy that folder to a second machine now and then – a backup on the same disk doesn't help if the server fails.</p>
+      </div>
+      <div class="canvas reveal">
+        <pre aria-label="Backup commands"><span class="c"># back up now, e.g. before a bigger change</span>
+npm run cli -- backup
+
+<span class="c"># list the backups</span>
+npm run cli -- backups
+
+<span class="c"># restore one (with the server stopped)</span>
+npm run cli -- restore &lt;name&gt;</pre>
+      </div>
+    </div>
+    <div class="topic">
+      <div class="txt reveal">
+        <span class="kicker">Security</span>
+        <h2>Hardened by default, not by checklist.</h2>
+        <p>Self-hosting shouldn't mean configuring security yourself. Elysium ships with sensible protection switched on, and real attacks are written down as tests so they stay fixed.</p>
+        <ul class="ticks">
+          <li><span>Roles and page areas limit people to their part of the site</span></li>
+          <li><span>Optional authenticator app and passkeys for sign-in</span></li>
+          <li><span>API tokens are revoked when their owner changes the password</span></li>
+          <li><span>The Docker image runs as an unprivileged user</span></li>
+        </ul>
+      </div>
+      <div class="canvas reveal">
+        <div class="ui">
+          <div class="ui-h">Sign-in protection</div>
+          <div class="row"><span class="grow">Password</span><span class="badge live"><span class="dot"></span>Set</span></div>
+          <div class="row"><span class="grow">Authenticator app</span><span class="badge live"><span class="dot"></span>On</span></div>
+          <div class="row"><span class="grow">Passkeys</span><span class="muted">2 devices</span></div>
+          <div class="row"><span class="grow">Role</span><span class="muted">Editor · area “Shop”</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="band">
+  <div class="wrap">
+    <div class="head">
+      <span class="kicker">Where it runs</span>
+      <h2>Small server, NAS or container platform.</h2>
+      <p>Elysium needs a process that keeps running and a disk that keeps its files. That's all – there is no separate database server, because content lives in a single file (more on that on the <a href="../sqlite-cms/">SQLite CMS</a> page).</p>
+    </div>
+    <div class="agency">
+      <div class="card reveal"><h3>A small VPS</h3><p>Hetzner, DigitalOcean or your own server – with the installer or with Docker. In production, put it behind a reverse proxy with HTTPS.</p></div>
+      <div class="card reveal"><h3>A NAS or home server</h3><p>Synology, Unraid or QNAP with Docker. The image is built for amd64 and arm64, so a Raspberry Pi works too.</p></div>
+      <div class="card reveal"><h3>Container platforms</h3><p>Railway, Fly.io, Render with a disk, Coolify or Dokku – anything with a persistent volume. Serverless functions won't do.</p></div>
+    </div>
+    <p class="fine">Your website itself can still live on Vercel, Netlify or Cloudflare Pages: it only fetches JSON from Elysium. Running sites for clients? See <a href="../cms-for-agencies/">Elysium for agencies</a>.</p>
+  </div>
+</section>
+<section class="band sunk" id="faq">
+  <div class="wrap">
+    <div class="head"><h2>Questions</h2></div>
+    <div class="faq">
+      <details><summary>What does it cost to self-host Elysium?</summary><p>The software is free under the MIT license, with every feature included. You only pay for the server it runs on – one Node.js process with SQLite fits on the smallest VPS.</p></details>
+      <details><summary>How much maintenance does it need?</summary><p>Very little. Backups run daily on their own, and updates take one click: each release is tried on a copy of your data first and rolled back automatically if it fails. What stays with you is copying the backups to another machine.</p></details>
+      <details><summary>Do I need Docker?</summary><p>No. The installer needs Node.js 22 or newer on macOS, Linux or Windows. Docker is an alternative for servers and NAS systems – then you update by pulling the new image.</p></details>
+      <details><summary>Can I move to another server later?</summary><p>Yes. A backup contains the database and the uploads. Install Elysium on the new server, copy the backup over and restore it with <code>npm run cli -- restore</code>. With Docker, move the <code>elysium-data</code> volume.</p></details>
+      <details><summary>Is it ready for production?</summary><p>Elysium is in beta, but covered by tests, security-hardened and backed up daily. Until version 1.0 an update may change the API or the extension interface; the release notes say when your frontend needs an adjustment.</p></details>
+    </div>
+  </div>
+</section>
+<section class="band" id="install">
+  <div class="wrap">
+    <div class="head">
+      <h2>Your own CMS in five minutes.</h2>
+      <p>One command with Node.js or Docker, then a short setup wizard in the browser.</p>
+    </div>
+    <div class="ways">
+      <div class="way"><div class="way-h"><b>With Node.js</b><span>Installer, one-click updates in the admin</span></div><div class="cmd"><span class="p">$</span><code id="install-cmd">npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site</code><button class="copy" type="button" data-copy="install-cmd">Copy</button></div></div>
+      <div class="way"><div class="way-h"><b>With Docker</b><span>For servers, NAS, Coolify, Railway …</span></div><div class="cmd"><span class="p">$</span><code id="docker-cmd">docker run -d -p 4000:4000 -v elysium-data:/data ghcr.io/schneewittchelchen/elysium-cms</code><button class="copy" type="button" data-copy="docker-cmd">Copy</button></div></div>
+    </div>
+    <p class="fine">Documentation: <a href="https://github.com/Schneewittchelchen/elysium-cms#where-to-run-it">Where to run it</a> · <a href="https://github.com/Schneewittchelchen/elysium-cms#running-in-production">Running in production</a> · <a href="https://github.com/Schneewittchelchen/elysium-cms#updating">Updating</a></p>
+    <div class="final" style="margin-top:clamp(40px,6vw,64px)">
+      <div>
+        <h2>Free, open source and yours to run.</h2>
+        <p>MIT-licensed, made by an independent developer. A star on GitHub helps others find it.</p>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Schneewittchelchen/elysium-cms">Star on GitHub</a>
+        <a class="btn" href="../sqlite-cms/">SQLite CMS: why one file is enough</a>
+      </div>
+    </div>
+  </div>
+</section>
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../impressum.html">Impressum</a>
+      <a href="../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script>
+{
+  const root = document.documentElement;
+  for (const t of document.querySelectorAll('.js-theme')) {
+    t.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      if (next === 'dark') root.dataset.theme = 'dark'; else delete root.dataset.theme;
+      try { localStorage.setItem('elysium-site-theme', next); } catch {}
+    });
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+    const els = [...document.querySelectorAll('.reveal')].filter((el) => el.getBoundingClientRect().top > innerHeight);
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    }, { rootMargin: '0px 0px -8% 0px' });
+    for (const el of els) io.observe(el);
+    root.classList.add('js');
+    for (const el of document.querySelectorAll('.reveal')) if (!els.includes(el)) el.classList.add('in');
+  }
+  const nav = document.querySelector('nav');
+  const burger = document.getElementById('burger');
+  const setMenu = (open) => {
+    nav.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  };
+  burger.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+  for (const a of document.querySelectorAll('#menu a')) a.addEventListener('click', () => setMenu(false));
+  // Fragen weich auf- und zuklappen (ohne JavaScript oder mit „weniger Bewegung“ klappt es wie gewohnt)
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'animate' in Element.prototype) {
+    const EASE = 'cubic-bezier(.25,.8,.25,1)';
+    for (const d of document.querySelectorAll('#faq details')) {
+      const s = d.querySelector('summary');
+      const body = d.querySelector('p');
+      let anim = null;
+      let fade = null;
+      s.addEventListener('click', (e) => {
+        e.preventDefault();
+        const from = d.offsetHeight;
+        if (anim) anim.cancel();
+        if (fade) { fade.cancel(); fade = null; }
+        const closing = d.open && !d.classList.contains('closing');
+        if (closing) {
+          d.classList.add('closing');
+          const to = s.offsetHeight + (d.offsetHeight - d.clientHeight);
+          // Text zuerst ausblenden, damit er nicht beim Schrumpfen abgeschnitten wird
+          fade = body?.animate({ opacity: [1, 0], transform: ['none', 'translateY(-6px)'] }, { duration: 120, easing: 'ease-out', fill: 'forwards' }) ?? null;
+          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 300, easing: EASE });
+          anim.onfinish = () => { d.open = false; d.classList.remove('closing'); fade?.cancel(); fade = null; anim = null; };
+        } else {
+          d.classList.remove('closing');
+          d.open = true;
+          const to = d.offsetHeight;
+          anim = d.animate({ height: [`${from}px`, `${to}px`] }, { duration: 300, easing: EASE });
+          body?.animate({ opacity: [0, 1], transform: ['translateY(-6px)', 'none'] }, { duration: 220, delay: 80, easing: 'ease-out', fill: 'backwards' });
+          anim.onfinish = () => { anim = null; };
+        }
+      });
+    }
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  matchMedia('(min-width: 901px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      const text = document.getElementById(b.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Select & copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+}
+</script>
+</body>
+</html>
