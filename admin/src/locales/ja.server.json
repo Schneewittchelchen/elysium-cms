@@ -138,6 +138,7 @@
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "短時間に送信するメールが多すぎます。1時間あたり最大60通までです。",
  "Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.": "メールサーバーへのログインに失敗しました。ログイン情報を確認してください。",
  "Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.": "メールサーバーにログインできません。パスワードまたはキーがありません。",
+ "Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.": "プロバイダーが差出人アドレスを拒否しました。アドレスまたはそのドメインがまだ認証されていません。",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "メールサーバーに接続できません。サーバーとポートを確認してください。",
  "Zertifikat des Mail-Servers ist ungültig.": "メールサーバーの証明書が無効です。",
  "Die Mail konnte nicht gesendet werden.": "メールを送信できませんでした。",

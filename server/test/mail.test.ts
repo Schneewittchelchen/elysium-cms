@@ -227,6 +227,34 @@ describe('MailService', () => {
     }
   });
 
+  it('names an unconfirmed sender instead of a general failure', async () => {
+    // Versanddienste nehmen nur Absender an, deren Domain (oder Adresse) dort bestätigt ist – die häufigste Hürde beim Einrichten
+    const SENDER = 'Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.';
+    const FAILED = 'Die Mail konnte nicht gesendet werden.';
+    const cases: [Record<string, string>, string][] = [
+      [{ code: 'EENVELOPE', response: '550 The gmail.com domain is not verified. Please, add and verify your domain on https://resend.com/domains' }, SENDER],
+      [{ code: 'EMESSAGE', response: '550 The example.com domain is not verified.' }, SENDER],
+      [{ code: 'EENVELOPE', response: '550 5.7.1 Sender address is not validated' }, SENDER],
+      [{ code: 'EENVELOPE', response: '553 Unverified sender: cms@example.com' }, SENDER],
+      // Anderes bleibt allgemein – etwa ein Empfänger, den es nicht gibt
+      [{ code: 'EENVELOPE', response: '550 5.1.1 Recipient address rejected: user unknown' }, FAILED],
+      [{ code: 'EMESSAGE', response: '552 Message size exceeds limit' }, FAILED],
+      [{ code: 'EENVELOPE' }, FAILED],
+    ];
+    for (const [failure, message] of cases) {
+      const app = await createTestApp({ mailTransport: () => ({ sendMail: () => Promise.reject(failure) }) });
+      try {
+        app.ctx.settings.set('mail', SETTINGS);
+        const err = (await app.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }).catch((e: unknown) => e)) as MailError;
+        expect(err.message, failure.response).toBe(message);
+        // Die Antwort des Anbieters bleibt daneben stehen
+        expect(err.detail, failure.response).toBe(failure.response);
+      } finally {
+        await app.close();
+      }
+    }
+  });
+
   it('keeps the original error for the log', async () => {
     // Ohne Antwort des Servers (Verbindung abgelehnt) bleibt der ursprüngliche Fehler erhalten – fürs Log
     t = await createTestApp({ mailTransport: () => ({ sendMail: () => Promise.reject(Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:587'), { code: 'ECONNECTION' })) }) });

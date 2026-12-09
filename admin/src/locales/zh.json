@@ -1887,5 +1887,6 @@
  "Versand über": "发送方式",
  "Brevo": "Brevo",
  "Mailjet": "Mailjet",
- "Resend": "Resend"
+ "Resend": "Resend",
+ "Eine Adresse der Domain, die bei Resend bestätigt ist. Nur zum Ausprobieren geht auch onboarding@resend.dev – das erreicht allein die Adresse deines Resend-Kontos.": "在 Resend 已验证的域名下的地址。仅用于试用时也可以填 onboarding@resend.dev——它只能发到你 Resend 账号的邮箱。"
 }

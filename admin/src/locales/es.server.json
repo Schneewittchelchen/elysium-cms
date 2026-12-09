@@ -138,6 +138,7 @@
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Demasiados correos en poco tiempo: como máximo 60 por hora.",
  "Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.": "No se pudo iniciar sesión en el servidor de correo: revisa los datos de acceso.",
  "Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.": "No es posible iniciar sesión en el servidor de correo: falta la contraseña o la clave.",
+ "Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.": "El proveedor rechaza la dirección del remitente: ni ella ni su dominio están confirmados allí todavía.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "No se puede conectar con el servidor de correo: revisa el servidor y el puerto.",
  "Zertifikat des Mail-Servers ist ungültig.": "El certificado del servidor de correo no es válido.",
  "Die Mail konnte nicht gesendet werden.": "No se pudo enviar el correo.",

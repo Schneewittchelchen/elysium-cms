@@ -138,6 +138,7 @@
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Trop d’e-mails en peu de temps – 60 par heure au maximum.",
  "Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.": "La connexion au serveur de messagerie a échoué – vérifiez les identifiants.",
  "Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.": "Connexion au serveur de messagerie impossible – le mot de passe ou la clé manque.",
+ "Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.": "Le fournisseur refuse l’adresse de l’expéditeur – elle ou son domaine n’y est pas encore confirmé.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "Serveur de messagerie injoignable – vérifiez le serveur et le port.",
  "Zertifikat des Mail-Servers ist ungültig.": "Le certificat du serveur de messagerie n’est pas valide.",
  "Die Mail konnte nicht gesendet werden.": "L’e-mail n’a pas pu être envoyé.",
