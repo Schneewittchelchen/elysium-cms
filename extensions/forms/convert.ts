@@ -400,7 +400,7 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
       // Alte Einsendungen dieses Elements gehören jetzt zu seinem Formular
       if (forms.base) {
         const name = ctx.content.records.get(forms.base)?.data.name;
-        db.prepare("UPDATE ext_forms_submissions SET form_id = ?, form_name = ? WHERE element_id = ? AND form_id IS NULL AND form_name = ''").run(forms.base, str(name), id);
+        db.prepare("UPDATE ext_forms_submissions SET form_id = ?, form_name = ? WHERE element_id = ? AND (form_id IS NULL OR form_id = 0) AND form_name = ''").run(forms.base, str(name), id);
       }
       converted++;
     }
@@ -471,14 +471,23 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
   }
 
   // ---------------------------------------------------------------- Einsendungen, deren Element schon umgestellt war
-  const open = db.prepare("SELECT DISTINCT element_id FROM ext_forms_submissions WHERE form_id IS NULL AND form_name = ''").all() as { element_id: number }[];
+  // Ohne Formular (Element gelöscht, keins gewählt): `form_id = 0` – so wird nicht bei jedem Start erneut gesucht.
+  // Kommt das Element zurück (Papierkorb), wird noch einmal nachgesehen.
+  const open = db
+    .prepare(
+      `SELECT DISTINCT element_id FROM ext_forms_submissions
+        WHERE form_name = '' AND (form_id IS NULL OR (form_id = 0 AND element_id IN (SELECT id FROM content_elements)))`,
+    )
+    .all() as { element_id: number }[];
+  const assignSubmissions = db.prepare("UPDATE ext_forms_submissions SET form_id = ?, form_name = ? WHERE element_id = ? AND (form_id IS NULL OR form_id = 0) AND form_name = ''");
   for (const { element_id } of open) {
     const row = db.prepare('SELECT data FROM content_elements WHERE id = ?').get(element_id) as { data: string } | undefined;
-    const form = parse<Data>(row?.data, {}).form;
-    const rec = typeof form === 'number' ? ctx.content.records.get(form) : null;
-    if (rec && rec.type === FORM_TYPE) {
-      db.prepare("UPDATE ext_forms_submissions SET form_id = ?, form_name = ? WHERE element_id = ? AND form_id IS NULL AND form_name = ''").run(rec.id, str(rec.data.name), element_id);
-    }
+    const data = parse<Data>(row?.data, {});
+    // Altes Element, dessen Umstellung noch aussteht: später noch einmal
+    if (row && isLegacy(data)) continue;
+    const rec = typeof data.form === 'number' ? ctx.content.records.get(data.form) : null;
+    if (rec && rec.type === FORM_TYPE) assignSubmissions.run(rec.id, str(rec.data.name), element_id);
+    else db.prepare("UPDATE ext_forms_submissions SET form_id = 0 WHERE element_id = ? AND form_id IS NULL AND form_name = ''").run(element_id);
   }
   return result;
 }

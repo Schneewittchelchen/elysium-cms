@@ -615,10 +615,10 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
     // Kontakt: live mit zwei Feldern, im Arbeitsstand schon ein drittes (noch nicht veröffentlicht)
     legacy(kontakt.id, kontaktEl, { live: { headline: 'Schreib uns', ...old(['Name', 'E-Mail']) }, work: { headline: 'Schreib uns', ...old(['Name', 'E-Mail', 'Telefon']) } });
     t.ctx.db.prepare('UPDATE pages SET content_changed = 1 WHERE id = ?').run(kontakt.id);
-    // Eine alte Einsendung dazu
-    t.ctx.db
-      .prepare('INSERT INTO ext_forms_submissions (element_id, page_id, page_title, data, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(kontaktEl, kontakt.id, 'Kontakt', JSON.stringify([{ label: 'Name', value: 'Alt' }]), new Date().toISOString());
+    // Eine alte Einsendung dazu – und eine, deren Element es nicht mehr gibt
+    const insertSubmission = t.ctx.db.prepare('INSERT INTO ext_forms_submissions (element_id, page_id, page_title, data, created_at) VALUES (?, ?, ?, ?, ?)');
+    insertSubmission.run(kontaktEl, kontakt.id, 'Kontakt', JSON.stringify([{ label: 'Name', value: 'Alt' }]), new Date().toISOString());
+    insertSubmission.run(99999, kontakt.id, 'Kontakt', JSON.stringify([{ label: 'Name', value: 'Weg' }]), new Date(Date.now() - 60_000).toISOString());
 
     // Produkte: ohne Überschrift, mit englischer Übersetzung, alles veröffentlicht
     const english = old(['Your name', 'Email'], { success: 'Thanks!' });
@@ -665,7 +665,7 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
 
     // Absenden nimmt den veröffentlichten Stand, die alte Einsendung gehört jetzt zum Formular
     expect((await submit(s.kontaktEl, { values: ['Max', 'max@example.com'] })).statusCode).toBe(200);
-    expect((await rows()).map((r) => r.form)).toEqual(['Schreib uns', 'Schreib uns']);
+    expect((await rows()).map((r) => r.form)).toEqual(['Schreib uns', '–', 'Schreib uns']);
 
     // Übersetzung: eigenes Formular mit den englischen Bezeichnungen, die Übersetzung gilt weiter als aktuell
     expect(produkteForm!.status).toBe('published');
@@ -689,6 +689,9 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
     });
     expect((await submit(s.brokenEl, { values: ['Blau'] }, '198.51.100.40')).statusCode).toBe(200);
     expect((await rows())[0]).toMatchObject({ form: 'Kaputt', page: 'Kaputt' });
+
+    // Einsendungen ohne Element (gelöscht): einmal als „kein Formular“ vermerkt, danach nicht mehr gesucht
+    expect(t.ctx.db.prepare('SELECT form_id, form_name FROM ext_forms_submissions WHERE element_id = 99999').get()).toEqual({ form_id: 0, form_name: '' });
 
     // Läuft bei jedem Start – ein zweites Mal ändert nichts
     const before = { records: formRecords().length, versions: versions(s.kontakt.id) };
