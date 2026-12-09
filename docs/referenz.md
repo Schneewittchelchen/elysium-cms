@@ -658,7 +658,12 @@ ctx.registerBackendModule({
       ctx.content.records.create('abonnent', values, { publish: true, userId: user.id });
       return { message: 'Hinzugefügt' };
     },
-    entfernen: ({ row }) => void ctx.content.records.delete(Number(row)),
+    entfernen: ({ row }) => {
+      // `row` kommt vom Browser – nur löschen, was zu diesem Bereich gehört
+      const entry = ctx.content.records.get(Number(row));
+      if (!entry || entry.type !== 'abonnent') throw ctx.reject('Diesen Eintrag gibt es nicht (mehr).');
+      ctx.content.records.delete(entry.id);
+    },
   },
 });
 ```
