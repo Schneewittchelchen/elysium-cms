@@ -363,9 +363,9 @@ export default defineExtension({
 
 Extensions can add content types, HTTP routes, backend areas with their own records, permissions, settings, dashboard widgets, editor actions and scheduled tasks. New extensions can be scaffolded from the admin (**Settings → Extensions → Create your own**).
 
-Bundled: **forms** (form element with submissions), **webhooks**, **reading-time** (small example) and **ai-pages** (the AI page assistant).
+Bundled: **forms** (forms managed in their own admin area, placed on pages with the form element, submissions in the admin), **webhooks**, **reading-time** (small example) and **ai-pages** (the AI page assistant).
 
-Writes through `ctx.content` run the `…:beforeSave` / `page:beforeDelete` guards of other extensions and fire the usual after-events, just like the REST API (the writing extension's own handlers are skipped). Because that API is synchronous, a guard that answers asynchronously cannot be awaited there and the write is refused – write guards without `async` if they should also apply to the AI assistant.
+Writes through `ctx.content` run the `…:beforeSave` / `page:beforeDelete` / `record:beforeDelete` / `record:beforeUnpublish` guards of other extensions and fire the usual after-events, just like the REST API (the writing extension's own handlers are skipped). Because that API is synchronous, a guard that answers asynchronously cannot be awaited there and the write is refused – write guards without `async` if they should also apply to the AI assistant.
 
 Extensions run with full rights on the server – only install extensions you trust.
 

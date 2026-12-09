@@ -137,7 +137,6 @@
  "Die Wahl hängt am Benutzer und gilt auf jedem Gerät. Mit den Sprachen der Website hat sie nichts zu tun: Inhalte bleiben, wie sie sind.": "The choice is tied to the user and applies on every device. It has nothing to do with the website's languages: content stays as it is.",
  "Die Website meldet jeden Seitenaufruf – eine Zeile genügt.": "The website reports every page view – one line is enough.",
  "Die Website selbst: Texte anklicken und tippen, Buttons und Bilder anklicken, Elemente an Ort und Stelle einfügen.": "The website itself: click and type texts, click buttons and images, insert elements right in place.",
- "Die drei Angaben": "The three details",
  "Die erste Seite": "The first page",
  "Die gewählte Sprache bleibt beim Wechsel der Seite erhalten – wer gerade English pflegt, landet auf der nächsten Seite wieder in English.": "The chosen language stays when you switch pages – if you are working on English, the next page opens in English again.",
  "Die häufigsten Ursachen.": "The most common causes.",
@@ -170,7 +169,6 @@
  "Einstellungen des Servers": "Server settings",
  "Eintrag in der Navigation, der woandershin führt": "Entry in the navigation that leads somewhere else",
  "Element erscheint leer": "Element appears empty",
- "Element „Formular“ samt Einsendungen im Backend": "“Form” element with its submissions in the backend",
  "Elemente nur in bestimmten Sprachen": "Elements only in certain languages",
  "Elemente und Seiten umsortieren": "Reorder elements and pages",
  "Elemente verweisen über ein Feld vom Typ „Datensatz“ darauf.": "Elements refer to it through a field of type “Record”.",
@@ -603,5 +601,8 @@
  "Bei **Anbieter** einen Versanddienst wählen: Resend, Brevo oder Mailjet. Alle drei haben einen kostenlosen Tarif, der für ein CMS meist reicht.": "Under **Provider**, choose a sending service: Resend, Brevo or Mailjet. All three have a free plan that is usually enough for a CMS.",
  "Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.": "Create an account with the service and confirm your own domain – the tab shows the steps and takes you there.",
  "Den Schlüssel des Dienstes einfügen.": "Paste the service’s key.",
- "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "If you already have a mail server, choose **Your own mail server** and enter server, port, encryption, username and password. This works with any provider that offers SMTP, for example Google Workspace, Microsoft 365, Mailgun or Postmark. With Gmail and Google Workspace you usually need an app password instead of your normal password."
+ "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "If you already have a mail server, choose **Your own mail server** and enter server, port, encryption, username and password. This works with any provider that offers SMTP, for example Google Workspace, Microsoft 365, Mailgun or Postmark. With Gmail and Google Workspace you usually need an app password instead of your normal password.",
+ "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "Create forms, place them on pages, submissions in the admin",
+ "Die Angaben": "The fields",
+ "Sprache der Seite – auf mehrsprachigen Websites empfohlen": "Language of the page – recommended on multilingual websites"
 }

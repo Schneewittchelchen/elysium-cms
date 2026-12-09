@@ -308,6 +308,9 @@ export class ExtensionManager {
       kind,
       source,
       readOnly: true,
+      // Datensätze, die die Extension in ihrem eigenen Bereich zeigt, stehen nicht zusätzlich unter „Datensätze“
+      ...(kind === 'record' && type.menu === false ? { menu: false as const } : {}),
+      ...(kind === 'record' && type.delivery === 'pages' ? { delivery: 'pages' as const } : {}),
     };
   }
 

@@ -396,7 +396,8 @@ export class DeliveryService {
       if (m) hits.push({ kind: 'page', id: p.id, title: eff.title, path: snap.paths.get(p.id)!, lang: snap.lang, snippet: m.snippet, score: m.score });
     }
     for (const type of this.contentTypes.list()) {
-      if (type.kind !== 'record') continue;
+      // Typen, die nur über Seiten nach außen gehen, tauchen in der Suche nicht auf
+      if (type.kind !== 'record' || type.delivery === 'pages') continue;
       for (const rec of this.records.deliverableList(type.key, opts.preview, { limit: 1000, offset: 0 }).items) {
         const title = recordTitle(type.fields, rec.data, rec.id);
         const m = match(terms, title, fieldTexts(type.fields, rec.data, typeFields));
@@ -452,7 +453,7 @@ export class DeliveryService {
   /** Datensätze eines Typs für die Delivery-API (neueste zuerst) */
   recordList(typeKey: string, opts: DeliveryOptions, page: { limit: number; offset: number }) {
     const type = this.contentTypes.get(typeKey);
-    if (!type || type.kind !== 'record') return null;
+    if (!type || type.kind !== 'record' || type.delivery === 'pages') return null;
     const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);
     const cache = new Map<number, MediaRecord | null>();
     const list = this.records.deliverableList(typeKey, opts.preview, page);
@@ -469,7 +470,8 @@ export class DeliveryService {
 
   record(typeKey: string, id: number, opts: DeliveryOptions) {
     const type = this.contentTypes.get(typeKey);
-    if (!type || type.kind !== 'record') return null;
+    // Nur über Seiten (als Verweis aus einem Element) – nicht einzeln abrufbar
+    if (!type || type.kind !== 'record' || type.delivery === 'pages') return null;
     const rec = this.records.deliverable(id, opts.preview);
     if (!rec || rec.type !== typeKey) return null;
     const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);

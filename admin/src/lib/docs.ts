@@ -668,7 +668,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Mitgeliefert',
           lead: 'Vier Extensions als Beispiel und zum Benutzen.',
-          blocks: [{ table: [['Formulare', 'Element „Formular“ samt Einsendungen im Backend'], ['Webhooks', 'Änderungen an fremde Adressen melden'], ['Seiten-Assistent', 'KI, die Seiten anlegt, füllt und übersetzt – eingerichtet unter Einstellungen → KI'], ['Lesezeit', 'kleines Beispiel: rechnet die Lesezeit einer Seite aus']] }],
+          blocks: [{ table: [['Formulare', 'Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend'], ['Webhooks', 'Änderungen an fremde Adressen melden'], ['Seiten-Assistent', 'KI, die Seiten anlegt, füllt und übersetzt – eingerichtet unter Einstellungen → KI'], ['Lesezeit', 'kleines Beispiel: rechnet die Lesezeit einer Seite aus']] }],
         },
         {
           title: 'KI einrichten',
@@ -713,7 +713,7 @@ export function buildDocs(origin: string): DocChapter[] {
           title: 'Formulare im Frontend',
           lead: 'Abgeschickt wird direkt an Elysium CMS.',
           blocks: [{ code: `POST ${origin}/api/ext/forms/submit/<element-id>\n\n{ "values": ["Ada", "ada@example.com"], "website": "", "elapsedMs": 8200 }` }],
-          more: { label: 'Die drei Angaben', blocks: [{ table: [['values', 'die Antworten, in der Reihenfolge der Felder'], ['website', 'unsichtbares Feld gegen Spam – muss leer bleiben'], ['elapsedMs', 'Zeit seit dem Laden des Formulars in Millisekunden (Pflicht)']] }] },
+          more: { label: 'Die Angaben', blocks: [{ table: [['values', 'die Antworten, in der Reihenfolge der Felder'], ['website', 'unsichtbares Feld gegen Spam – muss leer bleiben'], ['elapsedMs', 'Zeit seit dem Laden des Formulars in Millisekunden (Pflicht)'], ['lang', 'Sprache der Seite – auf mehrsprachigen Websites empfohlen']] }] },
         },
       ],
     },

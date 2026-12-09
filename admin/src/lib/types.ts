@@ -198,6 +198,8 @@ export interface ContentType {
   fields: FieldDef[];
   source: string;
   readOnly: boolean;
+  /** false = steht nicht unter „Datensätze“ (eine Extension zeigt die Einträge in ihrem eigenen Bereich) */
+  menu?: false;
   usage?: number;
 }
 

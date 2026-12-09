@@ -48,6 +48,8 @@ const routes: RouteRecordRaw[] = [
         meta: { perm: 'pages.view', title: 'Datensätze' },
         children: [
           { path: ':type', name: 'records', component: () => import('./views/records/RecordList.vue'), meta: { perm: 'pages.view', title: 'Datensätze' } },
+          // Neuer Eintrag: wird angelegt, dann öffnet sich der Editor (Ziel für Links wie „Neues Formular“)
+          { path: ':type/new', name: 'record-new', component: () => import('./views/records/RecordCreate.vue'), meta: { perm: 'records.edit', title: 'Neuer Datensatz' } },
           { path: ':type/:id(\\d+)', name: 'record', component: () => import('./views/records/RecordEditor.vue'), meta: { perm: 'pages.view', title: 'Datensatz' } },
         ],
       },

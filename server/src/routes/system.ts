@@ -282,7 +282,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         const counts = ctx.records.counts();
         return ctx.contentTypes
           .list()
-          .filter((t) => t.kind === 'record')
+          .filter((t) => t.kind === 'record' && t.menu !== false)
           .map((t) => ({ key: t.key, name: t.name, count: counts.get(t.key) ?? 0 }));
       },
     },
@@ -772,6 +772,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         throw new HttpError(409, 'CONFLICT', 'Vor dem Ersetzen legt Elysium CMS eine Sicherung an – das hat nicht geklappt. Es wurde nichts geändert.');
       }
     }
+    // Extensions dürfen ältere Daten in die heutige Form bringen (z. B. Formulare aus Version 1.x der Extension)
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) raw = await ctx.extensions.applyTransform('import:bundle', raw as Record<string, unknown>, { mode: opts.mode });
     const result = importContent(ctx, raw, { mode: opts.mode, parentId: opts.parentId ?? null, userId: authOf(req).user.id });
     ctx.audit(req, 'system.import', 'system', null, `Import (${opts.mode}): ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien`);
     return result;

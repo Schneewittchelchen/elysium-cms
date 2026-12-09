@@ -43,6 +43,12 @@ export interface ExtensionTransforms {
   'delivery:page': { value: DeliveryPage; context: { preview: boolean } };
   /** Der Navigationsbaum (eigenständig abgerufen oder in eine Seite eingebettet). */
   'delivery:navigation': { value: DeliveryNavItem[]; context: { preview: boolean } };
+  /**
+   * Inhalt einer Exportdatei, bevor sie importiert wird (noch ungeprüft – jeder Wert kann fehlen oder falsch sein).
+   * Gedacht, um Daten älterer Versionen der Extension in die heutige Form zu bringen. Was zurückkommt, wird danach
+   * geprüft und gesäubert wie jede andere Datei.
+   */
+  'import:bundle': { value: Record<string, unknown>; context: { mode: 'replace' | 'merge' } };
 }
 
 /**
@@ -55,6 +61,10 @@ export interface ExtensionGuards {
   'record:beforeSave': { payload: { type: string; data: Record<string, unknown>; record: RecordItem | null; userId: number | null }; result: Record<string, unknown> | void };
   'page:beforePublish': { payload: { page: PageRecord; userId: number | null }; result: void };
   'page:beforeDelete': { payload: { page: PageRecord; userId: number | null }; result: void };
+  /** Bevor ein Datensatz in den Papierkorb kommt – z. B. ablehnen, solange Seiten ihn noch verwenden */
+  'record:beforeDelete': { payload: { record: RecordItem; userId: number | null }; result: void };
+  /** Bevor ein veröffentlichter Datensatz zurückgezogen wird */
+  'record:beforeUnpublish': { payload: { record: RecordItem; userId: number | null }; result: void };
 }
 
 // ---------------------------------------------------------------- Eigene Bereiche im Backend
@@ -90,12 +100,34 @@ export type ModuleBlock =
       empty?: string;
     }
   | { type: 'form'; title?: string; action: string; submitLabel?: string; fields: FieldDef[]; values?: Record<string, unknown> }
-  | { type: 'actions'; items: { action: string; label: string; primary?: boolean; danger?: boolean; confirm?: string }[] };
+  | {
+      type: 'actions';
+      /**
+       * Knöpfe: `action` löst `actions[action]` aus. Mit `to` statt `action` führt der Knopf in einen anderen Bereich
+       * des Backends (Pfad wie „/records/news/new“) – z. B. „Neu anlegen“ für einen eigenen Datensatz-Typ.
+       */
+      items: ({ action: string; label: string; primary?: boolean; danger?: boolean; confirm?: string } | { to: string; label: string; primary?: boolean })[];
+    };
+
+/** Ein Reiter einer Modul-Ansicht */
+export interface ModuleTab {
+  /** Kleinbuchstaben, Ziffern, Bindestriche – steht in der Adresse (`?tab=<key>`), damit Links und Neuladen passen */
+  key: string;
+  label: string;
+  blocks: ModuleBlock[];
+  /** Zahl am Reiter, z. B. ungelesene Einträge (0 = keine) */
+  badge?: number;
+}
 
 export interface ModuleView {
   title?: string;
   description?: string;
-  blocks: ModuleBlock[];
+  /** Bausteine der Ansicht – mit `tabs` stehen sie über den Bausteinen des Reiters, auf jedem Reiter gleich */
+  blocks?: ModuleBlock[];
+  /** Reiter: Das Backend zeigt sie oben in der Ansicht, darunter die Bausteine des gewählten Reiters */
+  tabs?: ModuleTab[];
+  /** Reiter, der ohne Angabe in der Adresse offen ist (Standard: der erste) */
+  tab?: string;
   /**
    * Ansicht alle n Sekunden (2–60) neu laden, solange sie offen ist – z. B. während im Hintergrund etwas läuft.
    * Getipptes in Formularen bleibt dabei erhalten.
@@ -120,8 +152,11 @@ export interface BackendModule {
   label: string;
   /** Name eines Phosphor-Icons ohne „Ph“, z. B. „Envelope“ */
   icon?: string;
-  /** Wer das Modul sehen darf (z. B. Rückgabe von `registerPermission`). Ohne: alle Angemeldeten. */
-  permission?: string;
+  /**
+   * Wer das Modul sehen darf (z. B. Rückgabe von `registerPermission`). Ohne: alle Angemeldeten. Mit einer Liste
+   * genügt eines der Rechte – dann prüfen `view()` und die Aktionen selbst (`user.can(…)`), was jemand sehen und tun darf.
+   */
+  permission?: string | string[];
   /** KI-Funktion: Das Backend hebt Menüpunkt und Eingabe mit dem KI-Farbverlauf hervor */
   ai?: boolean;
   /** Variante 1 – Ansicht aus Bausteinen (Kennzahlen, Tabellen, Formulare, Knöpfe) */
@@ -293,6 +328,11 @@ export interface ContentApi {
     update(id: number, data: Record<string, unknown>, opts?: { publish?: boolean; userId?: number | null }): RecordItem;
     publish(id: number, userId?: number | null): RecordItem;
     unpublish(id: number): RecordItem;
+    /**
+     * Der veröffentlichte Stand eines Datensatzes – ohne Änderungen, die noch niemand veröffentlicht hat. `null`, wenn
+     * er nicht (mehr) veröffentlicht ist. (`get` liefert dagegen den Arbeitsstand.)
+     */
+    published(id: number): { id: number; type: string; data: Record<string, unknown>; publishedAt: string | null } | null;
     /** Löschen – der Datensatz landet im Papierkorb */
     delete(id: number, opts?: { userId?: number | null }): void;
   };
@@ -355,6 +395,18 @@ export interface ExtensionContentType {
   /** Gruppe im Element-Dialog, z. B. „Text“ */
   group?: string;
   fields: FieldDef[];
+  /**
+   * Nur für `registerRecordType`: `false` = nicht in der Liste „Datensätze“ zeigen – für Datensätze, die die Extension
+   * in ihrem eigenen Bereich verwaltet (sonst stünden sie an zwei Stellen). Bearbeiten (`/records/<typ>/<id>`, neu:
+   * `/records/<typ>/new`), Verweis-Felder, Papierkorb, Suche im Backend, Delivery-API und MCP bleiben, wie sie sind.
+   */
+  menu?: boolean;
+  /**
+   * Nur für `registerRecordType`: `'pages'` = Einträge gehen nur über Seiten nach außen – als Verweis aus einem Element
+   * (z. B. ein Formular, das eine Seite auswählt). Die Delivery-API liefert sie nicht einzeln
+   * (`/api/delivery/records/<typ>/<id>`), nicht als Liste und nicht in der Suche. Ohne Angabe: wie alle Datensätze.
+   */
+  delivery?: 'pages';
 }
 
 /**
@@ -428,7 +480,10 @@ export interface ExtensionContext {
   readonly mail: ExtensionMail;
   /** Inhaltstyp aus Code registrieren (im Backend schreibgeschützt). */
   registerContentType(def: ExtensionContentType): void;
-  /** Datensatz-Typ (Sammlung) aus Code registrieren – z. B. als eigene Datenablage. Erscheint unter „Datensätze“. */
+  /**
+   * Datensatz-Typ (Sammlung) aus Code registrieren – z. B. als eigene Datenablage. Erscheint unter „Datensätze“, außer
+   * mit `menu: false`.
+   */
   registerRecordType(def: ExtensionContentType): void;
   /** Eigener Bereich im Backend: Menüpunkt mit einer Ansicht aus Bausteinen oder einer eigenen Seite. */
   registerBackendModule(module: BackendModule): void;

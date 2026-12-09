@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { PhCheckCircle, PhInfo, PhPuzzlePiece, PhSparkle, PhWarning } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import EmptyState from '../components/EmptyState.vue';
+import SectionTabs from '../components/SectionTabs.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadTypes } from '../lib/stores';
@@ -22,12 +23,24 @@ interface ActionRef {
   danger?: boolean;
   confirm?: string;
 }
+/** Knopf, der in einen anderen Bereich des Backends führt */
+interface LinkRef {
+  to: string;
+  label: string;
+  primary?: boolean;
+}
 type Block =
   | { type: 'stats'; items: { label: string; value: string | number; hint?: string }[] }
   | { type: 'text'; text: string; tone?: 'info' | 'success' | 'warning' }
   | { type: 'table'; title?: string; columns: { key: string; label: string }[]; rows: ({ id: string | number } & Record<string, unknown>)[]; rowActions?: ActionRef[]; empty?: string }
   | { type: 'form'; title?: string; action: string; submitLabel?: string; fields: FieldDef[]; values?: Record<string, unknown> }
-  | { type: 'actions'; items: ActionRef[] };
+  | { type: 'actions'; items: (ActionRef | LinkRef)[] };
+interface Tab {
+  key: string;
+  label: string;
+  blocks: Block[];
+  badge?: number;
+}
 interface ModuleResponse {
   extension: string;
   key: string;
@@ -35,10 +48,11 @@ interface ModuleResponse {
   /** KI-Funktion – Eingabe und Knopf tragen den KI-Farbverlauf */
   ai?: boolean;
   page?: string;
-  view?: { title?: string; description?: string; blocks: Block[]; refresh?: number };
+  view?: { title?: string; description?: string; blocks: Block[]; tabs?: Tab[]; tab?: string; refresh?: number };
 }
 
 const route = useRoute();
+const router = useRouter();
 // kodiert: Ein präparierter Link mit „..%2F“ in der Adresse darf nicht zu einem anderen API-Pfad führen
 const base = computed(() => `/api/admin/modules/${encodeURIComponent(route.params.ext as string)}/${encodeURIComponent(route.params.key as string)}`);
 
@@ -50,11 +64,24 @@ const busy = ref<string | null>(null);
 const forms = reactive<Record<string, Record<string, unknown>>>({});
 const formErrors = reactive<Record<string, Record<string, string>>>({});
 
+/** Reiter: der aus der Adresse (?tab=…), sonst der Standard der Extension, sonst der erste */
+const tabs = computed(() => data.value?.view?.tabs ?? []);
+const activeTab = computed(() => {
+  const wanted = typeof route.query.tab === 'string' ? route.query.tab : null;
+  return tabs.value.find((t) => t.key === wanted) ?? tabs.value.find((t) => t.key === data.value?.view?.tab) ?? tabs.value[0] ?? null;
+});
+const tabLinks = computed(() => tabs.value.map((t) => ({ to: `${route.path}?tab=${encodeURIComponent(t.key)}`, label: t.label, count: t.badge })));
+/** Was gerade zu sehen ist: die Bausteine der Ansicht, darunter die des gewählten Reiters */
+const blocks = computed<Block[]>(() => [...(data.value?.view?.blocks ?? []), ...(activeTab.value?.blocks ?? [])]);
+
 function apply(view: ModuleResponse['view']) {
   if (!data.value) return;
   data.value.view = view;
   // Formulare behalten Getipptes; neue bekommen die Startwerte der Extension
-  for (const b of view?.blocks ?? []) if (b.type === 'form' && !forms[b.action]) forms[b.action] = { ...(b.values ?? {}) };
+  for (const b of [...(view?.blocks ?? []), ...(view?.tabs ?? []).flatMap((t) => t.blocks)]) if (b.type === 'form' && !forms[b.action]) forms[b.action] = { ...(b.values ?? {}) };
+  // Den Reiter in der Adresse festhalten: Nach einer Aktion (oder beim Neuladen) bleibt man, wo man war – auch wenn
+  // die Extension inzwischen einen anderen Standard vorschlägt
+  if (activeTab.value && route.query.tab !== activeTab.value.key) void router.replace({ query: { ...route.query, tab: activeTab.value.key } });
   scheduleRefresh(view?.refresh);
 }
 
@@ -146,10 +173,11 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
     </EmptyState>
 
     <template v-else-if="data?.view">
+      <SectionTabs v-if="tabLinks.length" :tabs="tabLinks" />
       <PageHeader :title="data.view.title || data.label" :description="data.view.description" />
 
       <div class="flex flex-col gap-6">
-        <template v-for="(block, i) in data.view.blocks" :key="i">
+        <template v-for="(block, i) in blocks" :key="`${activeTab?.key ?? ''}:${i}`">
           <!-- Kennzahlen -->
           <dl v-if="block.type === 'stats'" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div v-for="s in block.items" :key="s.label" class="card px-5 py-4">
@@ -225,21 +253,24 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
 
           <!-- Knöpfe -->
           <div v-else-if="block.type === 'actions'" class="flex flex-wrap gap-2">
-            <button
-              v-for="a in block.items"
-              :key="a.action"
-              type="button"
-              class="btn"
-              :class="[a.primary && 'btn-primary', a.danger && 'btn-danger']"
-              :disabled="busy === `${a.action}:`"
-              @click="run(a)"
-            >
-              {{ a.label }}
-            </button>
+            <template v-for="a in block.items" :key="'to' in a ? `to:${a.to}` : a.action">
+              <!-- Knopf, der in einen anderen Bereich des Backends führt (z. B. „Neu anlegen“) -->
+              <RouterLink v-if="'to' in a" :to="a.to" class="btn hover:no-underline" :class="a.primary && 'btn-primary'">{{ a.label }}</RouterLink>
+              <button
+                v-else
+                type="button"
+                class="btn"
+                :class="[a.primary && 'btn-primary', a.danger && 'btn-danger']"
+                :disabled="busy === `${a.action}:`"
+                @click="run(a)"
+              >
+                {{ a.label }}
+              </button>
+            </template>
           </div>
         </template>
 
-        <p v-if="data.view.blocks.length === 0" class="text-[14.5px] text-ink-3">Diese Extension zeigt hier noch nichts an.</p>
+        <p v-if="blocks.length === 0" class="text-[14.5px] text-ink-3">Diese Extension zeigt hier noch nichts an.</p>
       </div>
     </template>
   </ViewFrame>
