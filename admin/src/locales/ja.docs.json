@@ -137,7 +137,6 @@
  "Die Wahl hängt am Benutzer und gilt auf jedem Gerät. Mit den Sprachen der Website hat sie nichts zu tun: Inhalte bleiben, wie sie sind.": "この選択はユーザーごとに保存され、どの端末でも有効です。ウェブサイトの言語とは関係ありません。コンテンツはそのままです。",
  "Die Website meldet jeden Seitenaufruf – eine Zeile genügt.": "ウェブサイトがすべてのページ表示を報告します。1行で十分です。",
  "Die Website selbst: Texte anklicken und tippen, Buttons und Bilder anklicken, Elemente an Ort und Stelle einfügen.": "ウェブサイトそのもの：テキストをクリックして入力し、ボタンや画像をクリックし、要素をその場で挿入します。",
- "Die drei Angaben": "3つの項目",
  "Die erste Seite": "最初のページ",
  "Die gewählte Sprache bleibt beim Wechsel der Seite erhalten – wer gerade English pflegt, landet auf der nächsten Seite wieder in English.": "選択した言語はページを切り替えても保持されます。Englishを編集中なら、次のページもEnglishで開きます。",
  "Die häufigsten Ursachen.": "よくある原因です。",
@@ -603,5 +602,7 @@
  "Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.": "サービスでアカウントを作成し、自分のドメインを認証します。手順はタブに表示され、そこからサービスに移動できます。",
  "Den Schlüssel des Dienstes einfügen.": "サービスのキーを貼り付けます。",
  "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "すでにメールサーバーがある場合は **自前のメールサーバー** を選び、サーバー、ポート、暗号化、ユーザー名、パスワードを入力します。SMTP に対応していれば、どのプロバイダーでも使えます。例：Google Workspace、Microsoft 365、Mailgun、Postmark。Gmail と Google Workspace では、通常のパスワードではなくアプリ パスワードが必要なことがほとんどです。",
- "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "フォームを作成してページに配置、送信内容は管理画面に"
+ "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "フォームを作成してページに配置、送信内容は管理画面に",
+ "Die Angaben": "送信する項目",
+ "Sprache der Seite – auf mehrsprachigen Websites empfohlen": "ページの言語 – 多言語サイトでは指定を推奨"
 }
