@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { PhDatabase, PhPlus } from '@phosphor-icons/vue';
 import { errorMessage, http } from '../../lib/api';
 import { typeIcon } from '../../lib/icons';
-import { loadTypes } from '../../lib/stores';
+import { loadTypes, typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
 import { toast } from '../../lib/ui';
 import type { RecordType } from '../../lib/types';
@@ -15,6 +15,8 @@ const router = useRouter();
 const types = ref<RecordType[]>([]);
 const loading = ref(true);
 const current = computed(() => (route.params.type as string | undefined) ?? null);
+/** Einträge, die eine Extension in ihrem eigenen Bereich zeigt (z. B. Formulare): ohne die Liste der Sammlungen daneben */
+const standalone = computed(() => !!current.value && typeByKey(current.value)?.menu === false);
 
 async function load() {
   try {
@@ -35,7 +37,7 @@ watch(() => route.fullPath, load);
 
 <template>
   <div class="flex h-full">
-    <aside class="flex w-[260px] shrink-0 flex-col border-r border-line bg-surface-2/70">
+    <aside v-if="!standalone" class="flex w-[260px] shrink-0 flex-col border-r border-line bg-surface-2/70">
       <header class="flex items-center gap-2 px-5 pt-7 pb-4">
         <h2 class="text-[22px] font-semibold tracking-[-0.03em]">Datensätze</h2>
       </header>

@@ -29,6 +29,6 @@ function active(t: SectionTab) {
 
 <template>
   <nav v-if="visible.length > 1" class="seg mb-7" aria-label="Bereich" data-tour="section-tabs">
-    <RouterLink v-for="t in visible" :key="t.to" :to="t.to" class="seg-item hover:no-underline" :aria-pressed="active(t)" :aria-current="active(t) ? 'page' : undefined">{{ t.label }}<span v-if="t.dot === 'update' && update.available.value" class="size-2 rounded-full bg-brand" role="img" :title="`Version ${update.version.value} ist da`" :aria-label="`Version ${update.version.value} ist da`" /></RouterLink>
+    <RouterLink v-for="t in visible" :key="t.to" :to="t.to" class="seg-item hover:no-underline" :aria-pressed="active(t)" :aria-current="active(t) ? 'page' : undefined">{{ t.label }}<span v-if="t.dot === 'update' && update.available.value" class="size-2 rounded-full bg-brand" role="img" :title="`Version ${update.version.value} ist da`" :aria-label="`Version ${update.version.value} ist da`" /><span v-if="t.count" class="rounded-full bg-brand-soft px-1.5 font-mono text-[12px] leading-[18px] text-brand tabular-nums">{{ t.count }}</span></RouterLink>
   </nav>
 </template>

@@ -8,6 +8,8 @@ export interface SectionTab {
   perm?: string;
   /** Punkt am Reiter, solange es Neues gibt (`update`: neue Version von Elysium CMS) */
   dot?: 'update';
+  /** Zahl am Reiter, z. B. ungelesene Einträge (0 = keine Zahl) */
+  count?: number;
 }
 
 export const SECTIONS = {

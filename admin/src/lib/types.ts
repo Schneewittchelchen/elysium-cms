@@ -35,6 +35,8 @@ export interface FieldDef {
   allowedTypes?: string[];
   /** Für „record“: Datensatz-Typ, auf den verwiesen wird */
   recordType?: string;
+  /** Nur im Backend – wird nie ausgeliefert */
+  internal?: boolean;
 }
 
 export interface User {
@@ -198,6 +200,8 @@ export interface ContentType {
   fields: FieldDef[];
   source: string;
   readOnly: boolean;
+  /** false = steht nicht unter „Datensätze“ (eine Extension zeigt die Einträge in ihrem eigenen Bereich) */
+  menu?: false;
   usage?: number;
 }
 
