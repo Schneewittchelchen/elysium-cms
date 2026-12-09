@@ -53,6 +53,7 @@
  "Vor dem Ausführen zeigen, was geplant ist": "Mostrar el plan antes de ejecutar",
  "Webhook-URL": "URL del webhook",
  "Weiterleitungen verwalten": "Gestionar redirecciones",
+ "Statistiken ansehen": "Ver estadísticas",
  "Welcher Anbieter die KI liefert. Ohne Auswahl gilt, was eingerichtet ist: ein eingetragener Schlüssel (Anthropic), sonst Claude Code oder Codex auf dem Server.": "Qué proveedor suministra la IA. Sin elección, vale lo que esté configurado: una clave introducida (Anthropic) o, si no, Claude Code o Codex en el servidor.",
  "Wird als HMAC-SHA256 im Header X-Elysium-Signature mitgeschickt.": "Se envía como HMAC-SHA256 en la cabecera X-Elysium-Signature.",
  "Worum soll es in diesem Block gehen?": "¿De qué debe tratar este bloque?",

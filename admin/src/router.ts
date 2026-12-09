@@ -23,7 +23,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./components/AppShell.vue'),
     children: [
       { path: '', name: 'dashboard', component: () => import('./views/DashboardView.vue'), meta: { title: 'Übersicht' } },
-      { path: 'visits', name: 'visits', component: () => import('./views/VisitsView.vue'), meta: { perm: 'pages.view', title: 'Statistiken' } },
+      { path: 'visits', name: 'visits', component: () => import('./views/VisitsView.vue'), meta: { perm: 'stats.view', title: 'Statistiken' } },
       {
         path: 'pages',
         component: () => import('./views/PagesLayout.vue'),
@@ -51,9 +51,9 @@ const routes: RouteRecordRaw[] = [
           { path: ':type/:id(\\d+)', name: 'record', component: () => import('./views/records/RecordEditor.vue'), meta: { perm: 'pages.view', title: 'Datensatz' } },
         ],
       },
-      { path: 'content-types', name: 'content-types', component: () => import('./views/ContentTypesView.vue'), meta: { perm: 'pages.view', title: 'Inhaltstypen' } },
+      { path: 'content-types', name: 'content-types', component: () => import('./views/ContentTypesView.vue'), meta: { perm: 'contentTypes.manage', title: 'Inhaltstypen' } },
       { path: 'content-types/new', name: 'content-type-new', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'contentTypes.manage', title: 'Neuer Inhaltstyp' } },
-      { path: 'content-types/:key', name: 'content-type', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'pages.view', title: 'Inhaltstyp' } },
+      { path: 'content-types/:key', name: 'content-type', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'contentTypes.manage', title: 'Inhaltstyp' } },
       { path: 'redirects', name: 'redirects', component: () => import('./views/RedirectsView.vue'), meta: { perm: 'redirects.manage', title: 'Weiterleitungen' } },
       { path: 'library', name: 'library', component: () => import('./views/LibraryView.vue'), meta: { perm: 'pages.view', title: 'Vorlagen' } },
       { path: 'releases/:id(\\d+)?', name: 'releases', component: () => import('./views/ReleasesView.vue'), meta: { perm: 'pages.view', title: 'Veröffentlichungen' } },

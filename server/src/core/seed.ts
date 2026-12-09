@@ -13,7 +13,7 @@ export const DEFAULT_ROLES = [
   {
     name: 'Redaktion',
     description: 'Pflegt und veröffentlicht Seiten und Medien.',
-    permissions: ['pages.view', 'pages.create', 'pages.edit', 'pages.publish', 'pages.delete', 'records.edit', 'records.publish', 'media.view', 'media.manage'],
+    permissions: ['pages.view', 'pages.create', 'pages.edit', 'pages.publish', 'pages.delete', 'records.edit', 'records.publish', 'media.view', 'media.manage', 'stats.view'],
     system: false,
   },
   {

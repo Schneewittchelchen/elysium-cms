@@ -53,6 +53,7 @@
  "Vor dem Ausführen zeigen, was geplant ist": "実行前に計画を表示",
  "Webhook-URL": "リクエストURL（Webhook）",
  "Weiterleitungen verwalten": "リダイレクトを管理",
+ "Statistiken ansehen": "統計を表示",
  "Welcher Anbieter die KI liefert. Ohne Auswahl gilt, was eingerichtet ist: ein eingetragener Schlüssel (Anthropic), sonst Claude Code oder Codex auf dem Server.": "AIを提供するプロバイダーです。選ばない場合は、設定済みのものが使われます。登録済みのキー（Anthropic）、なければサーバー上のClaude CodeまたはCodexです。",
  "Wird als HMAC-SHA256 im Header X-Elysium-Signature mitgeschickt.": "X-Elysium-Signatureヘッダーに、HMAC-SHA256として付けて送られます。",
  "Worum soll es in diesem Block gehen?": "このブロックでは何を扱いますか？",

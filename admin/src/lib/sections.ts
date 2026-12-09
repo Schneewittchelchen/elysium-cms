@@ -11,9 +11,9 @@ export interface SectionTab {
 }
 
 export const SECTIONS = {
-  /** Woraus Seiten gebaut werden */
+  /** Woraus Seiten gebaut werden – die Inhaltstypen sind der Baukasten und nur für die da, die ihn pflegen */
   kit: [
-    { to: '/content-types', label: 'Inhaltstypen', perm: 'pages.view' },
+    { to: '/content-types', label: 'Inhaltstypen', perm: 'contentTypes.manage' },
     { to: '/library', label: 'Vorlagen', perm: 'pages.view' },
     { to: '/library?tab=blocks', label: 'Globale Blöcke', perm: 'pages.view' },
   ],

@@ -26,6 +26,37 @@ async function setup() {
 const summary = async (range = '7d', cookie = t.token) => (await api('GET', `/api/admin/visits?range=${range}`, undefined, cookie)).json() as VisitSummary;
 
 describe('Besucherstatistik', () => {
+  it('zeigt die Zahlen nur mit dem Recht „Statistiken ansehen“', async () => {
+    await setup();
+    const login = async (email: string, permissions: string[]) => {
+      const role = ((await api('POST', '/api/admin/roles', { name: email, permissions, pageMounts: [] })).json() as { id: number }).id;
+      expect((await api('POST', '/api/admin/users', { name: email, email, password: 'auch-geheim-456', roleIds: [role] })).statusCode).toBe(200);
+      return t.login(email, 'auch-geheim-456');
+    };
+    const ohne = await login('ohne@example.com', ['pages.view', 'pages.edit']);
+    const mit = await login('mit@example.com', ['pages.view', 'stats.view']);
+    expect((await api('GET', '/api/admin/visits?range=7d', undefined, ohne)).statusCode).toBe(403);
+    expect((await api('GET', '/api/admin/visits?range=7d', undefined, mit)).statusCode).toBe(200);
+    expect((await api('GET', '/api/admin/visits?range=7d')).statusCode).toBe(200);
+
+    // Auch die Kacheln der Übersicht mit Besucherzahlen gibt es nur mit dem Recht
+    const widgets = async (cookie: string) => ((await api('GET', '/api/admin/dashboard', undefined, cookie)).json() as { available: { key: string }[]; data: Record<string, unknown> });
+    const without = await widgets(ohne);
+    expect(without.available.map((w) => w.key)).not.toEqual(expect.arrayContaining(['visits']));
+    expect(without.available.map((w) => w.key)).not.toEqual(expect.arrayContaining(['visitPages']));
+    expect(without.data.visits).toBeUndefined();
+    expect((await widgets(mit)).available.map((w) => w.key)).toEqual(expect.arrayContaining(['visits', 'visitPages']));
+
+    // Das Recht steht in der Liste, aus der Rollen zusammengestellt werden
+    const list = (await api('GET', '/api/admin/permissions')).json() as { key: string; label: string; group: string }[];
+    expect(list.find((x) => x.key === 'stats.view')).toEqual({ key: 'stats.view', label: 'Statistiken ansehen', group: 'Inhalte' });
+
+    // Neue Installationen: Die Redaktion sieht die Zahlen, wer nur schreibt, nicht
+    const roles = (await api('GET', '/api/admin/roles')).json() as { name: string; permissions: string[] }[];
+    expect(roles.find((r) => r.name === 'Redaktion')!.permissions).toContain('stats.view');
+    expect(roles.find((r) => r.name === 'Autor')!.permissions).not.toContain('stats.view');
+  });
+
   it('zählt Aufrufe und Besucher getrennt, je Tag und je Seite', async () => {
     const { page } = await setup();
     const about = await page('Über uns');

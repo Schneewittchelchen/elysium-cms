@@ -65,7 +65,7 @@ export async function visitRoutes(app: FastifyInstance, ctx: AppContext) {
     return reply.code(204).send();
   });
 
-  app.get('/api/admin/visits', { preHandler: guard('pages.view') }, async (req) => {
+  app.get('/api/admin/visits', { preHandler: guard('stats.view') }, async (req) => {
     const wanted = (req.query as { range?: string }).range;
     const range = VISIT_RANGES.includes(wanted as VisitRange) ? (wanted as VisitRange) : '30d';
     const summary = ctx.visits.summary(range);

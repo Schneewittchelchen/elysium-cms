@@ -75,4 +75,31 @@ describe('Migrationen', () => {
       db.close();
     }
   });
+
+  it('v25 → current: wer Seiten ansehen durfte, sieht weiterhin die Statistiken', () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-migrate-'));
+    const file = path.join(dir, 'alt.sqlite');
+    const old = new Database(file);
+    old.pragma('foreign_keys = ON');
+    migrate(old, 25);
+    const ts = '2026-01-02T03:04:05.000Z';
+    const insert = old.prepare('INSERT INTO roles (name, description, permissions, is_system, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
+    insert.run('Administrator', '', JSON.stringify(['*']), 1, ts, ts);
+    insert.run('Redaktion', '', JSON.stringify(['pages.view', 'pages.edit', 'media.view']), 0, ts, ts);
+    insert.run('Nur Medien', '', JSON.stringify(['media.view', 'media.manage']), 0, ts, ts);
+    insert.run('Leer', '', '[]', 0, ts, ts);
+    old.close();
+
+    const db = openDatabase(file);
+    try {
+      const of = (name: string) => JSON.parse((db.prepare('SELECT permissions FROM roles WHERE name = ?').get(name) as { permissions: string }).permissions) as string[];
+      // Bisher hing die Statistik an „Seiten ansehen“ – beim Update verliert niemand etwas
+      expect(of('Redaktion')).toEqual(['pages.view', 'pages.edit', 'media.view', 'stats.view']);
+      expect(of('Administrator')).toEqual(['*']);
+      expect(of('Nur Medien')).toEqual(['media.view', 'media.manage']);
+      expect(of('Leer')).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
 });

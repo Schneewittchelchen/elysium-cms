@@ -210,7 +210,7 @@ Jede Person sieht das Backend in ihrer Sprache: Deutsch, English, Français, Esp
 
 ### Statistiken (Besucher und Aufrufe)
 
-Unter **Statistiken** zeigt das Backend für 7/30/90 Tage oder 12 Monate: Besucher, Aufrufe, Seiten je Besuch, den Anteil der Besuche mit nur einer Seite und die Dauer je Besuch – dazu, wie viele gerade auf der Website sind, die meistbesuchten Seiten und Einstiegsseiten, Herkunft (Websites, Kampagnen über `utm_campaign`), Geräte (Geräteart, Browser, System, Sprache) und Ereignisse. Gezählt wird, was die Website meldet – ohne Cookies:
+Unter **Statistiken** zeigt das Backend für 7/30/90 Tage oder 12 Monate: Besucher, Aufrufe, Seiten je Besuch, den Anteil der Besuche mit nur einer Seite und die Dauer je Besuch – dazu, wie viele gerade auf der Website sind, die meistbesuchten Seiten und Einstiegsseiten, Herkunft (Websites, Kampagnen über `utm_campaign`), Geräte (Geräteart, Browser, System, Sprache) und Ereignisse. Sehen darf sie, wer das Recht „Statistiken ansehen“ hat (`stats.view`) – das gilt auch für die Kacheln „Besucher“ und „Meistbesuchte Seiten“ auf der Übersicht. Gezählt wird, was die Website meldet – ohne Cookies:
 
 ```html
 <script src="https://cms.example.com/visits.js" defer></script>
@@ -499,7 +499,7 @@ Mitgelieferte Rollen:
 | Rolle | Darf |
 |-------|------|
 | Administrator | alles (nicht änderbar, nicht löschbar) |
-| Redaktion | Seiten anlegen, bearbeiten, veröffentlichen, löschen; Medien |
+| Redaktion | Seiten anlegen, bearbeiten, veröffentlichen, löschen; Medien; Statistiken |
 | Autor | Seiten anlegen und bearbeiten, Medien – **nicht** veröffentlichen oder löschen |
 
 **Anmeldeschutz (freiwillig):** Unter „Mein Konto“ kann jede Person für sich zwei Dinge einschalten – nichts davon ist Pflicht:
@@ -511,7 +511,7 @@ Einrichten, Ausschalten und neue Codes verlangen jeweils das aktuelle Passwort. 
 
 **Einladen und „Passwort vergessen“:** Ist der Mail-Versand eingerichtet, lädst du neue Benutzer per E-Mail ein (sie legen ihr Passwort selbst fest), schickst einer Person über das Menü „⋯“ einen Link zum Zurücksetzen, und auf der Anmeldeseite erscheint „Passwort vergessen?“. Einzelheiten unter [E-Mail](#e-mail).
 
-Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
+Eigene Rollen setzt du aus Einzelrechten zusammen. Zwei Bereiche hängen an einem eigenen Recht: **Statistiken** an „Statistiken ansehen“ (`stats.view`; Rollen, die schon Seiten ansehen durften, haben es beim Update behalten) und **Bausteine → Inhaltstypen** an „Inhaltstypen verwalten“ (`contentTypes.manage`) – ohne es zeigt der Bereich „Bausteine“ nur Vorlagen und globale Blöcke. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
 
 **Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche. Die Beschränkung gilt durchgängig: Sie können weder sich noch anderen eine Rolle mit größerem Bereich geben, keine Konten mit größerem Bereich verwalten, keine Preview-Tokens anlegen und fremde Entwürfe auch nicht über die Vorschau abrufen. Liegt die Startseite eines Bereichs im Papierkorb, bleibt die Rolle trotzdem darauf beschränkt (ihre Benutzer sehen dort dann nichts) und lässt sich weiter bearbeiten; nach dem Wiederherstellen gilt der Bereich wieder. Neue Bereiche müssen auf vorhandene Seiten zeigen.
 

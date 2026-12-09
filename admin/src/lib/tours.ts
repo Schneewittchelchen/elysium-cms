@@ -227,7 +227,7 @@ export const TOURS: TourDef[] = [
     id: 'kit',
     name: 'Bausteine',
     about: 'Inhaltstypen, Vorlagen und wie du einen eigenen Typ anlegst.',
-    perm: 'pages.view',
+    perm: 'contentTypes.manage',
     start: '/content-types',
     match: (p) => /^\/(content-types|library)(\/|$)/.test(p),
     steps: [

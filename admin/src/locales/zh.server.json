@@ -53,6 +53,7 @@
  "Vor dem Ausführen zeigen, was geplant ist": "执行前先显示计划",
  "Webhook-URL": "Webhook URL",
  "Weiterleitungen verwalten": "管理重定向",
+ "Statistiken ansehen": "查看统计",
  "Welcher Anbieter die KI liefert. Ohne Auswahl gilt, was eingerichtet ist: ein eingetragener Schlüssel (Anthropic), sonst Claude Code oder Codex auf dem Server.": "由哪个服务商提供 AI。未选择时，按已设置的为准：已填写的密钥（Anthropic），否则使用服务器上的 Claude Code 或 Codex。",
  "Wird als HMAC-SHA256 im Header X-Elysium-Signature mitgeschickt.": "以 HMAC-SHA256 方式放在请求头 X-Elysium-Signature 中一并发送。",
  "Worum soll es in diesem Block gehen?": "这个区块要讲什么？",

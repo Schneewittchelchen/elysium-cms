@@ -16,6 +16,7 @@ const CORE: PermissionDef[] = [
   { key: 'records.publish', label: 'Datensätze veröffentlichen', group: 'Inhalte' },
   { key: 'contentTypes.manage', label: 'Inhaltstypen verwalten', group: 'Inhalte' },
   { key: 'redirects.manage', label: 'Weiterleitungen verwalten', group: 'Inhalte' },
+  { key: 'stats.view', label: 'Statistiken ansehen', group: 'Inhalte' },
   { key: 'media.view', label: 'Medien ansehen', group: 'Medien' },
   { key: 'media.manage', label: 'Medien hochladen & löschen', group: 'Medien' },
   { key: 'users.manage', label: 'Benutzer verwalten', group: 'Verwaltung' },

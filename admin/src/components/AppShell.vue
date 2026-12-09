@@ -84,7 +84,7 @@ const groups = computed(() => {
         { to: '/redirects', label: 'Weiterleitungen', icon: PhArrowsSplit, perm: 'redirects.manage' },
         { to: '/releases', label: 'Veröffentlichungen', icon: PhCalendarCheck, perm: 'pages.view' },
         { to: '/qm', label: 'Qualitätssicherung', icon: PhSealCheck, perm: 'pages.view' },
-        { to: '/visits', label: 'Statistiken', icon: PhChartBar, perm: 'pages.view' },
+        { to: '/visits', label: 'Statistiken', icon: PhChartBar, perm: 'stats.view' },
         { to: '/trash', label: 'Papierkorb', icon: PhTrash, perm: 'pages.view' },
       ],
     },

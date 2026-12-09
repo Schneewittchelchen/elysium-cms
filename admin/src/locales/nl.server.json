@@ -53,6 +53,7 @@
  "Vor dem Ausführen zeigen, was geplant ist": "Vóór het uitvoeren tonen wat gepland is",
  "Webhook-URL": "Webhook-URL",
  "Weiterleitungen verwalten": "Doorverwijzingen beheren",
+ "Statistiken ansehen": "Statistieken bekijken",
  "Welcher Anbieter die KI liefert. Ohne Auswahl gilt, was eingerichtet ist: ein eingetragener Schlüssel (Anthropic), sonst Claude Code oder Codex auf dem Server.": "Welke aanbieder de AI levert. Zonder keuze geldt wat is ingericht: een ingevoerde sleutel (Anthropic), anders Claude Code of Codex op de server.",
  "Wird als HMAC-SHA256 im Header X-Elysium-Signature mitgeschickt.": "Wordt als HMAC-SHA256 in de header X-Elysium-Signature meegestuurd.",
  "Worum soll es in diesem Block gehen?": "Waar moet dit blok over gaan?",
