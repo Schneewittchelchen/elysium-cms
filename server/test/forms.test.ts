@@ -115,7 +115,9 @@ describe('Formulare', () => {
     const list = await rows();
     expect(list).toHaveLength(1);
     // Die Liste zeigt nur, von wem und über welches Formular – der Inhalt steht erst in den Einzelheiten
-    expect(list[0]).toMatchObject({ form: 'Kontaktformular', name: 'Max Muster', sender: 'max@example.com', state: 'neu' });
+    expect(list[0]).toMatchObject({ form: 'Kontaktformular', sender: 'max@example.com', state: 'neu' });
+    expect((await submissions()).columns!.map((c) => c.label)).toEqual(['Eingang', 'Formular', 'Absender', 'Stand']);
+    expect(list[0]!.name).toBeUndefined();
     expect(list[0]!.content).toBeUndefined();
     expect(list[0]!.page).toBeUndefined();
     expect(JSON.stringify({ ...list[0], _details: undefined })).not.toContain('Rückruf');
