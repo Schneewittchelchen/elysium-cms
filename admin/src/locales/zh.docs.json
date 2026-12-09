@@ -170,7 +170,6 @@
  "Einstellungen des Servers": "服务器设置",
  "Eintrag in der Navigation, der woandershin führt": "导航中指向其他地方的条目",
  "Element erscheint leer": "元素显示为空",
- "Element „Formular“ samt Einsendungen im Backend": "“表单”元素以及后台中的提交记录",
  "Elemente nur in bestimmten Sprachen": "仅在特定语言中显示的元素",
  "Elemente und Seiten umsortieren": "重新排列元素和页面",
  "Elemente verweisen über ein Feld vom Typ „Datensatz“ darauf.": "元素通过“记录”类型的字段引用它。",
@@ -603,5 +602,6 @@
  "Bei **Anbieter** einen Versanddienst wählen: Resend, Brevo oder Mailjet. Alle drei haben einen kostenlosen Tarif, der für ein CMS meist reicht.": "在 **服务商** 中选择一个发信服务：Resend、Brevo 或 Mailjet。三者都有免费套餐，通常足够 CMS 使用。",
  "Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.": "在该服务注册账号并验证自己的域名——标签页会显示步骤并带你前往。",
  "Den Schlüssel des Dienstes einfügen.": "粘贴该服务的密钥。",
- "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "如果已经有邮件服务器，请选择 **自己的邮件服务器**，并填写服务器、端口、加密、用户名和密码。任何提供 SMTP 的服务商都可以，例如 Google Workspace、Microsoft 365、Mailgun 或 Postmark。使用 Gmail 和 Google Workspace 时，通常需要应用专用密码，而不是平常的密码。"
+ "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "如果已经有邮件服务器，请选择 **自己的邮件服务器**，并填写服务器、端口、加密、用户名和密码。任何提供 SMTP 的服务商都可以，例如 Google Workspace、Microsoft 365、Mailgun 或 Postmark。使用 Gmail 和 Google Workspace 时，通常需要应用专用密码，而不是平常的密码。",
+ "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "创建表单、放到页面上，提交内容在后台查看"
 }

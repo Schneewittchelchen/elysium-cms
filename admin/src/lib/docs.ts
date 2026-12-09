@@ -668,7 +668,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Mitgeliefert',
           lead: 'Vier Extensions als Beispiel und zum Benutzen.',
-          blocks: [{ table: [['Formulare', 'Element „Formular“ samt Einsendungen im Backend'], ['Webhooks', 'Änderungen an fremde Adressen melden'], ['Seiten-Assistent', 'KI, die Seiten anlegt, füllt und übersetzt – eingerichtet unter Einstellungen → KI'], ['Lesezeit', 'kleines Beispiel: rechnet die Lesezeit einer Seite aus']] }],
+          blocks: [{ table: [['Formulare', 'Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend'], ['Webhooks', 'Änderungen an fremde Adressen melden'], ['Seiten-Assistent', 'KI, die Seiten anlegt, füllt und übersetzt – eingerichtet unter Einstellungen → KI'], ['Lesezeit', 'kleines Beispiel: rechnet die Lesezeit einer Seite aus']] }],
         },
         {
           title: 'KI einrichten',

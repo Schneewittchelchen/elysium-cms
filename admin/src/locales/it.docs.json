@@ -170,7 +170,6 @@
  "Einstellungen des Servers": "Impostazioni del server",
  "Eintrag in der Navigation, der woandershin führt": "Voce nella navigazione che porta altrove",
  "Element erscheint leer": "L’elemento appare vuoto",
- "Element „Formular“ samt Einsendungen im Backend": "Elemento «Modulo» con gli invii nel backend",
  "Elemente nur in bestimmten Sprachen": "Elementi solo in determinate lingue",
  "Elemente und Seiten umsortieren": "Riordinare elementi e pagine",
  "Elemente verweisen über ein Feld vom Typ „Datensatz“ darauf.": "Gli elementi vi rimandano tramite un campo di tipo «Record».",
@@ -603,5 +602,6 @@
  "Bei **Anbieter** einen Versanddienst wählen: Resend, Brevo oder Mailjet. Alle drei haben einen kostenlosen Tarif, der für ein CMS meist reicht.": "In **Fornitore** scegli un servizio di invio: Resend, Brevo o Mailjet. Tutti e tre hanno un piano gratuito che di solito basta per un CMS.",
  "Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.": "Crea un account presso il servizio e conferma il tuo dominio – la scheda mostra i passaggi e ti porta lì.",
  "Den Schlüssel des Dienstes einfügen.": "Incolla la chiave del servizio.",
- "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "Se hai già un server di posta, scegli **Server di posta proprio** e inserisci server, porta, crittografia, nome utente e password. Funziona con qualsiasi fornitore che offra SMTP, per esempio Google Workspace, Microsoft 365, Mailgun o Postmark. Con Gmail e Google Workspace di solito serve una password per le app al posto della password normale."
+ "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "Se hai già un server di posta, scegli **Server di posta proprio** e inserisci server, porta, crittografia, nome utente e password. Funziona con qualsiasi fornitore che offra SMTP, per esempio Google Workspace, Microsoft 365, Mailgun o Postmark. Con Gmail e Google Workspace di solito serve una password per le app al posto della password normale.",
+ "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "Creare moduli, inserirli nelle pagine, invii nel backend"
 }

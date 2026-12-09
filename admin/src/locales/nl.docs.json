@@ -170,7 +170,6 @@
  "Einstellungen des Servers": "Instellingen van de server",
  "Eintrag in der Navigation, der woandershin führt": "Item in de navigatie dat ergens anders heen leidt",
  "Element erscheint leer": "Element verschijnt leeg",
- "Element „Formular“ samt Einsendungen im Backend": "Element “Formulier” inclusief inzendingen in de backend",
  "Elemente nur in bestimmten Sprachen": "Elementen alleen in bepaalde talen",
  "Elemente und Seiten umsortieren": "Elementen en pagina’s herschikken",
  "Elemente verweisen über ein Feld vom Typ „Datensatz“ darauf.": "Elementen verwijzen er via een veld van het type “Record” naar.",
@@ -603,5 +602,6 @@
  "Bei **Anbieter** einen Versanddienst wählen: Resend, Brevo oder Mailjet. Alle drei haben einen kostenlosen Tarif, der für ein CMS meist reicht.": "Kies bij **Aanbieder** een verzenddienst: Resend, Brevo of Mailjet. Alle drie hebben een gratis abonnement dat voor een CMS meestal genoeg is.",
  "Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.": "Maak bij de dienst een account aan en bevestig je eigen domein – het tabblad toont de stappen en brengt je erheen.",
  "Den Schlüssel des Dienstes einfügen.": "Plak de sleutel van de dienst.",
- "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "Heb je al een mailserver, kies dan **Eigen mailserver** en vul server, poort, versleuteling, gebruikersnaam en wachtwoord in. Dat werkt met elke aanbieder die SMTP biedt, bijvoorbeeld Google Workspace, Microsoft 365, Mailgun of Postmark. Bij Gmail en Google Workspace heb je meestal een app-wachtwoord nodig in plaats van je gewone wachtwoord."
+ "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "Heb je al een mailserver, kies dan **Eigen mailserver** en vul server, poort, versleuteling, gebruikersnaam en wachtwoord in. Dat werkt met elke aanbieder die SMTP biedt, bijvoorbeeld Google Workspace, Microsoft 365, Mailgun of Postmark. Bij Gmail en Google Workspace heb je meestal een app-wachtwoord nodig in plaats van je gewone wachtwoord.",
+ "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "Formulieren maken, op pagina’s plaatsen, inzendingen in de beheeromgeving"
 }

@@ -170,7 +170,6 @@
  "Einstellungen des Servers": "Ajustes del servidor",
  "Eintrag in der Navigation, der woandershin führt": "Entrada de la navegación que lleva a otro sitio",
  "Element erscheint leer": "El elemento aparece vacío",
- "Element „Formular“ samt Einsendungen im Backend": "Elemento “Formulario” con sus envíos en el backend",
  "Elemente nur in bestimmten Sprachen": "Elementos solo en determinados idiomas",
  "Elemente und Seiten umsortieren": "Reordenar elementos y páginas",
  "Elemente verweisen über ein Feld vom Typ „Datensatz“ darauf.": "Los elementos se refieren a ellos mediante un campo de tipo “Registro”.",
@@ -603,5 +602,6 @@
  "Bei **Anbieter** einen Versanddienst wählen: Resend, Brevo oder Mailjet. Alle drei haben einen kostenlosen Tarif, der für ein CMS meist reicht.": "En **Proveedor**, elige un servicio de envío: Resend, Brevo o Mailjet. Los tres tienen un plan gratuito que suele bastar para un CMS.",
  "Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.": "Crea una cuenta en el servicio y confirma tu dominio: la pestaña muestra los pasos y te lleva allí.",
  "Den Schlüssel des Dienstes einfügen.": "Pega la clave del servicio.",
- "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "Si ya tienes un servidor de correo, elige **Servidor de correo propio** e indica servidor, puerto, cifrado, nombre de usuario y contraseña. Funciona con cualquier proveedor que ofrezca SMTP, por ejemplo Google Workspace, Microsoft 365, Mailgun o Postmark. Con Gmail y Google Workspace normalmente necesitas una contraseña de aplicación en lugar de tu contraseña habitual."
+ "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "Si ya tienes un servidor de correo, elige **Servidor de correo propio** e indica servidor, puerto, cifrado, nombre de usuario y contraseña. Funciona con cualquier proveedor que ofrezca SMTP, por ejemplo Google Workspace, Microsoft 365, Mailgun o Postmark. Con Gmail y Google Workspace normalmente necesitas una contraseña de aplicación en lugar de tu contraseña habitual.",
+ "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "Crear formularios, colocarlos en páginas, envíos en el panel"
 }
