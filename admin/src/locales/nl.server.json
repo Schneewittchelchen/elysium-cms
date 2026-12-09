@@ -139,6 +139,7 @@
  "Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.": "Aanmelden bij de mailserver is mislukt – controleer de inloggegevens.",
  "Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.": "Aanmelden bij de mailserver is niet mogelijk – het wachtwoord of de sleutel ontbreekt.",
  "Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.": "De aanbieder weigert het afzenderadres – het adres of het domein ervan is daar nog niet bevestigd.",
+ "Mit der Adresse zum Ausprobieren gehen Mails nur an dich selbst – für andere Empfänger muss die eigene Domain beim Anbieter bestätigt sein.": "Met het adres om te proberen komen e-mails alleen bij jezelf aan – voor andere ontvangers moet je eigen domein bij de aanbieder zijn bevestigd.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "Mailserver niet bereikbaar – controleer server en poort.",
  "Zertifikat des Mail-Servers ist ungültig.": "Het certificaat van de mailserver is ongeldig.",
  "Die Mail konnte nicht gesendet werden.": "De e-mail kon niet worden verstuurd.",
