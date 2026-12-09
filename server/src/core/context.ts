@@ -226,7 +226,8 @@ export function createContext(
       published: (pageId) => {
         const page = pages.get(pageId);
         if (!page) return [];
-        return versions.live(page)?.elements ?? elements.forPage(pageId, true);
+        // Nur der eingefrorene Stand – ohne ihn ist nichts veröffentlicht (nie die Arbeitskopie)
+        return versions.live(page)?.elements ?? [];
       },
       restore: (snapshot, opts) => {
         changeable('page', Number(snapshot.row.page_id), opts?.userId);

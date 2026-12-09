@@ -160,8 +160,12 @@ export async function variant(media: MediaRecord, source: string, cacheDir: stri
   fs.mkdirSync(cacheDir, { recursive: true });
   onCreate?.(); // z. B. Limit pro IP – darf werfen
   const job = (async () => {
-    evict(cacheDir, stem);
-    const result = await withSlot(() => render(media, source, target, mime, p));
+    // Platz erst schaffen, wenn das Erzeugen wirklich an der Reihe ist: Wird die Anfrage wegen Überlast abgewiesen,
+    // soll dafür keine vorhandene Variante verschwunden sein
+    const result = await withSlot(() => {
+      evict(cacheDir, stem);
+      return render(media, source, target, mime, p);
+    });
     if (client) creators.set(target, client);
     // Nach dem Erzeugen noch einmal: Erst jetzt steht fest, wie groß die neue Variante ist
     evict(cacheDir, stem, key);
