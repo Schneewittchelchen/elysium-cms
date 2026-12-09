@@ -749,13 +749,15 @@ export function buildDocs(origin: string): DocChapter[] {
           blocks: [
             {
               steps: [
-                'Die Angaben deines Mail-Anbieters eintragen: Server für ausgehende Mails, Port, Verschlüsselung, Benutzername und Passwort.',
-                'Absender-Adresse und Absender-Name festlegen – so erscheinen die Mails im Postfach.',
+                'Bei **Anbieter** einen Versanddienst wählen: Resend, Brevo oder Mailjet. Alle drei haben einen kostenlosen Tarif, der für ein CMS meist reicht.',
+                'Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.',
+                'Den Schlüssel des Dienstes einfügen.',
+                'Absender-Adresse und Absender-Name festlegen – so erscheinen die Mails im Postfach. Die Adresse muss zur bestätigten Domain gehören.',
                 '**Adresse für Links** prüfen: Dort führen die Links in den Mails hin. Vorgeschlagen ist die Adresse, unter der du das Backend gerade geöffnet hast.',
                 'Auf **Test-Mail an mich senden** klicken. Kommt die Mail bei dir an, ist alles bereit.',
               ],
             },
-            { p: 'Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo oder dem eigenen Server. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.' },
+            { p: 'Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.' },
             { p: 'Die Zeile oben im Reiter zeigt, ob der Mail-Versand eingerichtet ist – oder was noch fehlt.' },
             { p: 'Mit **Mails senden** schaltest du den Versand aus, ohne etwas zu löschen – zum Beispiel auf einer Staging-Kopie, die keine Mails an echte Personen schicken darf. Schon verschickte Links funktionieren weiter, und die Test-Mail geht trotzdem.' },
           ],

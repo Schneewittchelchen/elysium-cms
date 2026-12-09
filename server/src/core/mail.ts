@@ -60,13 +60,19 @@ const PLAIN_TEXT_REMOTE = 'Ohne Verschlüsselung nur an einen lokalen Mail-Serve
 const MESSAGES = {
   notConfigured: 'Der Mail-Versand ist nicht eingerichtet.',
   off: 'Der Mail-Versand ist ausgeschaltet.',
-  auth: 'Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.',
+  auth: 'Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.',
+  noPassword: 'Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.',
   unreachable: 'Mail-Server nicht erreichbar – Server und Port prüfen.',
   certificate: 'Zertifikat des Mail-Servers ist ungültig.',
   noStarttls: 'Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).',
   failed: 'Die Mail konnte nicht gesendet werden.',
   trial: 'Beim Probelauf eines Updates werden keine Mails gesendet.',
 };
+
+/** Benutzername ohne Passwort (bzw. ohne Schlüssel des Anbieters) – damit lässt sich an keinem Mail-Server anmelden */
+export function lacksPassword(cfg: { user?: string | null; password?: string | null }): boolean {
+  return !!cfg.user && !cfg.password;
+}
 
 /** Lokal: localhost, Loopback oder ein Name ohne Punkt (Docker-Dienst wie „mailpit“) – keine IPv6-Adresse außer ::1 */
 function isLocalHost(host: string): boolean {
@@ -187,11 +193,12 @@ export class MailService {
 
   /**
    * Eingerichtet heißt: Server und Absender stehen fest, Links in Mails haben eine Adresse, und der Versand ginge auch
-   * hinaus (unverschlüsselt nur an einen lokalen Server – das gilt auch für Werte aus der Umgebung)
+   * hinaus (unverschlüsselt nur an einen lokalen Server – das gilt auch für Werte aus der Umgebung; zu einem
+   * Benutzernamen gehört ein Passwort)
    */
   configured(): boolean {
     const smtp = this.smtp();
-    return !!smtp && !refusesPlainText(smtp) && !!this.baseUrl();
+    return !!smtp && !refusesPlainText(smtp) && !lacksPassword(smtp) && !!this.baseUrl();
   }
 
   /** Schalter „Mails senden“ – gilt auch, wenn die SMTP-Werte aus der Umgebung kommen; fehlt er, ist der Versand an */
@@ -217,6 +224,8 @@ export class MailService {
     } catch (err) {
       throw new MailError(PLAIN_TEXT_REMOTE, { cause: err, refused: true });
     }
+    // Die Anmeldung könnte nur scheitern – und der Mail-Server antwortete darauf mit nichts, das weiterhilft
+    if (lacksPassword(cfg)) throw new MailError(MESSAGES.noPassword, { refused: true });
     try {
       // Der Betreff enthält z. B. den Namen der Website – ein Zeilenumbruch darin ergäbe eine neue Kopfzeile
       const subject = m.subject.replace(/[\r\n]+/g, ' ').trim();
