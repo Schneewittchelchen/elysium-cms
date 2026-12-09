@@ -1887,5 +1887,6 @@
  "Versand über": "送信方法",
  "Brevo": "Brevo",
  "Mailjet": "Mailjet",
- "Resend": "Resend"
+ "Resend": "Resend",
+ "Eine Adresse der Domain, die bei Resend bestätigt ist. Nur zum Ausprobieren geht auch onboarding@resend.dev – das erreicht allein die Adresse deines Resend-Kontos.": "Resend で認証したドメインのアドレス。試すだけなら onboarding@resend.dev も使えます。届くのは自分の Resend アカウントのアドレスだけです。"
 }

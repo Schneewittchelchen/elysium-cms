@@ -1887,5 +1887,6 @@
  "Versand über": "Invio tramite",
  "Brevo": "Brevo",
  "Mailjet": "Mailjet",
- "Resend": "Resend"
+ "Resend": "Resend",
+ "Eine Adresse der Domain, die bei Resend bestätigt ist. Nur zum Ausprobieren geht auch onboarding@resend.dev – das erreicht allein die Adresse deines Resend-Kontos.": "Un indirizzo del dominio confermato su Resend. Solo per provare va bene anche onboarding@resend.dev – raggiunge soltanto l’indirizzo del tuo account Resend."
 }

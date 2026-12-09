@@ -65,6 +65,7 @@ const MESSAGES = {
   unreachable: 'Mail-Server nicht erreichbar – Server und Port prüfen.',
   certificate: 'Zertifikat des Mail-Servers ist ungültig.',
   noStarttls: 'Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).',
+  sender: 'Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.',
   failed: 'Die Mail konnte nicht gesendet werden.',
   trial: 'Beim Probelauf eines Updates werden keine Mails gesendet.',
 };
@@ -109,6 +110,12 @@ function formatFrom(cfg: SmtpConfig): string {
   return name ? `"${name.replace(/["\\]/g, '\\$&')}" <${cfg.fromAddress}>` : cfg.fromAddress;
 }
 
+/**
+ * Antwort eines Versanddienstes, der den Absender nicht annimmt, weil dessen Domain (oder Adresse) dort nicht bestätigt
+ * ist – z. B. „550 The example.com domain is not verified“. Bewusst eng: Ein unbekannter Empfänger gehört nicht dazu.
+ */
+const UNCONFIRMED_SENDER = /\b(domain|sender)\b[^.]{0,60}\b(is not|isn['’]t|not) (verified|validated|authori[sz]ed)\b|\bunverified (domain|sender)\b/i;
+
 /** Fehler von nodemailer in klare deutsche Meldungen übersetzen */
 function describeError(err: unknown): MailError {
   const e = (err && typeof err === 'object' ? err : {}) as { code?: unknown; originalCode?: unknown; reason?: unknown; message?: unknown; response?: unknown };
@@ -123,6 +130,8 @@ function describeError(err: unknown): MailError {
   // STARTTLS verlangt, der Server bietet es nicht an – meist die falsche Verschlüsselung zum Port
   if (code === 'ETLS') return fail(MESSAGES.noStarttls);
   if (['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET'].includes(code)) return fail(MESSAGES.unreachable);
+  // Die häufigste Hürde bei einem Versanddienst – ohne eigenen Satz stünde der Grund nur klein in der Antwort
+  if (UNCONFIRMED_SENDER.test(response)) return fail(MESSAGES.sender);
   return fail(MESSAGES.failed);
 }
 

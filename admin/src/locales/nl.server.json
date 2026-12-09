@@ -138,6 +138,7 @@
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Te veel e-mails in korte tijd – maximaal 60 per uur.",
  "Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.": "Aanmelden bij de mailserver is mislukt – controleer de inloggegevens.",
  "Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.": "Aanmelden bij de mailserver is niet mogelijk – het wachtwoord of de sleutel ontbreekt.",
+ "Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.": "De aanbieder weigert het afzenderadres – het adres of het domein ervan is daar nog niet bevestigd.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "Mailserver niet bereikbaar – controleer server en poort.",
  "Zertifikat des Mail-Servers ist ungültig.": "Het certificaat van de mailserver is ongeldig.",
  "Die Mail konnte nicht gesendet werden.": "De e-mail kon niet worden verstuurd.",

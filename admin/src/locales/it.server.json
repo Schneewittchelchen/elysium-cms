@@ -138,6 +138,7 @@
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Troppe e-mail in poco tempo – al massimo 60 all’ora.",
  "Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.": "Accesso al server di posta non riuscito – controlla le credenziali.",
  "Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.": "Accesso al server di posta non possibile – manca la password o la chiave.",
+ "Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.": "Il fornitore rifiuta l’indirizzo del mittente – l’indirizzo o il suo dominio non è ancora confermato lì.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "Server di posta non raggiungibile – controlla server e porta.",
  "Zertifikat des Mail-Servers ist ungültig.": "Il certificato del server di posta non è valido.",
  "Die Mail konnte nicht gesendet werden.": "Non è stato possibile inviare l’e-mail.",

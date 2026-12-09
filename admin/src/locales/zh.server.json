@@ -138,6 +138,7 @@
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "短时间内邮件过多——每小时最多 60 封。",
  "Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.": "登录邮件服务器失败——请检查登录信息。",
  "Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.": "无法登录邮件服务器——缺少密码或密钥。",
+ "Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.": "服务商拒绝了发件人地址——该地址或其域名尚未在那里验证。",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "无法连接邮件服务器——请检查服务器和端口。",
  "Zertifikat des Mail-Servers ist ungültig.": "邮件服务器的证书无效。",
  "Die Mail konnte nicht gesendet werden.": "邮件发送失败。",

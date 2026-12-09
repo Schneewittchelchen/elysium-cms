@@ -52,9 +52,19 @@ interface Provider {
   keyLabel: string;
   /** Wo der Schlüssel im Konto des Dienstes zu finden ist */
   keyStep: string;
+  /** Eigener Hinweis zur Absender-Adresse, wo der Dienst eine Adresse zum Ausprobieren anbietet */
+  senderHint?: string;
 }
 const PROVIDERS: Record<Exclude<ProviderId, 'custom'>, Provider> = {
-  resend: { name: 'Resend', site: 'https://resend.com', host: 'smtp.resend.com', user: 'resend', keyLabel: 'API-Schlüssel', keyStep: 'Einen API-Schlüssel erstellen und hier einfügen.' },
+  resend: {
+    name: 'Resend',
+    site: 'https://resend.com',
+    host: 'smtp.resend.com',
+    user: 'resend',
+    keyLabel: 'API-Schlüssel',
+    keyStep: 'Einen API-Schlüssel erstellen und hier einfügen.',
+    senderHint: 'Eine Adresse der Domain, die bei Resend bestätigt ist. Nur zum Ausprobieren geht auch onboarding@resend.dev – das erreicht allein die Adresse deines Resend-Kontos.',
+  },
   brevo: {
     name: 'Brevo',
     site: 'https://www.brevo.com',
@@ -391,7 +401,7 @@ async function sendTest() {
               for="mail-from"
               :required="!fromEnv"
               :error="errors.fromAddress"
-              :hint="preset ? 'Eine Adresse der Domain, die beim Anbieter bestätigt ist.' : undefined"
+              :hint="preset ? (preset.senderHint ?? 'Eine Adresse der Domain, die beim Anbieter bestätigt ist.') : undefined"
             >
               <input id="mail-from" v-model="draft.fromAddress" class="input" type="email" maxlength="200" autocomplete="off" placeholder="cms@example.com" :disabled="fromEnv" :required="!fromEnv" />
             </FieldWrap>
