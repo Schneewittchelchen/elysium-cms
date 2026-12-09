@@ -53,6 +53,7 @@
  "Vor dem Ausführen zeigen, was geplant ist": "Montrer le plan avant l’exécution",
  "Webhook-URL": "URL du webhook",
  "Weiterleitungen verwalten": "Gérer les redirections",
+ "Statistiken ansehen": "Consulter les statistiques",
  "Welcher Anbieter die KI liefert. Ohne Auswahl gilt, was eingerichtet ist: ein eingetragener Schlüssel (Anthropic), sonst Claude Code oder Codex auf dem Server.": "Quel fournisseur fournit l’IA. Sans choix, c’est ce qui est configuré qui s’applique : une clé saisie (Anthropic), sinon Claude Code ou Codex sur le serveur.",
  "Wird als HMAC-SHA256 im Header X-Elysium-Signature mitgeschickt.": "Envoyée en HMAC-SHA256 dans l’en-tête X-Elysium-Signature.",
  "Worum soll es in diesem Block gehen?": "Quel doit être le sujet de ce bloc ?",

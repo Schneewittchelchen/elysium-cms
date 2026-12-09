@@ -239,7 +239,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       description: 'Wie viele Besucher die Website in den letzten 30 Tagen hatte – mittel und groß mit dem Verlauf je Tag.',
       size: 'm',
       sizes: ['s', 'm', 'l'],
-      allowed: (auth) => auth.can('pages.view'),
+      allowed: (auth) => auth.can('stats.view'),
       data: () => {
         const s = ctx.visits.summary('30d');
         return { hasData: s.hasData, totals: s.totals, previous: s.previous, series: s.series };
@@ -251,7 +251,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       description: 'Welche Seiten in den letzten 30 Tagen am häufigsten aufgerufen wurden.',
       size: 's',
       sizes: ['s', 'm'],
-      allowed: (auth) => auth.can('pages.view'),
+      allowed: (auth) => auth.can('stats.view'),
       data: (req) => {
         const mounts = authOf(req).user.pageMounts;
         const s = ctx.visits.summary('30d');

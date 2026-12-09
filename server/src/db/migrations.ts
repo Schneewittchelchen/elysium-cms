@@ -580,6 +580,25 @@ const migrations: Migration[] = [
       UPDATE users SET tours = '{"offers":false,"seen":[]}' WHERE last_login_at IS NOT NULL;
     `,
   },
+  {
+    version: 26,
+    name: 'roles: statistics get their own permission',
+    // Die Statistiken hingen bisher an „Seiten ansehen“ – wer sie sehen durfte, behält sie; abwählen lässt es sich je Rolle
+    run: (db) => {
+      const roles = db.prepare('SELECT id, permissions FROM roles').all() as { id: number; permissions: string }[];
+      const update = db.prepare('UPDATE roles SET permissions = ? WHERE id = ?');
+      for (const role of roles) {
+        let list: unknown;
+        try {
+          list = JSON.parse(role.permissions);
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(list) || !list.includes('pages.view') || list.includes('stats.view')) continue;
+        update.run(JSON.stringify([...list, 'stats.view']), role.id);
+      }
+    },
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */
