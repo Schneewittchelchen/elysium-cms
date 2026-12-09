@@ -277,7 +277,8 @@ Tokens legst du im Backend unter **API** an (Typ „Delivery“ oder „Preview�
 - die Person ihr Passwort unter **Mein Konto** ändert,
 - ein Administrator ihr in der Benutzerverwaltung ein neues Passwort setzt oder `npm run cli -- reset-password` läuft,
 - ihr Anmeldeschutz zurückgesetzt wird (Benutzerliste → „Anmeldeschutz zurücksetzen“ oder `npm run cli -- reset-2fa`),
-- sie unter **Mein Konto** die Authenticator-App einschaltet oder einen Passkey entfernt.
+- sie unter **Mein Konto** die Authenticator-App einschaltet oder einen Passkey entfernt,
+- sie über einen Link aus einer Mail (Passwort vergessen, Einladung, Link zum Zurücksetzen vom Admin) ein neues Passwort setzt.
 
 Zeigt eine Website Entwürfe mit einem Preview-Token an, braucht sie danach einen neuen – die Meldung nach dem Speichern weist darauf hin.
 
@@ -303,7 +304,7 @@ Unter **Infos** im Menü (oder über ⌘K) steht, was man zum Arbeiten wissen mu
 - **Hilfs-Assistent** – in eigenen Worten fragen, wie etwas geht („Wie veröffentliche ich eine Seite?“). Er antwortet auf Grundlage dieser README, kennt die Rechte der fragenden Person und verweist auf das passende Kapitel. Er sieht keine Inhalte und ändert nichts. Er gehört zur Extension „Seiten-Assistent“ und nutzt deren Zugang (Claude Code auf dem Server oder ein API-Schlüssel); ist sie aus, sagt die Seite, was zu tun ist.
 - **Lizenz** – die MIT-Lizenz in einem Satz und im Wortlaut, dazu die mitgelieferte freie Software.
 
-Damit das Menü kurz bleibt, teilt sich Zusammengehöriges einen Menüpunkt; die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen) und **Einstellungen** (Allgemein · API-Zugriff · Extensions). Sichtbar ist ein Menüpunkt, sobald man eine seiner Ansichten sehen darf.
+Damit das Menü kurz bleibt, teilt sich Zusammengehöriges einen Menüpunkt; die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen) und **Einstellungen** (Allgemein · E-Mail · KI · API-Zugriff · Extensions · Update). Sichtbar ist ein Menüpunkt, sobald man eine seiner Ansichten sehen darf.
 
 ### Übersicht (Dashboard)
 
@@ -508,6 +509,8 @@ Mitgelieferte Rollen:
 
 Einrichten, Ausschalten und neue Codes verlangen jeweils das aktuelle Passwort. Hat jemand sein Gerät verloren, setzt ein Administrator den Schutz in der Benutzerliste zurück („Anmeldeschutz zurücksetzen“) – oder du per CLI: `npm run cli -- reset-2fa`. In der Benutzerliste zeigt ein Schild-Symbol, wer zusätzlich geschützt ist.
 
+**Einladen und „Passwort vergessen“:** Ist der Mail-Versand eingerichtet, lädst du neue Benutzer per E-Mail ein (sie legen ihr Passwort selbst fest), schickst einer Person über das Menü „⋯“ einen Link zum Zurücksetzen, und auf der Anmeldeseite erscheint „Passwort vergessen?“. Einzelheiten unter [E-Mail](#e-mail).
+
 Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
 
 **Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche. Die Beschränkung gilt durchgängig: Sie können weder sich noch anderen eine Rolle mit größerem Bereich geben, keine Konten mit größerem Bereich verwalten, keine Preview-Tokens anlegen und fremde Entwürfe auch nicht über die Vorschau abrufen. Liegt die Startseite eines Bereichs im Papierkorb, bleibt die Rolle trotzdem darauf beschränkt (ihre Benutzer sehen dort dann nichts) und lässt sich weiter bearbeiten; nach dem Wiederherstellen gilt der Bereich wieder. Neue Bereiche müssen auf vorhandene Seiten zeigen.
@@ -594,12 +597,34 @@ Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werd
 | `ctx.on('page:afterPublish', …)` | Auf Ereignisse reagieren (nachher) |
 | `ctx.before('element:beforeSave', …)` | **Vorher eingreifen**: prüfen, mit `throw ctx.reject('Grund')` ablehnen oder Daten verändert zurückgeben. Gilt auch, wenn andere Extensions (z. B. der KI-Assistent) über `ctx.content` schreiben |
 | `ctx.request(url, { method, body, allowLoopback })` | **Anfrage mit Antwort** an eine im Backend einstellbare Adresse (z. B. die Schnittstelle eines Anbieters): dieselben Sperren wie `ctx.post`/`ctx.get`, keine Weiterleitungen, bis 10 Minuten und 10 MB. `allowLoopback` erlaubt im Produktivbetrieb Dienste auf diesem Rechner – nur, wenn die Adresse ausdrücklich `localhost`, `127.x.x.x` oder `[::1]` lautet |
+| `ctx.mail.send({ to, subject, text, link })` | **Mail senden** über den unter Einstellungen → E-Mail eingerichteten Versand, im Layout der Mails von Elysium CMS – Einzelheiten unten |
 | `ctx.transform('delivery:page', …)` | Ausgeliefertes JSON erweitern |
 | `ctx.routes((app, { guard, pageAllowed }) => …)` | Eigene API unter `/api/ext/<name>/…` |
 | `ctx.schedule({ key, label, everyMinutes, run })` | **Regelmäßige Aufgabe** – letzter Lauf und „Jetzt ausführen“ stehen unter „Installiert“ |
 | `settings: [...]` + `ctx.settings()` | Einstellungsformular im Backend |
 | `ctx.registerPermission(key, label)` | Eigenes Recht für Rollen |
 | `ctx.db`, `ctx.log` | Datenbank (better-sqlite3) und Protokoll |
+
+**Mails senden** (`ctx.mail`):
+
+```ts
+if (ctx.mail.available()) {
+  await ctx.mail.send({
+    to: 'team@example.com',
+    subject: 'Neue Anfrage',
+    text: 'Über das Kontaktformular kam eine neue Anfrage.\n\nName: Bea',
+    replyTo: 'bea@example.org',
+    lang: ctx.mail.lang('team@example.com'),
+    link: { url: ctx.mail.adminUrl('/ext/forms/einsendungen')!, label: 'Ansehen' },
+  });
+}
+```
+
+- `available()`: Versand eingerichtet und eingeschaltet (im Probelauf eines Updates nie) – nur dann etwas anbieten, das eine Mail verschickt.
+- `send(…)`: `to` ist eine Adresse oder eine Liste mit höchstens 10 – mehrere Empfänger bekommen **eine** gemeinsame Mail. Leerzeilen in `text` trennen Absätze, einfache Zeilenumbrüche bleiben erhalten; alles wird maskiert (kein eigenes HTML). `link` wird zum Knopf, darunter steht die Adresse; nur `http://` und `https://`. `replyTo`: genau eine Adresse, an die Antworten gehen. Ungültige Angaben lehnt `send` mit einem Fehler ab.
+- **Höchstens 60 Mails pro Stunde je Extension**; darüber, bei ausgeschaltetem oder nicht eingerichtetem Versand, im Probelauf eines Updates und wenn der Mail-Server ablehnt, kommt ein `MailError` mit einer Meldung für Menschen. Nicht mit zählen Aufrufe mit ungültigen Angaben, über dem Limit und solche, die Elysium CMS vor dem Senden ablehnt (ausgeschaltet, nicht eingerichtet, Probelauf); ein Fehler beim Mail-Server zählt dagegen mit.
+- `lang(email)`: Sprache für eine Adresse – die Sprache der Oberfläche des Kontos mit dieser Adresse, sonst die Standardsprache der Website (falls es eine der Sprachen der Oberfläche ist), sonst Englisch. Ohne `lang` gilt für `send` dieselbe Regel wie für eine Adresse ohne Konto; davon hängt der Hinweis unter dem Knopf ab, Betreff und Text schreibt die Extension selbst.
+- `adminUrl('/pfad')`: Adresse einer Backend-Seite für Links in Mails (`<Adresse für Links>/admin/pfad`), `null`, solange keine Adresse eingetragen ist.
 
 **Bausteine einer Modul-Ansicht** (`view()` gibt `{ title, description, blocks }` zurück):
 
@@ -670,7 +695,8 @@ Antwort: `{ "ok": true, "message": "<Dankesmeldung>" }` – oder `422` mit `fiel
 - **Geprüft wird auf dem Server:** Pflichtfelder, Form der E-Mail-Adresse, Längen. Angenommen wird nur für Formulare auf veröffentlichten Seiten.
 - **Spam-Schutz ohne Captcha:** `website` ist ein Feld, das Menschen nicht sehen und leer lassen – ist es ausgefüllt, oder kommt die Einsendung schneller als nach 1,5 Sekunden (`elapsedMs`), antwortet Elysium CMS freundlich und speichert nichts. Dazu höchstens 6 Einsendungen pro Minute je Absender. `elapsedMs` muss mitkommen – fehlt es ganz, lehnt Elysium CMS mit 400 ab, damit ein Frontend das Vergessen bemerkt.
 - **Datenschutz:** Gespeichert werden nur die Eingaben und die Seite – keine IP-Adresse. Einsendungen werden nach 180 Tagen von selbst gelöscht (einstellbar).
-- **Benachrichtigung:** In den Einstellungen der Extension lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine E-Mail oder Chat-Nachricht macht. (E-Mails verschickt Elysium CMS selbst nicht.)
+- **Per E-Mail:** In den Einstellungen der Extension unter **Einsendungen per E-Mail an** eine oder mehrere Adressen eintragen, durch Komma getrennt (höchstens 5; ungültige Adressen werden übersprungen und im Protokoll vermerkt). Jede Einsendung geht dann als Mail an diese Adressen – mit allen Feldern („Bezeichnung: Wert“) und einem Knopf zu den Einsendungen im Backend. Die Mail ist in der Sprache des Kontos mit der jeweiligen Adresse geschrieben, sonst in der Standardsprache der Website (oder Englisch); bei Empfängern mit verschiedenen Sprachen geht je Sprache eine Mail. Hat das Formular ein Feld „E-Mail-Adresse“, geht ein **Antworten** direkt an die Person, die es ausgefüllt hat (Reply-To). Dafür muss der Mail-Versand unter **Einstellungen → E-Mail** eingerichtet und eingeschaltet sein – sonst zeigt der Bereich **Formulare** „Mail-Versand aus“. Höchstens 60 Mails pro Stunde; darüber hinaus (oder wenn der Mail-Server nicht antwortet) geht keine Mail, die Einsendung wird aber **immer gespeichert** und steht im Backend.
+- **Benachrichtigung an einen Dienst:** Zusätzlich lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine Chat-Nachricht macht.
 - Eine fertige Vue-Komponente steckt im Nuxt-Beispiel (`components/elysium/elements/Formular.vue`). Das Formular gehört direkt auf die Seite, nicht in Spalten.
 
 ### Seiten-Assistent (`ai-pages`)
@@ -801,7 +827,7 @@ docker compose up -d
 docker compose logs elysium     # Link zum Installations-Wizard
 ```
 
-Das Image `ghcr.io/schneewittchelchen/elysium-cms` (amd64 und arm64) startet den Server als unprivilegierten Benutzer mit `HOST=0.0.0.0`, `PORT=4000` und `ELYSIUM_DATA_DIR=/data`. Datenbank, Uploads und Sicherungen liegen im Volume `/data`. `ELYSIUM_PUBLIC_URL` in der `docker-compose.yml` auf die Adresse setzen, unter der das Backend erreichbar ist – dann zeigt auch der Wizard-Link dorthin. Eine Gesundheitsprüfung (`/api/meta`) ist eingebaut. Selbst bauen: `docker build -t elysium-cms .`
+Das Image `ghcr.io/schneewittchelchen/elysium-cms` (amd64 und arm64) startet den Server als unprivilegierten Benutzer mit `HOST=0.0.0.0`, `PORT=4000` und `ELYSIUM_DATA_DIR=/data`. Datenbank, Uploads und Sicherungen liegen im Volume `/data`. `ELYSIUM_PUBLIC_URL` in der `docker-compose.yml` auf die Adresse setzen, unter der das Backend erreichbar ist – dann zeigen auch der Wizard-Link und die Links in Mails dorthin. Die Vorgabe `http://localhost:4000` taugt für Mails nicht: Solche Links funktionieren nur auf dem Server selbst. Eine Gesundheitsprüfung (`/api/meta`) ist eingebaut. Selbst bauen: `docker build -t elysium-cms .`
 
 **Updates:** Im Container gibt es kein Update mit einem Klick (die Programmdateien gehören zum Image). Das Backend meldet neue Versionen trotzdem; aktualisiert wird mit `docker compose pull && docker compose up -d`. Migrationen laufen beim Start, die Datenbank wird vorher gesichert. Ob Elysium im Container läuft, erkennt es an `ELYSIUM_DOCKER=1` (im Image gesetzt) oder `/.dockerenv`.
 
@@ -827,8 +853,14 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
 | `ELYSIUM_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
 | `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
-| `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs und den Link zum Installations-Wizard im Log – in Produktion setzen |
+| `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs, Links in Mails und den Link zum Installations-Wizard im Log – in Produktion setzen |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name des Session-Cookies |
+| `ELYSIUM_SMTP_HOST` | – | Server für ausgehende Mails. Ist er gesetzt, kommen alle Werte für den Mail-Server und der Absender aus der Umgebung (siehe [E-Mail](#e-mail)) |
+| `ELYSIUM_SMTP_PORT` | `587` (`465` bei `tls`, `25` bei `none`) | Port des Mail-Servers |
+| `ELYSIUM_SMTP_SECURE` | `tls` bei Port 465, sonst `starttls` | `starttls`, `tls` oder `none` – `none` nur für einen lokalen Mail-Server |
+| `ELYSIUM_SMTP_USER` | – | Benutzername beim Mail-Server (weglassen, wenn er keine Anmeldung verlangt) |
+| `ELYSIUM_SMTP_PASSWORD` | – | Passwort beim Mail-Server |
+| `ELYSIUM_MAIL_FROM` | – | Absender: `cms@example.com` oder `Elysium <cms@example.com>` – nötig, sonst gilt der Mail-Versand als nicht eingerichtet |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` schaltet das Nachsehen nach neuen Versionen ab (keine Anfragen an GitHub) |
 | `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (z. B. `NODE_ENV=development npm run dev`); der Installer weist dann darauf hin |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
@@ -876,10 +908,94 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 
 ---
 
+## E-Mail
+
+Elysium CMS verschickt Mails für **„Passwort vergessen?“** auf der Anmeldeseite und für **Einladungen** – neue Benutzer bekommen einen Link und legen ihr Passwort selbst fest, niemand muss ein Passwort weitergeben. Dazu kann ein Admin einer Person einen Link zum Zurücksetzen schicken. Mit der Extension **Formulare** kommen außerdem Einsendungen per Mail (siehe [Formulare](#formulare-forms)). Ohne eingerichteten (oder bei ausgeschaltetem) Mail-Versand bleibt alles wie vorher: kein Link „Passwort vergessen?“, neue Benutzer werden mit Passwort angelegt, das Menü „⋯“ in der Benutzerliste bietet keine Mails an, und Einsendungen stehen nur im Backend.
+
+### Einrichten
+
+Unter **Einstellungen → E-Mail** (Recht „Einstellungen ändern“):
+
+| Feld | Bedeutung |
+|------|-----------|
+| Server für ausgehende Mails (SMTP), Port | z. B. `smtp.example.com` und `587` |
+| Verschlüsselung | **STARTTLS** (meist Port 587), **TLS** (meist 465) oder **Keine (nur lokal)** |
+| Benutzername, Passwort | Zugang beim Mail-Anbieter; leer lassen, wenn der Server keine Anmeldung verlangt |
+| Absender-Adresse, Absender-Name | So erscheinen die Mails im Postfach; ohne Namen steht nur die Adresse da |
+| Adresse für Links | Wohin die Links in Mails führen, z. B. `https://cms.example.com` (siehe unten) |
+
+- **Mails senden:** Schalter oben im Reiter, speichert sofort (`PUT /api/admin/mail/enabled` `{ enabled }`, im Verlauf protokolliert). Aus heißt: Elysium CMS verschickt keine Mails – kein „Passwort vergessen?“, keine Einladungen, keine Links aus der Benutzerliste, keine Mails von Extensions wie den Formularen. Die Einstellungen bleiben gespeichert, nur die **Test-Mail** geht trotzdem, damit sich vor dem Einschalten prüfen lässt, ob alles ankommt. Gedacht z. B. für eine Staging-Kopie mit echten Konten, die keine Mails an echte Personen schicken darf. **Schon verschickte Links bleiben gültig** – zum Einlösen braucht es keinen Versand. Der Schalter gilt auch, wenn die Werte aus Umgebungsvariablen kommen, und lässt sich schon umlegen, bevor alles eingerichtet ist.
+- **Statuszeile:** „Eingerichtet“, „Über Umgebungsvariablen gesetzt“, „Ausgeschaltet“ (eingerichtet, aber **Mails senden** ist aus) oder „Nicht eingerichtet – es fehlt: …“; kommen die Werte aus der Umgebung und fehlt etwas, nennt sie die fehlenden Variablen („Über Umgebungsvariablen gesetzt – es fehlt: ELYSIUM_MAIL_FROM …“). Eingerichtet heißt: Server, Absender-Adresse und Adresse für Links stehen fest, und der Versand ist erlaubt (unverschlüsselt nur an einen lokalen Server, siehe unten). Ist zusätzlich **Mails senden** an, liefert `GET /api/meta` `mail: true`. Ob Mails wirklich ankommen, zeigt erst **Test-Mail an mich senden** – sie geht an die eigene Adresse, nennt die Adresse, zu der Links in Mails führen, und Ungespeichertes wird vorher gespeichert. Schlägt der Versand fehl, nennt die Meldung die Ursache (Anmeldung fehlgeschlagen, Server nicht erreichbar, Zertifikat ungültig, kein STARTTLS) und die Antwort des Mail-Servers; der ursprüngliche Fehler steht im Log des Servers.
+- **Passwort:** wird nie angezeigt und von der API nie zurückgegeben, der Reiter zeigt nur „gespeichert“. Leer lassen behält das gespeicherte. Wer den Server ändert, gibt das Passwort neu ein – das gespeicherte gilt nur für den Server, für den es eingegeben wurde.
+- **Anbieter:** jeder mit SMTP, z. B. Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo oder der eigene Server. Bei Gmail und Google Workspace braucht es meist ein App-Passwort. Zum Ausprobieren fängt Mailpit alle Mails lokal ab (Port `1025`, Verschlüsselung „Keine“).
+- **Ohne Verschlüsselung** geht es nur zu einem lokalen Mail-Server: `localhost`, `127.0.0.1`, `::1` oder ein Name ohne Punkt (Docker-Dienst wie `mailpit`). Sonst gingen Passwort und Links im Klartext durchs Netz – das gilt auch für Werte aus der Umgebung: `ELYSIUM_SMTP_SECURE=none` mit einem fremden Server zählt als nicht eingerichtet, die Statuszeile sagt warum.
+- **Zeitlimits:** Verbindung 10 s, Senden 20 s. Beim Probelauf eines Updates werden keine Mails gesendet.
+- Im Verlauf stehen Änderungen an den Einstellungen, Test-Mails, Einladungen und Links vom Admin, ein über einen Link gesetztes Passwort und jede Mail, die nicht gesendet werden konnte (mit Grund).
+
+### Per Umgebungsvariablen
+
+Statt im Backend lassen sich die Werte für den Mail-Server als Umgebungsvariablen setzen (Docker, `.env`; Tabelle unter [Umgebungsvariablen](#umgebungsvariablen)):
+
+```bash
+ELYSIUM_SMTP_HOST=smtp.example.com
+ELYSIUM_SMTP_PORT=587
+ELYSIUM_SMTP_SECURE=starttls          # starttls, tls oder none
+ELYSIUM_SMTP_USER=cms@example.com
+ELYSIUM_SMTP_PASSWORD=…
+ELYSIUM_MAIL_FROM="Elysium <cms@example.com>"
+```
+
+**Ganz oder gar nicht:** Ist `ELYSIUM_SMTP_HOST` gesetzt, kommen alle Werte für den Mail-Server und der Absender aus der Umgebung, die Felder im Backend gelten nicht – kein Mischen Feld für Feld. Der Reiter zeigt die Werte dann schreibgeschützt an (das Passwort nie). Die Adresse für Links bleibt bearbeitbar, solange sie nicht ebenfalls aus der Umgebung kommt (`ELYSIUM_PUBLIC_URL`). Ein unbekannter Wert für `ELYSIUM_SMTP_SECURE` gilt wie keine Angabe, wird also nie zu „unverschlüsselt“.
+
+### Adresse für Links
+
+Links in Mails führen zu `<Adresse>/admin/reset?token=…` bzw. `<Adresse>/admin/invite?token=…`. Die Adresse ist `ELYSIUM_PUBLIC_URL`, sonst die gespeicherte **Adresse für Links** (vorgeschlagen: die Adresse, unter der der Reiter gerade offen ist). Sie kommt **nie aus der Anfrage** (Host-Header) – sonst könnte jemand „Passwort vergessen“ mit einem gefälschten Host auslösen und den Link samt Token auf seine eigene Domain umbiegen. Ohne Adresse gilt der Mail-Versand als nicht eingerichtet.
+
+Zeigt die Adresse auf `localhost` oder `127.0.0.1`, das Backend ist aber unter einer anderen Adresse geöffnet, warnt der Reiter: „Links in Mails zeigen auf localhost – ELYSIUM_PUBLIC_URL anpassen.“ (bzw. „… bitte die Adresse für Links anpassen.“, wenn sie im Reiter eingetragen ist) Das betrifft vor allem Docker: Die mitgelieferte `docker-compose.yml` setzt `ELYSIUM_PUBLIC_URL: http://localhost:4000`.
+
+### Passwort vergessen
+
+- Der Link „Passwort vergessen?“ unter dem Passwortfeld erscheint nur, wenn der Mail-Versand eingerichtet und eingeschaltet ist. Danach steht immer derselbe Satz da: „Wenn es ein Konto mit dieser Adresse gibt, ist eine E-Mail unterwegs. Der Link gilt eine Stunde.“
+- `POST /api/auth/forgot` `{ email }` antwortet **immer gleich** (`{ ok: true }`), ob es das Konto gibt oder nicht. Link anlegen und Mail senden laufen erst nach der Antwort – so verrät auch die Antwortzeit nichts. Ist der Mail-Versand nicht eingerichtet oder ausgeschaltet: `404`.
+- Die Adresse wird wie beim Anmelden behandelt (Leerzeichen am Rand und Groß-/Kleinschreibung zählen nicht). Eine Mail gibt es nur für bestehende, **aktive** Konten, in der Sprache der Oberfläche der Person (sonst Deutsch).
+- Der Link gilt **eine Stunde** und **nur einmal**. Pro Person gilt nur der neueste Link zum Zurücksetzen; ist die Mail mit einem neuen hinaus, gelten ältere nicht mehr (eine offene Einladung bleibt davon unberührt). Geht die neue Mail nicht hinaus, gilt der zuvor geschickte Link weiter.
+- **Bremse:** je Netz (IPv4-Adresse bzw. IPv6-/64) 5 Anfragen in 15 Minuten. Je Konto höchstens 1 Mail in 5 Minuten und 5 am Tag; weitere Anfragen werden still verworfen. Die Zähler je Konto liegen im Speicher, wie bei der Anmelde-Bremse – ein Neustart setzt sie zurück.
+- **Grenze dieser Lösung:** Die Bremse je Konto kann auch jemand anderes aufbrauchen, der für diese Adresse Links anfordert. Der zuletzt geschickte Link gilt dann trotzdem seine Stunde, und ein Admin kann jederzeit einen Link zum Zurücksetzen schicken – dafür gilt diese Bremse nicht.
+- Schlägt der Versand fehl, bleibt die Antwort dieselbe; der Fehler steht im Log und im Verlauf.
+
+### Neues Passwort über den Link
+
+- `GET /api/auth/link?token=…` prüft den Link, ohne ihn zu verbrauchen: Art, Name und angedeutete Adresse (`n***@example.com`), ob ein Passkey nötig ist, und die Sprache der Mail (`uiLanguage`). Abgelaufen oder benutzt: `410`.
+- Die Seite erscheint in der Sprache der Mail, solange sich der Browser noch keine Sprache gemerkt hat; die Anmeldeseite danach ebenso.
+- Die Seite fragt das neue Passwort zweimal ab (mindestens 10 Zeichen, nicht zu einfach – wie überall) und schickt es mit `POST /api/auth/link` `{ token, password }`. Wird der Link doppelt abgeschickt (Doppelklick, zwei Tabs), setzt nur der erste das Passwort, der zweite bekommt `410`.
+- Danach: Sperren nach Fehlversuchen sind aufgehoben, **alle Sitzungen der Person enden**, ihre Agent- und Preview-Tokens werden widerrufen, alle ihre offenen Links verfallen. Angemeldet wird **nicht** automatisch – es geht zur Anmeldeseite, die Adresse ist vorausgefüllt. Ist im selben Browser jemand anderes angemeldet, bleibt dessen Sitzung.
+- **Authenticator-App:** bleibt eingeschaltet. Bei der nächsten Anmeldung fragt Elysium CMS wie gewohnt nach dem Code – die Mail allein öffnet das Konto nicht.
+- **Passkeys:** Passkeys ersetzen Passwort und Code; sonst öffnete die Mail allein das Konto. Hat die Person mindestens einen Passkey, bestätigt sie das Zurücksetzen deshalb zusätzlich mit einem davon. Ohne gültige Bestätigung ändert sich nichts, und der Link gilt bis zum Ablauf weiter. Ist der Passkey verloren, setzt ein Admin den Anmeldeschutz zurück (Benutzerliste → „Anmeldeschutz zurücksetzen“, oder `npm run cli -- reset-2fa`); danach klappt das Zurücksetzen ohne Passkey. Die Seite sagt das auch.
+- Abgelaufene oder benutzte Links zeigen eine klare Meldung, beim Zurücksetzen mit **Neuen Link anfordern**, bei Einladungen mit der Bitte um eine neue Einladung.
+- Ein neues Passwort im Profil, vom Admin oder per `npm run cli -- reset-password` macht offene Links zum Zurücksetzen ebenfalls ungültig, eine neue E-Mail-Adresse alle offenen Links.
+
+### Einladungen
+
+- Beim Anlegen eines Benutzers wählt der Admin **Einladung per E-Mail** (vorausgewählt, wenn der Mail-Versand eingerichtet und eingeschaltet ist; sonst nicht angeboten) oder **Passwort festlegen**. Mit Einladung bekommt die Person einen Link, der **7 Tage** gilt, und legt ihr Passwort selbst fest. Die Mail nennt, wer einlädt, und kommt in der für die Person gewählten Sprache (sonst in der des einladenden Admins). Als Sprache ist beim Anlegen die des Admins vorgewählt.
+- API: `POST /api/admin/users` mit `invite: true` statt `password`. Die Antwort enthält `mailSent` und bei einem Fehler `mailError`. **Schlägt der Versand fehl, bleibt das Konto bestehen** – die Einladung lässt sich erneut senden.
+- Bis zur Annahme kann sich die Person **nicht anmelden**; die Anmeldung antwortet wie bei einer unbekannten Adresse, auch in derselben Zeit. In der Benutzerliste steht **Eingeladen** bzw. **Einladung abgelaufen**.
+- **Einladung erneut senden** (Menü „⋯“, `POST /api/admin/users/:id/invite`): neuer Link; ist die Mail hinaus, gilt der alte nicht mehr, schlägt der Versand fehl, gilt er weiter. Geht nur, solange die Person weder Passwort noch Passkey hat.
+- **Eingeladene zählen nicht als aktive Administratoren.** Der letzte aktive Administrator kann sich also nicht deaktivieren oder herabstufen, nur weil eine Einladung für einen weiteren Admin offen ist.
+- Ein deaktiviertes Konto lässt sich einladen, um es vorzubereiten: Die Person legt ihr Passwort fest, anmelden kann sie sich erst nach der Freischaltung – Mail und Seite sagen das.
+- **Neue E-Mail-Adresse:** Ändert ein Admin die Adresse, werden offene Links der Person ungültig – wer die alte Adresse liest, kann kein Passwort mehr festlegen. Danach die Einladung erneut senden.
+- Legt der Admin selbst ein Passwort fest, ist die Einladung erledigt.
+
+### Link zum Zurücksetzen (vom Admin)
+
+Im Menü „⋯“ einer Person: **Link zum Zurücksetzen** (`POST /api/admin/users/:id/reset-link`, Recht „Benutzer verwalten“, dieselben Prüfungen wie beim Bearbeiten, also auch Seitenbereiche). Die Person bekommt dieselbe Mail wie bei „Passwort vergessen“ – gültig eine Stunde, nur einmal, mit Passkey-Bestätigung wie oben. Das ist die bessere Wahl, als selbst ein Passwort festzulegen und weiterzugeben; das geht aber weiterhin. Nicht für das eigene Konto (das Passwort ändert man im Profil) und nicht für Eingeladene (dort: Einladung erneut senden). Die Bremse je Konto gilt hier nicht, wohl aber höchstens 10 Anfragen pro Minute.
+
+---
+
 ## Sicherheit – was eingebaut ist
 
 - **Passwörter** mit scrypt gehasht; mind. 10 Zeichen. Fehlversuche bremsen zuerst nur den Absender, das Konto wird erst bei verteiltem Raten gesperrt (siehe „Anmeldung“ unten; Zähler atomar, auch bei parallelen Anfragen); Login ist zusätzlich rate-limitiert – wie alle begrenzten Routen je IPv4-Adresse bzw. IPv6-/64-Netz. Unbekannte E-Mails, falsche Passwörter und gesperrte Konten bekommen dieselbe Antwort in derselben Zeit – man kann nicht herausfinden, welche Konten existieren.
 - **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions und widerruft die Agent- und Preview-Tokens des Kontos (ebenso Neusetzen des Passworts, Zurücksetzen des Anmeldeschutzes, Einschalten der Authenticator-App und Entfernen eines Passkeys); einen Token anzulegen braucht das aktuelle Passwort. Läuft die Anmeldung ab, während ein Editor ungespeicherte Änderungen hat, bleibt die Seite stehen: Ein Dialog bietet an, sich in einem neuen Tab neu anzumelden und danach zu speichern (oder zu verwerfen). Beim Schließen oder Neuladen eines Tabs mit ungespeicherten Änderungen fragt der Browser nach.
+- **Links aus Mails** (Passwort vergessen, Einladungen): 32 zufällige Bytes, in der Datenbank nur als SHA-256-Hash; gelten eine Stunde bzw. 7 Tage, nur einmal, und nur der neueste je Person und Art (Zurücksetzen bzw. Einladung). Die Adresse im Link kommt nie aus dem Host-Header der Anfrage. „Passwort vergessen“ verrät weder durch Antwort noch durch Antwortzeit, ob es ein Konto gibt. Die Mail allein öffnet kein geschütztes Konto: Nach dem Zurücksetzen fragt die Anmeldung weiter nach dem Code der Authenticator-App, und Konten mit Passkey bestätigen das Zurücksetzen mit einem davon (siehe [E-Mail](#e-mail)).
 - **Anmeldeschutz (freiwillig je Konto):** zweiter Faktor per Authenticator-App (TOTP; jeder Code gilt einmal, falsche Codes zählen wie falsche Passwörter, Wiederherstellungscodes liegen nur als Hash in der Datenbank) und Passkeys (WebAuthn, immer mit Prüfung der Person am Gerät, gebunden an die Adresse des Backends – eine nachgebaute Anmeldeseite unter fremder Adresse bekommt keine gültige Antwort). Einrichten und Entfernen brauchen das aktuelle Passwort. Das Geheimnis der Authenticator-App steht in der Datenbank (und damit in Sicherungen) – die Datei ist nur für den Dienst lesbar.
 - **KI-Agenten (MCP):** nur mit Agent-Token; der Agent hat genau die Rechte des Kontos hinter dem Token, alle Prüfungen laufen über dieselben Routen wie in der Oberfläche. Webseiten fremder Adressen werden abgewiesen.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: elysium`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
@@ -970,8 +1086,9 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 | Arbeitsstand vs. Live, Versionen & Wiederherstellen, Konflikterkennung, Datensätze mit Verweis-Feld | ✅ |
 | Statistiken ohne Cookies (Besucher, Aufrufe, meistbesuchte Seiten, Herkunft) | ✅ |
 | KI: Seiten anlegen, füllen und übersetzen (Claude, Codex, OpenAI, Gemini, andere), Oberfläche in acht Sprachen, Elemente je Sprache | ✅ |
+| E-Mail per SMTP: „Passwort vergessen“, Einladungen, Link zum Zurücksetzen vom Admin | ✅ |
 
-Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail, mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
+Noch nicht drin (gute nächste Schritte): mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
 
 ## Lizenz
 

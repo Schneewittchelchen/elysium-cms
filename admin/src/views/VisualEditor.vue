@@ -436,6 +436,7 @@ onBeforeUnmount(() => {
       <!-- Seitenbaum aus- und einblenden: ohne Baum bekommt die Website die ganze Breite -->
       <button
         type="button"
+        data-tour="visual-tree-toggle"
         class="icon-btn -ml-2"
         :aria-pressed="visualTreeHidden"
         :title="visualTreeHidden ? 'Seitenbaum einblenden' : 'Seitenbaum ausblenden – mehr Platz für die Website'"
@@ -464,7 +465,7 @@ onBeforeUnmount(() => {
       <LanguageMenu v-if="session.languages.length > 1" :current="lang" :state="langState" :outdated="langOutdated" :disabled="aiTranslating" button-class="btn" @select="switchLang" />
 
       <CollabBar :page-id="page.id" :elements="elements" @focus="showElement" />
-      <RouterLink :to="`/pages/${page.id}`" class="btn hover:no-underline" title="Eigenschaften, SEO und Formular-Ansicht">
+      <RouterLink :to="`/pages/${page.id}`" data-tour="visual-page" class="btn hover:no-underline" title="Eigenschaften, SEO und Formular-Ansicht">
         <PhNotePencil :size="16" /> Seite
       </RouterLink>
 
@@ -472,7 +473,7 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- Frontend groß, Bearbeiten im Panel darüber -->
-    <div class="relative min-h-0 flex-1">
+    <div class="relative min-h-0 flex-1" data-tour="visual-preview">
       <PreviewPane
         ref="preview"
         class="h-full"

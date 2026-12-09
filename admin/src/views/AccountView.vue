@@ -4,10 +4,13 @@ import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import FieldWrap from '../components/FieldWrap.vue';
 import SecurityPanel from '../components/SecurityPanel.vue';
+import ToggleSwitch from '../components/ToggleSwitch.vue';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadSession, session } from '../lib/session';
 import { toast } from '../lib/ui';
 import { UI_LANGUAGES, applyUiLanguage, uiLanguage } from '../lib/i18n';
+import { PhCheckCircle } from '@phosphor-icons/vue';
+import { availableTours, setToursOffered, startTour, tourSeen, toursOffered } from '../lib/tours';
 
 const profile = reactive({ name: session.user?.name ?? '', email: session.user?.email ?? '', language: session.user?.uiLanguage ?? uiLanguage, password: '', errors: {} as Record<string, string>, busy: false });
 /** Die E-Mail-Adresse ist der Anmeldename – sie zu ändern braucht das aktuelle Passwort */
@@ -87,7 +90,7 @@ async function changePassword() {
             <FieldWrap label="Neues Passwort" hint="Mindestens 10 Zeichen." :error="pw.errors.next">
               <input v-model="pw.next" class="input" type="password" autocomplete="new-password" />
             </FieldWrap>
-            <FieldWrap label="Wiederholen" :error="pw.errors.confirm">
+            <FieldWrap label="Passwort wiederholen" :error="pw.errors.confirm">
               <input v-model="pw.confirm" class="input" type="password" autocomplete="new-password" />
             </FieldWrap>
           </div>
@@ -96,6 +99,31 @@ async function changePassword() {
           <button class="btn btn-primary" :disabled="pw.busy || !pw.current || !pw.next">Passwort ändern</button>
         </footer>
       </form>
+
+      <section class="card">
+        <header class="border-b border-line px-6 py-4"><h2 class="text-[15px]">Führungen</h2></header>
+        <div class="p-6">
+          <ToggleSwitch
+            :model-value="toursOffered()"
+            label="Führungen anbieten"
+            description="Beim ersten Besuch eines Bereichs wird dir eine kurze Führung angeboten."
+            @update:model-value="setToursOffered"
+          />
+        </div>
+        <!-- Jede Führung lässt sich hier jederzeit ansehen – auch noch einmal -->
+        <ul class="border-t border-line px-6 py-3">
+          <li v-for="tour in availableTours()" :key="tour.id" class="flex items-center gap-4 py-2.5">
+            <div class="min-w-0 flex-1">
+              <p class="flex items-center gap-1.5 text-[14.5px] font-medium">
+                {{ tour.name }}
+                <PhCheckCircle v-if="tourSeen(tour.id)" :size="16" weight="fill" class="shrink-0 text-published" role="img" aria-label="Schon gesehen" />
+              </p>
+              <p class="text-[13.5px] text-ink-3">{{ tour.about }}</p>
+            </div>
+            <button type="button" class="btn btn-sm" @click="startTour(tour.id)">Ansehen</button>
+          </li>
+        </ul>
+      </section>
 
       <SecurityPanel />
     </div>

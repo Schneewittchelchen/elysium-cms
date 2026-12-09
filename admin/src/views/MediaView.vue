@@ -208,8 +208,8 @@ const filters = [
       <PageHeader title="Medien" :description="`${total === 1 ? '1 Datei' : `${total} Dateien`}${folder !== null && !q ? ' in diesem Ordner' : ''} · JPG, PNG, GIF, WebP, AVIF, PDF und MP4 bis 25 MB`">
         <template v-if="can('media.manage')">
           <input ref="input" type="file" class="hidden" multiple accept="image/*,application/pdf,video/mp4" @change="onFiles(($event.target as HTMLInputElement).files)" />
-          <button class="btn" @click="folderBar?.startCreate()"><PhFolderPlus :size="16" /> Neuer Ordner</button>
-          <button class="btn btn-primary" :disabled="uploading > 0" @click="input?.click()">
+          <button class="btn" data-tour="media-folder-new" @click="folderBar?.startCreate()"><PhFolderPlus :size="16" /> Neuer Ordner</button>
+          <button class="btn btn-primary" data-tour="media-upload" :disabled="uploading > 0" @click="input?.click()">
             <span v-if="uploading" class="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
             <PhUploadSimple v-else :size="16" />
             {{ uploading ? `Lade hoch (${uploading}) …` : 'Hochladen' }}
@@ -217,7 +217,7 @@ const filters = [
         </template>
       </PageHeader>
 
-      <div class="mb-5 flex flex-wrap items-center gap-3">
+      <div class="mb-5 flex flex-wrap items-center gap-3" data-tour="media-filter">
         <div class="seg">
           <button
             v-for="f in filters"
@@ -237,7 +237,7 @@ const filters = [
 
       <MediaFolders ref="folderBar" v-model="folder" :manage="can('media.manage')" :searching="!!q" @changed="load" />
 
-      <MediaGrid v-if="items.length" :items="items" :draggable="can('media.manage') && mediaFolders.length > 0" @pick="current = $event" />
+      <MediaGrid v-if="items.length" data-tour="media-grid" :items="items" :draggable="can('media.manage') && mediaFolders.length > 0" @pick="current = $event" />
       <EmptyState
         v-else-if="!loading"
         :icon="PhImages"

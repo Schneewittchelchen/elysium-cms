@@ -4,10 +4,11 @@ import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { getDummyHash, hashPassword, verifyPassword } from '../lib/crypto';
 import { HttpError, badRequest, conflict } from '../lib/errors';
-import { UI_LANGUAGES, createSession, destroySession, destroyUserSessions, revokeUserTokens } from '../auth/session';
+import { MAX_SEEN_TOURS, TOUR_ID, UI_LANGUAGES, createSession, destroySession, destroyUserSessions, parseTours, revokeUserTokens } from '../auth/session';
 import { LoginGuard, MAX_PER_ACCOUNT, MIN_NETWORKS_FOR_LOCK } from '../auth/login-guard';
 import { authOf, guard } from '../auth/guard';
 import { useSecondFactor } from '../auth/totp';
+import { INVITED_PASSWORD, voidLinks } from '../auth/links';
 import { clearSessionCookie, emailSchema, passwordSchema, sessionToken, setSessionCookie } from './helpers';
 
 const LOCK_MINUTES = 15;
@@ -57,7 +58,9 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       | { id: number; password_hash: string; is_active: number; failed_logins: number; locked_until: string | null; totp_enabled_at: string | null }
       | undefined;
 
-    if (!user) {
+    // Eingeladen und noch ohne Passwort: rechnen wie bei einer unbekannten Adresse – der Platzhalter passt nie,
+    // und die Antwortzeit verrät nicht, dass es das Konto gibt
+    if (!user || user.password_hash === INVITED_PASSWORD) {
       await verifyPassword(password, await getDummyHash());
       throw invalid();
     }
@@ -140,7 +143,27 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     ctx.db
       .prepare('UPDATE users SET name = ?, email = ?, ui_language = ?, updated_at = ? WHERE id = ?')
       .run(body.name, body.email, body.uiLanguage ?? auth.user.uiLanguage, now(), auth.user.id);
+    // Neue Adresse: Ein Link, der noch an die alte ging, setzt nichts mehr
+    if (body.email !== auth.user.email.toLowerCase()) voidLinks(ctx.db, auth.user.id);
     return { ok: true };
+  });
+
+  /**
+   * Führungen durch die Oberfläche, je Benutzer: `seen` merkt eine Führung als gesehen (angeboten wird sie dann nicht
+   * mehr), `offers` schaltet die Angebote aus oder ein.
+   */
+  app.put('/api/auth/tours', { preHandler: guard() }, async (req) => {
+    const auth = authOf(req);
+    const body = z
+      .object({ seen: z.string().regex(TOUR_ID).optional(), offers: z.boolean().optional() })
+      .parse(req.body ?? {});
+    // Frisch aus der Datenbank: Der Stand der Sitzung kann älter sein als ein zweiter Tab
+    const row = ctx.db.prepare('SELECT tours FROM users WHERE id = ?').get(auth.user.id) as { tours: string | null };
+    const tours = parseTours(row.tours);
+    if (body.offers !== undefined) tours.offers = body.offers;
+    if (body.seen && !tours.seen.includes(body.seen)) tours.seen = [...tours.seen, body.seen].slice(-MAX_SEEN_TOURS);
+    ctx.db.prepare('UPDATE users SET tours = ? WHERE id = ?').run(JSON.stringify(tours), auth.user.id);
+    return { tours };
   });
 
   app.post('/api/auth/password', { preHandler: guard(), config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
@@ -149,6 +172,8 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     await assertCurrentPassword(auth.user.id, body.currentPassword);
     const hash = await hashPassword(body.newPassword);
     ctx.db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, now(), auth.user.id);
+    // Ein Link aus „Passwort vergessen“ setzt danach nichts mehr
+    voidLinks(ctx.db, auth.user.id, 'reset');
     destroyUserSessions(ctx.db, auth.user.id, auth.sessionId);
     const revokedTokens = revokeUserTokens(ctx.db, auth.user.id);
     ctx.audit(req, 'auth.password', 'user', auth.user.id, `Eigenes Passwort geändert${revokedTokens ? ` (${revokedTokens} Agent-/Preview-Tokens widerrufen)` : ''}`);

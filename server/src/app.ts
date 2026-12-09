@@ -18,6 +18,7 @@ import { sessionToken } from './routes/helpers';
 import { installRoutes } from './routes/install';
 import { authRoutes } from './routes/auth';
 import { securityRoutes } from './routes/security';
+import { linkRoutes } from './routes/links';
 import { mcpRoutes } from './routes/mcp';
 import { collabRoutes } from './routes/collab';
 import { qualityRoutes } from './routes/quality';
@@ -31,12 +32,14 @@ import { recordRoutes } from './routes/records';
 import { moduleRoutes } from './routes/modules';
 import { trashRoutes } from './routes/trash';
 import { systemRoutes } from './routes/system';
+import { mailRoutes } from './routes/mail';
 import { updateRoutes } from './routes/updates';
 import { deliveryRoutes } from './routes/delivery';
 import { uploadRoutes } from './routes/uploads';
 import { previewRoutes } from './routes/preview';
 import type { ExtensionDefinition } from './extensions/sdk';
 import { MESSAGES as UPDATE_MESSAGES, type UpdateRunnerOptions } from './core/update-runner';
+import type { MailTransportFactory } from './core/mail';
 import { clientNetwork } from './lib/net';
 
 export interface BuildOptions {
@@ -49,6 +52,10 @@ export interface BuildOptions {
   installedVersion?: string;
   /** Teile des Update-Ablaufs austauschen – Download, npm, Probelauf, Beenden (für Tests) */
   updateRunner?: Partial<UpdateRunnerOptions>;
+  /** Versandweg für Mails austauschen (für Tests) */
+  mailTransport?: MailTransportFactory;
+  /** Log hierhin schreiben statt auf die Konsole (für Tests) */
+  logStream?: NodeJS.WritableStream;
 }
 
 /** Diese Anfragen ändern nichts – sie gehen auch während eines Updates durch */
@@ -72,6 +79,17 @@ const pathOf = (url: string) => {
   }
 };
 const isAdminApi = (path: string) => path.startsWith('/api/admin') || path.startsWith('/api/auth') || path.startsWith('/api/install');
+/** Tokens in der Adresse (Einmal-Links aus Mails, Installation) kommen nie im Klartext ins Protokoll */
+export const hideTokens = (url: string) => url.replace(/([?&]token=)[^&#]*/gi, '$1***');
+/** Wie Fastifys eigene Darstellung einer Anfrage im Log – nur ohne Tokens in der Adresse */
+const logRequest = (req: { method?: string; url?: string; host?: string; ip?: string; socket?: { remotePort?: number } }) => ({
+  method: req.method,
+  url: hideTokens(req.url ?? ''),
+  host: req.host,
+  remoteAddress: req.ip,
+  remotePort: req.socket?.remotePort,
+});
+
 const isAdminArea = (url: string) => {
   const path = pathOf(url);
   return isAdminApi(path) || path.startsWith('/admin');
@@ -79,7 +97,7 @@ const isAdminArea = (url: string) => {
 
 export async function buildApp(config: AppConfig, options: BuildOptions = {}): Promise<{ app: FastifyInstance; ctx: AppContext }> {
   const serverOptions: FastifyServerOptions = {
-    logger: options.logger === false ? false : { level: config.logLevel },
+    logger: options.logger === false ? false : { level: config.logLevel, serializers: { req: logRequest }, ...(options.logStream ? { stream: options.logStream } : {}) },
     trustProxy: config.trustProxy,
     bodyLimit: 2 * 1024 * 1024,
   };
@@ -98,6 +116,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     fetchReleases: options.fetchReleases,
     installed: options.installedVersion,
     updateRunner: { exit: exitForUpdate, ...options.updateRunner },
+    mailTransport: options.mailTransport,
   });
   app.addHook('onClose', async () => {
     ctx.updateRunner.close();
@@ -260,12 +279,14 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await installRoutes(app, ctx);
   await authRoutes(app, ctx);
   await securityRoutes(app, ctx);
+  await linkRoutes(app, ctx);
   await userRoutes(app, ctx);
   await contentRoutes(app, ctx);
   await recordRoutes(app, ctx);
   await moduleRoutes(app, ctx);
   await trashRoutes(app, ctx);
   await systemRoutes(app, ctx);
+  await mailRoutes(app, ctx);
   await updateRoutes(app, ctx);
   await collabRoutes(app, ctx);
   await qualityRoutes(app, ctx);

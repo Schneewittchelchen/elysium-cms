@@ -10,6 +10,9 @@ import { guard } from '../auth/guard';
 import { HttpError, notFound } from '../lib/errors';
 import { guardedFetch, guardedGet, guardedPost, isLoopbackHost } from '../lib/net';
 import type { ContentTypeDef } from '../core/types';
+import { MailError, type MailService } from '../core/mail';
+import { extensionMail, mailLangOf } from '../mail/messages';
+import { emailSchema } from '../routes/helpers';
 import type {
   BackendModule,
   DashboardWidget,
@@ -20,6 +23,7 @@ import type {
   ExtensionDefinition,
   ExtensionEvents,
   ExtensionGuards,
+  ExtensionMail,
   ExtensionRouteHelpers,
   ExtensionTransforms,
   ScheduledTask,
@@ -79,6 +83,10 @@ interface LoadedExtension {
 
 const NAME_PATTERN = /^[a-z][a-z0-9-]{1,40}$/;
 const TYPE_KEY_PATTERN = /^[a-z][a-z0-9-]{1,49}$/;
+/** Mails je Extension in einer gleitenden Stunde */
+const MAIL_LIMIT = 60;
+const MAIL_WINDOW_MS = 60 * 60_000;
+const MAIL_MAX_RECIPIENTS = 10;
 
 export class ExtensionManager {
   private readonly items = new Map<string, LoadedExtension>();
@@ -226,6 +234,7 @@ export class ExtensionManager {
       get content(): ContentApi {
         return manager.contentApi(def.name);
       },
+      mail: this.mailApi(def.name),
       registerPermission: (key, label) => {
         const full = `ext.${def.name}.${key}`;
         this.permissions.register({ key: full, label, group: `Extension: ${ext.title}` });
@@ -311,6 +320,93 @@ export class ExtensionManager {
   contentApi(caller: string | null = null): ContentApi {
     if (!this.contentFactory) throw new Error('ctx.content steht erst zur Laufzeit bereit (in Hooks, Routen, Modulen) – nicht direkt in setup().');
     return this.contentFactory(caller);
+  }
+
+  // ---------------------------------------------------------------- Mails
+  private mail: { service: MailService; defaultLanguage: () => string } | null = null;
+  /** Zeitpunkte der Mails je Extension in der letzten Stunde – nur im Speicher, ein Neustart beginnt von vorn */
+  private readonly mailLog = new Map<string, number[]>();
+  /** Wird vom Kontext gesetzt, sobald der Mail-Versand bereitsteht */
+  setMail(service: MailService, defaultLanguage: () => string) {
+    this.mail = { service, defaultLanguage };
+  }
+
+  /** `ctx.mail` einer Extension: prüft alles, was von ihr kommt, bevor der Kern sendet */
+  private mailApi(name: string): ExtensionMail {
+    const deps = () => {
+      if (!this.mail) throw new Error('ctx.mail steht noch nicht bereit.');
+      return this.mail;
+    };
+    /** Standardsprache der Website, falls es eine Mail-Sprache ist – sonst Englisch */
+    const siteLang = () => mailLangOf(deps().defaultLanguage(), 'en');
+    const address = (v: unknown) => {
+      // Nur eine einzelne Adresse: keine Leer- oder Steuerzeichen (sonst ließe sich ein Mail-Kopf anhängen), keine Liste
+      if (typeof v !== 'string' || /[\s\x00-\x1f\x7f,;]/.test(v)) return null;
+      const parsed = emailSchema.safeParse(v);
+      return parsed.success ? parsed.data : null;
+    };
+    return {
+      available: () => this.sideEffects && deps().service.available(),
+      lang: (email) => {
+        const row = typeof email === 'string' ? (this.db.prepare('SELECT ui_language FROM users WHERE lower(email) = ?').get(email.trim().toLowerCase()) as { ui_language: string | null } | undefined) : undefined;
+        return row ? mailLangOf(row.ui_language, siteLang()) : siteLang();
+      },
+      adminUrl: (path) => {
+        if (typeof path !== 'string' || !path.startsWith('/')) throw new Error('ctx.mail.adminUrl: Der Pfad muss mit „/“ beginnen.');
+        const base = deps().service.baseUrl();
+        return base ? `${base}/admin${path}` : null;
+      },
+      send: async (m) => {
+        const { service } = deps();
+        const list: unknown[] = Array.isArray(m?.to) ? m.to : [m?.to];
+        if (list.length < 1 || list.length > MAIL_MAX_RECIPIENTS) throw new Error(`ctx.mail.send: 1 bis ${MAIL_MAX_RECIPIENTS} Empfänger.`);
+        const to = list.map(address);
+        if (to.some((a) => !a)) throw new Error('ctx.mail.send: Ungültige Empfänger-Adresse.');
+        if (typeof m.subject !== 'string' || !m.subject.trim()) throw new Error('ctx.mail.send: Betreff fehlt.');
+        if (typeof m.text !== 'string') throw new Error('ctx.mail.send: Text fehlt.');
+        const replyTo = m.replyTo === undefined ? undefined : address(m.replyTo);
+        if (replyTo === null) throw new Error('ctx.mail.send: Ungültige Antwort-Adresse.');
+        if (m.link !== undefined) {
+          let protocol = '';
+          try {
+            protocol = new URL(String(m.link?.url)).protocol;
+          } catch {
+            // keine absolute Adresse – unten abgelehnt
+          }
+          if (protocol !== 'http:' && protocol !== 'https:') throw new Error('ctx.mail.send: Der Link muss mit http:// oder https:// beginnen.');
+          if (typeof m.link.label !== 'string' || !m.link.label.trim()) throw new Error('ctx.mail.send: Der Link braucht eine Beschriftung.');
+        }
+        const mail = extensionMail({
+          lang: mailLangOf(m.lang ?? null, siteLang()),
+          to: to.join(', '),
+          subject: m.subject,
+          text: m.text,
+          ...(m.link ? { link: { url: m.link.url, label: m.link.label } } : {}),
+        });
+
+        // Limit: Der Zeitpunkt wird vor dem Senden vermerkt, damit gleichzeitige Aufrufe es nicht überholen
+        const now = Date.now();
+        const recent = (this.mailLog.get(name) ?? []).filter((ts) => now - ts < MAIL_WINDOW_MS);
+        if (recent.length >= MAIL_LIMIT) {
+          this.mailLog.set(name, recent);
+          throw new MailError('Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.');
+        }
+        recent.push(now);
+        this.mailLog.set(name, recent);
+        try {
+          await service.send({ ...mail, ...(replyTo ? { replyTo } : {}) });
+        } catch (err) {
+          // Zählt nur nicht, wenn der Kern vor dem Senden abgelehnt hat (ausgeschaltet, nicht eingerichtet, Probelauf).
+          // Ein Fehler beim Mail-Server zählt: Sonst bremste nichts eine Extension, die es immer wieder versucht.
+          if (err instanceof MailError && err.refused) {
+            const log = this.mailLog.get(name);
+            const i = log?.indexOf(now) ?? -1;
+            if (i !== -1) log!.splice(i, 1);
+          }
+          throw err;
+        }
+      },
+    };
   }
 
   // ---------------------------------------------------------------- Vorher-Ereignisse

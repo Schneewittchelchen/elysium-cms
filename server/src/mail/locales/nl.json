@@ -1,0 +1,19 @@
+{
+  "Hallo {name},": "Hoi {name},",
+  "Hallo,": "Hoi,",
+  "Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:": "Werkt de knop niet? Kopieer dan deze link naar je browser:",
+  "Neues Passwort für {site}": "Nieuw wachtwoord voor {site}",
+  "für dein Konto bei {site} wurde ein neues Passwort angefordert. Über diesen Link legst du es fest:": "Er is een nieuw wachtwoord aangevraagd voor je account bij {site}. Via deze link stel je het in:",
+  "Neues Passwort festlegen": "Nieuw wachtwoord instellen",
+  "Der Link gilt eine Stunde und funktioniert nur einmal.": "De link is één uur geldig en werkt maar één keer.",
+  "Wenn du kein neues Passwort angefordert hast, kannst du diese Mail einfach ignorieren. Dein bisheriges Passwort bleibt gültig.": "Heb je geen nieuw wachtwoord aangevraagd? Dan kun je deze e-mail gewoon negeren. Je huidige wachtwoord blijft geldig.",
+  "Einladung zu {site}": "Uitnodiging voor {site}",
+  "{invitedBy} hat dich zu {site} eingeladen. Über diesen Link legst du dein Passwort fest:": "{invitedBy} heeft je uitgenodigd voor {site}. Via deze link stel je je wachtwoord in:",
+  "Einladung annehmen": "Uitnodiging accepteren",
+  "Der Link gilt 7 Tage.": "De link is 7 dagen geldig.",
+  "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "Je account moet nog door een beheerder worden geactiveerd. Daarna kun je inloggen.",
+  "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "Had je deze uitnodiging niet verwacht? Negeer deze e-mail dan gewoon.",
+  "Test-Mail von {site}": "Testmail van {site}",
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "Het versturen van e-mail via {site} werkt. Je kunt deze testmail gewoon verwijderen.",
+  "Links in Mails führen zu {url}": "Links in e-mails verwijzen naar {url}"
+}

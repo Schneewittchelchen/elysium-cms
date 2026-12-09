@@ -1,0 +1,19 @@
+{
+  "Hallo {name},": "{name} さん、こんにちは。",
+  "Hallo,": "こんにちは。",
+  "Falls der Knopf nicht funktioniert, kopiere diesen Link in deinen Browser:": "ボタンが使えない場合は、次のリンクをブラウザに貼り付けてください：",
+  "Neues Passwort für {site}": "{site} の新しいパスワード",
+  "für dein Konto bei {site} wurde ein neues Passwort angefordert. Über diesen Link legst du es fest:": "{site} のアカウントで新しいパスワードがリクエストされました。次のリンクから設定できます：",
+  "Neues Passwort festlegen": "新しいパスワードを設定",
+  "Der Link gilt eine Stunde und funktioniert nur einmal.": "このリンクの有効期限は1時間で、一度だけ使えます。",
+  "Wenn du kein neues Passwort angefordert hast, kannst du diese Mail einfach ignorieren. Dein bisheriges Passwort bleibt gültig.": "新しいパスワードをリクエストしていない場合は、このメールを無視してください。現在のパスワードはそのまま使えます。",
+  "Einladung zu {site}": "{site} への招待",
+  "{invitedBy} hat dich zu {site} eingeladen. Über diesen Link legst du dein Passwort fest:": "{invitedBy} さんから {site} に招待されました。次のリンクからパスワードを設定できます：",
+  "Einladung annehmen": "招待を承諾する",
+  "Der Link gilt 7 Tage.": "このリンクの有効期限は7日間です。",
+  "Dein Konto muss noch von einem Administrator freigeschaltet werden. Danach kannst du dich anmelden.": "アカウントはまだ管理者による有効化が必要です。有効化されるとログインできるようになります。",
+  "Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.": "この招待に心当たりがない場合は、このメールを無視してください。",
+  "Test-Mail von {site}": "{site} からのテストメール",
+  "der Mail-Versand von {site} funktioniert. Diese Test-Mail kannst du einfach löschen.": "{site} からのメール送信は正常に動作しています。このテストメールは削除してかまいません。",
+  "Links in Mails führen zu {url}": "メール内のリンクの宛先は {url} です"
+}

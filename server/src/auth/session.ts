@@ -22,6 +22,24 @@ export interface AuthUser {
   pageMounts: number[] | null;
   /** Sprache der Oberfläche, die diese Person gewählt hat (Kürzel); null = Standard (Deutsch) */
   uiLanguage: string | null;
+  /** Führungen durch die Oberfläche: werden sie angeboten, und welche hat diese Person schon gesehen */
+  tours: UserTours;
+}
+
+export interface UserTours {
+  offers: boolean;
+  seen: string[];
+}
+/** Kennung einer Führung (z. B. „pages“, „content-type“) */
+export const TOUR_ID = /^[a-z][a-z0-9-]{0,39}$/;
+/** So viele gesehene Führungen merkt sich ein Konto höchstens – die ältesten fallen heraus */
+export const MAX_SEEN_TOURS = 60;
+
+/** Gespeicherten Stand lesen; Kaputtes oder Unbekanntes zählt als „noch nichts gesehen, Angebote an“ */
+export function parseTours(raw: string | null): UserTours {
+  const v = parseJson<{ offers?: unknown; seen?: unknown }>(raw ?? '', {});
+  const seen = Array.isArray(v?.seen) ? v.seen.filter((id): id is string => typeof id === 'string' && TOUR_ID.test(id)) : [];
+  return { offers: v?.offers !== false, seen: [...new Set(seen)].slice(-MAX_SEEN_TOURS) };
 }
 
 /** Sprachen, in denen es die Oberfläche gibt */
@@ -36,8 +54,8 @@ export interface AuthContext {
 }
 
 export function loadAuthUser(db: DB, userId: number): AuthUser | null {
-  const user = db.prepare('SELECT id, email, name, is_active, ui_language FROM users WHERE id = ?').get(userId) as
-    | { id: number; email: string; name: string; is_active: number; ui_language: string | null }
+  const user = db.prepare('SELECT id, email, name, is_active, ui_language, tours FROM users WHERE id = ?').get(userId) as
+    | { id: number; email: string; name: string; is_active: number; ui_language: string | null; tours: string | null }
     | undefined;
   if (!user || !user.is_active) return null;
   const roles = db
@@ -62,6 +80,7 @@ export function loadAuthUser(db: DB, userId: number): AuthUser | null {
     permissions: [...permissions].sort(),
     pageMounts,
     uiLanguage: user.ui_language,
+    tours: parseTours(user.tours),
   };
 }
 

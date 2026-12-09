@@ -194,7 +194,7 @@ async function onCreated(page: Page) {
 
 <template>
   <div class="flex h-full">
-    <aside v-show="!(isVisual && visualTreeHidden)" class="relative shrink-0 border-r border-line bg-surface-2/70" :style="{ width: `${treeWidth}px` }">
+    <aside v-show="!(isVisual && visualTreeHidden)" data-tour="page-tree" class="relative shrink-0 border-r border-line bg-surface-2/70" :style="{ width: `${treeWidth}px` }">
       <PageTree
         :pages="pageStore.pages"
         :selected-id="selectedId"
