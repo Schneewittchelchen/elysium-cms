@@ -177,6 +177,14 @@ describe('Formulare per Mail', () => {
     expect(de.text).toContain('Datenschutz gelesen: Ja');
   });
 
+  it('takes addresses separated by semicolons, spaces or line breaks too', async () => {
+    // Wer mehrere Adressen eintippt, trennt sie nicht immer mit Komma
+    const { elementId } = await setup(true, { notifyEmail: 'info@example.com; team@example.com  jobs@example.com' });
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails.length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(t.mails.flatMap((m) => m.to.split(/,\s*/)).sort()).toEqual(['info@example.com', 'jobs@example.com', 'team@example.com']));
+  });
+
   it('a failing mail server keeps the submission', async () => {
     const tried: string[] = [];
     const { elementId } = await setup(true, {

@@ -36,6 +36,10 @@ const pos = ref({ top: 0, left: 0 });
 const last = ref(false);
 /** Der erste Schritt, der in diesem Durchlauf gezeigt wurde – davor gibt es kein „Zurück“ */
 const first = ref(-1);
+/** Schritte, die sich nicht zeigen ließen (Element fehlt, Ansicht nicht erreichbar) – sie zählen nicht mit */
+const skipped = ref(new Set<number>());
+const position = computed(() => tourState.index + 1 - [...skipped.value].filter((i) => i < tourState.index).length);
+const total = computed(() => tourState.steps.length - skipped.value.size);
 
 let target: HTMLElement | null = null;
 let frame = 0;
@@ -142,7 +146,11 @@ async function go(index: number, dir: 1 | -1) {
   for (let i = index; i >= 0 && i < tourState.steps.length; i += dir) {
     const ok = await prepare(i, my);
     if (my !== seq) return;
-    if (!ok) continue;
+    if (!ok) {
+      skipped.value.add(i);
+      continue;
+    }
+    skipped.value.delete(i);
     tourState.index = i;
     if (first.value < 0) first.value = i;
     busy.value = false;
@@ -262,6 +270,7 @@ function stop() {
   box.value = null;
   target = null;
   first.value = -1;
+  skipped.value = new Set();
 }
 
 watch(
@@ -312,7 +321,7 @@ onBeforeUnmount(() => {
         <div class="flex items-start gap-3">
           <!-- Schritt, Titel und Erklärung werden bei jedem Wechsel vorgelesen -->
           <div class="min-w-0 flex-1" aria-live="polite" aria-atomic="true">
-            <p class="text-[12.5px] font-medium text-ink-3">{{ `Schritt ${tourState.index + 1} von ${tourState.steps.length}` }}</p>
+            <p class="text-[12.5px] font-medium text-ink-3">{{ `Schritt ${position} von ${total}` }}</p>
             <h2 id="tour-title" class="mt-1 text-[17px] font-semibold tracking-[-0.01em]">{{ step.title }}</h2>
             <p class="mt-2 text-[14.5px] leading-relaxed text-ink-2">{{ step.text }}</p>
           </div>

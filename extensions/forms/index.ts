@@ -160,7 +160,8 @@ export default defineExtension({
     /** Adressen aus der Einstellung „Einsendungen per E-Mail an“: gültig, ohne doppelte, höchstens 5 */
     function recipients(warn = false): string[] {
       const list: string[] = [];
-      for (const part of String(settings().notifyEmail ?? '').split(',')) {
+      // Mit Komma gedacht – Strichpunkt, Leerzeichen und Zeilenumbruch trennen genauso
+      for (const part of String(settings().notifyEmail ?? '').split(/[,;\s]+/)) {
         const address = part.trim();
         if (!address) continue;
         if (!isMailAddress(address)) {
