@@ -126,6 +126,11 @@ export interface ContentTypeDef {
    * Einträge in ihrem eigenen Bereich). Bearbeiten, Papierkorb, Suche im Backend und MCP funktionieren weiter.
    */
   menu?: false;
+  /**
+   * Nur Datensatz-Typen aus Extensions: `'pages'` = geht nur über Seiten nach außen – als Verweis aus einem Element.
+   * Die Delivery-API liefert solche Einträge nicht einzeln, nicht als Liste und nicht in der Suche.
+   */
+  delivery?: 'pages';
   createdAt?: string;
   updatedAt?: string;
 }

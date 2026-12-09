@@ -51,12 +51,6 @@ export interface FieldDef {
   allowedTypes?: string[];
   /** Für „record“: Datensatz-Typ, auf den verwiesen wird */
   recordType?: string;
-  /**
-   * Nur im Backend: Der Wert wird gespeichert und ist im Backend (und für Extensions) lesbar, geht aber nie nach außen –
-   * nicht über die Delivery-API, nicht über Verweise auf Seiten, nicht in die Suche und nicht in den Titel eines
-   * Datensatzes. Z. B. für Empfänger-Adressen oder interne Notizen.
-   */
-  internal?: boolean;
 }
 
 const keySchema = z
@@ -83,7 +77,6 @@ const baseFieldSchema = z.object({
   maxItems: z.number().int().positive().max(500).optional(),
   allowedTypes: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,49}$/)).max(100).optional(),
   recordType: z.string().regex(/^[a-z][a-z0-9-]{1,49}$/).optional(),
-  internal: z.boolean().optional(),
 });
 
 export const fieldDefSchema = baseFieldSchema.extend({

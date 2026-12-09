@@ -38,6 +38,8 @@ const MAIL_ADDRESS = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(
 const isMailAddress = (s: string) => s.length <= 200 && MAIL_ADDRESS.test(s);
 /** Hierhin führen Mails und das Widget: gleich zu den Einsendungen */
 const SUBMISSIONS = '/ext/forms/einsendungen?tab=einsendungen';
+/** So viele Formulare passen in den Baustein „Benachrichtigung per Mail“ (Grenze für Felder eines Bausteins) */
+const MAX_RECIPIENT_FIELDS = 100;
 
 /** Aufbau eines Formulars (Datensatz-Typ – steht nicht unter „Datensätze“, sondern im eigenen Bereich) */
 const FORM_FIELDS: FieldDef[] = [
@@ -64,15 +66,8 @@ const FORM_FIELDS: FieldDef[] = [
   },
   { key: 'submitLabel', label: 'Text des Knopfs', type: 'text', maxLength: 40, placeholder: 'Absenden' },
   { key: 'success', label: 'Meldung nach dem Absenden', type: 'textarea', maxLength: 400, placeholder: 'Vielen Dank! Deine Nachricht ist angekommen.' },
-  {
-    key: 'notifyEmail',
-    label: 'Einsendungen per E-Mail an',
-    type: 'text',
-    maxLength: 1000,
-    internal: true, // Empfänger gehen nie nach außen
-    placeholder: 'info@example.com, team@example.com',
-    help: 'Optional, nur für dieses Formular: eine oder mehrere Adressen, durch Komma getrennt (höchstens 5). Leer lassen: Es gelten die Adressen aus den Einstellungen der Extension.',
-  },
+  // Empfänger stehen bewusst NICHT hier: Wer Formulare bearbeiten darf, soll Einsendungen nicht an sich umleiten
+  // können. Sie stehen in einer eigenen Tabelle und werden im Bereich „Formulare“ gepflegt (siehe „empfaenger“).
 ];
 
 interface FormField {
@@ -86,7 +81,6 @@ interface Form {
   name: string;
   fields: FormField[];
   success: string;
-  notifyEmail: string;
 }
 interface Entry {
   label: string;
@@ -153,6 +147,8 @@ export default defineExtension({
     const columns = (ctx.db.prepare("SELECT name FROM pragma_table_info('ext_forms_submissions')").all() as { name: string }[]).map((c) => c.name);
     if (!columns.includes('form_id')) ctx.db.exec('ALTER TABLE ext_forms_submissions ADD COLUMN form_id INTEGER');
     if (!columns.includes('form_name')) ctx.db.exec("ALTER TABLE ext_forms_submissions ADD COLUMN form_name TEXT NOT NULL DEFAULT ''");
+    // Eigene Empfänger je Formular – nicht am Formular selbst, damit nur pflegt, wer Einsendungen sehen darf
+    ctx.db.exec('CREATE TABLE IF NOT EXISTS ext_forms_recipients (form_id INTEGER PRIMARY KEY, emails TEXT NOT NULL)');
 
     const settings = () => ctx.settings<{ notifyUrl?: string; notifyEmail?: string; keepDays?: number }>();
     const keepDays = () => Math.min(Math.max(Math.round(Number(settings().keepDays) || DEFAULT_KEEP_DAYS), 1), 3650);
@@ -165,6 +161,8 @@ export default defineExtension({
       icon: 'Envelope',
       // Formulare stehen im eigenen Bereich „Formulare“ – nicht zusätzlich unter „Datensätze“
       menu: false,
+      // Nach außen nur über Seiten (im Element „Formular“) – keine öffentliche Liste aller Formulare, keine Suche
+      delivery: 'pages',
       fields: FORM_FIELDS,
     });
     ctx.registerContentType({
@@ -265,10 +263,10 @@ export default defineExtension({
         // Das gewählte Formular – nur veröffentlicht, nie der Arbeitsstand
         const rec = typeof data.form === 'number' ? ctx.content.records.published(data.form) : null;
         if (!rec || rec.type !== FORM_TYPE) return null;
-        form = { id: rec.id, name: str(rec.data.name).trim() || 'Formular', fields: cleanFields(rec.data.fields), success: str(rec.data.success), notifyEmail: str(rec.data.notifyEmail) };
+        form = { id: rec.id, name: str(rec.data.name).trim() || 'Formular', fields: cleanFields(rec.data.fields), success: str(rec.data.success) };
       } else {
         // Element aus Version 1.x, das die Umstellung nicht erfasst hat: Es nimmt weiter mit seinen eigenen Feldern an
-        form = { id: null, name: str(data.headline).trim() || 'Formular', fields: cleanFields(data.fields), success: str(data.success), notifyEmail: '' };
+        form = { id: null, name: str(data.headline).trim() || 'Formular', fields: cleanFields(data.fields), success: str(data.success) };
       }
       return form.fields.length ? { pageId: page.id, pageTitle: page.title, form } : null;
     }
@@ -300,11 +298,25 @@ export default defineExtension({
       }
       return list;
     }
+    /** Eigene Empfänger der Formulare (Formular-ID → gespeicherte Adressen) – ohne die gelöschter Formulare */
+    function ownRecipients(): Map<number, string> {
+      // Weg, wenn das Formular weder existiert noch im Papierkorb liegt (aus dem es zurückkommen kann)
+      ctx.db
+        .prepare(
+          `DELETE FROM ext_forms_recipients WHERE form_id NOT IN (SELECT id FROM records WHERE type_key = ?)
+             AND form_id NOT IN (SELECT json_extract(payload, '$.row.id') FROM trash WHERE kind = 'record')`,
+        )
+        .run(FORM_TYPE);
+      return new Map((ctx.db.prepare('SELECT form_id, emails FROM ext_forms_recipients').all() as { form_id: number; emails: string }[]).map((r) => [r.form_id, r.emails]));
+    }
     /** Empfänger: die eigenen Adressen des Formulars, wenn es gültige hat – sonst die aus den Einstellungen */
     const recipients = (form: Form | null, warn = false) => {
-      const own = form ? addresses(form.notifyEmail, warn) : [];
+      const row = form?.id ? (ctx.db.prepare('SELECT emails FROM ext_forms_recipients WHERE form_id = ?').get(form.id) as { emails: string } | undefined) : undefined;
+      const own = row ? addresses(row.emails, warn) : [];
       return own.length ? own : addresses(settings().notifyEmail, warn);
     };
+    /** Empfänger pflegen: nur mit dem Recht für Einsendungen und für den ganzen Seitenbaum (sie bekommen alle Einsendungen) */
+    const mayEditRecipients = (user: { can(p: string): boolean; pageAllowed(pageId: number | null): boolean }) => user.can(permission) && user.pageAllowed(null);
 
     /** Einsendung per Mail – je Sprache der Empfänger eine Mail. Fehler landen im Protokoll, die Einsendung bleibt. */
     async function mailOut(form: Form, page: string, fields: MailEntry[]) {
@@ -437,6 +449,8 @@ export default defineExtension({
       },
     });
 
+    const formName = (r: { title: string; data: Record<string, unknown> }) => str(r.data.name).trim() || r.title;
+
     /** Reiter „Formulare“: alle Formulare, wo sie stehen, und der Weg zu einem neuen */
     function formsTab(user: { can(p: string): boolean; pageAllowed(pageId: number | null): boolean }): ModuleBlock[] {
       const list = ctx.content.records.list(FORM_TYPE);
@@ -487,7 +501,7 @@ export default defineExtension({
         });
         return blocks;
       }
-      blocks.push({
+      const table: ModuleBlock = {
         type: 'table',
         columns: [
           { key: 'name', label: 'Name' },
@@ -496,9 +510,28 @@ export default defineExtension({
           { key: 'state', label: 'Stand' },
         ],
         rows: list
-          .map((r) => ({ id: r.id, _to: `/records/${FORM_TYPE}/${r.id}`, name: str(r.data.name).trim() || r.title, fields: Array.isArray(r.data.fields) ? r.data.fields.length : 0, pages: pagesText(r.id), state: state(r) }))
+          .map((r) => ({ id: r.id, _to: `/records/${FORM_TYPE}/${r.id}`, name: formName(r), fields: Array.isArray(r.data.fields) ? r.data.fields.length : 0, pages: pagesText(r.id), state: state(r) }))
           .sort((a, b) => a.name.localeCompare(b.name, 'de')),
-      });
+      };
+      blocks.push(table);
+      if (mayEditRecipients(user)) {
+        const own = ownRecipients();
+        const sorted = [...list].sort((a, b) => formName(a).localeCompare(formName(b), 'de')).slice(0, MAX_RECIPIENT_FIELDS);
+        blocks.push({
+          type: 'form',
+          title: 'Benachrichtigung per Mail',
+          action: 'empfaenger',
+          submitLabel: 'Adressen speichern',
+          fields: sorted.map((r) => ({
+            key: `form${r.id}`,
+            label: formName(r).slice(0, 100),
+            type: 'text' as const,
+            maxLength: 1000,
+            placeholder: 'Leer: Adressen aus den Einstellungen der Extension',
+          })),
+          values: Object.fromEntries(sorted.map((r) => [`form${r.id}`, own.get(r.id) ?? ''])),
+        });
+      }
       return blocks;
     }
 
@@ -506,15 +539,21 @@ export default defineExtension({
     function submissionsTab(user: { pageAllowed(pageId: number | null): boolean }): { blocks: ModuleBlock[]; unread: number } {
       const rows = (ctx.db.prepare('SELECT * FROM ext_forms_submissions ORDER BY id DESC LIMIT 200').all() as Row[]).filter((r) => mine(user, r.page_id));
       const unread = rows.filter((r) => !r.is_read).length;
-      const to = recipients(null);
-      // Adressen eingetragen, aber keine gültig: sonst ginge still keine Mail raus
-      const mailed = !to.length
-        ? String(settings().notifyEmail ?? '').trim()
-          ? [{ label: 'Benachrichtigung', value: 'Adresse ungültig', hint: 'Keine der eingetragenen Adressen ist gültig – bitte die Adressen prüfen (Extensions → Formulare).' }]
-          : []
-        : ctx.mail.available()
-          ? [{ label: 'Benachrichtigung', value: to.join(', ') }]
-          : [{ label: 'Benachrichtigung', value: 'Mail-Versand aus', hint: 'Adressen sind eingetragen, aber der Mail-Versand ist nicht eingerichtet oder ausgeschaltet (Einstellungen → E-Mail).' }];
+      const to = addresses(settings().notifyEmail);
+      const perForm = [...ownRecipients().values()].filter((emails) => addresses(emails).length).length;
+      const perFormHint = perForm ? `${perForm} ${perForm === 1 ? 'Formular schickt' : 'Formulare schicken'} an eigene Adressen (Reiter „Formulare“).` : '';
+      // Was hier steht, muss stimmen – auch wenn nur einzelne Formulare eigene Adressen haben
+      const mailed =
+        (to.length || perForm) && !ctx.mail.available()
+          ? [{ label: 'Benachrichtigung', value: 'Mail-Versand aus', hint: 'Adressen sind eingetragen, aber der Mail-Versand ist nicht eingerichtet oder ausgeschaltet (Einstellungen → E-Mail).' }]
+          : to.length
+            ? [{ label: 'Benachrichtigung', value: to.join(', '), ...(perFormHint ? { hint: perFormHint } : {}) }]
+            : String(settings().notifyEmail ?? '').trim()
+              ? // Adressen eingetragen, aber keine gültig: sonst ginge still keine Mail raus
+                [{ label: 'Benachrichtigung', value: 'Adresse ungültig', hint: `Keine der eingetragenen Adressen ist gültig – bitte die Adressen prüfen (Extensions → Formulare).${perFormHint ? ` ${perFormHint}` : ''}` }]
+              : perForm
+                ? [{ label: 'Benachrichtigung', value: 'Nur einzelne Formulare', hint: perFormHint }]
+                : [];
       const blocks: ModuleBlock[] = [
         {
           type: 'stats',
@@ -573,6 +612,27 @@ export default defineExtension({
         };
       },
       actions: {
+        empfaenger: ({ values, user }) => {
+          if (!mayEditRecipients(user)) throw ctx.reject('Empfänger pflegt, wer Einsendungen im ganzen Seitenbaum sehen darf.');
+          const save = ctx.db.prepare('INSERT INTO ext_forms_recipients (form_id, emails) VALUES (?, ?) ON CONFLICT(form_id) DO UPDATE SET emails = excluded.emails');
+          const remove = ctx.db.prepare('DELETE FROM ext_forms_recipients WHERE form_id = ?');
+          const changes: (() => void)[] = [];
+          for (const r of ctx.content.records.list(FORM_TYPE)) {
+            const raw = values[`form${r.id}`];
+            if (raw === undefined) continue;
+            const parts = String(raw ?? '')
+              .split(/[,;\s]+/)
+              .map((p) => p.trim())
+              .filter(Boolean);
+            const wrong = parts.find((p) => !isMailAddress(p));
+            if (wrong) throw ctx.reject(`„${shorten(wrong, 80)}“ ist keine gültige E-Mail-Adresse (Formular „${formName(r)}“).`);
+            const list = addresses(parts.join(','));
+            if (new Set(parts.map((p) => p.toLowerCase())).size > MAX_RECIPIENTS) throw ctx.reject(`Höchstens ${MAX_RECIPIENTS} Adressen je Formular (Formular „${formName(r)}“).`);
+            changes.push(list.length ? () => save.run(r.id, list.join(', ')) : () => remove.run(r.id));
+          }
+          ctx.db.transaction(() => changes.forEach((c) => c()))();
+          return { message: 'Adressen gespeichert.' };
+        },
         gelesen: ({ row, user }) => {
           assertReader(user);
           ctx.db.prepare('UPDATE ext_forms_submissions SET is_read = 1 - is_read WHERE id = ?').run(ownRow(user, row));

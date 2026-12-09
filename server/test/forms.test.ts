@@ -26,6 +26,10 @@ const FORM_TYPE = 'formular-vorlage';
 interface Block {
   type: string;
   text?: string;
+  title?: string;
+  action?: string;
+  fields?: { key: string; label: string; type: string; placeholder?: string }[];
+  values?: Record<string, unknown>;
   items?: { label: string; value?: unknown; hint?: string; to?: string; action?: string }[];
   columns?: { key: string; label: string }[];
   rows?: { id: number; _to?: string; page: string; form: string; content: string; state: string; name: string; fields: number; pages: string }[];
@@ -40,6 +44,13 @@ const tab = async (key: string, cookie = t.token) => (await view(cookie)).tabs.f
 /** Tabelle der Einsendungen bzw. der Formulare */
 const rows = async (key = 'einsendungen') => (await tab(key))!.find((b) => b.type === 'table')?.rows ?? [];
 const stats = async () => (await tab('einsendungen'))![0]!.items!;
+/** Empfänger je Formular speichern (Reiter „Formulare“, „Benachrichtigung per Mail“) */
+const recipients = (values: Record<string, string>, cookie = t.token) => api('POST', `${MODULE}/actions/empfaenger`, { values }, cookie);
+async function user(email: string, permissions: string[], pageMounts: number[] = []) {
+  const role = (await api('POST', '/api/admin/roles', { name: email, permissions, pageMounts })).json() as { id: number };
+  expect((await api('POST', '/api/admin/users', { name: email, email, password: 'auch-geheim-456', roleIds: [role.id] })).statusCode).toBe(200);
+  return t.login(email, 'auch-geheim-456');
+}
 const FIELDS = [
   { label: 'Name', type: 'text', required: true },
   { label: 'E-Mail', type: 'email', required: true },
@@ -307,17 +318,19 @@ describe('Formulare als eigene Einträge', () => {
   const formular = async (p: string) => (await deliver(p)).elements.find((e) => e.type === 'formular')!.data;
 
   it('liefert Felder, Knopf und Meldung des gewählten Formulars oben im Element aus – wie bisher', async () => {
-    const { elementId, formId } = await setup(true, undefined, { submitLabel: 'Abschicken', notifyEmail: 'intern@example.com' });
+    const { elementId, formId } = await setup(true, undefined, { submitLabel: 'Abschicken' });
     const data = await formular('/kontakt');
     expect(data.headline).toBe('Schreib uns');
     expect((data.fields as unknown[]).map((f) => ({ ...(f as object), _uid: undefined }))).toEqual(FIELDS.map((f) => ({ ...f, _uid: undefined })));
     expect(data.submitLabel).toBe('Abschicken');
     expect(data.success).toBe('Danke, wir melden uns!');
-    // Die Quelle steht daneben – ohne die Empfänger-Adressen, die gehen nie nach außen
+    // Die Quelle steht daneben
     expect(data.form).toMatchObject({ id: formId, type: FORM_TYPE, title: 'Kontaktformular' });
-    expect((data.form as { data: Record<string, unknown> }).data).not.toHaveProperty('notifyEmail');
-    expect((await t.app.inject({ method: 'GET', url: '/page/kontakt' })).body).not.toContain('intern@example.com');
-    expect((await t.app.inject({ method: 'GET', url: `/api/delivery/records/${FORM_TYPE}/${formId}` })).body).not.toContain('intern@example.com');
+    // Formulare gehen nur über Seiten nach außen: nicht als Liste, nicht einzeln, nicht in der Suche
+    expect((await t.app.inject({ method: 'GET', url: `/api/delivery/records/${FORM_TYPE}/${formId}` })).statusCode).toBe(404);
+    expect((await t.app.inject({ method: 'GET', url: `/api/delivery/records/${FORM_TYPE}` })).statusCode).toBe(404);
+    const found = (await t.app.inject({ method: 'GET', url: '/api/delivery/search?q=Kontaktformular' })).json() as { results: { kind: string }[] };
+    expect(found.results.filter((r) => r.kind === 'record')).toEqual([]);
 
     // Unveröffentlichte Änderungen am Formular bleiben draußen – auch beim Absenden
     const changed = await api('PATCH', `/api/admin/records/${formId}`, { data: { name: 'Kontaktformular', fields: [...FIELDS, { label: 'Telefon', type: 'tel', required: true }], success: 'Neu!' } });
@@ -327,8 +340,9 @@ describe('Formulare als eigene Einträge', () => {
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toEqual({ ok: true, message: 'Danke, wir melden uns!' });
 
-    // Zurückgezogen: nichts zum Ausfüllen, nichts wird angenommen
-    expect((await api('POST', `/api/admin/records/${formId}/unpublish`, {})).statusCode).toBe(200);
+    // Nicht (mehr) veröffentlicht – z. B. nach der Umstellung auf einer Seite, die noch nicht erreichbar war: nichts zum
+    // Ausfüllen, nichts wird angenommen
+    t.ctx.db.prepare("UPDATE records SET status = 'draft', published_data = NULL WHERE id = ?").run(formId);
     expect(await formular('/kontakt')).toMatchObject({ form: null, fields: [], submitLabel: null, success: null });
     expect((await submit(elementId, GOOD, '198.51.100.30')).statusCode).toBe(404);
   });
@@ -354,17 +368,68 @@ describe('Formulare als eigene Einträge', () => {
   });
 
   it('schickt Einsendungen an die Adressen des Formulars – ohne eigene an die aus den Einstellungen', async () => {
-    const { elementId, formId } = await setup(true, { notifyEmail: 'info@example.com' }, { notifyEmail: 'vertrieb@example.com; Vertrieb@example.com' });
+    const { elementId, formId } = await setup(true, { notifyEmail: 'info@example.com' });
+    const key = `form${formId}`;
+    const block = (await tab('formulare'))!.find((b) => b.type === 'form')!;
+    expect(block).toMatchObject({ title: 'Benachrichtigung per Mail', action: 'empfaenger' });
+    expect(block.fields).toEqual([expect.objectContaining({ key, label: 'Kontaktformular', type: 'text' })]);
+    expect(block.fields![0]!.placeholder).toContain('Einstellungen');
+
+    // Geprüft wie in den Einstellungen: gültige Adressen, höchstens 5
+    expect((await recipients({ [key]: 'kaputt' })).statusCode).toBe(422);
+    expect((await recipients({ [key]: 'a@example.com, b@example.com, c@example.com, d@example.com, e@example.com, f@example.com' })).statusCode).toBe(422);
+    const saved = await recipients({ [key]: 'vertrieb@example.com; Vertrieb@example.com' });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect((await tab('formulare'))!.find((b) => b.type === 'form')!.values).toEqual({ [key]: 'vertrieb@example.com' });
+    expect(await stats()).toContainEqual({ label: 'Benachrichtigung', value: 'info@example.com', hint: '1 Formular schickt an eigene Adressen (Reiter „Formulare“).' });
+
     expect((await submit(elementId, GOOD)).statusCode).toBe(200);
     await vi.waitFor(() => expect(t.mails).toHaveLength(1));
     expect(t.mails[0]!.to).toBe('vertrieb@example.com');
 
-    // Nur ungültige Adressen am Formular: wie ohne – die Einstellungen gelten
-    expect((await api('PATCH', `/api/admin/records/${formId}`, { data: { name: 'Kontaktformular', fields: FIELDS, success: 'Danke, wir melden uns!', notifyEmail: 'kaputt' } })).statusCode).toBe(200);
-    expect((await api('POST', `/api/admin/records/${formId}/publish`, {})).statusCode).toBe(200);
+    // Leer: Es gelten wieder die Adressen aus den Einstellungen
+    expect((await recipients({ [key]: '' })).statusCode).toBe(200);
     expect((await submit(elementId, GOOD, '198.51.100.32')).statusCode).toBe(200);
     await vi.waitFor(() => expect(t.mails).toHaveLength(2));
     expect(t.mails[1]!.to).toBe('info@example.com');
+
+    // Gelöschte Formulare nehmen ihre Adressen mit
+    const other = await createForm({ name: 'Rückruf', fields: FIELDS });
+    expect((await recipients({ [key]: '', [`form${other}`]: 'rueckruf@example.com' })).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/records/${other}`)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/trash/${(t.ctx.db.prepare("SELECT id FROM trash WHERE kind = 'record'").get() as { id: number }).id}`)).statusCode).toBe(200);
+    await view();
+    expect(t.ctx.db.prepare('SELECT form_id FROM ext_forms_recipients').all()).toEqual([]);
+  });
+
+  it('Empfänger stehen nicht am Formular: Wer Formulare bearbeitet, kann keine Einsendungen an sich umleiten', async () => {
+    const { elementId, formId } = await setup(true, { notifyEmail: 'info@example.com' });
+    const produkte = await pageByPath('/produkte');
+    const editor = await user('ed@example.com', ['pages.view', 'pages.edit', 'records.edit', 'records.publish'], [produkte.id]);
+    const patched = await api('PATCH', `/api/admin/records/${formId}`, { data: { name: 'Kontaktformular', fields: FIELDS, notifyEmail: 'angreifer@example.com' } }, editor);
+    expect(patched.statusCode, patched.body).toBe(200);
+    expect((patched.json() as { data: Record<string, unknown> }).data).not.toHaveProperty('notifyEmail');
+    expect((await api('POST', `/api/admin/records/${formId}/publish`, {}, editor)).statusCode).toBe(200);
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(1));
+    expect(t.mails[0]!.to).toBe('info@example.com');
+
+    // Die Empfänger pflegt nur, wer Einsendungen sehen darf – und zwar für den ganzen Seitenbaum
+    const key = `form${formId}`;
+    expect((await view(editor)).tabs.find((x) => x.key === 'formulare')!.blocks.some((b) => b.type === 'form')).toBe(false);
+    expect((await recipients({ [key]: 'angreifer@example.com' }, editor)).statusCode).toBe(422);
+    const area = await user('bereich@example.com', ['pages.view', 'records.edit', 'ext.forms.view'], [produkte.id]);
+    expect((await view(area)).tabs.find((x) => x.key === 'formulare')!.blocks.some((b) => b.type === 'form')).toBe(false);
+    expect((await recipients({ [key]: 'angreifer@example.com' }, area)).statusCode).toBe(422);
+    expect(t.ctx.db.prepare('SELECT * FROM ext_forms_recipients').all()).toEqual([]);
+  });
+
+  it('weist auf den ausgeschalteten Mail-Versand hin, auch wenn nur Formulare eigene Adressen haben', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const formId = await createForm({ name: 'Kontaktformular', fields: FIELDS });
+    expect((await recipients({ [`form${formId}`]: 'vertrieb@example.com' })).statusCode).toBe(200);
+    expect(await stats()).toContainEqual(expect.objectContaining({ label: 'Benachrichtigung', value: 'Mail-Versand aus' }));
   });
 
   it('öffnet bei neuen Einsendungen den Reiter „Einsendungen“, sonst „Formulare“', async () => {
@@ -396,11 +461,6 @@ describe('Formulare als eigene Einträge', () => {
     const { elementId } = await setup();
     expect((await submit(elementId, GOOD)).statusCode).toBe(200);
     const sub = t.ctx.db.prepare('SELECT id FROM ext_forms_submissions').get() as { id: number };
-    const user = async (email: string, permissions: string[], pageMounts: number[] = []) => {
-      const role = (await api('POST', '/api/admin/roles', { name: email, permissions, pageMounts })).json() as { id: number };
-      expect((await api('POST', '/api/admin/users', { name: email, email, password: 'auch-geheim-456', roleIds: [role.id] })).statusCode).toBe(200);
-      return t.login(email, 'auch-geheim-456');
-    };
     const editor = await user('red@example.com', ['pages.view', 'pages.edit', 'records.edit']);
     expect(((await api('GET', '/api/admin/modules', undefined, editor)).json() as { key: string }[]).map((m) => m.key)).toEqual(['einsendungen']);
     expect((await view(editor)).tabs.map((x) => x.key)).toEqual(['formulare']);

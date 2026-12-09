@@ -288,9 +288,10 @@ const ablage = defineExtension({
       key: 'notiz',
       name: 'Notiz',
       menu: false,
+      delivery: 'pages',
       fields: [
         { key: 'titel', label: 'Titel', type: 'text', required: true },
-        { key: 'intern', label: 'Nur intern', type: 'text', internal: true },
+        { key: 'intern', label: 'Notiz', type: 'text' },
       ],
     });
     ctx.registerContentType({ key: 'notiz-zeigen', name: 'Notiz zeigen', fields: [{ key: 'notiz', label: 'Notiz', type: 'record', recordType: 'notiz' }] });
@@ -390,7 +391,7 @@ describe('Reiter, Links und eigene Ablage', () => {
     expect((await api('POST', `${MOD}/actions/merken`, { values: { titel: 'x' } }, none)).statusCode).toBe(403);
   });
 
-  it('hält eigene Datensätze aus der Liste „Datensätze“ heraus – bearbeiten, ausliefern und finden geht weiter', async () => {
+  it('hält eigene Datensätze aus der Liste „Datensätze“ heraus und liefert sie nur über Seiten aus', async () => {
     await start();
     const types = (await api('GET', '/api/admin/record-types')).json() as { key: string }[];
     expect(types.map((x) => x.key)).not.toContain('notiz');
@@ -405,20 +406,17 @@ describe('Reiter, Links und eigene Ablage', () => {
     // Im Backend sichtbar …
     expect(((await api('GET', `/api/admin/records/${id}`)).json() as { data: { intern: string } }).data.intern).toBe('geheime-notiz@example.com');
 
-    // … nach außen nie: weder einzeln noch in der Liste, nicht über einen Verweis auf einer Seite und nicht in der Suche
-    const single = await t.app.inject({ method: 'GET', url: `/api/delivery/records/notiz/${id}` });
-    expect(single.statusCode).toBe(200);
-    expect(single.json().data).toEqual({ titel: 'Termin Zahnarzt' });
-    expect((await t.app.inject({ method: 'GET', url: '/api/delivery/records/notiz' })).body).not.toContain('geheime-notiz');
+    // Nach außen nur als Verweis von einer Seite: nicht einzeln, nicht in der Liste, nicht in der Suche
+    expect((await t.app.inject({ method: 'GET', url: `/api/delivery/records/notiz/${id}` })).statusCode).toBe(404);
+    expect((await t.app.inject({ method: 'GET', url: '/api/delivery/records/notiz' })).statusCode).toBe(404);
+    expect((await t.app.inject({ method: 'GET', url: '/api/delivery/search?q=Zahnarzt' })).json().total).toBe(0);
     const page = (await api('POST', '/api/admin/pages', { title: 'Notizen', slug: 'notizen', parentId: null })).json() as { id: number };
     expect((await api('POST', `/api/admin/pages/${page.id}/elements`, { type: 'notiz-zeigen', data: { notiz: id } })).statusCode).toBe(200);
     expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
     const delivered = await t.app.inject({ method: 'GET', url: '/page/notizen' });
     expect(delivered.statusCode).toBe(200);
     expect(delivered.body).toContain('Termin Zahnarzt');
-    expect(delivered.body).not.toContain('geheime-notiz');
-    expect((await t.app.inject({ method: 'GET', url: '/api/delivery/search?q=geheime' })).json().total).toBe(0);
-    expect((await t.app.inject({ method: 'GET', url: '/api/delivery/types.ts' })).body).not.toContain('intern');
+    expect(delivered.body).toContain('geheime-notiz@example.com');
 
     // Veröffentlichter Stand für Extensions: ohne offene Änderungen
     expect((await api('PATCH', `/api/admin/records/${id}`, { data: { titel: 'Termin verschoben' } })).statusCode).toBe(200);

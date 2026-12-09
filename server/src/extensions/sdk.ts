@@ -391,6 +391,12 @@ export interface ExtensionContentType {
    * `/records/<typ>/new`), Verweis-Felder, Papierkorb, Suche im Backend, Delivery-API und MCP bleiben, wie sie sind.
    */
   menu?: boolean;
+  /**
+   * Nur für `registerRecordType`: `'pages'` = Einträge gehen nur über Seiten nach außen – als Verweis aus einem Element
+   * (z. B. ein Formular, das eine Seite auswählt). Die Delivery-API liefert sie nicht einzeln
+   * (`/api/delivery/records/<typ>/<id>`), nicht als Liste und nicht in der Suche. Ohne Angabe: wie alle Datensätze.
+   */
+  delivery?: 'pages';
 }
 
 /**

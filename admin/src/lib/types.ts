@@ -35,8 +35,6 @@ export interface FieldDef {
   allowedTypes?: string[];
   /** Für „record“: Datensatz-Typ, auf den verwiesen wird */
   recordType?: string;
-  /** Nur im Backend – wird nie ausgeliefert */
-  internal?: boolean;
 }
 
 export interface User {
