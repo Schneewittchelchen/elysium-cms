@@ -217,6 +217,27 @@ describe('mail settings API', () => {
     expect((await t.req({ method: 'GET', url: '/api/meta' })).json().mail).toBe(false);
   });
 
+  it('refuses addresses of internal services of the server as mail server', async () => {
+    // Etwa die Metadaten-Adresse eines Cloud-Anbieters: Dorthin soll auch der Mail-Versand keine Verbindung aufbauen
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    for (const host of ['169.254.169.254', '[fd00:ec2::254]', '100.100.100.200']) {
+      const res = await put(t, { ...BODY, host });
+      expect(res.statusCode, host).toBe(400);
+      expect(res.json().message, host).toBe('Diese Adresse ist als Mail-Server gesperrt (interne Dienste des Servers).');
+    }
+    expect(t.ctx.settings.get('mail', null)).toBeNull();
+    // Von Hand gespeichert: gilt als nicht eingerichtet, und gesendet wird nichts
+    t.ctx.settings.set('mail', { ...BODY, host: '169.254.169.254' });
+    expect((await get(t)).json()).toMatchObject({ configured: false, available: false });
+    const err = (await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }, { evenIfOff: true }).catch((e: unknown) => e)) as { message: string; refused: boolean };
+    expect(err.message).toBe('Diese Adresse ist als Mail-Server gesperrt (interne Dienste des Servers).');
+    expect(err.refused).toBe(true);
+    expect(t.mails).toHaveLength(0);
+    // Der eigene Rechner und das interne Netz bleiben erlaubt – dort stehen Mail-Server häufig
+    expect((await put(t, { ...BODY, host: '10.0.0.5' })).statusCode).toBe(200);
+    expect((await put(t, { ...BODY, host: '127.0.0.1', port: 1025, security: 'none', user: null, password: null })).statusCode).toBe(200);
+  });
+
   it('meta reports mail only when complete', async () => {
     t = await createTestApp({ config: { publicUrl: undefined } });
     const meta = async () => (await t!.req({ method: 'GET', url: '/api/meta' })).json().mail;

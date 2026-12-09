@@ -140,6 +140,7 @@
  "Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.": "Signing in to the mail server failed – check the sign-in details.",
  "Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.": "Signing in to the mail server is not possible – the password or key is missing.",
  "Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.": "The provider rejects the sender address – the address or its domain is not confirmed there yet.",
+ "Diese Adresse ist als Mail-Server gesperrt (interne Dienste des Servers).": "This address is blocked as a mail server (internal services of the server).",
  "Mit der Adresse zum Ausprobieren gehen Mails nur an dich selbst – für andere Empfänger muss die eigene Domain beim Anbieter bestätigt sein.": "With the address for trying things out, emails only reach yourself – for other recipients your own domain must be confirmed with the provider.",
  "Mail-Server nicht erreichbar – Server und Port prüfen.": "Mail server not reachable – check the server and port.",
  "Zertifikat des Mail-Servers ist ungültig.": "The mail server’s certificate is invalid.",

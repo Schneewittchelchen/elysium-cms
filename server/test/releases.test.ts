@@ -150,7 +150,17 @@ describe('Veröffentlichungen', () => {
     expect(seen.items.find((i) => i.id === b)).toMatchObject({ hidden: true, title: 'Seite außerhalb deines Bereichs' });
     expect((await api('POST', `/api/admin/releases/${id}/publish`, {}, lea)).statusCode).toBe(403);
     expect((await api('POST', `/api/admin/releases/${id}/schedule`, { publishAt: new Date(Date.now() + 60_000).toISOString() }, lea)).statusCode).toBe(403);
+    // … und sie benennt sie nicht um: Die Planung für fremde Bereiche ändert nur, wer dort arbeiten darf
+    const renamed = await api('PATCH', `/api/admin/releases/${id}`, { name: 'Leas Werk', note: 'geändert' }, lea);
+    expect(renamed.statusCode).toBe(403);
+    expect(((await api('GET', `/api/admin/releases/${id}`)).json() as { name: string }).name).toBe('Gemischt');
+    // In welcher Veröffentlichung eine fremde Seite steckt, erfährt sie nicht
+    expect((await api('GET', `/api/admin/releases/for/page/${b}`)).json()).toHaveLength(1);
+    expect((await api('GET', `/api/admin/releases/for/page/${b}`, undefined, lea)).json()).toEqual([]);
+    expect((await api('GET', `/api/admin/releases/for/page/${a}`, undefined, lea)).json()).toHaveLength(1);
     await api('POST', `/api/admin/releases/${id}/items/remove`, { kind: 'page', id: b });
+    // Ohne fremde Seite darin geht beides
+    expect((await api('PATCH', `/api/admin/releases/${id}`, { note: 'nur Bereich A' }, lea)).statusCode).toBe(200);
     expect((await api('POST', `/api/admin/releases/${id}/publish`, {}, lea)).statusCode).toBe(200);
 
     // Eine geplante Veröffentlichung ändert oder löscht nur, wer veröffentlichen darf

@@ -1,7 +1,9 @@
+import net from 'node:net';
 import nodemailer from 'nodemailer';
 import type { AppConfig } from '../config';
 import type { SettingsService } from './settings';
 import { badRequest } from '../lib/errors';
+import { classifyIp } from '../lib/net';
 
 /** Verschlüsselung zum Mail-Server: STARTTLS (meist Port 587), TLS von Anfang an (meist 465) oder keine (nur lokal) */
 export type MailSecurity = 'starttls' | 'tls' | 'none';
@@ -56,6 +58,7 @@ export class MailError extends Error {
   }
 }
 
+const BLOCKED_HOST = 'Diese Adresse ist als Mail-Server gesperrt (interne Dienste des Servers).';
 const PLAIN_TEXT_REMOTE = 'Ohne Verschlüsselung nur an einen lokalen Mail-Server (z. B. Mailpit) – sonst STARTTLS oder TLS wählen.';
 const MESSAGES = {
   notConfigured: 'Der Mail-Versand ist nicht eingerichtet.',
@@ -88,8 +91,22 @@ export function refusesPlainText(cfg: Pick<SmtpConfig, 'host' | 'security'>): bo
   return cfg.security === 'none' && !isLocalHost(cfg.host);
 }
 
-/** Unverschlüsselt nur zu einem lokalen Mail-Server – sonst gingen Passwort und Links im Klartext durchs Netz */
+/**
+ * Adresse, an der interne Dienste des Servers lauschen (z. B. die Metadaten eines Cloud-Anbieters) – dorthin baut auch
+ * der Mail-Versand keine Verbindung auf. Der eigene Rechner und das interne Netz bleiben erlaubt: Dort stehen
+ * Mail-Server häufig. Geprüft wird die eingetragene Adresse, kein Name, der erst aufgelöst werden müsste.
+ */
+export function blockedMailHost(host: string): boolean {
+  const h = host.trim().replace(/^\[(.*)\]$/, '$1');
+  return net.isIP(h) !== 0 && classifyIp(h) === 'blocked';
+}
+
+/**
+ * Unverschlüsselt nur zu einem lokalen Mail-Server – sonst gingen Passwort und Links im Klartext durchs Netz. Und nie
+ * an Adressen interner Dienste des Servers.
+ */
 export function validateSmtp(cfg: Pick<SmtpConfig, 'host' | 'security'>): void {
+  if (blockedMailHost(cfg.host)) throw badRequest(BLOCKED_HOST);
   if (refusesPlainText(cfg)) throw badRequest(PLAIN_TEXT_REMOTE);
 }
 
@@ -212,7 +229,7 @@ export class MailService {
    */
   configured(): boolean {
     const smtp = this.smtp();
-    return !!smtp && !refusesPlainText(smtp) && !lacksPassword(smtp) && !!this.baseUrl();
+    return !!smtp && !refusesPlainText(smtp) && !blockedMailHost(smtp.host) && !lacksPassword(smtp) && !!this.baseUrl();
   }
 
   /** Schalter „Mails senden“ – gilt auch, wenn die SMTP-Werte aus der Umgebung kommen; fehlt er, ist der Versand an */
@@ -236,7 +253,7 @@ export class MailService {
     try {
       validateSmtp(cfg);
     } catch (err) {
-      throw new MailError(PLAIN_TEXT_REMOTE, { cause: err, refused: true });
+      throw new MailError(err instanceof Error && err.message === BLOCKED_HOST ? BLOCKED_HOST : PLAIN_TEXT_REMOTE, { cause: err, refused: true });
     }
     // Die Anmeldung könnte nur scheitern – und der Mail-Server antwortete darauf mit nichts, das weiterhilft
     if (lacksPassword(cfg)) throw new MailError(MESSAGES.noPassword, { refused: true });
