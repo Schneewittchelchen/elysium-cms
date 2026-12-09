@@ -491,7 +491,7 @@ export default defineExtension({
         const rest = others ? `${others} ${others === 1 ? 'Seite in einem anderen Bereich' : 'Seiten in anderen Bereichen'}` : '';
         return [titles.join(', '), rest].filter(Boolean).join(' und ') || 'noch auf keiner Seite';
       };
-      const state = (r: (typeof list)[number]) => (r.status !== 'published' ? 'Entwurf' : r.contentChanged ? 'Änderungen offen' : 'Live');
+      const state = (r: (typeof list)[number]) => (r.status !== 'published' ? 'Entwurf' : r.contentChanged ? 'Live · Änderungen offen' : 'Live');
       const blocks: ModuleBlock[] = [];
       if (user.can('records.edit')) blocks.push({ type: 'actions', items: [{ to: `/records/${FORM_TYPE}/new`, label: 'Neues Formular', primary: true }] });
       if (!list.length) {

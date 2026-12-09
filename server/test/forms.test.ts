@@ -588,7 +588,9 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
     // Element: Arbeitsstand und veröffentlichter Stand zeigen auf das Formular; „Änderungen offen“ bleibt, wie es war
     const work = JSON.parse((t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(s.kontaktEl) as { data: string }).data) as Record<string, unknown>;
     expect(work).toEqual({ headline: 'Schreib uns', form: kontaktForm!.id });
-    expect(changed(s.kontakt.id)).toBe(1);
+    // Die offene Änderung steckt jetzt im Formular: Die Seite selbst hat nichts mehr offen, der Bereich zeigt es am Formular
+    expect(changed(s.kontakt.id)).toBe(0);
+    expect((await rows('formulare')).find((r) => r.name === 'Schreib uns')).toMatchObject({ state: 'Live · Änderungen offen' });
     expect(versions(s.kontakt.id)).toBe(s.kontaktVersions + 1);
     expect(changed(s.produkte.id)).toBe(0);
 
@@ -659,6 +661,43 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
     expect((live.form as { title: string }).title).toBe('Schreib uns');
     expect(live.fields).toHaveLength(2);
     expect(JSON.parse((t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(s.kontaktEl) as { data: string }).data)).not.toHaveProperty('fields');
+  });
+
+  it('veröffentlicht ein Formular nur, wenn Besucher es bisher sehen konnten', async () => {
+    const s = await legacySite();
+    // Veröffentlicht, aber unter einer nicht veröffentlichten Seite: für Besucher nicht erreichbar
+    const parent = (await api('POST', '/api/admin/pages', { title: 'Intern', slug: 'intern', parentId: null })).json() as { id: number };
+    const child = (await api('POST', '/api/admin/pages', { title: 'Phoenix', slug: 'phoenix', parentId: parent.id })).json() as { id: number };
+    const childEl = await element(child.id);
+    expect((await api('POST', `/api/admin/pages/${child.id}/publish`, {})).statusCode).toBe(200);
+    legacy(child.id, childEl, { work: { headline: 'Budget', ...old(['Budget']) }, live: { headline: 'Budget', ...old(['Budget']) } });
+
+    // Globaler Block, der nur im Arbeitsstand einer veröffentlichten Seite steckt (live noch nicht)
+    const block = (await api('POST', '/api/admin/blocks', { name: 'Neu', type: 'formular' })).json() as { id: number };
+    t.ctx.db.prepare('UPDATE blocks SET data = ? WHERE id = ?').run(JSON.stringify({ headline: 'Vorab', ...old(['Name']) }), block.id);
+    const linked = await element(s.produkte.id);
+    t.ctx.db.prepare('UPDATE content_elements SET settings = ? WHERE id = ?').run(JSON.stringify({ blockId: block.id }), linked);
+
+    await restart();
+    const byName = new Map(formRecords().map((r) => [nameOf(r), r]));
+    expect(byName.get('Budget')!.status).toBe('draft');
+    expect(byName.get('Vorab')!.status).toBe('draft');
+    expect(byName.get('Schreib uns')!.status).toBe('published');
+  });
+
+  it('eine nie veröffentlichte Übersetzung bekommt ein Formular als Entwurf', async () => {
+    const s = await legacySite();
+    const work = (t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(s.kontaktEl) as { data: string }).data;
+    t.ctx.db
+      .prepare('INSERT INTO element_translations (element_id, lang, data, source_hash, updated_by, updated_at) VALUES (?, ?, ?, ?, NULL, ?)')
+      .run(s.kontaktEl, 'en', JSON.stringify({ headline: 'Write to us', ...old(['Your name', 'Email', 'Phone']) }), sha1(work), new Date().toISOString());
+    await restart();
+    const english = formRecords().find((r) => nameOf(r) === 'Schreib uns (English)')!;
+    expect(english.status).toBe('draft');
+    expect(english.published_data).toBeNull();
+    expect(labels(english.data)).toEqual(['Your name', 'Email', 'Phone']);
+    // Die Übersetzung ist noch nicht veröffentlicht: Die Seite hat weiterhin etwas offen
+    expect(changed(s.kontakt.id)).toBe(1);
   });
 
   it('läuft auch im Probelauf eines Updates (an einer Kopie) ohne Fehler', async () => {

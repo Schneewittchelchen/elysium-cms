@@ -56,6 +56,22 @@ const parse = <T>(json: string | null | undefined, fallback: T): T => {
   }
 };
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
+/** JSON mit sortierten Schlüsseln – zum Vergleichen, egal in welcher Reihenfolge die Schlüssel gespeichert sind */
+const canon = (v: unknown): string =>
+  Array.isArray(v)
+    ? `[${v.map(canon).join(',')}]`
+    : isObject(v)
+      ? `{${Object.keys(v)
+          .sort()
+          .map((k) => `${JSON.stringify(k)}:${canon(v[k])}`)
+          .join(',')}}`
+      : JSON.stringify(v ?? null);
+/** Zeitfenster eines Elements (Einstellungen „sichtbar ab/bis“) */
+const inWindow = (settings: Data | undefined) => {
+  const from = typeof settings?.visibleFrom === 'string' ? Date.parse(settings.visibleFrom) : NaN;
+  const until = typeof settings?.visibleUntil === 'string' ? Date.parse(settings.visibleUntil) : NaN;
+  return !(from > Date.now()) && !(until < Date.now());
+};
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 
 /** Alte Form: Felder stehen im Element, ein Verweis auf ein Formular fehlt */
@@ -84,6 +100,12 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
   // Nur mit eingeschalteter Extension: Sonst gibt es den Typ für die Formulare nicht
   if (!ctx.content.contentTypes.list().some((t) => t.key === FORM_TYPE && t.kind === 'record')) return result;
   const db = ctx.db;
+  const reachableCache = new Map<number, boolean>();
+  /** Konnten Besucher die Seite bisher sehen? (veröffentlicht, im Zeitfenster, übergeordnete Seiten auch) */
+  const reachable = (pageId: number) => {
+    if (!reachableCache.has(pageId)) reachableCache.set(pageId, ctx.content.elements.isPublic(pageId));
+    return reachableCache.get(pageId)!;
+  };
   const languages = new Map(ctx.content.translations.languages().map((l) => [l.code, l.name]));
   const taken = new Set(ctx.content.records.list(FORM_TYPE).map((r) => str(r.data.name).trim().toLowerCase()));
 
@@ -138,7 +160,8 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
         langs.set(lang, base);
         continue;
       }
-      const own = slot(l ?? liveBase, w ?? (l ? null : workBase));
+      // Nur was als Übersetzung live war, wird veröffentlicht – eine nie veröffentlichte Übersetzung bleibt Entwurf
+      const own = lt ? slot(l ?? liveBase, w ?? (l ? null : workBase)) : { pub: null, draft: w ?? workBase ?? liveBase };
       langs.set(lang, makeForm(nameFor(`${name} (${languages.get(lang) ?? lang})`, name), own.pub, own.draft));
     }
     return { base, langs };
@@ -163,9 +186,15 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
     try {
       db.transaction(() => {
         // Ein Block ist überall dort live, wo eine veröffentlichte Seite ihn verwendet
-        const used = !!db
-          .prepare("SELECT 1 FROM content_elements e JOIN pages p ON p.id = e.page_id WHERE json_extract(e.settings, '$.blockId') = ? AND p.status = 'published' LIMIT 1")
-          .get(b.id);
+        // Live ist der Block, wo die veröffentlichte Fassung einer für Besucher erreichbaren Seite ihn zeigt
+        const used = (
+          db
+            .prepare(
+              `SELECT DISTINCT p.id AS page_id FROM pages p JOIN page_versions v ON v.id = p.live_version_id, json_each(v.snapshot, '$.elements') e
+                WHERE json_extract(e.value, '$.settings.blockId') = ? AND COALESCE(json_extract(e.value, '$.hidden'), 0) = 0`,
+            )
+            .all(b.id) as { page_id: number }[]
+        ).some((r) => reachable(r.page_id));
         const name = nameFor(str(data.headline).trim() || `Formular – ${b.name}`, b.name);
         const forms = assign(name, used, { data: used ? data : null, translations: used ? translations : {} }, { data, translations });
         const nextTr: Record<string, Data> = {};
@@ -260,7 +289,8 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
   function convertPage(pageId: number): number {
     const page = ctx.content.pages.get(pageId);
     if (!page) return 0;
-    const isPublished = page.status === 'published';
+    // Live heißt: Besucher konnten die Seite bisher sehen (veröffentlicht, im Zeitfenster, übergeordnete Seiten auch)
+    const isPublished = reachable(pageId);
     const work = new Map(workRows.filter((r) => r.page_id === pageId).map((r) => [r.id, r]));
     const liveRow = liveOf.get(pageId);
     const snapshot = liveRow ? parse<{ elements?: SnapshotElement[] }>(liveRow.snapshot, {}) : null;
@@ -282,7 +312,7 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
       let forms = typeof blockId === 'number' ? blockForms.get(blockId) : undefined;
       if (!forms) forms = reuseKnown(pageId, id, l, wData, wTr);
       if (!forms) {
-        const isLive = isPublished && !!l && !l.hidden;
+        const isLive = isPublished && !!l && !l.hidden && inWindow(l.settings);
         const source = (isLive ? l?.data : (wData ?? l?.data)) ?? {};
         forms = assign(
           nameFor(str(source.headline).trim() || `Formular – ${page.title}`, page.title),
@@ -326,7 +356,36 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
         .run(pageId, number, 'Formular in den Bereich „Formulare“ übernommen', JSON.stringify(snapshot), snapshot.elements?.length ?? 0, new Date().toISOString());
       db.prepare('UPDATE pages SET live_version_id = ? WHERE id = ?').run(Number(res.lastInsertRowid), pageId);
     }
+    // Was im Arbeitsstand offen war, steckt jetzt im Formular: Gleicht der Arbeitsstand der veröffentlichten Fassung,
+    // hat die Seite nichts mehr offen (sonst stünde „Änderungen offen“ da, und Veröffentlichen änderte nichts)
+    if (converted && liveRow) {
+      const live = snapshot ?? parse<{ elements?: SnapshotElement[] }>(liveRow.snapshot, {});
+      if (canon(workingSnapshot(pageId)) === canon({ elements: live.elements ?? [] })) db.prepare('UPDATE pages SET content_changed = 0 WHERE id = ?').run(pageId);
+    }
     return converted;
+  }
+
+  /** Arbeitsstand einer Seite in der Form einer Version (wie der Kern ihn beim Veröffentlichen einfriert) */
+  function workingSnapshot(pageId: number) {
+    const rows = db.prepare('SELECT id, type_key, data, hidden, settings FROM content_elements WHERE page_id = ? ORDER BY sorting, id').all(pageId) as {
+      id: number;
+      type_key: string;
+      data: string;
+      hidden: number;
+      settings: string;
+    }[];
+    const tr = new Map<number, Record<string, Data>>();
+    if (rows.length) {
+      const trRows = db.prepare(`SELECT element_id, lang, data FROM element_translations WHERE element_id IN (${rows.map(() => '?').join(',')})`).all(...rows.map((r) => r.id)) as {
+        element_id: number;
+        lang: string;
+        data: string;
+      }[];
+      for (const t of trRows) tr.set(t.element_id, { ...(tr.get(t.element_id) ?? {}), [t.lang]: parse<Data>(t.data, {}) });
+    }
+    return {
+      elements: rows.map((r, i) => ({ id: r.id, type: r.type_key, sorting: i, data: parse<Data>(r.data, {}), hidden: !!r.hidden, settings: parse<Data>(r.settings, {}), translations: tr.get(r.id) ?? {} })),
+    };
   }
 
   // ---------------------------------------------------------------- Vorlagen (als Entwurf: nirgends live)
