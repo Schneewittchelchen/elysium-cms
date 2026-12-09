@@ -61,6 +61,10 @@ export interface ExtensionGuards {
   'record:beforeSave': { payload: { type: string; data: Record<string, unknown>; record: RecordItem | null; userId: number | null }; result: Record<string, unknown> | void };
   'page:beforePublish': { payload: { page: PageRecord; userId: number | null }; result: void };
   'page:beforeDelete': { payload: { page: PageRecord; userId: number | null }; result: void };
+  /** Bevor ein Datensatz in den Papierkorb kommt – z. B. ablehnen, solange Seiten ihn noch verwenden */
+  'record:beforeDelete': { payload: { record: RecordItem; userId: number | null }; result: void };
+  /** Bevor ein veröffentlichter Datensatz zurückgezogen wird */
+  'record:beforeUnpublish': { payload: { record: RecordItem; userId: number | null }; result: void };
 }
 
 // ---------------------------------------------------------------- Eigene Bereiche im Backend

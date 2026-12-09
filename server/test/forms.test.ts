@@ -470,6 +470,37 @@ describe('Formulare als eigene Einträge', () => {
     expect(res.json()).toEqual({ ok: true, message: 'Wir rufen an.' });
   });
 
+  it('ein Formular, das noch auf Seiten steht, lässt sich weder löschen noch zurückziehen', async () => {
+    const { page, elementId, formId } = await setup();
+    const unpub = await api('POST', `/api/admin/records/${formId}/unpublish`, {});
+    expect(unpub.statusCode).toBe(422);
+    expect(unpub.json().message).toBe('Dieses Formular steht noch auf: Kontakt. Nimm es dort zuerst heraus.');
+    expect((await api('DELETE', `/api/admin/records/${formId}`)).statusCode).toBe(422);
+    // Aus dem Arbeitsstand entfernt, aber noch live: weiterhin in Gebrauch
+    expect((await api('DELETE', `/api/admin/elements/${elementId}`)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/records/${formId}`)).json().message).toBe('Dieses Formular steht noch auf: Kontakt. Nimm es dort zuerst heraus.');
+    expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/records/${formId}/unpublish`, {})).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/records/${formId}`)).statusCode).toBe(200);
+  });
+
+  it('eine Seite mit einem noch nicht veröffentlichten Formular lässt sich nicht veröffentlichen', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const draft = await createForm({ name: 'Bewerbung', fields: FIELDS }, false);
+    const kontakt = await pageByPath('/kontakt');
+    const el = (await api('POST', `/api/admin/pages/${kontakt.id}/elements`, { type: 'formular', data: { form: draft } })).json() as { id: number };
+    const res = await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {});
+    expect(res.statusCode).toBe(422);
+    expect(res.json().message).toBe('Das Formular „Bewerbung“ ist noch nicht veröffentlicht. Veröffentliche es zuerst unter „Formulare“.');
+    // Ausgeblendet stört es nicht
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { hidden: true })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { hidden: false })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/records/${draft}/publish`, {})).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+  });
+
   it('öffnet bei neuen Einsendungen den Reiter „Einsendungen“, sonst „Formulare“', async () => {
     t = await createTestApp({ demo: true, extensions: [forms] });
     expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);

@@ -324,12 +324,21 @@ export function createContext(
         const rec = records.require(id);
         return records.publish(id, userId, normalizeData(recordType(rec.type).fields, rec.data, values));
       },
-      unpublish: (id) => records.unpublish(id),
+      unpublish: (id) => {
+        // Wie im Backend: Extensions können das Zurückziehen ablehnen
+        before(caller, 'record:beforeUnpublish', { record: records.require(id), userId: null });
+        return records.unpublish(id);
+      },
       published: (id) => {
         const live = records.deliverable(id, false);
         return live ? { id: live.id, type: live.type, data: live.data, publishedAt: live.publishedAt } : null;
       },
-      delete: (id, opts) => void trash.deleteRecord(id, opts?.userId ?? null, contentTypes.get(records.require(id).type)?.name),
+      delete: (id, opts) => {
+        const record = records.require(id);
+        // Wie im Backend: Extensions können das Löschen ablehnen
+        before(caller, 'record:beforeDelete', { record, userId: opts?.userId ?? null });
+        trash.deleteRecord(id, opts?.userId ?? null, contentTypes.get(record.type)?.name);
+      },
     },
     media: {
       get: (id) => media.get(id),

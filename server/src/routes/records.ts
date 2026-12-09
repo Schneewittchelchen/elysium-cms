@@ -71,6 +71,8 @@ export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post('/api/admin/records/:id/unpublish', { preHandler: guard('records.publish') }, async (req) => {
+    // Extensions können das Zurückziehen ablehnen (z. B. solange Seiten den Datensatz verwenden)
+    await ctx.extensions.runBefore('record:beforeUnpublish', { record: ctx.records.require(parseId(req)), userId: uid(req) });
     const item = ctx.records.unpublish(parseId(req));
     ctx.audit(req, 'record.unpublish', 'record', item.id, `„${item.title}“ zurückgezogen`);
     return item;
@@ -108,6 +110,8 @@ export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
     const current = ctx.records.require(id);
     // Löschen nimmt einen veröffentlichten Datensatz sofort offline – wie „Zurückziehen“ nur mit dem Recht zum Veröffentlichen
     if (current.status === 'published' && !authOf(req).can('records.publish')) throw forbidden('Einen veröffentlichten Datensatz löscht nur, wer Datensätze veröffentlichen darf. Du kannst ihn bearbeiten.');
+    // Extensions können das Löschen ablehnen (z. B. solange Seiten den Datensatz verwenden)
+    await ctx.extensions.runBefore('record:beforeDelete', { record: current, userId: uid(req) });
     const { item } = ctx.trash.deleteRecord(id, authOf(req).user.id, ctx.contentTypes.get(current.type)?.name);
     ctx.audit(req, 'record.delete', 'record', item.id, `„${item.title}“ in den Papierkorb gelegt`);
     return { ok: true };

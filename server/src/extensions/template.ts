@@ -370,7 +370,7 @@ export function generateExtension(d: ExtensionDraft): string {
     body.push(
       [
         '    // Vor dem Speichern eines Elements eingreifen: prüfen, ablehnen oder die Daten verändern.',
-        '    // Weitere Vorher-Ereignisse: record:beforeSave, page:beforePublish, page:beforeDelete.',
+        '    // Weitere Vorher-Ereignisse: record:beforeSave, record:beforeDelete, record:beforeUnpublish, page:beforePublish, page:beforeDelete.',
         "    ctx.before('element:beforeSave', ({ type, data }) => {",
         "      // Ablehnen (der Redakteur sieht die Meldung):  throw ctx.reject('Bitte eine Überschrift eintragen.');",
         "      // Verändern (wird danach erneut geprüft):       return { ...data, headline: String(data.headline ?? '').trim() };",
@@ -469,7 +469,7 @@ export function generateExtension(d: ExtensionDraft): string {
   if (!d.contentType.enabled) more.push('ctx.registerContentType({ key, name, fields })   eigenes Content-Element');
   more.push('ctx.content.pages / .elements / .records / .media   Inhalte lesen, anlegen und schreiben (mit denselben Prüfungen wie das Backend)');
   if (d.events.length === 0) more.push("ctx.on('page:afterPublish', ({ page, path }) => …)   auf Ereignisse reagieren (auch …afterCreate/Update/Move/Delete, element:afterSave, media:afterUpload)");
-  if (!d.guard.enabled) more.push("ctx.before('element:beforeSave', ({ data }) => …)   vor dem Speichern prüfen, ablehnen (throw ctx.reject('…')) oder verändern; auch record:beforeSave, page:beforePublish, page:beforeDelete");
+  if (!d.guard.enabled) more.push("ctx.before('element:beforeSave', ({ data }) => …)   vor dem Speichern prüfen, ablehnen (throw ctx.reject('…')) oder verändern; auch record:beforeSave, record:beforeDelete, record:beforeUnpublish, page:beforePublish, page:beforeDelete");
   if (!d.transform.enabled) more.push("ctx.transform('delivery:page', (page) => ({ ...page, … }))   ausgeliefertes JSON erweitern; auch 'delivery:navigation'");
   if (!d.route.enabled) more.push("ctx.routes((app, { guard }) => app.get('/status', { preHandler: guard(recht) }, async () => …))   eigene API unter /api/ext/" + (d.name || '<name>') + '/…');
   if (!d.task.enabled) more.push("ctx.schedule({ key, label, everyMinutes: 60, run })   regelmäßige Aufgabe");

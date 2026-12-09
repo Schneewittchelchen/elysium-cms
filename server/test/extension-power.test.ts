@@ -76,6 +76,12 @@ const newsletter = defineExtension({
     ctx.before('page:beforeDelete', ({ page }) => {
       if (page.title === 'Impressum') throw ctx.reject('Das Impressum darf nicht gelöscht werden.');
     });
+    ctx.before('record:beforeDelete', ({ record }) => {
+      if (record.data.email === 'chef@example.com') throw ctx.reject('Die Chefin bleibt im Verteiler.');
+    });
+    ctx.before('record:beforeUnpublish', ({ record }) => {
+      if (record.data.email === 'chef@example.com') throw ctx.reject('Die Chefin bleibt aktiv.');
+    });
     ctx.before('page:beforePublish', () => {
       throw new Error('Programmierfehler – darf die Redaktion nicht blockieren');
     });
@@ -197,6 +203,17 @@ describe('Vorher-Ereignisse', () => {
     expect((await api('DELETE', `/api/admin/pages/${imprint.id}`)).statusCode).toBe(422);
     expect((await api('DELETE', `/api/admin/pages/${fine.id}`)).statusCode).toBe(422);
     expect((await api('GET', `/api/admin/pages/${imprint.id}`)).statusCode).toBe(200);
+
+    // Datensätze: Zurückziehen und Löschen (auch über MCP – dieselben Routen)
+    const chef = (await api('POST', '/api/admin/records', { type: 'abonnent', data: { email: 'chef@example.com' } })).json() as { id: number };
+    expect((await api('POST', `/api/admin/records/${chef.id}/publish`, {})).statusCode).toBe(200);
+    const unpub = await api('POST', `/api/admin/records/${chef.id}/unpublish`, {});
+    expect(unpub.statusCode).toBe(422);
+    expect(unpub.json().message).toBe('Die Chefin bleibt aktiv.');
+    const del = await api('DELETE', `/api/admin/records/${chef.id}`);
+    expect(del.statusCode).toBe(422);
+    expect(del.json().message).toBe('Die Chefin bleibt im Verteiler.');
+    expect((await api('GET', `/api/admin/records/${chef.id}`)).json()).toMatchObject({ status: 'published' });
 
     // Ausgeschaltet greift nichts davon
     await api('POST', '/api/admin/extensions/newsletter/disable');
