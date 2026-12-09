@@ -43,7 +43,9 @@ if (reset !== undefined || given !== undefined || forgot !== undefined) router.r
 
 async function enter() {
   await loadSession(true);
-  const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/';
+  // Nur Wege innerhalb des Backends – „//host“ oder „/\\host“ gälte einem Browser als andere Website
+  const wanted = typeof route.query.next === 'string' ? route.query.next : '';
+  const next = /^\/(?![/\\])/.test(wanted) ? wanted : '/';
   router.replace(next);
 }
 
