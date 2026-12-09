@@ -20,7 +20,7 @@ export const session = reactive({
   logoUrl: null as string | null,
   faviconUrl: null as string | null,
   languages: [{ code: 'de', name: 'Deutsch' }] as Language[],
-  /** Mail-Versand eingerichtet – dann gibt es „Passwort vergessen?“ und Einladungen per E-Mail */
+  /** Mail-Versand eingerichtet und eingeschaltet – dann gibt es „Passwort vergessen?“ und Einladungen per E-Mail */
   mail: false,
 });
 

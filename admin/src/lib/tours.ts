@@ -59,14 +59,14 @@ const opened = (base: string) => (path: string) => {
 export const TOURS: TourDef[] = [
   {
     id: 'overview',
-    name: 'Das Backend im Überblick',
+    name: 'Ein erster Rundgang',
     about: 'Zeigt dir in einer Minute, wo du was findest.',
     start: '/',
     match: (p) => p === '/',
     steps: [
       {
         title: 'Willkommen',
-        text: 'Diese Führung zeigt dir in einer Minute, wo du was findest. Du kannst sie jederzeit beenden und später unter „Mein Konto“ noch einmal ansehen.',
+        text: 'Schön, dass du da bist. In einer Minute zeigen wir dir, wo du was findest. Du kannst jederzeit aufhören und den Rundgang später unter „Mein Konto“ noch einmal ansehen.',
       },
       {
         target: 'nav:/pages',
@@ -81,32 +81,39 @@ export const TOURS: TourDef[] = [
       {
         target: 'nav:/records',
         title: 'Datensätze',
-        text: 'Listen mit gleichartigen Einträgen, zum Beispiel News, Produkte oder Teammitglieder.',
+        text: 'Hier pflegst du Einträge, die sich wiederholen, zum Beispiel News, Produkte oder Teammitglieder.',
       },
       {
         target: 'nav:/content-types',
+        when: () => can('contentTypes.manage'),
         title: 'Bausteine',
         text: 'Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Hier ist auch festgelegt, welche Elemente es für Seiten gibt.',
       },
       {
+        target: 'nav:/content-types',
+        when: () => !can('contentTypes.manage'),
+        title: 'Bausteine',
+        text: 'Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.',
+      },
+      {
         target: 'nav:/media',
         title: 'Medien',
-        text: 'Bilder, PDFs und Videos. Einmal hochgeladen, kannst du sie auf jeder Seite verwenden.',
+        text: 'Deine Bilder, PDFs und Videos. Einmal hochgeladen, kannst du sie auf jeder Seite verwenden.',
       },
       {
         target: 'nav-search',
         title: 'Suchen',
-        text: 'Bringt dich direkt zu einer Seite oder in einen Bereich – ohne Klicken durchs Menü.',
+        text: 'Tipp ein, was du suchst. Die Suche bringt dich direkt zu einer Seite oder in einen Bereich.',
       },
       {
         target: 'nav:/docs',
         title: 'Dokumentation',
-        text: 'Hier kannst du nachlesen, wie etwas geht.',
+        text: 'Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.',
       },
       {
         target: 'nav-profile',
         title: 'Dein Konto',
-        text: 'Name, Passwort, Sprache und helles oder dunkles Design. Unter „Mein Konto“ findest du auch alle Führungen wieder – zu jedem Bereich gibt es eine eigene.',
+        text: 'Hier änderst du Name, Passwort, Sprache und helles oder dunkles Design. Unter „Mein Konto“ findest du auch alle Führungen wieder. Das war der Rundgang – viel Freude mit deiner Website!',
       },
     ],
   },
@@ -121,13 +128,13 @@ export const TOURS: TourDef[] = [
       {
         target: 'page-tree',
         title: 'Der Seitenbaum',
-        text: 'Alle Seiten deiner Website. Unterseiten stehen eingerückt unter ihrer Oberseite. Zum Verschieben ziehst du eine Seite an eine andere Stelle.',
+        text: 'Das sind alle Seiten deiner Website. Unterseiten stehen eingerückt unter ihrer Oberseite. Möchtest du eine Seite verschieben, zieh sie einfach an die neue Stelle.',
       },
       {
         target: 'page-new',
         when: () => can('pages.create'),
         title: 'Neue Seite',
-        text: 'Legt eine Seite, einen Ordner oder einen Link an. Du gibst den Titel ein, die Adresse entsteht daraus von selbst.',
+        text: 'Hier legst du eine neue Seite an. Du gibst nur den Titel ein, die Adresse entsteht daraus von selbst.',
       },
       {
         target: 'page-legend',
@@ -162,12 +169,12 @@ export const TOURS: TourDef[] = [
         // Ohne verbundene Website gibt es hier nichts zum Ansehen
         when: () => session.frontends.length > 0,
         title: 'Ansehen',
-        text: 'Öffnet die Seite auf deiner Website.',
+        text: 'Hier öffnest du die Seite auf deiner Website.',
       },
       {
         target: 'page-visual',
         title: 'Visuell bearbeiten',
-        text: 'Zeigt die Seite groß, wie Besucher sie sehen. Dort bearbeitest du Texte und Bilder direkt an Ort und Stelle.',
+        text: 'Lieber direkt auf der Website arbeiten? Hier siehst du die Seite, wie Besucher sie sehen, und änderst Texte und Bilder an Ort und Stelle.',
       },
     ],
   },
@@ -208,7 +215,7 @@ export const TOURS: TourDef[] = [
         target: 'visual-tree-toggle',
         when: () => !visualTreeHidden.value,
         title: 'Mehr Platz',
-        text: 'Blendet den Seitenbaum aus. So bekommt die Website die ganze Breite.',
+        text: 'Brauchst du mehr Platz? Hier blendest du den Seitenbaum aus, und die Website bekommt die ganze Breite.',
       },
       {
         target: 'visual-page',
@@ -305,7 +312,7 @@ export const TOURS: TourDef[] = [
         target: 'records-new',
         when: () => can('records.edit'),
         title: 'Neuer Eintrag',
-        text: 'Legt einen Eintrag in dieser Sammlung an. Wie eine Seite ist er erst öffentlich, wenn du ihn veröffentlichst.',
+        text: 'Hier legst du einen neuen Eintrag an. Wie eine Seite ist er erst öffentlich, wenn du ihn veröffentlichst.',
       },
     ],
   },
@@ -321,23 +328,23 @@ export const TOURS: TourDef[] = [
         target: 'media-upload',
         when: () => can('media.manage'),
         title: 'Hochladen',
-        text: 'Lädt Bilder, PDFs und Videos hoch. Du kannst Dateien auch einfach in dieses Fenster ziehen.',
+        text: 'Hier lädst du Bilder, PDFs und Videos hoch. Du kannst Dateien auch einfach in dieses Fenster ziehen.',
       },
       {
         target: 'media-folder-new',
         when: () => can('media.manage'),
         title: 'Ordner',
-        text: 'Ordner halten die Medien übersichtlich.',
+        text: 'Mit Ordnern behältst du den Überblick, wenn es mehr Dateien werden.',
       },
       {
         target: 'media-filter',
         title: 'Filtern und suchen',
-        text: 'Zeigt nur eine Art von Dateien oder sucht nach Name und Alt-Text.',
+        text: 'Suchst du etwas Bestimmtes? Zeig nur Bilder oder nur Dokumente an, oder such nach dem Namen einer Datei.',
       },
       {
         target: 'media-grid',
         title: 'Datei öffnen',
-        text: 'Ein Klick auf eine Datei öffnet ihre Angaben, bei Bildern zum Beispiel den Alt-Text und den Fokuspunkt.',
+        text: 'Ein Klick auf eine Datei öffnet ihre Angaben. Bei Bildern trägst du dort zum Beispiel den Alt-Text ein – die Beschreibung für Menschen, die das Bild nicht sehen können.',
       },
     ],
   },
