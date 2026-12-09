@@ -490,13 +490,30 @@ export default defineExtension({
       created_at: string;
     }
     const time = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const text = (row: Row) => {
+    const entriesOf = (row: Row): Entry[] => {
       try {
-        return (JSON.parse(row.data) as Entry[]).map((e) => `${e.label}: ${e.value || '–'}`).join('  ·  ');
+        const list = JSON.parse(row.data) as unknown;
+        return Array.isArray(list) ? list.filter((e): e is Entry => !!e && typeof e === 'object').map((e) => ({ label: str(e.label), value: str(e.value) })) : [];
       } catch {
-        return '';
+        return [];
       }
     };
+    /**
+     * Für die Liste: von wem die Einsendung kommt. Gespeichert sind nur Bezeichnung und Wert – der Absender ist die
+     * erste Angabe, die eine E-Mail-Adresse ist; der Name steht in den Feldern, die „Name“ heißen (auch Vor- und
+     * Nachname, in den gängigen Sprachen).
+     */
+    const NAME_LABEL = /name|nombre|nome\b|\bnom\b|naam|名前|姓名/i;
+    const senderOf = (entries: Entry[]) => entries.find((e) => isMailAddress(e.value))?.value ?? '';
+    const nameOf = (entries: Entry[]) =>
+      shorten(
+        entries
+          .filter((e) => NAME_LABEL.test(e.label) && e.value && !isMailAddress(e.value) && e.value !== 'Ja' && e.value !== 'Nein')
+          .slice(0, 2)
+          .map((e) => e.value)
+          .join(' '),
+        120,
+      );
 
     // Widget für die Übersicht: neue Einsendungen auf einen Blick
     ctx.registerDashboardWidget({
@@ -511,8 +528,12 @@ export default defineExtension({
             { type: 'stats', items: [{ label: 'Neu', value: rows.filter((r) => !r.is_read).length }, { label: 'Gesamt', value: rows.length }] },
             {
               type: 'table',
-              columns: [{ key: 'content', label: 'Inhalt' }, { key: 'time', label: 'Eingang' }],
-              rows: rows.slice(0, 4).map((r) => ({ id: r.id, content: shorten(text(r), 160), time: time(r.created_at) })),
+              // Nur, von wem und über welches Formular – was drinsteht, zeigt erst der Bereich „Formulare“
+              columns: [{ key: 'from', label: 'Von' }, { key: 'form', label: 'Formular' }, { key: 'time', label: 'Eingang' }],
+              rows: rows.slice(0, 4).map((r) => {
+                const entries = entriesOf(r);
+                return { id: r.id, from: nameOf(entries) || senderOf(entries) || '–', form: r.form_name || '–', time: time(r.created_at) };
+              }),
               empty: 'Noch keine Einsendungen.',
             },
           ],
@@ -712,14 +733,32 @@ export default defineExtension({
         {
           type: 'table',
           title: 'Einsendungen',
+          // Die Liste nennt nur Formular, Name und Absender – der Inhalt steht in den Einzelheiten (Zeile anklicken)
           columns: [
             { key: 'time', label: 'Eingang' },
             { key: 'form', label: 'Formular' },
-            { key: 'page', label: 'Seite' },
-            { key: 'content', label: 'Inhalt' },
+            { key: 'name', label: 'Name' },
+            { key: 'sender', label: 'Absender' },
             { key: 'state', label: 'Stand' },
           ],
-          rows: rows.map((r) => ({ id: r.id, time: time(r.created_at), form: r.form_name || '–', page: r.page_title, content: shorten(text(r), 1500), state: r.is_read ? 'gelesen' : 'neu' })),
+          details: { title: 'Einsendung', openAction: 'geoeffnet' },
+          rows: rows.map((r) => {
+            const entries = entriesOf(r);
+            return {
+              id: r.id,
+              time: time(r.created_at),
+              form: r.form_name || '–',
+              name: nameOf(entries) || '–',
+              sender: senderOf(entries) || '–',
+              state: r.is_read ? 'gelesen' : 'neu',
+              // Der Eingang steht schon unter der Überschrift des Fensters (erste Spalte)
+              _details: [
+                { label: 'Formular', value: r.form_name || '–' },
+                { label: 'Seite', value: shorten(r.page_title, 200) },
+                ...entries.slice(0, 30).map((e) => ({ label: shorten(e.label, 120) || '–', value: shorten(e.value, 6000) })),
+              ],
+            };
+          }),
           rowActions: [
             { action: 'gelesen', label: 'Gelesen / neu' },
             { action: 'loeschen', label: 'Löschen', danger: true, confirm: 'Diese Einsendung wird endgültig gelöscht.' },
@@ -777,6 +816,11 @@ export default defineExtension({
           }
           ctx.db.transaction(() => changes.forEach((c) => c()))();
           return { message: 'Adressen gespeichert.' };
+        },
+        // Einsendung geöffnet: gilt als gelesen
+        geoeffnet: ({ row, user }) => {
+          assertReader(user);
+          ctx.db.prepare('UPDATE ext_forms_submissions SET is_read = 1 WHERE id = ?').run(ownRow(user, row));
         },
         gelesen: ({ row, user }) => {
           assertReader(user);

@@ -92,9 +92,16 @@ export type ModuleBlock =
       columns: { key: string; label: string }[];
       /**
        * Jede Zeile braucht eine eindeutige `id`; die übrigen Schlüssel passen zu `columns`. Mit `_to` (Pfad im
-       * Backend, z. B. „/pages/12“) wird die erste Spalte der Zeile zum Link dorthin.
+       * Backend, z. B. „/pages/12“) wird die erste Spalte der Zeile zum Link dorthin. Mit `_details` (Paare aus
+       * Bezeichnung und Text, höchstens 40) lässt sich die Zeile anklicken: Ein Fenster zeigt die Einzelheiten – so
+       * bleibt die Liste kurz, und Ausführliches oder Persönliches steht nicht für jeden sichtbar in der Tabelle.
        */
-      rows: ({ id: string | number } & Record<string, unknown>)[];
+      rows: ({ id: string | number; _details?: { label: string; value: string }[] } & Record<string, unknown>)[];
+      /**
+       * Für Zeilen mit `_details`: Überschrift des Fensters und – optional – eine Aktion, die beim Öffnen läuft
+       * (`actions[openAction]` mit `row = id`, z. B. „als gelesen merken“; ihre Meldung wird nicht angezeigt).
+       */
+      details?: { title: string; openAction?: string };
       /** Knöpfe pro Zeile – rufen `actions[action]` mit `row = id` auf */
       rowActions?: { action: string; label: string; danger?: boolean; confirm?: string }[];
       empty?: string;

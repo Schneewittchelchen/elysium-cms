@@ -672,6 +672,17 @@ Formularfelder sind dieselben wie bei Inhaltstypen (Text, Richtext, Zahl, Auswah
 
 **Knöpfe als Link:** Ein Eintrag in `actions` kann statt `action` ein `to` haben – dann führt er in einen anderen Bereich des Backends, z. B. `{ to: '/records/notiz/new', label: 'Neue Notiz', primary: true }` (legt einen Eintrag an und öffnet ihn). Erlaubt sind nur Pfade im Backend, keine fremden Adressen.
 
+**Zeilen zum Öffnen:** Hat eine Tabellenzeile `_details` – Paare aus Bezeichnung und Text, höchstens 40 –, lässt sie sich anklicken, und ein Fenster zeigt die Einzelheiten. So bleibt die Liste kurz, und Ausführliches oder Persönliches steht nicht offen in der Tabelle. `details` an der Tabelle gibt dem Fenster seine Überschrift und nennt auf Wunsch eine Aktion, die beim Öffnen läuft (still, ohne Meldung – z. B. „als gelesen merken“). Die Knöpfe aus `rowActions` stehen auch im Fenster.
+
+```ts
+{
+  type: 'table',
+  columns: [{ key: 'zeit', label: 'Eingang' }, { key: 'von', label: 'Von' }],
+  details: { title: 'Nachricht', openAction: 'geoeffnet' },
+  rows: list.map((n) => ({ id: n.id, zeit: n.zeit, von: n.name, _details: [{ label: 'Nachricht', value: n.text }] })),
+}
+```
+
 **Reiter:** Statt (oder zusätzlich zu) `blocks` gibt `view()` `tabs` zurück – jeder Reiter mit eigenen Bausteinen:
 
 ```ts
@@ -704,7 +715,7 @@ Mitgeliefert:
 Einschalten unter **Extensions → Installiert**. Danach gibt es im Backend den Bereich **Formulare** mit zwei Reitern:
 
 - **Formulare:** alle Formulare (Kontakt, Anfrage, Rückruf …) mit Anzahl der Felder, den Seiten, auf denen sie stehen („Verwendet auf“; Seiten außerhalb des eigenen Seitenbereichs nur als Anzahl), und dem Stand (Live, Entwurf, „Live · Änderungen offen“ – dann wartet eine Änderung am Formular aufs Veröffentlichen). **Neues Formular** öffnet den Editor: Name, Felder – einzeilig, E-Mail, Telefon, mehrzeilig, Kästchen zum Ankreuzen, jeweils wahlweise als Pflichtfeld (höchstens 20) –, Text des Knopfs und Meldung nach dem Absenden. Wie bei Datensätzen gilt erst, was **veröffentlicht** ist. Darunter steht **Benachrichtigung per Mail**: je Formular eigene Empfänger (siehe „Per E-Mail“).
-- **Einsendungen:** was Besucher abgeschickt haben (neu/gelesen, löschen), mit Formular und Seite. Die Zahl am Reiter sind die neuen. Gibt es neue, öffnet sich der Bereich hier, sonst bei den Formularen.
+- **Einsendungen:** was Besucher abgeschickt haben. Die Liste nennt nur Eingang, Formular, Name und Absender – der Inhalt steht nicht offen in der Tabelle. Ein Klick auf die Zeile öffnet die Einsendung mit allen Angaben und der Seite; damit gilt sie als gelesen (zurück auf „neu“ und Löschen gehen in der Zeile oder im Fenster). Als Absender gilt die erste Angabe, die eine E-Mail-Adresse ist, als Name die Felder, die „Name“ heißen (auch Vor- und Nachname). Das Widget auf der Übersicht zeigt ebenfalls nur, von wem und über welches Formular. Die Zahl am Reiter sind die neuen. Gibt es neue, öffnet sich der Bereich hier, sonst bei den Formularen.
 
 Auf eine Seite kommt ein Formular mit dem Element **Formular**: Überschrift, Einleitung und die Auswahl des Formulars. Ein Formular kann auf mehreren Seiten stehen; Änderungen daran gelten überall, sobald sie veröffentlicht sind. Eine Seite mit einem noch nicht veröffentlichten Formular lässt sich nicht veröffentlichen (die Meldung nennt das Formular), und ein Formular, das noch auf einer Seite steht – im Arbeitsstand oder live –, lässt sich weder löschen noch zurückziehen (die Meldung nennt die Seiten).
 
