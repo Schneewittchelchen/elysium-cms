@@ -66,6 +66,7 @@ const MESSAGES = {
   certificate: 'Zertifikat des Mail-Servers ist ungültig.',
   noStarttls: 'Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).',
   sender: 'Der Anbieter lehnt die Absender-Adresse ab – sie oder ihre Domain ist dort noch nicht bestätigt.',
+  testOnly: 'Mit der Adresse zum Ausprobieren gehen Mails nur an dich selbst – für andere Empfänger muss die eigene Domain beim Anbieter bestätigt sein.',
   failed: 'Die Mail konnte nicht gesendet werden.',
   trial: 'Beim Probelauf eines Updates werden keine Mails gesendet.',
 };
@@ -116,6 +117,9 @@ function formatFrom(cfg: SmtpConfig): string {
  */
 const UNCONFIRMED_SENDER = /\b(domain|sender)\b[^.]{0,60}\b(is not|isn['’]t|not) (verified|validated|authori[sz]ed)\b|\bunverified (domain|sender)\b/i;
 
+/** Absender ist die Adresse zum Ausprobieren eines Versanddienstes (bei Resend onboarding@resend.dev) – sie erreicht nur das eigene Konto dort */
+const TEST_SENDER_ONLY = /\bonly send testing emails to your own\b/i;
+
 /** Fehler von nodemailer in klare deutsche Meldungen übersetzen */
 function describeError(err: unknown): MailError {
   const e = (err && typeof err === 'object' ? err : {}) as { code?: unknown; originalCode?: unknown; reason?: unknown; message?: unknown; response?: unknown };
@@ -131,6 +135,7 @@ function describeError(err: unknown): MailError {
   if (code === 'ETLS') return fail(MESSAGES.noStarttls);
   if (['ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET'].includes(code)) return fail(MESSAGES.unreachable);
   // Die häufigste Hürde bei einem Versanddienst – ohne eigenen Satz stünde der Grund nur klein in der Antwort
+  if (TEST_SENDER_ONLY.test(response)) return fail(MESSAGES.testOnly);
   if (UNCONFIRMED_SENDER.test(response)) return fail(MESSAGES.sender);
   return fail(MESSAGES.failed);
 }

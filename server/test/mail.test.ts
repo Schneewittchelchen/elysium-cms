@@ -236,6 +236,11 @@ describe('MailService', () => {
       [{ code: 'EMESSAGE', response: '550 The example.com domain is not verified.' }, SENDER],
       [{ code: 'EENVELOPE', response: '550 5.7.1 Sender address is not validated' }, SENDER],
       [{ code: 'EENVELOPE', response: '553 Unverified sender: cms@example.com' }, SENDER],
+      // Die Adresse zum Ausprobieren erreicht nur das eigene Konto beim Anbieter
+      [
+        { code: 'EENVELOPE', response: '550 You can only send testing emails to your own email address (ada@example.com). To send emails to other recipients, please verify a domain at resend.com/domains' },
+        'Mit der Adresse zum Ausprobieren gehen Mails nur an dich selbst – für andere Empfänger muss die eigene Domain beim Anbieter bestätigt sein.',
+      ],
       // Anderes bleibt allgemein – etwa ein Empfänger, den es nicht gibt
       [{ code: 'EENVELOPE', response: '550 5.1.1 Recipient address rejected: user unknown' }, FAILED],
       [{ code: 'EMESSAGE', response: '552 Message size exceeds limit' }, FAILED],
@@ -247,8 +252,8 @@ describe('MailService', () => {
         app.ctx.settings.set('mail', SETTINGS);
         const err = (await app.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }).catch((e: unknown) => e)) as MailError;
         expect(err.message, failure.response).toBe(message);
-        // Die Antwort des Anbieters bleibt daneben stehen
-        expect(err.detail, failure.response).toBe(failure.response);
+        // Die Antwort des Anbieters bleibt daneben stehen (auf 200 Zeichen gekürzt)
+        expect(err.detail, failure.response).toBe(failure.response?.slice(0, 200));
       } finally {
         await app.close();
       }
