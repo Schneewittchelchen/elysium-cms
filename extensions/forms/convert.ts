@@ -95,6 +95,71 @@ function withForm(data: Data, form: number | null): Data {
   return out;
 }
 
+/** Namen, die noch kein Formular hat – bei Gleichstand mit dem Titel der Seite (bzw. Vorlage) dahinter */
+function namer(ctx: ExtensionContext) {
+  const taken = new Set(ctx.content.records.list(FORM_TYPE).map((r) => str(r.data.name).trim().toLowerCase()));
+  return (base: string, where: string): string => {
+    const candidates = [base, `${base} – ${where}`];
+    for (let n = 2; candidates.length < 50; n++) candidates.push(`${base} – ${where} (${n})`);
+    const name = candidates.map((c) => c.slice(0, 120)).find((c) => !taken.has(c.toLowerCase())) ?? base.slice(0, 120);
+    taken.add(name.toLowerCase());
+    return name;
+  };
+}
+
+/**
+ * Exportdatei aus Version 1.x (noch ungeprüft): Formulare mit Feldern im Element werden zu Datensätzen in der Datei,
+ * die das Element auswählt – der Import legt sie dann an und schreibt die IDs um, wie bei allen Datensätzen.
+ * Veröffentlicht wird, was auf einer veröffentlichten Seite stand (Übersetzungen nur mit veröffentlichter Übersetzung
+ * der Seite); der Import entscheidet wie sonst auch, ob es veröffentlicht ankommt.
+ */
+export function convertBundle(ctx: ExtensionContext, bundle: Record<string, unknown>): Record<string, unknown> {
+  if (!ctx.content.contentTypes.list().some((t) => t.key === FORM_TYPE && t.kind === 'record')) return bundle;
+  if (!Array.isArray(bundle.pages)) return bundle;
+  const records: unknown[] = Array.isArray(bundle.records) ? [...bundle.records] : [];
+  let next = Math.max(0, ...records.map((r) => (isObject(r) && typeof r.id === 'number' ? r.id : 0))) + 1;
+  const languages = new Map(ctx.content.translations.languages().map((l) => [l.code, l.name]));
+  for (const l of Array.isArray(bundle.languages) ? bundle.languages.filter(isObject) : []) if (str(l.code) && str(l.name)) languages.set(str(l.code), str(l.name));
+  const nameFor = namer(ctx);
+  const add = (name: string, content: Content, live: boolean) => {
+    const id = next++;
+    const data = { name, ...content };
+    records.push({ id, type: FORM_TYPE, data, publishedData: live ? data : null, status: live ? 'published' : 'draft' });
+    return id;
+  };
+  let changed = false;
+  const pages = bundle.pages.map((p) => {
+    if (!isObject(p) || !Array.isArray(p.elements)) return p;
+    const title = str(p.title).trim() || 'Seite';
+    const published = p.status === 'published';
+    const liveLangs = new Set((Array.isArray(p.translations) ? p.translations.filter(isObject) : []).filter((t) => t.status === 'published').map((t) => str(t.lang)));
+    const elements = p.elements.map((e) => {
+      if (!isObject(e) || e.type !== ELEMENT_TYPE) return e;
+      const data = isObject(e.data) ? e.data : {};
+      const translations = Array.isArray(e.translations) ? e.translations.filter(isObject) : [];
+      if (!isLegacy(data) && !translations.some((t) => isLegacy(t.data))) return e;
+      changed = true;
+      const live = published && e.hidden !== true;
+      const base = isLegacy(data) ? contentOf(data) : null;
+      const name = nameFor(str(data.headline).trim() || `Formular – ${title}`, title);
+      const baseId = base ? add(name, base, live) : null;
+      return {
+        ...e,
+        data: isLegacy(data) ? withForm(data, baseId) : data,
+        translations: translations.map((t) => {
+          if (!isObject(t.data) || !isLegacy(t.data)) return t;
+          const lang = str(t.lang);
+          const own = contentOf(t.data);
+          const id = !own ? null : same(own, base) ? baseId : add(nameFor(`${name} (${languages.get(lang) ?? lang})`, name), own, live && liveLangs.has(lang));
+          return { ...t, data: withForm(t.data, id) };
+        }),
+      };
+    });
+    return { ...p, elements };
+  });
+  return changed ? { ...bundle, pages, records } : bundle;
+}
+
 export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = {}): { converted: number; failed: number } {
   const result = { converted: 0, failed: 0 };
   // Nur mit eingeschalteter Extension: Sonst gibt es den Typ für die Formulare nicht
@@ -107,16 +172,7 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
     return reachableCache.get(pageId)!;
   };
   const languages = new Map(ctx.content.translations.languages().map((l) => [l.code, l.name]));
-  const taken = new Set(ctx.content.records.list(FORM_TYPE).map((r) => str(r.data.name).trim().toLowerCase()));
-
-  /** Name, den noch kein Formular hat – bei Gleichstand mit dem Titel der Seite (bzw. Vorlage) dahinter */
-  function nameFor(base: string, where: string): string {
-    const candidates = [base, `${base} – ${where}`];
-    for (let n = 2; candidates.length < 50; n++) candidates.push(`${base} – ${where} (${n})`);
-    const name = candidates.map((c) => c.slice(0, 120)).find((c) => !taken.has(c.toLowerCase())) ?? base.slice(0, 120);
-    taken.add(name.toLowerCase());
-    return name;
-  }
+  const nameFor = namer(ctx);
 
   /**
    * Ein Formular anlegen. `live`: was bisher veröffentlicht war (wird veröffentlicht), `draft`: was im Arbeitsstand

@@ -432,6 +432,44 @@ describe('Formulare als eigene Einträge', () => {
     expect(await stats()).toContainEqual(expect.objectContaining({ label: 'Benachrichtigung', value: 'Mail-Versand aus' }));
   });
 
+  it('nimmt mit `lang` das Formular der veröffentlichten Übersetzung – ohne das der Standardsprache', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    const a = await createForm({ name: 'Kontakt', fields: FIELDS });
+    const b = await createForm({ name: 'Contact', fields: [{ label: 'Message', type: 'textarea', required: true }], success: 'Thanks!' });
+    const kontakt = await pageByPath('/kontakt');
+    const el = (await api('POST', `/api/admin/pages/${kontakt.id}/elements`, { type: 'formular', data: { form: a } })).json() as { id: number };
+    expect((await api('PUT', `/api/admin/pages/${kontakt.id}/translations/en`, { title: 'Contact', slug: 'contact', status: 'published', meta: {} })).statusCode).toBe(200);
+    expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { form: b } })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+    expect(((await deliver('/en/contact')).elements.find((e) => e.type === 'formular')!.data.fields as { label: string }[]).map((f) => f.label)).toEqual(['Message']);
+
+    const en = await submit(el.id, { values: ['Hello there'], lang: 'en' });
+    expect(en.statusCode, en.body).toBe(200);
+    expect(en.json()).toEqual({ ok: true, message: 'Thanks!' });
+    expect((await rows())[0]).toMatchObject({ form: 'Contact', content: 'Message: Hello there' });
+    // Ohne oder mit unbekannter Sprache: Formular der Standardsprache (wie bisher)
+    expect((await submit(el.id, { values: ['Hello there'] }, '198.51.100.50')).statusCode).toBe(422);
+    expect((await submit(el.id, { values: ['Hello there'], lang: 'xx' }, '198.51.100.51')).statusCode).toBe(422);
+    expect((await submit(el.id, { values: ['Max', 'max@example.com', '', true], lang: 'xx' }, '198.51.100.52')).statusCode).toBe(200);
+  });
+
+  it('nimmt bei globalen Blöcken das Formular des Blocks – auch wenn es dort gewechselt wurde', async () => {
+    const { formId } = await setup();
+    const other = await createForm({ name: 'Rückruf', fields: [{ label: 'Telefon', type: 'tel', required: true }], success: 'Wir rufen an.' });
+    const produkte = await pageByPath('/produkte');
+    const el = (await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'formular', data: { form: formId } })).json() as { id: number };
+    const block = (await api('POST', '/api/admin/blocks', { name: 'Formular', elementId: el.id })).json() as { id: number };
+    expect((await api('POST', `/api/admin/pages/${produkte.id}/publish`, {})).statusCode).toBe(200);
+    expect((await api('PATCH', `/api/admin/blocks/${block.id}`, { data: { form: other } })).statusCode).toBe(200);
+    expect(((await deliver('/produkte')).elements.find((e) => e.type === 'formular')!.data.fields as { label: string }[]).map((f) => f.label)).toEqual(['Telefon']);
+    const res = await submit(el.id, { values: ['0123 456'] });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({ ok: true, message: 'Wir rufen an.' });
+  });
+
   it('öffnet bei neuen Einsendungen den Reiter „Einsendungen“, sonst „Formulare“', async () => {
     t = await createTestApp({ demo: true, extensions: [forms] });
     expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
@@ -610,8 +648,14 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
     // Nie veröffentlicht: das Formular ist ein Entwurf
     expect(draftForm!.status).toBe('draft');
 
-    // Gescheitert: Die Seite bleibt, wie sie war, und nimmt weiter an
+    // Gescheitert: Die Seite bleibt, wie sie war, zeigt ihre Felder weiter und nimmt weiter an
     expect(JSON.parse((t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(s.brokenEl) as { data: string }).data)).toHaveProperty('fields');
+    expect((await deliver('/kaputt')).elements.find((e) => e.type === 'formular')!.data).toMatchObject({
+      headline: 'Kaputt',
+      form: null,
+      fields: [{ label: 'Wunsch', type: 'text', required: true }],
+      success: 'Ok',
+    });
     expect((await submit(s.brokenEl, { values: ['Blau'] }, '198.51.100.40')).statusCode).toBe(200);
     expect((await rows())[0]).toMatchObject({ form: 'Kaputt', page: 'Kaputt' });
 
@@ -698,6 +742,83 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
     expect(labels(english.data)).toEqual(['Your name', 'Email', 'Phone']);
     // Die Übersetzung ist noch nicht veröffentlicht: Die Seite hat weiterhin etwas offen
     expect(changed(s.kontakt.id)).toBe(1);
+  });
+
+  it('ein altes Element, das (noch) nicht umgestellt ist, wird ausgeliefert, wie es angenommen wird', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const kontakt = await pageByPath('/kontakt');
+    const el = await element(kontakt.id);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+    await view(); // Umstellung ist durch
+    legacy(kontakt.id, el, { live: { headline: 'Alt', ...old(['Name']) }, work: { headline: 'Alt', ...old(['Name']) } });
+    const data = (await deliver('/kontakt')).elements.find((e) => e.type === 'formular')!.data;
+    expect(data).toMatchObject({ headline: 'Alt', form: null, fields: [{ _uid: 'f04', label: 'Name', type: 'text', required: true }], submitLabel: null, success: 'Danke!' });
+    expect((await submit(el, { values: ['Max'] })).statusCode).toBe(200);
+  });
+
+  it('stellt Seiten um, die aus dem Papierkorb zurückkommen', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const kontakt = await pageByPath('/kontakt');
+    const el = await element(kontakt.id);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+    legacy(kontakt.id, el, { live: { headline: 'Alt', ...old(['Name']) }, work: { headline: 'Alt', ...old(['Name']) } });
+    // Vor dem Update gelöscht – im Papierkorb steht die alte Form
+    expect((await api('DELETE', `/api/admin/pages/${kontakt.id}`)).statusCode).toBe(200);
+    await restart();
+    expect(formRecords()).toEqual([]);
+    const entry = ((await api('GET', '/api/admin/trash')).json() as { entries: { id: number; title: string }[] }).entries.find((e) => e.title === 'Kontakt')!;
+    expect((await api('POST', `/api/admin/trash/${entry.id}/restore`, {})).statusCode).toBe(200);
+    await vi.waitFor(() => expect(formRecords().map(nameOf)).toEqual(['Alt']));
+    expect(JSON.parse((t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(el) as { data: string }).data)).toEqual({ headline: 'Alt', form: formRecords()[0]!.id });
+    expect((await submit(el, { values: ['Max'] })).statusCode).toBe(200);
+  });
+
+  it('stellt Formulare aus einer Exportdatei von Version 1.x beim Import um', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const bundle = {
+      format: 'elysium-export',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }],
+      contentTypes: [],
+      media: [],
+      records: [],
+      redirects: [],
+      pages: [
+        {
+          id: 1, parentId: null, sorting: 0, title: 'Anfrage', slug: 'anfrage', kind: 'page', status: 'published', hiddenInNav: false, isHome: false, meta: {},
+          translations: [],
+          elements: [
+            {
+              id: 7, type: 'formular', sorting: 0, hidden: false, settings: {},
+              data: { headline: 'Anfrage', ...old(['Name', 'E-Mail']) },
+              translations: [{ lang: 'en', data: { headline: 'Request', ...old(['Your name', 'Email']) } }],
+            },
+          ],
+        },
+      ],
+    };
+    const boundary = '----elysium';
+    const payload = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="mode"\r\n\r\nreplace\r\n`),
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="x.json"\r\nContent-Type: application/json\r\n\r\n`),
+      Buffer.from(JSON.stringify(bundle)),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const res = await t.req({ method: 'POST', url: '/api/admin/import', cookie: t.token, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` }, payload });
+    expect(res.statusCode, res.body).toBe(200);
+    const recs = formRecords();
+    expect(recs.map(nameOf)).toEqual(['Anfrage', 'Anfrage (English)']);
+    expect(recs[0]!.status).toBe('published');
+    expect(labels(recs[0]!.published_data)).toEqual(['Name', 'E-Mail']);
+    // Die Übersetzung der Seite war nicht veröffentlicht: ihr Formular ist ein Entwurf
+    expect(recs[1]!.status).toBe('draft');
+    expect(labels(recs[1]!.data)).toEqual(['Your name', 'Email']);
+    const data = (await deliver('/anfrage')).elements.find((e) => e.type === 'formular')!.data;
+    expect((data.fields as { label: string }[]).map((f) => f.label)).toEqual(['Name', 'E-Mail']);
   });
 
   it('läuft auch im Probelauf eines Updates (an einer Kopie) ohne Fehler', async () => {

@@ -1,6 +1,6 @@
 import { defineExtension, type FieldDef, type MailLang, type ModuleBlock, type ModuleTab } from '@elysium/server/extension';
 import { formMailText } from './mail-texts';
-import { ELEMENT_TYPE, FORM_TYPE, convertForms } from './convert';
+import { ELEMENT_TYPE, FORM_TYPE, convertBundle, convertForms, isLegacy } from './convert';
 
 /**
  * Formulare: Formulare (Kontakt, Anfrage, Rückruf …) entstehen im Backend unter „Formulare“ – mit Feldern, Text des
@@ -102,11 +102,16 @@ const parse = (json: string | null | undefined): Record<string, unknown> => {
     return {};
   }
 };
-/** Felder aus gespeicherten Daten – nur, was die Prüfung beim Absenden kennt */
-const cleanFields = (raw: unknown): FormField[] =>
+/** Felder aus gespeicherten Daten – nur, was die Prüfung beim Absenden kennt (`withUid`: mit der ID des Eintrags) */
+const cleanFields = (raw: unknown, withUid = false): (FormField & { _uid?: string })[] =>
   (Array.isArray(raw) ? raw : [])
     .filter(isObject)
-    .map((f) => ({ label: String(f.label ?? '').slice(0, 120), type: FIELD_KINDS.some((k) => k.value === f.type) ? String(f.type) : 'text', required: f.required === true }));
+    .map((f) => ({
+      ...(withUid && typeof f._uid === 'string' ? { _uid: f._uid } : {}),
+      label: String(f.label ?? '').slice(0, 120),
+      type: FIELD_KINDS.some((k) => k.value === f.type) ? String(f.type) : 'text',
+      required: f.required === true,
+    }));
 
 export default defineExtension({
   name: 'forms',
@@ -209,15 +214,78 @@ export default defineExtension({
       }
     });
 
+    // Seiten, die zurückkommen (Papierkorb, auch mit Unterseiten), können noch alte Formulare enthalten
+    ctx.on('page:afterCreate', () => {
+      try {
+        convertForms(ctx);
+      } catch (err) {
+        ctx.log.warn({ err }, 'Formulare: Umstellung nach dem Anlegen einer Seite fehlgeschlagen');
+      }
+    });
+    // Exportdateien aus Version 1.x: Formulare werden beim Import zu Einträgen im Bereich „Formulare“
+    ctx.transform('import:bundle', (bundle) => {
+      try {
+        return convertBundle(ctx, bundle);
+      } catch (err) {
+        ctx.log.warn({ err }, 'Formulare: Formulare aus der Exportdatei ließen sich nicht umstellen');
+        return bundle;
+      }
+    });
+
+    const defaultLang = () => ctx.content.translations.languages()[0]?.code ?? 'de';
+    /**
+     * Gespeicherte Daten eines Elements, wie die Auslieferung sie nimmt: veröffentlichte Fassung (Vorschau: Arbeitsstand),
+     * in der Sprache `lang` (ohne Übersetzung das Original) und bei globalen Blöcken die des Blocks. `hidden` und
+     * `settings` gehören zum Element selbst.
+     */
+    function storedElement(pageId: number, elementId: number, opts: { preview: boolean; lang?: string }) {
+      const lang = opts.lang && opts.lang !== defaultLang() ? opts.lang : null;
+      let data: Record<string, unknown>;
+      let settings: Record<string, unknown>;
+      let hidden: boolean;
+      let translated: unknown = null;
+      if (opts.preview) {
+        const row = ctx.db.prepare('SELECT data, settings, hidden FROM content_elements WHERE id = ? AND page_id = ?').get(elementId, pageId) as { data: string; settings: string; hidden: number } | undefined;
+        if (!row) return null;
+        data = parse(row.data);
+        settings = parse(row.settings);
+        hidden = !!row.hidden;
+        const tr = lang ? (ctx.db.prepare('SELECT data FROM element_translations WHERE element_id = ? AND lang = ?').get(elementId, lang) as { data: string } | undefined) : undefined;
+        if (tr) translated = parse(tr.data);
+      } else {
+        const v = ctx.db.prepare('SELECT v.snapshot FROM pages p JOIN page_versions v ON v.id = p.live_version_id WHERE p.id = ?').get(pageId) as { snapshot: string } | undefined;
+        const elements = parse(v?.snapshot).elements;
+        const live = (Array.isArray(elements) ? elements : []).find((e): e is Record<string, unknown> => isObject(e) && e.id === elementId);
+        if (!live) return null;
+        data = isObject(live.data) ? live.data : {};
+        settings = isObject(live.settings) ? live.settings : {};
+        hidden = live.hidden === true;
+        if (lang && isObject(live.translations)) translated = live.translations[lang];
+      }
+      // Globaler Block: Inhalt (und Übersetzungen) kommen vom Block – wie in der Auslieferung
+      const blockId = Number(settings.blockId);
+      const block = blockId > 0 ? (ctx.db.prepare('SELECT data, translations FROM blocks WHERE id = ?').get(blockId) as { data: string; translations: string } | undefined) : undefined;
+      if (block) {
+        data = parse(block.data);
+        translated = lang ? parse(block.translations)[lang] : null;
+      }
+      return { data: isObject(translated) ? translated : data, settings, hidden };
+    }
+
     // Auslieferung wie bis 1.x: Felder, Knopf und Meldung des gewählten Formulars oben im Element
-    ctx.transform('delivery:page', (page) => {
+    ctx.transform('delivery:page', (page, { preview }) => {
       ensureConverted();
       for (const el of page.elements) {
         if (el.type !== ELEMENT_TYPE) continue;
         const form = isObject(el.data.form) && isObject(el.data.form.data) ? el.data.form.data : null;
-        el.data.fields = Array.isArray(form?.fields) ? form.fields : [];
-        el.data.submitLabel = typeof form?.submitLabel === 'string' ? form.submitLabel : null;
-        el.data.success = typeof form?.success === 'string' ? form.success : null;
+        // Ohne gewähltes Formular: Steht das Element noch in der Form von 1.x da (Umstellung gescheitert oder noch nicht
+        // gelaufen), gelten seine eigenen Felder – so wie beim Absenden
+        const stored = form ? null : storedElement(page.id, el.id, { preview, lang: page.lang });
+        const legacy = stored && isLegacy(stored.data) ? stored.data : null;
+        const source = form ?? legacy;
+        el.data.fields = legacy ? cleanFields(legacy.fields, true) : Array.isArray(source?.fields) ? source.fields : [];
+        el.data.submitLabel = typeof source?.submitLabel === 'string' ? source.submitLabel : null;
+        el.data.success = typeof source?.success === 'string' ? source.success : null;
       }
       return page;
     });
@@ -241,23 +309,26 @@ export default defineExtension({
     /**
      * Das Formular eines Elements – nur wenn es das Element gibt, es sichtbar ist, seine Seite veröffentlicht und das
      * gewählte Formular veröffentlicht. Maßgeblich ist immer der veröffentlichte Stand (von Seite und Formular).
-     * Übersetzte Seiten nehmen das Formular der Standardsprache: Beim Absenden ist die Sprache nicht bekannt, und
-     * Bezeichnungen landen so einheitlich bei den Einsendungen (wie bis 1.x).
+     * Ohne `lang` gilt das Formular der Standardsprache (wie bis 1.x); mit `lang` das der veröffentlichten Übersetzung
+     * – dort kann ein anderes Formular gewählt sein. Unbekannte Sprache oder keine Übersetzung: Standardsprache.
+     * Bei globalen Blöcken zählt das Formular des Blocks – wie in der Auslieferung.
      */
-    function formOf(elementId: number): { pageId: number; pageTitle: string; form: Form } | null {
+    function formOf(elementId: number, lang?: string): { pageId: number; pageTitle: string; form: Form } | null {
       ensureConverted();
       const row = ctx.db.prepare('SELECT page_id, type_key, hidden FROM content_elements WHERE id = ?').get(elementId) as { page_id: number; type_key: string; hidden: number } | undefined;
       if (!row || row.type_key !== ELEMENT_TYPE || row.hidden) return null;
       const page = ctx.content.pages.get(row.page_id);
       // öffentlich heißt: veröffentlicht, im Zeitfenster – und alle übergeordneten Seiten auch
       if (!page || page.status !== 'published' || !ctx.content.elements.isPublic(page.id)) return null;
-      // Maßgeblich ist die veröffentlichte Fassung: Ein Formular, das erst im Entwurf steht, nimmt noch nichts an
-      const live = ctx.content.elements.published(page.id).find((e) => e.id === elementId);
-      if (!live || live.type !== ELEMENT_TYPE || live.hidden) return null;
+      // Maßgeblich ist die veröffentlichte Fassung: Ein Formular, das erst im Entwurf steht, nimmt noch nichts an.
+      // Mit Sprache: die veröffentlichte Übersetzung (dort kann ein anderes Formular gewählt sein), sonst das Original.
+      const known = !!lang && ctx.content.translations.languages().some((l) => l.code === lang);
+      const live = storedElement(page.id, elementId, { preview: false, lang: known ? lang : undefined });
+      if (!live || live.hidden) return null;
       // Zeitfenster des Elements
-      const { visibleFrom, visibleUntil } = live.settings ?? {};
+      const { visibleFrom, visibleUntil } = live.settings as { visibleFrom?: string; visibleUntil?: string };
       if ((visibleFrom && Date.parse(visibleFrom) > Date.now()) || (visibleUntil && Date.parse(visibleUntil) < Date.now())) return null;
-      const data = live.data as Record<string, unknown>;
+      const data = live.data;
       let form: Form;
       if (data.form !== undefined) {
         // Das gewählte Formular – nur veröffentlicht, nie der Arbeitsstand
@@ -357,11 +428,12 @@ export default defineExtension({
       // Öffentlich – deshalb mit Limit je Absender und engen Grenzen für die Größe
       app.post('/submit/:id', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } }, bodyLimit: 64 * 1024 }, async (req, reply) => {
         const elementId = Number((req.params as { id?: string }).id);
-        const found = Number.isInteger(elementId) && elementId > 0 ? formOf(elementId) : null;
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as { values?: unknown; website?: unknown; elapsedMs?: unknown; lang?: unknown };
+        // `lang`: Sprache der Seite, auf der das Formular steht – nimmt dann das Formular dieser Übersetzung
+        const found = Number.isInteger(elementId) && elementId > 0 ? formOf(elementId, typeof body.lang === 'string' ? body.lang.slice(0, 10) : undefined) : null;
         if (!found) return reply.code(404).send({ error: 'NOT_FOUND', message: 'Dieses Formular gibt es nicht (mehr).' });
         const { form } = found;
 
-        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as { values?: unknown; website?: unknown; elapsedMs?: unknown };
         const success = { ok: true, message: form.success || 'Vielen Dank! Deine Nachricht ist angekommen.' };
         // Automaten füllen das unsichtbare Feld aus oder schicken sofort ab: freundlich antworten, nichts speichern
         if (typeof body.website === 'string' && body.website.trim() !== '') return success;

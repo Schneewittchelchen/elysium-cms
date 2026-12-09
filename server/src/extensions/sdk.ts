@@ -43,6 +43,12 @@ export interface ExtensionTransforms {
   'delivery:page': { value: DeliveryPage; context: { preview: boolean } };
   /** Der Navigationsbaum (eigenständig abgerufen oder in eine Seite eingebettet). */
   'delivery:navigation': { value: DeliveryNavItem[]; context: { preview: boolean } };
+  /**
+   * Inhalt einer Exportdatei, bevor sie importiert wird (noch ungeprüft – jeder Wert kann fehlen oder falsch sein).
+   * Gedacht, um Daten älterer Versionen der Extension in die heutige Form zu bringen. Was zurückkommt, wird danach
+   * geprüft und gesäubert wie jede andere Datei.
+   */
+  'import:bundle': { value: Record<string, unknown>; context: { mode: 'replace' | 'merge' } };
 }
 
 /**
