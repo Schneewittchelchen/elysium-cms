@@ -2,8 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
-import { badRequest } from '../lib/errors';
-import { MailError, mailCause, refusesPlainText, validateSmtp, type MailSettings, type SmtpConfig } from '../core/mail';
+import { badRequest, invalidFields } from '../lib/errors';
+import { MailError, lacksPassword, mailCause, refusesPlainText, validateSmtp, type MailSettings, type SmtpConfig } from '../core/mail';
 import { mailLangOf, testMail } from '../mail/messages';
 import { emailSchema } from './helpers';
 
@@ -99,13 +99,16 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext) {
       // Das gespeicherte Passwort gilt nur für denselben Server – sonst ginge es an ein anderes Ziel
       const sameServer = (current.host ?? '').trim().toLowerCase() === input.host.toLowerCase();
       const kept = sameServer ? (current.password ?? null) : null;
+      // Weggelassen oder leer: das gespeicherte behalten
+      const password = input.password === undefined || input.password === '' ? kept : input.password;
+      // Sonst scheiterte erst das Senden – mit einer Meldung, die auf ein falsches Passwort deutet
+      if (lacksPassword({ user: input.user, password })) throw invalidFields({ password: 'Bitte das Passwort angeben' });
       next = {
         host: input.host,
         port: input.port,
         security: input.security,
         user: input.user,
-        // Weggelassen oder leer: das gespeicherte behalten
-        password: input.password === undefined || input.password === '' ? kept : input.password,
+        password,
         fromAddress: input.fromAddress,
         fromName: input.fromName,
         baseUrl: input.baseUrl !== undefined ? input.baseUrl : (current.baseUrl ?? null),

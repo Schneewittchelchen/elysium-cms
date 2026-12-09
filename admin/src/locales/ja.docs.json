@@ -582,11 +582,8 @@
  "Bei „Passwort vergessen?“ geht an eine Adresse höchstens alle 5 Minuten eine Mail, 5 am Tag. Fordert jemand anderes Links für diese Adresse an, kann die Grenze schon erreicht sein. Der zuletzt geschickte Link gilt trotzdem eine Stunde, und über **Link zum Zurücksetzen** kannst du jederzeit einen neuen schicken.": "「パスワードをお忘れですか？」のメールは、同じアドレスに5分に1通、1日5通までです。ほかの誰かがそのアドレスのリンクをリクエストすると、上限に達していることがあります。その場合も最後に送られたリンクは1時間有効で、**リセット用リンクを送信** からいつでも新しいリンクを送れます。",
  "E-Mail einrichten": "メールの設定",
  "Unter **Einstellungen → E-Mail** – für „Passwort vergessen?“, Einladungen und Einsendungen aus Formularen.": "**設定 → メール** で設定します。「パスワードをお忘れですか？」、招待、フォームの送信内容に使います。",
- "Die Angaben deines Mail-Anbieters eintragen: Server für ausgehende Mails, Port, Verschlüsselung, Benutzername und Passwort.": "メールプロバイダーの情報を入力します：送信メールサーバー、ポート、暗号化、ユーザー名、パスワード。",
- "Absender-Adresse und Absender-Name festlegen – so erscheinen die Mails im Postfach.": "差出人アドレスと差出人名を設定します。受信箱ではこのように表示されます。",
  "**Adresse für Links** prüfen: Dort führen die Links in den Mails hin. Vorgeschlagen ist die Adresse, unter der du das Backend gerade geöffnet hast.": "**リンクのアドレス** を確認します。メール内のリンクはここへ移動します。今バックエンドを開いているアドレスが提案されます。",
  "Auf **Test-Mail an mich senden** klicken. Kommt die Mail bei dir an, ist alles bereit.": "**自分にテストメールを送信** をクリックします。メールが届けば準備完了です。",
- "Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo oder dem eigenen Server. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "SMTP に対応していれば、どのプロバイダーでも使えます。例：Google Workspace、Microsoft 365、Mailgun、Postmark、Brevo、自前のサーバー。Gmail と Google Workspace では、通常のパスワードではなくアプリ パスワードが必要なことがほとんどです。",
  "Die Zeile oben im Reiter zeigt, ob der Mail-Versand eingerichtet ist – oder was noch fehlt.": "タブ上部の行に、メール送信が設定済みかどうか、または何が足りないかが表示されます。",
  "Alles lässt sich auch als Umgebungsvariablen festlegen (Docker, `.env`). Ist `ELYSIUM_SMTP_HOST` gesetzt, kommen alle Werte für den Mail-Server von dort, und der Reiter zeigt sie nur an.": "すべて環境変数でも設定できます（Docker、`.env`）。`ELYSIUM_SMTP_HOST` を設定すると、メールサーバーの値はすべてそこから読み込まれ、タブには表示だけされます。",
  "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"": "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"",
@@ -601,5 +598,10 @@
  "Nach einem Update auf diese Version bekommen nur neue Benutzer die Angebote. Wer schon ein Konto hatte, schaltet sie unter **Mein Konto** ein.": "このバージョンへのアップデート後は、新しいユーザーにだけ提案が表示されます。すでにアカウントを持っていた人は、**マイアカウント**でオンにします。",
  "Führung ansehen": "ガイドツアーを見る",
  "Neue Benutzer werden auf der **Übersicht** begrüßt und bekommen eine Führung durch die Oberfläche angeboten. Beim ersten Besuch eines Bereichs – etwa **Seiten**, **Visuell bearbeiten** oder **Medien** – wird unten rechts dessen Führung angeboten. Sie hebt nacheinander hervor, worum es geht, und erklärt es in ein, zwei Sätzen.": "新しいユーザーは**概要**で歓迎され、画面全体を案内するガイドツアーが提案されます。**ページ**、**ビジュアル編集**、**メディア**などのエリアを初めて開くと、右下にそのエリアのガイドツアーが提案されます。ガイドツアーでは、大事な部分を順番に強調表示し、1、2文で説明します。",
- "unter **Mein Konto** – jederzeit, auch noch einmal": "**マイアカウント**から – いつでも、もう一度でも"
+ "unter **Mein Konto** – jederzeit, auch noch einmal": "**マイアカウント**から – いつでも、もう一度でも",
+ "Absender-Adresse und Absender-Name festlegen – so erscheinen die Mails im Postfach. Die Adresse muss zur bestätigten Domain gehören.": "差出人アドレスと差出人名を設定します。受信箱ではこのように表示されます。アドレスは認証済みのドメインのものである必要があります。",
+ "Bei **Anbieter** einen Versanddienst wählen: Resend, Brevo oder Mailjet. Alle drei haben einen kostenlosen Tarif, der für ein CMS meist reicht.": "**プロバイダー** で配信サービスを選びます：Resend、Brevo、Mailjet。いずれも無料プランがあり、CMS なら通常はそれで足ります。",
+ "Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.": "サービスでアカウントを作成し、自分のドメインを認証します。手順はタブに表示され、そこからサービスに移動できます。",
+ "Den Schlüssel des Dienstes einfügen.": "サービスのキーを貼り付けます。",
+ "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "すでにメールサーバーがある場合は **自前のメールサーバー** を選び、サーバー、ポート、暗号化、ユーザー名、パスワードを入力します。SMTP に対応していれば、どのプロバイダーでも使えます。例：Google Workspace、Microsoft 365、Mailgun、Postmark。Gmail と Google Workspace では、通常のパスワードではなくアプリ パスワードが必要なことがほとんどです。"
 }

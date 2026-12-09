@@ -56,8 +56,10 @@ describe('mail settings API', () => {
     const { password: _, ...withoutPassword } = BODY;
     expect((await put(t, { ...withoutPassword, port: 2525, fromName: 'Neu' })).statusCode).toBe(200);
     expect(t.ctx.mail.smtp()).toMatchObject({ port: 2525, fromName: 'Neu', password: BODY.password });
-    // null löscht es
-    expect((await put(t, { ...withoutPassword, password: null })).statusCode).toBe(200);
+    // null löscht es – zusammen mit dem Benutzernamen, der ohne Passwort nichts nützt
+    expect((await put(t, { ...withoutPassword, password: null })).statusCode).toBe(422);
+    expect(t.ctx.mail.smtp()?.password).toBe(BODY.password);
+    expect((await put(t, { ...withoutPassword, user: null, password: null })).statusCode).toBe(200);
     expect(t.ctx.mail.smtp()?.password).toBeNull();
     expect((await get(t)).json().passwordSet).toBe(false);
   });
@@ -68,9 +70,9 @@ describe('mail settings API', () => {
     // Ein leeres Feld im Formular heißt „nicht geändert“
     expect((await put(t, { ...BODY, password: '' })).statusCode).toBe(200);
     expect(t.ctx.mail.smtp()?.password).toBe(BODY.password);
-    // Gilt aber nur für denselben Server
-    expect((await put(t, { ...BODY, host: 'mail.other.example', password: '' })).statusCode).toBe(200);
-    expect(t.ctx.mail.smtp()?.password).toBeNull();
+    // Gilt aber nur für denselben Server – für einen anderen muss es neu angegeben werden
+    expect((await put(t, { ...BODY, host: 'mail.other.example', password: '' })).statusCode).toBe(422);
+    expect(t.ctx.mail.smtp()).toMatchObject({ host: BODY.host, password: BODY.password });
   });
 
   it('logs only real changes', async () => {
@@ -92,7 +94,12 @@ describe('mail settings API', () => {
     await put(t, BODY);
     const { password: _, ...withoutPassword } = BODY;
     // Sonst ginge das gespeicherte Passwort an einen anderen Server
-    expect((await put(t, { ...withoutPassword, host: 'mail.other.example' })).statusCode).toBe(200);
+    const moved = await put(t, { ...withoutPassword, host: 'mail.other.example' });
+    expect(moved.statusCode).toBe(422);
+    expect(moved.json().details.fields.password).toBe('Bitte das Passwort angeben');
+    expect(t.ctx.mail.smtp()).toMatchObject({ host: BODY.host, password: BODY.password });
+    // Auch ohne Benutzername wandert es nicht mit
+    expect((await put(t, { ...withoutPassword, host: 'mail.other.example', user: null })).statusCode).toBe(200);
     expect(t.ctx.mail.smtp()).toMatchObject({ host: 'mail.other.example', password: null });
   });
 
@@ -178,6 +185,36 @@ describe('mail settings API', () => {
     expect((await get(t)).json()).toMatchObject({ baseUrl: 'https://cms.example.com/elysium', smtp: { user: null, fromName: null } });
     expect((await put(t, { ...BODY, baseUrl: null })).statusCode).toBe(200);
     expect((await get(t)).json()).toMatchObject({ baseUrl: null, configured: false });
+  });
+
+  it('a user name needs a password', async () => {
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    // Ohne Passwort scheiterte erst das Senden an der Anmeldung – also schon beim Speichern melden
+    for (const password of [undefined, '', null]) {
+      const res = await put(t, { ...BODY, password });
+      expect(res.statusCode, String(password)).toBe(422);
+      expect(res.json().details.fields.password, String(password)).toBe('Bitte das Passwort angeben');
+    }
+    expect(t.ctx.settings.get('mail', null)).toBeNull();
+    // Ohne Benutzername braucht es keins (etwa ein Mail-Server im eigenen Netz)
+    expect((await put(t, { ...BODY, user: null, password: undefined })).statusCode).toBe(200);
+    // Ist eins gespeichert, bleibt es beim Speichern ohne Angabe …
+    expect((await put(t, BODY)).statusCode).toBe(200);
+    expect((await put(t, { ...BODY, password: undefined })).statusCode).toBe(200);
+    expect((await get(t)).json()).toMatchObject({ passwordSet: true, configured: true });
+    // … aber nur für denselben Server
+    const moved = await put(t, { ...BODY, host: 'smtp.other.example', password: undefined });
+    expect(moved.statusCode).toBe(422);
+    expect(moved.json().details.fields.password).toBe('Bitte das Passwort angeben');
+    expect((await get(t)).json().smtp.host).toBe('smtp.example.com');
+  });
+
+  it('is not set up while the password for the user name is missing', async () => {
+    // Aus älteren Ständen oder von Hand gespeichert: Benutzername ohne Passwort
+    t = await createTestApp({ config: { publicUrl: undefined } });
+    t.ctx.settings.set('mail', { ...BODY, password: null });
+    expect((await get(t)).json()).toMatchObject({ configured: false, available: false, passwordSet: false, smtp: { user: 'cms' } });
+    expect((await t.req({ method: 'GET', url: '/api/meta' })).json().mail).toBe(false);
   });
 
   it('meta reports mail only when complete', async () => {

@@ -187,10 +187,22 @@ describe('MailService', () => {
     expect(t.mails).toHaveLength(0);
   });
 
+  it('says so when the password for the user name is missing', async () => {
+    // Der Mail-Server wird gar nicht erst angesprochen – die Anmeldung könnte nur scheitern
+    t = await createTestApp();
+    t.ctx.settings.set('mail', { ...SETTINGS, password: null });
+    const err = (await t.ctx.mail.send({ to: 'x@example.com', subject: 'Hallo', text: 'Text', html: '' }, { evenIfOff: true }).catch((e: unknown) => e)) as MailError;
+    expect(err).toBeInstanceOf(MailError);
+    expect(err.message).toBe('Anmeldung am Mail-Server nicht möglich – Passwort oder Schlüssel fehlt.');
+    expect(err.refused).toBe(true);
+    expect(t.mails).toHaveLength(0);
+    expect(t.ctx.mail.configured()).toBe(false);
+  });
+
   it('translates transport errors', async () => {
     const failing = (err: unknown) => () => ({ sendMail: () => Promise.reject(err) });
     const cases: [unknown, string][] = [
-      [{ code: 'EAUTH' }, 'Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.'],
+      [{ code: 'EAUTH' }, 'Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.'],
       [{ code: 'ECONNECTION' }, 'Mail-Server nicht erreichbar – Server und Port prüfen.'],
       [{ code: 'ETIMEDOUT' }, 'Mail-Server nicht erreichbar – Server und Port prüfen.'],
       [{ code: 'ESOCKET', reason: 'self-signed certificate', message: 'self-signed certificate in certificate chain' }, 'Zertifikat des Mail-Servers ist ungültig.'],
@@ -238,7 +250,7 @@ describe('MailService', () => {
 
   it('keeps the server reply for known errors too', async () => {
     const cases: [Record<string, string>, string, string][] = [
-      [{ code: 'EAUTH', response: '535 5.7.8 Authentication credentials invalid' }, 'Anmeldung am Mail-Server fehlgeschlagen – Benutzername oder Passwort prüfen.', '535 5.7.8 Authentication credentials invalid'],
+      [{ code: 'EAUTH', response: '535 5.7.8 Authentication credentials invalid' }, 'Anmeldung am Mail-Server fehlgeschlagen – Zugangsdaten prüfen.', '535 5.7.8 Authentication credentials invalid'],
       [{ code: 'ECONNECTION', response: '421 Service not available' }, 'Mail-Server nicht erreichbar – Server und Port prüfen.', '421 Service not available'],
       [{ code: 'ETLS', reason: 'certificate has expired', response: '454 TLS not available' }, 'Zertifikat des Mail-Servers ist ungültig.', '454 TLS not available'],
     ];

@@ -582,11 +582,8 @@
  "Bei „Passwort vergessen?“ geht an eine Adresse höchstens alle 5 Minuten eine Mail, 5 am Tag. Fordert jemand anderes Links für diese Adresse an, kann die Grenze schon erreicht sein. Der zuletzt geschickte Link gilt trotzdem eine Stunde, und über **Link zum Zurücksetzen** kannst du jederzeit einen neuen schicken.": "“忘记密码？”每 5 分钟最多向同一地址发送一封邮件，每天最多 5 封。如果有其他人为该地址申请链接，上限可能已经用完。最后发送的链接仍然有效一小时，你也可以随时通过 **发送重置链接** 发送新链接。",
  "E-Mail einrichten": "设置电子邮件",
  "Unter **Einstellungen → E-Mail** – für „Passwort vergessen?“, Einladungen und Einsendungen aus Formularen.": "在 **设置 → 电子邮件** 中设置，用于“忘记密码？”、邀请和表单提交内容。",
- "Die Angaben deines Mail-Anbieters eintragen: Server für ausgehende Mails, Port, Verschlüsselung, Benutzername und Passwort.": "填写邮件服务商提供的信息：发件服务器、端口、加密方式、用户名和密码。",
- "Absender-Adresse und Absender-Name festlegen – so erscheinen die Mails im Postfach.": "设置发件人地址和发件人名称——邮件在收件箱中就会这样显示。",
  "**Adresse für Links** prüfen: Dort führen die Links in den Mails hin. Vorgeschlagen ist die Adresse, unter der du das Backend gerade geöffnet hast.": "检查 **链接地址**：邮件中的链接会指向这里。默认建议的是你当前打开后台所用的地址。",
  "Auf **Test-Mail an mich senden** klicken. Kommt die Mail bei dir an, ist alles bereit.": "点击 **给我发送测试邮件**。收到邮件就说明一切就绪。",
- "Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun, Postmark, Brevo oder dem eigenen Server. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "任何提供 SMTP 的服务商都可以使用，例如 Google Workspace、Microsoft 365、Mailgun、Postmark、Brevo 或你自己的服务器。使用 Gmail 和 Google Workspace 时，通常需要应用专用密码，而不是你的常规密码。",
  "Die Zeile oben im Reiter zeigt, ob der Mail-Versand eingerichtet ist – oder was noch fehlt.": "标签页顶部的一行会显示邮件发送是否已设置好，或者还缺少什么。",
  "Alles lässt sich auch als Umgebungsvariablen festlegen (Docker, `.env`). Ist `ELYSIUM_SMTP_HOST` gesetzt, kommen alle Werte für den Mail-Server von dort, und der Reiter zeigt sie nur an.": "所有设置也都可以通过环境变量完成（Docker、`.env`）。设置了 `ELYSIUM_SMTP_HOST` 后，邮件服务器的所有值都来自环境变量，标签页中只显示、不可修改。",
  "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"": "ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM=\"Elysium <cms@example.com>\"",
@@ -601,5 +598,10 @@
  "Nach einem Update auf diese Version bekommen nur neue Benutzer die Angebote. Wer schon ein Konto hatte, schaltet sie unter **Mein Konto** ein.": "更新到此版本后，只有新用户会收到导览推荐。已有账户的用户可在**我的账户**中开启。",
  "Führung ansehen": "观看导览",
  "Neue Benutzer werden auf der **Übersicht** begrüßt und bekommen eine Führung durch die Oberfläche angeboten. Beim ersten Besuch eines Bereichs – etwa **Seiten**, **Visuell bearbeiten** oder **Medien** – wird unten rechts dessen Führung angeboten. Sie hebt nacheinander hervor, worum es geht, und erklärt es in ein, zwei Sätzen.": "新用户会在**概览**中受到欢迎，并会被推荐一个界面导览。首次进入某个区域时（例如**页面**、**可视化编辑**或**媒体**），右下角会推荐该区域的导览。它会依次突出显示相关内容，并用一两句话加以说明。",
- "unter **Mein Konto** – jederzeit, auch noch einmal": "在**我的账户**中——随时都可以，也可以再看一次"
+ "unter **Mein Konto** – jederzeit, auch noch einmal": "在**我的账户**中——随时都可以，也可以再看一次",
+ "Absender-Adresse und Absender-Name festlegen – so erscheinen die Mails im Postfach. Die Adresse muss zur bestätigten Domain gehören.": "设置发件人地址和发件人名称——邮件在收件箱中就会这样显示。地址必须属于已验证的域名。",
+ "Bei **Anbieter** einen Versanddienst wählen: Resend, Brevo oder Mailjet. Alle drei haben einen kostenlosen Tarif, der für ein CMS meist reicht.": "在 **服务商** 中选择一个发信服务：Resend、Brevo 或 Mailjet。三者都有免费套餐，通常足够 CMS 使用。",
+ "Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.": "在该服务注册账号并验证自己的域名——标签页会显示步骤并带你前往。",
+ "Den Schlüssel des Dienstes einfügen.": "粘贴该服务的密钥。",
+ "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "如果已经有邮件服务器，请选择 **自己的邮件服务器**，并填写服务器、端口、加密、用户名和密码。任何提供 SMTP 的服务商都可以，例如 Google Workspace、Microsoft 365、Mailgun 或 Postmark。使用 Gmail 和 Google Workspace 时，通常需要应用专用密码，而不是平常的密码。"
 }
