@@ -845,6 +845,7 @@ Betreibe Elysium CMS hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik
 Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit die Bremse für Anmeldeversuche und die Limits pro Adresse umgehen):
 
 - Der Proxy muss `X-Forwarded-For` selbst setzen. Ein nacktes `proxy_pass` in nginx reicht den Header des Besuchers unverändert durch – dort `proxy_set_header X-Forwarded-For $remote_addr;` (und `X-Forwarded-Proto`/`X-Forwarded-Host`) ergänzen. Caddy und Traefik setzen ihn von sich aus.
+- Der Port darf nur über den Proxy erreichbar sein. Wer ihn von einer Adresse aus direkt erreicht, der Elysium CMS vertraut, kann sich jede Client-IP ausdenken – und damit die Drosselung der Anmeldung umgehen oder ein Konto durch erfundene Fehlversuche sperren. Mit Docker deshalb den Port nur lokal veröffentlichen (`127.0.0.1:4000:4000`), wenn der Proxy auf demselben Rechner läuft.
 - Können Rechner im selben privaten Netz den Port direkt erreichen (Intranet, VPN, Container-Netz), statt `true` genau den Proxy eintragen: `ELYSIUM_TRUST_PROXY=loopback` (Proxy auf demselben Rechner) oder seine Adresse.
 
 ### Umgebungsvariablen

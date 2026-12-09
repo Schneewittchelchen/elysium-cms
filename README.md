@@ -255,7 +255,7 @@ WantedBy=multi-user.target
 
 With pm2: `pm2 start npm --name elysium -- start`.
 
-One process serves everything: the admin at `/admin/`, pages at `/page/…`, the API at `/api/` and uploads at `/uploads/`. Put it behind a reverse proxy with HTTPS (Caddy, nginx, Traefik) and set `ELYSIUM_TRUST_PROXY` so cookies are marked secure and client IPs are detected correctly.
+One process serves everything: the admin at `/admin/`, pages at `/page/…`, the API at `/api/` and uploads at `/uploads/`. Put it behind a reverse proxy with HTTPS (Caddy, nginx, Traefik) and set `ELYSIUM_TRUST_PROXY` so cookies are marked secure and client IPs are detected correctly. Make sure the port is then reachable only through the proxy (keep `HOST=127.0.0.1`, or publish the Docker port as `127.0.0.1:4000:4000`): whoever reaches it directly from a trusted address could otherwise claim any client IP and get around the sign-in limits.
 
 Settings can live in a `.env` file in the project folder; it is loaded on start.
 

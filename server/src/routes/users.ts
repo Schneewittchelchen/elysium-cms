@@ -398,6 +398,8 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!user) throw notFound('Benutzer nicht gefunden.');
     assertCanManageUser(auth, id);
     db.transaction(() => {
+      // Agenten- und Vorschau-Tokens handeln als diese Person – ohne sie blieben sie herrenlos zurück
+      revokeUserTokens(db, id);
       db.prepare('DELETE FROM users WHERE id = ?').run(id);
       if (activeAdminCount() === 0) throw conflict('Es muss mindestens ein aktiver Administrator übrig bleiben.');
     })();

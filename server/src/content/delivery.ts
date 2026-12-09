@@ -231,12 +231,23 @@ export class DeliveryService {
     return out.sort((a, b) => a.path.localeCompare(b.path));
   }
 
-  /** Alle Pfade aller Sprachen unabhängig vom Status – Grundlage für automatische Weiterleitungen. */
-  pathIndex(): Map<string, Map<number, string>> {
+  /**
+   * Alle Pfade aller Sprachen unabhängig vom Status – Grundlage für automatische Weiterleitungen. Mit `onlyPublic` nur
+   * die Pfade, unter denen Besucher eine Seite gerade erreichen: Nur für sie lohnt eine Weiterleitung, und die Adresse
+   * eines Entwurfs (oft ein Arbeitstitel) gehört nicht in die öffentliche Liste.
+   */
+  pathIndex(opts: { onlyPublic?: boolean } = {}): Map<string, Map<number, string>> {
     const { codes, default: def } = this.languages();
     const pages = this.pages.all();
     const out = new Map<string, Map<number, string>>();
-    for (const lang of codes) out.set(lang, this.translations.paths(lang, lang === def, () => true, pages));
+    for (const lang of codes) {
+      const paths = this.translations.paths(lang, lang === def, () => true, pages);
+      if (opts.onlyPublic) {
+        const visible = this.snapshot(false, lang).visible;
+        for (const id of [...paths.keys()]) if (!visible.has(id)) paths.delete(id);
+      }
+      out.set(lang, paths);
+    }
     return out;
   }
 
@@ -332,7 +343,9 @@ export class DeliveryService {
     // Außerhalb des eigenen Seitenbereichs gibt es auch in der Vorschau nur den veröffentlichten Stand.
     const preview = !!opts.preview && snap.previewFor(page.id);
     const live = preview ? null : this.versions.live(page);
-    const all = live ? live.elements : this.elements.forPage(page.id, true);
+    // Besucher sehen nur, was veröffentlicht wurde: Ohne eingefrorene Version (Links und Ordner bekommen keine) gibt
+    // es nichts auszuliefern – nie die Arbeitskopie, die jeder mit Bearbeiten-Recht ändern kann
+    const all = live ? live.elements : preview && page.kind === 'page' ? this.elements.forPage(page.id, true) : [];
     // Übersetzte Element-Texte nur mit nutzbarer Übersetzung der Seite (veröffentlicht oder Vorschau) – sonst
     // liefe ein Übersetzungsentwurf über den Sprach-Fallback (Seite in der Standardsprache) mit hinaus
     const translated = snap.isDefault || !snap.translation(page)

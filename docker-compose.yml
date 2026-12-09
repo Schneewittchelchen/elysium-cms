@@ -15,13 +15,16 @@ services:
     init: true
     ports:
       - "4000:4000"
+      # Behind a reverse proxy on the same machine, publish the port only locally – otherwise it stays reachable
+      # around the proxy, and with ELYSIUM_TRUST_PROXY a direct caller could claim any client address:
+      # - "127.0.0.1:4000:4000"
     environment:
       # The address people use to reach the CMS (used for links and media URLs).
       # Links in emails (password reset, invitations) point here too – so it must be right before you send any.
       ELYSIUM_PUBLIC_URL: http://localhost:4000
       # Behind a reverse proxy with HTTPS (Caddy, Traefik, nginx …):
       # ELYSIUM_PUBLIC_URL: https://cms.example.com
-      # ELYSIUM_TRUST_PROXY: "true"
+      # ELYSIUM_TRUST_PROXY: "true"   # or, stricter, the proxy's own address – and publish the port only locally (see above)
       # Optional AI features with an API key (or set it later in the admin):
       # ANTHROPIC_API_KEY: ...
       # Optional: email for "Forgot password?" and invitations (or set it later under Settings → Email).

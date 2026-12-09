@@ -84,7 +84,8 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
 
   /** Führt eine Änderung aus und legt für geänderte Pfade automatisch 301-Weiterleitungen an. */
   const withRedirects = <T>(fn: () => T): T => {
-    const before = ctx.delivery.pathIndex();
+    // Vorher: nur, was Besucher kannten – ein Entwurf hinterlässt keine Weiterleitung von seiner alten Adresse
+    const before = ctx.delivery.pathIndex({ onlyPublic: true });
     const result = fn();
     ctx.redirects.recordChanges(before, ctx.delivery.pathIndex());
     return result;
