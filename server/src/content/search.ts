@@ -34,6 +34,8 @@ export function fieldTexts(fields: FieldDef[], data: unknown, typeFields: (key: 
   if (!isPlainObject(data)) return [];
   const out: string[] = [];
   for (const f of fields) {
+    // Interne Felder (nur fürs Backend) sind nie Teil der Suche
+    if (f.internal) continue;
     const v = data[f.key];
     if ((f.type === 'text' || f.type === 'textarea') && typeof v === 'string') {
       if (v.trim()) out.push(v.trim());

@@ -325,6 +325,10 @@ export function createContext(
         return records.publish(id, userId, normalizeData(recordType(rec.type).fields, rec.data, values));
       },
       unpublish: (id) => records.unpublish(id),
+      published: (id) => {
+        const live = records.deliverable(id, false);
+        return live ? { id: live.id, type: live.type, data: live.data, publishedAt: live.publishedAt } : null;
+      },
       delete: (id, opts) => void trash.deleteRecord(id, opts?.userId ?? null, contentTypes.get(records.require(id).type)?.name),
     },
     media: {

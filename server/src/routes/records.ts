@@ -16,12 +16,12 @@ export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
     return type;
   };
 
-  /** Datensatz-Typen mit Anzahl – für die Seitenleiste */
+  /** Datensatz-Typen mit Anzahl – für die Seitenleiste (ohne die, die eine Extension in ihrem eigenen Bereich zeigt) */
   app.get('/api/admin/record-types', { preHandler: guard('pages.view') }, async () => {
     const counts = ctx.records.counts();
     return ctx.contentTypes
       .list()
-      .filter((t) => t.kind === 'record')
+      .filter((t) => t.kind === 'record' && t.menu !== false)
       .map((t) => ({ key: t.key, name: t.name, icon: t.icon, description: t.description, count: counts.get(t.key) ?? 0 }));
   });
 

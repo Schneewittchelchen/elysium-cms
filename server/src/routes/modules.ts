@@ -4,7 +4,7 @@ import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
 import { HttpError, badRequest, forbidden, notFound } from '../lib/errors';
 import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef } from '../content/fields';
-import type { BackendModule, EditorAction, ModuleView } from '../extensions/sdk';
+import type { BackendModule, EditorAction, ModuleBlock, ModuleView } from '../extensions/sdk';
 
 /**
  * Eigene Bereiche von Extensions im Backend.
@@ -19,6 +19,10 @@ import type { BackendModule, EditorAction, ModuleView } from '../extensions/sdk'
 const text = (max: number) => z.string().max(max);
 const cell = z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]).optional();
 const actionRef = z.object({ action: text(60), label: text(80), primary: z.boolean().optional(), danger: z.boolean().optional(), confirm: text(300).optional() });
+/** Pfad im Backend (z. B. „/records/news/new“) – nie eine fremde Adresse („//…“ oder mit Protokoll) */
+const backendPath = z.string().max(200).regex(/^\/(?![/\\])[^\s]*$/, 'Pfad im Backend, z. B. /records/…');
+/** Knopf, der in einen anderen Bereich des Backends führt */
+const linkRef = z.object({ to: backendPath, label: text(80), primary: z.boolean().optional() }).strict();
 
 const blockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stats'), items: z.array(z.object({ label: text(80), value: z.union([text(60), z.number()]), hint: text(200).optional() })).max(12) }),
@@ -32,8 +36,9 @@ const blockSchema = z.discriminatedUnion('type', [
     empty: text(200).optional(),
   }),
   z.object({ type: z.literal('form'), title: text(120).optional(), action: text(60), submitLabel: text(60).optional(), fields: fieldListSchema, values: z.record(z.string(), z.unknown()).optional() }),
-  z.object({ type: z.literal('actions'), items: z.array(actionRef).min(1).max(8) }),
+  z.object({ type: z.literal('actions'), items: z.array(z.union([linkRef, actionRef])).min(1).max(8) }),
 ]);
+const tabKey = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'Reiter: Kleinbuchstaben, Ziffern, Bindestriche');
 /** Ansicht eines Dashboard-Widgets: nur Anzeige-Bausteine, dazu ein optionaler Link ins Backend */
 export const widgetViewSchema = z.object({
   blocks: z
@@ -54,21 +59,44 @@ export const widgetViewSchema = z.object({
   link: z.object({ label: text(60), to: z.string().max(200).regex(/^\/[^/]/, 'Pfad im Backend, z. B. /ext/…') }).optional(),
 });
 
-const viewSchema = z.object({
-  title: text(120).optional(),
-  description: text(600).optional(),
-  blocks: z.array(blockSchema).max(30),
-  refresh: z.number().int().min(2).max(60).optional(),
-});
+const viewSchema = z
+  .object({
+    title: text(120).optional(),
+    description: text(600).optional(),
+    blocks: z.array(blockSchema).max(30).default([]),
+    tabs: z
+      .array(z.object({ key: tabKey, label: text(40), badge: z.number().int().min(0).max(1_000_000).optional(), blocks: z.array(blockSchema).max(30) }))
+      .min(1)
+      .max(8)
+      .optional(),
+    tab: tabKey.optional(),
+    refresh: z.number().int().min(2).max(60).optional(),
+  })
+  .superRefine((v, issue) => {
+    const keys = (v.tabs ?? []).map((t) => t.key);
+    if (new Set(keys).size !== keys.length) issue.addIssue({ code: 'custom', path: ['tabs'], message: 'Reiter doppelt vergeben' });
+  })
+  // Ein Standard-Reiter, den es (für diesen Benutzer) nicht gibt, gilt nicht – dann ist es der erste
+  .transform(({ tab, ...v }) => (tab !== undefined && v.tabs?.some((t) => t.key === tab) ? { ...v, tab } : v));
+/** Alle Bausteine einer Ansicht – die eigenen und die aller Reiter */
+const allBlocks = (view: ModuleView): ModuleBlock[] => [...(view.blocks ?? []), ...(view.tabs ?? []).flatMap((t) => t.blocks)];
 
 export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
   const params = z.object({ ext: z.string().max(60), key: z.string().max(60) });
+
+  /** Recht des Moduls: ein einzelnes oder eine Liste, von der eines genügt */
+  const allowed = (req: FastifyRequest, module: BackendModule) => {
+    const p = module.permission;
+    if (!p || (Array.isArray(p) && p.length === 0)) return true;
+    const auth = authOf(req);
+    return Array.isArray(p) ? p.some((x) => auth.can(x)) : auth.can(p);
+  };
 
   const find = (req: FastifyRequest): { ext: string; module: BackendModule } => {
     const { ext, key } = params.parse(req.params);
     const module = ctx.extensions.module(ext, key);
     if (!module) throw notFound('Diesen Bereich gibt es nicht (oder seine Extension ist ausgeschaltet).');
-    if (module.permission && !authOf(req).can(module.permission)) throw forbidden();
+    if (!allowed(req, module)) throw forbidden();
     return { ext, module };
   };
 
@@ -104,15 +132,16 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
       req.log.error({ extension: ext, module: module.key, issue }, 'Ansicht der Extension hat eine ungültige Form');
       throw new HttpError(500, 'EXTENSION_ERROR', `Die Extension liefert eine ungültige Ansicht (${issue?.path.join('.')}: ${issue?.message}).`);
     }
-    for (const block of parsed.data.blocks) if (block.type === 'form') assertValidFieldDefs(block.fields as FieldDef[]);
-    return parsed.data as ModuleView;
+    const view = parsed.data as ModuleView;
+    for (const block of allBlocks(view)) if (block.type === 'form') assertValidFieldDefs(block.fields as FieldDef[]);
+    return view;
   };
 
   app.get('/api/admin/modules', { preHandler: guard() }, async (req) => {
     const auth = authOf(req);
     return ctx.extensions
       .modules()
-      .filter((m) => !m.module.permission || auth.can(m.module.permission))
+      .filter((m) => allowed(req, m.module))
       .map((m) => ({ extension: m.extension, extensionTitle: m.extensionTitle, key: m.module.key, label: m.module.label, icon: m.module.icon ?? 'PuzzlePiece', ...(m.module.ai ? { ai: true } : {}) }));
   });
 
@@ -133,7 +162,7 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
 
     // Gehört die Aktion zu einem Formular der Ansicht, werden die Werte gegen dessen Felder geprüft – wie überall im Backend
     const view = await render(req, ext, module);
-    const form = view.blocks.find((b) => b.type === 'form' && b.action === name);
+    const form = allBlocks(view).find((b) => b.type === 'form' && b.action === name);
     const values = form && form.type === 'form' ? normalizeData(form.fields, body.values, ctx.values) : {};
 
     let result: { message?: string } | void;

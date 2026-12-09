@@ -37,9 +37,10 @@ interface Row {
   updated_by_name: string | null;
 }
 
-/** Anzeigename eines Datensatzes: erstes gefülltes Text-Feld, sonst „#ID“ */
+/** Anzeigename eines Datensatzes: erstes gefülltes Text-Feld (keins, das nur fürs Backend ist), sonst „#ID“ */
 export function recordTitle(fields: FieldDef[], data: Record<string, unknown>, id: number): string {
   for (const f of fields) {
+    if (f.internal) continue;
     const v = data[f.key];
     if ((f.type === 'text' || f.type === 'textarea') && typeof v === 'string' && v.trim()) return v.trim().slice(0, 140);
   }

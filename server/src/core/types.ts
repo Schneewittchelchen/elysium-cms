@@ -121,6 +121,11 @@ export interface ContentTypeDef {
   /** 'user' = im Backend angelegt, sonst Name der Extension */
   source: string;
   readOnly: boolean;
+  /**
+   * Nur Datensatz-Typen aus Extensions: `false` = erscheint nicht in der Liste „Datensätze“ (die Extension zeigt ihre
+   * Einträge in ihrem eigenen Bereich). Bearbeiten, Papierkorb, Suche im Backend und MCP funktionieren weiter.
+   */
+  menu?: false;
   createdAt?: string;
   updatedAt?: string;
 }

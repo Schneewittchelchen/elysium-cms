@@ -58,6 +58,7 @@ function fieldType(f: FieldDef, types: Map<string, ContentTypeDef>, indent: stri
 
 function fieldLines(fields: FieldDef[], types: Map<string, ContentTypeDef>, indent: string): string {
   return fields
+    .filter((f) => !f.internal) // wird nie ausgeliefert
     .map((f) => {
       const doc = commentText([f.label, f.help].filter(Boolean).join(' – '));
       return `${doc ? `${indent}/** ${doc} */\n` : ''}${indent}${prop(f.key)}: ${fieldType(f, types, indent)};\n`;
@@ -243,8 +244,9 @@ function fieldMarkup(f: FieldDef, source: string, path: string, indent: string):
  */
 export function generateVueComponent(type: ContentTypeDef): string {
   const name = pascal(type.key);
-  const first = type.fields.find((f) => f.type === 'text');
-  const rest = type.fields.filter((f) => f !== first);
+  const delivered = type.fields.filter((f) => !f.internal);
+  const first = delivered.find((f) => f.type === 'text');
+  const rest = delivered.filter((f) => f !== first);
   const heading = first ? `    <h2 v-if="data.${first.key}" :data-elysium-field="\`\${fp ?? ''}${first.key}\`">{{ data.${first.key} }}</h2>\n` : '';
   return `<script setup lang="ts">
 // Inhaltstyp „${commentText(type.name)}“ (${type.key}) – Gerüst aus Elysium CMS. In der Zuordnung eintragen: '${type.key}': ${name}

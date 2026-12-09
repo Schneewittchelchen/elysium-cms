@@ -488,6 +488,8 @@ Inhaltstypen (= Bauplan eines Content-Elements oder Datensatzes) legst du unter 
 | Elemente | Andere Content-Elemente verschachteln (z. B. Spalten); erlaubte Typen einstellbar, max. 3 Ebenen |
 | Verweis | ID bzw. Liste von IDs eines Datensatz-Typs (in der Delivery: aufgelöste Einträge) |
 
+Felder von Inhaltstypen aus Extensions können `internal: true` haben: Der Wert wird gespeichert und ist im Backend und für Extensions lesbar, geht aber **nie nach außen** – nicht über die Delivery-API (auch nicht über Verweise), nicht in die Suche, nicht in den Titel eines Datensatzes und nicht in die TypeScript-Typen. Gedacht für Empfänger-Adressen, interne Notizen und Ähnliches.
+
 Beim Installieren werden Starter-Typen angelegt: Hero, Text, Text & Bild, FAQ, Galerie, Zwei Spalten, Call to Action. Ein Typ, der noch auf Seiten verwendet wird, lässt sich nicht löschen.
 
 Inhaltstypen lassen sich in **Gruppen** ordnen (z. B. Text, Medien, Slider) – einfach im Inhaltstyp eine bestehende Gruppe wählen oder eine neue eintippen. Der Dialog „Element hinzufügen“ zeigt die Gruppen als Filter.
@@ -587,13 +589,13 @@ Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werd
 
 | Im Code | Wofür |
 |---------|-------|
-| `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | **Eigener Bereich im Backend**: Menüpunkt unter „Erweiterungen“. `view()` liefert Bausteine, die das Backend im eigenen Design darstellt – ganz ohne Frontend-Code |
+| `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | **Eigener Bereich im Backend**: Menüpunkt unter „Erweiterungen“. `view()` liefert Bausteine, die das Backend im eigenen Design darstellt – ganz ohne Frontend-Code, auf Wunsch auf mehrere Reiter verteilt. `permission` ist ein Recht oder eine Liste, von der eines genügt |
 | `ctx.registerDashboardWidget({ key, title, description, size, permission, view })` | **Widget für die Übersicht**: `view()` liefert Bausteine (Kennzahlen, Text, Tabelle) und optional einen Link in den eigenen Bereich. Ob und wo es auf der Übersicht steht, entscheidet jeder Benutzer selbst |
 | `ctx.registerEditorAction({ key, target, label, hint, input, purpose, run })` | **Aktion im Seiten-Editor**: Eintrag im Menü „Assistent“ der Seite (`target: 'page'`) oder Knopf an jedem Element (`target: 'element'`). Optional mit Eingabe (Freitext oder Auswahl). `run({ user, pageId, elementId, input })` gibt eine Meldung zurück; danach lädt der Editor die Seite neu. Mit `purpose: 'translate'` (Eingabe = Sprachkürzel) steht die Aktion zusätzlich als Knopf in jeder Übersetzung. Geprüft werden immer „Seiten bearbeiten“ und der Seitenbereich |
 | `ctx.registerBackendModule({ key, label, page: '/ui/index.html' })` + `ctx.serveFiles('ui')` | **Komplett eigene Backend-Seite** (eigenes HTML/JS aus `extensions/<name>/ui/`), im Backend eingebettet |
-| `ctx.registerRecordType({ key, name, fields })` | **Eigene Datensätze** als Datenablage – erscheinen unter „Datensätze“ und in der Delivery-API |
+| `ctx.registerRecordType({ key, name, fields, menu })` | **Eigene Datensätze** als Datenablage – erscheinen unter „Datensätze“ und in der Delivery-API. Mit `menu: false` stehen sie nicht in der Liste „Datensätze“ (die Extension zeigt sie in ihrem eigenen Bereich, sonst stünden sie doppelt); Bearbeiten unter `/records/<typ>/<id>`, Neu-Anlegen über `/records/<typ>/new`, Verweis-Felder, Papierkorb, Suche im Backend, Delivery-API und MCP funktionieren unverändert |
 | `ctx.registerContentType({ key, name, fields })` | Eigenes Content-Element |
-| `ctx.content.pages / .elements / .records / .media / .contentTypes` | Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend. Auch anlegen, ändern und löschen: `pages.create / .update / .delete`, `elements.create / .update / .move / .delete`, `contentTypes.create / .delete`, `media.upload / .delete / .folders / .usage` (Upload auf Wunsch in einen Ordner: `{ folder: 'Team/Portraits' }`). Gelöschte Seiten und Datensätze landen im Papierkorb (`trash.restore(id)` holt sie zurück); ein gelöschtes Element lässt sich mit `elements.snapshot(id)` vorher festhalten und mit `elements.restore(snapshot)` wieder einsetzen. Übersetzungen: `translations.languages() / .page / .elements / .setPage / .setElement`. Vorher-Ereignisse anderer Extensions (`element:beforeSave`, `record:beforeSave`, `page:beforeDelete`) laufen dabei wie im Backend, die Nachher-Ereignisse (`element:afterSave`, `page:afterCreate` …) ebenso – nur die der schreibenden Extension selbst nicht |
+| `ctx.content.pages / .elements / .records / .media / .contentTypes` | Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend. Auch anlegen, ändern und löschen: `pages.create / .update / .delete`, `elements.create / .update / .move / .delete`, `contentTypes.create / .delete`, `media.upload / .delete / .folders / .usage` (Upload auf Wunsch in einen Ordner: `{ folder: 'Team/Portraits' }`). Gelöschte Seiten und Datensätze landen im Papierkorb (`trash.restore(id)` holt sie zurück); ein gelöschtes Element lässt sich mit `elements.snapshot(id)` vorher festhalten und mit `elements.restore(snapshot)` wieder einsetzen. Veröffentlichter Stand eines Datensatzes (ohne offene Änderungen; `null`, wenn er nicht veröffentlicht ist): `records.published(id)` – `records.get(id)` liefert den Arbeitsstand. Übersetzungen: `translations.languages() / .page / .elements / .setPage / .setElement`. Vorher-Ereignisse anderer Extensions (`element:beforeSave`, `record:beforeSave`, `page:beforeDelete`) laufen dabei wie im Backend, die Nachher-Ereignisse (`element:afterSave`, `page:afterCreate` …) ebenso – nur die der schreibenden Extension selbst nicht |
 | `ctx.on('page:afterPublish', …)` | Auf Ereignisse reagieren (nachher) |
 | `ctx.before('element:beforeSave', …)` | **Vorher eingreifen**: prüfen, mit `throw ctx.reject('Grund')` ablehnen oder Daten verändert zurückgeben. Gilt auch, wenn andere Extensions (z. B. der KI-Assistent) über `ctx.content` schreiben |
 | `ctx.request(url, { method, body, allowLoopback })` | **Anfrage mit Antwort** an eine im Backend einstellbare Adresse (z. B. die Schnittstelle eines Anbieters): dieselben Sperren wie `ctx.post`/`ctx.get`, keine Weiterleitungen, bis 10 Minuten und 10 MB. `allowLoopback` erlaubt im Produktivbetrieb Dienste auf diesem Rechner – nur, wenn die Adresse ausdrücklich `localhost`, `127.x.x.x` oder `[::1]` lautet |
@@ -669,6 +671,23 @@ ctx.registerBackendModule({
 ```
 
 Formularfelder sind dieselben wie bei Inhaltstypen (Text, Richtext, Zahl, Auswahl, Datum, Link, Medien, Datensatz-Verweis, Repeater …).
+
+**Knöpfe als Link:** Ein Eintrag in `actions` kann statt `action` ein `to` haben – dann führt er in einen anderen Bereich des Backends, z. B. `{ to: '/records/notiz/new', label: 'Neue Notiz', primary: true }` (legt einen Eintrag an und öffnet ihn). Erlaubt sind nur Pfade im Backend, keine fremden Adressen.
+
+**Reiter:** Statt (oder zusätzlich zu) `blocks` gibt `view()` `tabs` zurück – jeder Reiter mit eigenen Bausteinen:
+
+```ts
+view: ({ user }) => ({
+  title: 'Ablage',
+  tab: 'eingang',                       // ohne Angabe in der Adresse offen; Standard: der erste Reiter
+  tabs: [
+    { key: 'notizen', label: 'Notizen', blocks: [/* … */] },
+    ...(user.can(lesen) ? [{ key: 'eingang', label: 'Eingang', badge: ungelesen, blocks: [/* … */] }] : []),
+  ],
+}),
+```
+
+Das Backend zeigt die Reiter oben in der Ansicht (wie bei „Benutzer | Rollen“), `badge` als Zahl am Reiter. Der gewählte Reiter steht in der Adresse (`/admin/ext/<extension>/<key>?tab=eingang`) – Links und Neuladen landen also dort, und nach einer Aktion bleibt der Reiter offen, auch wenn `tab` inzwischen etwas anderes vorschlägt. Bausteine in `blocks` stehen über denen des Reiters, auf jedem Reiter gleich. Knöpfe und Formulare funktionieren in Reitern wie sonst auch. Einen Reiter, den jemand nicht sehen soll, lässt `view()` einfach weg – bei nur einem Reiter zeigt das Backend keine Reiterleiste. Mit einer Liste in `permission` (`[lesen, 'records.edit']`) sieht den Bereich, wer eines der Rechte hat; was jemand darin tun darf, prüfen `view()` und jede Aktion dann selbst mit `user.can(…)`.
 
 Dauert etwas länger (ein Abruf bei einem fremden Dienst, ein großer Import), startet die Aktion die Arbeit im Hintergrund und kehrt sofort zurück. Gibt `view()` zusätzlich `refresh: 3` zurück, lädt das Backend die Ansicht alle drei Sekunden still nach – so sieht man den Fortschritt, ohne dass eine Anfrage minutenlang offen bleibt. Mit `user.pageAllowed(seitenId)` prüft ein Modul, ob der Benutzer in diesem Teil des Seitenbaums arbeiten darf (Seitenbereiche).
 

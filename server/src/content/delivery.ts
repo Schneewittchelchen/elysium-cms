@@ -509,6 +509,8 @@ export class DeliveryService {
   ): Record<string, unknown> {
     const out: Record<string, unknown> = {};
     for (const f of fields) {
+      // Nur fürs Backend gedacht (z. B. Empfänger-Adressen) – geht nie nach außen
+      if (f.internal) continue;
       const v = data[f.key];
       switch (f.type) {
         case 'media':

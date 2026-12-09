@@ -275,3 +275,156 @@ export default defineExtension({
     expect((await api('GET', '/api/admin/pages')).headers['content-security-policy']).toContain("frame-ancestors 'none'");
   });
 });
+
+/** Bereich mit Reitern, Knöpfe als Link, Recht „eines von mehreren“, Datensätze außerhalb von „Datensätze“ */
+let badLink = false;
+let badTabs = false;
+const ablage = defineExtension({
+  name: 'ablage',
+  title: 'Ablage',
+  version: '1.0.0',
+  setup(ctx) {
+    ctx.registerRecordType({
+      key: 'notiz',
+      name: 'Notiz',
+      menu: false,
+      fields: [
+        { key: 'titel', label: 'Titel', type: 'text', required: true },
+        { key: 'intern', label: 'Nur intern', type: 'text', internal: true },
+      ],
+    });
+    ctx.registerContentType({ key: 'notiz-zeigen', name: 'Notiz zeigen', fields: [{ key: 'notiz', label: 'Notiz', type: 'record', recordType: 'notiz' }] });
+    const lesen = ctx.registerPermission('lesen', 'Eingang lesen');
+    ctx.registerBackendModule({
+      key: 'ablage',
+      label: 'Ablage',
+      permission: [lesen, 'records.edit'],
+      view: ({ user }) => ({
+        title: 'Ablage',
+        tab: 'eingang',
+        blocks: [{ type: 'text', text: 'Für alle Reiter' }],
+        tabs: [
+          {
+            key: 'notizen',
+            label: 'Notizen',
+            blocks: [
+              { type: 'actions', items: [{ to: badLink ? '//evil.example/x' : '/records/notiz/new', label: 'Neue Notiz', primary: true }] },
+              { type: 'form', action: 'merken', fields: [{ key: 'titel', label: 'Titel', type: 'text', required: true }] },
+            ],
+          },
+          ...(user.can(lesen) ? [{ key: 'eingang', label: 'Eingang', badge: 3, blocks: [{ type: 'stats' as const, items: [{ label: 'Neu', value: 3 }] }] }] : []),
+          ...(badTabs ? [{ key: 'notizen', label: 'Doppelt', blocks: [] }] : []),
+        ],
+      }),
+      actions: {
+        merken: ({ values }) => {
+          ctx.content.records.create('notiz', { titel: values.titel });
+          return { message: 'Gemerkt' };
+        },
+      },
+    });
+    // Veröffentlichter Stand eines Datensatzes – ohne Änderungen, die noch niemand veröffentlicht hat
+    ctx.routes((app) => {
+      app.get('/live/:id', async (req) => ({ live: ctx.content.records.published(Number((req.params as { id: string }).id)) }));
+    });
+  },
+});
+
+describe('Reiter, Links und eigene Ablage', () => {
+  async function start() {
+    badLink = false;
+    badTabs = false;
+    t = await createTestApp({ extensions: [ablage] });
+    expect((await api('POST', '/api/admin/extensions/ablage/enable')).statusCode).toBe(200);
+  }
+  const MOD = '/api/admin/modules/ablage/ablage';
+
+  it('liefert Reiter mit eigenen Bausteinen; Formulare in Reitern werden geprüft wie sonst auch', async () => {
+    await start();
+    const res = await api('GET', MOD);
+    expect(res.statusCode, res.body).toBe(200);
+    const view = res.json().view as { tab: string; blocks: { type: string }[]; tabs: { key: string; label: string; badge?: number; blocks: { type: string; items?: unknown[] }[] }[] };
+    expect(view.tab).toBe('eingang');
+    expect(view.blocks.map((b) => b.type)).toEqual(['text']);
+    expect(view.tabs.map((x) => [x.key, x.label, x.badge])).toEqual([
+      ['notizen', 'Notizen', undefined],
+      ['eingang', 'Eingang', 3],
+    ]);
+    // Knopf, der in einen anderen Bereich des Backends führt
+    expect(view.tabs[0]!.blocks[0]!.items).toEqual([{ to: '/records/notiz/new', label: 'Neue Notiz', primary: true }]);
+
+    expect((await api('POST', `${MOD}/actions/merken`, { values: {} })).statusCode).toBe(422);
+    const ok = await api('POST', `${MOD}/actions/merken`, { values: { titel: 'Milch kaufen' } });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json().message).toBe('Gemerkt');
+    expect(ok.json().view.tabs).toHaveLength(2);
+
+    // Links nur innerhalb des Backends, jeder Reiter nur einmal
+    badLink = true;
+    expect((await api('GET', MOD)).statusCode).toBe(500);
+    badLink = false;
+    badTabs = true;
+    expect((await api('GET', MOD)).statusCode).toBe(500);
+  });
+
+  it('zeigt den Bereich, wenn eines der genannten Rechte reicht', async () => {
+    await start();
+    const user = async (email: string, permissions: string[]) => {
+      const role = (await api('POST', '/api/admin/roles', { name: email, permissions })).json() as { id: number };
+      expect((await api('POST', '/api/admin/users', { name: email, email, password: 'auch-geheim-456', roleIds: [role.id] })).statusCode).toBe(200);
+      return t.login(email, 'auch-geheim-456');
+    };
+    const editor = await user('r@example.com', ['pages.view', 'records.edit']);
+    expect(((await api('GET', '/api/admin/modules', undefined, editor)).json() as { key: string }[]).map((m) => m.key)).toEqual(['ablage']);
+    const view = (await api('GET', MOD, undefined, editor)).json().view as { tab?: string; tabs: { key: string }[] };
+    expect(view.tabs.map((x) => x.key)).toEqual(['notizen']);
+    // Den Standard-Reiter gibt es für diese Person nicht – dann gilt der erste
+    expect(view.tab).toBeUndefined();
+
+    const reader = await user('l@example.com', ['ext.ablage.lesen']);
+    expect((await api('GET', MOD, undefined, reader)).statusCode).toBe(200);
+
+    const none = await user('n@example.com', ['pages.view']);
+    expect((await api('GET', '/api/admin/modules', undefined, none)).json()).toEqual([]);
+    expect((await api('GET', MOD, undefined, none)).statusCode).toBe(403);
+    expect((await api('POST', `${MOD}/actions/merken`, { values: { titel: 'x' } }, none)).statusCode).toBe(403);
+  });
+
+  it('hält eigene Datensätze aus der Liste „Datensätze“ heraus – bearbeiten, ausliefern und finden geht weiter', async () => {
+    await start();
+    const types = (await api('GET', '/api/admin/record-types')).json() as { key: string }[];
+    expect(types.map((x) => x.key)).not.toContain('notiz');
+    const all = (await api('GET', '/api/admin/content-types')).json() as { key: string; menu?: boolean }[];
+    expect(all.find((x) => x.key === 'notiz')).toMatchObject({ menu: false });
+
+    const created = await api('POST', '/api/admin/records', { type: 'notiz', data: { titel: 'Termin Zahnarzt', intern: 'geheime-notiz@example.com' } });
+    expect(created.statusCode, created.body).toBe(200);
+    const id = (created.json() as { id: number }).id;
+    expect((await api('POST', `/api/admin/records/${id}/publish`, {})).statusCode).toBe(200);
+    expect(((await api('GET', '/api/admin/records?type=notiz')).json() as unknown[]).length).toBe(1);
+    // Im Backend sichtbar …
+    expect(((await api('GET', `/api/admin/records/${id}`)).json() as { data: { intern: string } }).data.intern).toBe('geheime-notiz@example.com');
+
+    // … nach außen nie: weder einzeln noch in der Liste, nicht über einen Verweis auf einer Seite und nicht in der Suche
+    const single = await t.app.inject({ method: 'GET', url: `/api/delivery/records/notiz/${id}` });
+    expect(single.statusCode).toBe(200);
+    expect(single.json().data).toEqual({ titel: 'Termin Zahnarzt' });
+    expect((await t.app.inject({ method: 'GET', url: '/api/delivery/records/notiz' })).body).not.toContain('geheime-notiz');
+    const page = (await api('POST', '/api/admin/pages', { title: 'Notizen', slug: 'notizen', parentId: null })).json() as { id: number };
+    expect((await api('POST', `/api/admin/pages/${page.id}/elements`, { type: 'notiz-zeigen', data: { notiz: id } })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
+    const delivered = await t.app.inject({ method: 'GET', url: '/page/notizen' });
+    expect(delivered.statusCode).toBe(200);
+    expect(delivered.body).toContain('Termin Zahnarzt');
+    expect(delivered.body).not.toContain('geheime-notiz');
+    expect((await t.app.inject({ method: 'GET', url: '/api/delivery/search?q=geheime' })).json().total).toBe(0);
+    expect((await t.app.inject({ method: 'GET', url: '/api/delivery/types.ts' })).body).not.toContain('intern');
+
+    // Veröffentlichter Stand für Extensions: ohne offene Änderungen
+    expect((await api('PATCH', `/api/admin/records/${id}`, { data: { titel: 'Termin verschoben' } })).statusCode).toBe(200);
+    const live = (await api('GET', `/api/ext/ablage/live/${id}`)).json() as { live: { id: number; type: string; data: { titel: string } } | null };
+    expect(live.live).toMatchObject({ id, type: 'notiz', data: { titel: 'Termin Zahnarzt' } });
+    expect((await api('POST', `/api/admin/records/${id}/unpublish`, {})).statusCode).toBe(200);
+    expect((await api('GET', `/api/ext/ablage/live/${id}`)).json()).toEqual({ live: null });
+  });
+});

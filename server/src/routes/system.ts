@@ -282,7 +282,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         const counts = ctx.records.counts();
         return ctx.contentTypes
           .list()
-          .filter((t) => t.kind === 'record')
+          .filter((t) => t.kind === 'record' && t.menu !== false)
           .map((t) => ({ key: t.key, name: t.name, count: counts.get(t.key) ?? 0 }));
       },
     },
