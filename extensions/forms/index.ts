@@ -500,11 +500,12 @@ export default defineExtension({
     };
     /**
      * Für die Liste: von wem die Einsendung kommt. Gespeichert sind nur Bezeichnung und Wert – der Absender ist die
-     * erste Angabe, die eine E-Mail-Adresse ist; der Name steht in den Feldern, die „Name“ heißen (auch Vor- und
-     * Nachname, in den gängigen Sprachen).
+     * erste Angabe, die eine E-Mail-Adresse ist. Fragt ein Formular keine Adresse ab, steht dort der Name: die
+     * Felder, die „Name“ heißen (auch Vor- und Nachname, in den gängigen Sprachen).
      */
     const NAME_LABEL = /name|nombre|nome\b|\bnom\b|naam|名前|姓名/i;
-    const senderOf = (entries: Entry[]) => entries.find((e) => isMailAddress(e.value))?.value ?? '';
+    const mailOf = (entries: Entry[]) => entries.find((e) => isMailAddress(e.value))?.value ?? '';
+    const senderOf = (entries: Entry[]) => mailOf(entries) || nameOf(entries);
     const nameOf = (entries: Entry[]) =>
       shorten(
         entries
@@ -532,7 +533,7 @@ export default defineExtension({
               columns: [{ key: 'from', label: 'Von' }, { key: 'form', label: 'Formular' }, { key: 'time', label: 'Eingang' }],
               rows: rows.slice(0, 4).map((r) => {
                 const entries = entriesOf(r);
-                return { id: r.id, from: nameOf(entries) || senderOf(entries) || '–', form: r.form_name || '–', time: time(r.created_at) };
+                return { id: r.id, from: senderOf(entries) || '–', form: r.form_name || '–', time: time(r.created_at) };
               }),
               empty: 'Noch keine Einsendungen.',
             },
@@ -733,11 +734,10 @@ export default defineExtension({
         {
           type: 'table',
           title: 'Einsendungen',
-          // Die Liste nennt nur Formular, Name und Absender – der Inhalt steht in den Einzelheiten (Zeile anklicken)
+          // Die Liste nennt nur Formular und Absender – der Inhalt steht in den Einzelheiten (Zeile anklicken)
           columns: [
             { key: 'time', label: 'Eingang' },
             { key: 'form', label: 'Formular' },
-            { key: 'name', label: 'Name' },
             { key: 'sender', label: 'Absender' },
             { key: 'state', label: 'Stand' },
           ],
@@ -748,7 +748,6 @@ export default defineExtension({
               id: r.id,
               time: time(r.created_at),
               form: r.form_name || '–',
-              name: nameOf(entries) || '–',
               sender: senderOf(entries) || '–',
               state: r.is_read ? 'gelesen' : 'neu',
               // Der Eingang steht schon unter der Überschrift des Fensters (erste Spalte)
