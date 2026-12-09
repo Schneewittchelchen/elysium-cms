@@ -32,7 +32,8 @@ interface Block {
   values?: Record<string, unknown>;
   items?: { label: string; value?: unknown; hint?: string; to?: string; action?: string }[];
   columns?: { key: string; label: string }[];
-  rows?: { id: number; _to?: string; page: string; form: string; content: string; state: string; name: string; fields: number; pages: string }[];
+  details?: { title: string; openAction?: string };
+  rows?: { id: number; _to?: string; _details?: { label: string; value: string }[]; page?: string; form: string; content?: string; sender?: string; state: string; name: string; fields: number; pages: string }[];
 }
 interface View {
   tab?: string;
@@ -43,6 +44,7 @@ const view = async (cookie = t.token) => ((await api('GET', MODULE, undefined, c
 const tab = async (key: string, cookie = t.token) => (await view(cookie)).tabs.find((x) => x.key === key)?.blocks ?? null;
 /** Tabelle der Einsendungen bzw. der Formulare */
 const rows = async (key = 'einsendungen') => (await tab(key))!.find((b) => b.type === 'table')?.rows ?? [];
+const submissions = async () => (await tab('einsendungen'))!.find((b) => b.type === 'table')!;
 const stats = async () => (await tab('einsendungen'))![0]!.items!;
 /** Empfänger je Formular speichern (Reiter „Formulare“, „Benachrichtigung per Mail“) */
 const recipients = (values: Record<string, string>, cookie = t.token) => api('POST', `${MODULE}/actions/empfaenger`, { values }, cookie);
@@ -112,10 +114,29 @@ describe('Formulare', () => {
 
     const list = await rows();
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ page: 'Kontakt', form: 'Kontaktformular', state: 'neu' });
-    expect(list[0]!.content).toContain('Name: Max Muster');
-    expect(list[0]!.content).toContain('E-Mail: max@example.com');
-    expect(list[0]!.content).toContain('Datenschutz gelesen: Ja');
+    // Die Liste zeigt nur, von wem und über welches Formular – der Inhalt steht erst in den Einzelheiten
+    expect(list[0]).toMatchObject({ form: 'Kontaktformular', name: 'Max Muster', sender: 'max@example.com', state: 'neu' });
+    expect(list[0]!.content).toBeUndefined();
+    expect(list[0]!.page).toBeUndefined();
+    expect(JSON.stringify({ ...list[0], _details: undefined })).not.toContain('Rückruf');
+    const details = list[0]!._details!;
+    expect(details.slice(0, 2)).toEqual([
+      { label: 'Formular', value: 'Kontaktformular' },
+      { label: 'Seite', value: 'Kontakt' },
+    ]);
+    expect(details.slice(2)).toEqual([
+      { label: 'Name', value: 'Max Muster' },
+      { label: 'E-Mail', value: 'max@example.com' },
+      { label: 'Nachricht', value: 'Hallo,\nbitte um Rückruf.' },
+      { label: 'Datenschutz gelesen', value: 'Ja' },
+    ]);
+    // Öffnen heißt gelesen – und bleibt es, auch beim zweiten Öffnen
+    expect((await submissions()).details).toEqual({ title: 'Einsendung', openAction: 'geoeffnet' });
+    expect((await api('POST', `${MODULE}/actions/geoeffnet`, { row: list[0]!.id })).statusCode).toBe(200);
+    expect((await api('POST', `${MODULE}/actions/geoeffnet`, { row: list[0]!.id })).statusCode).toBe(200);
+    expect((await rows())[0]!.state).toBe('gelesen');
+    expect((await api('POST', `${MODULE}/actions/gelesen`, { row: list[0]!.id })).statusCode).toBe(200);
+    expect((await rows())[0]!.state).toBe('neu');
     expect((await stats())[0]).toMatchObject({ label: 'Neu', value: 1 });
 
     // Gelesen markieren, löschen
@@ -354,7 +375,7 @@ describe('Formulare als eigene Einträge', () => {
     expect((await api('POST', `/api/admin/pages/${produkte.id}/publish`, {})).statusCode).toBe(200);
     expect((await submit(elementId, GOOD)).statusCode).toBe(200);
     expect((await submit((other.json() as { id: number }).id, GOOD, '198.51.100.31')).statusCode).toBe(200);
-    expect((await rows()).map((r) => [r.form, r.page]).sort()).toEqual([
+    expect((await rows()).map((r) => [r.form, r._details!.find((d) => d.label === 'Seite')!.value]).sort()).toEqual([
       ['Kontaktformular', 'Kontakt'],
       ['Kontaktformular', 'Produkte'],
     ]);
@@ -449,7 +470,8 @@ describe('Formulare als eigene Einträge', () => {
     const en = await submit(el.id, { values: ['Hello there'], lang: 'en' });
     expect(en.statusCode, en.body).toBe(200);
     expect(en.json()).toEqual({ ok: true, message: 'Thanks!' });
-    expect((await rows())[0]).toMatchObject({ form: 'Contact', content: 'Message: Hello there' });
+    expect((await rows())[0]).toMatchObject({ form: 'Contact' });
+    expect((await rows())[0]!._details).toContainEqual({ label: 'Message', value: 'Hello there' });
     // Ohne oder mit unbekannter Sprache: Formular der Standardsprache (wie bisher)
     expect((await submit(el.id, { values: ['Hello there'] }, '198.51.100.50')).statusCode).toBe(422);
     expect((await submit(el.id, { values: ['Hello there'], lang: 'xx' }, '198.51.100.51')).statusCode).toBe(422);
@@ -688,7 +710,8 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
       success: 'Ok',
     });
     expect((await submit(s.brokenEl, { values: ['Blau'] }, '198.51.100.40')).statusCode).toBe(200);
-    expect((await rows())[0]).toMatchObject({ form: 'Kaputt', page: 'Kaputt' });
+    expect((await rows())[0]).toMatchObject({ form: 'Kaputt' });
+    expect((await rows())[0]!._details).toContainEqual({ label: 'Seite', value: 'Kaputt' });
 
     // Einsendungen ohne Element (gelöscht): einmal als „kein Formular“ vermerkt, danach nicht mehr gesucht
     expect(t.ctx.db.prepare('SELECT form_id, form_name FROM ext_forms_submissions WHERE element_id = 99999').get()).toEqual({ form_id: 0, form_name: '' });

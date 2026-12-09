@@ -31,7 +31,9 @@ const blockSchema = z.discriminatedUnion('type', [
     type: z.literal('table'),
     title: text(120).optional(),
     columns: z.array(z.object({ key: text(60), label: text(80) })).min(1).max(12),
-    rows: z.array(z.object({ id: z.union([z.string().max(200), z.number()]) }).catchall(cell)).max(500),
+    rows: z.array(z.object({ id: z.union([z.string().max(200), z.number()]), _details: z.array(z.object({ label: text(120), value: text(6000) }).strict()).max(40).optional() }).catchall(cell)).max(500),
+    /** Zeilen mit `_details` lassen sich öffnen: Überschrift des Fensters, optional eine Aktion beim Öffnen */
+    details: z.object({ title: text(80), openAction: text(60).optional() }).strict().optional(),
     rowActions: z.array(actionRef).max(4).optional(),
     empty: text(200).optional(),
   }),

@@ -296,6 +296,8 @@ export default defineExtension({
 /** Bereich mit Reitern, Knöpfe als Link, Recht „eines von mehreren“, Datensätze außerhalb von „Datensätze“ */
 let badLink = false;
 let badTabs = false;
+let badDetails = false;
+let seen: string | null = null;
 const ablage = defineExtension({
   name: 'ablage',
   title: 'Ablage',
@@ -330,11 +332,32 @@ const ablage = defineExtension({
               { type: 'form', action: 'merken', fields: [{ key: 'titel', label: 'Titel', type: 'text', required: true }] },
             ],
           },
-          ...(user.can(lesen) ? [{ key: 'eingang', label: 'Eingang', badge: 3, blocks: [{ type: 'stats' as const, items: [{ label: 'Neu', value: 3 }] }] }] : []),
+          ...(user.can(lesen)
+            ? [
+                {
+                  key: 'eingang',
+                  label: 'Eingang',
+                  badge: 3,
+                  blocks: [
+                    { type: 'stats' as const, items: [{ label: 'Neu', value: 3 }] },
+                    // Zeilen zum Aufklappen: Die Liste zeigt das Nötigste, alles Weitere erst nach einem Klick
+                    {
+                      type: 'table' as const,
+                      columns: [{ key: 'von', label: 'Von' }],
+                      details: { title: 'Nachricht', openAction: 'gesehen' },
+                      rows: [{ id: 7, von: 'Max', _details: badDetails ? ([{ label: 'Text' }] as unknown as { label: string; value: string }[]) : [{ label: 'Text', value: 'Hallo,\nbis morgen.' }] }],
+                    },
+                  ],
+                },
+              ]
+            : []),
           ...(badTabs ? [{ key: 'notizen', label: 'Doppelt', blocks: [] }] : []),
         ],
       }),
       actions: {
+        gesehen: ({ row }) => {
+          seen = row;
+        },
         merken: ({ values }) => {
           ctx.content.records.create('notiz', { titel: values.titel });
           return { message: 'Gemerkt' };
@@ -383,6 +406,22 @@ describe('Reiter, Links und eigene Ablage', () => {
     badLink = false;
     badTabs = true;
     expect((await api('GET', MOD)).statusCode).toBe(500);
+  });
+
+  it('liefert Zeilen mit Einzelheiten zum Aufklappen und nimmt die Aktion beim Öffnen an', async () => {
+    await start();
+    badDetails = false;
+    seen = null;
+    const view = (await api('GET', MOD)).json().view as { tabs: { key: string; blocks: { type: string; details?: unknown; rows?: unknown[] }[] }[] };
+    const table = view.tabs.find((x) => x.key === 'eingang')!.blocks.find((b) => b.type === 'table')!;
+    expect(table.details).toEqual({ title: 'Nachricht', openAction: 'gesehen' });
+    expect(table.rows).toEqual([{ id: 7, von: 'Max', _details: [{ label: 'Text', value: 'Hallo,\nbis morgen.' }] }]);
+    expect((await api('POST', `${MOD}/actions/gesehen`, { row: 7 })).statusCode).toBe(200);
+    expect(seen).toBe('7');
+    // Einzelheiten sind Paare aus Bezeichnung und Text – anderes stellt das Backend nicht dar
+    badDetails = true;
+    expect((await api('GET', MOD)).statusCode).toBe(500);
+    badDetails = false;
   });
 
   it('zeigt den Bereich, wenn eines der genannten Rechte reicht', async () => {
