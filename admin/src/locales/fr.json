@@ -1890,5 +1890,6 @@
  "Tipp ein, was du suchst. Die Suche bringt dich direkt zu einer Seite oder in einen Bereich.": "Saisissez ce que vous cherchez. La recherche vous mène directement à une page ou à une section.",
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "Des modèles à réutiliser et des blocs qui figurent sur plusieurs pages. Vous modifiez un tel bloc à un seul endroit, et il est à jour partout.",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "Si vous ne savez plus comment avancer : vous trouverez ici, étape par étape, comment procéder.",
- "Neuer Datensatz": "Nouvel enregistrement"
+ "Neuer Datensatz": "Nouvel enregistrement",
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Seul un administrateur peut modifier le serveur de messagerie et l’adresse des liens."
 }

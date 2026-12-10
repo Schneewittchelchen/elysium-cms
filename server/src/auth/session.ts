@@ -53,6 +53,17 @@ export interface AuthContext {
   agent?: { tokenId: number; name: string };
 }
 
+/** Seitenbereich, den eine Kombination von Rollen ergibt – `null` heißt: ganze Website */
+export function effectiveMounts(roles: { permissions: string; page_mounts: string }[]): number[] | null {
+  // Eingeschränkt ist nur, wer Seitenrechte ausschließlich über Rollen mit Mounts bekommt.
+  const pageRoles = roles.filter((r) => parseJson<string[]>(r.permissions, []).some((p) => p === '*' || p.startsWith('pages.')));
+  // Ohne jedes Seitenrecht zählen die Bereiche aller Rollen: Auch Extensions (z. B. Einsendungen von Formularen)
+  // richten sich danach – sonst sähe jemand mit „nur Formulare, nur Bereich A“ die Einsendungen aller Seiten.
+  const scoped = pageRoles.length > 0 ? pageRoles : roles.filter((r) => parseJson<number[]>(r.page_mounts, []).length > 0);
+  const restricted = scoped.length > 0 && scoped.every((r) => parseJson<number[]>(r.page_mounts, []).length > 0);
+  return restricted ? [...new Set(scoped.flatMap((r) => parseJson<number[]>(r.page_mounts, [])))] : null;
+}
+
 export function loadAuthUser(db: DB, userId: number): AuthUser | null {
   const user = db.prepare('SELECT id, email, name, is_active, ui_language, tours FROM users WHERE id = ?').get(userId) as
     | { id: number; email: string; name: string; is_active: number; ui_language: string | null; tours: string | null }
@@ -65,13 +76,7 @@ export function loadAuthUser(db: DB, userId: number): AuthUser | null {
     .all(userId) as { id: number; name: string; permissions: string; page_mounts: string }[];
   const permissions = new Set<string>();
   for (const r of roles) for (const p of parseJson<string[]>(r.permissions, [])) permissions.add(p);
-  // Eingeschränkt ist nur, wer Seitenrechte ausschließlich über Rollen mit Mounts bekommt.
-  const pageRoles = roles.filter((r) => parseJson<string[]>(r.permissions, []).some((p) => p === '*' || p.startsWith('pages.')));
-  // Ohne jedes Seitenrecht zählen die Bereiche aller Rollen: Auch Extensions (z. B. Einsendungen von Formularen)
-  // richten sich danach – sonst sähe jemand mit „nur Formulare, nur Bereich A“ die Einsendungen aller Seiten.
-  const scoped = pageRoles.length > 0 ? pageRoles : roles.filter((r) => parseJson<number[]>(r.page_mounts, []).length > 0);
-  const restricted = scoped.length > 0 && scoped.every((r) => parseJson<number[]>(r.page_mounts, []).length > 0);
-  const pageMounts = restricted ? [...new Set(scoped.flatMap((r) => parseJson<number[]>(r.page_mounts, [])))] : null;
+  const pageMounts = effectiveMounts(roles);
   return {
     id: user.id,
     email: user.email,

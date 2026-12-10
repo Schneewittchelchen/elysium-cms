@@ -70,6 +70,10 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
           throw new HttpError(401, 'INVALID_TOKEN', 'Dieser Preview-Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert, gelöscht oder darf keine Entwürfe mehr sehen. Bitte einen neuen anlegen.');
         }
       }
+      // Agenten-Tokens handeln als die Person, die sie angelegt hat – ohne aktives Konto gelten sie auch hier nicht
+      if (row.scope.startsWith('mcp') && !(row.owner && loadAuthUser(ctx.db, row.owner))) {
+        throw new HttpError(401, 'INVALID_TOKEN', 'Dieser Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert oder gelöscht.');
+      }
       scope = row.scope;
       touchToken.run(now(), row.id, new Date(Date.now() - 60_000).toISOString());
     }

@@ -1890,5 +1890,6 @@
  "Tipp ein, was du suchst. Die Suche bringt dich direkt zu einer Seite oder in einen Bereich.": "Escribe lo que buscas. La búsqueda te lleva directamente a una página o a un área.",
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "Plantillas para reutilizar y bloques que aparecen en varias páginas. Un bloque así lo cambias en un solo lugar y queda actualizado en todas partes.",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "Si alguna vez no sabes cómo seguir: aquí se explica paso a paso cómo se hace cada cosa.",
- "Neuer Datensatz": "Nuevo registro"
+ "Neuer Datensatz": "Nuevo registro",
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Solo un administrador puede cambiar el servidor de correo y la dirección para los enlaces."
 }

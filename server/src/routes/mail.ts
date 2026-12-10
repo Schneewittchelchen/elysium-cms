@@ -2,12 +2,13 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
-import { badRequest, invalidFields } from '../lib/errors';
+import { badRequest, forbidden, invalidFields } from '../lib/errors';
 import { MailError, lacksPassword, mailCause, refusesPlainText, validateSmtp, type MailSettings, type SmtpConfig } from '../core/mail';
 import { mailLangOf, testMail } from '../mail/messages';
 import { emailSchema } from './helpers';
 
 const SMTP_FROM_ENV = 'Die Werte für den Mail-Server kommen aus Umgebungsvariablen und lassen sich hier nicht ändern.';
+const ADMIN_ONLY = 'Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.';
 const BASE_URL_FROM_ENV = 'Die Adresse für Links kommt aus der Umgebungsvariable ELYSIUM_PUBLIC_URL und lässt sich hier nicht ändern.';
 const SMTP_KEYS = ['host', 'port', 'security', 'user', 'password', 'fromAddress', 'fromName'] as const;
 /** Längen wie anderswo im Backend: alles höchstens 200 Zeichen */
@@ -84,6 +85,8 @@ export async function mailRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/admin/mail', { preHandler: guard('settings.manage') }, async () => view());
 
   app.put('/api/admin/mail', { preHandler: guard('settings.manage') }, async (req) => {
+    // Wohin Mails gehen und wohin ihre Links zeigen, entscheidet über „Passwort vergessen“ – auch für das Admin-Konto
+    if (!authOf(req).can('*')) throw forbidden(ADMIN_ONLY);
     const body = z.record(z.string(), z.unknown()).parse(req.body ?? {});
     if (ctx.config.publicUrl && body.baseUrl !== undefined) throw badRequest(BASE_URL_FROM_ENV);
     const current = stored();

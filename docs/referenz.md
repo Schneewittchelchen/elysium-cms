@@ -965,7 +965,7 @@ Elysium CMS verschickt Mails für **„Passwort vergessen?“** auf der Anmeldes
 
 ### Einrichten
 
-Unter **Einstellungen → E-Mail** (Recht „Einstellungen ändern“):
+Unter **Einstellungen → E-Mail** (Recht „Einstellungen ändern“ zum Ansehen, für den Schalter „Mails senden“ und die Test-Mail; den Mail-Server und die Adresse für Links ändert nur ein Administrator – wer sie umstellt, bekäme sonst auch die Mails zum Zurücksetzen fremder Passwörter):
 
 | Feld | Bedeutung |
 |------|-----------|
@@ -1052,7 +1052,7 @@ Im Menü „⋯“ einer Person: **Link zum Zurücksetzen** (`POST /api/admin/us
 - **KI-Agenten (MCP):** nur mit Agent-Token; der Agent hat genau die Rechte des Kontos hinter dem Token, alle Prüfungen laufen über dieselben Routen wie in der Oberfläche. Webseiten fremder Adressen werden abgewiesen.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: elysium`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
 - **Rechte** werden serverseitig bei jedem Request geprüft; Schutz gegen Rechteausweitung (siehe Rollen). Was öffentlich sichtbar wird, entscheidet nur, wer veröffentlichen darf – auch Umwandeln in Ordner oder Verschieben veröffentlichter Seiten in andere Bereiche. Preview-Tokens (zeigen Entwürfe) gibt es nur mit Leserecht auf Seiten.
-- **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Der Seitenbaum ist höchstens 60 Ebenen tief.
+- **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Die Einschränkung lässt sich nicht abstreifen: Rollen ändern oder löschen und Konten verwalten geht nur, solange dadurch niemand – auch man selbst – einen größeren Bereich bekommt als den eigenen. Titel von Seiten außerhalb des Bereichs nennen weder die Qualitätsprüfung noch die Besucherzahlen, solange die Seite nicht öffentlich ist. Der Seitenbaum ist höchstens 60 Ebenen tief.
 - **Preview-Token** gelten nur, solange das Konto, das sie angelegt hat, selbst alle Entwürfe sehen dürfte: aktiv, mit dem Recht „Seiten ansehen“ und ohne Beschränkung auf Seitenbereiche. Sonst zeigen seine Token keine Entwürfe mehr (dann einen neuen anlegen).
 - **Ausgehende Anfragen** (Webhooks, Benachrichtigungen von Extensions über `ctx.post`) erreichen im Produktivbetrieb keine internen Adressen. Geprüft wird die Adresse, zu der die Verbindung tatsächlich aufgebaut wird (auch IPv6-Schreibweisen mit eingebetteter IPv4-Adresse); Weiterleitungen werden nicht verfolgt. Extensions sollten für im Backend einstellbare Adressen `ctx.post` statt `fetch` verwenden.
 - **Bild-Varianten** sind begrenzt: pro Bild 60 Varianten bzw. 48 MB, alle zusammen 2 GB – verdrängt wird, was am längsten niemand abgerufen hat. Pro Bild weichen zuerst die Varianten des Anschlusses (IP-Adresse bzw. IPv6-/64-Netz), der die meisten davon erzeugt hat: Wer mit Unsinnsgrößen flutet, verdrängt seine eigenen, nicht die Größen der Website.
@@ -1060,6 +1060,8 @@ Im Menü „⋯“ einer Person: **Link zum Zurücksetzen** (`POST /api/admin/us
 - **Fotos** werden ohne Standort gespeichert: GPS- und Ortsangaben (EXIF und XMP) in JPG, PNG, WebP und AVIF entfernt Elysium CMS beim Hochladen – ohne das Bild neu zu kodieren, Animationen, Ausrichtung und andere Angaben (Kamera, Urheber) bleiben. Nicht bereinigt werden GIF und MP4 (Videos vom Handy können einen Aufnahmeort enthalten). Bilder, die vor 0.6.1 hochgeladen wurden (außer JPEG-EXIF), können noch einen Standort enthalten: `npm run cli -- strip-locations` bereinigt sie nachträglich (Browser und CDN können die alte Fassung noch eine Weile ausliefern; ältere Sicherungen behalten die alten Dateien) – oder die Bilder neu hochladen. Präparierte oder sehr ungewöhnlich aufgebaute Bilder, die sich nicht in vertretbarer Zeit prüfen lassen, werden abgelehnt.
 - **Hochkant-Fotos:** Breite und Höhe gelten so, wie das Bild angezeigt wird (EXIF-Ausrichtung bzw. Drehung in AVIF); Zuschnitte folgen dem Fokuspunkt. Bis 0.6.0 gespeicherte Maße werden beim ersten Start einmal richtiggestellt.
 - **Extensions:** Einstellungen ändern und Aufgaben von Hand starten darf nur, wer neben „Extensions verwalten“ auch die Rechte hat, die die Extension selbst vergibt. Antworten von Extension-Routen werden nicht zwischengespeichert, solange die Extension das nicht selbst festlegt.
+- **Übersetzte Adressen** sind je Sprache eindeutig – geprüft wird so, wie Besucher sie bekommen: Ein Entwurf einer Übersetzung kann nicht verdecken, dass eine Seite die Adresse einer anderen belegt.
+- **Anfragen**, deren Inhalt nicht innerhalb von fünf Minuten vollständig ankommt, werden beendet.
 - **Weiterleitungen:** Wer auf Seitenbereiche beschränkt ist, sieht und legt nur Weiterleitungen zu Seiten in seinem Bereich an.
 - **Import „Ersetzen“** legt vorher automatisch eine Sicherung an.
 - **Dateirechte:** Die Datenbank (samt -wal/-shm) ist nur für den Benutzer lesbar, unter dem Elysium CMS läuft (0600).

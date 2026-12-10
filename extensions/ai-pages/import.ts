@@ -22,7 +22,8 @@ export interface ImportedPage {
   text: string;
 }
 
-export const IMPORT_LIMITS = { pages: 20, defaultPages: 8, charsPerPage: 6000, redirects: 3, totalMs: 60_000 };
+/** htmlChars: nur so viel HTML einer Seite wird ausgewertet – der Rest einer überlangen Seite bleibt unbeachtet */
+export const IMPORT_LIMITS = { pages: 20, defaultPages: 8, charsPerPage: 6000, redirects: 3, totalMs: 60_000, htmlChars: 1_000_000 };
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', euro: '€', ndash: '–', mdash: '—', hellip: '…', copy: '©', laquo: '«', raquo: '»', bdquo: '„', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', shy: '' };
 export function decodeEntities(s: string): string {
@@ -32,18 +33,93 @@ export function decodeEntities(s: string): string {
     return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : '';
   });
 }
+/*
+ * Alles Folgende liest das HTML in einem Durchgang von vorn nach hinten (indexOf, Suchmuster ab einer Stelle). Fremde
+ * Seiten können absichtlich tausende Anfänge ohne Ende enthalten („<!--<!--…“, „<p><p>…“) – faule Suchmuster wie
+ * `<p>[\s\S]*?</p>` würden dann von jedem Anfang aus bis ans Ende suchen und den Server minutenlang blockieren.
+ */
+
+/** Nächstes „>“ ab einer Stelle – gemerkt, damit viele Anfänge vor demselben „>“ nicht jedes Mal bis dorthin suchen */
+const nextGt = (html: string) => {
+  let from = Infinity;
+  let at = -1;
+  return (i: number) => {
+    if (i < from || (at >= 0 && i > at)) {
+      from = i;
+      at = html.indexOf('>', i);
+    }
+    return at;
+  };
+};
+/** Ersetzt jeden Treffer (Anfang bis einschließlich Ende) durch `by` */
+const cut = (html: string, ranges: [number, number][], by: string) => {
+  if (!ranges.length) return html;
+  let out = '';
+  let pos = 0;
+  for (const [a, b] of ranges) {
+    out += html.slice(pos, a) + by;
+    pos = b;
+  }
+  return out + html.slice(pos);
+};
+/** Spannen von „<x …>“ bis zum nächsten „>“ für jeden Treffer von `open` – wie `/<x\b[^>]*>/g` */
+const tagRanges = (html: string, open: RegExp) => {
+  const gt = nextGt(html);
+  const ranges: [number, number][] = [];
+  for (let m = open.exec(html); m; m = open.exec(html)) {
+    const end = gt(m.index);
+    if (end < 0) break;
+    ranges.push([m.index, end + 1]);
+    open.lastIndex = end + 1;
+  }
+  return ranges;
+};
+const INLINE = /<\/?(?:b|strong|i|em|u|span|a|small|mark|sup|sub|abbr|code)\b/gi;
 /** Text ohne Auszeichnung: Hervorhebungen und Links verschwinden spurlos, alles andere trennt Wörter */
-const clean = (s: string) =>
-  decodeEntities(s.replace(/<\/?(?:b|strong|i|em|u|span|a|small|mark|sup|sub|abbr|code)\b[^>]*>/gi, '').replace(/<[^>]*>/g, ' '))
+const clean = (s: string) => {
+  const plain = cut(s, tagRanges(s, new RegExp(INLINE)), '');
+  return decodeEntities(cut(plain, tagRanges(plain, /</g), ' '))
     .replace(/\s+/g, ' ')
     .trim();
+};
 const attr = (tag: string, name: string) => {
   const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
   return m ? decodeEntities(m[1] ?? m[2] ?? m[3] ?? '').trim() : '';
 };
-/** Inhalt des ersten Elements mit diesem Namen (ohne Verschachtelung desselben Namens zu zählen – reicht für main/article/body) */
-const inner = (html: string, tag: string) => new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, 'i').exec(html)?.[1] ?? null;
-const drop = (html: string, tags: string[]) => tags.reduce((h, t) => h.replace(new RegExp(`<${t}\\b[^>]*>[\\s\\S]*?</${t}>`, 'gi'), ' '), html);
+/**
+ * Elemente mit diesem Namen nacheinander (ohne Verschachtelung desselben Namens zu zählen – reicht für main/article/body):
+ * Anfang, Inhalt und Ende – wie `/<x\b[^>]*>([\s\S]*?)<\/x>/g`. Fehlt das Ende, folgt auch nach späteren Anfängen keins mehr.
+ */
+function* elements(html: string, tag: string) {
+  const open = new RegExp(`<${tag}\\b`, 'gi');
+  const close = new RegExp(`</${tag}>`, 'gi');
+  for (let m = open.exec(html); m; m = open.exec(html)) {
+    const gt = html.indexOf('>', m.index);
+    if (gt < 0) return;
+    close.lastIndex = gt + 1;
+    const c = close.exec(html);
+    if (!c) return;
+    yield { start: m.index, from: gt + 1, to: c.index, end: close.lastIndex };
+    open.lastIndex = close.lastIndex;
+  }
+}
+/** Inhalt des ersten Elements mit diesem Namen */
+const inner = (html: string, tag: string) => {
+  for (const e of elements(html, tag)) return html.slice(e.from, e.to);
+  return null;
+};
+const drop = (html: string, tags: string[]) =>
+  tags.reduce((h, t) => cut(h, Array.from(elements(h, t), (e): [number, number] => [e.start, e.end]), ' '), html);
+/** Kommentare entfernen – ein „<!--“ ohne „-->“ beendet die Suche */
+const dropComments = (html: string) => {
+  const ranges: [number, number][] = [];
+  for (let a = html.indexOf('<!--'); a >= 0; a = html.indexOf('<!--', ranges[ranges.length - 1]![1])) {
+    const b = html.indexOf('-->', a + 4);
+    if (b < 0) break;
+    ranges.push([a, b + 3]);
+  }
+  return cut(html, ranges, ' ');
+};
 
 /** Adresse vereinheitlichen: ohne Anker und Abfrage, ohne Schrägstrich am Ende */
 export function normalizeUrl(raw: string, base?: string): URL | null {
@@ -64,20 +140,32 @@ const pageKey = (u: URL) => `${u.hostname.replace(/^www\./, '')}${u.pathname}`;
 const NOT_A_PAGE = /\.(jpe?g|png|gif|webp|avif|svg|ico|pdf|zip|gz|mp[34]|mov|webm|css|js|json|xml|rss|txt|docx?|xlsx?|pptx?|woff2?|ttf)$/i;
 
 /** Aus dem HTML einer Seite: Titel, Beschreibung, lesbarer Inhalt und die Links zu weiteren Seiten derselben Website */
-export function extractPage(html: string, url: string): ImportedPage & { links: string[] } {
+export function extractPage(raw: string, url: string): ImportedPage & { links: string[] } {
+  const html = raw.slice(0, IMPORT_LIMITS.htmlChars);
   const here = new URL(url);
   const head = inner(html, 'head') ?? '';
   const metaTag = (name: string) => {
-    const tag = new RegExp(`<meta\\b[^>]*(?:name|property)\\s*=\\s*["']${name}["'][^>]*>`, 'i').exec(head)?.[0];
-    return tag ? attr(tag, 'content') : '';
+    const wanted = new RegExp(`(?:name|property)\\s*=\\s*["']${name}["']`, 'i');
+    const gt = nextGt(head);
+    // Passt ein <meta> bis zu seinem „>“ nicht, passen auch die späteren Anfänge vor demselben „>“ nicht
+    let miss = -1;
+    for (let open = /<meta\b/gi, m = open.exec(head); m; m = open.exec(head)) {
+      const end = gt(m.index);
+      if (end < 0) break;
+      if (end === miss) continue;
+      const tag = head.slice(m.index, end + 1);
+      if (wanted.test(tag.slice(5))) return attr(tag, 'content');
+      miss = end;
+    }
+    return '';
   };
-  const stripped = drop(html.replace(/<!--[\s\S]*?-->/g, ' '), ['script', 'style', 'noscript', 'template', 'svg', 'iframe', 'form']);
+  const stripped = drop(dropComments(html), ['script', 'style', 'noscript', 'template', 'svg', 'iframe', 'form']);
 
   // Links der ganzen Seite (Navigation zuerst – sie steht im Quelltext meist oben)
-  const links: string[] = [];
-  for (const m of stripped.matchAll(/<a\b[^>]*>/gi)) {
-    const target = normalizeUrl(attr(m[0], 'href'), url);
-    if (target && sameSite(target, here) && !NOT_A_PAGE.test(target.pathname) && !links.includes(target.href)) links.push(target.href);
+  const links = new Set<string>();
+  for (const [a, b] of tagRanges(stripped, /<a\b/gi)) {
+    const target = normalizeUrl(attr(stripped.slice(a, b), 'href'), url);
+    if (target && sameSite(target, here) && !NOT_A_PAGE.test(target.pathname)) links.add(target.href);
   }
 
   // Inhalt: der Hauptbereich, sonst der Rumpf ohne Kopf, Navigation und Fuß
@@ -86,21 +174,44 @@ export function extractPage(html: string, url: string): ImportedPage & { links: 
   const push = (line: string) => {
     if (line && lines[lines.length - 1] !== line) lines.push(line);
   };
-  const BLOCK = /<(h[1-6]|p|li|blockquote|figcaption|td|th|dt|dd|summary)\b[^>]*>([\s\S]*?)<\/\1>|<img\b[^>]*>|<a\b[^>]*class\s*=\s*["'][^"']*(?:btn|button|cta)[^"']*["'][^>]*>([\s\S]*?)<\/a>|<button\b[^>]*>([\s\S]*?)<\/button>/gi;
-  for (const m of body.matchAll(BLOCK)) {
-    const tag = m[1]?.toLowerCase();
-    if (tag) {
-      const text = clean(m[2] ?? '');
-      if (!text) continue;
-      push(/^h[1-6]$/.test(tag) ? `${'#'.repeat(Math.min(Number(tag[1]), 3))} ${text}` : tag === 'li' ? `- ${text}` : text);
-    } else if (m[0].toLowerCase().startsWith('<img')) {
-      const alt = attr(m[0], 'alt');
+  // Absätze, Überschriften, Listen …, Bilder, Buttons und Links mit Button-Klasse – in der Reihenfolge der Seite
+  const BLOCK = /<(h[1-6]|p|li|blockquote|figcaption|td|th|dt|dd|summary|img|a|button)\b/gi;
+  const BUTTON_CLASS = /class\s*=\s*["'][^"']*(?:btn|button|cta)[^"']*["']/i;
+  const gt = nextGt(body);
+  // Namen, zu denen kein Ende mehr folgt – spätere Anfänge brauchen nicht erneut bis ans Ende zu suchen
+  const unclosed = new Set<string>();
+  const closing = (tag: string, from: number) => {
+    if (unclosed.has(tag)) return null;
+    const close = new RegExp(`</${tag}>`, 'gi');
+    close.lastIndex = from;
+    const c = close.exec(body);
+    if (!c) unclosed.add(tag);
+    return c ? { at: c.index, end: close.lastIndex } : null;
+  };
+  let plainLink = -1;
+  for (let m = BLOCK.exec(body); m; m = BLOCK.exec(body)) {
+    const tag = m[1]!.toLowerCase();
+    const end = gt(m.index);
+    if (end < 0) break;
+    if (tag === 'img') {
+      const alt = attr(body.slice(m.index, end + 1), 'alt');
       if (alt) push(`[Bild: ${alt}]`);
-    } else {
-      const text = clean(m[3] ?? m[4] ?? '');
-      const target = m[3] !== undefined ? normalizeUrl(attr(m[0], 'href'), url) : null;
-      if (text) push(`[Button: ${text}${target ? ` → ${sameSite(target, here) ? target.pathname : target.href}` : ''}]`);
+      BLOCK.lastIndex = end + 1;
+      continue;
     }
+    // Ein Link ohne Button-Klasse zählt nicht – ebenso spätere Anfänge vor demselben „>“
+    if (tag === 'a' && end !== plainLink && !BUTTON_CLASS.test(body.slice(m.index + 2, end))) plainLink = end;
+    const close = tag === 'a' && end === plainLink ? null : closing(tag, end + 1);
+    if (!close) {
+      BLOCK.lastIndex = m.index + 1;
+      continue;
+    }
+    BLOCK.lastIndex = close.end;
+    const text = clean(body.slice(end + 1, close.at));
+    if (tag === 'a' || tag === 'button') {
+      const target = tag === 'a' ? normalizeUrl(attr(body.slice(m.index, close.end), 'href'), url) : null;
+      if (text) push(`[Button: ${text}${target ? ` → ${sameSite(target, here) ? target.pathname : target.href}` : ''}]`);
+    } else if (text) push(/^h[1-6]$/.test(tag) ? `${'#'.repeat(Math.min(Number(tag[1]), 3))} ${text}` : tag === 'li' ? `- ${text}` : text);
   }
   // Seiten ohne Absätze (nur div-Suppe): wenigstens den reinen Text mitnehmen
   if (lines.length === 0) for (const part of clean(body).split(/(?<=[.!?])\s+/)) push(part);
@@ -112,7 +223,7 @@ export function extractPage(html: string, url: string): ImportedPage & { links: 
     title: clean(inner(head, 'title') ?? '') || clean(inner(body, 'h1') ?? '') || here.pathname,
     description: metaTag('description') || metaTag('og:description'),
     text: text.length > IMPORT_LIMITS.charsPerPage ? `${text.slice(0, IMPORT_LIMITS.charsPerPage)} …` : text,
-    links,
+    links: [...links],
   };
 }
 

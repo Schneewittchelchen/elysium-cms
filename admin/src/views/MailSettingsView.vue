@@ -8,7 +8,7 @@ import PageHeader from '../components/PageHeader.vue';
 import FieldWrap from '../components/FieldWrap.vue';
 import ToggleSwitch from '../components/ToggleSwitch.vue';
 import { ApiError, errorMessage, fieldErrors, http } from '../lib/api';
-import { session } from '../lib/session';
+import { can, session } from '../lib/session';
 import { toast } from '../lib/ui';
 import { t } from '../lib/i18n';
 
@@ -169,8 +169,9 @@ function pickSecurity(next: Security) {
 
 const fromEnv = computed(() => view.value?.source === 'env');
 const dirty = computed(() => !!view.value && snapshot() !== baseline.value);
-/** Nichts zu bearbeiten: alles kommt aus der Umgebung */
-const readOnly = computed(() => fromEnv.value && !!view.value?.baseUrlFromEnv);
+/** Nichts zu bearbeiten: alles kommt aus der Umgebung – oder es fehlt das Recht dazu (nur Administratoren) */
+const admin = computed(() => can('*'));
+const readOnly = computed(() => (fromEnv.value && !!view.value?.baseUrlFromEnv) || !admin.value);
 
 /** Der Server merkt sich das Passwort nur für denselben Mail-Server – bei einem neuen muss es neu eingegeben werden */
 const hostChanged = computed(() => !!view.value?.smtp?.host && draft.value.host.trim().toLowerCase() !== view.value.smtp.host.trim().toLowerCase());
@@ -283,6 +284,8 @@ async function sendTest() {
         </button>
       </div>
 
+      <p v-if="!admin" class="mb-8 text-[14px] text-ink-3">Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.</p>
+
       <form id="mail-form" ref="formEl" class="divide-y divide-line border-y border-line" @submit.prevent="save">
         <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
           <div>
@@ -296,6 +299,8 @@ async function sendTest() {
           />
         </section>
 
+        <!-- Mail-Server und Adresse für Links: nur für Administratoren änderbar -->
+        <fieldset :disabled="!admin" class="min-w-0 divide-y divide-line">
         <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
           <div>
             <h2>Versand über</h2>
@@ -431,6 +436,7 @@ async function sendTest() {
             </p>
           </div>
         </section>
+        </fieldset>
       </form>
     </template>
   </ViewFrame>

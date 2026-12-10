@@ -100,6 +100,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     logger: options.logger === false ? false : { level: config.logLevel, serializers: { req: logRequest }, ...(options.logStream ? { stream: options.logStream } : {}) },
     trustProxy: config.trustProxy,
     bodyLimit: 2 * 1024 * 1024,
+    // Fastify schaltet das Zeitlimit von Node sonst ab: Eine Anfrage, deren Inhalt nie zu Ende kommt, bliebe für immer
+    // offen und hielte das bisher Gesendete im Speicher. Fünf Minuten reichen auch für große Uploads und Importe.
+    requestTimeout: 5 * 60_000,
   };
   const app: FastifyInstance = Fastify(serverOptions);
 

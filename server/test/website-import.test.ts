@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
 import aiPages, { setModelRequestForTests } from '../../extensions/ai-pages/index';
-import { crawlSite, extractPage, importPrompt, type FetchedPage } from '../../extensions/ai-pages/import';
+import { IMPORT_LIMITS, crawlSite, extractPage, importPrompt, type FetchedPage } from '../../extensions/ai-pages/import';
 import type { ModelRequestInput } from '../../extensions/ai-pages/access';
 
 /** Website-Import: bestehende Seiten lesen und als Auftrag an den Seiten-Assistenten übergeben */
@@ -70,6 +70,47 @@ describe('Website-Import: Seiten lesen', () => {
     expect(instruction).not.toContain('Möbel nach Maß');
     expect(instruction).toContain('nichts überschreiben, nichts löschen');
     expect(instruction).toContain('lass Bildfelder leer');
+  });
+});
+
+/** Feindliches HTML: viele Anfänge ohne Ende dürfen den Server nicht minutenlang blockieren */
+describe('Website-Import: bösartige Seiten', () => {
+  const MB = 1_000_000;
+  const fill = (unit: string, before = '', after = '') => before + unit.repeat(Math.ceil(MB / unit.length)) + after;
+  const BLOCKS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'blockquote', 'figcaption', 'td', 'th', 'dt', 'dd', 'summary', 'button'];
+  const HOSTILE: [string, string][] = [
+    ['offene Kommentare <!--', fill('<!--')],
+    ['offene <head>', fill('<head>')],
+    ['offene <title> im Kopf', fill('<title>', '<head>', '</head>')],
+    ['<meta> ohne passende Angabe im Kopf', fill('<meta name="x" ', '<head>', '></head>')],
+    ['offene <main>', fill('<main>')],
+    ['offene <article>', fill('<article>')],
+    ['offene <body>', fill('<body>')],
+    ...['script', 'style', 'noscript', 'template', 'svg', 'iframe', 'form', 'header', 'nav', 'footer', 'aside'].map((t): [string, string] => [`offene <${t}>`, fill(`<${t}>`)]),
+    ...BLOCKS.map((t): [string, string] => [`offene <${t}>`, fill(`<${t}>`, '<main>', '</main>')]),
+    ['offene Button-Links', fill('<a class="btn">', '<main>', '</main>')],
+    ['<a ohne „>“', fill('<a ')],
+    ['<img ohne „>“', fill('<img ', '<main>', '</main>')],
+    ['<p ohne „>“', fill('<p ', '<main>', '</main>')],
+    ['<b ohne „>“', fill('<b ', '<main>', '</main>')],
+    ['nur „<“', fill('<', '<main>', '</main>')],
+    ['viele <a vor einem einzigen „>“', fill('<a ', '<main>', '>x</a></main>')],
+    ['zehntausende verschiedene Links', Array.from({ length: MB / 16 }, (_, i) => `<a href="/${i}">`).join('')],
+  ];
+  it.each(HOSTILE)('%s: bleibt unter 1,5 Sekunden', (_, html) => {
+    const start = performance.now();
+    expect(() => extractPage(html, 'https://alt.example/')).not.toThrow();
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+
+  it('wertet sehr lange Seiten nur bis zur Obergrenze aus', () => {
+    const html = `<html><head><title>Lang</title></head><body><p>vorne</p>${'x'.repeat(IMPORT_LIMITS.htmlChars)}<p>hinten</p><a href="/spaet">spät</a></body></html>`;
+    const start = performance.now();
+    const p = extractPage(html, 'https://alt.example/');
+    expect(performance.now() - start).toBeLessThan(1500);
+    expect(p.title).toBe('Lang');
+    expect(p.text).toBe('vorne');
+    expect(p.links).toEqual([]);
   });
 });
 

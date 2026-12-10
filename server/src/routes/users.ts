@@ -6,7 +6,7 @@ import { hashPassword } from '../lib/crypto';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { ALL, grants } from '../auth/permissions';
 import { authOf, guard } from '../auth/guard';
-import { UI_LANGUAGES, destroyUserSessions, revokeUserTokens, type AuthContext } from '../auth/session';
+import { UI_LANGUAGES, destroyUserSessions, effectiveMounts, revokeUserTokens, type AuthContext } from '../auth/session';
 import { INVITED_PASSWORD, createLink, dropLink, stillInvited, voidLinks, voidOlderLinks } from '../auth/links';
 import { MailError, mailCause, type OutgoingMail } from '../core/mail';
 import { inviteMail, mailLangOf, resetMail } from '../mail/messages';
@@ -73,21 +73,24 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     }
   };
 
+  /**
+   * Auch ohne Seitenrechte zählt der Bereich (Extensions richten sich danach, z. B. Einsendungen von Formularen):
+   * Ergibt die Kombination „unbeschränkt“ – etwa nur Rollen ohne Bereich –, wäre das mehr als der eigene Bereich.
+   * Ohne jede Rolle gibt es keine Rechte und damit nichts zu prüfen.
+   */
+  const assertCombinedWithinOwnArea = (auth: AuthContext, roles: RoleScope[], message = 'Diese Rollen ergeben zusammen einen größeren Seitenbereich als deinen eigenen.') => {
+    const own = auth.user.pageMounts;
+    if (own === null || roles.length === 0) return;
+    const mounts = effectiveMounts(roles);
+    if (mounts === null || mounts.some((id) => !ctx.pages.isWithin(id, own))) throw forbidden(message);
+  };
+
   /** Rollen zuweisen: weder mehr Rechte noch ein größerer Seitenbereich als der eigene. */
   const assertCanAssign = (auth: AuthContext, roleIds: number[]) => {
     const roles = rolesByIds(roleIds);
     assertCanGrant(auth, permissionsIn(roles));
     assertWithinOwnArea(auth, roles);
-    // Auch ohne Seitenrechte zählt der Bereich (Extensions richten sich danach, z. B. Einsendungen von Formularen):
-    // Ergibt die Kombination „unbeschränkt“ – etwa nur Rollen ohne Bereich –, wäre das mehr als der eigene Bereich.
-    const own = auth.user.pageMounts;
-    if (own !== null && roles.length) {
-      const hasMounts = (r: RoleScope) => parseJson<number[]>(r.page_mounts, []).length > 0;
-      const pageRoles = roles.filter((r) => parseJson<string[]>(r.permissions, []).some((p) => p === ALL || p.startsWith('pages.')));
-      const scoped = pageRoles.length > 0 ? pageRoles : roles.filter(hasMounts);
-      const within = scoped.length > 0 && scoped.every((r) => hasMounts(r) && parseJson<number[]>(r.page_mounts, []).every((id) => ctx.pages.isWithin(id, own)));
-      if (!within) throw forbidden('Diese Rollen ergeben zusammen einen größeren Seitenbereich als deinen eigenen.');
-    }
+    assertCombinedWithinOwnArea(auth, roles);
   };
 
   /** Aktive Administratoren – eingeladene Konten ohne Passwort zählen nicht (sie können sich noch nicht anmelden) */
@@ -113,7 +116,19 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     const roles = rolesOf(targetId);
     assertCanGrant(auth, permissionsIn(roles));
     assertWithinOwnArea(auth, roles);
+    // Sonst ließe sich über ein fremdes Konto (Passwort setzen, Link zum Zurücksetzen) der eigene Bereich verlassen
+    assertCombinedWithinOwnArea(auth, roles, 'Diese Person hat einen größeren Seitenbereich als du.');
   };
+
+  /**
+   * Nach dem Ändern oder Löschen einer Rolle: Niemand, der sie hatte – auch man selbst –, darf dadurch einen größeren
+   * Seitenbereich bekommen als den eigenen (etwa weil die einzige Rolle mit Bereich wegfällt). Läuft in der Transaktion
+   * der Änderung; ein Fehler nimmt sie zurück.
+   */
+  const assertHoldersStayWithinOwnArea = (auth: AuthContext, holderIds: number[]) => {
+    for (const id of holderIds) assertCombinedWithinOwnArea(auth, rolesOf(id), 'Damit bekäme jemand einen größeren Seitenbereich als deinen eigenen.');
+  };
+  const holdersOf = (roleId: number) => (db.prepare('SELECT user_id FROM user_roles WHERE role_id = ?').all(roleId) as { user_id: number }[]).map((h) => h.user_id);
 
   /** Eine Rolle zu ändern ändert die Rechte aller, die sie haben – das darf nur, wer diese Personen auch direkt bearbeiten dürfte. */
   const assertCanManageHolders = (auth: AuthContext, roleId: number) => {
@@ -482,14 +497,17 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     assertCanManageHolders(auth, id);
     if (db.prepare('SELECT 1 FROM roles WHERE name = ? AND id != ?').get(input.name, id)) throw conflict('Diese Rolle existiert bereits.');
     const mounts = role.is_system ? [] : validateMounts(auth, input.pageMounts, parseJson<number[]>(role.page_mounts, []));
-    db.prepare('UPDATE roles SET name = ?, description = ?, permissions = ?, page_mounts = ?, updated_at = ? WHERE id = ?').run(
-      input.name,
-      input.description,
-      JSON.stringify(permissions),
-      JSON.stringify(mounts),
-      now(),
-      id,
-    );
+    db.transaction(() => {
+      db.prepare('UPDATE roles SET name = ?, description = ?, permissions = ?, page_mounts = ?, updated_at = ? WHERE id = ?').run(
+        input.name,
+        input.description,
+        JSON.stringify(permissions),
+        JSON.stringify(mounts),
+        now(),
+        id,
+      );
+      assertHoldersStayWithinOwnArea(auth, holdersOf(id));
+    })();
     ctx.audit(req, 'role.update', 'role', id, `Rolle ${input.name} geändert`);
     return { ok: true };
   });
@@ -503,7 +521,11 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     assertCanGrant(auth, parseJson<string[]>(role.permissions, []));
     assertWithinOwnArea(auth, [role]);
     assertCanManageHolders(auth, id);
-    db.prepare('DELETE FROM roles WHERE id = ?').run(id);
+    db.transaction(() => {
+      const holders = holdersOf(id);
+      db.prepare('DELETE FROM roles WHERE id = ?').run(id);
+      assertHoldersStayWithinOwnArea(auth, holders);
+    })();
     ctx.audit(req, 'role.delete', 'role', id, `Rolle ${role.name} gelöscht`);
     return { ok: true };
   });

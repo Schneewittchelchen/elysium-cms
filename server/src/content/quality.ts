@@ -118,7 +118,11 @@ export function checkQuality(ctx: AppContext, mounts: number[] | null): QualityR
             if (v.type === 'page') {
               const target = typeof v.pageId === 'number' ? byId.get(v.pageId) : undefined;
               if (!target) here('link', 'error', `„${f.label}“ zeigt auf eine Seite, die es nicht mehr gibt.`);
-              else if (live && target.status !== 'published') here('link', 'error', `„${f.label}“ zeigt auf „${target.title}“ – diese Seite ist nicht veröffentlicht.`);
+              else if (live && target.status !== 'published') {
+                // Den Titel gibt es nur im eigenen Bereich – ein Link auf eine beliebige Nummer verriete sonst fremde Entwürfe
+                if (ctx.pages.isWithin(target.id, mounts)) here('link', 'error', `„${f.label}“ zeigt auf „${target.title}“ – diese Seite ist nicht veröffentlicht.`);
+                else here('link', 'error', `„${f.label}“ zeigt auf eine Seite, die nicht veröffentlicht ist.`);
+              }
             } else if (typeof v.url === 'string') checkHref(v.url, `in „${f.label}“`);
           }
           if (depth < 4 && Array.isArray(v)) {

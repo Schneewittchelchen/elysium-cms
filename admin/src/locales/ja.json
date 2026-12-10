@@ -1890,5 +1890,6 @@
  "Tipp ein, was du suchst. Die Suche bringt dich direkt zu einer Seite oder in einen Bereich.": "探したいものを入力してください。検索から、ページやエリアへ直接移動できます。",
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "再利用できるテンプレートと、複数のページに表示されるブロックです。こうしたブロックは一か所で変更すれば、すべてのページに反映されます。",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "行き詰まったときは、ここに手順がひとつずつ書かれています。",
- "Neuer Datensatz": "新しいレコード"
+ "Neuer Datensatz": "新しいレコード",
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "メールサーバーとリンク用のアドレスを変更できるのは管理者だけです。"
 }
