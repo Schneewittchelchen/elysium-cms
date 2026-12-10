@@ -79,7 +79,7 @@ describe('Übersicht (Dashboard)', () => {
     await save([{ key: 'ext:forms:einsendungen', size: 'm', x: 0, y: 0 }]);
     const view = (await dash()).data['ext:forms:einsendungen'] as { blocks: { type: string }[]; link: { to: string } };
     expect(view.blocks.map((b) => b.type)).toEqual(['stats', 'table']);
-    expect(view.link.to).toBe('/ext/forms/einsendungen');
+    expect(view.link.to).toBe('/ext/forms/einsendungen?tab=einsendungen');
     // Extension aus → das Widget fällt still aus der Übersicht
     await api('POST', '/api/admin/extensions/forms/disable');
     expect((await dash()).layout).toEqual([]);

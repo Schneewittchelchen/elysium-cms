@@ -551,6 +551,54 @@ const migrations: Migration[] = [
       CREATE INDEX release_items_item ON release_items(kind, item_id);
     `,
   },
+  {
+    version: 24,
+    name: 'mail: one-time links for password reset and invitations',
+    up: /* sql */ `
+      -- Links aus Mails (Passwort zurücksetzen, Einladung): gespeichert nur der SHA-256 des Tokens, gültig bis expires_at, nur einmal
+      CREATE TABLE auth_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('reset','invite')),
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+      );
+      CREATE INDEX auth_links_user ON auth_links(user_id, kind);
+      -- Eingeladen, Passwort noch nicht gesetzt (wird beim Setzen geleert)
+      ALTER TABLE users ADD COLUMN invited_at TEXT;
+    `,
+  },
+  {
+    version: 25,
+    name: 'tours: which guided tours a user has seen',
+    up: /* sql */ `
+      -- Führungen durch die Oberfläche (JSON): {"seen":["pages",…],"offers":false} – leer = noch nichts gesehen, Angebote an
+      ALTER TABLE users ADD COLUMN tours TEXT;
+      -- Wer sich schon einmal angemeldet hat, kennt sich aus: keine Angebote (einschaltbar unter „Mein Konto“).
+      -- Neue Konten und Eingeladene, die noch nie da waren, bekommen sie.
+      UPDATE users SET tours = '{"offers":false,"seen":[]}' WHERE last_login_at IS NOT NULL;
+    `,
+  },
+  {
+    version: 26,
+    name: 'roles: statistics get their own permission',
+    // Die Statistiken hingen bisher an „Seiten ansehen“ – wer sie sehen durfte, behält sie; abwählen lässt es sich je Rolle
+    run: (db) => {
+      const roles = db.prepare('SELECT id, permissions FROM roles').all() as { id: number; permissions: string }[];
+      const update = db.prepare('UPDATE roles SET permissions = ? WHERE id = ?');
+      for (const role of roles) {
+        let list: unknown;
+        try {
+          list = JSON.parse(role.permissions);
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(list) || !list.includes('pages.view') || list.includes('stats.view')) continue;
+        update.run(JSON.stringify([...list, 'stats.view']), role.id);
+      }
+    },
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */
@@ -563,7 +611,8 @@ function backupBefore(db: Database.Database, version: number) {
   db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
 }
 
-export function migrate(db: Database.Database) {
+/** Bringt die Datenbank auf den neuesten Stand – mit `upTo` nur bis zu dieser Version (für Tests, die eine ältere nachbauen) */
+export function migrate(db: Database.Database, upTo = Infinity) {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -573,7 +622,7 @@ export function migrate(db: Database.Database) {
     (db.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]).map((r) => r.version),
   );
   for (const m of migrations) {
-    if (applied.has(m.version)) continue;
+    if (applied.has(m.version) || m.version > upTo) continue;
     if (m.rebuild) {
       backupBefore(db, m.version);
       // DROP TABLE würde sonst die ON-DELETE-Regeln auslösen; lässt sich nur außerhalb einer Transaktion umschalten

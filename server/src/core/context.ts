@@ -16,6 +16,7 @@ import { LoginGuard } from '../auth/login-guard';
 import { BackupService } from './backups';
 import { UpdateService } from './updates';
 import { UpdateRunner, type UpdateRunnerOptions } from './update-runner';
+import { MailService, type MailTransportFactory } from './mail';
 import { mediaUsage } from '../content/usage';
 import { DeliveryService } from '../content/delivery';
 import { TranslationService } from '../content/translations';
@@ -61,10 +62,16 @@ export interface AppContext {
   updates: UpdateService;
   /** Update ausführen (Download, Probelauf, Sperre, Übergabe an den Wächter) */
   updateRunner: UpdateRunner;
+  /** E-Mails per SMTP (Passwort vergessen, Einladungen) */
+  mail: MailService;
   values: ValueContext;
   /** Token, der für den Installations-Wizard nötig ist (nur solange nicht installiert). */
   install: { token: string | null };
-  audit(req: FastifyRequest | null, action: string, entity: string, entityId: string | number | null, summary: string): void;
+  /**
+   * Eintrag ins Aktivitätsprotokoll. `req`: wer angemeldet handelt, und von wo. Nur `{ ip }`: von wo, ohne dass jemand
+   * Angemeldetes als Handelnde/r gilt (z. B. Links aus Mails – im selben Browser kann jemand anderes angemeldet sein).
+   */
+  audit(req: FastifyRequest | { ip: string } | null, action: string, entity: string, entityId: string | number | null, summary: string): void;
 }
 
 export function createContext(
@@ -77,6 +84,8 @@ export function createContext(
     installed?: string;
     /** Teile des Update-Ablaufs austauschen (für Tests) */
     updateRunner?: Partial<UpdateRunnerOptions>;
+    /** Versandweg für Mails austauschen (für Tests) */
+    mailTransport?: MailTransportFactory;
   } = {},
 ): AppContext {
   const settings = new SettingsService(db);
@@ -85,6 +94,8 @@ export function createContext(
   const allowPrivateTargets = !config.production || process.env.ELYSIUM_WEBHOOKS_ALLOW_PRIVATE === 'true';
   // Im Probelauf eines Updates (Kopie der Datenbank) verschicken weder Extensions noch Webhooks etwas
   const extensions = new ExtensionManager(db, log, permissions, allowPrivateTargets, !config.trial);
+  const mail = new MailService(config, settings, opts.mailTransport);
+  extensions.setMail(mail, () => settings.defaultLanguage());
   const contentTypes = new ContentTypeService(db, extensions);
   const pages = new PageService(db);
   extensions.setPageAccess((req, pageId) => !!req.auth && pages.exists(pageId) && pages.isWithin(pageId, req.auth.user.pageMounts));
@@ -215,7 +226,8 @@ export function createContext(
       published: (pageId) => {
         const page = pages.get(pageId);
         if (!page) return [];
-        return versions.live(page)?.elements ?? elements.forPage(pageId, true);
+        // Nur der eingefrorene Stand – ohne ihn ist nichts veröffentlicht (nie die Arbeitskopie)
+        return versions.live(page)?.elements ?? [];
       },
       restore: (snapshot, opts) => {
         changeable('page', Number(snapshot.row.page_id), opts?.userId);
@@ -312,8 +324,21 @@ export function createContext(
         const rec = records.require(id);
         return records.publish(id, userId, normalizeData(recordType(rec.type).fields, rec.data, values));
       },
-      unpublish: (id) => records.unpublish(id),
-      delete: (id, opts) => void trash.deleteRecord(id, opts?.userId ?? null, contentTypes.get(records.require(id).type)?.name),
+      unpublish: (id) => {
+        // Wie im Backend: Extensions können das Zurückziehen ablehnen
+        before(caller, 'record:beforeUnpublish', { record: records.require(id), userId: null });
+        return records.unpublish(id);
+      },
+      published: (id) => {
+        const live = records.deliverable(id, false);
+        return live ? { id: live.id, type: live.type, data: live.data, publishedAt: live.publishedAt } : null;
+      },
+      delete: (id, opts) => {
+        const record = records.require(id);
+        // Wie im Backend: Extensions können das Löschen ablehnen
+        before(caller, 'record:beforeDelete', { record, userId: opts?.userId ?? null });
+        trash.deleteRecord(id, opts?.userId ?? null, contentTypes.get(record.type)?.name);
+      },
     },
     media: {
       get: (id) => media.get(id),
@@ -417,13 +442,15 @@ export function createContext(
     backups,
     updates,
     updateRunner,
+    mail,
     values,
     install: { token: settings.isInstalled() ? null : (config.installToken ?? randomToken(18)) },
     audit(req, action, entity, entityId, summary) {
+      const auth = req && 'auth' in req ? req.auth : null;
       // Handelt ein KI-Agent mit dem Token einer Person, steht das im Verlauf dabei
-      const agent = req?.auth?.agent;
+      const agent = auth?.agent;
       const text = agent ? `${summary.slice(0, 420)} (über Agent-Token „${agent.name.slice(0, 60)}“)` : summary;
-      auditStmt.run(req?.auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), text.slice(0, 500), req?.ip ?? null, now());
+      auditStmt.run(auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), text.slice(0, 500), req?.ip ?? null, now());
     },
   };
 }

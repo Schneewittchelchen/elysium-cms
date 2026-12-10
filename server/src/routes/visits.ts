@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
-import { VISIT_RANGES, type VisitRange } from '../content/visits';
+import { VISIT_RANGES, type VisitRange, type VisitScope } from '../content/visits';
 
 const hostOf = (url: string | undefined) => {
   try {
@@ -65,13 +65,19 @@ export async function visitRoutes(app: FastifyInstance, ctx: AppContext) {
     return reply.code(204).send();
   });
 
-  app.get('/api/admin/visits', { preHandler: guard('pages.view') }, async (req) => {
+  app.get('/api/admin/visits', { preHandler: guard('stats.view') }, async (req) => {
     const wanted = (req.query as { range?: string }).range;
     const range = VISIT_RANGES.includes(wanted as VisitRange) ? (wanted as VisitRange) : '30d';
-    const summary = ctx.visits.summary(range);
-    const mounts = authOf(req).user.pageMounts;
     // Zahlen der öffentlichen Website darf jeder sehen, der Seiten sieht – der Weg in den Editor bleibt beim eigenen Bereich
-    const own = <T extends { pageId: number | null }>(p: T): T => ({ ...p, pageId: p.pageId !== null && ctx.pages.isWithin(p.pageId, mounts) ? p.pageId : null });
-    return { ...summary, pages: summary.pages.map(own), entries: summary.entries.map(own) };
+    return ctx.visits.summary(range, new Date(), visitScope(ctx, authOf(req).user.pageMounts));
   });
 }
+
+/**
+ * Sicht auf die Auswertung für einen Seitenbereich: Außerhalb davon gibt es Titel und heutige Adresse nur für Seiten,
+ * die gerade öffentlich sind – eine zurückgezogene, umbenannte Seite verriete sonst ihren Arbeitstitel.
+ */
+export const visitScope =
+  (ctx: AppContext, mounts: number[] | null): VisitScope =>
+  (pageId) =>
+    ctx.pages.isWithin(pageId, mounts) ? 'open' : ctx.delivery.findById(pageId, false) ? 'named' : 'path';

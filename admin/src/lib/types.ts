@@ -46,6 +46,8 @@ export interface User {
   pageMounts: number[] | null;
   /** Gewählte Sprache der Oberfläche; null = Standard (Deutsch) */
   uiLanguage: string | null;
+  /** Führungen durch die Oberfläche: werden sie angeboten, und welche hat diese Person schon gesehen */
+  tours: { offers: boolean; seen: string[] };
 }
 
 export type PageKind = 'page' | 'folder' | 'link';
@@ -196,6 +198,8 @@ export interface ContentType {
   fields: FieldDef[];
   source: string;
   readOnly: boolean;
+  /** false = steht nicht unter „Datensätze“ (eine Extension zeigt die Einträge in ihrem eigenen Bereich) */
+  menu?: false;
   usage?: number;
 }
 
@@ -304,6 +308,8 @@ export interface AdminUser {
   roles: { id: number; name: string }[];
   /** Sprache der Oberfläche; null = Standard (Deutsch) */
   uiLanguage: string | null;
+  /** Offene Einladung (noch kein Passwort gesetzt); `expired`: der Link gilt nicht mehr */
+  invitation: { sentAt: string; expired: boolean } | null;
 }
 
 export interface ApiToken {

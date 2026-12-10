@@ -19,6 +19,7 @@ import { WEBHOOK_EVENTS } from '../core/webhooks';
 import { widgetViewSchema } from './modules';
 import { assertExportSize, exportContent, importContent } from '../content/transfer';
 import { parseId } from './helpers';
+import { visitScope } from './visits';
 import { currentPasswordCheck } from './auth';
 import { APP_VERSION } from '../lib/version';
 
@@ -53,6 +54,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     brandColor: ctx.settings.site().brandColor,
     ...branding(),
     version: APP_VERSION,
+    // Mail-Versand eingerichtet und eingeschaltet: Davon hängt ab, ob die Anmeldeseite „Passwort vergessen?“ zeigt
+    mail: ctx.mail.available(),
   }));
 
   // Für alle Angemeldeten: Basisinfos zur Website (z. B. Frontend-Links im Editor)
@@ -237,7 +240,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       description: 'Wie viele Besucher die Website in den letzten 30 Tagen hatte – mittel und groß mit dem Verlauf je Tag.',
       size: 'm',
       sizes: ['s', 'm', 'l'],
-      allowed: (auth) => auth.can('pages.view'),
+      allowed: (auth) => auth.can('stats.view'),
       data: () => {
         const s = ctx.visits.summary('30d');
         return { hasData: s.hasData, totals: s.totals, previous: s.previous, series: s.series };
@@ -249,12 +252,11 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       description: 'Welche Seiten in den letzten 30 Tagen am häufigsten aufgerufen wurden.',
       size: 's',
       sizes: ['s', 'm'],
-      allowed: (auth) => auth.can('pages.view'),
+      allowed: (auth) => auth.can('stats.view'),
       data: (req) => {
-        const mounts = authOf(req).user.pageMounts;
-        const s = ctx.visits.summary('30d');
         // In den Editor führt nur, was im eigenen Bereich liegt – die Zahlen der öffentlichen Website sieht jeder
-        return { hasData: s.hasData, pages: s.pages.slice(0, 6).map((p) => ({ ...p, pageId: p.pageId !== null && ctx.pages.isWithin(p.pageId, mounts) ? p.pageId : null })) };
+        const s = ctx.visits.summary('30d', new Date(), visitScope(ctx, authOf(req).user.pageMounts));
+        return { hasData: s.hasData, pages: s.pages.slice(0, 6) };
       },
     },
     {
@@ -280,7 +282,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         const counts = ctx.records.counts();
         return ctx.contentTypes
           .list()
-          .filter((t) => t.kind === 'record')
+          .filter((t) => t.kind === 'record' && t.menu !== false)
           .map((t) => ({ key: t.key, name: t.name, count: counts.get(t.key) ?? 0 }));
       },
     },
@@ -770,6 +772,8 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         throw new HttpError(409, 'CONFLICT', 'Vor dem Ersetzen legt Elysium CMS eine Sicherung an – das hat nicht geklappt. Es wurde nichts geändert.');
       }
     }
+    // Extensions dürfen ältere Daten in die heutige Form bringen (z. B. Formulare aus Version 1.x der Extension)
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) raw = await ctx.extensions.applyTransform('import:bundle', raw as Record<string, unknown>, { mode: opts.mode });
     const result = importContent(ctx, raw, { mode: opts.mode, parentId: opts.parentId ?? null, userId: authOf(req).user.id });
     ctx.audit(req, 'system.import', 'system', null, `Import (${opts.mode}): ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien`);
     return result;

@@ -15,12 +15,15 @@ declare module 'vue-router' {
 const routes: RouteRecordRaw[] = [
   { path: '/install', name: 'install', component: () => import('./views/InstallView.vue'), meta: { public: true, title: 'Installation' } },
   { path: '/login', name: 'login', component: () => import('./views/LoginView.vue'), meta: { public: true, title: 'Anmelden' } },
+  // Passwort setzen über einen Link aus einer Mail (Zurücksetzen bzw. Einladung) – auch wer schon angemeldet ist, kommt hierher
+  { path: '/reset', name: 'reset', component: () => import('./views/LinkPasswordView.vue'), meta: { public: true, title: 'Passwort setzen' } },
+  { path: '/invite', name: 'invite', component: () => import('./views/LinkPasswordView.vue'), meta: { public: true, title: 'Passwort setzen' } },
   {
     path: '/',
     component: () => import('./components/AppShell.vue'),
     children: [
       { path: '', name: 'dashboard', component: () => import('./views/DashboardView.vue'), meta: { title: 'Übersicht' } },
-      { path: 'visits', name: 'visits', component: () => import('./views/VisitsView.vue'), meta: { perm: 'pages.view', title: 'Statistiken' } },
+      { path: 'visits', name: 'visits', component: () => import('./views/VisitsView.vue'), meta: { perm: 'stats.view', title: 'Statistiken' } },
       {
         path: 'pages',
         component: () => import('./views/PagesLayout.vue'),
@@ -45,12 +48,14 @@ const routes: RouteRecordRaw[] = [
         meta: { perm: 'pages.view', title: 'Datensätze' },
         children: [
           { path: ':type', name: 'records', component: () => import('./views/records/RecordList.vue'), meta: { perm: 'pages.view', title: 'Datensätze' } },
+          // Neuer Eintrag: wird angelegt, dann öffnet sich der Editor (Ziel für Links wie „Neues Formular“)
+          { path: ':type/new', name: 'record-new', component: () => import('./views/records/RecordCreate.vue'), meta: { perm: 'records.edit', title: 'Neuer Datensatz' } },
           { path: ':type/:id(\\d+)', name: 'record', component: () => import('./views/records/RecordEditor.vue'), meta: { perm: 'pages.view', title: 'Datensatz' } },
         ],
       },
-      { path: 'content-types', name: 'content-types', component: () => import('./views/ContentTypesView.vue'), meta: { perm: 'pages.view', title: 'Inhaltstypen' } },
+      { path: 'content-types', name: 'content-types', component: () => import('./views/ContentTypesView.vue'), meta: { perm: 'contentTypes.manage', title: 'Inhaltstypen' } },
       { path: 'content-types/new', name: 'content-type-new', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'contentTypes.manage', title: 'Neuer Inhaltstyp' } },
-      { path: 'content-types/:key', name: 'content-type', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'pages.view', title: 'Inhaltstyp' } },
+      { path: 'content-types/:key', name: 'content-type', component: () => import('./views/ContentTypeEditor.vue'), meta: { perm: 'contentTypes.manage', title: 'Inhaltstyp' } },
       { path: 'redirects', name: 'redirects', component: () => import('./views/RedirectsView.vue'), meta: { perm: 'redirects.manage', title: 'Weiterleitungen' } },
       { path: 'library', name: 'library', component: () => import('./views/LibraryView.vue'), meta: { perm: 'pages.view', title: 'Vorlagen' } },
       { path: 'releases/:id(\\d+)?', name: 'releases', component: () => import('./views/ReleasesView.vue'), meta: { perm: 'pages.view', title: 'Veröffentlichungen' } },
@@ -65,6 +70,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'extensions', name: 'extensions', component: () => import('./views/ExtensionsView.vue'), meta: { perm: 'extensions.manage', title: 'Extensions' } },
       { path: 'ki', name: 'ai-settings', component: () => import('./views/AiSettingsView.vue'), meta: { perm: 'extensions.manage', title: 'KI' } },
       { path: 'settings', name: 'settings', component: () => import('./views/SettingsView.vue'), meta: { perm: 'settings.manage', title: 'Einstellungen' } },
+      { path: 'settings/mail', name: 'mail-settings', component: () => import('./views/MailSettingsView.vue'), meta: { perm: 'settings.manage', title: 'E-Mail' } },
       { path: 'settings/update', name: 'update', component: () => import('./views/UpdateView.vue'), meta: { perm: 'settings.manage', title: 'Update' } },
       { path: 'activity', name: 'activity', component: () => import('./views/ActivityView.vue'), meta: { perm: 'audit.view', title: 'Aktivität' } },
       { path: 'account', name: 'account', component: () => import('./views/AccountView.vue'), meta: { title: 'Mein Konto' } },

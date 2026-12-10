@@ -137,6 +137,8 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
   /** In welchen offenen Veröffentlichungen steckt diese Seite / dieser Datensatz? */
   app.get('/api/admin/releases/for/:kind/:id', { preHandler: guard('pages.view') }, async (req) => {
     const { kind, id } = z.object({ kind: z.enum(['page', 'record']), id: z.coerce.number().int().positive() }).parse(req.params);
+    // Für Seiten außerhalb des eigenen Bereichs gibt es keine Auskunft – auch nicht, in welcher Veröffentlichung sie stecken
+    if (kind === 'page' && !pages.isWithin(id, mountsOf(req))) return [];
     return releases.openFor(kind, id);
   });
 
@@ -149,7 +151,10 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.patch('/api/admin/releases/:id', { preHandler: guard('pages.edit') }, async (req) => {
     const id = parseId(req);
-    assertManage(req, open(id));
+    const release = open(id);
+    assertManage(req, release);
+    // Wie beim Löschen: Was auch Seiten anderer Bereiche enthält, ändert nur, wer dort arbeiten darf
+    if (foreignPages(req, release)) throw forbidden('Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs – ändern kann sie nur, wer auf alle Seiten zugreifen darf.');
     const input = z.object({ name: z.string().trim().min(1, 'Name fehlt').max(120).optional(), note: z.string().trim().max(500).optional() }).parse(req.body);
     return describe(releases.update(id, input), mountsOf(req));
   });

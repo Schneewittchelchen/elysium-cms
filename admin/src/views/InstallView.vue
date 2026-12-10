@@ -197,7 +197,7 @@ async function finish() {
         <FieldWrap label="Passwort" for="adminPw" required :error="errors['admin.password']">
           <input id="adminPw" v-model="form.admin.password" class="input" type="password" autocomplete="new-password" />
         </FieldWrap>
-        <FieldWrap label="Wiederholen" for="adminPw2" required :error="errors['admin.confirm']">
+        <FieldWrap label="Passwort wiederholen" for="adminPw2" required :error="errors['admin.confirm']">
           <input id="adminPw2" v-model="form.admin.confirm" class="input" type="password" autocomplete="new-password" />
         </FieldWrap>
       </div>

@@ -10,6 +10,7 @@ import {
   PhDotsSixVertical,
   PhFilePdf,
   PhFileText,
+  PhHandWaving,
   PhHouseLine,
   PhImages,
   PhLinkSimple,
@@ -29,6 +30,7 @@ import { deliveryOrigin, errorMessage, http } from '../lib/api';
 import { can, session } from '../lib/session';
 import { formatBytes, formatDate, initials, relativeTime, storage, toast } from '../lib/ui';
 import { useUpdateBadge } from '../lib/update';
+import { markTourSeen, startTour, tourSeen, tourState, toursOffered } from '../lib/tours';
 import type { AuditEntry } from '../lib/types';
 
 /**
@@ -340,6 +342,8 @@ function dismissUpdate() {
   dismissed.value = update.version.value ?? '';
   dismissedStore.set(dismissed.value);
 }
+/** Begrüßung mit dem Angebot einer Führung – nur solange sie weder gesehen noch abgelehnt ist */
+const showTour = computed(() => !editing.value && toursOffered() && !tourSeen('overview') && !tourState.active);
 
 const today = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 const greeting = computed(() => {
@@ -426,6 +430,19 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
       <button v-if="dash && !editing" class="btn" @click="editing = true"><PhSlidersHorizontal :size="16" /> Übersicht anpassen</button>
       <button v-else-if="dash" class="btn btn-primary" @click="editing = false"><PhCheck :size="16" weight="bold" /> Fertig</button>
     </header>
+
+    <!-- Neu hier: persönliche Begrüßung mit dem Angebot, alles kurz zu zeigen – bis es angenommen oder abgelehnt ist -->
+    <section v-if="showTour" class="card mb-5 flex flex-wrap items-center gap-x-5 gap-y-4 p-6" aria-labelledby="welcome-title">
+      <span class="grid size-12 shrink-0 place-items-center rounded-md bg-brand-soft text-brand"><PhHandWaving :size="24" weight="duotone" /></span>
+      <div class="min-w-[260px] flex-1">
+        <h2 id="welcome-title" class="text-[18px] font-semibold tracking-[-0.01em]">Schön, dass du da bist.</h2>
+        <p class="mt-1 max-w-[640px] text-[15px] leading-relaxed text-ink-2">Sollen wir dir kurz zeigen, wo du Seiten bearbeitest, Bilder hochlädst und Hilfe findest? Das dauert etwa eine Minute.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="btn btn-primary" @click="startTour('overview')">Ja, zeig es mir</button>
+        <button class="btn btn-ghost" @click="markTourSeen('overview')">Nein danke</button>
+      </div>
+    </section>
 
     <!-- Neue Version: schmale Leiste über den Widgets, wegklickbar je Version -->
     <div v-if="showUpdate" class="mb-5 flex items-center gap-3 rounded-sm border border-line bg-surface py-1.5 pr-1.5 pl-4 text-[14.5px] shadow-card">

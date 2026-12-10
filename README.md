@@ -54,6 +54,7 @@ What the AI can do is listed under [Features → AI](#features).
 - Comments and presence ("who else is on this page")
 - Multilingual content: translate pages, elements and global blocks; show elements only in certain languages; get notified when the original changed after translating
 - Admin interface in eight languages (Deutsch, English, Français, Español, Italiano, Nederlands, 中文, 日本語), chosen per user
+- Guided tours for new users: a short walkthrough of the admin on the dashboard, and each area (pages, visual editing, building blocks, records, media, users) offers its own tour on the first visit – optional, switched off per user under **My account**
 
 **AI** (optional – turn it on under **Settings → AI**)
 - **Page assistant:** describe what you need in your own words ("a spring sale page with a hero, three product tiles and an FAQ, in English and German") – it plans the pages and elements, writes the texts and asks before it applies anything; it also revises existing pages
@@ -67,6 +68,7 @@ What the AI can do is listed under [Features → AI](#features).
 - **Providers:** requests to AI providers go through the same guard as webhooks (no redirects, no internal addresses in production); a local model is reached with an address that literally says `localhost`, e.g. `http://localhost:11434/v1`. A saved API key is only sent to the provider and address it was entered for
 
 **Operations**
+- Password reset and invitations by email: "Forgot password?" on the sign-in page, invite people instead of passing on a password, send someone a reset link from the user list – through a sending service (Resend, Brevo, Mailjet: paste one key) or any SMTP provider, set up under **Settings → Email** ([details](#email))
 - Roles and permissions, page areas (restrict a role to parts of the tree; templates saved by area-restricted users and unpublished global blocks from other areas stay hidden – templates by users without an area restriction are shared with everyone, as before; area-restricted users' templates from before 0.6.1 are only visible to their creator and unrestricted users), optional 2FA and passkeys
 - Cookie-free visitor statistics, webhooks, live updates (Server-Sent Events)
 - One-click updates under **Settings → Update**: each release is verified, tried on a copy of your data and backed up first – if the new version doesn't come up, the previous one is back automatically
@@ -195,7 +197,7 @@ The response contains the page with its resolved elements (images with absolute 
 
 Published pages are public by default; you can require a token under **Settings → API access**. Preview tokens also return drafts.
 
-Creating a token asks for your current password. A user's **Agent and Preview tokens are revoked** when they change their password, when an admin sets a new password for them (or `npm run cli -- reset-password` runs), and when their sign-in protection is reset (user list or `npm run cli -- reset-2fa`), and when they turn on the authenticator app or remove a passkey. A website that shows drafts then needs a new Preview token. Delivery tokens stay, so your website keeps working – revoke them by hand if you suspect misuse. Administrators see and revoke all tokens; other users with "Manage API tokens" only their own.
+Creating a token asks for your current password. A user's **Agent and Preview tokens are revoked** when they change their password or set a new one through a link from an email, when an admin sets a new password for them (or `npm run cli -- reset-password` runs), and when their sign-in protection is reset (user list or `npm run cli -- reset-2fa`), and when they turn on the authenticator app or remove a passkey. A website that shows drafts then needs a new Preview token. Delivery tokens stay, so your website keeps working – revoke them by hand if you suspect misuse. Administrators see and revoke all tokens; other users with "Manage API tokens" only their own.
 
 **Optional scripts for your website**
 
@@ -253,7 +255,7 @@ WantedBy=multi-user.target
 
 With pm2: `pm2 start npm --name elysium -- start`.
 
-One process serves everything: the admin at `/admin/`, pages at `/page/…`, the API at `/api/` and uploads at `/uploads/`. Put it behind a reverse proxy with HTTPS (Caddy, nginx, Traefik) and set `ELYSIUM_TRUST_PROXY` so cookies are marked secure and client IPs are detected correctly.
+One process serves everything: the admin at `/admin/`, pages at `/page/…`, the API at `/api/` and uploads at `/uploads/`. Put it behind a reverse proxy with HTTPS (Caddy, nginx, Traefik) and set `ELYSIUM_TRUST_PROXY` so cookies are marked secure and client IPs are detected correctly. Make sure the port is then reachable only through the proxy (keep `HOST=127.0.0.1`, or publish the Docker port as `127.0.0.1:4000:4000`): whoever reaches it directly from a trusted address could otherwise claim any client IP and get around the sign-in limits.
 
 Settings can live in a `.env` file in the project folder; it is loaded on start.
 
@@ -261,7 +263,7 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | --- | --- | --- |
 | `PORT` | `4000` | Server port |
 | `HOST` | `127.0.0.1` | Bind address (local only by default) |
-| `ELYSIUM_PUBLIC_URL` | – | Public URL of the backend, e.g. `https://cms.example.com` – used for media URLs and the setup link in the log; set it in production |
+| `ELYSIUM_PUBLIC_URL` | – | Public URL of the backend, e.g. `https://cms.example.com` – used for media URLs, links in emails and the setup link in the log; set it in production |
 | `ELYSIUM_TRUST_PROXY` | `false` | `true` for proxies on the same machine or private network, or a list of proxy addresses |
 | `ELYSIUM_DATA_DIR` | `./data` | Database, uploads and backups |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension folder |
@@ -269,6 +271,12 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 | `ELYSIUM_ALLOW_SCAFFOLD` | dev: on, prod: off | Allow creating extension skeletons from the admin |
 | `ELYSIUM_CLAUDE_BIN`, `ELYSIUM_CODEX_BIN` | auto | Path to Claude Code / Codex for the AI features (on Windows `claude.exe` and the npm starter `claude.cmd` are found automatically) |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | – | API keys (alternatively set in the admin under **Settings → AI**) |
+| `ELYSIUM_SMTP_HOST` | – | Outgoing mail server for password reset and invitations. Once set, all mail server values come from the environment (see [Email](#email)) |
+| `ELYSIUM_SMTP_PORT` | `587` (`465` with `tls`, `25` with `none`) | Mail server port |
+| `ELYSIUM_SMTP_SECURE` | `tls` on port 465, otherwise `starttls` | `starttls`, `tls` or `none` – `none` only for a mail server on the same machine or Docker network |
+| `ELYSIUM_SMTP_USER` | – | User name at the mail server (leave out if it needs no sign-in) |
+| `ELYSIUM_SMTP_PASSWORD` | – | Password at the mail server |
+| `ELYSIUM_MAIL_FROM` | – | Sender, e.g. `cms@example.com` or `Elysium <cms@example.com>` – required with `ELYSIUM_SMTP_HOST` |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions (no requests to GitHub) |
 | `ELYSIUM_UPDATE_FEED` | – | Testing only: read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (e.g. `NODE_ENV=development npm run dev`); the installer then prints a warning |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
@@ -285,6 +293,30 @@ npm run cli -- update --rollback # prepare going back to the previous version, t
 npm run cli -- reset-password    # locked out? reset a password (a deactivated account stays deactivated unless --activate)
 npm run cli -- help              # all commands
 ```
+
+### Email
+
+Elysium CMS sends email for **Forgot password?** on the sign-in page and for **invitations** – a new user gets a link and chooses their own password, so you never have to pass one on. Admins can also send someone a reset link from the user list (menu ⋯). With the **forms** extension, form submissions can be sent by email as well. Without email set up (or with sending switched off), everything works as before: no "Forgot password?" link, new users are created with a password, and submissions are only in the admin.
+
+Set it up under **Settings → Email**. The easiest way is a sending service: choose **Resend**, **Brevo** or **Mailjet**, paste its key and set the sender address – server, port and encryption are filled in for you. All three have a free plan that is usually enough for a CMS; you confirm your domain with the service once, and the tab shows the steps. If you already have a mail server, choose **Your own mail server** and enter server (SMTP), port, encryption, user name and password – any provider with SMTP works, for example Google Workspace, Microsoft 365, Mailgun or Postmark (Gmail and Google Workspace usually need an app password). The **address for links** in emails is suggested for you, and **Send me a test email** checks everything. To try it locally, [Mailpit](https://mailpit.axllent.org) catches every mail (port `1025`, encryption "None (local only)"). The **Send emails** switch on the same tab turns all sending off without losing the settings – for example on a staging copy with real accounts; links already sent keep working, and the test email still goes out.
+
+Or set it with environment variables (Docker, `.env`):
+
+```bash
+ELYSIUM_SMTP_HOST=smtp.example.com
+ELYSIUM_SMTP_PORT=587
+ELYSIUM_SMTP_SECURE=starttls          # starttls, tls or none
+ELYSIUM_SMTP_USER=cms@example.com
+ELYSIUM_SMTP_PASSWORD=…
+ELYSIUM_MAIL_FROM="Elysium <cms@example.com>"
+```
+
+- **All or nothing:** once `ELYSIUM_SMTP_HOST` is set, every mail server value and the sender come from the environment; the admin shows them read-only (never the password).
+- **Links in emails** point to `ELYSIUM_PUBLIC_URL`, otherwise to the address saved under **Settings → Email** – never to the address of the incoming request. If it says `localhost`, the links only work on the server itself; the tab warns you. The Docker example sets `http://localhost:4000`, so change it before sending mail.
+- **Encryption:** STARTTLS (usually port 587) or TLS (usually 465). Unencrypted only to a local mail server: `localhost`, `127.0.0.1`, `::1` or a name without a dot, such as a Docker service called `mailpit`.
+- **Links:** a reset link is valid for 1 hour, an invitation for 7 days; each works once, and only the newest one of each kind counts. Setting a password ends all of that person's sessions. The authenticator app is still asked for at the next sign-in, and accounts with a passkey confirm the reset with it.
+
+Flows, limits and API details are in the [reference](docs/referenz.md#e-mail) (German).
 
 ### Updating
 
@@ -331,9 +363,9 @@ export default defineExtension({
 
 Extensions can add content types, HTTP routes, backend areas with their own records, permissions, settings, dashboard widgets, editor actions and scheduled tasks. New extensions can be scaffolded from the admin (**Settings → Extensions → Create your own**).
 
-Bundled: **forms** (form element with submissions), **webhooks**, **reading-time** (small example) and **ai-pages** (the AI page assistant).
+Bundled: **forms** (forms managed in their own admin area, placed on pages with the form element, submissions in the admin), **webhooks**, **reading-time** (small example) and **ai-pages** (the AI page assistant).
 
-Writes through `ctx.content` run the `…:beforeSave` / `page:beforeDelete` guards of other extensions and fire the usual after-events, just like the REST API (the writing extension's own handlers are skipped). Because that API is synchronous, a guard that answers asynchronously cannot be awaited there and the write is refused – write guards without `async` if they should also apply to the AI assistant.
+Writes through `ctx.content` run the `…:beforeSave` / `page:beforeDelete` / `record:beforeDelete` / `record:beforeUnpublish` guards of other extensions and fire the usual after-events, just like the REST API (the writing extension's own handlers are skipped). Because that API is synchronous, a guard that answers asynchronously cannot be awaited there and the write is refused – write guards without `async` if they should also apply to the AI assistant.
 
 Extensions run with full rights on the server – only install extensions you trust.
 

@@ -1,5 +1,5 @@
 import { reactive } from 'vue';
-import { http, onUnauthorized } from './api';
+import { ApiError, http, onUnauthorized } from './api';
 import type { Frontend, Language, User } from './types';
 import { applyBrand } from './theme';
 import { applyUiLanguage } from './i18n';
@@ -20,6 +20,8 @@ export const session = reactive({
   logoUrl: null as string | null,
   faviconUrl: null as string | null,
   languages: [{ code: 'de', name: 'Deutsch' }] as Language[],
+  /** Mail-Versand eingerichtet und eingeschaltet – dann gibt es „Passwort vergessen?“ und Einladungen per E-Mail */
+  mail: false,
 });
 
 const DEFAULT_FAVICON = { href: '/admin/favicon.svg', type: 'image/svg+xml' };
@@ -34,20 +36,38 @@ function applyBranding(logoUrl?: string | null, faviconUrl?: string | null) {
   link.href = faviconUrl ?? DEFAULT_FAVICON.href;
 }
 
+/**
+ * Fragt den Server und wartet kurz, falls er gerade nicht antwortet (Neustart nach einem Update, kurzer Aussetzer):
+ * Sonst gälte man beim Neuladen in genau diesem Moment als abgemeldet und landete auf der Anmeldeseite. Eine echte
+ * Antwort – auch „nicht angemeldet“ – zählt sofort.
+ */
+async function patient<T>(get: () => Promise<T>): Promise<T | null> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await get();
+    } catch (err) {
+      const unreachable = err instanceof ApiError && (err.status === 0 || err.status >= 500);
+      if (!unreachable || attempt >= 12) return null;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+}
+
 export async function loadSession(force = false) {
   if (session.ready && !force) return;
-  const meta = await http
-    .get<{ installed: boolean; siteName: string | null; version: string; brandColor?: string; logoUrl?: string | null; faviconUrl?: string | null }>('/api/meta')
-    .catch(() => null);
+  const meta = await patient(() =>
+    http.get<{ installed: boolean; siteName: string | null; version: string; brandColor?: string; logoUrl?: string | null; faviconUrl?: string | null; mail?: boolean }>('/api/meta'),
+  );
   session.brandColor = meta?.brandColor ?? 'green';
   applyBrand(session.brandColor);
   applyBranding(meta?.logoUrl, meta?.faviconUrl);
   session.installed = meta?.installed ?? true;
   session.siteName = meta?.siteName ?? '';
   session.version = meta?.version ?? '';
+  session.mail = meta?.mail ?? false;
   session.user = null;
   if (session.installed) {
-    const me = await http.get<{ user: User }>('/api/auth/me').catch(() => null);
+    const me = await patient(() => http.get<{ user: User }>('/api/auth/me'));
     session.user = me?.user ?? null;
     // Die Oberfläche folgt der Sprache, die diese Person gewählt hat – auch in einem neuen Browser
     applyUiLanguage(session.user?.uiLanguage);

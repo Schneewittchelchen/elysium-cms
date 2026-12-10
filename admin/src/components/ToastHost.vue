@@ -14,7 +14,8 @@ import { toasts } from '../lib/ui';
       <div
         v-for="t in toasts"
         :key="t.id"
-        class="pointer-events-auto flex max-w-[420px] min-w-[200px] items-center gap-2.5 rounded-full border border-line bg-surface py-2 pr-4 pl-2.5 text-[14.5px] font-medium text-ink shadow-pop"
+        class="pointer-events-auto flex max-w-[420px] min-w-[200px] gap-2.5 border border-line bg-surface py-2 pr-4 pl-2.5 text-[14.5px] font-medium text-ink shadow-pop"
+        :class="t.detail ? 'items-start rounded-[18px]' : 'items-center rounded-full'"
         role="status"
       >
         <span
@@ -24,7 +25,11 @@ import { toasts } from '../lib/ui';
           <PhWarning v-if="t.tone === 'error'" :size="13" weight="bold" />
           <PhCheck v-else :size="13" weight="bold" />
         </span>
-        {{ t.message }}
+        <span v-if="t.detail" class="flex min-w-0 flex-col gap-0.5">
+          {{ t.message }}
+          <span class="text-[13px] font-normal break-words text-ink-3">{{ t.detail }}</span>
+        </span>
+        <template v-else>{{ t.message }}</template>
       </div>
     </TransitionGroup>
   </div>

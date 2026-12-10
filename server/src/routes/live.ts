@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AppContext } from '../core/context';
 import type { PageRecord } from '../core/types';
+import { clientNetwork } from '../lib/net';
 
 /**
  * Live-Updates fürs Frontend: ein dauerhaft offener Kanal (Server-Sent Events), über den Elysium CMS meldet, sobald sich
@@ -56,7 +57,9 @@ export async function liveRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!ctx.settings.site().deliveryPublic) {
       return reply.code(403).send({ error: 'FORBIDDEN', message: 'Live-Updates gibt es nur, wenn die Auslieferung öffentlich ist (Einstellungen).' });
     }
-    const mine = [...clients].filter((c) => c.ip === req.ip).length;
+    // Je Anschluss, nicht je Adresse: Ein IPv6-Anschluss hat beliebig viele Adressen (wie bei den übrigen Zählern)
+    const network = clientNetwork(req.ip);
+    const mine = [...clients].filter((c) => c.ip === network).length;
     if (clients.size >= MAX_CLIENTS || mine >= MAX_PER_CLIENT) {
       return reply.code(429).header('Retry-After', '30').send({ error: 'RATE_LIMITED', message: 'Zu viele offene Verbindungen.' });
     }
@@ -71,7 +74,7 @@ export async function liveRoutes(app: FastifyInstance, ctx: AppContext) {
       'X-Accel-Buffering': 'no',
     });
     reply.raw.write('retry: 5000\n: verbunden\n\n');
-    const client = { reply, ip: req.ip };
+    const client = { reply, ip: network };
     clients.add(client);
     req.raw.on('close', () => clients.delete(client));
   });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { PhDotsThree, PhKey, PhLockSimpleOpen, PhPencilSimple, PhPlus, PhShieldCheck, PhShieldSlash, PhTrash, PhUsers } from '@phosphor-icons/vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { PhDotsThree, PhEnvelopeSimple, PhKey, PhLockSimpleOpen, PhPencilSimple, PhPlus, PhShieldCheck, PhShieldSlash, PhTrash, PhUsers } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import SectionTabs from '../components/SectionTabs.vue';
 import { SECTIONS } from '../lib/sections';
@@ -14,7 +14,7 @@ import { errorMessage, fieldErrors, http } from '../lib/api';
 import { session } from '../lib/session';
 import { confirmDialog, initials, relativeTime, toast } from '../lib/ui';
 import type { AdminUser, Role } from '../lib/types';
-import { UI_LANGUAGES, applyUiLanguage } from '../lib/i18n';
+import { UI_LANGUAGES, applyUiLanguage, t, uiLanguage } from '../lib/i18n';
 
 const users = ref<AdminUser[]>([]);
 const roles = ref<Role[]>([]);
@@ -40,9 +40,13 @@ const editor = reactive({
   roleIds: [] as number[],
   isActive: true,
   uiLanguage: 'de' as string,
+  /** Beim Anlegen: Die Person bekommt eine Einladung per E-Mail und legt ihr Passwort selbst fest */
+  invite: false,
   errors: {} as Record<string, string>,
   busy: false,
 });
+/** Einladen geht nur beim Anlegen und nur mit eingerichtetem Mail-Versand – sonst bleibt das Passwort Pflicht */
+const inviting = computed(() => !editor.id && session.mail && editor.invite);
 
 function openEditor(user?: AdminUser) {
   Object.assign(editor, {
@@ -53,7 +57,9 @@ function openEditor(user?: AdminUser) {
     password: '',
     roleIds: user?.roles.map((r) => r.id) ?? roles.value.filter((r) => r.name === 'Redaktion').map((r) => r.id),
     isActive: user?.isActive ?? true,
-    uiLanguage: user?.uiLanguage ?? 'de',
+    // Neue Personen: die Sprache des Admins, der sie anlegt – darin geht auch die Einladung hinaus
+    uiLanguage: user ? (user.uiLanguage ?? 'de') : (session.user?.uiLanguage ?? uiLanguage),
+    invite: !user && session.mail,
     errors: {},
   });
 }
@@ -69,12 +75,19 @@ async function save() {
   editor.busy = true;
   editor.errors = {};
   const body: Record<string, unknown> = { name: editor.name, email: editor.email, roleIds: editor.roleIds, isActive: editor.isActive, uiLanguage: editor.uiLanguage };
-  if (editor.password || !editor.id) body.password = editor.password;
+  if (inviting.value) body.invite = true;
+  else if (editor.password || !editor.id) body.password = editor.password;
   try {
-    if (editor.id) await http.patch(`/api/admin/users/${editor.id}`, body);
-    else await http.post('/api/admin/users', body);
+    if (editor.id) {
+      await http.patch(`/api/admin/users/${editor.id}`, body);
+      toast.success('Benutzer gespeichert');
+    } else {
+      const res = await http.post<{ id: number; mailSent?: boolean; mailError?: string }>('/api/admin/users', body);
+      // Ging die Einladung nicht hinaus, bleibt das Konto – sie lässt sich über das Menü erneut senden
+      if (res.mailSent === false) toast.error('Benutzer angelegt – die Einladung wurde nicht gesendet.', t(res.mailError ?? ''));
+      else toast.success(res.mailSent ? 'Benutzer angelegt und eingeladen' : 'Benutzer angelegt');
+    }
     editor.open = false;
-    toast.success(editor.id ? 'Benutzer gespeichert' : 'Benutzer angelegt');
     // Die eigene Sprache geändert: Die Oberfläche lädt neu und erscheint in der neuen Sprache
     if (editor.id === session.user?.id) applyUiLanguage(editor.uiLanguage);
     await load();
@@ -135,6 +148,24 @@ async function resetSecurity(u: AdminUser) {
   }
 }
 
+/** Einladung erneut senden bzw. Link zum Zurücksetzen – ein Fehler beim Versand ändert nichts am Konto */
+/** Mails, die gerade hinausgehen – ein schneller zweiter Klick schickt nichts */
+const sending = new Set<number>();
+async function sendMail(u: AdminUser, kind: 'invite' | 'reset-link') {
+  if (sending.has(u.id)) return;
+  sending.add(u.id);
+  try {
+    const res = await http.post<{ ok: boolean; mailSent: boolean; mailError?: string }>(`/api/admin/users/${u.id}/${kind}`);
+    if (!res.mailSent) toast.error(t(res.mailError ?? ''));
+    else toast.success(kind === 'invite' ? `Einladung an ${u.email} gesendet` : `Link zum Zurücksetzen an ${u.email} gesendet`);
+    await load();
+  } catch (err) {
+    toast.error(errorMessage(err));
+  } finally {
+    sending.delete(u.id);
+  }
+}
+
 function toggleRole(id: number) {
   editor.roleIds = editor.roleIds.includes(id) ? editor.roleIds.filter((r) => r !== id) : [...editor.roleIds, id];
 }
@@ -144,10 +175,10 @@ function toggleRole(id: number) {
   <ViewFrame>
     <SectionTabs :tabs="SECTIONS.users" />
     <PageHeader title="Benutzer" description="Wer Zugriff auf das Backend hat – und mit welcher Rolle.">
-      <button class="btn btn-primary" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Benutzer anlegen</button>
+      <button class="btn btn-primary" data-tour="users-new" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Benutzer anlegen</button>
     </PageHeader>
 
-    <div class="card overflow-hidden">
+    <div class="card overflow-hidden" data-tour="users-list">
       <div v-if="loading" class="h-48 animate-pulse bg-sunk" />
       <EmptyState v-else-if="users.length === 0" :icon="PhUsers" title="Keine Benutzer" />
       <div v-else class="overflow-x-auto">
@@ -182,6 +213,10 @@ function toggleRole(id: number) {
               </td>
               <td>
                 <span v-if="u.isLocked" class="badge badge-danger">Gesperrt</span>
+                <span v-else-if="u.invitation" class="inline-flex flex-wrap gap-1">
+                  <span class="badge" :class="u.invitation.expired ? 'badge-danger' : 'badge-draft'">{{ u.invitation.expired ? 'Einladung abgelaufen' : 'Eingeladen' }}</span>
+                  <span v-if="!u.isActive" class="badge">Deaktiviert</span>
+                </span>
                 <span v-else-if="!u.isActive" class="badge">Deaktiviert</span>
                 <span v-else class="inline-flex items-center gap-1.5 text-[14px]"><span class="size-1.5 rounded-full bg-published" /> Aktiv</span>
                 <PhShieldCheck v-if="u.twoFactor || u.passkeys" :size="16" class="ml-2 inline-block align-[-3px] text-ink-3" :title="`Zusätzlich geschützt: ${protection(u)}`" />
@@ -194,6 +229,10 @@ function toggleRole(id: number) {
                   </template>
                   <button class="menu-item" @click="openEditor(u)"><PhPencilSimple :size="16" /> Bearbeiten</button>
                   <button v-if="u.isLocked" class="menu-item" @click="unlock(u)"><PhLockSimpleOpen :size="16" /> Entsperren</button>
+                  <template v-if="session.mail">
+                    <button v-if="u.invitation" class="menu-item" @click="sendMail(u, 'invite')"><PhEnvelopeSimple :size="16" /> Einladung erneut senden</button>
+                    <button v-else-if="u.id !== session.user?.id" class="menu-item" @click="sendMail(u, 'reset-link')"><PhEnvelopeSimple :size="16" /> Link zum Zurücksetzen</button>
+                  </template>
                   <button v-if="(u.twoFactor || u.passkeys) && u.id !== session.user?.id" class="menu-item" @click="resetSecurity(u)">
                     <PhShieldSlash :size="16" /> Anmeldeschutz zurücksetzen
                   </button>
@@ -219,7 +258,16 @@ function toggleRole(id: number) {
             <input v-model="editor.email" class="input" type="email" autocomplete="off" />
           </FieldWrap>
         </div>
+        <div v-if="!editor.id && session.mail" class="flex flex-col gap-1.5">
+          <!-- Schmale Dialoge (Telefon, längere Übersetzungen): Die Beschriftung darf umbrechen -->
+          <div class="seg h-auto min-h-10 w-full">
+            <button type="button" class="seg-item min-h-[32px] min-w-0 flex-1 self-stretch py-1 text-center leading-snug whitespace-normal" :aria-pressed="editor.invite" @click="editor.invite = true">Einladung per E-Mail</button>
+            <button type="button" class="seg-item min-h-[32px] min-w-0 flex-1 self-stretch py-1 text-center leading-snug whitespace-normal" :aria-pressed="!editor.invite" @click="editor.invite = false">Passwort festlegen</button>
+          </div>
+          <p v-if="editor.invite" class="text-xs text-ink-3">Die Person bekommt einen Link und legt ihr Passwort selbst fest. Der Link gilt 7 Tage.</p>
+        </div>
         <FieldWrap
+          v-if="!inviting"
           :label="editor.id ? 'Neues Passwort' : 'Passwort'"
           :required="!editor.id"
           :error="editor.errors.password"

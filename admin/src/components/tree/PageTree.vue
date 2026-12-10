@@ -318,7 +318,7 @@ const ghostIcon = computed(() => {
       <slot name="header-actions" />
       <!-- Punkte-Menü für den ganzen Baum: alle veröffentlichen, alle Seiten übersetzen -->
       <TreeMenu />
-      <button v-if="can('pages.create')" class="btn btn-primary btn-sm" @click="emit('create')">
+      <button v-if="can('pages.create')" data-tour="page-new" class="btn btn-primary btn-sm" @click="emit('create')">
         <PhPlus :size="14" weight="bold" /> Neu
       </button>
     </header>
@@ -373,7 +373,7 @@ const ghostIcon = computed(() => {
       </template>
     </div>
 
-    <footer class="flex items-center gap-3.5 border-t border-line px-5 py-3.5 text-[12.5px] whitespace-nowrap text-ink-3">
+    <footer data-tour="page-legend" class="flex items-center gap-3.5 border-t border-line px-5 py-3.5 text-[12.5px] whitespace-nowrap text-ink-3">
       <span class="flex items-center gap-1.5"><PhFileText :size="15" class="text-published" /> Live</span>
       <span class="flex items-center gap-1.5" title="Live, aber mit Änderungen, die noch nicht veröffentlicht sind"><PhFileText :size="15" class="text-draft" /> Geändert</span>
       <span class="flex items-center gap-1.5"><PhFileText :size="15" class="text-ink-3" /> Entwurf</span>

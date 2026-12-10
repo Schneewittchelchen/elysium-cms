@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { MailSecurity, SmtpConfig } from './core/mail';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(here, '..', '..');
@@ -66,6 +67,11 @@ export interface AppConfig {
    * Datenbank, ohne Seiteneffekte – keine Sicherungen, keine geplanten Aufgaben, keine Webhooks, kein `ctx.post`.
    */
   trial: boolean;
+  /**
+   * Mail-Versand aus der Umgebung (ELYSIUM_SMTP_HOST, _PORT, _SECURE, _USER, _PASSWORD, ELYSIUM_MAIL_FROM). Ganz oder gar
+   * nicht: Ist ELYSIUM_SMTP_HOST gesetzt, gelten nur diese Werte, die Einstellungen im Backend nicht.
+   */
+  smtp?: SmtpConfig;
 }
 
 /**
@@ -82,6 +88,33 @@ export function parseTrustProxy(value: string | undefined): boolean | string {
   if (!v || v.toLowerCase() === 'false' || v === '0') return false;
   if (v.toLowerCase() === 'true' || v === '1') return 'loopback, linklocal, uniquelocal';
   return v;
+}
+
+/** ELYSIUM_MAIL_FROM: „cms@example.com“ oder „Elysium <cms@example.com>“ */
+export function parseMailFrom(value: string | undefined): { fromAddress: string; fromName: string | null } {
+  const v = (value ?? '').trim();
+  const named = /^(.*?)\s*<([^<>]+)>$/.exec(v);
+  if (!named) return { fromAddress: v, fromName: null };
+  const name = named[1]!.trim().replace(/^"(.*)"$/, '$1').trim();
+  return { fromAddress: named[2]!.trim(), fromName: name || null };
+}
+
+function smtpFromEnv(env: NodeJS.ProcessEnv): SmtpConfig | undefined {
+  const host = env.ELYSIUM_SMTP_HOST?.trim();
+  if (!host) return undefined;
+  const secure = env.ELYSIUM_SMTP_SECURE?.trim().toLowerCase();
+  const port = Number(env.ELYSIUM_SMTP_PORT);
+  const validPort = Number.isInteger(port) && port > 0 && port < 65536;
+  // Ohne Angabe: Port 465 heißt TLS, sonst STARTTLS – unbekannte Werte werden nie zu „unverschlüsselt“
+  const security: MailSecurity = secure === 'tls' || secure === 'none' || secure === 'starttls' ? secure : validPort && port === 465 ? 'tls' : 'starttls';
+  return {
+    host,
+    port: validPort ? port : security === 'tls' ? 465 : security === 'none' ? 25 : 587,
+    security,
+    user: env.ELYSIUM_SMTP_USER || null,
+    password: env.ELYSIUM_SMTP_PASSWORD || null,
+    ...parseMailFrom(env.ELYSIUM_MAIL_FROM),
+  };
 }
 
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
@@ -110,6 +143,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     updateTesting,
     updateFeed: env.ELYSIUM_UPDATE_FEED && updateTesting ? path.resolve(env.ELYSIUM_UPDATE_FEED) : null,
     trial: env.ELYSIUM_TRIAL === '1',
+    smtp: smtpFromEnv(env),
     ...overrides,
   };
 }

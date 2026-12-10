@@ -152,7 +152,7 @@ async function remove() {
           <button v-if="!isNew" class="btn btn-danger" :disabled="meta.usage > 0" :title="meta.usage ? `Wird ${meta.usage}× verwendet` : ''" @click="remove">
             <PhTrash :size="15" /> Löschen
           </button>
-          <button class="btn btn-primary" :disabled="saving || !dirty || !form.name || !form.key" @click="save">Speichern</button>
+          <button class="btn btn-primary" data-tour="ct-save" :disabled="saving || !dirty || !form.name || !form.key" @click="save">Speichern</button>
         </template>
       </header>
 
@@ -166,7 +166,7 @@ async function remove() {
           <section class="card flex flex-col gap-5 p-6">
             <!-- Art: Baustein für Seiten oder eigenständige Sammlung -->
             <FieldWrap label="Art" :hint="!isNew && meta.usage ? 'Lässt sich nur ändern, solange der Typ nirgends verwendet wird.' : undefined">
-              <div class="grid gap-2 sm:grid-cols-2">
+              <div class="grid gap-2 sm:grid-cols-2" data-tour="ct-kind">
                 <button
                   v-for="k in (['element', 'record'] as const)"
                   :key="k"
@@ -181,7 +181,7 @@ async function remove() {
                 </button>
               </div>
             </FieldWrap>
-            <div class="grid gap-5 sm:grid-cols-2">
+            <div class="grid gap-5 sm:grid-cols-2" data-tour="ct-name">
               <FieldWrap label="Name" required :error="errors.name">
                 <input class="input" :value="form.name" :disabled="readOnly" maxlength="80" @input="onName(($event.target as HTMLInputElement).value)" />
               </FieldWrap>
@@ -224,7 +224,7 @@ async function remove() {
             </FieldWrap>
           </section>
 
-          <section>
+          <section data-tour="ct-fields">
             <div class="mb-3 flex items-baseline gap-2">
               <h2>Felder</h2>
               <span class="font-mono text-[13px] text-ink-3">{{ form.fields.length }}</span>
@@ -234,7 +234,7 @@ async function remove() {
         </div>
 
         <!-- Live-Vorschau -->
-        <aside class="card sticky top-6 overflow-hidden">
+        <aside class="card sticky top-6 overflow-hidden" data-tour="ct-preview">
           <header class="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-3">
             <PhEye :size="16" class="text-ink-3" />
             <span class="text-[14px] font-semibold">So sieht es für Redakteure aus</span>

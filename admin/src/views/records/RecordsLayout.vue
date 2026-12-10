@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { PhDatabase, PhPlus } from '@phosphor-icons/vue';
 import { errorMessage, http } from '../../lib/api';
 import { typeIcon } from '../../lib/icons';
-import { loadTypes } from '../../lib/stores';
+import { loadTypes, typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
 import { toast } from '../../lib/ui';
 import type { RecordType } from '../../lib/types';
@@ -15,6 +15,8 @@ const router = useRouter();
 const types = ref<RecordType[]>([]);
 const loading = ref(true);
 const current = computed(() => (route.params.type as string | undefined) ?? null);
+/** Einträge, die eine Extension in ihrem eigenen Bereich zeigt (z. B. Formulare): ohne die Liste der Sammlungen daneben */
+const standalone = computed(() => !!current.value && typeByKey(current.value)?.menu === false);
 
 async function load() {
   try {
@@ -35,11 +37,11 @@ watch(() => route.fullPath, load);
 
 <template>
   <div class="flex h-full">
-    <aside class="flex w-[260px] shrink-0 flex-col border-r border-line bg-surface-2/70">
+    <aside v-if="!standalone" class="flex w-[260px] shrink-0 flex-col border-r border-line bg-surface-2/70">
       <header class="flex items-center gap-2 px-5 pt-7 pb-4">
         <h2 class="text-[22px] font-semibold tracking-[-0.03em]">Datensätze</h2>
       </header>
-      <nav class="flex-1 overflow-y-auto px-3 pb-6">
+      <nav class="flex-1 overflow-y-auto px-3 pb-6" data-tour="records-types">
         <div v-if="loading" class="flex flex-col gap-1.5 px-1">
           <div v-for="i in 3" :key="i" class="h-9 animate-pulse rounded-[10px] bg-sunk" />
         </div>
@@ -58,6 +60,7 @@ watch(() => route.fullPath, load);
         <RouterLink
           v-if="can('contentTypes.manage')"
           to="/content-types/new?kind=record"
+          data-tour="records-add-type"
           class="mt-2 flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-ink-3 no-underline transition-colors hover:bg-ink/[0.045] hover:text-ink hover:no-underline"
         >
           <PhPlus :size="15" /> Sammlung anlegen

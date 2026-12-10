@@ -1,8 +1,18 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { createTestApp, type TestApp } from './helpers';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ADMIN, createTestApp, type TestApp } from './helpers';
+import type { MailTransportFactory } from '../src/core/mail';
+import { UI_LANGUAGES } from '../src/auth/session';
 import forms from '../../extensions/forms/index';
+import { FORM_MAIL_TEXTS } from '../../extensions/forms/mail-texts';
 
-/** Extension „Formulare“: Element „Formular“, öffentliche Annahme mit Prüfung und Spam-Schutz, Einsendungen im Backend. */
+/**
+ * Extension „Formulare“: Formulare als eigene Einträge (Bereich „Formulare“), Element „Formular“ zum Auswählen,
+ * öffentliche Annahme mit Prüfung und Spam-Schutz, Einsendungen im Backend.
+ */
 let t: TestApp;
 afterEach(async () => {
   await t?.close();
@@ -12,33 +22,88 @@ const api = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, p
 const submit = (elementId: number, payload: unknown, ip = '203.0.113.7') =>
   t.app.inject({ method: 'POST', url: `/api/ext/forms/submit/${elementId}`, payload: { elapsedMs: 5000, ...(payload as object) }, remoteAddress: ip, headers: { origin: 'https://www.example.com' } });
 const MODULE = '/api/admin/modules/forms/einsendungen';
+const FORM_TYPE = 'formular-vorlage';
+interface Block {
+  type: string;
+  text?: string;
+  title?: string;
+  action?: string;
+  fields?: { key: string; label: string; type: string; placeholder?: string }[];
+  values?: Record<string, unknown>;
+  items?: { label: string; value?: unknown; hint?: string; to?: string; action?: string }[];
+  columns?: { key: string; label: string }[];
+  details?: { title: string; openAction?: string };
+  rows?: { id: number; _to?: string; _details?: { label: string; value: string }[]; page?: string; form: string; content?: string; sender?: string; state: string; name: string; fields: number; pages: string }[];
+}
 interface View {
-  blocks: { type: string; items?: { label: string; value: unknown }[]; rows?: { id: number; page: string; content: string; state: string }[] }[];
+  tab?: string;
+  blocks: Block[];
+  tabs: { key: string; label: string; badge?: number; blocks: Block[] }[];
 }
 const view = async (cookie = t.token) => ((await api('GET', MODULE, undefined, cookie)).json() as { view: View }).view;
-const rows = async () => (await view()).blocks.find((b) => b.type === 'table')!.rows!;
-
-async function setup(publish = true) {
-  t = await createTestApp({ demo: true, extensions: [forms] });
-  expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
-  const page = ((await api('GET', '/api/admin/pages')).json() as { id: number; path: string }[]).find((p) => p.path === '/kontakt')!;
-  const el = await api('POST', `/api/admin/pages/${page.id}/elements`, {
-    type: 'formular',
-    data: {
-      headline: 'Schreib uns',
-      fields: [
-        { label: 'Name', type: 'text', required: true },
-        { label: 'E-Mail', type: 'email', required: true },
-        { label: 'Nachricht', type: 'textarea', required: false },
-        { label: 'Datenschutz gelesen', type: 'checkbox', required: true },
-      ],
-      success: 'Danke, wir melden uns!',
-    },
-  });
-  expect(el.statusCode).toBe(200);
-  if (publish) expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
-  return { page, elementId: (el.json() as { id: number }).id };
+const tab = async (key: string, cookie = t.token) => (await view(cookie)).tabs.find((x) => x.key === key)?.blocks ?? null;
+/** Tabelle der Einsendungen bzw. der Formulare */
+const rows = async (key = 'einsendungen') => (await tab(key))!.find((b) => b.type === 'table')?.rows ?? [];
+const submissions = async () => (await tab('einsendungen'))!.find((b) => b.type === 'table')!;
+const stats = async () => (await tab('einsendungen'))![0]!.items!;
+/** Empfänger je Formular speichern (Reiter „Formulare“, „Benachrichtigung per Mail“) */
+const recipients = (values: Record<string, string>, cookie = t.token) => api('POST', `${MODULE}/actions/empfaenger`, { values }, cookie);
+async function user(email: string, permissions: string[], pageMounts: number[] = []) {
+  const role = (await api('POST', '/api/admin/roles', { name: email, permissions, pageMounts })).json() as { id: number };
+  expect((await api('POST', '/api/admin/users', { name: email, email, password: 'auch-geheim-456', roleIds: [role.id] })).statusCode).toBe(200);
+  return t.login(email, 'auch-geheim-456');
 }
+const FIELDS = [
+  { label: 'Name', type: 'text', required: true },
+  { label: 'E-Mail', type: 'email', required: true },
+  { label: 'Nachricht', type: 'textarea', required: false },
+  { label: 'Datenschutz gelesen', type: 'checkbox', required: true },
+];
+/** Formular im Bereich „Formulare“ anlegen (wie im Backend: Eintrag anlegen, speichern, veröffentlichen) */
+async function createForm(data: Record<string, unknown>, publish = true): Promise<number> {
+  const res = await api('POST', '/api/admin/records', { type: FORM_TYPE, data });
+  expect(res.statusCode, res.body).toBe(200);
+  const id = (res.json() as { id: number }).id;
+  if (publish) expect((await api('POST', `/api/admin/records/${id}/publish`, {})).statusCode).toBe(200);
+  return id;
+}
+const pageByPath = async (p: string) => ((await api('GET', '/api/admin/pages')).json() as { id: number; path: string; title: string }[]).find((x) => x.path === p)!;
+const deliver = async (p: string) => ((await t.app.inject({ method: 'GET', url: `/page${p}` })).json() as { page: { elements: { id: number; type: string; data: Record<string, unknown> }[] } }).page;
+
+const PUBLIC = 'https://cms.example.com';
+const SMTP = { host: 'smtp.example.com', port: 587, security: 'starttls', user: 'cms', password: 'mail-geheim', fromAddress: 'cms@example.com', fromName: 'Elysium' };
+
+/**
+ * `mail`: Versand eingerichtet, Mails landen in `t.mails` (oder gehen an `transport`), Einsendungen gehen per Mail an
+ * `notifyEmail`
+ */
+async function setup(publish = true, mail?: { notifyEmail: string; transport?: MailTransportFactory }, form: Record<string, unknown> = {}) {
+  t = await createTestApp({
+    demo: true,
+    extensions: [forms],
+    ...(mail ? { ...(mail.transport ? { mailTransport: mail.transport } : { mail: 'capture' as const }), config: { publicUrl: PUBLIC } } : {}),
+  });
+  expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+  if (mail) {
+    const smtp = await api('PUT', '/api/admin/mail', SMTP);
+    expect(smtp.statusCode, smtp.body).toBe(200);
+    await notifyEmail(mail.notifyEmail);
+  }
+  const formId = await createForm({ name: 'Kontaktformular', fields: FIELDS, success: 'Danke, wir melden uns!', ...form });
+  const page = await pageByPath('/kontakt');
+  const el = await api('POST', `/api/admin/pages/${page.id}/elements`, { type: 'formular', data: { headline: 'Schreib uns', form: formId } });
+  expect(el.statusCode, el.body).toBe(200);
+  if (publish) expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
+  return { page, elementId: (el.json() as { id: number }).id, formId };
+}
+
+async function notifyEmail(value: string) {
+  const res = await api('PUT', '/api/admin/extensions/forms/settings', { notifyEmail: value });
+  expect(res.statusCode, res.body).toBe(200);
+}
+const GOOD = { values: ['  Max Muster ', 'max@example.com', 'Hallo,\nbitte um Rückruf.', true] };
+/** Die Mail geht nach der Antwort raus – kurz warten, bis alles erledigt ist */
+const settle = () => new Promise((r) => setTimeout(r, 50));
 
 describe('Formulare', () => {
   it('nimmt eine gültige Einsendung an und zeigt sie im Backend', async () => {
@@ -49,11 +114,32 @@ describe('Formulare', () => {
 
     const list = await rows();
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ page: 'Kontakt', state: 'neu' });
-    expect(list[0]!.content).toContain('Name: Max Muster');
-    expect(list[0]!.content).toContain('E-Mail: max@example.com');
-    expect(list[0]!.content).toContain('Datenschutz gelesen: Ja');
-    expect((await view()).blocks[0]!.items![0]).toMatchObject({ label: 'Neu', value: 1 });
+    // Die Liste zeigt nur, von wem und über welches Formular – der Inhalt steht erst in den Einzelheiten
+    expect(list[0]).toMatchObject({ form: 'Kontaktformular', sender: 'max@example.com', state: 'neu' });
+    expect((await submissions()).columns!.map((c) => c.label)).toEqual(['Eingang', 'Formular', 'Absender', 'Stand']);
+    expect(list[0]!.name).toBeUndefined();
+    expect(list[0]!.content).toBeUndefined();
+    expect(list[0]!.page).toBeUndefined();
+    expect(JSON.stringify({ ...list[0], _details: undefined })).not.toContain('Rückruf');
+    const details = list[0]!._details!;
+    expect(details.slice(0, 2)).toEqual([
+      { label: 'Formular', value: 'Kontaktformular' },
+      { label: 'Seite', value: 'Kontakt' },
+    ]);
+    expect(details.slice(2)).toEqual([
+      { label: 'Name', value: 'Max Muster' },
+      { label: 'E-Mail', value: 'max@example.com' },
+      { label: 'Nachricht', value: 'Hallo,\nbitte um Rückruf.' },
+      { label: 'Datenschutz gelesen', value: 'Ja' },
+    ]);
+    // Öffnen heißt gelesen – und bleibt es, auch beim zweiten Öffnen
+    expect((await submissions()).details).toEqual({ title: 'Einsendung', openAction: 'geoeffnet' });
+    expect((await api('POST', `${MODULE}/actions/geoeffnet`, { row: list[0]!.id })).statusCode).toBe(200);
+    expect((await api('POST', `${MODULE}/actions/geoeffnet`, { row: list[0]!.id })).statusCode).toBe(200);
+    expect((await rows())[0]!.state).toBe('gelesen');
+    expect((await api('POST', `${MODULE}/actions/gelesen`, { row: list[0]!.id })).statusCode).toBe(200);
+    expect((await rows())[0]!.state).toBe('neu');
+    expect((await stats())[0]).toMatchObject({ label: 'Neu', value: 1 });
 
     // Gelesen markieren, löschen
     expect((await api('POST', `${MODULE}/actions/gelesen`, { row: list[0]!.id })).statusCode).toBe(200);
@@ -108,5 +194,700 @@ describe('Formulare', () => {
     expect((await preflight(`/api/ext/forms/submit/${elementId}`)).headers['access-control-allow-methods']).toContain('POST');
     expect(String((await preflight('/page/kontakt')).headers['access-control-allow-methods'])).not.toContain('POST');
     expect((await preflight('/api/admin/pages')).headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
+describe('Formulare per Mail', () => {
+  it('mails a submission to the configured addresses', async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'info@example.com' });
+    const res = await submit(elementId, GOOD);
+    expect(res.statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(1));
+    const [m] = t.mails;
+    expect(m!.to).toBe('info@example.com');
+    expect(m!.subject).toBe('Neue Einsendung: Kontaktformular – Kontakt');
+    expect(m!.text).toContain('Auf der Seite „Kontakt“ wurde das Formular „Kontaktformular“ abgeschickt:');
+    expect(m!.text).toContain('Name: Max Muster');
+    expect(m!.text).toContain('E-Mail: max@example.com');
+    expect(m!.text).toContain('Nachricht: Hallo,\nbitte um Rückruf.');
+    expect(m!.text).toContain('Datenschutz gelesen: Ja');
+    expect(m!.replyTo).toBe('max@example.com');
+    expect(m!.html).toContain(`href="${PUBLIC}/admin/ext/forms/einsendungen?tab=einsendungen"`);
+    expect(m!.html).toContain('>Einsendungen ansehen</a>');
+    // Die Einsendung steht trotzdem im Backend, mit den Adressen im Bereich „Formulare“
+    expect(await rows()).toHaveLength(1);
+    expect(await stats()).toContainEqual({ label: 'Benachrichtigung', value: 'info@example.com' });
+  });
+
+  it("writes in the recipient's language", async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'info@example.com, team@example.com' });
+    const user = await api('POST', '/api/admin/users', { name: 'Team', email: 'team@example.com', password: 'auch-geheim-456', uiLanguage: 'en', roleIds: [] });
+    expect(user.statusCode, user.body).toBe(200);
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    // Je Sprache eine Mail
+    await vi.waitFor(() => expect(t.mails).toHaveLength(2));
+    const en = t.mails.find((m) => m.to === 'team@example.com')!;
+    expect(en.subject).toBe('New submission: Kontaktformular – Kontakt');
+    expect(en.text).toContain('Datenschutz gelesen: Yes');
+    expect(en.html).toContain('<html lang="en">');
+    expect(en.html).toContain('>View submissions</a>');
+    const de = t.mails.find((m) => m.to === 'info@example.com')!;
+    expect(de.subject).toBe('Neue Einsendung: Kontaktformular – Kontakt');
+    expect(de.text).toContain('Datenschutz gelesen: Ja');
+  });
+
+  it('takes addresses separated by semicolons, spaces or line breaks too', async () => {
+    // Wer mehrere Adressen eintippt, trennt sie nicht immer mit Komma
+    const { elementId } = await setup(true, { notifyEmail: 'info@example.com; team@example.com  jobs@example.com' });
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails.length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(t.mails.flatMap((m) => m.to.split(/,\s*/)).sort()).toEqual(['info@example.com', 'jobs@example.com', 'team@example.com']));
+  });
+
+  it('a failing mail server keeps the submission', async () => {
+    const tried: string[] = [];
+    const { elementId } = await setup(true, {
+      notifyEmail: 'info@example.com',
+      transport: () => ({
+        sendMail: async (m) => {
+          tried.push(m.to);
+          throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNECTION' });
+        },
+      }),
+    });
+    const res = await submit(elementId, GOOD);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true, message: 'Danke, wir melden uns!' });
+    await vi.waitFor(() => expect(tried).toEqual(['info@example.com']));
+    await settle();
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it('no reply-to for a smuggled header', async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'info@example.com' });
+    // Ein Zeilenumbruch scheitert schon an der Prüfung des Formulars
+    const res = await submit(elementId, { values: ['Max', 'max@example.com\r\nBcc: x@evil.test', '', true] });
+    expect(res.statusCode).toBe(422);
+    await settle();
+    expect(t.mails).toHaveLength(0);
+  });
+
+  it('no reply-to for an address only the form check accepts', async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'info@example.com' });
+    // Besteht die lockere Prüfung des Formulars, nicht aber die strenge des Mail-Versands: Mail geht trotzdem raus
+    const res = await submit(elementId, { values: ['Max', 'max@example.com,evil', '', true] });
+    expect(res.statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(1));
+    expect(t.mails[0]!.replyTo).toBeUndefined();
+    await settle();
+    expect(t.mails).toHaveLength(1);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it('switched off: no mail, a hint in the module', async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'info@example.com' });
+    expect((await api('PUT', '/api/admin/mail/enabled', { enabled: false })).statusCode).toBe(200);
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    await settle();
+    expect(t.mails).toHaveLength(0);
+    expect(await rows()).toHaveLength(1);
+    expect(await stats()).toContainEqual({
+      label: 'Benachrichtigung',
+      value: 'Mail-Versand aus',
+      hint: 'Adressen sind eingetragen, aber der Mail-Versand ist nicht eingerichtet oder ausgeschaltet (Einstellungen → E-Mail).',
+    });
+  });
+
+  it('only invalid addresses: no mail, a hint in the module', async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'info@example' });
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    await settle();
+    expect(t.mails).toHaveLength(0);
+    expect(await rows()).toHaveLength(1);
+    expect(await stats()).toContainEqual({
+      label: 'Benachrichtigung',
+      value: 'Adresse ungültig',
+      hint: 'Keine der eingetragenen Adressen ist gültig – bitte die Adressen prüfen (Extensions → Formulare).',
+    });
+  });
+
+  it('skips invalid and extra addresses', async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'a@example.com, kaputt, b@example.com, c@example.com, d@example.com, e@example.com, f@example.com' });
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(1));
+    expect(t.mails[0]!.to).toBe('a@example.com, b@example.com, c@example.com, d@example.com, e@example.com');
+
+    // Doppelte Adressen bekommen die Mail nur einmal
+    await notifyEmail(' a@example.com,A@Example.com ,, b@example.com ');
+    expect((await submit(elementId, GOOD, '198.51.100.20')).statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(2));
+    expect(t.mails[1]!.to).toBe('a@example.com, b@example.com');
+  });
+
+  it('every language has every text', () => {
+    for (const lang of UI_LANGUAGES) {
+      const texts = FORM_MAIL_TEXTS[lang];
+      expect(texts, lang).toBeTruthy();
+      for (const key of ['subject', 'intro', 'open', 'yes', 'no'] as const) expect(texts[key]?.trim(), `${lang}.${key}`).toBeTruthy();
+      for (const key of ['subject', 'intro'] as const) {
+        expect(texts[key], lang).toContain('{page}');
+        expect(texts[key], lang).toContain('{form}');
+      }
+    }
+  });
+});
+
+describe('Formulare als eigene Einträge', () => {
+  const formular = async (p: string) => (await deliver(p)).elements.find((e) => e.type === 'formular')!.data;
+
+  it('liefert Felder, Knopf und Meldung des gewählten Formulars oben im Element aus – wie bisher', async () => {
+    const { elementId, formId } = await setup(true, undefined, { submitLabel: 'Abschicken' });
+    const data = await formular('/kontakt');
+    expect(data.headline).toBe('Schreib uns');
+    expect((data.fields as unknown[]).map((f) => ({ ...(f as object), _uid: undefined }))).toEqual(FIELDS.map((f) => ({ ...f, _uid: undefined })));
+    expect(data.submitLabel).toBe('Abschicken');
+    expect(data.success).toBe('Danke, wir melden uns!');
+    // Die Quelle steht daneben
+    expect(data.form).toMatchObject({ id: formId, type: FORM_TYPE, title: 'Kontaktformular' });
+    // Formulare gehen nur über Seiten nach außen: nicht als Liste, nicht einzeln, nicht in der Suche
+    expect((await t.app.inject({ method: 'GET', url: `/api/delivery/records/${FORM_TYPE}/${formId}` })).statusCode).toBe(404);
+    expect((await t.app.inject({ method: 'GET', url: `/api/delivery/records/${FORM_TYPE}` })).statusCode).toBe(404);
+    const found = (await t.app.inject({ method: 'GET', url: '/api/delivery/search?q=Kontaktformular' })).json() as { results: { kind: string }[] };
+    expect(found.results.filter((r) => r.kind === 'record')).toEqual([]);
+
+    // Unveröffentlichte Änderungen am Formular bleiben draußen – auch beim Absenden
+    const changed = await api('PATCH', `/api/admin/records/${formId}`, { data: { name: 'Kontaktformular', fields: [...FIELDS, { label: 'Telefon', type: 'tel', required: true }], success: 'Neu!' } });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect((await formular('/kontakt')).fields).toHaveLength(4);
+    const res = await submit(elementId, GOOD);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({ ok: true, message: 'Danke, wir melden uns!' });
+
+    // Nicht (mehr) veröffentlicht – z. B. nach der Umstellung auf einer Seite, die noch nicht erreichbar war: nichts zum
+    // Ausfüllen, nichts wird angenommen
+    t.ctx.db.prepare("UPDATE records SET status = 'draft', published_data = NULL WHERE id = ?").run(formId);
+    expect(await formular('/kontakt')).toMatchObject({ form: null, fields: [], submitLabel: null, success: null });
+    expect((await submit(elementId, GOOD, '198.51.100.30')).statusCode).toBe(404);
+  });
+
+  it('ein Formular auf mehreren Seiten – der Bereich zeigt, wo es steht', async () => {
+    const { elementId, formId } = await setup();
+    const produkte = await pageByPath('/produkte');
+    const other = await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'formular', data: { form: formId } });
+    expect((await api('POST', `/api/admin/pages/${produkte.id}/publish`, {})).statusCode).toBe(200);
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    expect((await submit((other.json() as { id: number }).id, GOOD, '198.51.100.31')).statusCode).toBe(200);
+    expect((await rows()).map((r) => [r.form, r._details!.find((d) => d.label === 'Seite')!.value]).sort()).toEqual([
+      ['Kontaktformular', 'Kontakt'],
+      ['Kontaktformular', 'Produkte'],
+    ]);
+
+    const forms = await rows('formulare');
+    expect(forms).toEqual([{ id: formId, _to: `/records/${FORM_TYPE}/${formId}`, name: 'Kontaktformular', fields: 4, pages: 'Kontakt, Produkte', state: 'Live' }]);
+    // Neues Formular: führt in den Editor für Formulare
+    expect((await tab('formulare'))!.find((b) => b.type === 'actions')!.items).toEqual([{ to: `/records/${FORM_TYPE}/new`, label: 'Neues Formular', primary: true }]);
+    // Formulare stehen nur hier – nicht zusätzlich unter „Datensätze“
+    expect(((await api('GET', '/api/admin/record-types')).json() as { key: string }[]).map((x) => x.key)).not.toContain(FORM_TYPE);
+  });
+
+  it('schickt Einsendungen an die Adressen des Formulars – ohne eigene an die aus den Einstellungen', async () => {
+    const { elementId, formId } = await setup(true, { notifyEmail: 'info@example.com' });
+    const key = `form${formId}`;
+    const block = (await tab('formulare'))!.find((b) => b.type === 'form')!;
+    expect(block).toMatchObject({ title: 'Benachrichtigung per Mail', action: 'empfaenger' });
+    expect(block.fields).toEqual([expect.objectContaining({ key, label: 'Kontaktformular', type: 'text' })]);
+    expect(block.fields![0]!.placeholder).toContain('Einstellungen');
+
+    // Geprüft wie in den Einstellungen: gültige Adressen, höchstens 5
+    expect((await recipients({ [key]: 'kaputt' })).statusCode).toBe(422);
+    expect((await recipients({ [key]: 'a@example.com, b@example.com, c@example.com, d@example.com, e@example.com, f@example.com' })).statusCode).toBe(422);
+    const saved = await recipients({ [key]: 'vertrieb@example.com; Vertrieb@example.com' });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect((await tab('formulare'))!.find((b) => b.type === 'form')!.values).toEqual({ [key]: 'vertrieb@example.com' });
+    expect(await stats()).toContainEqual({ label: 'Benachrichtigung', value: 'info@example.com', hint: '1 Formular schickt an eigene Adressen (Reiter „Formulare“).' });
+
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(1));
+    expect(t.mails[0]!.to).toBe('vertrieb@example.com');
+
+    // Leer: Es gelten wieder die Adressen aus den Einstellungen
+    expect((await recipients({ [key]: '' })).statusCode).toBe(200);
+    expect((await submit(elementId, GOOD, '198.51.100.32')).statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(2));
+    expect(t.mails[1]!.to).toBe('info@example.com');
+
+    // Gelöschte Formulare nehmen ihre Adressen mit
+    const other = await createForm({ name: 'Rückruf', fields: FIELDS });
+    expect((await recipients({ [key]: '', [`form${other}`]: 'rueckruf@example.com' })).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/records/${other}`)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/trash/${(t.ctx.db.prepare("SELECT id FROM trash WHERE kind = 'record'").get() as { id: number }).id}`)).statusCode).toBe(200);
+    await view();
+    expect(t.ctx.db.prepare('SELECT form_id FROM ext_forms_recipients').all()).toEqual([]);
+  });
+
+  it('Empfänger stehen nicht am Formular: Wer Formulare bearbeitet, kann keine Einsendungen an sich umleiten', async () => {
+    const { elementId, formId } = await setup(true, { notifyEmail: 'info@example.com' });
+    const produkte = await pageByPath('/produkte');
+    const editor = await user('ed@example.com', ['pages.view', 'pages.edit', 'records.edit', 'records.publish'], [produkte.id]);
+    const patched = await api('PATCH', `/api/admin/records/${formId}`, { data: { name: 'Kontaktformular', fields: FIELDS, notifyEmail: 'angreifer@example.com' } }, editor);
+    expect(patched.statusCode, patched.body).toBe(200);
+    expect((patched.json() as { data: Record<string, unknown> }).data).not.toHaveProperty('notifyEmail');
+    expect((await api('POST', `/api/admin/records/${formId}/publish`, {}, editor)).statusCode).toBe(200);
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(1));
+    expect(t.mails[0]!.to).toBe('info@example.com');
+
+    // Die Empfänger pflegt nur, wer Einsendungen sehen darf – und zwar für den ganzen Seitenbaum
+    const key = `form${formId}`;
+    expect((await view(editor)).tabs.find((x) => x.key === 'formulare')!.blocks.some((b) => b.type === 'form')).toBe(false);
+    expect((await recipients({ [key]: 'angreifer@example.com' }, editor)).statusCode).toBe(422);
+    const area = await user('bereich@example.com', ['pages.view', 'records.edit', 'ext.forms.view'], [produkte.id]);
+    expect((await view(area)).tabs.find((x) => x.key === 'formulare')!.blocks.some((b) => b.type === 'form')).toBe(false);
+    expect((await recipients({ [key]: 'angreifer@example.com' }, area)).statusCode).toBe(422);
+    expect(t.ctx.db.prepare('SELECT * FROM ext_forms_recipients').all()).toEqual([]);
+  });
+
+  it('weist auf den ausgeschalteten Mail-Versand hin, auch wenn nur Formulare eigene Adressen haben', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const formId = await createForm({ name: 'Kontaktformular', fields: FIELDS });
+    expect((await recipients({ [`form${formId}`]: 'vertrieb@example.com' })).statusCode).toBe(200);
+    expect(await stats()).toContainEqual(expect.objectContaining({ label: 'Benachrichtigung', value: 'Mail-Versand aus' }));
+  });
+
+  it('nimmt mit `lang` das Formular der veröffentlichten Übersetzung – ohne das der Standardsprache', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    const a = await createForm({ name: 'Kontakt', fields: FIELDS });
+    const b = await createForm({ name: 'Contact', fields: [{ label: 'Message', type: 'textarea', required: true }], success: 'Thanks!' });
+    const kontakt = await pageByPath('/kontakt');
+    const el = (await api('POST', `/api/admin/pages/${kontakt.id}/elements`, { type: 'formular', data: { form: a } })).json() as { id: number };
+    expect((await api('PUT', `/api/admin/pages/${kontakt.id}/translations/en`, { title: 'Contact', slug: 'contact', status: 'published', meta: {} })).statusCode).toBe(200);
+    expect((await api('PUT', `/api/admin/elements/${el.id}/translations/en`, { data: { form: b } })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+    expect(((await deliver('/en/contact')).elements.find((e) => e.type === 'formular')!.data.fields as { label: string }[]).map((f) => f.label)).toEqual(['Message']);
+
+    const en = await submit(el.id, { values: ['Hello there'], lang: 'en' });
+    expect(en.statusCode, en.body).toBe(200);
+    expect(en.json()).toEqual({ ok: true, message: 'Thanks!' });
+    expect((await rows())[0]).toMatchObject({ form: 'Contact' });
+    expect((await rows())[0]!._details).toContainEqual({ label: 'Message', value: 'Hello there' });
+    // Ohne oder mit unbekannter Sprache: Formular der Standardsprache (wie bisher)
+    expect((await submit(el.id, { values: ['Hello there'] }, '198.51.100.50')).statusCode).toBe(422);
+    expect((await submit(el.id, { values: ['Hello there'], lang: 'xx' }, '198.51.100.51')).statusCode).toBe(422);
+    expect((await submit(el.id, { values: ['Max', 'max@example.com', '', true], lang: 'xx' }, '198.51.100.52')).statusCode).toBe(200);
+  });
+
+  it('nimmt bei globalen Blöcken das Formular des Blocks – auch wenn es dort gewechselt wurde', async () => {
+    const { formId } = await setup();
+    const other = await createForm({ name: 'Rückruf', fields: [{ label: 'Telefon', type: 'tel', required: true }], success: 'Wir rufen an.' });
+    const produkte = await pageByPath('/produkte');
+    const el = (await api('POST', `/api/admin/pages/${produkte.id}/elements`, { type: 'formular', data: { form: formId } })).json() as { id: number };
+    const block = (await api('POST', '/api/admin/blocks', { name: 'Formular', elementId: el.id })).json() as { id: number };
+    expect((await api('POST', `/api/admin/pages/${produkte.id}/publish`, {})).statusCode).toBe(200);
+    expect((await api('PATCH', `/api/admin/blocks/${block.id}`, { data: { form: other } })).statusCode).toBe(200);
+    expect(((await deliver('/produkte')).elements.find((e) => e.type === 'formular')!.data.fields as { label: string }[]).map((f) => f.label)).toEqual(['Telefon']);
+    const res = await submit(el.id, { values: ['0123 456'] });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({ ok: true, message: 'Wir rufen an.' });
+  });
+
+  it('ein Formular, das noch auf Seiten steht, lässt sich weder löschen noch zurückziehen', async () => {
+    const { page, elementId, formId } = await setup();
+    const unpub = await api('POST', `/api/admin/records/${formId}/unpublish`, {});
+    expect(unpub.statusCode).toBe(422);
+    expect(unpub.json().message).toBe('Dieses Formular steht noch auf: Kontakt. Nimm es dort zuerst heraus.');
+    expect((await api('DELETE', `/api/admin/records/${formId}`)).statusCode).toBe(422);
+    // Aus dem Arbeitsstand entfernt, aber noch live: weiterhin in Gebrauch
+    expect((await api('DELETE', `/api/admin/elements/${elementId}`)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/records/${formId}`)).json().message).toBe('Dieses Formular steht noch auf: Kontakt. Nimm es dort zuerst heraus.');
+    expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/records/${formId}/unpublish`, {})).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/admin/records/${formId}`)).statusCode).toBe(200);
+  });
+
+  it('eine Seite mit einem noch nicht veröffentlichten Formular lässt sich nicht veröffentlichen', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const draft = await createForm({ name: 'Bewerbung', fields: FIELDS }, false);
+    const kontakt = await pageByPath('/kontakt');
+    const el = (await api('POST', `/api/admin/pages/${kontakt.id}/elements`, { type: 'formular', data: { form: draft } })).json() as { id: number };
+    const res = await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {});
+    expect(res.statusCode).toBe(422);
+    expect(res.json().message).toBe('Das Formular „Bewerbung“ ist noch nicht veröffentlicht. Veröffentliche es zuerst unter „Formulare“.');
+    // Ausgeblendet stört es nicht
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { hidden: true })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+    expect((await api('PATCH', `/api/admin/elements/${el.id}`, { hidden: false })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/records/${draft}/publish`, {})).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+  });
+
+  it('öffnet bei neuen Einsendungen den Reiter „Einsendungen“, sonst „Formulare“', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const empty = await view();
+    expect(empty.tabs.map((x) => [x.key, x.label, x.badge])).toEqual([
+      ['formulare', 'Formulare', undefined],
+      ['einsendungen', 'Einsendungen', undefined],
+    ]);
+    expect(empty.tab).toBe('formulare');
+    // Noch keine Formulare: die zwei Schritte bis zum Formular auf der Website
+    const intro = empty.tabs[0]!.blocks.find((b) => b.type === 'text')!.text!;
+    expect(intro).toContain('Neues Formular');
+    expect(intro).toContain('Element „Formular“');
+    await t.close();
+
+    const { elementId } = await setup();
+    expect((await view()).tab).toBe('formulare');
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    const unread = await view();
+    expect(unread.tab).toBe('einsendungen');
+    expect(unread.tabs.find((x) => x.key === 'einsendungen')!.badge).toBe(1);
+    expect((await api('POST', `${MODULE}/actions/alle-gelesen`, {})).statusCode).toBe(200);
+    expect((await view()).tab).toBe('formulare');
+  });
+
+  it('Formulare pflegt, wer Datensätze bearbeiten darf; Einsendungen sieht nur, wer das Recht dafür hat', async () => {
+    const { elementId } = await setup();
+    expect((await submit(elementId, GOOD)).statusCode).toBe(200);
+    const sub = t.ctx.db.prepare('SELECT id FROM ext_forms_submissions').get() as { id: number };
+    const editor = await user('red@example.com', ['pages.view', 'pages.edit', 'records.edit']);
+    expect(((await api('GET', '/api/admin/modules', undefined, editor)).json() as { key: string }[]).map((m) => m.key)).toEqual(['einsendungen']);
+    expect((await view(editor)).tabs.map((x) => x.key)).toEqual(['formulare']);
+    expect((await api('POST', `${MODULE}/actions/gelesen`, { row: sub.id }, editor)).statusCode).toBe(422);
+    expect((await api('POST', `${MODULE}/actions/alle-gelesen`, {}, editor)).statusCode).toBe(422);
+    expect(t.ctx.db.prepare('SELECT is_read FROM ext_forms_submissions').get()).toEqual({ is_read: 0 });
+
+    const reader = await user('lesen@example.com', ['ext.forms.view']);
+    expect((await view(reader)).tabs.map((x) => x.key)).toEqual(['einsendungen']);
+
+    // Mit Seitenbereich: Seiten anderer Bereiche erscheinen nicht mit Titel
+    const produkte = await pageByPath('/produkte');
+    const area = await user('bereich@example.com', ['pages.view', 'records.edit', 'ext.forms.view'], [produkte.id]);
+    const own = (await rows('formulare'))[0]!;
+    expect(own.pages).toBe('Kontakt');
+    const theirs = (await view(area)).tabs.find((x) => x.key === 'formulare')!.blocks.find((b) => b.type === 'table')!.rows![0]!;
+    expect(theirs.pages).not.toContain('Kontakt');
+    expect(theirs.pages).toBe('1 Seite in einem anderen Bereich');
+    expect((await view(area)).tabs.find((x) => x.key === 'einsendungen')!.blocks.find((b) => b.type === 'table')!.rows).toEqual([]);
+  });
+});
+
+describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)', () => {
+  const copies: string[] = [];
+  afterEach(() => {
+    for (const f of copies.splice(0)) fs.rmSync(f, { force: true });
+  });
+  /** Neustart mit derselben Datenbank – dabei läuft die Umstellung */
+  async function restart(config: Record<string, unknown> = {}) {
+    const file = path.join(os.tmpdir(), `elysium-forms-${process.pid}-${Date.now()}-${copies.length}.sqlite`);
+    copies.push(file);
+    t.ctx.db.exec(`VACUUM INTO '${file}'`);
+    await t.close();
+    t = await createTestApp({ install: false, extensions: [forms], config: { dbFile: file, ...config } });
+    t.token = await t.login(ADMIN.email, ADMIN.password);
+  }
+  const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
+  /** Element anlegen – die Daten aus Version 1.x kommen später direkt in die Datenbank (über das Backend geht das nicht mehr) */
+  async function element(pageId: number) {
+    const el = await api('POST', `/api/admin/pages/${pageId}/elements`, { type: 'formular' });
+    expect(el.statusCode, el.body).toBe(200);
+    return (el.json() as { id: number }).id;
+  }
+  /** Stand wie unter Version 1.x: Felder im Element – im Arbeitsstand und/oder in der veröffentlichten Fassung */
+  function legacy(pageId: number, elementId: number, opts: { work?: Record<string, unknown>; live?: Record<string, unknown>; liveTr?: Record<string, Record<string, unknown>> }) {
+    if (opts.work) t.ctx.db.prepare('UPDATE content_elements SET data = ? WHERE id = ?').run(JSON.stringify(opts.work), elementId);
+    if (opts.live) {
+      const v = t.ctx.db.prepare('SELECT v.id, v.snapshot FROM pages p JOIN page_versions v ON v.id = p.live_version_id WHERE p.id = ?').get(pageId) as { id: number; snapshot: string };
+      const snap = JSON.parse(v.snapshot) as { elements: { id: number; data: unknown; translations?: Record<string, unknown> }[] };
+      const el = snap.elements.find((e) => e.id === elementId)!;
+      el.data = opts.live;
+      if (opts.liveTr) el.translations = opts.liveTr;
+      t.ctx.db.prepare('UPDATE page_versions SET snapshot = ? WHERE id = ?').run(JSON.stringify(snap), v.id);
+    }
+  }
+  const old = (labels: string[], extra: Record<string, unknown> = {}) => ({
+    fields: labels.map((label, i) => ({ _uid: `f${i}${label.length}`, label, type: i === 1 ? 'email' : 'text', required: i === 0 })),
+    success: 'Danke!',
+    ...extra,
+  });
+  const changed = (pageId: number) => (t.ctx.db.prepare('SELECT content_changed AS c FROM pages WHERE id = ?').get(pageId) as { c: number }).c;
+  const versions = (pageId: number) => (t.ctx.db.prepare('SELECT COUNT(*) AS c FROM page_versions WHERE page_id = ?').get(pageId) as { c: number }).c;
+  const formRecords = () => t.ctx.db.prepare('SELECT id, data, published_data, status FROM records WHERE type_key = ? ORDER BY id').all(FORM_TYPE) as { id: number; data: string; published_data: string | null; status: string }[];
+  const nameOf = (r: { data: string }) => (JSON.parse(r.data) as { name: string }).name;
+  const labels = (json: string | null) => (JSON.parse(json ?? '{}') as { fields?: { label: string }[] }).fields?.map((f) => f.label);
+
+  async function legacySite() {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    const kontakt = await pageByPath('/kontakt');
+    const produkte = await pageByPath('/produkte');
+    const draft = (await api('POST', '/api/admin/pages', { title: 'Rückruf', slug: 'rueckruf', parentId: null })).json() as { id: number };
+    const broken = (await api('POST', '/api/admin/pages', { title: 'Kaputt', slug: 'kaputt', parentId: null })).json() as { id: number };
+    const kontaktEl = await element(kontakt.id);
+    const produkteEl = await element(produkte.id);
+    const draftEl = await element(draft.id);
+    const brokenEl = await element(broken.id);
+    expect((await api('PUT', `/api/admin/pages/${produkte.id}/translations/en`, { title: 'Products', slug: 'products', status: 'published', meta: {} })).statusCode).toBe(200);
+    for (const p of [kontakt.id, produkte.id, broken.id]) expect((await api('POST', `/api/admin/pages/${p}/publish`, {})).statusCode).toBe(200);
+
+    // Kontakt: live mit zwei Feldern, im Arbeitsstand schon ein drittes (noch nicht veröffentlicht)
+    legacy(kontakt.id, kontaktEl, { live: { headline: 'Schreib uns', ...old(['Name', 'E-Mail']) }, work: { headline: 'Schreib uns', ...old(['Name', 'E-Mail', 'Telefon']) } });
+    t.ctx.db.prepare('UPDATE pages SET content_changed = 1 WHERE id = ?').run(kontakt.id);
+    // Eine alte Einsendung dazu – und eine, deren Element es nicht mehr gibt
+    const insertSubmission = t.ctx.db.prepare('INSERT INTO ext_forms_submissions (element_id, page_id, page_title, data, created_at) VALUES (?, ?, ?, ?, ?)');
+    insertSubmission.run(kontaktEl, kontakt.id, 'Kontakt', JSON.stringify([{ label: 'Name', value: 'Alt' }]), new Date().toISOString());
+    insertSubmission.run(99999, kontakt.id, 'Kontakt', JSON.stringify([{ label: 'Name', value: 'Weg' }]), new Date(Date.now() - 60_000).toISOString());
+
+    // Produkte: ohne Überschrift, mit englischer Übersetzung, alles veröffentlicht
+    const english = old(['Your name', 'Email'], { success: 'Thanks!' });
+    legacy(produkte.id, produkteEl, { work: old(['Name', 'E-Mail']), live: old(['Name', 'E-Mail']), liveTr: { en: english } });
+    t.ctx.db
+      .prepare('INSERT INTO element_translations (element_id, lang, data, source_hash, updated_by, updated_at) VALUES (?, ?, ?, ?, NULL, ?)')
+      .run(produkteEl, 'en', JSON.stringify(english), sha1(JSON.stringify(old(['Name', 'E-Mail']))), new Date().toISOString());
+
+    // Entwurf: nie veröffentlicht
+    legacy(draft.id, draftEl, { work: { headline: 'Rückruf', ...old(['Telefon']) } });
+
+    // Kaputt: eine Feldart, die es nicht gibt – die Umstellung scheitert, das Formular nimmt trotzdem weiter an
+    const kaputt = { headline: 'Kaputt', fields: [{ label: 'Wunsch', type: 'radio', required: true }], success: 'Ok' };
+    legacy(broken.id, brokenEl, { work: kaputt, live: kaputt });
+
+    return { kontakt, kontaktEl, produkte, produkteEl, draft, draftEl, broken, brokenEl, kontaktVersions: versions(kontakt.id), produkteVersions: versions(produkte.id) };
+  }
+
+  it('stellt beim Start um: Live bleibt live, Entwürfe bleiben Entwürfe, nichts Unveröffentlichtes geht raus', async () => {
+    const s = await legacySite();
+    await restart();
+
+    const recs = formRecords();
+    expect(recs.map(nameOf)).toEqual(['Schreib uns', 'Formular – Produkte', 'Formular – Produkte (English)', 'Rückruf']);
+    const [kontaktForm, produkteForm, englishForm, draftForm] = recs;
+
+    // Kontakt: veröffentlicht ist, was live war; die unveröffentlichte Änderung ist Arbeitsstand des Formulars
+    expect(kontaktForm!.status).toBe('published');
+    expect(labels(kontaktForm!.published_data)).toEqual(['Name', 'E-Mail']);
+    expect(labels(kontaktForm!.data)).toEqual(['Name', 'E-Mail', 'Telefon']);
+    expect((await deliver('/kontakt')).elements.find((e) => e.type === 'formular')!.data).toMatchObject({ headline: 'Schreib uns', success: 'Danke!' });
+    expect(((await deliver('/kontakt')).elements.find((e) => e.type === 'formular')!.data.fields as { label: string; _uid: string }[]).map((f) => [f.label, f._uid])).toEqual([
+      ['Name', 'f04'],
+      ['E-Mail', 'f16'],
+    ]);
+    // Element: Arbeitsstand und veröffentlichter Stand zeigen auf das Formular; „Änderungen offen“ bleibt, wie es war
+    const work = JSON.parse((t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(s.kontaktEl) as { data: string }).data) as Record<string, unknown>;
+    expect(work).toEqual({ headline: 'Schreib uns', form: kontaktForm!.id });
+    // Die offene Änderung steckt jetzt im Formular: Die Seite selbst hat nichts mehr offen, der Bereich zeigt es am Formular
+    expect(changed(s.kontakt.id)).toBe(0);
+    expect((await rows('formulare')).find((r) => r.name === 'Schreib uns')).toMatchObject({ state: 'Live · Änderungen offen' });
+    expect(versions(s.kontakt.id)).toBe(s.kontaktVersions + 1);
+    expect(changed(s.produkte.id)).toBe(0);
+
+    // Absenden nimmt den veröffentlichten Stand, die alte Einsendung gehört jetzt zum Formular
+    expect((await submit(s.kontaktEl, { values: ['Max', 'max@example.com'] })).statusCode).toBe(200);
+    expect((await rows()).map((r) => r.form)).toEqual(['Schreib uns', '–', 'Schreib uns']);
+
+    // Übersetzung: eigenes Formular mit den englischen Bezeichnungen, die Übersetzung gilt weiter als aktuell
+    expect(produkteForm!.status).toBe('published');
+    expect(englishForm!.status).toBe('published');
+    expect(labels(englishForm!.published_data)).toEqual(['Your name', 'Email']);
+    const en = (await deliver('/en/products')).elements.find((e) => e.type === 'formular')!.data;
+    expect((en.fields as { label: string }[]).map((f) => f.label)).toEqual(['Your name', 'Email']);
+    expect(en.success).toBe('Thanks!');
+    expect(((await api('GET', `/api/admin/pages/${s.produkte.id}/translations/en`)).json() as { outdated: number[] }).outdated).toEqual([]);
+
+    // Nie veröffentlicht: das Formular ist ein Entwurf
+    expect(draftForm!.status).toBe('draft');
+
+    // Gescheitert: Die Seite bleibt, wie sie war, zeigt ihre Felder weiter und nimmt weiter an
+    expect(JSON.parse((t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(s.brokenEl) as { data: string }).data)).toHaveProperty('fields');
+    expect((await deliver('/kaputt')).elements.find((e) => e.type === 'formular')!.data).toMatchObject({
+      headline: 'Kaputt',
+      form: null,
+      fields: [{ label: 'Wunsch', type: 'text', required: true }],
+      success: 'Ok',
+    });
+    expect((await submit(s.brokenEl, { values: ['Blau'] }, '198.51.100.40')).statusCode).toBe(200);
+    expect((await rows())[0]).toMatchObject({ form: 'Kaputt' });
+    expect((await rows())[0]!._details).toContainEqual({ label: 'Seite', value: 'Kaputt' });
+
+    // Einsendungen ohne Element (gelöscht): einmal als „kein Formular“ vermerkt, danach nicht mehr gesucht
+    expect(t.ctx.db.prepare('SELECT form_id, form_name FROM ext_forms_submissions WHERE element_id = 99999').get()).toEqual({ form_id: 0, form_name: '' });
+
+    // Läuft bei jedem Start – ein zweites Mal ändert nichts
+    const before = { records: formRecords().length, versions: versions(s.kontakt.id) };
+    await restart();
+    expect({ records: formRecords().length, versions: versions(s.kontakt.id) }).toEqual(before);
+  });
+
+  it('stellt globale Blöcke und Vorlagen um – und Seiten, die eine ältere Fassung zurückbringen', async () => {
+    const s = await legacySite();
+    // Globaler Block mit einem Formular, eingebunden auf einer veröffentlichten Seite
+    const service = (await api('POST', '/api/admin/pages', { title: 'Service', slug: 'service', parentId: null })).json() as { id: number };
+    const block = (await api('POST', '/api/admin/blocks', { name: 'Anfrage', elementId: await element(service.id) })).json() as { id: number };
+    expect((await api('POST', `/api/admin/pages/${service.id}/publish`, {})).statusCode).toBe(200);
+    const blockData = { headline: 'Anfrage', ...old(['Name', 'E-Mail', 'Firma']) };
+    t.ctx.db.prepare('UPDATE blocks SET data = ?, translations = ? WHERE id = ?').run(JSON.stringify(blockData), '{}', block.id);
+    // Vorlage mit dem Formular vom Entwurf „Rückruf“
+    expect((await api('POST', '/api/admin/templates', { name: 'Rückruf-Seite', pageId: s.draft.id })).statusCode).toBe(200);
+    const tpl = t.ctx.db.prepare('SELECT id, elements FROM templates').get() as { id: number; elements: string };
+    const elements = JSON.parse(tpl.elements) as { type: string; data: unknown }[];
+    elements.find((e) => e.type === 'formular')!.data = { headline: 'Rückruf', ...old(['Telefon', 'Uhrzeit']) };
+    t.ctx.db.prepare('UPDATE templates SET elements = ? WHERE id = ?').run(JSON.stringify(elements), tpl.id);
+
+    await restart();
+    const byName = new Map(formRecords().map((r) => [nameOf(r), r]));
+    // Block: auf einer veröffentlichten Seite in Gebrauch – also live
+    const anfrage = byName.get('Anfrage')!;
+    expect(anfrage.status).toBe('published');
+    expect(labels(anfrage.published_data)).toEqual(['Name', 'E-Mail', 'Firma']);
+    expect(JSON.parse((t.ctx.db.prepare('SELECT data FROM blocks WHERE id = ?').get(block.id) as { data: string }).data)).toEqual({ headline: 'Anfrage', form: anfrage.id });
+    expect((await deliver('/service')).elements.find((e) => e.type === 'formular')!.data).toMatchObject({ headline: 'Anfrage', success: 'Danke!' });
+    expect((await rows('formulare')).find((r) => r.name === 'Anfrage')).toMatchObject({ pages: 'Service', state: 'Live' });
+    // Vorlage: als Entwurf, mit eindeutigem Namen
+    const vorlage = byName.get('Rückruf – Vorlage „Rückruf-Seite“')!;
+    expect(vorlage.status).toBe('draft');
+    expect(labels(vorlage.data)).toEqual(['Telefon', 'Uhrzeit']);
+    expect(JSON.parse((t.ctx.db.prepare('SELECT elements FROM templates WHERE id = ?').get(tpl.id) as { elements: string }).elements)[0].data).toMatchObject({ form: vorlage.id });
+
+    // Ältere Fassung von „Kontakt“ (noch mit Feldern im Element) wiederherstellen und veröffentlichen: dasselbe Formular
+    const count = formRecords().length;
+    const oldVersion = t.ctx.db.prepare('SELECT id FROM page_versions WHERE page_id = ? AND number = ?').get(s.kontakt.id, s.kontaktVersions) as { id: number };
+    expect((await api('POST', `/api/admin/versions/${oldVersion.id}/restore`, {})).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${s.kontakt.id}/publish`, {})).statusCode).toBe(200);
+    expect(formRecords()).toHaveLength(count);
+    const live = (await deliver('/kontakt')).elements.find((e) => e.type === 'formular')!.data;
+    expect((live.form as { title: string }).title).toBe('Schreib uns');
+    expect(live.fields).toHaveLength(2);
+    expect(JSON.parse((t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(s.kontaktEl) as { data: string }).data)).not.toHaveProperty('fields');
+  });
+
+  it('veröffentlicht ein Formular nur, wenn Besucher es bisher sehen konnten', async () => {
+    const s = await legacySite();
+    // Veröffentlicht, aber unter einer nicht veröffentlichten Seite: für Besucher nicht erreichbar
+    const parent = (await api('POST', '/api/admin/pages', { title: 'Intern', slug: 'intern', parentId: null })).json() as { id: number };
+    const child = (await api('POST', '/api/admin/pages', { title: 'Phoenix', slug: 'phoenix', parentId: parent.id })).json() as { id: number };
+    const childEl = await element(child.id);
+    expect((await api('POST', `/api/admin/pages/${child.id}/publish`, {})).statusCode).toBe(200);
+    legacy(child.id, childEl, { work: { headline: 'Budget', ...old(['Budget']) }, live: { headline: 'Budget', ...old(['Budget']) } });
+
+    // Globaler Block, der nur im Arbeitsstand einer veröffentlichten Seite steckt (live noch nicht)
+    const block = (await api('POST', '/api/admin/blocks', { name: 'Neu', type: 'formular' })).json() as { id: number };
+    t.ctx.db.prepare('UPDATE blocks SET data = ? WHERE id = ?').run(JSON.stringify({ headline: 'Vorab', ...old(['Name']) }), block.id);
+    const linked = await element(s.produkte.id);
+    t.ctx.db.prepare('UPDATE content_elements SET settings = ? WHERE id = ?').run(JSON.stringify({ blockId: block.id }), linked);
+
+    await restart();
+    const byName = new Map(formRecords().map((r) => [nameOf(r), r]));
+    expect(byName.get('Budget')!.status).toBe('draft');
+    expect(byName.get('Vorab')!.status).toBe('draft');
+    expect(byName.get('Schreib uns')!.status).toBe('published');
+  });
+
+  it('eine nie veröffentlichte Übersetzung bekommt ein Formular als Entwurf', async () => {
+    const s = await legacySite();
+    const work = (t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(s.kontaktEl) as { data: string }).data;
+    t.ctx.db
+      .prepare('INSERT INTO element_translations (element_id, lang, data, source_hash, updated_by, updated_at) VALUES (?, ?, ?, ?, NULL, ?)')
+      .run(s.kontaktEl, 'en', JSON.stringify({ headline: 'Write to us', ...old(['Your name', 'Email', 'Phone']) }), sha1(work), new Date().toISOString());
+    await restart();
+    const english = formRecords().find((r) => nameOf(r) === 'Schreib uns (English)')!;
+    expect(english.status).toBe('draft');
+    expect(english.published_data).toBeNull();
+    expect(labels(english.data)).toEqual(['Your name', 'Email', 'Phone']);
+    // Die Übersetzung ist noch nicht veröffentlicht: Die Seite hat weiterhin etwas offen
+    expect(changed(s.kontakt.id)).toBe(1);
+  });
+
+  it('ein altes Element, das (noch) nicht umgestellt ist, wird ausgeliefert, wie es angenommen wird', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const kontakt = await pageByPath('/kontakt');
+    const el = await element(kontakt.id);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+    await view(); // Umstellung ist durch
+    legacy(kontakt.id, el, { live: { headline: 'Alt', ...old(['Name']) }, work: { headline: 'Alt', ...old(['Name']) } });
+    const data = (await deliver('/kontakt')).elements.find((e) => e.type === 'formular')!.data;
+    expect(data).toMatchObject({ headline: 'Alt', form: null, fields: [{ _uid: 'f04', label: 'Name', type: 'text', required: true }], submitLabel: null, success: 'Danke!' });
+    expect((await submit(el, { values: ['Max'] })).statusCode).toBe(200);
+  });
+
+  it('stellt Seiten um, die aus dem Papierkorb zurückkommen', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const kontakt = await pageByPath('/kontakt');
+    const el = await element(kontakt.id);
+    expect((await api('POST', `/api/admin/pages/${kontakt.id}/publish`, {})).statusCode).toBe(200);
+    legacy(kontakt.id, el, { live: { headline: 'Alt', ...old(['Name']) }, work: { headline: 'Alt', ...old(['Name']) } });
+    // Vor dem Update gelöscht – im Papierkorb steht die alte Form
+    expect((await api('DELETE', `/api/admin/pages/${kontakt.id}`)).statusCode).toBe(200);
+    await restart();
+    expect(formRecords()).toEqual([]);
+    const entry = ((await api('GET', '/api/admin/trash')).json() as { entries: { id: number; title: string }[] }).entries.find((e) => e.title === 'Kontakt')!;
+    expect((await api('POST', `/api/admin/trash/${entry.id}/restore`, {})).statusCode).toBe(200);
+    await vi.waitFor(() => expect(formRecords().map(nameOf)).toEqual(['Alt']));
+    expect(JSON.parse((t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(el) as { data: string }).data)).toEqual({ headline: 'Alt', form: formRecords()[0]!.id });
+    expect((await submit(el, { values: ['Max'] })).statusCode).toBe(200);
+  });
+
+  it('stellt Formulare aus einer Exportdatei von Version 1.x beim Import um', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect((await api('POST', '/api/admin/extensions/forms/enable')).statusCode).toBe(200);
+    const bundle = {
+      format: 'elysium-export',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }],
+      contentTypes: [],
+      media: [],
+      records: [],
+      redirects: [],
+      pages: [
+        {
+          id: 1, parentId: null, sorting: 0, title: 'Anfrage', slug: 'anfrage', kind: 'page', status: 'published', hiddenInNav: false, isHome: false, meta: {},
+          translations: [],
+          elements: [
+            {
+              id: 7, type: 'formular', sorting: 0, hidden: false, settings: {},
+              data: { headline: 'Anfrage', ...old(['Name', 'E-Mail']) },
+              translations: [{ lang: 'en', data: { headline: 'Request', ...old(['Your name', 'Email']) } }],
+            },
+          ],
+        },
+      ],
+    };
+    const boundary = '----elysium';
+    const payload = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="mode"\r\n\r\nreplace\r\n`),
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="x.json"\r\nContent-Type: application/json\r\n\r\n`),
+      Buffer.from(JSON.stringify(bundle)),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const res = await t.req({ method: 'POST', url: '/api/admin/import', cookie: t.token, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` }, payload });
+    expect(res.statusCode, res.body).toBe(200);
+    const recs = formRecords();
+    expect(recs.map(nameOf)).toEqual(['Anfrage', 'Anfrage (English)']);
+    expect(recs[0]!.status).toBe('published');
+    expect(labels(recs[0]!.published_data)).toEqual(['Name', 'E-Mail']);
+    // Die Übersetzung der Seite war nicht veröffentlicht: ihr Formular ist ein Entwurf
+    expect(recs[1]!.status).toBe('draft');
+    expect(labels(recs[1]!.data)).toEqual(['Your name', 'Email']);
+    const data = (await deliver('/anfrage')).elements.find((e) => e.type === 'formular')!.data;
+    expect((data.fields as { label: string }[]).map((f) => f.label)).toEqual(['Name', 'E-Mail']);
+  });
+
+  it('läuft auch im Probelauf eines Updates (an einer Kopie) ohne Fehler', async () => {
+    const s = await legacySite();
+    await restart({ trial: true });
+    const ext = ((await api('GET', '/api/admin/extensions')).json() as { name: string; error: string | null }[]).find((e) => e.name === 'forms')!;
+    expect(ext.error).toBeNull();
+    expect(formRecords()).toHaveLength(4);
+    expect((await deliver('/kontakt')).elements.find((e) => e.type === 'formular')!.data.fields).toHaveLength(2);
+    expect(t.mails).toHaveLength(0);
+    expect(s.kontaktEl).toBeGreaterThan(0);
   });
 });

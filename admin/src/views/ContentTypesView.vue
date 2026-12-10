@@ -35,7 +35,7 @@ onMounted(async () => {
       <a :href="`${deliveryOrigin}/api/delivery/types.ts`" target="_blank" rel="noopener" class="btn hover:no-underline" title="Typen für alles, was die Delivery-API liefert – als types/elysium.ts ins Frontend legen">
         <PhBracketsCurly :size="16" /> TypeScript-Typen
       </a>
-      <RouterLink v-if="can('contentTypes.manage')" to="/content-types/new" class="btn btn-primary hover:no-underline">
+      <RouterLink v-if="can('contentTypes.manage')" to="/content-types/new" data-tour="ct-new" class="btn btn-primary hover:no-underline">
         <PhPlus :size="15" weight="bold" /> Neuer Typ
       </RouterLink>
     </PageHeader>
@@ -46,7 +46,7 @@ onMounted(async () => {
 
     <EmptyState v-else-if="typeStore.types.length === 0" :icon="PhShapes" title="Noch keine Inhaltstypen" text="Lege deinen ersten Typ an, z. B. „Text“ mit Überschrift und Richtext." />
 
-    <section v-for="g in groupTypes(typeStore.types)" v-else :key="g.name" class="mb-10 last:mb-0">
+    <section v-for="(g, gi) in groupTypes(typeStore.types)" v-else :key="g.name" :data-tour="gi === 0 ? 'ct-list' : undefined" class="mb-10 last:mb-0">
     <div class="mb-3 flex items-baseline gap-2">
       <h2 class="text-[17px]">{{ g.name }}</h2>
       <span class="text-[13px] text-ink-3">{{ g.types.length }}</span>

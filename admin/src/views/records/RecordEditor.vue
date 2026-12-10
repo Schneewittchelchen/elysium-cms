@@ -19,6 +19,14 @@ const router = useRouter();
 const typeKey = computed(() => route.params.type as string);
 const id = computed(() => Number(route.params.id));
 const type = computed(() => typeByKey(typeKey.value));
+/**
+ * Wohin „Zurück“ führt: zur Liste – bei Einträgen, die eine Extension in ihrem eigenen Bereich zeigt (z. B. Formulare),
+ * dorthin, woher man kam
+ */
+const back = computed(() => {
+  const from = (window.history.state as { back?: unknown } | null)?.back;
+  return type.value?.menu === false && typeof from === 'string' && from.startsWith('/') && !from.startsWith(`/records/${typeKey.value}/`) ? from : `/records/${typeKey.value}`;
+});
 
 const record = ref<RecordItem | null>(null);
 const draft = ref<Record<string, unknown>>({});
@@ -44,7 +52,7 @@ onMounted(async () => {
     apply(await http.get<RecordItem>(`/api/admin/records/${id.value}`));
   } catch (err) {
     toast.error(errorMessage(err));
-    router.replace(`/records/${typeKey.value}`);
+    router.replace(back.value);
   } finally {
     loading.value = false;
   }
@@ -116,7 +124,7 @@ async function remove() {
     invalidateRecords(typeKey.value);
     record.value = null;
     toast.success('Gelöscht');
-    router.push(`/records/${typeKey.value}`);
+    router.push(back.value);
   } catch (err) {
     toast.error(errorMessage(err));
   }
@@ -154,7 +162,7 @@ const status = computed(() => (!live.value ? 'draft' : record.value?.contentChan
     <template v-else-if="record && type">
       <header class="sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur-xl">
         <div class="mx-auto flex max-w-[860px] flex-wrap items-center gap-3 px-12 pt-8 pb-5">
-          <RouterLink :to="`/records/${typeKey}`" class="icon-btn" :title="`Zurück zu ${type.name}`"><PhArrowLeft :size="17" /></RouterLink>
+          <RouterLink :to="back" class="icon-btn" :title="type.menu === false ? 'Zurück' : `Zurück zu ${type.name}`"><PhArrowLeft :size="17" /></RouterLink>
           <div class="min-w-0 flex-1">
             <p class="text-[13px] text-ink-3">{{ type.name }}</p>
             <h1 class="truncate text-[26px]" :class="!titleField && 'text-ink-3'">{{ displayTitle }}</h1>

@@ -117,6 +117,20 @@ describe('Extension-Baukasten', () => {
     expect((await t!.app.inject({ method: 'GET', url: '/api/delivery/records/news' })).json().items[0].data.titel).toBe('Erste Meldung');
     expect(((await api('GET', '/api/admin/record-types')).json() as { key: string }[]).map((x) => x.key)).toContain('news');
 
+    // „Löschen“ nimmt nur Einträge dieses Bereichs an – die Kennung kommt vom Browser und könnte auf einen fremden Datensatz zeigen
+    await api('POST', '/api/admin/content-types', { key: 'team', name: 'Team', kind: 'record', fields: [{ key: 'name', label: 'Name', type: 'text' }] });
+    const foreign = (await api('POST', '/api/admin/records', { type: 'team', data: { name: 'Ada' } })).json() as { id: number };
+    expect(foreign.id).toBeGreaterThan(0);
+    const exists = (id: number) => !!t!.ctx.db.prepare('SELECT 1 FROM records WHERE id = ?').get(id);
+    const act = (row: unknown) => t!.req({ method: 'POST', url: '/api/admin/modules/news/uebersicht/actions/loeschen', cookie: t!.token, payload: { row } });
+    const refused = await act(foreign.id);
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(exists(foreign.id)).toBe(true);
+    expect((await act(999_999)).statusCode).toBe(422);
+    const own = added.json().view.blocks[1].rows[0].id as number;
+    expect((await act(own)).statusCode).toBe(200);
+    expect(exists(own)).toBe(false);
+
     // Regelmäßige Aufgabe ist eingerichtet und läuft auf Knopfdruck
     const ran = await api('POST', '/api/admin/extensions/news/tasks/aufgabe/run');
     expect(ran.json()).toMatchObject({ lastOk: true, everyMinutes: 15 });

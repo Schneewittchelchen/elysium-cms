@@ -210,7 +210,7 @@ Jede Person sieht das Backend in ihrer Sprache: Deutsch, English, Français, Esp
 
 ### Statistiken (Besucher und Aufrufe)
 
-Unter **Statistiken** zeigt das Backend für 7/30/90 Tage oder 12 Monate: Besucher, Aufrufe, Seiten je Besuch, den Anteil der Besuche mit nur einer Seite und die Dauer je Besuch – dazu, wie viele gerade auf der Website sind, die meistbesuchten Seiten und Einstiegsseiten, Herkunft (Websites, Kampagnen über `utm_campaign`), Geräte (Geräteart, Browser, System, Sprache) und Ereignisse. Gezählt wird, was die Website meldet – ohne Cookies:
+Unter **Statistiken** zeigt das Backend für 7/30/90 Tage oder 12 Monate: Besucher, Aufrufe, Seiten je Besuch, den Anteil der Besuche mit nur einer Seite und die Dauer je Besuch – dazu, wie viele gerade auf der Website sind, die meistbesuchten Seiten und Einstiegsseiten, Herkunft (Websites, Kampagnen über `utm_campaign`), Geräte (Geräteart, Browser, System, Sprache) und Ereignisse. Sehen darf sie, wer das Recht „Statistiken ansehen“ hat (`stats.view`) – das gilt auch für die Kacheln „Besucher“ und „Meistbesuchte Seiten“ auf der Übersicht. Gezählt wird, was die Website meldet – ohne Cookies:
 
 ```html
 <script src="https://cms.example.com/visits.js" defer></script>
@@ -277,7 +277,8 @@ Tokens legst du im Backend unter **API** an (Typ „Delivery“ oder „Preview�
 - die Person ihr Passwort unter **Mein Konto** ändert,
 - ein Administrator ihr in der Benutzerverwaltung ein neues Passwort setzt oder `npm run cli -- reset-password` läuft,
 - ihr Anmeldeschutz zurückgesetzt wird (Benutzerliste → „Anmeldeschutz zurücksetzen“ oder `npm run cli -- reset-2fa`),
-- sie unter **Mein Konto** die Authenticator-App einschaltet oder einen Passkey entfernt.
+- sie unter **Mein Konto** die Authenticator-App einschaltet oder einen Passkey entfernt,
+- sie über einen Link aus einer Mail (Passwort vergessen, Einladung, Link zum Zurücksetzen vom Admin) ein neues Passwort setzt.
 
 Zeigt eine Website Entwürfe mit einem Preview-Token an, braucht sie danach einen neuen – die Meldung nach dem Speichern weist darauf hin.
 
@@ -303,7 +304,7 @@ Unter **Infos** im Menü (oder über ⌘K) steht, was man zum Arbeiten wissen mu
 - **Hilfs-Assistent** – in eigenen Worten fragen, wie etwas geht („Wie veröffentliche ich eine Seite?“). Er antwortet auf Grundlage dieser README, kennt die Rechte der fragenden Person und verweist auf das passende Kapitel. Er sieht keine Inhalte und ändert nichts. Er gehört zur Extension „Seiten-Assistent“ und nutzt deren Zugang (Claude Code auf dem Server oder ein API-Schlüssel); ist sie aus, sagt die Seite, was zu tun ist.
 - **Lizenz** – die MIT-Lizenz in einem Satz und im Wortlaut, dazu die mitgelieferte freie Software.
 
-Damit das Menü kurz bleibt, teilt sich Zusammengehöriges einen Menüpunkt; die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen) und **Einstellungen** (Allgemein · API-Zugriff · Extensions). Sichtbar ist ein Menüpunkt, sobald man eine seiner Ansichten sehen darf.
+Damit das Menü kurz bleibt, teilt sich Zusammengehöriges einen Menüpunkt; die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen) und **Einstellungen** (Allgemein · E-Mail · KI · API-Zugriff · Extensions · Update). Sichtbar ist ein Menüpunkt, sobald man eine seiner Ansichten sehen darf.
 
 ### Übersicht (Dashboard)
 
@@ -498,7 +499,7 @@ Mitgelieferte Rollen:
 | Rolle | Darf |
 |-------|------|
 | Administrator | alles (nicht änderbar, nicht löschbar) |
-| Redaktion | Seiten anlegen, bearbeiten, veröffentlichen, löschen; Medien |
+| Redaktion | Seiten anlegen, bearbeiten, veröffentlichen, löschen; Medien; Statistiken |
 | Autor | Seiten anlegen und bearbeiten, Medien – **nicht** veröffentlichen oder löschen |
 
 **Anmeldeschutz (freiwillig):** Unter „Mein Konto“ kann jede Person für sich zwei Dinge einschalten – nichts davon ist Pflicht:
@@ -508,7 +509,9 @@ Mitgelieferte Rollen:
 
 Einrichten, Ausschalten und neue Codes verlangen jeweils das aktuelle Passwort. Hat jemand sein Gerät verloren, setzt ein Administrator den Schutz in der Benutzerliste zurück („Anmeldeschutz zurücksetzen“) – oder du per CLI: `npm run cli -- reset-2fa`. In der Benutzerliste zeigt ein Schild-Symbol, wer zusätzlich geschützt ist.
 
-Eigene Rollen setzt du aus Einzelrechten zusammen. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
+**Einladen und „Passwort vergessen“:** Ist der Mail-Versand eingerichtet, lädst du neue Benutzer per E-Mail ein (sie legen ihr Passwort selbst fest), schickst einer Person über das Menü „⋯“ einen Link zum Zurücksetzen, und auf der Anmeldeseite erscheint „Passwort vergessen?“. Einzelheiten unter [E-Mail](#e-mail).
+
+Eigene Rollen setzt du aus Einzelrechten zusammen. Zwei Bereiche hängen an einem eigenen Recht: **Statistiken** an „Statistiken ansehen“ (`stats.view`; Rollen, die schon Seiten ansehen durften, haben es beim Update behalten) und **Bausteine → Inhaltstypen** an „Inhaltstypen verwalten“ (`contentTypes.manage`) – ohne es zeigt der Bereich „Bausteine“ nur Vorlagen und globale Blöcke. Niemand kann Rechte vergeben, die er selbst nicht hat, und der letzte aktive Administrator kann weder gelöscht noch herabgestuft werden.
 
 **Seitenbereiche:** Eine Rolle lässt sich auf Teilbäume beschränken (wie DB-Mounts in TYPO3) – z. B. darf das Karriere-Team nur unter „/karriere“ arbeiten. Benutzer mit solchen Rollen sehen im Seitenbaum nur ihre Bereiche. Die Beschränkung gilt durchgängig: Sie können weder sich noch anderen eine Rolle mit größerem Bereich geben, keine Konten mit größerem Bereich verwalten, keine Preview-Tokens anlegen und fremde Entwürfe auch nicht über die Vorschau abrufen. Liegt die Startseite eines Bereichs im Papierkorb, bleibt die Rolle trotzdem darauf beschränkt (ihre Benutzer sehen dort dann nichts) und lässt sich weiter bearbeiten; nach dem Wiederherstellen gilt der Bereich wieder. Neue Bereiche müssen auf vorhandene Seiten zeigen.
 
@@ -584,22 +587,44 @@ Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werd
 
 | Im Code | Wofür |
 |---------|-------|
-| `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | **Eigener Bereich im Backend**: Menüpunkt unter „Erweiterungen“. `view()` liefert Bausteine, die das Backend im eigenen Design darstellt – ganz ohne Frontend-Code |
+| `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | **Eigener Bereich im Backend**: Menüpunkt unter „Erweiterungen“. `view()` liefert Bausteine, die das Backend im eigenen Design darstellt – ganz ohne Frontend-Code, auf Wunsch auf mehrere Reiter verteilt. `permission` ist ein Recht oder eine Liste, von der eines genügt; ohne Angabe oder als leere Liste (`[]`) sieht den Bereich jeder Angemeldete – Aktionen prüfen dann selbst mit `user.can(…)` |
 | `ctx.registerDashboardWidget({ key, title, description, size, permission, view })` | **Widget für die Übersicht**: `view()` liefert Bausteine (Kennzahlen, Text, Tabelle) und optional einen Link in den eigenen Bereich. Ob und wo es auf der Übersicht steht, entscheidet jeder Benutzer selbst |
 | `ctx.registerEditorAction({ key, target, label, hint, input, purpose, run })` | **Aktion im Seiten-Editor**: Eintrag im Menü „Assistent“ der Seite (`target: 'page'`) oder Knopf an jedem Element (`target: 'element'`). Optional mit Eingabe (Freitext oder Auswahl). `run({ user, pageId, elementId, input })` gibt eine Meldung zurück; danach lädt der Editor die Seite neu. Mit `purpose: 'translate'` (Eingabe = Sprachkürzel) steht die Aktion zusätzlich als Knopf in jeder Übersetzung. Geprüft werden immer „Seiten bearbeiten“ und der Seitenbereich |
 | `ctx.registerBackendModule({ key, label, page: '/ui/index.html' })` + `ctx.serveFiles('ui')` | **Komplett eigene Backend-Seite** (eigenes HTML/JS aus `extensions/<name>/ui/`), im Backend eingebettet |
-| `ctx.registerRecordType({ key, name, fields })` | **Eigene Datensätze** als Datenablage – erscheinen unter „Datensätze“ und in der Delivery-API |
+| `ctx.registerRecordType({ key, name, fields, menu, delivery })` | **Eigene Datensätze** als Datenablage – erscheinen unter „Datensätze“ und in der Delivery-API. Mit `menu: false` stehen sie nicht in der Liste „Datensätze“ (die Extension zeigt sie in ihrem eigenen Bereich, sonst stünden sie doppelt); Bearbeiten unter `/records/<typ>/<id>`, Neu-Anlegen über `/records/<typ>/new`, Verweis-Felder, Papierkorb, Suche im Backend und MCP funktionieren unverändert. Mit `delivery: 'pages'` gehen die Einträge nur über Seiten nach außen – als Verweis aus einem Element –, nicht einzeln (`/api/delivery/records/<typ>/<id>` antwortet 404), nicht als Liste und nicht in der Suche |
 | `ctx.registerContentType({ key, name, fields })` | Eigenes Content-Element |
-| `ctx.content.pages / .elements / .records / .media / .contentTypes` | Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend. Auch anlegen, ändern und löschen: `pages.create / .update / .delete`, `elements.create / .update / .move / .delete`, `contentTypes.create / .delete`, `media.upload / .delete / .folders / .usage` (Upload auf Wunsch in einen Ordner: `{ folder: 'Team/Portraits' }`). Gelöschte Seiten und Datensätze landen im Papierkorb (`trash.restore(id)` holt sie zurück); ein gelöschtes Element lässt sich mit `elements.snapshot(id)` vorher festhalten und mit `elements.restore(snapshot)` wieder einsetzen. Übersetzungen: `translations.languages() / .page / .elements / .setPage / .setElement`. Vorher-Ereignisse anderer Extensions (`element:beforeSave`, `record:beforeSave`, `page:beforeDelete`) laufen dabei wie im Backend, die Nachher-Ereignisse (`element:afterSave`, `page:afterCreate` …) ebenso – nur die der schreibenden Extension selbst nicht |
+| `ctx.content.pages / .elements / .records / .media / .contentTypes` | Inhalte lesen und schreiben – mit denselben Prüfungen wie das Backend. Auch anlegen, ändern und löschen: `pages.create / .update / .delete`, `elements.create / .update / .move / .delete`, `contentTypes.create / .delete`, `media.upload / .delete / .folders / .usage` (Upload auf Wunsch in einen Ordner: `{ folder: 'Team/Portraits' }`). Gelöschte Seiten und Datensätze landen im Papierkorb (`trash.restore(id)` holt sie zurück); ein gelöschtes Element lässt sich mit `elements.snapshot(id)` vorher festhalten und mit `elements.restore(snapshot)` wieder einsetzen. Veröffentlichter Stand eines Datensatzes (ohne offene Änderungen; `null`, wenn er nicht veröffentlicht ist): `records.published(id)` – `records.get(id)` liefert den Arbeitsstand. Übersetzungen: `translations.languages() / .page / .elements / .setPage / .setElement`. Vorher-Ereignisse anderer Extensions (`element:beforeSave`, `record:beforeSave`, `page:beforeDelete`) laufen dabei wie im Backend, die Nachher-Ereignisse (`element:afterSave`, `page:afterCreate` …) ebenso – nur die der schreibenden Extension selbst nicht |
 | `ctx.on('page:afterPublish', …)` | Auf Ereignisse reagieren (nachher) |
 | `ctx.before('element:beforeSave', …)` | **Vorher eingreifen**: prüfen, mit `throw ctx.reject('Grund')` ablehnen oder Daten verändert zurückgeben. Gilt auch, wenn andere Extensions (z. B. der KI-Assistent) über `ctx.content` schreiben |
 | `ctx.request(url, { method, body, allowLoopback })` | **Anfrage mit Antwort** an eine im Backend einstellbare Adresse (z. B. die Schnittstelle eines Anbieters): dieselben Sperren wie `ctx.post`/`ctx.get`, keine Weiterleitungen, bis 10 Minuten und 10 MB. `allowLoopback` erlaubt im Produktivbetrieb Dienste auf diesem Rechner – nur, wenn die Adresse ausdrücklich `localhost`, `127.x.x.x` oder `[::1]` lautet |
+| `ctx.mail.send({ to, subject, text, link })` | **Mail senden** über den unter Einstellungen → E-Mail eingerichteten Versand, im Layout der Mails von Elysium CMS – Einzelheiten unten |
 | `ctx.transform('delivery:page', …)` | Ausgeliefertes JSON erweitern |
 | `ctx.routes((app, { guard, pageAllowed }) => …)` | Eigene API unter `/api/ext/<name>/…` |
 | `ctx.schedule({ key, label, everyMinutes, run })` | **Regelmäßige Aufgabe** – letzter Lauf und „Jetzt ausführen“ stehen unter „Installiert“ |
 | `settings: [...]` + `ctx.settings()` | Einstellungsformular im Backend |
 | `ctx.registerPermission(key, label)` | Eigenes Recht für Rollen |
 | `ctx.db`, `ctx.log` | Datenbank (better-sqlite3) und Protokoll |
+
+**Mails senden** (`ctx.mail`):
+
+```ts
+if (ctx.mail.available()) {
+  await ctx.mail.send({
+    to: 'team@example.com',
+    subject: 'Neue Anfrage',
+    text: 'Über das Kontaktformular kam eine neue Anfrage.\n\nName: Bea',
+    replyTo: 'bea@example.org',
+    lang: ctx.mail.lang('team@example.com'),
+    link: { url: ctx.mail.adminUrl('/ext/forms/einsendungen')!, label: 'Ansehen' },
+  });
+}
+```
+
+- `available()`: Versand eingerichtet und eingeschaltet (im Probelauf eines Updates nie) – nur dann etwas anbieten, das eine Mail verschickt.
+- `send(…)`: `to` ist eine Adresse oder eine Liste mit höchstens 10 – mehrere Empfänger bekommen **eine** gemeinsame Mail. Leerzeilen in `text` trennen Absätze, einfache Zeilenumbrüche bleiben erhalten; alles wird maskiert (kein eigenes HTML). `link` wird zum Knopf, darunter steht die Adresse; nur `http://` und `https://`. `replyTo`: genau eine Adresse, an die Antworten gehen. Ungültige Angaben lehnt `send` mit einem Fehler ab.
+- **Höchstens 60 Mails pro Stunde je Extension**; darüber, bei ausgeschaltetem oder nicht eingerichtetem Versand, im Probelauf eines Updates und wenn der Mail-Server ablehnt, kommt ein `MailError` mit einer Meldung für Menschen. Nicht mit zählen Aufrufe mit ungültigen Angaben, über dem Limit und solche, die Elysium CMS vor dem Senden ablehnt (ausgeschaltet, nicht eingerichtet, Probelauf); ein Fehler beim Mail-Server zählt dagegen mit.
+- `lang(email)`: Sprache für eine Adresse – die Sprache der Oberfläche des Kontos mit dieser Adresse, sonst die Standardsprache der Website (falls es eine der Sprachen der Oberfläche ist), sonst Englisch. Ohne `lang` gilt für `send` dieselbe Regel wie für eine Adresse ohne Konto; davon hängt der Hinweis unter dem Knopf ab, Betreff und Text schreibt die Extension selbst.
+- `adminUrl('/pfad')`: Adresse einer Backend-Seite für Links in Mails (`<Adresse für Links>/admin/pfad`), `null`, solange keine Adresse eingetragen ist.
 
 **Bausteine einer Modul-Ansicht** (`view()` gibt `{ title, description, blocks }` zurück):
 
@@ -633,17 +658,50 @@ ctx.registerBackendModule({
       ctx.content.records.create('abonnent', values, { publish: true, userId: user.id });
       return { message: 'Hinzugefügt' };
     },
-    entfernen: ({ row }) => void ctx.content.records.delete(Number(row)),
+    entfernen: ({ row }) => {
+      // `row` kommt vom Browser – nur löschen, was zu diesem Bereich gehört
+      const entry = ctx.content.records.get(Number(row));
+      if (!entry || entry.type !== 'abonnent') throw ctx.reject('Diesen Eintrag gibt es nicht (mehr).');
+      ctx.content.records.delete(entry.id);
+    },
   },
 });
 ```
 
 Formularfelder sind dieselben wie bei Inhaltstypen (Text, Richtext, Zahl, Auswahl, Datum, Link, Medien, Datensatz-Verweis, Repeater …).
 
+**Knöpfe als Link:** Ein Eintrag in `actions` kann statt `action` ein `to` haben – dann führt er in einen anderen Bereich des Backends, z. B. `{ to: '/records/notiz/new', label: 'Neue Notiz', primary: true }` (legt einen Eintrag an und öffnet ihn). Erlaubt sind nur Pfade im Backend, keine fremden Adressen.
+
+**Zeilen zum Öffnen:** Hat eine Tabellenzeile `_details` – Paare aus Bezeichnung und Text, höchstens 40 –, lässt sie sich anklicken, und ein Fenster zeigt die Einzelheiten. So bleibt die Liste kurz, und Ausführliches oder Persönliches steht nicht offen in der Tabelle. `details` an der Tabelle gibt dem Fenster seine Überschrift und nennt auf Wunsch eine Aktion, die beim Öffnen läuft (still, ohne Meldung – z. B. „als gelesen merken“). Die Knöpfe aus `rowActions` stehen auch im Fenster.
+
+```ts
+{
+  type: 'table',
+  columns: [{ key: 'zeit', label: 'Eingang' }, { key: 'von', label: 'Von' }],
+  details: { title: 'Nachricht', openAction: 'geoeffnet' },
+  rows: list.map((n) => ({ id: n.id, zeit: n.zeit, von: n.name, _details: [{ label: 'Nachricht', value: n.text }] })),
+}
+```
+
+**Reiter:** Statt (oder zusätzlich zu) `blocks` gibt `view()` `tabs` zurück – jeder Reiter mit eigenen Bausteinen:
+
+```ts
+view: ({ user }) => ({
+  title: 'Ablage',
+  tab: 'eingang',                       // ohne Angabe in der Adresse offen; Standard: der erste Reiter
+  tabs: [
+    { key: 'notizen', label: 'Notizen', blocks: [/* … */] },
+    ...(user.can(lesen) ? [{ key: 'eingang', label: 'Eingang', badge: ungelesen, blocks: [/* … */] }] : []),
+  ],
+}),
+```
+
+Das Backend zeigt die Reiter oben in der Ansicht (wie bei „Benutzer | Rollen“), `badge` als Zahl am Reiter. Der gewählte Reiter steht in der Adresse (`/admin/ext/<extension>/<key>?tab=eingang`) – Links und Neuladen landen also dort, und nach einer Aktion bleibt der Reiter offen, auch wenn `tab` inzwischen etwas anderes vorschlägt. Bausteine in `blocks` stehen über denen des Reiters, auf jedem Reiter gleich. Knöpfe und Formulare funktionieren in Reitern wie sonst auch. Einen Reiter, den jemand nicht sehen soll, lässt `view()` einfach weg – bei nur einem Reiter zeigt das Backend keine Reiterleiste. Mit einer Liste in `permission` (`[lesen, 'records.edit']`) sieht den Bereich, wer eines der Rechte hat; was jemand darin tun darf, prüfen `view()` und jede Aktion dann selbst mit `user.can(…)`.
+
 Dauert etwas länger (ein Abruf bei einem fremden Dienst, ein großer Import), startet die Aktion die Arbeit im Hintergrund und kehrt sofort zurück. Gibt `view()` zusätzlich `refresh: 3` zurück, lädt das Backend die Ansicht alle drei Sekunden still nach – so sieht man den Fortschritt, ohne dass eine Anfrage minutenlang offen bleibt. Mit `user.pageAllowed(seitenId)` prüft ein Modul, ob der Benutzer in diesem Teil des Seitenbaums arbeiten darf (Seitenbereiche).
 
 **Ereignisse (nachher):** `page:afterCreate`, `page:afterUpdate`, `page:afterPublish`, `page:afterUnpublish`, `page:afterMove`, `page:afterDelete`, `element:afterSave`, `element:afterDelete`, `media:afterUpload`
-**Vorher-Ereignisse:** `element:beforeSave`, `record:beforeSave` (dürfen Daten verändern), `page:beforePublish`, `page:beforeDelete` (dürfen ablehnen). Programmierfehler in einem Handler werden protokolliert und blockieren die Redaktion nicht – nur `ctx.reject(…)` lehnt ab. Sie laufen auch, wenn eine andere Extension über `ctx.content` schreibt (z. B. „Mit KI füllen“). Dort wird synchron gespeichert: Ein Handler, der erst später antwortet (`async`), lässt sich nicht abwarten – dann wird dort nicht gespeichert, im Backend schon. Prüfungen, die auch für den KI-Assistenten gelten sollen, also ohne `async` schreiben.
+**Vorher-Ereignisse:** `element:beforeSave`, `record:beforeSave` (dürfen Daten verändern), `page:beforePublish`, `page:beforeDelete`, `record:beforeDelete`, `record:beforeUnpublish` (dürfen ablehnen – z. B. einen Datensatz nicht löschen oder zurückziehen, solange Seiten ihn verwenden; gilt für Backend, MCP und `ctx.content`). Programmierfehler in einem Handler werden protokolliert und blockieren die Redaktion nicht – nur `ctx.reject(…)` lehnt ab. Sie laufen auch, wenn eine andere Extension über `ctx.content` schreibt (z. B. „Mit KI füllen“). Dort wird synchron gespeichert: Ein Handler, der erst später antwortet (`async`), lässt sich nicht abwarten – dann wird dort nicht gespeichert, im Backend schon. Prüfungen, die auch für den KI-Assistenten gelten sollen, also ohne `async` schreiben.
 **Transforms:** `delivery:page`, `delivery:navigation`
 
 Mitgeliefert:
@@ -654,7 +712,21 @@ Mitgeliefert:
 
 ### Formulare (`forms`)
 
-Einschalten unter **Extensions → Installiert**. Danach gibt es das Element **Formular** (Kontakt, Anfrage, Rückruf …): Die Redaktion stellt die Felder direkt im Element zusammen – einzeilig, E-Mail, Telefon, mehrzeilig, Kästchen zum Ankreuzen, jeweils wahlweise als Pflichtfeld – und legt Knopftext und Dankesmeldung fest. Was Besucher abschicken, steht im Backend unter **Formulare** (neu/gelesen, löschen).
+Einschalten unter **Extensions → Installiert**. Danach gibt es im Backend den Bereich **Formulare** mit zwei Reitern:
+
+- **Formulare:** alle Formulare (Kontakt, Anfrage, Rückruf …) mit Anzahl der Felder, den Seiten, auf denen sie stehen („Verwendet auf“; Seiten außerhalb des eigenen Seitenbereichs nur als Anzahl), und dem Stand (Live, Entwurf, „Live · Änderungen offen“ – dann wartet eine Änderung am Formular aufs Veröffentlichen). **Neues Formular** öffnet den Editor: Name, Felder – einzeilig, E-Mail, Telefon, mehrzeilig, Kästchen zum Ankreuzen, jeweils wahlweise als Pflichtfeld (höchstens 20) –, Text des Knopfs und Meldung nach dem Absenden. Wie bei Datensätzen gilt erst, was **veröffentlicht** ist. Darunter steht **Benachrichtigung per Mail**: je Formular eigene Empfänger (siehe „Per E-Mail“).
+- **Einsendungen:** was Besucher abgeschickt haben. Die Liste nennt nur Eingang, Formular und Absender – der Inhalt steht nicht offen in der Tabelle. Ein Klick auf die Zeile öffnet die Einsendung mit allen Angaben und der Seite; damit gilt sie als gelesen (zurück auf „neu“ und Löschen gehen in der Zeile oder im Fenster). Als Absender gilt die erste Angabe, die eine E-Mail-Adresse ist; fragt ein Formular keine Adresse ab, steht dort der Name (Felder, die „Name“ heißen, auch Vor- und Nachname). Das Widget auf der Übersicht zeigt ebenfalls nur, von wem und über welches Formular. Die Zahl am Reiter sind die neuen. Gibt es neue, öffnet sich der Bereich hier, sonst bei den Formularen.
+
+Auf eine Seite kommt ein Formular mit dem Element **Formular**: Überschrift, Einleitung und die Auswahl des Formulars. Ein Formular kann auf mehreren Seiten stehen; Änderungen daran gelten überall, sobald sie veröffentlicht sind. Eine Seite mit einem noch nicht veröffentlichten Formular lässt sich nicht veröffentlichen (die Meldung nennt das Formular), und ein Formular, das noch auf einer Seite steht – im Arbeitsstand oder live –, lässt sich weder löschen noch zurückziehen (die Meldung nennt die Seiten).
+
+**Rechte:** Formulare anlegen und bearbeiten darf, wer Datensätze bearbeiten darf (`records.edit`), den Reiter sieht, wer Seiten sehen darf. Formulare sind Datensätze und deshalb nicht an Seitenbereiche gebunden: Wer Datensätze bearbeiten darf, kann auch ein Formular ändern, das auf Seiten außerhalb seines Bereichs steht. Einsendungen sehen und löschen nur Rollen mit dem Recht **Formular-Einsendungen ansehen und löschen** – mit Seitenbereich nur die der eigenen Seiten. Die Empfänger je Formular pflegt nur, wer dieses Recht hat und im ganzen Seitenbaum arbeiten darf. Formulare stehen nicht zusätzlich unter **Datensätze** (Datensatz-Typ `formular-vorlage` mit `menu: false`).
+
+**Ausgeliefert** wird das Element wie bis Version 1.x: `fields`, `submitLabel` und `success` stehen oben in den Daten des Elements, übernommen aus dem gewählten, veröffentlichten Formular – Frontends müssen nichts ändern. Daneben steht `form` (das Formular als Datensatz-Verweis). Formulare gehen nur über Seiten nach außen (`delivery: 'pages'`): keine Liste unter `/api/delivery/records/formular-vorlage`, kein Abruf einzeln, nicht in der Suche. Ist kein Formular gewählt oder das gewählte nicht veröffentlicht, ist `fields` leer und das Absenden antwortet mit 404. In der Vorschau zählt auch der Entwurf des Formulars. Ein Element, das noch in der Form von 1.x dasteht (siehe Umstellung), wird mit seinen eigenen Feldern ausgeliefert – genau so, wie es beim Absenden geprüft wird.
+
+```json
+{ "type": "formular", "data": { "headline": "Schreib uns", "intro": null, "form": { "id": 3, "type": "formular-vorlage", "title": "Kontakt", "data": { … } },
+  "fields": [{ "label": "Name", "type": "text", "required": true }, …], "submitLabel": "Absenden", "success": "Danke!" } }
+```
 
 Das Frontend schickt die Eingaben in der Reihenfolge der Felder an Elysium CMS:
 
@@ -662,16 +734,20 @@ Das Frontend schickt die Eingaben in der Reihenfolge der Felder an Elysium CMS:
 POST /api/ext/forms/submit/42          ← ID des Formular-Elements
 Content-Type: application/json
 
-{ "values": ["Max Muster", "max@example.com", "Bitte um Rückruf.", true], "website": "", "elapsedMs": 8200 }
+{ "values": ["Max Muster", "max@example.com", "Bitte um Rückruf.", true], "website": "", "elapsedMs": 8200, "lang": "en" }
 ```
+
+`lang` (empfohlen auf mehrsprachigen Websites) ist die Sprache der Seite, auf der das Formular steht – also `page.lang` aus der Auslieferung. Damit gilt beim Absenden das Formular der veröffentlichten Übersetzung, denn in einer Übersetzung kann ein anderes Formular gewählt sein. Ohne `lang`, mit einer unbekannten Sprache oder ohne veröffentlichte Übersetzung gilt das Formular der Standardsprache (wie bis 1.x).
 
 Antwort: `{ "ok": true, "message": "<Dankesmeldung>" }` – oder `422` mit `fields: { "1": "Das ist keine gültige E-Mail-Adresse." }` (Schlüssel = Position des Felds).
 
-- **Geprüft wird auf dem Server:** Pflichtfelder, Form der E-Mail-Adresse, Längen. Angenommen wird nur für Formulare auf veröffentlichten Seiten.
+- **Geprüft wird auf dem Server:** Pflichtfelder, Form der E-Mail-Adresse, Längen – gegen die Felder des veröffentlichten Formulars. Angenommen wird nur für Formulare auf veröffentlichten Seiten. Bei globalen Blöcken zählt das Formular des Blocks – wie in der Auslieferung.
 - **Spam-Schutz ohne Captcha:** `website` ist ein Feld, das Menschen nicht sehen und leer lassen – ist es ausgefüllt, oder kommt die Einsendung schneller als nach 1,5 Sekunden (`elapsedMs`), antwortet Elysium CMS freundlich und speichert nichts. Dazu höchstens 6 Einsendungen pro Minute je Absender. `elapsedMs` muss mitkommen – fehlt es ganz, lehnt Elysium CMS mit 400 ab, damit ein Frontend das Vergessen bemerkt.
 - **Datenschutz:** Gespeichert werden nur die Eingaben und die Seite – keine IP-Adresse. Einsendungen werden nach 180 Tagen von selbst gelöscht (einstellbar).
-- **Benachrichtigung:** In den Einstellungen der Extension lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine E-Mail oder Chat-Nachricht macht. (E-Mails verschickt Elysium CMS selbst nicht.)
+- **Per E-Mail:** In den Einstellungen der Extension unter **Einsendungen per E-Mail an** eine oder mehrere Adressen eintragen, durch Komma getrennt (höchstens 5; ungültige Adressen werden übersprungen und im Protokoll vermerkt). Ein Formular kann eigene Adressen haben – im Bereich **Formulare**, Reiter **Formulare**, unter **Benachrichtigung per Mail** (gleiche Regeln: gültige Adressen, höchstens 5; Ungültiges wird beim Speichern abgelehnt). Dann gehen seine Einsendungen nur dorthin; leer gelten die Adressen aus den Einstellungen. Die Empfänger stehen bewusst nicht im Formular selbst: Wer Formulare bearbeiten darf, soll Einsendungen nicht an sich umleiten können. Jede Einsendung geht als Mail an diese Adressen – Betreff „Neue Einsendung: <Formular> – <Seite>“, mit allen Feldern („Bezeichnung: Wert“) und einem Knopf zu den Einsendungen im Backend. Die Mail ist in der Sprache des Kontos mit der jeweiligen Adresse geschrieben, sonst in der Standardsprache der Website (oder Englisch); bei Empfängern mit verschiedenen Sprachen geht je Sprache eine Mail. Hat das Formular ein Feld „E-Mail-Adresse“, geht ein **Antworten** direkt an die Person, die es ausgefüllt hat (Reply-To). Dafür muss der Mail-Versand unter **Einstellungen → E-Mail** eingerichtet und eingeschaltet sein – sonst zeigt der Bereich **Formulare** „Mail-Versand aus“. Höchstens 60 Mails pro Stunde; darüber hinaus (oder wenn der Mail-Server nicht antwortet) geht keine Mail, die Einsendung wird aber **immer gespeichert** und steht im Backend.
+- **Benachrichtigung an einen Dienst:** Zusätzlich lässt sich eine Adresse eintragen, an die jede Einsendung als JSON geht – z. B. ein Dienst, der daraus eine Chat-Nachricht macht.
 - Eine fertige Vue-Komponente steckt im Nuxt-Beispiel (`components/elysium/elements/Formular.vue`). Das Formular gehört direkt auf die Seite, nicht in Spalten.
+- **Umstellung von Version 1.x** (Felder direkt im Element): läuft von selbst bei jedem Start und ändert nur, was noch alt ist. Aus jedem alten Element wird ein Formular, benannt nach der Überschrift (sonst „Formular – <Seitentitel>“; bei gleichen Namen mit dem Seitentitel dahinter), und das Element wählt es aus. Was Besucher bisher sehen konnten (veröffentlichte, erreichbare Seite im Zeitfenster), wird als veröffentlichter Stand des Formulars übernommen; alles andere – Entwürfe, Seiten unter einer nicht veröffentlichten Seite, noch nicht veröffentlichte Änderungen – landet im Arbeitsstand des Formulars. Live geht dadurch nichts Neues. Stand eine Änderung am Formular noch unveröffentlicht auf der Seite, steckt sie danach im Formular („Live · Änderungen offen“ im Reiter **Formulare**) und wird dort veröffentlicht, nicht mehr mit der Seite; hatte die Seite sonst nichts offen, verschwindet ihr „Änderungen offen“. Für die veröffentlichte Fassung einer Seite entsteht dabei eine neue Version („Formular in den Bereich „Formulare“ übernommen“). Weicht eine Übersetzung in Feldern oder Texten ab, bekommt sie ein eigenes Formular („Kontakt (English)“) – veröffentlicht nur, wenn die Übersetzung live war, sonst als Entwurf. Globale Blöcke (live, wenn eine erreichbare Seite sie in ihrer veröffentlichten Fassung zeigt) und Vorlagen werden genauso umgestellt, alte Einsendungen bekommen ihr Formular. Lässt sich ein Element nicht umstellen, bleibt seine Seite unverändert (Hinweis im Protokoll); das Element wird mit seinen eigenen Feldern ausgeliefert und nimmt weiter an. Seiten aus dem Papierkorb werden beim Zurückholen umgestellt, Exportdateien aus Version 1.x beim Import, und holt jemand eine ältere Fassung zurück, stellt das Veröffentlichen sie wieder um.
 
 ### Seiten-Assistent (`ai-pages`)
 
@@ -801,7 +877,7 @@ docker compose up -d
 docker compose logs elysium     # Link zum Installations-Wizard
 ```
 
-Das Image `ghcr.io/schneewittchelchen/elysium-cms` (amd64 und arm64) startet den Server als unprivilegierten Benutzer mit `HOST=0.0.0.0`, `PORT=4000` und `ELYSIUM_DATA_DIR=/data`. Datenbank, Uploads und Sicherungen liegen im Volume `/data`. `ELYSIUM_PUBLIC_URL` in der `docker-compose.yml` auf die Adresse setzen, unter der das Backend erreichbar ist – dann zeigt auch der Wizard-Link dorthin. Eine Gesundheitsprüfung (`/api/meta`) ist eingebaut. Selbst bauen: `docker build -t elysium-cms .`
+Das Image `ghcr.io/schneewittchelchen/elysium-cms` (amd64 und arm64) startet den Server als unprivilegierten Benutzer mit `HOST=0.0.0.0`, `PORT=4000` und `ELYSIUM_DATA_DIR=/data`. Datenbank, Uploads und Sicherungen liegen im Volume `/data`. `ELYSIUM_PUBLIC_URL` in der `docker-compose.yml` auf die Adresse setzen, unter der das Backend erreichbar ist – dann zeigen auch der Wizard-Link und die Links in Mails dorthin. Die Vorgabe `http://localhost:4000` taugt für Mails nicht: Solche Links funktionieren nur auf dem Server selbst. Eine Gesundheitsprüfung (`/api/meta`) ist eingebaut. Selbst bauen: `docker build -t elysium-cms .`
 
 **Updates:** Im Container gibt es kein Update mit einem Klick (die Programmdateien gehören zum Image). Das Backend meldet neue Versionen trotzdem; aktualisiert wird mit `docker compose pull && docker compose up -d`. Migrationen laufen beim Start, die Datenbank wird vorher gesichert. Ob Elysium im Container läuft, erkennt es an `ELYSIUM_DOCKER=1` (im Image gesetzt) oder `/.dockerenv`.
 
@@ -814,6 +890,7 @@ Betreibe Elysium CMS hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik
 Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit die Bremse für Anmeldeversuche und die Limits pro Adresse umgehen):
 
 - Der Proxy muss `X-Forwarded-For` selbst setzen. Ein nacktes `proxy_pass` in nginx reicht den Header des Besuchers unverändert durch – dort `proxy_set_header X-Forwarded-For $remote_addr;` (und `X-Forwarded-Proto`/`X-Forwarded-Host`) ergänzen. Caddy und Traefik setzen ihn von sich aus.
+- Der Port darf nur über den Proxy erreichbar sein. Wer ihn von einer Adresse aus direkt erreicht, der Elysium CMS vertraut, kann sich jede Client-IP ausdenken – und damit die Drosselung der Anmeldung umgehen oder ein Konto durch erfundene Fehlversuche sperren. Mit Docker deshalb den Port nur lokal veröffentlichen (`127.0.0.1:4000:4000`), wenn der Proxy auf demselben Rechner läuft.
 - Können Rechner im selben privaten Netz den Port direkt erreichen (Intranet, VPN, Container-Netz), statt `true` genau den Proxy eintragen: `ELYSIUM_TRUST_PROXY=loopback` (Proxy auf demselben Rechner) oder seine Adresse.
 
 ### Umgebungsvariablen
@@ -827,8 +904,14 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
 | `ELYSIUM_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
 | `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
-| `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs und den Link zum Installations-Wizard im Log – in Produktion setzen |
+| `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs, Links in Mails und den Link zum Installations-Wizard im Log – in Produktion setzen |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name des Session-Cookies |
+| `ELYSIUM_SMTP_HOST` | – | Server für ausgehende Mails. Ist er gesetzt, kommen alle Werte für den Mail-Server und der Absender aus der Umgebung (siehe [E-Mail](#e-mail)) |
+| `ELYSIUM_SMTP_PORT` | `587` (`465` bei `tls`, `25` bei `none`) | Port des Mail-Servers |
+| `ELYSIUM_SMTP_SECURE` | `tls` bei Port 465, sonst `starttls` | `starttls`, `tls` oder `none` – `none` nur für einen lokalen Mail-Server |
+| `ELYSIUM_SMTP_USER` | – | Benutzername beim Mail-Server (weglassen, wenn er keine Anmeldung verlangt) |
+| `ELYSIUM_SMTP_PASSWORD` | – | Passwort beim Mail-Server |
+| `ELYSIUM_MAIL_FROM` | – | Absender: `cms@example.com` oder `Elysium <cms@example.com>` – nötig, sonst gilt der Mail-Versand als nicht eingerichtet |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` schaltet das Nachsehen nach neuen Versionen ab (keine Anfragen an GitHub) |
 | `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (z. B. `NODE_ENV=development npm run dev`); der Installer weist dann darauf hin |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
@@ -876,15 +959,100 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 
 ---
 
+## E-Mail
+
+Elysium CMS verschickt Mails für **„Passwort vergessen?“** auf der Anmeldeseite und für **Einladungen** – neue Benutzer bekommen einen Link und legen ihr Passwort selbst fest, niemand muss ein Passwort weitergeben. Dazu kann ein Admin einer Person einen Link zum Zurücksetzen schicken. Mit der Extension **Formulare** kommen außerdem Einsendungen per Mail (siehe [Formulare](#formulare-forms)). Ohne eingerichteten (oder bei ausgeschaltetem) Mail-Versand bleibt alles wie vorher: kein Link „Passwort vergessen?“, neue Benutzer werden mit Passwort angelegt, das Menü „⋯“ in der Benutzerliste bietet keine Mails an, und Einsendungen stehen nur im Backend.
+
+### Einrichten
+
+Unter **Einstellungen → E-Mail** (Recht „Einstellungen ändern“ zum Ansehen, für den Schalter „Mails senden“ und die Test-Mail; den Mail-Server und die Adresse für Links ändert nur ein Administrator – wer sie umstellt, bekäme sonst auch die Mails zum Zurücksetzen fremder Passwörter):
+
+| Feld | Bedeutung |
+|------|-----------|
+| Anbieter | Ein Versanddienst (**Resend**, **Brevo**, **Mailjet**) oder **Eigener Mail-Server**. Bei einem Versanddienst stehen Server, Port und Verschlüsselung fest – es fehlt nur sein Schlüssel (bei Brevo SMTP-Login und SMTP-Schlüssel, bei Mailjet API-Schlüssel und geheimer Schlüssel) |
+| Server für ausgehende Mails (SMTP), Port | Nur beim eigenen Mail-Server, z. B. `smtp.example.com` und `587` |
+| Verschlüsselung | Nur beim eigenen Mail-Server: **STARTTLS** (meist Port 587), **TLS** (meist 465) oder **Keine (nur lokal)** |
+| Benutzername, Passwort | Nur beim eigenen Mail-Server: Zugang beim Mail-Anbieter; beide leer lassen, wenn der Server keine Anmeldung verlangt. Zu einem Benutzernamen gehört ein Passwort – ohne lässt sich nicht speichern |
+| Absender-Adresse, Absender-Name | So erscheinen die Mails im Postfach; ohne Namen steht nur die Adresse da |
+| Adresse für Links | Wohin die Links in Mails führen, z. B. `https://cms.example.com` (siehe unten) |
+
+- **Mails senden:** Schalter oben im Reiter, speichert sofort (`PUT /api/admin/mail/enabled` `{ enabled }`, im Verlauf protokolliert). Aus heißt: Elysium CMS verschickt keine Mails – kein „Passwort vergessen?“, keine Einladungen, keine Links aus der Benutzerliste, keine Mails von Extensions wie den Formularen. Die Einstellungen bleiben gespeichert, nur die **Test-Mail** geht trotzdem, damit sich vor dem Einschalten prüfen lässt, ob alles ankommt. Gedacht z. B. für eine Staging-Kopie mit echten Konten, die keine Mails an echte Personen schicken darf. **Schon verschickte Links bleiben gültig** – zum Einlösen braucht es keinen Versand. Der Schalter gilt auch, wenn die Werte aus Umgebungsvariablen kommen, und lässt sich schon umlegen, bevor alles eingerichtet ist.
+- **Statuszeile:** „Eingerichtet“, „Über Umgebungsvariablen gesetzt“, „Ausgeschaltet“ (eingerichtet, aber **Mails senden** ist aus) „Noch nicht eingerichtet“ (nichts gespeichert) oder „Nicht eingerichtet – es fehlt: …“; kommen die Werte aus der Umgebung und fehlt etwas, nennt sie die fehlenden Variablen („Über Umgebungsvariablen gesetzt – es fehlt: ELYSIUM_MAIL_FROM …“). Eingerichtet heißt: Server, Absender-Adresse und Adresse für Links stehen fest, zu einem Benutzernamen ist ein Passwort gespeichert, und der Versand ist erlaubt (unverschlüsselt nur an einen lokalen Server, siehe unten). Ist zusätzlich **Mails senden** an, liefert `GET /api/meta` `mail: true`. Ob Mails wirklich ankommen, zeigt erst **Test-Mail an mich senden** – sie geht an die eigene Adresse, nennt die Adresse, zu der Links in Mails führen, und Ungespeichertes wird vorher gespeichert. Schlägt der Versand fehl, nennt die Meldung die Ursache (Anmeldung fehlgeschlagen, Server nicht erreichbar, Zertifikat ungültig, kein STARTTLS) und die Antwort des Mail-Servers; der ursprüngliche Fehler steht im Log des Servers.
+- **Passwort:** wird nie angezeigt und von der API nie zurückgegeben, der Reiter zeigt nur „gespeichert“. Leer lassen behält das gespeicherte. Wer den Server ändert, gibt das Passwort neu ein – das gespeicherte gilt nur für den Server, für den es eingegeben wurde.
+- **Anbieter:** Am einfachsten ist ein Versanddienst – Resend, Brevo und Mailjet haben einen kostenlosen Tarif, der für ein CMS meist reicht. Dort ein Konto anlegen, die eigene Domain bestätigen und den Schlüssel im Reiter einfügen; die Absender-Adresse muss zur bestätigten Domain gehören – sonst meldet die Test-Mail „Der Anbieter lehnt die Absender-Adresse ab“. Nur zum Ausprobieren bietet Resend die Absender-Adresse `onboarding@resend.dev`; sie erreicht allein die Adresse des eigenen Resend-Kontos. Gespeichert wird wie bei einem eigenen Mail-Server (`smtp.resend.com`, `smtp-relay.brevo.com`, `in-v3.mailjet.com`, Port 587, STARTTLS) – welcher Dienst gewählt ist, erkennt der Reiter am Server. Mit **Eigener Mail-Server** geht jeder Anbieter mit SMTP, z. B. Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace braucht es meist ein App-Passwort. Zum Ausprobieren fängt Mailpit alle Mails lokal ab (Port `1025`, Verschlüsselung „Keine“).
+- **Ohne Verschlüsselung** geht es nur zu einem lokalen Mail-Server: `localhost`, `127.0.0.1`, `::1` oder ein Name ohne Punkt (Docker-Dienst wie `mailpit`). Sonst gingen Passwort und Links im Klartext durchs Netz – das gilt auch für Werte aus der Umgebung: `ELYSIUM_SMTP_SECURE=none` mit einem fremden Server zählt als nicht eingerichtet, die Statuszeile sagt warum.
+- **Zeitlimits:** Verbindung 10 s, Senden 20 s. Beim Probelauf eines Updates werden keine Mails gesendet.
+- Im Verlauf stehen Änderungen an den Einstellungen, Test-Mails, Einladungen und Links vom Admin, ein über einen Link gesetztes Passwort und jede Mail, die nicht gesendet werden konnte (mit Grund).
+
+### Per Umgebungsvariablen
+
+Statt im Backend lassen sich die Werte für den Mail-Server als Umgebungsvariablen setzen (Docker, `.env`; Tabelle unter [Umgebungsvariablen](#umgebungsvariablen)):
+
+```bash
+ELYSIUM_SMTP_HOST=smtp.example.com
+ELYSIUM_SMTP_PORT=587
+ELYSIUM_SMTP_SECURE=starttls          # starttls, tls oder none
+ELYSIUM_SMTP_USER=cms@example.com
+ELYSIUM_SMTP_PASSWORD=…
+ELYSIUM_MAIL_FROM="Elysium <cms@example.com>"
+```
+
+**Ganz oder gar nicht:** Ist `ELYSIUM_SMTP_HOST` gesetzt, kommen alle Werte für den Mail-Server und der Absender aus der Umgebung, die Felder im Backend gelten nicht – kein Mischen Feld für Feld. Der Reiter zeigt die Werte dann schreibgeschützt an (das Passwort nie). Die Adresse für Links bleibt bearbeitbar, solange sie nicht ebenfalls aus der Umgebung kommt (`ELYSIUM_PUBLIC_URL`). Ein unbekannter Wert für `ELYSIUM_SMTP_SECURE` gilt wie keine Angabe, wird also nie zu „unverschlüsselt“.
+
+### Adresse für Links
+
+Links in Mails führen zu `<Adresse>/admin/reset?token=…` bzw. `<Adresse>/admin/invite?token=…`. Die Adresse ist `ELYSIUM_PUBLIC_URL`, sonst die gespeicherte **Adresse für Links** (vorgeschlagen: die Adresse, unter der der Reiter gerade offen ist). Sie kommt **nie aus der Anfrage** (Host-Header) – sonst könnte jemand „Passwort vergessen“ mit einem gefälschten Host auslösen und den Link samt Token auf seine eigene Domain umbiegen. Ohne Adresse gilt der Mail-Versand als nicht eingerichtet.
+
+Zeigt die Adresse auf `localhost` oder `127.0.0.1`, das Backend ist aber unter einer anderen Adresse geöffnet, warnt der Reiter: „Links in Mails zeigen auf localhost – ELYSIUM_PUBLIC_URL anpassen.“ (bzw. „… bitte die Adresse für Links anpassen.“, wenn sie im Reiter eingetragen ist) Das betrifft vor allem Docker: Die mitgelieferte `docker-compose.yml` setzt `ELYSIUM_PUBLIC_URL: http://localhost:4000`.
+
+### Passwort vergessen
+
+- Der Link „Passwort vergessen?“ unter dem Passwortfeld erscheint nur, wenn der Mail-Versand eingerichtet und eingeschaltet ist. Danach steht immer derselbe Satz da: „Wenn es ein Konto mit dieser Adresse gibt, ist eine E-Mail unterwegs. Der Link gilt eine Stunde.“
+- `POST /api/auth/forgot` `{ email }` antwortet **immer gleich** (`{ ok: true }`), ob es das Konto gibt oder nicht. Link anlegen und Mail senden laufen erst nach der Antwort – so verrät auch die Antwortzeit nichts. Ist der Mail-Versand nicht eingerichtet oder ausgeschaltet: `404`.
+- Die Adresse wird wie beim Anmelden behandelt (Leerzeichen am Rand und Groß-/Kleinschreibung zählen nicht). Eine Mail gibt es nur für bestehende, **aktive** Konten, in der Sprache der Oberfläche der Person (sonst Deutsch).
+- Der Link gilt **eine Stunde** und **nur einmal**. Pro Person gilt nur der neueste Link zum Zurücksetzen; ist die Mail mit einem neuen hinaus, gelten ältere nicht mehr (eine offene Einladung bleibt davon unberührt). Geht die neue Mail nicht hinaus, gilt der zuvor geschickte Link weiter.
+- **Bremse:** je Netz (IPv4-Adresse bzw. IPv6-/64) 5 Anfragen in 15 Minuten. Je Konto höchstens 1 Mail in 5 Minuten und 5 am Tag; weitere Anfragen werden still verworfen. Die Zähler je Konto liegen im Speicher, wie bei der Anmelde-Bremse – ein Neustart setzt sie zurück.
+- **Grenze dieser Lösung:** Die Bremse je Konto kann auch jemand anderes aufbrauchen, der für diese Adresse Links anfordert. Der zuletzt geschickte Link gilt dann trotzdem seine Stunde, und ein Admin kann jederzeit einen Link zum Zurücksetzen schicken – dafür gilt diese Bremse nicht.
+- Schlägt der Versand fehl, bleibt die Antwort dieselbe; der Fehler steht im Log und im Verlauf.
+
+### Neues Passwort über den Link
+
+- `GET /api/auth/link?token=…` prüft den Link, ohne ihn zu verbrauchen: Art, Name und angedeutete Adresse (`n***@example.com`), ob ein Passkey nötig ist, und die Sprache der Mail (`uiLanguage`). Abgelaufen oder benutzt: `410`.
+- Die Seite erscheint in der Sprache der Mail, solange sich der Browser noch keine Sprache gemerkt hat; die Anmeldeseite danach ebenso.
+- Die Seite fragt das neue Passwort zweimal ab (mindestens 10 Zeichen, nicht zu einfach – wie überall) und schickt es mit `POST /api/auth/link` `{ token, password }`. Wird der Link doppelt abgeschickt (Doppelklick, zwei Tabs), setzt nur der erste das Passwort, der zweite bekommt `410`.
+- Danach: Sperren nach Fehlversuchen sind aufgehoben, **alle Sitzungen der Person enden**, ihre Agent- und Preview-Tokens werden widerrufen, alle ihre offenen Links verfallen. Angemeldet wird **nicht** automatisch – es geht zur Anmeldeseite, die Adresse ist vorausgefüllt. Ist im selben Browser jemand anderes angemeldet, bleibt dessen Sitzung.
+- **Authenticator-App:** bleibt eingeschaltet. Bei der nächsten Anmeldung fragt Elysium CMS wie gewohnt nach dem Code – die Mail allein öffnet das Konto nicht.
+- **Passkeys:** Passkeys ersetzen Passwort und Code; sonst öffnete die Mail allein das Konto. Hat die Person mindestens einen Passkey, bestätigt sie das Zurücksetzen deshalb zusätzlich mit einem davon. Ohne gültige Bestätigung ändert sich nichts, und der Link gilt bis zum Ablauf weiter. Ist der Passkey verloren, setzt ein Admin den Anmeldeschutz zurück (Benutzerliste → „Anmeldeschutz zurücksetzen“, oder `npm run cli -- reset-2fa`); danach klappt das Zurücksetzen ohne Passkey. Die Seite sagt das auch.
+- Abgelaufene oder benutzte Links zeigen eine klare Meldung, beim Zurücksetzen mit **Neuen Link anfordern**, bei Einladungen mit der Bitte um eine neue Einladung.
+- Ein neues Passwort im Profil, vom Admin oder per `npm run cli -- reset-password` macht offene Links zum Zurücksetzen ebenfalls ungültig, eine neue E-Mail-Adresse alle offenen Links.
+
+### Einladungen
+
+- Beim Anlegen eines Benutzers wählt der Admin **Einladung per E-Mail** (vorausgewählt, wenn der Mail-Versand eingerichtet und eingeschaltet ist; sonst nicht angeboten) oder **Passwort festlegen**. Mit Einladung bekommt die Person einen Link, der **7 Tage** gilt, und legt ihr Passwort selbst fest. Die Mail nennt, wer einlädt, und kommt in der für die Person gewählten Sprache (sonst in der des einladenden Admins). Als Sprache ist beim Anlegen die des Admins vorgewählt.
+- API: `POST /api/admin/users` mit `invite: true` statt `password`. Die Antwort enthält `mailSent` und bei einem Fehler `mailError`. **Schlägt der Versand fehl, bleibt das Konto bestehen** – die Einladung lässt sich erneut senden.
+- Bis zur Annahme kann sich die Person **nicht anmelden**; die Anmeldung antwortet wie bei einer unbekannten Adresse, auch in derselben Zeit. In der Benutzerliste steht **Eingeladen** bzw. **Einladung abgelaufen**.
+- **Einladung erneut senden** (Menü „⋯“, `POST /api/admin/users/:id/invite`): neuer Link; ist die Mail hinaus, gilt der alte nicht mehr, schlägt der Versand fehl, gilt er weiter. Geht nur, solange die Person weder Passwort noch Passkey hat.
+- **Eingeladene zählen nicht als aktive Administratoren.** Der letzte aktive Administrator kann sich also nicht deaktivieren oder herabstufen, nur weil eine Einladung für einen weiteren Admin offen ist.
+- Ein deaktiviertes Konto lässt sich einladen, um es vorzubereiten: Die Person legt ihr Passwort fest, anmelden kann sie sich erst nach der Freischaltung – Mail und Seite sagen das.
+- **Neue E-Mail-Adresse:** Ändert ein Admin die Adresse, werden offene Links der Person ungültig – wer die alte Adresse liest, kann kein Passwort mehr festlegen. Danach die Einladung erneut senden.
+- Legt der Admin selbst ein Passwort fest, ist die Einladung erledigt.
+
+### Link zum Zurücksetzen (vom Admin)
+
+Im Menü „⋯“ einer Person: **Link zum Zurücksetzen** (`POST /api/admin/users/:id/reset-link`, Recht „Benutzer verwalten“, dieselben Prüfungen wie beim Bearbeiten, also auch Seitenbereiche). Die Person bekommt dieselbe Mail wie bei „Passwort vergessen“ – gültig eine Stunde, nur einmal, mit Passkey-Bestätigung wie oben. Das ist die bessere Wahl, als selbst ein Passwort festzulegen und weiterzugeben; das geht aber weiterhin. Nicht für das eigene Konto (das Passwort ändert man im Profil) und nicht für Eingeladene (dort: Einladung erneut senden). Die Bremse je Konto gilt hier nicht, wohl aber höchstens 10 Anfragen pro Minute.
+
+---
+
 ## Sicherheit – was eingebaut ist
 
 - **Passwörter** mit scrypt gehasht; mind. 10 Zeichen. Fehlversuche bremsen zuerst nur den Absender, das Konto wird erst bei verteiltem Raten gesperrt (siehe „Anmeldung“ unten; Zähler atomar, auch bei parallelen Anfragen); Login ist zusätzlich rate-limitiert – wie alle begrenzten Routen je IPv4-Adresse bzw. IPv6-/64-Netz. Unbekannte E-Mails, falsche Passwörter und gesperrte Konten bekommen dieselbe Antwort in derselben Zeit – man kann nicht herausfinden, welche Konten existieren.
 - **Sessions** als zufälliger Token in einem `httpOnly`, `SameSite=Strict`-Cookie (über HTTPS mit `__Host-`-Präfix, damit keine Nachbar-Subdomain ein Cookie unterschieben kann); in der Datenbank liegt nur der SHA-256-Hash. Ablauf nach 12 h Inaktivität bzw. spätestens 7 Tagen. Passwortwechsel beendet alle anderen Sessions und widerruft die Agent- und Preview-Tokens des Kontos (ebenso Neusetzen des Passworts, Zurücksetzen des Anmeldeschutzes, Einschalten der Authenticator-App und Entfernen eines Passkeys); einen Token anzulegen braucht das aktuelle Passwort. Läuft die Anmeldung ab, während ein Editor ungespeicherte Änderungen hat, bleibt die Seite stehen: Ein Dialog bietet an, sich in einem neuen Tab neu anzumelden und danach zu speichern (oder zu verwerfen). Beim Schließen oder Neuladen eines Tabs mit ungespeicherten Änderungen fragt der Browser nach.
+- **Links aus Mails** (Passwort vergessen, Einladungen): 32 zufällige Bytes, in der Datenbank nur als SHA-256-Hash; gelten eine Stunde bzw. 7 Tage, nur einmal, und nur der neueste je Person und Art (Zurücksetzen bzw. Einladung). Die Adresse im Link kommt nie aus dem Host-Header der Anfrage. „Passwort vergessen“ verrät weder durch Antwort noch durch Antwortzeit, ob es ein Konto gibt. Die Mail allein öffnet kein geschütztes Konto: Nach dem Zurücksetzen fragt die Anmeldung weiter nach dem Code der Authenticator-App, und Konten mit Passkey bestätigen das Zurücksetzen mit einem davon (siehe [E-Mail](#e-mail)).
 - **Anmeldeschutz (freiwillig je Konto):** zweiter Faktor per Authenticator-App (TOTP; jeder Code gilt einmal, falsche Codes zählen wie falsche Passwörter, Wiederherstellungscodes liegen nur als Hash in der Datenbank) und Passkeys (WebAuthn, immer mit Prüfung der Person am Gerät, gebunden an die Adresse des Backends – eine nachgebaute Anmeldeseite unter fremder Adresse bekommt keine gültige Antwort). Einrichten und Entfernen brauchen das aktuelle Passwort. Das Geheimnis der Authenticator-App steht in der Datenbank (und damit in Sicherungen) – die Datei ist nur für den Dienst lesbar.
 - **KI-Agenten (MCP):** nur mit Agent-Token; der Agent hat genau die Rechte des Kontos hinter dem Token, alle Prüfungen laufen über dieselben Routen wie in der Oberfläche. Webseiten fremder Adressen werden abgewiesen.
 - **CSRF-Schutz:** Zustandsändernde Admin-Requests brauchen den Header `X-Requested-With: elysium`, den fremde Seiten ohne CORS-Freigabe nicht setzen können.
 - **Rechte** werden serverseitig bei jedem Request geprüft; Schutz gegen Rechteausweitung (siehe Rollen). Was öffentlich sichtbar wird, entscheidet nur, wer veröffentlichen darf – auch Umwandeln in Ordner oder Verschieben veröffentlichter Seiten in andere Bereiche. Preview-Tokens (zeigen Entwürfe) gibt es nur mit Leserecht auf Seiten.
-- **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Der Seitenbaum ist höchstens 60 Ebenen tief.
+- **Seitenbereiche** gelten überall: Wer auf Teilbäume beschränkt ist, kann die Startseite nicht wechseln, sieht in der Vorschau-Suche außerhalb nur Veröffentlichtes und kann Rollen nur ändern, wenn er alle Personen mit dieser Rolle auch direkt bearbeiten dürfte. Die Einschränkung lässt sich nicht abstreifen: Rollen ändern oder löschen und Konten verwalten geht nur, solange dadurch niemand – auch man selbst – einen größeren Bereich bekommt als den eigenen. Titel von Seiten außerhalb des Bereichs nennen weder die Qualitätsprüfung noch die Besucherzahlen, solange die Seite nicht öffentlich ist. Der Seitenbaum ist höchstens 60 Ebenen tief.
 - **Preview-Token** gelten nur, solange das Konto, das sie angelegt hat, selbst alle Entwürfe sehen dürfte: aktiv, mit dem Recht „Seiten ansehen“ und ohne Beschränkung auf Seitenbereiche. Sonst zeigen seine Token keine Entwürfe mehr (dann einen neuen anlegen).
 - **Ausgehende Anfragen** (Webhooks, Benachrichtigungen von Extensions über `ctx.post`) erreichen im Produktivbetrieb keine internen Adressen. Geprüft wird die Adresse, zu der die Verbindung tatsächlich aufgebaut wird (auch IPv6-Schreibweisen mit eingebetteter IPv4-Adresse); Weiterleitungen werden nicht verfolgt. Extensions sollten für im Backend einstellbare Adressen `ctx.post` statt `fetch` verwenden.
 - **Bild-Varianten** sind begrenzt: pro Bild 60 Varianten bzw. 48 MB, alle zusammen 2 GB – verdrängt wird, was am längsten niemand abgerufen hat. Pro Bild weichen zuerst die Varianten des Anschlusses (IP-Adresse bzw. IPv6-/64-Netz), der die meisten davon erzeugt hat: Wer mit Unsinnsgrößen flutet, verdrängt seine eigenen, nicht die Größen der Website.
@@ -892,12 +1060,15 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Fotos** werden ohne Standort gespeichert: GPS- und Ortsangaben (EXIF und XMP) in JPG, PNG, WebP und AVIF entfernt Elysium CMS beim Hochladen – ohne das Bild neu zu kodieren, Animationen, Ausrichtung und andere Angaben (Kamera, Urheber) bleiben. Nicht bereinigt werden GIF und MP4 (Videos vom Handy können einen Aufnahmeort enthalten). Bilder, die vor 0.6.1 hochgeladen wurden (außer JPEG-EXIF), können noch einen Standort enthalten: `npm run cli -- strip-locations` bereinigt sie nachträglich (Browser und CDN können die alte Fassung noch eine Weile ausliefern; ältere Sicherungen behalten die alten Dateien) – oder die Bilder neu hochladen. Präparierte oder sehr ungewöhnlich aufgebaute Bilder, die sich nicht in vertretbarer Zeit prüfen lassen, werden abgelehnt.
 - **Hochkant-Fotos:** Breite und Höhe gelten so, wie das Bild angezeigt wird (EXIF-Ausrichtung bzw. Drehung in AVIF); Zuschnitte folgen dem Fokuspunkt. Bis 0.6.0 gespeicherte Maße werden beim ersten Start einmal richtiggestellt.
 - **Extensions:** Einstellungen ändern und Aufgaben von Hand starten darf nur, wer neben „Extensions verwalten“ auch die Rechte hat, die die Extension selbst vergibt. Antworten von Extension-Routen werden nicht zwischengespeichert, solange die Extension das nicht selbst festlegt.
+- **Übersetzte Adressen** sind je Sprache eindeutig – geprüft wird so, wie Besucher sie bekommen: Ein Entwurf einer Übersetzung kann nicht verdecken, dass eine Seite die Adresse einer anderen belegt.
+- **Anfragen**, deren Inhalt nicht innerhalb von fünf Minuten vollständig ankommt, werden beendet.
 - **Weiterleitungen:** Wer auf Seitenbereiche beschränkt ist, sieht und legt nur Weiterleitungen zu Seiten in seinem Bereich an.
 - **Import „Ersetzen“** legt vorher automatisch eine Sicherung an.
 - **Dateirechte:** Die Datenbank (samt -wal/-shm) ist nur für den Benutzer lesbar, unter dem Elysium CMS läuft (0600).
 - **Caching:** Antworten mit Token oder Session sind `private, no-store` mit `Vary: Authorization, Cookie` – nichts Geschütztes landet in einem CDN.
 - **Geheime Extension-Einstellungen** (z. B. Webhook-Secret) verlassen den Server nie im Klartext („secret“ gibt es nur für Felder der obersten Ebene). Mit `secretFor: ['via', 'baseUrl']` gehört ein Geheimnis zu anderen Einstellungen: Ändert sich eine davon, wird es nicht weiterverwendet, sondern neu verlangt. In eigenen Routen filtert `pageAllowed(req, pageId)` nach den Seitenbereichen des Benutzers.
 - **Eingaben** werden mit Zod bzw. gegen die Felddefinitionen validiert; unbekannte Felder werden verworfen. Richtext wird gegen eine Whitelist neu aufgebaut, `javascript:`-Links fliegen raus.
+- **Dateien sind über ihre Adresse öffentlich:** Was unter `/uploads/…` liegt, ist für jeden abrufbar, der die Adresse kennt – auch wenn die Datei nur auf einer unveröffentlichten Seite steht oder die Auslieferung auf Tokens umgestellt ist. Geschützt sind Dateien allein durch ihren zufälligen, nicht erratbaren Namen. Wirklich Vertrauliches gehört deshalb nicht in die Medien.
 - **Einbetten:** Hochgeladene Dateien (z. B. ein PDF unter `/uploads/…`) darf jede Website in `<iframe>`, `<embed>` oder `<object>` einbetten; für das Backend selbst bleibt Einbetten verboten (`frame-ancestors 'none'`).
 - **Uploads:** Dateityp wird an den Bytes erkannt, nicht an der Endung. Erlaubt: JPG, PNG, GIF, WebP, AVIF, PDF, MP4. SVG ist bewusst gesperrt. Zufällige Dateinamen, `nosniff`-Header. Bilder über 50 Megapixel werden abgelehnt (Dekompressionsbomben); Bild-Varianten sind in Anzahl, Tempo und Parallelität begrenzt.
 - **Live-Vorschau:** Der Vorschau-Rahmen läuft in einer Sandbox und kann das Backend-Fenster nicht umleiten; Links zu fremden Adressen werden im Editor nicht geöffnet. Wichtig zu wissen: Das eingestellte Frontend ist für die Vorschau vertrauenswürdig – Skripte dort sehen die Entwürfe der geöffneten Seite und können Texte ändern (nicht veröffentlichen). Trag also nur Frontends ein, die du kontrollierst. Die Bridge im Frontend nimmt Inhalte nur vom Editor des Backends an, von dem `bridge.js` geladen wurde, und schickt Eingaben nur dorthin. Bettet eine fremde Website dein Frontend ein, bleibt die Bridge passiv. Liegt der Editor unter einer anderen Adresse als das Skript: `<script src="/bridge.js" data-admin-origin="https://cms.example.com">`.
@@ -970,8 +1141,9 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 | Arbeitsstand vs. Live, Versionen & Wiederherstellen, Konflikterkennung, Datensätze mit Verweis-Feld | ✅ |
 | Statistiken ohne Cookies (Besucher, Aufrufe, meistbesuchte Seiten, Herkunft) | ✅ |
 | KI: Seiten anlegen, füllen und übersetzen (Claude, Codex, OpenAI, Gemini, andere), Oberfläche in acht Sprachen, Elemente je Sprache | ✅ |
+| E-Mail per SMTP: „Passwort vergessen“, Einladungen, Link zum Zurücksetzen vom Admin | ✅ |
 
-Noch nicht drin (gute nächste Schritte): „Passwort vergessen“ per E-Mail, mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
+Noch nicht drin (gute nächste Schritte): mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
 
 ## Lizenz
 

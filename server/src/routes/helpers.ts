@@ -11,7 +11,7 @@ export const passwordSchema = z
   .max(200, 'Höchstens 200 Zeichen')
   .refine((v) => new Set(v).size >= 5, 'Das Passwort ist zu einfach');
 
-export const emailSchema = z.email('Ungültige E-Mail-Adresse').max(200).transform((v) => v.toLowerCase());
+export const emailSchema = z.email('Ungültige E-Mail-Adresse').max(200, 'Höchstens 200 Zeichen').transform((v) => v.toLowerCase());
 
 /** Hinter einem TLS-Proxy ohne ELYSIUM_TRUST_PROXY sieht der Server nur http – die öffentliche URL verrät https */
 const isSecure = (req: FastifyRequest) => req.protocol === 'https' || (process.env.ELYSIUM_PUBLIC_URL ?? '').startsWith('https://');

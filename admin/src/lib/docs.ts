@@ -55,8 +55,17 @@ export function buildDocs(origin: string): DocChapter[] {
           lead: 'Das Menü links, von oben nach unten.',
           blocks: [
             { table: [['Übersicht', 'was zuletzt geändert wurde und was noch nicht live ist'], ['Seiten', 'Seitenbaum und Inhalte als Liste'], ['Visuell bearbeiten', 'direkt in der Website arbeiten'], ['Datensätze', 'Sammlungen wie Produkte oder Team'], ['Bausteine', 'Inhaltstypen, Vorlagen und globale Blöcke'], ['Medien', 'Bilder und Dateien'], ['Weiterleitungen', 'alte Adressen umleiten'], ['Veröffentlichungen', 'mehrere Seiten gemeinsam online stellen – sofort oder zum Termin'], ['Qualitätssicherung', 'Qualität prüfen: tote Links, fehlende Angaben, vergessene Platzhalter'], ['Statistiken', 'wie die Website besucht wird: Besucher, Seiten, Herkunft, Geräte, Ereignisse'], ['Papierkorb', 'Gelöschtes zurückholen']] },
-            { p: 'Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · KI · API-Zugriff · Extensions · Update).' },
+            { p: 'Was zusammengehört, teilt sich einen Menüpunkt – die Reiter stehen oben in der Ansicht: **Bausteine** (Inhaltstypen · Vorlagen · Globale Blöcke), **Benutzer** (Benutzer · Rollen), **Einstellungen** (Allgemein · E-Mail · KI · API-Zugriff · Extensions · Update).' },
             { p: 'Dein eigenes Konto – Name, Passwort, Anmeldeschutz und die **Sprache der Oberfläche** – erreichst du unten links über deinen Namen.' },
+          ],
+        },
+        {
+          title: 'Führungen',
+          lead: 'Kurze Rundgänge, die an Ort und Stelle zeigen, was wofür da ist.',
+          blocks: [
+            { p: 'Neue Benutzer werden auf der **Übersicht** begrüßt und bekommen eine Führung durch die Oberfläche angeboten. Beim ersten Besuch eines Bereichs – etwa **Seiten**, **Visuell bearbeiten** oder **Medien** – wird unten rechts dessen Führung angeboten. Sie hebt nacheinander hervor, worum es geht, und erklärt es in ein, zwei Sätzen.' },
+            { table: [['Führung ansehen', 'unter **Mein Konto** – jederzeit, auch noch einmal'], ['Führung beenden', 'mit dem × oder der Esc-Taste'], ['Keine Angebote mehr', 'im Angebot „Keine Führungen mehr anbieten“ wählen – oder unter **Mein Konto** ausschalten']] },
+            { note: 'Nach einem Update auf diese Version bekommen nur neue Benutzer die Angebote. Wer schon ein Konto hatte, schaltet sie unter **Mein Konto** ein.' },
           ],
         },
         {
@@ -204,6 +213,37 @@ export function buildDocs(origin: string): DocChapter[] {
           title: 'Seitenbereiche',
           lead: 'Zum Beispiel: Das Karriere-Team arbeitet nur unter „/karriere“.',
           blocks: [{ p: 'Wer nur Rollen mit Seitenbereich hat, sieht im Baum nur diese Bereiche. Das gilt durchgängig – auch für Weiterleitungen, Kommentare, Kennzahlen und KI-Agenten mit seinem Token.' }],
+        },
+        {
+          title: 'Einladen und Passwort vergessen',
+          lead: 'Sobald unter **Einstellungen → E-Mail** der Mail-Versand eingerichtet ist.',
+          blocks: [
+            {
+              table: [
+                ['Einladung per E-Mail', 'Beim Anlegen einer Person: Sie bekommt einen Link und legt ihr Passwort selbst fest. Der Link gilt 7 Tage.'],
+                ['Eingeladen', 'Die Person hat ihr Passwort noch nicht festgelegt und kann sich noch nicht anmelden.'],
+                ['Einladung abgelaufen', 'Im Menü „⋯“ auf **Einladung erneut senden** – der alte Link gilt dann nicht mehr.'],
+                ['Link zum Zurücksetzen', 'Im Menü „⋯“: Die Person bekommt einen Link und legt ein neues Passwort fest.'],
+                ['Passwort vergessen?', 'Auf der Anmeldeseite fordert jede Person selbst einen Link an. Er gilt eine Stunde und funktioniert nur einmal.'],
+              ],
+            },
+          ],
+          more: {
+            label: 'Gut zu wissen',
+            blocks: [
+              {
+                list: [
+                  'Ohne eingerichteten Mail-Versand bleibt alles wie bisher: Du legst das Passwort selbst fest, und die Anmeldeseite zeigt kein „Passwort vergessen?“.',
+                  'Ist eine Einladung nicht angekommen, bleibt das Konto trotzdem bestehen. Schick sie über das Menü „⋯“ noch einmal.',
+                  'Es gilt immer nur der neueste Link dieser Art. Änderst du die E-Mail-Adresse einer Person, gilt auch dieser nicht mehr.',
+                  'Mit dem neuen Passwort ist die Person überall abgemeldet. Nutzt sie eine Authenticator-App, fragt die Anmeldung danach weiter nach dem Code.',
+                  'Hat die Person einen Passkey, bestätigt sie das neue Passwort damit. Ist der Passkey weg, setzt du zuerst ihren Anmeldeschutz zurück.',
+                  'Deaktivierte Konten bekommen bei „Passwort vergessen?“ keine Mail. Wer eingeladen ist, aber noch deaktiviert, legt sein Passwort fest und kann sich anmelden, sobald du das Konto freischaltest.',
+                  'Bei „Passwort vergessen?“ geht an eine Adresse höchstens alle 5 Minuten eine Mail, 5 am Tag. Fordert jemand anderes Links für diese Adresse an, kann die Grenze schon erreicht sein. Der zuletzt geschickte Link gilt trotzdem eine Stunde, und über **Link zum Zurücksetzen** kannst du jederzeit einen neuen schicken.',
+                ],
+              },
+            ],
+          },
         },
         {
           title: 'Gesperrt oder Gerät verloren',
@@ -628,7 +668,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Mitgeliefert',
           lead: 'Vier Extensions als Beispiel und zum Benutzen.',
-          blocks: [{ table: [['Formulare', 'Element „Formular“ samt Einsendungen im Backend'], ['Webhooks', 'Änderungen an fremde Adressen melden'], ['Seiten-Assistent', 'KI, die Seiten anlegt, füllt und übersetzt – eingerichtet unter Einstellungen → KI'], ['Lesezeit', 'kleines Beispiel: rechnet die Lesezeit einer Seite aus']] }],
+          blocks: [{ table: [['Formulare', 'Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend'], ['Webhooks', 'Änderungen an fremde Adressen melden'], ['Seiten-Assistent', 'KI, die Seiten anlegt, füllt und übersetzt – eingerichtet unter Einstellungen → KI'], ['Lesezeit', 'kleines Beispiel: rechnet die Lesezeit einer Seite aus']] }],
         },
         {
           title: 'KI einrichten',
@@ -673,7 +713,7 @@ export function buildDocs(origin: string): DocChapter[] {
           title: 'Formulare im Frontend',
           lead: 'Abgeschickt wird direkt an Elysium CMS.',
           blocks: [{ code: `POST ${origin}/api/ext/forms/submit/<element-id>\n\n{ "values": ["Ada", "ada@example.com"], "website": "", "elapsedMs": 8200 }` }],
-          more: { label: 'Die drei Angaben', blocks: [{ table: [['values', 'die Antworten, in der Reihenfolge der Felder'], ['website', 'unsichtbares Feld gegen Spam – muss leer bleiben'], ['elapsedMs', 'Zeit seit dem Laden des Formulars in Millisekunden (Pflicht)']] }] },
+          more: { label: 'Die Angaben', blocks: [{ table: [['values', 'die Antworten, in der Reihenfolge der Felder'], ['website', 'unsichtbares Feld gegen Spam – muss leer bleiben'], ['elapsedMs', 'Zeit seit dem Laden des Formulars in Millisekunden (Pflicht)'], ['lang', 'Sprache der Seite – auf mehrsprachigen Websites empfohlen']] }] },
         },
       ],
     },
@@ -682,7 +722,7 @@ export function buildDocs(origin: string): DocChapter[] {
       title: 'Betrieb',
       icon: 'server',
       audience: 'Betrieb',
-      intro: 'Terminal, Server-Einstellungen, Docker, Sicherungen.',
+      intro: 'Terminal, Server-Einstellungen, E-Mail, Docker, Sicherungen.',
       summary: ['Alles Wichtige geht auch ohne Browser: `npm run cli -- <befehl>`.', 'Elysium CMS sichert täglich Datenbank und Dateien.', 'Hinter einem Proxy `ELYSIUM_PUBLIC_URL` und `ELYSIUM_TRUST_PROXY` setzen.', 'Mit Docker: `docker compose pull && docker compose up -d` holt die neue Version.'],
       sections: [
         {
@@ -700,8 +740,35 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Einstellungen des Servers',
           lead: 'Als Umgebungsvariablen oder in einer `.env` im Projektordner.',
-          blocks: [{ table: [['HOST, PORT', 'Adresse und Port (Standard: 127.0.0.1:4000)'], ['ELYSIUM_PUBLIC_URL', 'öffentliche Adresse – nötig für Passkeys hinter einem Proxy und für CDN-Caching'], ['ELYSIUM_TRUST_PROXY', 'welchem Proxy geglaubt wird, z. B. `loopback`'], ['ELYSIUM_DATA_DIR', 'Ordner für Datenbank, Uploads und Sicherungen']] }],
+          blocks: [{ table: [['HOST, PORT', 'Adresse und Port (Standard: 127.0.0.1:4000)'], ['ELYSIUM_PUBLIC_URL', 'öffentliche Adresse – nötig für Passkeys hinter einem Proxy, für CDN-Caching und für Links in Mails'], ['ELYSIUM_TRUST_PROXY', 'welchem Proxy geglaubt wird, z. B. `loopback`'], ['ELYSIUM_DATA_DIR', 'Ordner für Datenbank, Uploads und Sicherungen']] }],
           more: { label: 'Hinter einem Reverse Proxy', blocks: [{ p: '`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen.' }] },
+        },
+        {
+          title: 'E-Mail einrichten',
+          lead: 'Unter **Einstellungen → E-Mail** – für „Passwort vergessen?“, Einladungen und Einsendungen aus Formularen.',
+          blocks: [
+            {
+              steps: [
+                'Bei **Anbieter** einen Versanddienst wählen: Resend, Brevo oder Mailjet. Alle drei haben einen kostenlosen Tarif, der für ein CMS meist reicht.',
+                'Beim Dienst ein Konto anlegen und die eigene Domain bestätigen – der Reiter zeigt die Schritte und führt dorthin.',
+                'Den Schlüssel des Dienstes einfügen.',
+                'Absender-Adresse und Absender-Name festlegen – so erscheinen die Mails im Postfach. Die Adresse muss zur bestätigten Domain gehören.',
+                '**Adresse für Links** prüfen: Dort führen die Links in den Mails hin. Vorgeschlagen ist die Adresse, unter der du das Backend gerade geöffnet hast.',
+                'Auf **Test-Mail an mich senden** klicken. Kommt die Mail bei dir an, ist alles bereit.',
+              ],
+            },
+            { p: 'Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.' },
+            { p: 'Die Zeile oben im Reiter zeigt, ob der Mail-Versand eingerichtet ist – oder was noch fehlt.' },
+            { p: 'Mit **Mails senden** schaltest du den Versand aus, ohne etwas zu löschen – zum Beispiel auf einer Staging-Kopie, die keine Mails an echte Personen schicken darf. Schon verschickte Links funktionieren weiter, und die Test-Mail geht trotzdem.' },
+          ],
+          more: {
+            label: 'Für den Betrieb',
+            blocks: [
+              { p: 'Alles lässt sich auch als Umgebungsvariablen festlegen (Docker, `.env`). Ist `ELYSIUM_SMTP_HOST` gesetzt, kommen alle Werte für den Mail-Server von dort, und der Reiter zeigt sie nur an.' },
+              { code: `ELYSIUM_SMTP_HOST=smtp.example.com\nELYSIUM_SMTP_PORT=587\nELYSIUM_SMTP_SECURE=starttls\nELYSIUM_SMTP_USER=cms@example.com\nELYSIUM_SMTP_PASSWORD=…\nELYSIUM_MAIL_FROM="Elysium <cms@example.com>"`, title: 'Umgebungsvariablen' },
+              { p: 'Ist `ELYSIUM_PUBLIC_URL` gesetzt, führen die Links in Mails dorthin. Zeigt die Adresse auf localhost, funktionieren die Links nur auf dem Server selbst – der Reiter warnt dann.' },
+            ],
+          },
         },
         {
           title: 'Mit Docker betreiben',
