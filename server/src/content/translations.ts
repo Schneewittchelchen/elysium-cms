@@ -92,24 +92,36 @@ export class TranslationService {
     })();
   }
 
+  /** Ohne Übersetzung gilt wieder die Adresse der Standardsprache – auch die darf keiner anderen Seite gehören */
   deletePage(pageId: number, lang: string) {
-    this.db.prepare('DELETE FROM page_translations WHERE page_id = ? AND lang = ?').run(pageId, lang);
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM page_translations WHERE page_id = ? AND lang = ?').run(pageId, lang);
+      this.assertUniquePaths(lang, this.pages.subtreeIds(pageId));
+    })();
   }
 
-  /** Doppelte Pfade innerhalb einer Sprache verhindern. */
+  /**
+   * Doppelte Pfade innerhalb einer Sprache verhindern – in beiden Sichten, die es gibt: mit allen Übersetzungen (Vorschau,
+   * und der Stand, sobald Entwürfe online gehen) und nur mit den veröffentlichten, wie Besucher sie bekommen. Dort gilt
+   * für einen Entwurf die Adresse der Standardsprache; wer nur die erste Sicht prüft, übersieht, dass eine Seite so die
+   * Adresse einer fremden Übersetzung belegt.
+   */
   assertUniquePaths(lang: string, affectedIds: number[]) {
     const pages = this.pages.all();
-    const paths = this.paths(lang, false, () => true, pages);
     const affected = new Set(affectedIds);
-    const owners = new Map<string, number>();
-    for (const p of pages) {
-      if (p.kind === 'folder') continue;
-      const path = paths.get(p.id)!;
-      const other = owners.get(path);
-      if (other !== undefined && (affected.has(p.id) || affected.has(other))) {
-        throw conflict(`Der Pfad „${path}“ ist in dieser Sprache bereits belegt.`, { path });
+    const views: ((t: PageTranslation) => boolean)[] = [() => true, (t) => t.status === 'published'];
+    for (const usable of views) {
+      const paths = this.paths(lang, false, usable, pages);
+      const owners = new Map<string, number>();
+      for (const p of pages) {
+        if (p.kind === 'folder') continue;
+        const path = paths.get(p.id)!;
+        const other = owners.get(path);
+        if (other !== undefined && (affected.has(p.id) || affected.has(other))) {
+          throw conflict(`Der Pfad „${path}“ ist in dieser Sprache bereits belegt.`, { path });
+        }
+        owners.set(path, p.id);
       }
-      owners.set(path, p.id);
     }
   }
 

@@ -19,6 +19,7 @@ import { WEBHOOK_EVENTS } from '../core/webhooks';
 import { widgetViewSchema } from './modules';
 import { assertExportSize, exportContent, importContent } from '../content/transfer';
 import { parseId } from './helpers';
+import { visitScope } from './visits';
 import { currentPasswordCheck } from './auth';
 import { APP_VERSION } from '../lib/version';
 
@@ -253,10 +254,9 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       sizes: ['s', 'm'],
       allowed: (auth) => auth.can('stats.view'),
       data: (req) => {
-        const mounts = authOf(req).user.pageMounts;
-        const s = ctx.visits.summary('30d');
         // In den Editor führt nur, was im eigenen Bereich liegt – die Zahlen der öffentlichen Website sieht jeder
-        return { hasData: s.hasData, pages: s.pages.slice(0, 6).map((p) => ({ ...p, pageId: p.pageId !== null && ctx.pages.isWithin(p.pageId, mounts) ? p.pageId : null })) };
+        const s = ctx.visits.summary('30d', new Date(), visitScope(ctx, authOf(req).user.pageMounts));
+        return { hasData: s.hasData, pages: s.pages.slice(0, 6) };
       },
     },
     {

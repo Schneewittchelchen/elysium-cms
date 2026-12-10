@@ -1890,5 +1890,6 @@
  "Tipp ein, was du suchst. Die Suche bringt dich direkt zu einer Seite oder in einen Bereich.": "Scrivi quello che cerchi. La ricerca ti porta direttamente a una pagina o a un’area.",
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "Modelli da riutilizzare e blocchi presenti su più pagine. Un blocco così lo modifichi in un solo punto ed è aggiornato ovunque.",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "Se non sai come andare avanti: qui trovi spiegato passo dopo passo come si fa.",
- "Neuer Datensatz": "Nuovo record"
+ "Neuer Datensatz": "Nuovo record",
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Solo un amministratore può modificare il server di posta e l’indirizzo per i link."
 }

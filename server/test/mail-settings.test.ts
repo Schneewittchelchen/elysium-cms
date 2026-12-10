@@ -259,6 +259,25 @@ describe('mail settings API', () => {
     expect((await get(t, '')).statusCode).toBe(401);
   });
 
+  it('changing the mail server or the address for links needs an administrator', async () => {
+    t = await createTestApp({ mail: 'capture', config: { publicUrl: undefined } });
+    await put(t, BODY);
+    const role = (await t.req({ method: 'POST', url: '/api/admin/roles', payload: { name: 'Einstellungen', permissions: ['settings.manage'] }, cookie: t.token })).json() as { id: number };
+    await t.req({ method: 'POST', url: '/api/admin/users', payload: { name: 'Sam Settings', email: 'sam@example.com', password: 'auch-geheim-456', roleIds: [role.id] }, cookie: t.token });
+    const sam = await t.login('sam@example.com', 'auch-geheim-456');
+    // Wer den Mail-Server oder die Adresse für Links umstellt, bekäme die Mail zum Zurücksetzen des Admin-Passworts
+    const moved = await put(t, { ...BODY, host: 'smtp.angreifer.example', password: 'x-geheim-123456' }, sam);
+    expect(moved.statusCode).toBe(403);
+    expect((moved.json() as { message: string }).message).toMatch(/Administrator/);
+    expect((await put(t, { ...BODY, baseUrl: 'https://angreifer.example' }, sam)).statusCode).toBe(403);
+    expect(t.ctx.mail.smtp()).toMatchObject({ host: 'smtp.example.com' });
+    expect(t.ctx.mail.baseUrl()).toBe('https://cms.example.com');
+    // Ansehen, der Schalter und die Test-Mail bleiben beim Recht „Einstellungen ändern“
+    expect((await get(t, sam)).statusCode).toBe(200);
+    expect((await t.req({ method: 'POST', url: '/api/admin/mail/test', cookie: sam })).statusCode).toBe(200);
+    expect((await setEnabled(t, false, sam)).statusCode).toBe(200);
+  });
+
   it('test mail goes to me', async () => {
     t = await createTestApp({ mail: 'capture', config: { publicUrl: undefined } });
     // Ohne Einrichtung: klare Meldung statt Versand

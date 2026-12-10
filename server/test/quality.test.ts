@@ -126,4 +126,25 @@ describe('QM', () => {
     expect((await api('GET', '/api/admin/quality', undefined, max)).statusCode).toBe(403);
     expect((await api('POST', '/api/admin/quality/links', undefined, max)).statusCode).toBe(403);
   });
+
+  it('nennt den Titel einer Seite außerhalb des eigenen Bereichs nicht', async () => {
+    // Ein Link auf eine beliebige Seiten-Nummer verriet sonst den Arbeitstitel fremder, unveröffentlichter Seiten
+    const { page } = await setup();
+    const a = await page('Bereich A');
+    const secret = await page('Geheim: Fusion mit Acme');
+    const draft = await page('Entwurf in A', a);
+    const roleId = ((await api('POST', '/api/admin/roles', { name: 'Nur A', permissions: ['pages.view', 'pages.edit', 'pages.publish'], pageMounts: [a] })).json() as { id: number }).id;
+    await api('POST', '/api/admin/users', { name: 'Rita', email: 'rita@example.com', password: 'auch-geheim-456', roleIds: [roleId] });
+    const rita = await t.login('rita@example.com', 'auch-geheim-456');
+    expect((await api('POST', `/api/admin/pages/${a}/elements`, { type: 'teaser', data: { headline: 'Fremd', link: { type: 'page', pageId: secret } } }, rita)).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${a}/elements`, { type: 'teaser', data: { headline: 'Eigen', link: { type: 'page', pageId: draft } } }, rita)).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${a}/publish`, {}, rita)).statusCode).toBe(200);
+
+    const links = (cookie?: string) => report(cookie).then((r) => r.findings.filter((f) => f.kind === 'link').map((f) => f.message).sort());
+    const mine = await links(rita);
+    expect(JSON.stringify(mine)).not.toContain('Fusion');
+    expect(mine).toEqual(['Teaser: „Button-Link“ zeigt auf eine Seite, die nicht veröffentlicht ist.', 'Teaser: „Button-Link“ zeigt auf „Entwurf in A“ – diese Seite ist nicht veröffentlicht.']);
+    // Wer die ganze Website sieht, bekommt den Titel wie bisher
+    expect(await links()).toContain('Teaser: „Button-Link“ zeigt auf „Geheim: Fusion mit Acme“ – diese Seite ist nicht veröffentlicht.');
+  });
 });

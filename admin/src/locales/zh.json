@@ -1890,5 +1890,6 @@
  "Tipp ein, was du suchst. Die Suche bringt dich direkt zu einer Seite oder in einen Bereich.": "输入你要找的内容，搜索会直接带你到某个页面或区域。",
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "可重复使用的模板，以及出现在多个页面上的区块。这样的区块只需在一处修改，所有页面都会同步更新。",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "遇到不会的地方时，这里有一步一步的说明。",
- "Neuer Datensatz": "新建记录"
+ "Neuer Datensatz": "新建记录",
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "只有管理员可以更改邮件服务器和链接地址。"
 }

@@ -64,6 +64,13 @@ export interface VisitPageRow {
   views: number;
   visitors: number;
 }
+/**
+ * Was jemand von einer Seite in der Auswertung sieht: `open` – im eigenen Bereich, mit Weg in den Editor; `named` –
+ * fremd, aber öffentlich (Titel und Adresse kennt jeder Besucher); `path` – fremd und nicht öffentlich: nur die
+ * Adresse, unter der gezählt wurde.
+ */
+export type VisitScope = (pageId: number) => 'open' | 'named' | 'path';
+
 export interface VisitSummary {
   range: VisitRange;
   /** Je Tag oder – bei zwölf Monaten – je Monat */
@@ -240,7 +247,7 @@ export class VisitService {
     return true;
   }
 
-  summary(range: VisitRange, now = new Date()): VisitSummary {
+  summary(range: VisitRange, now = new Date(), scope: VisitScope = () => 'open'): VisitSummary {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const months = range === '12m';
     // Zwölf Monate: ab dem Ersten des Monats vor elf Monaten – sonst die letzten n Tage einschließlich heute
@@ -279,7 +286,10 @@ export class VisitService {
         .all(b, c) as { path: string; pageId: number | null; views: number; visitors: number }[]
     ).map((r) => {
       const page = r.pageId === null ? null : this.describe(r.pageId);
-      return { path: page?.path ?? r.path, pageId: page ? r.pageId : null, title: page?.title ?? null, views: r.views, visitors: r.visitors };
+      const see = page ? scope(r.pageId!) : 'path';
+      // Ohne Einblick bleibt die Adresse, unter der Besucher die Seite kannten – nicht ihr heutiger Titel und Pfad
+      if (see === 'path') return { path: r.path, pageId: null, title: null, views: r.views, visitors: r.visitors };
+      return { path: page!.path, pageId: see === 'open' ? r.pageId : null, title: page!.title, views: r.views, visitors: r.visitors };
     });
     const facts = (kind: VisitFact, limit = 10) =>
       this.db
@@ -288,7 +298,8 @@ export class VisitService {
     const entries = facts('entry').map((f) => {
       const pageId = f.value === VISITS_OTHER ? null : this.pageAt(f.value);
       const page = pageId === null ? null : this.describe(pageId);
-      return { path: f.value, pageId: page ? pageId : null, title: page?.title ?? null, views: f.count, visitors: f.count };
+      const see = page ? scope(pageId!) : 'path';
+      return { path: f.value, pageId: see === 'open' ? pageId : null, title: see === 'path' ? null : page!.title, views: f.count, visitors: f.count };
     });
 
     return {

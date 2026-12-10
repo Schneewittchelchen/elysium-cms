@@ -217,4 +217,34 @@ describe('Besucherstatistik', () => {
     expect((await t.req({ method: 'GET', url: '/api/admin/visits' })).statusCode).toBe(401);
     expect((await t.app.inject({ method: 'GET', url: '/visits.js' })).statusCode).toBe(200);
   });
+
+  it('verrät außerhalb des eigenen Bereichs weder Titel noch Adresse einer Seite, die nicht mehr öffentlich ist', async () => {
+    // Die Zahlen hängen an der Seite: Nach dem Zurückziehen und Umbenennen standen sonst Arbeitstitel und neue Adresse
+    // einer fremden Seite in der Auswertung
+    const { page } = await setup();
+    const mine = await page('Bereich A');
+    const live = await page('Öffentlich B');
+    const gone = await page('Angebot B');
+    const now = new Date();
+    for (const p of [mine, live, gone]) t.ctx.visits.record({ path: p.path, ip: '10.0.0.1', userAgent: SAFARI, source: '' }, now);
+    expect((await api('PATCH', `/api/admin/pages/${gone.id}`, { status: 'draft', title: 'Geheim: Relaunch Q3', slug: 'geheim-relaunch-q3' })).statusCode).toBe(200);
+
+    const roleId = ((await api('POST', '/api/admin/roles', { name: 'Nur A', permissions: ['pages.view', 'stats.view'], pageMounts: [mine.id] })).json() as { id: number }).id;
+    expect((await api('POST', '/api/admin/users', { name: 'Rita', email: 'rita@example.com', password: 'auch-geheim-456', roleIds: [roleId] })).statusCode).toBe(200);
+    const rita = await t.login('rita@example.com', 'auch-geheim-456');
+
+    const seen = await summary('7d', rita);
+    expect(JSON.stringify(seen)).not.toMatch(/Geheim|geheim-relaunch/);
+    const row = (path: string) => seen.pages.find((p) => p.path === path);
+    expect(row(mine.path)).toMatchObject({ pageId: mine.id, title: 'Bereich A' });
+    // Was öffentlich ist, darf mit Titel erscheinen – der Weg in den Editor bleibt beim eigenen Bereich
+    expect(row(live.path)).toMatchObject({ pageId: null, title: 'Öffentlich B' });
+    // Die zurückgezogene Seite bleibt eine Zeile mit der Adresse, unter der Besucher sie kannten
+    expect(row(gone.path)).toMatchObject({ pageId: null, title: null, views: 1 });
+    const widget = JSON.stringify((await api('GET', '/api/admin/dashboard', undefined, rita)).json());
+    expect(widget).not.toMatch(/Geheim|geheim-relaunch/);
+
+    // Ohne Einschränkung steht dort der heutige Stand
+    expect((await summary()).pages.find((p) => p.pageId === gone.id)).toMatchObject({ title: 'Geheim: Relaunch Q3', path: '/geheim-relaunch-q3' });
+  });
 });
