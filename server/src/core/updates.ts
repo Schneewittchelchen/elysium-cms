@@ -324,7 +324,10 @@ export class UpdateService {
       if (!this.config.updateCheck) out.push('check-disabled');
       return out;
     }
-    if (fs.existsSync(path.join(dir, '.git'))) out.push('git');
+    // Nur der Quelltext von Elysium CMS aus Git wird mit „git pull“ aktualisiert. Ihn erkennt man am Installer, den kein
+    // Release-Paket enthält. Eine Installation, die jemand selbst unter Git gestellt hat (etwa um eigene Extensions zu
+    // versionieren), ist kein Klon – sie bekommt ihr Update wie jede andere.
+    if (fs.existsSync(path.join(dir, '.git')) && fs.existsSync(path.join(dir, 'packages', 'create-elysium-cms', 'package.json'))) out.push('git');
     if (!this.config.launcher) out.push('no-launcher');
     try {
       fs.accessSync(dir, fs.constants.W_OK);
