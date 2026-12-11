@@ -13,7 +13,7 @@ import { loadTypes, typeStore } from '../lib/stores';
 import { can } from '../lib/session';
 import { confirmDialog, slugify, toast } from '../lib/ui';
 import { registerUnsaved } from '../lib/unsaved';
-import type { ContentType, FieldDef } from '../lib/types';
+import { FRONTEND_FRAMEWORKS, type ContentType, type FieldDef, type FrontendFramework } from '../lib/types';
 
 const route = useRoute();
 const router = useRouter();
@@ -30,11 +30,17 @@ const form = ref({
 });
 const original = ref('');
 
-// Vue-Gerüst für die Frontend-Komponente dieses Typs
-const scaffold = ref<{ file: string; code: string } | null>(null);
-async function openScaffold() {
+// Gerüst für die Frontend-Komponente dieses Typs – für das Framework aus den Einstellungen, im Fenster umstellbar
+interface Scaffold {
+  file: string;
+  code: string;
+  framework: FrontendFramework;
+  folder: string;
+}
+const scaffold = ref<Scaffold | null>(null);
+async function openScaffold(framework?: FrontendFramework) {
   try {
-    scaffold.value = await http.get<{ file: string; code: string }>(`/api/admin/content-types/${form.value.key}/component`);
+    scaffold.value = await http.get<Scaffold>(`/api/admin/content-types/${form.value.key}/component${framework ? `?framework=${framework}` : ''}`);
   } catch (err) {
     toast.error(errorMessage(err));
   }
@@ -144,9 +150,9 @@ async function remove() {
           class="btn"
           :disabled="dirty"
           :title="dirty ? 'Bitte erst speichern' : 'Startpunkt für die Komponente im Frontend – alle Felder sind schon angebunden'"
-          @click="openScaffold"
+          @click="openScaffold()"
         >
-          <PhCode :size="16" /> Vue-Gerüst
+          <PhCode :size="16" /> Frontend-Gerüst
         </button>
         <template v-if="!readOnly">
           <button v-if="!isNew" class="btn btn-danger" :disabled="meta.usage > 0" :title="meta.usage ? `Wird ${meta.usage}× verwendet` : ''" @click="remove">
@@ -247,7 +253,16 @@ async function remove() {
     </template>
 
     <Modal :open="!!scaffold" :title="scaffold?.file ?? ''" subtitle="Gerüst für die Frontend-Komponente: alle Felder sind angebunden, Aufbau und Gestaltung machst du selbst." :width="820" @close="scaffold = null">
-      <pre class="max-h-[58vh] overflow-auto rounded-sm border border-line bg-surface-2 p-4 font-mono text-[12.5px] leading-relaxed">{{ scaffold?.code }}</pre>
+      <div v-if="scaffold" class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label class="flex items-center gap-2 text-[14px] text-ink-2">
+          Framework
+          <select :value="scaffold.framework" class="select h-9 min-h-9 w-auto py-1 text-[14px]" @change="openScaffold(($event.target as HTMLSelectElement).value as FrontendFramework)">
+            <option v-for="f in FRONTEND_FRAMEWORKS" :key="f.key" :value="f.key">{{ f.label }}</option>
+          </select>
+        </label>
+        <p class="min-w-0 text-[13.5px] text-ink-3">Gehört in den Ordner <code>{{ scaffold.folder }}</code></p>
+      </div>
+      <pre class="max-h-[54vh] overflow-auto rounded-sm border border-line bg-surface-2 p-4 font-mono text-[12.5px] leading-relaxed">{{ scaffold?.code }}</pre>
       <template #footer>
         <button class="btn" @click="scaffold = null">Schließen</button>
         <button class="btn btn-primary" @click="copyScaffold"><PhCopy :size="15" /> Kopieren</button>

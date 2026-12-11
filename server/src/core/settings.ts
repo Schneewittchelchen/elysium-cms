@@ -8,6 +8,13 @@ export const BRAND_COLORS = [
   'purple', 'fuchsia', 'pink', 'rose', 'red', 'orange', 'amber', 'slate',
 ] as const;
 
+/**
+ * Frameworks, für die es eine Frontend-Vorlage (starters/) und ein Gerüst je Inhaltstyp gibt.
+ * Reihenfolge = Reihenfolge in Auswahllisten.
+ */
+export const FRONTEND_FRAMEWORKS = ['nuxt', 'next', 'react', 'vue', 'angular'] as const;
+export type FrontendFramework = (typeof FRONTEND_FRAMEWORKS)[number];
+
 export const siteSettingsSchema = z.object({
   name: z.string().trim().min(1).max(120),
   /** Frontends, die diese Inhalte ausspielen – z. B. Live, Staging, Dev. */
@@ -20,6 +27,8 @@ export const siteSettingsSchema = z.object({
     )
     .max(20)
     .default([]),
+  /** Womit das Frontend gebaut ist – bestimmt, für welches Framework das Gerüst eines Inhaltstyps erzeugt wird. */
+  framework: z.enum(FRONTEND_FRAMEWORKS).default('nuxt'),
   /** Veröffentlichte Seiten ohne Token ausliefern. */
   deliveryPublic: z.boolean().default(true),
   /** Erlaubte Origins für die Delivery-API (CORS). Leer = alle. */
@@ -59,6 +68,7 @@ export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 const DEFAULT_SITE: SiteSettings = {
   name: 'Elysium CMS',
   frontends: [],
+  framework: 'nuxt',
   deliveryPublic: true,
   corsOrigins: [],
   includeNavigation: true,

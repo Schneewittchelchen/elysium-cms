@@ -1,0 +1,30 @@
+{
+  "name": "elysium-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/env.mjs",
+    "dev": "ng serve",
+    "prebuild": "node scripts/env.mjs",
+    "build": "ng build",
+    "preview": "serve -s -n dist/browser",
+    "pretypecheck": "node scripts/env.mjs",
+    "typecheck": "ngc --noEmit -p tsconfig.app.json",
+    "types": "node scripts/types.mjs"
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.3",
+    "@angular/compiler": "^22.3.3",
+    "@angular/core": "^22.3.3",
+    "@angular/platform-browser": "^22.3.3",
+    "@angular/router": "^22.3.3",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.1",
+    "@angular/cli": "^22.3.1",
+    "@angular/compiler-cli": "^22.3.3",
+    "serve": "^14.2.8",
+    "typescript": "~6.0.3"
+  }
+}

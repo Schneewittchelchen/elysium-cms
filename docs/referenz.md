@@ -135,7 +135,7 @@ Im Backend sucht die Befehlspalette (**⌘K**) genauso: neben Seitentiteln auch 
 
 Steht ein CDN oder Proxy vor Elysium CMS, lässt sich unter **Einstellungen → Auslieferung → Zwischenspeichern in CDNs** eine Dauer wählen (1 Minute bis 1 Stunde). Dann antworten CDNs so lange aus ihrem Speicher und frischen im Hintergrund auf (`s-maxage` + `stale-while-revalidate`) – Änderungen kommen dort entsprechend später an. Antworten, die von einem Token, der Anmeldung oder `?preview=1` abhängen, werden nie zwischengespeichert. Das wirkt nur, wenn `ELYSIUM_PUBLIC_URL` gesetzt ist: Ohne feste Adresse stammen die Medien-URLs in den Antworten aus dem Host-Header der Anfrage – so etwas darf kein CDN für alle festhalten.
 
-### TypeScript-Typen & Vue-Gerüst
+### TypeScript-Typen & Gerüst je Framework
 
 `GET /api/delivery/types.ts` liefert eine fertige Typ-Datei für alles, was die Delivery-API ausgibt – erzeugt aus deinen Inhaltstypen (im Backend: **Inhaltstypen → TypeScript-Typen**):
 
@@ -154,7 +154,33 @@ function render(el: ElysiumElement) {
 
 Jeder Inhaltstyp bekommt ein Interface (`TextImageData`), Auswahlfelder werden zu ihren erlaubten Werten (`"left" | "right" | null`), Datensätze zu `ElysiumRecord<'news'>`. Nach Änderungen an den Inhaltstypen einfach neu abrufen.
 
-Für einen neuen Elementtyp gibt es im Backend außerdem **Inhaltstyp → Vue-Gerüst**: eine Vue-Komponente als Startpunkt, in der schon alle Felder angebunden sind – samt der Pfade für die Inline-Bearbeitung in der Vorschau. Aufbau und Gestaltung machst du danach selbst.
+Für einen neuen Elementtyp gibt es im Backend außerdem **Inhaltstyp → Frontend-Gerüst**: eine Komponente als Startpunkt, in der schon alle Felder angebunden sind – samt der Pfade für die Inline-Bearbeitung in der Vorschau. Aufbau und Gestaltung machst du danach selbst. Das Gerüst entsteht für das Framework deines Frontends (Nuxt, Next.js, React, Vue oder Angular): Welches das ist, steht unter **Einstellungen → Frontends → Framework** (der Installer trägt es ein, wenn du eine Vorlage wählst); im Fenster des Gerüsts lässt es sich für einen Blick umstellen. Das Fenster nennt auch den Ordner, in den die Datei in der [Website-Vorlage](#website-vorlagen) gehört. Per API: `GET /api/admin/content-types/:key/component?framework=react` (ohne `framework`: das aus den Einstellungen).
+
+### Website-Vorlagen
+
+Im Projekt liegen unter `starters/` fünf fertige Websites, die alle Seiten, die Navigation und jedes Element einer frischen Installation darstellen und mit „Visuell bearbeiten“ zusammenspielen:
+
+| Ordner | Gebaut mit | Gerendert |
+|--------|-----------|-----------|
+| `starters/nuxt` | Nuxt (Vue) | auf dem Server |
+| `starters/next` | Next.js (React) | auf dem Server |
+| `starters/react` | React + Vite | im Browser |
+| `starters/vue` | Vue + Vite | im Browser |
+| `starters/angular` | Angular | im Browser |
+
+Der Installer fragt danach („Soll ich eine fertige Website mit anlegen?“, unbeaufsichtigt `"starter": "nuxt"` in der Konfigurationsdatei) und legt die gewählte Vorlage neben dem Projekt an: im Ordner `<projekt>-frontend`, mit der Adresse dieses CMS in ihrer `.env`, einem festen Port für `npm run dev` und im CMS als Frontend „Dev“ eingetragen. Später oder für eine bestehende Installation: Ordner herauskopieren, `env.example` nach `.env` kopieren und die Adresse des CMS eintragen, `npm install`, `npm run dev` – und die Adresse der Website unter **Einstellungen → Frontends** eintragen.
+
+Alle fünf teilen sich denselben Kern, unabhängig vom Framework:
+
+- `elysium/core.ts` – Seiten laden (`loadPage`: Seite, Weiterleitung, „nicht gefunden“ oder „CMS nicht erreichbar“ – dafür senden die auf dem Server gerenderten Vorlagen einen Fehlerstatus statt 404; fremde Ziele nur als Weiterleitung für den Browser), Adressen prüfen (`safeUrl`), Bilder in Wunschgröße (`imageAttrs`), Richtext als Baum erlaubter Tags (`richText` – nie `innerHTML`), Vorschau anbinden (`connectEditor`), Live-Updates (`onLiveChange`), Statistiken (`trackVisits`), Formulare abschicken (`submitForm`).
+- `types/elysium.ts` – die Typen deiner Inhaltstypen. `npm run types` holt sie neu aus dem CMS.
+- `assets/main.css` – das Aussehen: Farben und Schriften oben in `:root`, darunter ein Abschnitt je Element.
+
+Einen Inhaltstyp ohne eigene Komponente stellt die Vorlage automatisch dar (`Generic`). Für ein eigenes Aussehen: Gerüst im Backend erzeugen (siehe oben), in den genannten Ordner legen und in der Zuordnung (`Elements`) unter dem Schlüssel des Typs eintragen.
+
+Die im Browser gerenderten Vorlagen (React, Vue, Angular) können für eine unbekannte Adresse keinen HTTP-Status 404 senden und liefern Suchmaschinen erst nach dem Laden Inhalte – wo das zählt, nimm Nuxt oder Next.js.
+
+Für die Entwicklung an Elysium CMS selbst: Die geteilten Dateien liegen einmal unter `starters/_shared`; `node scripts/sync-starters.mjs` kopiert sie in jede Vorlage (`--check` meldet Abweichungen, ein Test prüft dasselbe). Die mitgelieferte Typ-Datei entspricht einer frischen Installation mit eingeschalteter Extension „Formulare“ – nach Änderungen an den Start-Inhaltstypen: `UPDATE_STARTERS=1 npx vitest run test/starters.test.ts` in `server/`, danach abgleichen.
 
 ### Webhooks
 
@@ -943,7 +969,8 @@ Die Sicherungen liegen auf demselben Rechner – sie schützen vor Fehlbedienung
 - **Im Backend mit einem Klick:** Gibt es eine neue Version, bekommt **Einstellungen** in der Seitenleiste einen Punkt. Unter **Einstellungen → Update** stehen die Neuerungen; **Jetzt aktualisieren** lädt das Release herunter, prüft es, startet es zur Probe an einer Kopie der Datenbank, legt eine Sicherung an und startet neu. Kommt die neue Version nicht hoch, sind die vorherige Version und ihre Datenbank automatisch zurück; **Zurück zu …** holt die vorherige Version auch von Hand zurück.
 - **Voraussetzungen:** Start mit `npm start` (läuft über den Wächter – auch in systemd oder pm2) und Schreibrechte im Projektordner. Nach neuen Versionen wird höchstens einmal am Tag bei GitHub gesehen, ohne Daten der Installation; `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.
 - **Im Terminal:** Server beenden, `npm run cli -- update`, danach `npm start` – der Wächter tauscht die Dateien und prüft die neue Version. `npm run cli -- update --rollback` bereitet die Rückkehr vor.
-- **Docker oder Git-Checkout:** kein Update mit einem Klick – in Docker `docker compose pull && docker compose up -d` (siehe [Mit Docker](#mit-docker)), im Git-Checkout `git pull` und `npm install`. Die Update-Seite zeigt dann genau diesen Weg an.
+- **Docker oder Git-Checkout:** kein Update mit einem Klick – in Docker `docker compose pull && docker compose up -d` (siehe [Mit Docker](#mit-docker)), im Git-Checkout des Quelltexts von Elysium CMS `git pull` und `npm install`. Die Update-Seite zeigt dann genau diesen Weg an.
+- **Installation im eigenen Git-Ordner:** Wer seine Installation selbst unter Git gestellt hat (etwa um eigene Extensions zu versionieren), hat keinen Klon von Elysium CMS und aktualisiert mit einem Klick wie alle anderen. Das Update ändert Programmdateien – danach einmal committen. Als Quelltext-Checkout gilt ein Ordner nur, wenn neben `.git` auch der Installer liegt (`packages/create-elysium-cms`), den kein Release-Paket enthält.
 - **Von Hand geänderte Programmdateien** (die Update-Seite nennt sie) ersetzt das Update durch die neue Fassung. Die bisherigen liegen danach unter `data/updates/previous/` – aber nur bis zum nächsten Update, das diesen Ordner leert. Wer sie behalten will, kopiert sie vorher woandershin.
 - **Schon offene Tabs** mit dem Backend laden nach einem Update beim nächsten Seitenwechsel einmal von selbst neu (mit kurzem Hinweis), damit sie die neue Oberfläche nutzen.
 - **Eigene Extensions** in `extensions/` werden nie ersetzt. Bringt eine neue Version eine Extension mit demselben Ordnernamen wie eine eigene mit, bricht das Update ab, bevor sich etwas ändert, und nennt die Extension. Dann der eigenen einen anderen Namen geben (Ordner und `name` darin) und erneut aktualisieren – sie gilt danach als neue Extension und muss unter **Einstellungen → Extensions** wieder eingeschaltet werden.
@@ -1142,6 +1169,7 @@ Eigenes Designsystem auf Tailwind-Basis, definiert in `admin/src/styles/tokens.c
 | Statistiken ohne Cookies (Besucher, Aufrufe, meistbesuchte Seiten, Herkunft) | ✅ |
 | KI: Seiten anlegen, füllen und übersetzen (Claude, Codex, OpenAI, Gemini, andere), Oberfläche in acht Sprachen, Elemente je Sprache | ✅ |
 | E-Mail per SMTP: „Passwort vergessen“, Einladungen, Link zum Zurücksetzen vom Admin | ✅ |
+| Website-Vorlagen für Nuxt, Next.js, React, Vue und Angular; Gerüst je Inhaltstyp für das gewählte Framework | ✅ |
 
 Noch nicht drin (gute nächste Schritte): mehrsprachige Datensätze, Freigabe-Workflow, mehrere Sites pro Installation.
 

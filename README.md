@@ -95,7 +95,7 @@ npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site
 
 `--allow-git=all` is needed because npm 12 and newer only install packages straight from GitHub when you allow it.
 
-The installer asks for the site name, port, frontend URLs (optional), your admin account, whether to add example pages, and which bundled extensions to turn on. It then downloads the latest released version, checks it against its checksum, unpacks it into `my-site`, installs dependencies, sets up the database and – if you like – starts Elysium CMS and opens it in your browser. The release package comes with the admin interface already built and with a list of its files (`.elysium/manifest.json`), which the update assistant uses later.
+The installer asks for the site name, port, whether to add a ready-made website (see [Website starters](#website-starters)), frontend URLs (optional), your admin account, whether to add example pages, and which bundled extensions to turn on. It then downloads the latest released version, checks it against its checksum, unpacks it into `my-site`, installs dependencies, sets up the database and – if you like – starts Elysium CMS and opens it in your browser. The release package comes with the admin interface already built and with a list of its files (`.elysium/manifest.json`), which the update assistant uses later.
 
 If no release package can be downloaded (offline, GitHub's rate limit, or no release published yet), the installer says so and offers to install the version it was delivered with instead (unattended: it does so automatically, with a warning). That works the same; only the first update can't tell whether program files were changed by hand. `--from-source` skips the download and installs the delivered version right away (for development).
 
@@ -111,9 +111,12 @@ npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site --config insta
   "port": 4000,
   "admin": { "name": "Ada Admin", "email": "ada@example.com", "password": "at-least-10-characters" },
   "demoContent": true,
-  "extensions": ["forms"]
+  "extensions": ["forms"],
+  "starter": "nuxt"
 }
 ```
+
+`starter` is optional: `nuxt`, `next`, `react`, `vue` or `angular` adds a ready-made website in `my-site-frontend`.
 
 ### Option 2: Docker
 
@@ -170,6 +173,36 @@ Unsaved changes in an editor are not lost without asking: closing or reloading t
 The admin interface has built-in documentation for editors and developers (under **Info → Documentation**, in all eight interface languages). A detailed technical reference in German lives in [`docs/referenz.md`](docs/referenz.md).
 
 ---
+
+## Website starters
+
+You don't have to start your website from an empty folder. Elysium CMS comes with five starters that show every page, the navigation and all content elements of a fresh installation – and work with visual editing out of the box:
+
+| Starter | Built with | Rendering |
+| --- | --- | --- |
+| `nuxt` | Nuxt (Vue) | on the server |
+| `next` | Next.js (React) | on the server |
+| `react` | React + Vite | in the browser |
+| `vue` | Vue + Vite | in the browser |
+| `angular` | Angular | in the browser |
+
+**With the installer:** pick one when it asks. It lands in a folder next to your project (`my-site-frontend`), already pointed at your CMS and registered there as the frontend "Dev". `npm run dev` in that folder starts it.
+
+**Later, or for an existing installation:** the starters are in your project under `starters/`. Copy one out, set the address of your CMS and start it:
+
+```bash
+cp -r starters/nuxt ../my-site-frontend
+cd ../my-site-frontend
+cp env.example .env     # set the address of your CMS
+npm install
+npm run dev
+```
+
+Then add its address in the admin under **Settings → Websites** and choose the framework there.
+
+All five share the same framework-independent core (`elysium/core.ts`: loading pages, redirects, safe links, images, rich text without `innerHTML`, preview, live updates, forms), the same stylesheet and the TypeScript types of your content types (`npm run types` refreshes them). What differs is only the framework around it.
+
+**A component for every content type:** under **Building blocks → Content types**, "Component scaffold" gives you a ready-made component for a content type in your framework, with all fields connected and marked for visual editing. Copy it into the starter and style it.
 
 ## Connecting your frontend
 
@@ -324,7 +357,7 @@ Flows, limits and API details are in the [reference](docs/referenz.md#e-mail) (G
 - **Requirements:** start Elysium CMS with `npm start` (it runs the launcher – also in systemd or pm2) and let it write to its project folder. Elysium CMS looks for new versions on GitHub at most once a day, without sending anything about your installation; `ELYSIUM_UPDATE_CHECK=false` turns that off.
 - **In the terminal:** stop the server, run `npm run cli -- update`, then `npm start` – the launcher swaps the files and checks the new version.
 - **Docker:** the admin still tells you when a new version is out. Update with `docker compose pull && docker compose up -d` – content, uploads and backups stay in the volume, and migrations run on start (the database is backed up before each one). Tools like Watchtower can do this automatically.
-- **Git checkout:** `git pull` and `npm install`.
+- **Git checkout of the Elysium CMS source:** `git pull` and `npm install`. An installation you put under Git yourself (for example to version your own extensions) is not a checkout: it updates with one click like any other – commit the changed program files afterwards.
 - **Program files changed by hand** (the update page lists them) are replaced by the new version. The old versions then sit in `data/updates/previous/` – but only until the next update, which empties that folder. Copy them somewhere else if you want to keep them.
 - **Admin tabs that were already open** reload once by themselves on the next page change after an update (with a short notice), so they use the new interface.
 - **Your own extensions** in `extensions/` are never replaced. If a new version brings an extension with the same folder name as one of yours, the update stops before changing anything and names the extension. Give your extension a different name (its folder and the `name` inside it), then update again – it then counts as a new extension, so switch it on again under **Settings → Extensions**.

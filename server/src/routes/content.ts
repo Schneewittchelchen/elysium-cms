@@ -7,7 +7,8 @@ import { SLUG_PATTERN, isSafeUrl } from '../lib/text';
 import { emptyData, placeholderData, normalizeData, normalizeDataLoose, type FieldDef } from '../content/fields';
 import type { FastifyRequest } from 'fastify';
 import { contentTypeInputSchema, contentTypeKeySchema } from '../content/content-types';
-import { generateVueComponent, pascal } from '../content/typegen';
+import { generateComponent } from '../content/typegen';
+import { FRONTEND_FRAMEWORKS } from '../core/settings';
 import { parseId } from './helpers';
 
 const slugSchema = z.string().trim().max(80).regex(SLUG_PATTERN, 'Nur Kleinbuchstaben, Ziffern und Bindestriche');
@@ -662,12 +663,13 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ...contentTypes.require(key), usage: contentTypes.usage(key) };
   });
 
-  // Vue-Gerüst für die Frontend-Komponente eines Elementtyps
+  // Gerüst für die Frontend-Komponente eines Elementtyps – für das Framework aus den Einstellungen oder das gewünschte
   app.get('/api/admin/content-types/:key/component', { preHandler: guard('pages.view') }, async (req) => {
     const { key } = z.object({ key: z.string().max(60) }).parse(req.params);
+    const { framework } = z.object({ framework: z.enum(FRONTEND_FRAMEWORKS).optional() }).parse(req.query);
     const type = contentTypes.require(key);
     if (type.kind !== 'element') throw badRequest('Ein Gerüst gibt es nur für Elementtypen – Datensätze stellt das Frontend in eigenen Listen und Detailseiten dar.');
-    return { file: `${pascal(type.key)}.vue`, code: generateVueComponent(type) };
+    return generateComponent(type, framework ?? ctx.settings.site().framework);
   });
 
   app.post('/api/admin/content-types', { preHandler: guard('contentTypes.manage') }, async (req) => {

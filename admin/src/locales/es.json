@@ -1206,7 +1206,6 @@
  "Vorschau in Suchergebnissen": "Vista previa en los resultados de búsqueda",
  "Vorschau schließen": "Cerrar vista previa",
  "Vue und Vue Router": "Vue y Vue Router",
- "Vue-Gerüst": "Base de Vue",
  "Wann": "Cuándo",
  "War veröffentlicht – wird beim Wiederherstellen wieder öffentlich, wenn du veröffentlichen darfst": "Estaba publicada: al restaurarla volverá a ser pública, si tienes permiso para publicar",
  "Warte auf den Neustart des Servers … (in der Entwicklung passiert das von selbst, sonst bitte einmal neu starten)": "Esperando a que el servidor se reinicie … (durante el desarrollo ocurre solo; si no, reinícialo una vez)",
@@ -1891,5 +1890,14 @@
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "Plantillas para reutilizar y bloques que aparecen en varias páginas. Un bloque así lo cambias en un solo lugar y queda actualizado en todas partes.",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "Si alguna vez no sabes cómo seguir: aquí se explica paso a paso cómo se hace cada cosa.",
  "Neuer Datensatz": "Nuevo registro",
- "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Solo un administrador puede cambiar el servidor de correo y la dirección para los enlaces."
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Solo un administrador puede cambiar el servidor de correo y la dirección para los enlaces.",
+ "Framework": "Framework",
+ "Frontend-Gerüst": "Base del componente",
+ "Gehört in den Ordner": "Va en la carpeta",
+ "Womit dein Frontend gebaut ist. Dafür erzeugt Elysium CMS das Gerüst eines Inhaltstyps (Bausteine → Inhaltstypen).": "Con qué está hecha tu web. Para ello, Elysium CMS genera la base del componente de un tipo de contenido (Componentes → Tipos de contenido).",
+ "Nuxt": "Nuxt",
+ "Next.js": "Next.js",
+ "React": "React",
+ "Vue": "Vue",
+ "Angular": "Angular"
 }

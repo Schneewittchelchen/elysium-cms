@@ -6,6 +6,7 @@ import { now } from '../db/connection';
 import { hashPassword } from '../lib/crypto';
 import { conflict } from '../lib/errors';
 import { seedContentTypes, seedDemoPages, seedRoles } from './seed';
+import { FRONTEND_FRAMEWORKS } from './settings';
 import { emailSchema, passwordSchema } from '../routes/helpers';
 
 const frontendSchema = z.object({
@@ -20,6 +21,8 @@ export const installInputSchema = z.object({
     /** Kurzform aus dem Browser-Wizard: eine einzelne Live-URL */
     frontendUrl: z.union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Ungültige URL' })]).default(''),
     frontends: z.array(frontendSchema).max(20).optional(),
+    /** Womit das Frontend gebaut ist (im Installer mit einer Vorlage gewählt) */
+    framework: z.enum(FRONTEND_FRAMEWORKS).optional(),
   }),
   admin: z.object({
     name: z.string().trim().min(1, 'Bitte gib einen Namen ein').max(120),
@@ -49,7 +52,7 @@ export async function performInstall(ctx: AppContext, input: InstallInput): Prom
       .run(input.admin.email, input.admin.name, passwordHash, ts, ts);
     const id = Number(res.lastInsertRowid);
     ctx.db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)').run(id, adminRoleId);
-    ctx.settings.setSite({ ...ctx.settings.site(), name: input.site.name, frontends });
+    ctx.settings.setSite({ ...ctx.settings.site(), name: input.site.name, frontends, ...(input.site.framework ? { framework: input.site.framework } : {}) });
     seedContentTypes(ctx);
     if (input.demoContent) seedDemoPages(ctx, id);
     ctx.settings.set('installed_at', ts);

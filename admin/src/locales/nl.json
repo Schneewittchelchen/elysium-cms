@@ -1206,7 +1206,6 @@
  "Vorschau in Suchergebnissen": "Voorbeeld in zoekresultaten",
  "Vorschau schließen": "Voorbeeld sluiten",
  "Vue und Vue Router": "Vue en Vue Router",
- "Vue-Gerüst": "Vue-basis",
  "Wann": "Wanneer",
  "War veröffentlicht – wird beim Wiederherstellen wieder öffentlich, wenn du veröffentlichen darfst": "Was gepubliceerd – wordt bij het herstellen weer openbaar, als je mag publiceren",
  "Warte auf den Neustart des Servers … (in der Entwicklung passiert das von selbst, sonst bitte einmal neu starten)": "Wachten op het herstarten van de server … (tijdens de ontwikkeling gebeurt dat vanzelf, anders even opnieuw starten)",
@@ -1891,5 +1890,14 @@
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "Sjablonen om opnieuw te gebruiken en blokken die op meerdere pagina’s staan. Zo’n blok pas je op één plek aan en het is overal bijgewerkt.",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "Kom je er even niet uit? Hier staat stap voor stap hoe iets werkt.",
  "Neuer Datensatz": "Nieuw record",
- "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Alleen een beheerder kan de mailserver en het adres voor links wijzigen."
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Alleen een beheerder kan de mailserver en het adres voor links wijzigen.",
+ "Framework": "Framework",
+ "Frontend-Gerüst": "Componentbasis",
+ "Gehört in den Ordner": "Hoort in de map",
+ "Womit dein Frontend gebaut ist. Dafür erzeugt Elysium CMS das Gerüst eines Inhaltstyps (Bausteine → Inhaltstypen).": "Waarmee je website is gebouwd. Daarvoor maakt Elysium CMS de componentbasis van een inhoudstype (Bouwstenen → Inhoudstypen).",
+ "Nuxt": "Nuxt",
+ "Next.js": "Next.js",
+ "React": "React",
+ "Vue": "Vue",
+ "Angular": "Angular"
 }

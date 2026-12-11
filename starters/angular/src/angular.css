@@ -1,0 +1,11 @@
+/*
+ * Nur für Angular, geladen nach main.css: Angular legt um jede Komponente ein eigenes Element (den „Host“).
+ * Damit main.css dieselben Kästen trifft wie in den anderen Vorlagen, ist der Host entweder selbst der Kasten
+ * (Elemente-Liste, Richtext, Seite – als Block) oder fällt aus dem Layout heraus (Bild – `display: contents`,
+ * damit das <img> direkt im Raster bzw. in der Bildfläche sitzt). Die Elemente selbst sind echte <section>s.
+ */
+app-page,
+app-not-found,
+elysium-elements,
+elysium-rich-text { display: block; }
+elysium-image { display: contents; }

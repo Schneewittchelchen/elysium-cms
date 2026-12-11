@@ -66,4 +66,137 @@ export const first = res.page.elements.map(headline);
     const columns = (await t.req({ method: 'GET', url: '/api/admin/content-types/columns/component', cookie: t.token })).json() as { code: string };
     expect(columns.code).toContain('<ElysiumElements :elements="data.left ?? []" nested :prefix="`${fp ?? \'\'}left.`" />');
   });
+
+  type Scaffold = { file: string; code: string; framework: string; folder: string };
+  const scaffold = async (key: string, framework?: string) => {
+    const res = await t.req({ method: 'GET', url: `/api/admin/content-types/${key}/component${framework ? `?framework=${framework}` : ''}`, cookie: t.token });
+    return { status: res.statusCode, body: res.json() as Scaffold };
+  };
+
+  it('erzeugt das Gerüst für das Framework des Frontends – ohne Angabe für das in den Einstellungen gewählte', async () => {
+    t = await createTestApp({ demo: true });
+    // Ohne Einstellung bleibt es beim bisherigen Gerüst (Nuxt)
+    expect((await scaffold('text-image')).body).toMatchObject({ file: 'TextImage.vue', framework: 'nuxt', folder: 'app/components/elysium/elements' });
+
+    const vue = (await scaffold('text-image', 'vue')).body;
+    expect(vue).toMatchObject({ file: 'TextImage.vue', framework: 'vue', folder: 'src/components/elysium/elements' });
+    expect(vue.code).toContain("import type { TextImageData } from '@/types/elysium';");
+    expect(vue.code).toContain('<ElysiumRichText v-if="data.body" :doc="data.body" :field="`${fp ?? \'\'}body`" />');
+
+    expect((await scaffold('text-image', 'svelte')).status).toBe(422);
+
+    // Das Framework steht in den Einstellungen der Website …
+    const settings = (await t.req({ method: 'GET', url: '/api/admin/settings', cookie: t.token })).json() as Record<string, unknown>;
+    expect(settings.framework).toBe('nuxt');
+    expect((await t.req({ method: 'PUT', url: '/api/admin/settings', cookie: t.token, payload: { ...settings, framework: 'svelte' } })).statusCode).toBe(422);
+    expect((await t.req({ method: 'PUT', url: '/api/admin/settings', cookie: t.token, payload: { ...settings, framework: 'vue' } })).statusCode).toBe(200);
+    // … und gilt dann, wenn nichts anderes gewünscht ist
+    expect((await scaffold('text-image')).body).toMatchObject({ framework: 'vue', folder: 'src/components/elysium/elements' });
+    expect((await scaffold('text-image', 'nuxt')).body.code).toContain("from '~/types/elysium';");
+  });
+
+  it('erzeugt für Angular eine Komponente, deren Host die Section selbst ist', async () => {
+    t = await createTestApp({ demo: true });
+    const faq = (await scaffold('faq', 'angular')).body;
+    expect(faq).toMatchObject({ file: 'faq.component.ts', framework: 'angular', folder: 'src/app/elysium/elements' });
+    expect(faq.code).toContain("selector: 'section[elysium-faq]'");
+    expect(faq.code).toContain("import type { FaqData } from '../../../types/elysium';");
+    expect(faq.code).toContain('export class FaqElement {');
+    expect(faq.code).toContain('@for (item of data().items; track item._uid ?? i; let i = $index) {');
+    expect(faq.code).toContain(`<p [attr.data-elysium-field]="fp() + 'items.' + i + '.' + 'question'">{{ item.question }}</p>`);
+    // Nur einbinden, was die Komponente braucht
+    expect(faq.code).not.toContain('imports:');
+    const columns = (await scaffold('columns', 'angular')).body.code;
+    expect(columns).toContain('imports: [forwardRef(() => ElysiumElements)],');
+    expect(columns).toContain(`<elysium-elements [elements]="data().left ?? []" nested [prefix]="fp() + 'left.'" />`);
+    const hero = (await scaffold('hero', 'angular')).body.code;
+    expect(hero).toContain('imports: [ElysiumImage, ElysiumLink],');
+    expect(hero).toContain('<a [elysiumLink]="data().ctaLink">Button-Link</a>');
+  });
+
+  it('erzeugt für React und Next.js dieselbe Komponente', async () => {
+    t = await createTestApp({ demo: true });
+    const faq = (await scaffold('faq', 'react')).body;
+    expect(faq).toMatchObject({ file: 'Faq.tsx', framework: 'react', folder: 'src/components/elysium/elements' });
+    expect(faq.code).toContain("import type { FaqData } from '@/types/elysium';");
+    expect(faq.code).toContain("export default function Faq({ data, fp = '', attrs }: ElysiumElementProps<FaqData>) {");
+    // Anker und Markierung für die Vorschau liegen auf dem äußersten Knoten
+    expect(faq.code).toContain('<section {...attrs} className="container el-faq">');
+    expect(faq.code).toContain('{data.headline && <h2 data-elysium-field={`${fp}headline`}>{data.headline}</h2>}');
+    expect(faq.code).toContain('{data.items.map((item, i) => (');
+    expect(faq.code).toContain('<li key={item._uid ?? i}>');
+    expect(faq.code).toContain('{item.question && <p data-elysium-field={`${fp}items.${i}.question`}>{item.question}</p>}');
+    const columns = (await scaffold('columns', 'react')).body.code;
+    expect(columns).toContain("import { ElysiumElements, type ElysiumElementProps } from '@/components/elysium/Elements';");
+    expect(columns).toContain('<ElysiumElements elements={data.left ?? []} nested prefix={`${fp}left.`} />');
+    const hero = (await scaffold('hero', 'react')).body.code;
+    expect(hero).toContain("import { ElysiumLink } from '@/components/elysium/Link';");
+    expect(hero).toContain('{data.ctaLink && <ElysiumLink link={data.ctaLink}>Button-Link</ElysiumLink>}');
+    const next = (await scaffold('hero', 'next')).body;
+    expect(next).toMatchObject({ file: 'Hero.tsx', framework: 'next', folder: 'src/components/elysium/elements' });
+    expect(next.code).toBe(hero);
+  });
+
+  it('lässt sich von Bezeichnungen nicht aus dem Gerüst bringen', async () => {
+    t = await createTestApp({ demo: true });
+    const tricky = '`${process.exit(1)}` {{ boese }} */ --> </script> @if C:\\u00zz\\1\\n';
+    const res = await t.req({
+      method: 'POST',
+      url: '/api/admin/content-types',
+      cookie: t.token,
+      payload: {
+        key: 'tricky',
+        name: tricky,
+        description: tricky,
+        kind: 'element',
+        fields: [
+          { key: 'title', label: tricky, type: 'text' },
+          { key: 'link', label: tricky, type: 'link' },
+          { key: 'flag', label: tricky, type: 'boolean' },
+          { key: 'rows', label: tricky, type: 'repeater', fields: [{ key: 'text', label: tricky, type: 'text' }, { key: 'kind', label: tricky, type: 'select', options: [{ value: 'a', label: tricky }] }] },
+        ],
+      },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const ng = (await scaffold('tricky', 'angular')).body.code;
+    // Genau ein Template-String, nichts darin wird ausgewertet oder beendet ihn vorzeitig
+    // (die Kommentarzeile über der Komponente darf die Bezeichnung wörtlich nennen)
+    const code = ng.split('\n').filter((line) => !line.startsWith('// ')).join('\n');
+    expect(code.split('`').length - 1).toBe(2);
+    expect(code).not.toContain('${');
+    expect(code).not.toContain('{{ boese }}');
+    expect(code).not.toContain('*/ -->');
+    expect(code).not.toContain('</script>');
+    // Das „@if“ aus der Bezeichnung öffnet keinen Block: Es steht nur dort, wo das Gerüst selbst eine Bedingung setzt
+    expect(code).not.toMatch(/boese.*@/);
+    expect(ng).toContain(`[attr.data-elysium-field]="fp() + 'rows.' + i + '.' + 'text'"`);
+
+    // React: Die Bezeichnung steht nur in Kommentaren und als Text – nie als Ausdruck oder Tag
+    const react = (await scaffold('tricky', 'react')).body.code;
+    const outsideComments = react.replace(/\{\/\*.*?\*\/\}/g, '').split('\n').filter((line) => !line.startsWith('// ')).join('\n');
+    expect(outsideComments).not.toContain('${process');
+    expect(outsideComments).not.toContain('{{');
+    expect(outsideComments).not.toContain('</script');
+
+    // Und was herauskommt, ist in jedem Framework gültiger Code
+    const syntaxErrors = (file: string, source: string) =>
+      (ts.transpileModule(source, { fileName: file, reportDiagnostics: true, compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ES2022 } }).diagnostics ?? []).map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' '));
+    expect(syntaxErrors('Tricky.tsx', react)).toEqual([]);
+    expect(syntaxErrors('tricky.component.ts', ng)).toEqual([]);
+    for (const key of ['hero', 'text-image', 'faq', 'gallery', 'columns', 'cta']) {
+      expect(syntaxErrors('X.tsx', (await scaffold(key, 'react')).body.code), key).toEqual([]);
+      expect(syntaxErrors('x.component.ts', (await scaffold(key, 'angular')).body.code), key).toEqual([]);
+    }
+  });
+
+  it('merkt sich das Framework, das bei der Installation gewählt wurde', async () => {
+    t = await createTestApp({ install: false });
+    const res = await t.req({
+      method: 'POST',
+      url: '/api/install',
+      payload: { token: 'test-install-token', site: { name: 'Testseite', framework: 'vue' }, admin: { name: 'Ada Admin', email: 'ada@example.com', password: 'sehr-geheim-123' }, demoContent: true },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(t.ctx.settings.site().framework).toBe('vue');
+  });
 });
