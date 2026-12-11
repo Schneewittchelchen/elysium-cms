@@ -269,13 +269,13 @@ export function renderPage(page, nav) {
       Elysium CMS
     </a>
     <div class="links" id="menu">
-      <a href="${docs || './'}" aria-current="page">Docs</a>
       <a href="${root}headless-cms-visual-editor/">Visual editor</a>
       <a href="${root}self-hosted-cms/">Self-hosted</a>
       <a href="${root}sqlite-cms/">SQLite</a>
       <a href="${root}ai-cms/">AI</a>
       <a href="${root}mcp-cms/">MCP</a>
       <a href="${root}cms-for-agencies/">Agencies</a>
+      <a href="${docs || './'}" aria-current="page">Docs</a>
       <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
     </div>
     <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
