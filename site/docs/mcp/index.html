@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP server – Elysium CMS docs</title>
+<meta name="description" content="Connect Claude, Cursor or your own AI agent to Elysium CMS through the built-in MCP server, with the permissions of the token's user.">
+<meta property="og:title" content="MCP server – Elysium CMS docs">
+<meta property="og:description" content="Connect Claude, Cursor or your own AI agent to Elysium CMS through the built-in MCP server, with the permissions of the token's user.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/mcp/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/mcp/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"MCP server","item":"https://schneewittchelchen.github.io/elysium-cms/docs/mcp/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/" aria-current="page">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">AI</p>
+    <h1>MCP server</h1>
+    <p class="docs-lead">Connect Claude, Cursor or your own AI agent to Elysium CMS through the built-in MCP server, with the permissions of the token's user.</p>
+    <div class="prose">
+<h2 id="what-it-does">What it does<a class="anchor" href="#what-it-does" aria-label="Link to this section">#</a></h2>
+<p>Elysium CMS has a built-in server for the <a href="https://modelcontextprotocol.io" rel="noopener">Model Context Protocol</a> (MCP). Through it, an AI agent – Claude, Cursor or one you write yourself – reads and edits pages, elements, records, alt texts and translations. Every call goes through the same checks as the admin.</p>
+<h2 id="connect-an-agent">Connect an agent<a class="anchor" href="#connect-an-agent" aria-label="Link to this section">#</a></h2>
+<ol><li>Under <strong>Settings → API access</strong>, create a <strong>New token</strong> of the type <strong>Agent</strong>, or <strong>Agent · read only</strong> for an agent that should only read. Copy the token; it is shown once.</li><li>Add Elysium CMS to your agent as an MCP server of the type &quot;HTTP&quot;, with the address <code>https://cms.example.com/api/mcp</code> and the header <code>Authorization: Bearer mdt_…</code>.</li></ol>
+<p>In Claude Code that is one command:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>claude mcp add --transport http elysium https://cms.example.com/api/mcp \
+  --header &quot;Authorization: Bearer mdt_…&quot;</code></pre></div>
+<p>Other programs take the same two values: the address and the header. The token dialog in the admin shows the command with your address after you create the token.</p>
+<h2 id="the-endpoint">The endpoint<a class="anchor" href="#the-endpoint" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Address</td><td><code>POST /api/mcp</code></td></tr><tr><td>Transport</td><td>Streamable HTTP without sessions – each request is answered on its own. <code>GET</code> and <code>DELETE</code> answer <code>405</code>.</td></tr><tr><td>Authentication</td><td><code>Authorization: Bearer mdt_…</code> with an Agent token. Other token types are refused with <code>401</code>.</td></tr><tr><td>Messages</td><td>JSON-RPC 2.0, single messages or batches of up to 50</td></tr><tr><td>Methods</td><td><code>initialize</code>, <code>ping</code>, <code>tools/list</code>, <code>tools/call</code></td></tr><tr><td>Limit</td><td>240 requests per minute</td></tr></tbody></table></div>
+<p>Requests from web pages on other addresses are refused: if a request carries an <code>Origin</code> header, its host must be the CMS itself.</p>
+<p>You can try the endpoint with <code>curl</code>:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>curl -X POST https://cms.example.com/api/mcp \
+  -H &quot;Authorization: Bearer mdt_…&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;tools/list&quot;}'</code></pre></div>
+<p>When an agent connects, the server sends short instructions along: read <code>list_pages</code> and <code>list_content_types</code> first, changes land in the working copy, and publish only when asked.</p>
+<h2 id="tools">Tools<a class="anchor" href="#tools" aria-label="Link to this section">#</a></h2>
+<p>There are 27 tools. A read-only token only sees and can only call the reading tools.</p>
+<div class="table"><table><thead><tr><th>Group</th><th>Tools</th></tr></thead><tbody><tr><td>Read</td><td><code>site_info</code>, <code>list_pages</code>, <code>get_page</code>, <code>list_content_types</code>, <code>search</code>, <code>list_records</code>, <code>get_record</code>, <code>list_media</code>, <code>get_page_translation</code></td></tr><tr><td>Pages</td><td><code>create_page</code>, <code>update_page</code>, <code>move_page</code>, <code>publish_page</code>, <code>unpublish_page</code>, <code>delete_page</code></td></tr><tr><td>Elements</td><td><code>add_element</code>, <code>update_element</code>, <code>move_element</code>, <code>delete_element</code></td></tr><tr><td>Records</td><td><code>create_record</code>, <code>update_record</code>, <code>publish_record</code>, <code>unpublish_record</code>, <code>delete_record</code></td></tr><tr><td>Media and languages</td><td><code>update_media</code>, <code>set_page_translation</code>, <code>set_element_translation</code></td></tr></tbody></table></div>
+<p>Some details:</p>
+<ul><li><code>site_info</code> returns the site name, the languages (the first is the default language) and the websites.</li><li><code>create_page</code> creates a page, folder or link as a draft. <code>update_page</code> changes title, slug, SEO details or the navigation flag; on a published page that takes effect at once and needs the permission to publish.</li><li><code>add_element</code> takes the key of a content type of the kind <em>element</em>; <code>create_record</code> one of the kind <em>record</em>. The <code>data</code> must match the type's fields, which <code>list_content_types</code> describes.</li><li><code>update_element</code> and <code>update_record</code> replace the field values – send every field that should stay.</li><li><code>update_media</code> sets the alt text of a file.</li><li><code>set_page_translation</code> without <code>status</code> (or without <code>meta</code>) keeps the current state: a published translation stays online when the agent only corrects its title. <code>status: &quot;draft&quot;</code> takes it offline; <code>status: &quot;published&quot;</code> puts it live and needs the permission to publish.</li><li><code>unpublish_page</code>, <code>delete_page</code>, <code>delete_element</code>, <code>unpublish_record</code> and <code>delete_record</code> are marked as destructive, so clients can ask before running them.</li></ul>
+<p>A refused call returns the reason as text, for example a missing permission or an invalid field.</p>
+<h2 id="what-an-agent-may-do">What an agent may do<a class="anchor" href="#what-an-agent-may-do" aria-label="Link to this section">#</a></h2>
+<p>An Agent token acts <strong>as the account that created it</strong>:</p>
+<ul><li>It has that account's current permissions and page area – no more. If the account loses a permission, the agent loses it at the same moment. If the account is deactivated or deleted, the token stops working.</li><li>Each tool calls the same internal route as the admin, so the same rules apply. Changes go to the working copy and are live only after <code>publish_page</code>. Deleted pages and records go to the trash.</li><li>Users, roles, tokens and settings are out of reach for agents.</li><li>Every action appears under <strong>Activity</strong> with the note that it was made through an Agent token.</li><li>Agent tokens are revoked when the person changes their password, turns on the authenticator app, removes a passkey, or has their password or sign-in protection reset. See <a href="../roles-and-permissions/#when-tokens-are-revoked">Roles and permissions</a>.</li></ul>
+<aside class="callout tip"><strong>Tip</strong><p>Create a separate account for an agent and give it a role with only the permissions it needs, for example limited to one page area. The agent's token then carries exactly these limits.</p></aside>
+<h2 id="the-assistant-in-the-admin">The assistant in the admin<a class="anchor" href="#the-assistant-in-the-admin" aria-label="Link to this section">#</a></h2>
+<p>For editors who want AI help without connecting an external agent, the page assistant works inside the admin. See <a href="../ai-assistant/">AI assistant</a>.</p>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../ai-assistant/"><span>Previous</span>AI assistant</a>
+      <a class="next" href="../extensions/"><span>Next</span>Extensions</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/mcp.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#what-it-does">What it does</a><a href="#connect-an-agent">Connect an agent</a><a href="#the-endpoint">The endpoint</a><a href="#tools">Tools</a><a href="#what-an-agent-may-do">What an agent may do</a><a href="#the-assistant-in-the-admin">The assistant in the admin</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

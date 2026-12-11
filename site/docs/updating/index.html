@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Updating – Elysium CMS docs</title>
+<meta name="description" content="Update Elysium CMS with one click in the admin, from the terminal or with Docker – with a trial run, a backup and an automatic way back.">
+<meta property="og:title" content="Updating – Elysium CMS docs">
+<meta property="og:description" content="Update Elysium CMS with one click in the admin, from the terminal or with Docker – with a trial run, a backup and an automatic way back.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/updating/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/updating/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"Updating","item":"https://schneewittchelchen.github.io/elysium-cms/docs/updating/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/" aria-current="page">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Run it</p>
+    <h1>Updating</h1>
+    <p class="docs-lead">Update Elysium CMS with one click in the admin, from the terminal or with Docker – with a trial run, a backup and an automatic way back.</p>
+    <div class="prose">
+<h2 id="update-with-one-click">Update with one click<a class="anchor" href="#update-with-one-click" aria-label="Link to this section">#</a></h2>
+<p>When a new version is out, <strong>Settings</strong> gets a dot in the sidebar.</p>
+<ol><li>Open <strong>Settings → Update</strong>. You see the new version and <strong>What's new</strong>, including the notes of versions you skipped.</li><li>If the version brings breaking changes, read the highlighted notes and confirm that you have read them.</li><li>Click <strong>Update now</strong>.</li></ol>
+<p>You can keep working while the update runs. Elysium CMS then:</p>
+<ol><li><strong>Checks</strong> that there is enough free disk space (about three times the size of the project without the data folder).</li><li><strong>Downloads</strong> the release from GitHub and checks it against its checksum and its list of files.</li><li><strong>Prepares</strong> the new version in a folder next to the running one: unpacks it, checks every file, checks that your Node.js version meets the new version's requirement, copies in your own extensions and <code>.env</code>, and installs the dependencies.</li><li><strong>Starts the new version on trial</strong> against a fresh copy of your database, on a free port and without side effects (no emails, webhooks, backups or scheduled tasks). It must answer healthily within 60 seconds.</li><li><strong>Makes a backup.</strong> Saving is blocked for a few seconds from here on.</li><li><strong>Restarts.</strong> The launcher swaps the program files after the server has stopped and starts the new version.</li></ol>
+<p>Until step 5, your site runs as usual. If anything fails before the restart, everything prepared is deleted and nothing on the running system has changed. The page tells you what went wrong in plain words; the details are in the server log.</p>
+<p>After the restart, Elysium CMS is unreachable for about a minute. The new version must answer within 60 seconds and then keep running for 20 seconds. If it does not, the launcher brings back the previous version – files and database – and starts it again. The result appears under <strong>Settings → Update</strong> and in <strong>Activity</strong>.</p>
+<h3 id="going-back">Going back<a class="anchor" href="#going-back" aria-label="Link to this section">#</a></h3>
+<p>The previous version is kept. Under <strong>Settings → Update</strong>, <strong>Back to …</strong> returns to it by hand. Your content stays as it is – unless the update changed the structure of the database. Then the backup from before the update is restored too, and everything changed since then is lost; the dialog tells you so before you confirm.</p>
+<h3 id="requirements">Requirements<a class="anchor" href="#requirements" aria-label="Link to this section">#</a></h3>
+<ul><li>Start Elysium CMS with <code>npm start</code>. It runs the launcher, which does the swap and the checks. Also use <code>npm start</code> in systemd or pm2; see <a href="../production/#the-launcher">Running in production</a>.</li><li>Elysium CMS must be allowed to write to its project folder.</li><li>Looking for new versions must not be turned off (<code>ELYSIUM_UPDATE_CHECK</code>).</li></ul>
+<p>If one of these is missing, the update page says why and what to do instead.</p>
+<p>You need the permission <strong>Change settings</strong> to see <strong>Settings → Update</strong> and to start an update.</p>
+<h2 id="update-from-the-terminal">Update from the terminal<a class="anchor" href="#update-from-the-terminal" aria-label="Link to this section">#</a></h2>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code># stop the server first
+npm run cli -- update
+npm start</code></pre></div>
+<p><code>npm run cli -- update</code> runs the same steps as the admin – download, verification, trial run, backup – and prepares the update. The next <code>npm start</code> swaps the files, checks the new version and switches back if it does not come up.</p>
+<ul><li>The command refuses while the server is running. Stop it, or update in the admin.</li><li>If the new version brings breaking changes, it shows the notes and asks. In scripts without a terminal, confirm with <code>--yes</code>.</li><li><code>npm run cli -- update --check</code> only tells you whether there is a new version.</li><li>Technical details of a failed run are in <code>data/update-cli.log</code>.</li></ul>
+<p>To go back to the previous version:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- update --rollback
+npm start</code></pre></div>
+<p>If the update changed the structure of the database, <code>--rollback</code> also restores the backup from before the update, and asks first (or takes <code>--yes</code>). All options are in the <a href="../cli/#update">CLI reference</a>.</p>
+<h2 id="docker">Docker<a class="anchor" href="#docker" aria-label="Link to this section">#</a></h2>
+<p>Inside a container there is no one-click update; the program files belong to the image. The admin still tells you when a new version is out. Update the image:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>docker compose pull &amp;&amp; docker compose up -d</code></pre></div>
+<p>Content, uploads and backups stay in the volume. Database migrations run when the new version starts. Before a migration that rebuilds tables, Elysium CMS keeps a copy of the database next to it (<code>elysium.vor-v&lt;number&gt;.bak.sqlite</code>). Tools such as Watchtower can do the pull automatically.</p>
+<h2 id="a-clone-of-the-source">A clone of the source<a class="anchor" href="#a-clone-of-the-source" aria-label="Link to this section">#</a></h2>
+<p>A Git clone of the Elysium CMS repository updates with Git:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>git pull
+npm install</code></pre></div>
+<p>The update page shows this instead of the button. Elysium CMS treats every project folder that contains a <code>.git</code> folder as a checkout – also an installation you put under Git yourself.</p>
+<h2 id="things-to-know">Things to know<a class="anchor" href="#things-to-know" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>Program files changed by hand</strong> are replaced by the new version. The update page lists them before you start. The old versions then sit in <code>data/updates/previous/</code>, but only until the next update, which empties that folder. Copy them somewhere else if you want to keep them.</li><li><strong>Your own extensions</strong> in <code>extensions/</code> are never replaced. If a new version brings an extension with the same folder name as one of yours, the update stops before changing anything and names the extension. Give yours a different name – its folder and the <code>name</code> inside it – and update again. It then counts as a new extension, so switch it on again under <strong>Settings → Extensions</strong>.</li><li><strong>Admin tabs that were already open</strong> reload once by themselves on the next page change after an update, with a short notice, so they use the new interface.</li><li><strong>Node.js:</strong> if a new version needs a newer Node.js than your server runs, the update stops before changing anything and names both versions. Update Node.js first.</li><li><strong>Pre-releases:</strong> as long as the installed version is a pre-release or older than 1.0, pre-releases are offered as updates too.</li></ul>
+<h2 id="the-update-check">The update check<a class="anchor" href="#the-update-check" aria-label="Link to this section">#</a></h2>
+<p>Elysium CMS looks for new versions on GitHub at most once a day, without sending anything about your installation – no address, no ID, no token. Under <strong>Settings → Update</strong>, <strong>Check for updates</strong> looks right away. Only published releases with a complete release package count.</p>
+<p>To turn the check off, set:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>ELYSIUM_UPDATE_CHECK=false</code></pre></div>
+<p>Then Elysium CMS makes no requests to GitHub at all, and one-click updates are off. Going back to the previous version still works.</p>
+<h2 id="installed-before-the-update-assistant-0-5-x-or-older">Installed before the update assistant (0.5.x or older)<a class="anchor" href="#installed-before-the-update-assistant-0-5-x-or-older" aria-label="Link to this section">#</a></h2>
+<p>Older installations do not have the launcher yet, so the first update to a version with the update assistant is done by hand. After that, updates work as described above.</p>
+<ol><li><strong>Back up:</strong> <code>npm run cli -- backup</code>.</li><li><strong>Stop the server</strong> (Ctrl+C, or <code>systemctl stop …</code> / <code>pm2 stop …</code>).</li><li><strong>Download</strong> <code>elysium-cms-&lt;version&gt;.tar.gz</code> and <code>manifest.json</code> from the <a href="https://github.com/Schneewittchelchen/elysium-cms/releases" rel="noopener">release</a>. Optionally check the archive against the <code>.sha256</code> file.</li><li><strong>Unpack over the project,</strong> keeping <code>data/</code>, <code>.env</code> and your own extensions – for example with <code>tar -xzf elysium-cms-&lt;version&gt;.tar.gz --strip-components=1 -C /path/to/your/site</code>. The package contains neither <code>data/</code> nor <code>.env</code>; only extensions with the same name as a bundled one are overwritten. Files that no longer exist in the new version are not removed – that does no harm.</li><li><strong>Install the dependencies:</strong> <code>npm ci --omit=dev</code> in the project folder.</li><li><strong>Let the installation know its program files:</strong> copy <code>manifest.json</code> to <code>.elysium/manifest.json</code> (create the folder). That way the update assistant can tell later which program files were changed by hand.</li><li><strong>Start with the launcher:</strong> the new <code>package.json</code> runs it as <code>npm start</code> (<code>&quot;start&quot;: &quot;node server/launcher.mjs&quot;</code>). If you start Elysium CMS in systemd or pm2 with a different command, change it to <code>npm start</code>. The new <code>package.json</code> is named <code>elysium-cms</code>; put your own name back in if you like.</li><li><strong>Run <code>npm start</code>,</strong> then check <strong>Settings → Update</strong> in the admin.</li></ol>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../email/"><span>Previous</span>Email</a>
+      <a class="next" href="../backups/"><span>Next</span>Backups</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/updating.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#update-with-one-click">Update with one click</a><a href="#update-from-the-terminal">Update from the terminal</a><a href="#docker">Docker</a><a href="#a-clone-of-the-source">A clone of the source</a><a href="#things-to-know">Things to know</a><a href="#the-update-check">The update check</a><a href="#installed-before-the-update-assistant-0-5-x-or-older">Installed before the update assistant (0.5.x or older)</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

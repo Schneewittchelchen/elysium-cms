@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forms – Elysium CMS docs</title>
+<meta name="description" content="Build contact and inquiry forms in the admin, place them on pages, and receive submissions in the admin, by email or at a URL.">
+<meta property="og:title" content="Forms – Elysium CMS docs">
+<meta property="og:description" content="Build contact and inquiry forms in the admin, place them on pages, and receive submissions in the admin, by email or at a URL.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/forms/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/forms/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"Forms","item":"https://schneewittchelchen.github.io/elysium-cms/docs/forms/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/" aria-current="page">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Extend</p>
+    <h1>Forms</h1>
+    <p class="docs-lead">Build contact and inquiry forms in the admin, place them on pages, and receive submissions in the admin, by email or at a URL.</p>
+    <div class="prose">
+<h2 id="what-you-get">What you get<a class="anchor" href="#what-you-get" aria-label="Link to this section">#</a></h2>
+<p>The bundled extension <code>forms</code> lets editors build forms – contact, inquiry, callback – without a developer. A form is placed on a page with the element &quot;Formular&quot; (form). Visitors' submissions arrive in the admin, and on request by email or as JSON at another service. Elysium CMS checks every submission on the server and keeps spam out without a captcha.</p>
+<p>Turn it on under <strong>Settings → Extensions → Installed</strong>. The installer also offers to turn it on.</p>
+<h2 id="build-a-form">Build a form<a class="anchor" href="#build-a-form" aria-label="Link to this section">#</a></h2>
+<p>After switching it on, the menu has a new item <strong>Forms</strong> with two tabs: one with your forms and one with the submissions.</p>
+<ol><li>In the forms tab, click the button for a new form.</li><li>Enter a <strong>name</strong> – it identifies the form in the page element and in submissions.</li><li>Add up to 20 <strong>fields</strong>. Each has a label, a kind and a &quot;required&quot; switch. The kinds are: single line, email address, phone number, multi-line and checkbox (for example for consent).</li><li>Optionally set the <strong>button text</strong> and the <strong>message after sending</strong>.</li><li><strong>Publish</strong> the form. As with records, only the published version counts.</li></ol>
+<p>The forms list shows each form with its number of fields, the pages it is used on and its state: <em>Live</em>, <em>Draft</em>, or live with unpublished changes.</p>
+<aside class="callout note"><strong>Note</strong><p>The screens inside the <strong>Forms</strong> area are not translated yet and appear in German in every interface language. The tabs are called <em>Formulare</em> (forms) and <em>Einsendungen</em> (submissions).</p></aside>
+<h2 id="place-it-on-a-page">Place it on a page<a class="anchor" href="#place-it-on-a-page" aria-label="Link to this section">#</a></h2>
+<p>In the page editor, add the element <strong>Formular</strong> (in the group &quot;Marketing&quot;). It has a headline, an introduction and the choice of the form. One form can stand on several pages; changes to it apply everywhere once they are published.</p>
+<ul><li>A page whose form is not published yet cannot be published. The message names the form.</li><li>A form that is still used on a page – in the working copy or live – cannot be deleted or unpublished. The message names the pages.</li><li>Put the form directly on the page, not inside columns.</li></ul>
+<h2 id="what-the-page-delivers">What the page delivers<a class="anchor" href="#what-the-page-delivers" aria-label="Link to this section">#</a></h2>
+<p>The element type is <code>formular</code>. Besides <code>headline</code>, <code>intro</code> and <code>form</code> (the chosen form as a resolved record), the element carries the fields of the published form at the top of its data, so your website can render it directly (shortened):</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="json"><code>{
+  &quot;id&quot;: 42,
+  &quot;type&quot;: &quot;formular&quot;,
+  &quot;data&quot;: {
+    &quot;headline&quot;: &quot;Write to us&quot;,
+    &quot;intro&quot;: null,
+    &quot;form&quot;: { &quot;id&quot;: 3, &quot;type&quot;: &quot;formular-vorlage&quot;, &quot;title&quot;: &quot;Contact&quot;, &quot;data&quot;: { &quot;…&quot;: &quot;…&quot; } },
+    &quot;fields&quot;: [
+      { &quot;label&quot;: &quot;Name&quot;, &quot;type&quot;: &quot;text&quot;, &quot;required&quot;: true },
+      { &quot;label&quot;: &quot;Email&quot;, &quot;type&quot;: &quot;email&quot;, &quot;required&quot;: true },
+      { &quot;label&quot;: &quot;Message&quot;, &quot;type&quot;: &quot;textarea&quot;, &quot;required&quot;: false },
+      { &quot;label&quot;: &quot;I agree to the privacy policy&quot;, &quot;type&quot;: &quot;checkbox&quot;, &quot;required&quot;: true }
+    ],
+    &quot;submitLabel&quot;: &quot;Send&quot;,
+    &quot;success&quot;: &quot;Thank you!&quot;
+  }
+}</code></pre></div>
+<ul><li><code>type</code> of a field is <code>text</code>, <code>email</code>, <code>tel</code>, <code>textarea</code> or <code>checkbox</code>.</li><li>If no form is chosen, or the chosen one is not published, <code>fields</code> is empty and submitting answers <code>404</code>. In the preview, the draft of the form counts.</li><li>Forms are only delivered through pages: there is no list at <code>/api/delivery/records/formular-vorlage</code>, no single fetch and no search result.</li></ul>
+<h2 id="submit-from-your-website">Submit from your website<a class="anchor" href="#submit-from-your-website" aria-label="Link to this section">#</a></h2>
+<p>Send the answers in the order of the fields to the ID of the form <strong>element</strong>:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="http"><code>POST /api/ext/forms/submit/42
+Content-Type: application/json
+
+{ &quot;values&quot;: [&quot;Ada Lovelace&quot;, &quot;ada@example.com&quot;, &quot;Please call me back.&quot;, true], &quot;website&quot;: &quot;&quot;, &quot;elapsedMs&quot;: 8200, &quot;lang&quot;: &quot;en&quot; }</code></pre></div>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>values</code></td><td>The answers, in the order of <code>fields</code>. Text as strings; checkboxes as <code>true</code> (also <code>&quot;true&quot;</code> or <code>&quot;on&quot;</code>).</td></tr><tr><td><code>website</code></td><td>A field people never see. Render it hidden and leave it empty.</td></tr><tr><td><code>elapsedMs</code></td><td>Milliseconds from showing the form to sending it. Required.</td></tr><tr><td><code>lang</code></td><td>The language of the page the form is on (<code>page.lang</code> from the delivery API). Recommended on multilingual sites.</td></tr></tbody></table></div>
+<p>With <code>lang</code>, the form of the published translation counts – a translation can choose a different form. Without <code>lang</code>, with an unknown language or without a published translation, the form of the default language counts.</p>
+<p>In plain JavaScript:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="js"><code>const startedAt = Date.now(); // when the form is shown
+
+async function send(elementId, values, website, lang) {
+  const res = await fetch(`https://cms.example.com/api/ext/forms/submit/${elementId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values, website, elapsedMs: Date.now() - startedAt, lang }),
+  });
+  return { status: res.status, body: await res.json().catch(() =&gt; null) };
+}</code></pre></div>
+<h3 id="responses">Responses<a class="anchor" href="#responses" aria-label="Link to this section">#</a></h3>
+<div class="table"><table><thead><tr><th>Status</th><th>Body</th><th>When</th></tr></thead><tbody><tr><td><code>200</code></td><td><code>{ &quot;ok&quot;: true, &quot;message&quot;: &quot;&lt;success message&gt;&quot; }</code></td><td>Accepted</td></tr><tr><td><code>422</code></td><td><code>{ &quot;error&quot;: &quot;INVALID_FIELDS&quot;, &quot;message&quot;: &quot;…&quot;, &quot;fields&quot;: { &quot;1&quot;: &quot;…&quot; } }</code></td><td>A field is invalid. The keys of <code>fields</code> are the positions of the fields (0 = first).</td></tr><tr><td><code>422</code></td><td><code>{ &quot;error&quot;: &quot;EMPTY&quot;, &quot;message&quot;: &quot;…&quot; }</code></td><td>Nothing was filled in</td></tr><tr><td><code>400</code></td><td><code>{ &quot;error&quot;: &quot;BAD_REQUEST&quot;, &quot;message&quot;: &quot;…&quot; }</code></td><td><code>elapsedMs</code> is missing</td></tr><tr><td><code>404</code></td><td><code>{ &quot;error&quot;: &quot;NOT_FOUND&quot;, &quot;message&quot;: &quot;…&quot; }</code></td><td>No such form element, or it is not public: hidden, outside its period, on an unpublished page, or its form is not published</td></tr><tr><td><code>429</code></td><td>–</td><td>More than 6 submissions per minute from the same sender</td></tr></tbody></table></div>
+<p>The messages come from the server and are in German. Show <code>fields</code> next to the matching inputs and <code>message</code> above the form.</p>
+<h3 id="what-the-server-checks">What the server checks<a class="anchor" href="#what-the-server-checks" aria-label="Link to this section">#</a></h3>
+<ul><li>Required fields, the form of email addresses and lengths (single line 300, email 200, phone 60, multi-line 5,000 characters) – against the published form. Checks in the browser are only for convenience.</li><li>Submissions are accepted only for forms on published, publicly visible pages. In a global block, the form of the block counts, as in delivery.</li></ul>
+<h2 id="spam-protection">Spam protection<a class="anchor" href="#spam-protection" aria-label="Link to this section">#</a></h2>
+<p>No captcha. Three things keep automated submissions out:</p>
+<ul><li><strong>Hidden field:</strong> if <code>website</code> is filled in, Elysium CMS answers as if all went well and stores nothing.</li><li><strong>Minimum time:</strong> if <code>elapsedMs</code> is below 1.5 seconds, the same happens. If <code>elapsedMs</code> is missing completely, the answer is <code>400</code>, so a website that forgets it notices.</li><li><strong>Rate limit:</strong> at most 6 submissions per minute per sender.</li></ul>
+<h2 id="submissions-in-the-admin">Submissions in the admin<a class="anchor" href="#submissions-in-the-admin" aria-label="Link to this section">#</a></h2>
+<p>The submissions tab of <strong>Forms</strong> lists date, form and sender. The sender is the first answer that is an email address; without one, the name. The content of a submission is not shown in the table: click a row to open it with all answers and the page – it then counts as read. In the row or the window you can mark it as new again or delete it. The tab shows the number of new submissions, and the area opens there when there are new ones. A <strong>Form submissions</strong> widget for the overview shows how many are new.</p>
+<p>A submission stores only the answers and the page – no IP address.</p>
+<h2 id="notifications">Notifications<a class="anchor" href="#notifications" aria-label="Link to this section">#</a></h2>
+<h3 id="by-email">By email<a class="anchor" href="#by-email" aria-label="Link to this section">#</a></h3>
+<p>Elysium CMS can send each submission by email. Email sending must be set up and switched on under <strong>Settings → Email</strong> – see <a href="../email/">Email</a>. Otherwise the forms area shows that sending is off.</p>
+<ul><li><strong>For all forms:</strong> in the extension's settings (<strong>Settings → Extensions → Installed</strong>), enter one or more addresses in <strong>Email submissions to</strong>, separated by commas (at most 5). Invalid addresses are skipped and logged.</li><li><strong>Per form:</strong> in the forms tab, below the list, each form can have its own recipients (same rules; invalid addresses are refused on saving). Then its submissions go only there; when empty, the addresses from the settings apply.</li></ul>
+<p>The recipients are deliberately not part of the form itself: people who may edit forms cannot redirect submissions to themselves. Per-form recipients are maintained only by people with the permission &quot;View and delete form submissions&quot; who may work in the whole page tree.</p>
+<p>The email has the subject &quot;New submission: &lt;form&gt; – &lt;page&gt;&quot; (in the recipient's language), lists every field as &quot;Label: value&quot; and has a button to the submissions in the admin. It is written in the language of the account with that address, otherwise in the site's default language, otherwise in English; recipients with different languages get one email per language. If the form has an email field, <strong>Reply</strong> goes straight to the person who filled it in. At most 60 emails per hour are sent; above that, or if the mail server fails, no email goes out – the submission is <strong>always stored</strong> in the admin.</p>
+<h3 id="by-webhook-url">By webhook URL<a class="anchor" href="#by-webhook-url" aria-label="Link to this section">#</a></h3>
+<p>In the extension's settings, <strong>Notify on every submission (address)</strong> takes a URL. Elysium CMS then sends each submission there as JSON – for example to a service that turns it into a chat message:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="json"><code>{ &quot;event&quot;: &quot;form:submitted&quot;, &quot;sentAt&quot;: &quot;2026-12-11T09:30:00.000Z&quot;,
+  &quot;data&quot;: { &quot;id&quot;: 17, &quot;form&quot;: &quot;Contact&quot;, &quot;page&quot;: &quot;Contact&quot;, &quot;fields&quot;: [{ &quot;label&quot;: &quot;Name&quot;, &quot;value&quot;: &quot;Ada Lovelace&quot; }] } }</code></pre></div>
+<p>The request follows the rules for outgoing requests: no redirects and, in production, no internal addresses. If it fails, the error is logged and the submission is still stored.</p>
+<h2 id="retention">Retention<a class="anchor" href="#retention" aria-label="Link to this section">#</a></h2>
+<p>Submissions are deleted automatically after 180 days. Change this under <strong>Keep submissions (days)</strong> in the extension's settings (1 to 3650). A daily task does the cleanup; it appears under <strong>Installed</strong> and can be run by hand.</p>
+<h2 id="permissions">Permissions<a class="anchor" href="#permissions" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Who</th><th>May</th></tr></thead><tbody><tr><td>People with &quot;View pages&quot;</td><td>See the forms tab</td></tr><tr><td>People with &quot;Create, edit &amp; delete records&quot;</td><td>Create and edit forms</td></tr><tr><td>People with &quot;View and delete form submissions&quot;</td><td>See and delete submissions – with a page area, only those from their own pages</td></tr></tbody></table></div>
+<p>Forms are records and therefore not bound to page areas: whoever may edit records can also change a form that is used on pages outside their area.</p>
+<h2 id="forms-from-version-1-x">Forms from version 1.x<a class="anchor" href="#forms-from-version-1-x" aria-label="Link to this section">#</a></h2>
+<p>Before version 2 of the extension, the fields stood directly in the element. Such elements are converted automatically on start: each becomes a form in the <strong>Forms</strong> area, and the element then chooses it. Nothing new goes live through the conversion. An element that cannot be converted keeps its own fields, is delivered with them and keeps accepting submissions.</p>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../extensions/"><span>Previous</span>Extensions</a>
+      <a class="next" href="../production/"><span>Next</span>Running in production</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/forms.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#what-you-get">What you get</a><a href="#build-a-form">Build a form</a><a href="#place-it-on-a-page">Place it on a page</a><a href="#what-the-page-delivers">What the page delivers</a><a href="#submit-from-your-website">Submit from your website</a><a href="#spam-protection">Spam protection</a><a href="#submissions-in-the-admin">Submissions in the admin</a><a href="#notifications">Notifications</a><a href="#retention">Retention</a><a href="#permissions">Permissions</a><a href="#forms-from-version-1-x">Forms from version 1.x</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

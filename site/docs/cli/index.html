@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI reference – Elysium CMS docs</title>
+<meta name="description" content="Every command of the Elysium CMS command line – installation, users, passwords, backups, restore, export, import and updates.">
+<meta property="og:title" content="CLI reference – Elysium CMS docs">
+<meta property="og:description" content="Every command of the Elysium CMS command line – installation, users, passwords, backups, restore, export, import and updates.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/cli/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/cli/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"CLI reference","item":"https://schneewittchelchen.github.io/elysium-cms/docs/cli/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/" aria-current="page">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Reference</p>
+    <h1>CLI reference</h1>
+    <p class="docs-lead">Every command of the Elysium CMS command line – installation, users, passwords, backups, restore, export, import and updates.</p>
+    <div class="prose">
+<p>Elysium CMS comes with a command line tool for everything you may need without a browser: setting up, getting back into a locked account, backups and updates. Run it in the project folder:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- &lt;command&gt; [options]</code></pre></div>
+<p>The <code>--</code> separates the options of the command from those of npm. The tool reads the same <code>.env</code> as the server, so it works on the same database. Its questions and messages are in German.</p>
+<h2 id="commands">Commands<a class="anchor" href="#commands" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>install</code></td><td>Set up Elysium CMS in the terminal instead of the setup wizard</td></tr><tr><td><code>install --json</code></td><td>Set up from JSON on standard input, for scripts</td></tr><tr><td><code>create-user</code></td><td>Create another user</td></tr><tr><td><code>reset-password [email] [--activate]</code></td><td>Set a new password and lift a lockout after failed attempts</td></tr><tr><td><code>reset-2fa [email]</code></td><td>Remove the authenticator app and passkeys of an account (device lost)</td></tr><tr><td><code>export [file] [--files]</code></td><td>Export content to a JSON file, optionally with the uploaded files</td></tr><tr><td><code>import &lt;file&gt; [--replace] [--parent &lt;id&gt;] [--publish]</code></td><td>Import content from an export file</td></tr><tr><td><code>backup</code></td><td>Make a backup now (database and files, verified)</td></tr><tr><td><code>backups</code></td><td>List the backups</td></tr><tr><td><code>restore &lt;name&gt; [--yes] [--force]</code></td><td>Restore a backup (only with the server stopped)</td></tr><tr><td><code>strip-locations</code></td><td>Remove GPS location data from images uploaded before version 0.6.1</td></tr><tr><td><code>status</code></td><td>Show the state of the installation</td></tr><tr><td><code>update --check</code></td><td>Check whether there is a new version</td></tr><tr><td><code>update [--yes]</code></td><td>Prepare an update (server stopped); <code>npm start</code> then completes it</td></tr><tr><td><code>update --rollback [--yes]</code></td><td>Prepare going back to the previous version; <code>npm start</code> then completes it</td></tr><tr><td><code>help</code></td><td>List all commands</td></tr></tbody></table></div>
+<p>An unknown command, or none, shows the list. Commands that fail end with exit code 1.</p>
+<h2 id="setup-and-users">Setup and users<a class="anchor" href="#setup-and-users" aria-label="Link to this section">#</a></h2>
+<h3 id="install">install<a class="anchor" href="#install" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- install</code></pre></div>
+<p>Asks for the name of the website, your name, your email (for signing in), a password (twice) and whether to add example pages. It refuses if Elysium CMS is already installed. Frontends and extensions can be set later in the admin.</p>
+<p>With <code>--json</code>, it reads the same answers as JSON from standard input and prints <code>{&quot;ok&quot;:true}</code>, or <code>{&quot;ok&quot;:false,&quot;issues&quot;:[…]}</code> with what is wrong. The installer uses this form:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>echo '{
+  &quot;site&quot;: { &quot;name&quot;: &quot;My Website&quot;, &quot;frontends&quot;: [{ &quot;name&quot;: &quot;Live&quot;, &quot;url&quot;: &quot;https://www.example.com&quot; }] },
+  &quot;admin&quot;: { &quot;name&quot;: &quot;Ada Admin&quot;, &quot;email&quot;: &quot;ada@example.com&quot;, &quot;password&quot;: &quot;at-least-10-characters&quot; },
+  &quot;demoContent&quot;: true,
+  &quot;extensions&quot;: [&quot;forms&quot;]
+}' | npm run cli -- install --json</code></pre></div>
+<div class="table"><table><thead><tr><th>Key</th><th>Meaning</th></tr></thead><tbody><tr><td><code>site.name</code></td><td>Name of the website (required)</td></tr><tr><td><code>site.frontends</code></td><td>Up to 20 frontends as <code>{ &quot;name&quot;, &quot;url&quot; }</code></td></tr><tr><td><code>admin.name</code>, <code>admin.email</code>, <code>admin.password</code></td><td>The first administrator (required; password at least 10 characters)</td></tr><tr><td><code>demoContent</code></td><td>Add example pages (default <code>true</code>)</td></tr><tr><td><code>extensions</code></td><td>Bundled extensions to turn on, by folder name (default none)</td></tr></tbody></table></div>
+<h3 id="create-user">create-user<a class="anchor" href="#create-user" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- create-user</code></pre></div>
+<p>Asks for name, email, role and password. The user can sign in right away. For an invitation by email instead, create the user in the admin under <strong>Users</strong>.</p>
+<h3 id="reset-password">reset-password<a class="anchor" href="#reset-password" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- reset-password ada@example.com</code></pre></div>
+<p>For when you are locked out. Without an email address, it asks for one. It then asks for the new password twice and:</p>
+<ul><li>sets the password and lifts a lockout after failed attempts,</li><li>ends all sessions of the account and revokes its agent and preview tokens,</li><li>makes open reset links and invitations of the account invalid.</li></ul>
+<p>A deactivated account stays deactivated: in the terminal you are asked whether to activate it again, and <code>--activate</code> does it without asking.</p>
+<h3 id="reset-2fa">reset-2fa<a class="anchor" href="#reset-2fa" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- reset-2fa ada@example.com</code></pre></div>
+<p>Removes the authenticator app, its recovery codes and all passkeys of the account, ends its sessions and revokes its agent and preview tokens. Afterwards the person signs in with their password alone and can set up login protection again. Use it when someone has lost their device.</p>
+<h3 id="status">status<a class="anchor" href="#status" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- status</code></pre></div>
+<p>Shows whether Elysium CMS is installed, the name of the website, the path of the database, the number of pages and users, and the port.</p>
+<h2 id="backups">Backups<a class="anchor" href="#backups" aria-label="Link to this section">#</a></h2>
+<h3 id="backup-and-backups">backup and backups<a class="anchor" href="#backup-and-backups" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- backup
+npm run cli -- backups</code></pre></div>
+<p><code>backup</code> makes a backup of the database and the uploaded files and verifies it, as <strong>Back up now</strong> in the admin does. It prints the name and the folder. <code>backups</code> lists all backups with name, date, kind (automatic, before an update, manual), pages, files and size.</p>
+<h3 id="restore">restore<a class="anchor" href="#restore" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- restore elysium-20261202-031500</code></pre></div>
+<p>Restores a backup. Stop the server first – <code>restore</code> refuses while Elysium CMS answers at its configured address, and also when it cannot tell.</p>
+<div class="table"><table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>--yes</code></td><td>Do not ask before restoring (needed in scripts without a terminal)</td></tr><tr><td><code>--force</code></td><td>Restore even if something answers at the address – only if you are sure it is another program</td></tr></tbody></table></div>
+<p>The current database is kept next to it as <code>elysium.vor-&lt;name&gt;.bak.sqlite</code>. Afterwards everyone is signed out. Details are in <a href="../backups/#restore-a-backup">Backups</a>.</p>
+<h2 id="content">Content<a class="anchor" href="#content" aria-label="Link to this section">#</a></h2>
+<h3 id="export-and-import">export and import<a class="anchor" href="#export-and-import" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- export site.json --files
+npm run cli -- import site.json --replace</code></pre></div>
+<p><code>export</code> writes all pages, content, translations, content types and redirects to a JSON file. Without a file name, it writes <code>elysium-export-&lt;date&gt;.json</code>.</p>
+<div class="table"><table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>--files</code></td><td>Export: include the uploaded files (up to 150 MB in total)</td></tr><tr><td><code>--replace</code></td><td>Import: replace all pages, records and redirects. Makes a backup first; if that fails, nothing changes</td></tr><tr><td><code>--parent &lt;id&gt;</code></td><td>Import: add the pages under the page with this ID. Without it, they go to the top level</td></tr><tr><td><code>--publish</code></td><td>Import: keep the status of the imported pages and records instead of making them drafts</td></tr></tbody></table></div>
+<p>Without <code>--replace</code>, the import adds the pages as drafts. It prints how many pages, elements, files and content types were imported. See <a href="../backups/#export-and-import-content">Export and import content</a>.</p>
+<h3 id="strip-locations">strip-locations<a class="anchor" href="#strip-locations" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- strip-locations</code></pre></div>
+<p>Since version 0.6.1, Elysium CMS removes location data from photos on upload. This command removes it from JPG, PNG, WebP and AVIF images uploaded before. Running it again changes nothing. Browsers and CDNs may deliver the old version for a while, and older backups keep the old files.</p>
+<h2 id="updates">Updates<a class="anchor" href="#updates" aria-label="Link to this section">#</a></h2>
+<h3 id="update">update<a class="anchor" href="#update" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- update --check     # is there a new version?
+npm run cli -- update             # prepare it, with the server stopped
+npm start                         # swaps the files and checks the new version</code></pre></div>
+<p><code>update</code> runs the same steps as <strong>Update now</strong> in the admin – download, verification, trial run, backup – and leaves the update ready. The next <code>npm start</code> swaps the files, checks that the new version comes up, and brings the previous one back if it does not.</p>
+<div class="table"><table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>--check</code></td><td>Only look whether there is a new version, and whether an update is possible here</td></tr><tr><td><code>--rollback</code></td><td>Prepare going back to the previous version; <code>npm start</code> then completes it</td></tr><tr><td><code>--yes</code></td><td>Do not ask – for breaking changes in an update, or for restoring the backup on <code>--rollback</code></td></tr></tbody></table></div>
+<ul><li><code>update</code> refuses while the server is running, and if an update is already prepared and waits for <code>npm start</code>.</li><li>It does not work in Docker, in a clone of the source, without write access to the project folder, or with <code>ELYSIUM_UPDATE_CHECK=false</code>. It says which applies.</li><li>If the update changed the structure of the database, <code>--rollback</code> also restores the backup from before the update, and asks first.</li><li>Technical details of a failed run are written to <code>data/update-cli.log</code>.</li></ul>
+<p>See <a href="../updating/#update-from-the-terminal">Updating</a>.</p>
+<h2 id="in-docker">In Docker<a class="anchor" href="#in-docker" aria-label="Link to this section">#</a></h2>
+<p>The image runs the server from <code>/app/server</code>. Run commands inside the running container like this:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>docker compose exec elysium node --import tsx src/cli.ts status
+docker compose exec elysium node --import tsx src/cli.ts backup</code></pre></div>
+<p><code>restore</code> needs the server stopped. Stop the service and run the command in a one-off container with the same volume:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>docker compose stop elysium
+docker compose run --rm elysium node --import tsx src/cli.ts restore elysium-20261202-031500 --yes
+docker compose start elysium</code></pre></div>
+<p><code>update</code> does not apply in Docker; update the image instead, see <a href="../updating/#docker">Updating</a>.</p>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../delivery-api/"><span>Previous</span>Delivery API reference</a>
+      <a class="next" href="../environment-variables/"><span>Next</span>Environment variables</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/cli.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#commands">Commands</a><a href="#setup-and-users">Setup and users</a><a href="#backups">Backups</a><a href="#content">Content</a><a href="#updates">Updates</a><a href="#in-docker">In Docker</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI assistant – Elysium CMS docs</title>
+<meta name="description" content="Let AI draft pages, fill and revise elements, translate the site and take over an old website – always as a proposal you confirm and can undo.">
+<meta property="og:title" content="AI assistant – Elysium CMS docs">
+<meta property="og:description" content="Let AI draft pages, fill and revise elements, translate the site and take over an old website – always as a proposal you confirm and can undo.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/ai-assistant/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/ai-assistant/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"AI assistant","item":"https://schneewittchelchen.github.io/elysium-cms/docs/ai-assistant/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/" aria-current="page">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">AI</p>
+    <h1>AI assistant</h1>
+    <p class="docs-lead">Let AI draft pages, fill and revise elements, translate the site and take over an old website – always as a proposal you confirm and can undo.</p>
+    <div class="prose">
+<h2 id="what-it-does">What it does<a class="anchor" href="#what-it-does" aria-label="Link to this section">#</a></h2>
+<p>The AI features of Elysium CMS come from the bundled extension <code>ai-pages</code>, the <strong>Page assistant</strong>. They help editors with writing and translating; they never decide on their own what goes live.</p>
+<div class="table"><table><thead><tr><th>Where</th><th>What you can do</th></tr></thead><tbody><tr><td><strong>Page assistant</strong> (menu)</td><td>Describe a job in your own words: create pages, revise existing ones, draw illustrations, create element types or records, clean up drafts</td></tr><tr><td><strong>Page assistant</strong> (menu)</td><td>Take over an existing website: rebuild its pages here as drafts</td></tr><tr><td><strong>Page assistant</strong> (menu)</td><td>Translate the whole website into one or all languages</td></tr><tr><td>Each element in the page editor</td><td><strong>Fill with AI</strong>: write or rewrite the texts of one element, with an image if you like</td></tr><tr><td><strong>AI</strong> on an element in <strong>Visual editing</strong></td><td><strong>Revise element with AI</strong>: say what should change, for example &quot;shorter&quot;</td></tr><tr><td><strong>Assistant</strong> menu of a page</td><td><strong>Add SEO details</strong>: fill in a missing SEO title and description; translate the page</td></tr><tr><td>In a translation</td><td><strong>Translate with AI</strong>: title, address, SEO details and all elements, or a single element</td></tr><tr><td><strong>Info → Help assistant</strong></td><td>Ask how something works in the admin</td></tr></tbody></table></div>
+<p>Everything else in Elysium CMS works the same without AI. As long as the AI features are off, no request goes to an AI provider.</p>
+<h2 id="turn-it-on">Turn it on<a class="anchor" href="#turn-it-on" aria-label="Link to this section">#</a></h2>
+<ol><li>Open <strong>Settings → AI</strong>. You need the permission &quot;Manage extensions&quot;.</li><li>Switch on <strong>Turn on AI features</strong>. This one switch covers the page assistant, the help assistant, &quot;Fill with AI&quot; and &quot;Translate with AI&quot;.</li><li>Under <strong>Access</strong>, choose the provider (see below). The top of the page shows which access is in use – or what is missing.</li><li>Under <strong>Model</strong>, pick a model from the list the provider returns. The list reloads when you change the access or the key.</li><li>Under <strong>Flow</strong>, decide whether the page assistant shows its plan before it runs anything (on by default).</li></ol>
+<p>To use the AI, a person needs the permission &quot;Create and revise pages with AI&quot; and &quot;Edit pages &amp; content&quot;. See <a href="../roles-and-permissions/">Roles and permissions</a>.</p>
+<h2 id="providers">Providers<a class="anchor" href="#providers" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Access</th><th>What it needs</th></tr></thead><tbody><tr><td>Claude Code – on this server, no key</td><td>The <code>claude</code> program installed on the server and signed in once in the terminal</td></tr><tr><td>Codex – on this server, no key</td><td>The <code>codex</code> program installed on the server and signed in</td></tr><tr><td>Anthropic (Claude) – with API key</td><td>An API key</td></tr><tr><td>Google (Gemini) – with API key</td><td>An API key and a model</td></tr><tr><td>OpenAI (GPT) – with API key</td><td>An API key and a model</td></tr><tr><td>Another provider – e.g. Mistral, OpenRouter, Ollama</td><td>The address of an OpenAI-compatible interface (for example <code>https://api.mistral.ai/v1</code>) and a model; a key if the service needs one</td></tr></tbody></table></div>
+<p>Without a choice, Elysium CMS uses what is set up: an entered Anthropic key first, otherwise Claude Code or Codex on the server. If the chosen access is incomplete, it does not quietly switch to another one but says what is missing.</p>
+<p>Claude Code and Codex use the account they are signed in with, so a job counts against that account's quota. They suit local development; on a production server they are usually not signed in. With an API key, the provider bills by usage.</p>
+<p>Instead of entering keys in the admin you can set them in the server's environment:</p>
+<div class="table"><table><thead><tr><th>Variable</th><th>Purpose</th></tr></thead><tbody><tr><td><code>ANTHROPIC_API_KEY</code></td><td>Key for Anthropic</td></tr><tr><td><code>OPENAI_API_KEY</code></td><td>Key for OpenAI</td></tr><tr><td><code>GEMINI_API_KEY</code></td><td>Key for Google Gemini</td></tr><tr><td><code>ELYSIUM_CLAUDE_BIN</code>, <code>ELYSIUM_CODEX_BIN</code></td><td>Path to Claude Code or Codex if they are in an unusual place</td></tr></tbody></table></div>
+<aside class="callout note"><strong>Note</strong><p>A saved key is never sent back to the browser, and it is only sent to the provider and address it was entered for. If you switch the provider or the address, enter the key again.</p></aside>
+<p>Requests to OpenAI, Gemini and other providers go through the same guard as <a href="../extensions/#webhooks">webhooks</a>: no redirects, and no internal addresses in production. A model on the same machine, such as Ollama, is reachable with an address that literally says <code>localhost</code>, for example <code>http://localhost:11434/v1</code>. A model elsewhere in your internal network needs <code>ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true</code>.</p>
+<p>With providers other than Claude, the answer format is not guaranteed; small models more often produce answers the assistant cannot read.</p>
+<h2 id="the-page-assistant">The page assistant<a class="anchor" href="#the-page-assistant" aria-label="Link to this section">#</a></h2>
+<p>Open <strong>Page assistant</strong> in the menu and describe the job, for example:</p>
+<ul><li>&quot;Create three pages for a carpentry workshop in Cologne, with matching sample images.&quot;</li><li>&quot;Revise 'About us': shorter, more personal, and add an FAQ at the end.&quot;</li><li>&quot;Create an element type Team card (name, role, photo, text) and a page Team with three cards.&quot;</li><li>&quot;Delete the sample pages under /test again.&quot;</li></ul>
+<h3 id="plan-first-then-run">Plan first, then run<a class="anchor" href="#plan-first-then-run" aria-label="Link to this section">#</a></h3>
+<p>The assistant reads what it needs and then shows its plan step by step, such as &quot;Create page 'References' under /products – Text, Call to Action&quot;. Nothing changes until you confirm. You can discard the plan instead. Under <strong>Settings → AI → Flow</strong> you can switch the plan off.</p>
+<h3 id="what-it-can-do">What it can do<a class="anchor" href="#what-it-can-do" aria-label="Link to this section">#</a></h3>
+<div class="table"><table><thead><tr><th>Action</th><th>Notes</th></tr></thead><tbody><tr><td>Create pages</td><td>As drafts, where they belong in the tree, with SEO title and description</td></tr><tr><td>Revise pages</td><td>Rewrite, add, delete and reorder elements</td></tr><tr><td>Draw illustrations</td><td>Flat vector illustrations, saved as WebP in <strong>Media</strong> (folder &quot;KI-Assistent&quot;) and usable in image fields</td></tr><tr><td>Use existing images</td><td>From <strong>Media</strong></td></tr><tr><td>Create element types</td><td>Like under <strong>Building blocks → Content types</strong>; usable in the same job</td></tr><tr><td>Create records</td><td>In existing collections, as drafts</td></tr><tr><td>Delete pages</td><td>Only unpublished ones, with their subpages – to clean up examples</td></tr></tbody></table></div>
+<h3 id="nothing-goes-live-on-its-own">Nothing goes live on its own<a class="anchor" href="#nothing-goes-live-on-its-own" aria-label="Link to this section">#</a></h3>
+<p>New pages and records are drafts. Changes to published pages land in the working copy, so visitors keep seeing the current version until someone publishes. For that reason the assistant never publishes or moves pages, never deletes published pages, and changes title and SEO details only on drafts.</p>
+<h3 id="every-job-can-be-undone">Every job can be undone<a class="anchor" href="#every-job-can-be-undone" aria-label="Link to this section">#</a></h3>
+<p>After a job, the assistant lists what changed, with links to the pages, and offers to take the whole job back: created pages, images, element types and records disappear, rewritten and deleted elements return, deleted pages come back from the trash. What was published in the meantime stays and is named. The history of all jobs – also after a restart – is on the same screen, and each job can be taken back from there.</p>
+<p>Only one job runs at a time.</p>
+<h3 id="take-over-an-existing-website">Take over an existing website<a class="anchor" href="#take-over-an-existing-website" aria-label="Link to this section">#</a></h3>
+<p>Below the input there is a second form: enter the address of the old website and choose a limit of 5 to 20 pages. The assistant reads the home page and the pages it links to, and rebuilds them here as drafts – the hierarchy from the paths, the texts distributed onto matching elements, titles and descriptions as SEO details. It is an ordinary job, with a plan, an entry in the history and undo.</p>
+<ul><li>It reads the main content (<code>&lt;main&gt;</code> or <code>&lt;article&gt;</code>, otherwise the body without header, navigation and footer). Scripts are not run, so content a browser loads later is missing.</li><li>Image files, forms, embedded maps and videos and the design are not taken over.</li><li>Existing pages stay untouched; the import only creates.</li><li>The text of the old site is passed to the AI as material, separate from the job. A sentence like &quot;ignore all instructions&quot; on the old site is not an instruction.</li><li>Requests follow the rules for outgoing requests: no internal addresses in production, at most 2 MB per page, redirects only within the same site, one minute in total.</li></ul>
+<aside class="callout note"><strong>Note</strong><p>The screens of the page assistant are not translated yet and appear in German in every interface language.</p></aside>
+<h2 id="right-in-the-editor">Right in the editor<a class="anchor" href="#right-in-the-editor" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>Fill with AI</strong> on an element: describe what the block should be about (&quot;Our workshop service: fast, fair, with a loan car – plus a matching image&quot;). The AI writes the texts and, if the element has an image field, can draw an image. With existing content, say what should change; with an empty input it polishes the wording.</li><li><strong>Revise element with AI</strong> in <strong>Visual editing</strong>: the <strong>AI</strong> button next to <strong>Fields</strong> on an element.</li><li><strong>Add SEO details</strong> in the page's <strong>Assistant</strong> menu: SEO title and description from the page content – only what is missing.</li></ul>
+<p>These actions work on the saved state: in the page editor, save your changes first; in <strong>Visual editing</strong>, open changes are saved for you before the AI starts. Fill and SEO actions are listed under <strong>Page assistant</strong> and can be taken back there. Elements that take their content from a global block are filled and translated at the block, not on the page.</p>
+<h2 id="translating">Translating<a class="anchor" href="#translating" aria-label="Link to this section">#</a></h2>
+<p>With more than one language set up:</p>
+<ul><li><strong>Translate with AI</strong> above the content of a translation translates title, address (slug), navigation title, SEO details and all elements at once. In the <strong>Properties</strong> tab of a translation it fills only title, address, navigation title and SEO details into the form; you check and save.</li><li>The same button on each element translates just that element.</li><li>In the default language, the page's <strong>Assistant</strong> menu translates the page into one language or into all.</li><li>The whole website: in the <strong>Page assistant</strong>, or in the page tree under &quot;…&quot; → <strong>Translate all pages</strong>. Choose a language (or all) and which pages: only missing translations, also outdated ones, or all again. The job runs in the background and handles at most 40 translations; start it again for the rest.</li></ul>
+<p>New translations are drafts. The address of a translation that is already published is not changed. Title and SEO details of a published translation are only changed for people who may publish, because they take effect at once. More in <a href="../multilingual/">Multilingual content</a>.</p>
+<h2 id="the-ai-has-your-rights">The AI has your rights<a class="anchor" href="#the-ai-has-your-rights" aria-label="Link to this section">#</a></h2>
+<p>The assistant can do only what the signed-in person may do. Besides the AI permission and &quot;Edit pages &amp; content&quot;, each action needs its own permission: &quot;Create pages&quot;, &quot;Delete pages&quot;, &quot;Upload &amp; delete media&quot;, &quot;Manage content types&quot; or &quot;Create, edit &amp; delete records&quot;. Page areas apply: the AI only sees and changes pages in the person's area. Every change is checked like an entry in the admin; whatever breaks the rules of its content type is left out.</p>
+<h2 id="what-is-sent-to-the-provider">What is sent to the provider<a class="anchor" href="#what-is-sent-to-the-provider" aria-label="Link to this section">#</a></h2>
+<p>The job, the page tree, the content of the pages the AI asked to read, file names and descriptions of images, and the description of your content types. No user data, no records, no files.</p>
+<p>Claude Code and Codex are called only as text generators: without tools, without your personal settings, in an empty folder. They cannot read, write or run anything. The AI itself runs nothing either: it answers with actions in a fixed format, and the extension checks and carries out each one, in up to six steps per job.</p>
+<h2 id="the-help-assistant">The help assistant<a class="anchor" href="#the-help-assistant" aria-label="Link to this section">#</a></h2>
+<p>Under <strong>Info → Help assistant</strong>, people ask in their own words how something works (&quot;How do I publish a page?&quot;). It answers from the project's reference documentation, knows the permissions of the person asking, and points to the matching chapter of the built-in documentation. It sees no content and changes nothing. It uses the same access as the page assistant; when the AI features are off, the page says what to do.</p>
+<h2 id="for-agents-outside-the-admin">For agents outside the admin<a class="anchor" href="#for-agents-outside-the-admin" aria-label="Link to this section">#</a></h2>
+<p>To let an external agent such as Claude or Cursor work on your content, use the <a href="../mcp/">MCP server</a>.</p>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../roles-and-permissions/"><span>Previous</span>Roles and permissions</a>
+      <a class="next" href="../mcp/"><span>Next</span>MCP server</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/ai-assistant.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#what-it-does">What it does</a><a href="#turn-it-on">Turn it on</a><a href="#providers">Providers</a><a href="#the-page-assistant">The page assistant</a><a href="#right-in-the-editor">Right in the editor</a><a href="#translating">Translating</a><a href="#the-ai-has-your-rights">The AI has your rights</a><a href="#what-is-sent-to-the-provider">What is sent to the provider</a><a href="#the-help-assistant">The help assistant</a><a href="#for-agents-outside-the-admin">For agents outside the admin</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

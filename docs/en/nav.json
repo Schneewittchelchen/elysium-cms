@@ -1,0 +1,59 @@
+[
+  {
+    "title": "Getting started",
+    "pages": [
+      "introduction",
+      "quick-start",
+      "installation",
+      "features"
+    ]
+  },
+  {
+    "title": "Build your website",
+    "pages": [
+      "fetching-content",
+      "visual-editing",
+      "types-and-scaffolds",
+      "multilingual"
+    ]
+  },
+  {
+    "title": "Content",
+    "pages": [
+      "content-model",
+      "roles-and-permissions"
+    ]
+  },
+  {
+    "title": "AI",
+    "pages": [
+      "ai-assistant",
+      "mcp"
+    ]
+  },
+  {
+    "title": "Extend",
+    "pages": [
+      "extensions",
+      "forms"
+    ]
+  },
+  {
+    "title": "Run it",
+    "pages": [
+      "production",
+      "email",
+      "updating",
+      "backups",
+      "security"
+    ]
+  },
+  {
+    "title": "Reference",
+    "pages": [
+      "delivery-api",
+      "cli",
+      "environment-variables"
+    ]
+  }
+]

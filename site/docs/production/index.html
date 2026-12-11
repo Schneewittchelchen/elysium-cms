@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running in production – Elysium CMS docs</title>
+<meta name="description" content="Run Elysium CMS on a server with npm start, systemd or Docker, behind a reverse proxy with HTTPS.">
+<meta property="og:title" content="Running in production – Elysium CMS docs">
+<meta property="og:description" content="Run Elysium CMS on a server with npm start, systemd or Docker, behind a reverse proxy with HTTPS.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/production/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/production/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"Running in production","item":"https://schneewittchelchen.github.io/elysium-cms/docs/production/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/" aria-current="page">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Run it</p>
+    <h1>Running in production</h1>
+    <p class="docs-lead">Run Elysium CMS on a server with npm start, systemd or Docker, behind a reverse proxy with HTTPS.</p>
+    <div class="prose">
+<h2 id="where-it-can-run">Where it can run<a class="anchor" href="#where-it-can-run" aria-label="Link to this section">#</a></h2>
+<p>Elysium CMS and your website are two separate things, and they have different needs.</p>
+<ul><li><strong>Your website</strong> (Nuxt, Next.js, Astro, …) can live anywhere, including Vercel, Netlify or Cloudflare Pages. It only fetches JSON from Elysium CMS.</li><li><strong>Elysium CMS itself</strong> needs a process that keeps running and a disk that keeps its files: the SQLite database and the uploads. That rules out serverless platforms such as Vercel or Netlify Functions, but leaves plenty:<ul><li>a small VPS (for example Hetzner or DigitalOcean) or your own server, with the <a href="../installation/#installer">installer</a> or Docker,</li><li>a NAS (Synology, Unraid, QNAP) or a home server, with Docker,</li><li>platforms that run containers with a persistent volume: Railway, Fly.io, Render (with a disk), Coolify, Dokku.</li></ul></li></ul>
+<h2 id="start-it-with-npm-start">Start it with npm start<a class="anchor" href="#start-it-with-npm-start" aria-label="Link to this section">#</a></h2>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>HOST=127.0.0.1 PORT=4000 npm start</code></pre></div>
+<p>In a clone of the repository, install and build the admin interface first:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm install
+npm run build        # builds the admin interface into admin/dist</code></pre></div>
+<p>An installation from the installer already comes with the admin interface built.</p>
+<p>One process serves everything:</p>
+<div class="table"><table><thead><tr><th>Path</th><th>What</th></tr></thead><tbody><tr><td><code>/admin/</code></td><td>Admin interface</td></tr><tr><td><code>/page/…</code></td><td>Published pages as JSON</td></tr><tr><td><code>/api/</code></td><td>Delivery API and admin API</td></tr><tr><td><code>/uploads/</code></td><td>Uploaded files</td></tr></tbody></table></div>
+<p>Settings can live in a <code>.env</code> file in the project folder; it is loaded on start. Variables already set in the environment win. All of them are listed under <a href="../environment-variables/">Environment variables</a>.</p>
+<h3 id="the-launcher">The launcher<a class="anchor" href="#the-launcher" aria-label="Link to this section">#</a></h3>
+<p><code>npm start</code> runs Elysium CMS under a small launcher (<code>server/launcher.mjs</code>, no dependencies). The launcher:</p>
+<ul><li>starts the server in production mode,</li><li>passes Ctrl+C and stop signals on to it,</li><li>restarts it when asked,</li><li>carries out updates: it swaps the program files after the server has stopped, checks that the new version comes up and switches back to the previous version (files and database) if it does not.</li></ul>
+<p>One-click updates in the admin need the launcher. So start Elysium CMS with <code>npm start</code>, also in a service manager. See <a href="../updating/">Updating</a>.</p>
+<h3 id="systemd">systemd<a class="anchor" href="#systemd" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="ini"><code># /etc/systemd/system/elysium.service
+[Unit]
+Description=Elysium CMS
+After=network.target
+
+[Service]
+WorkingDirectory=/srv/elysium
+ExecStart=/usr/bin/npm start
+Restart=on-failure
+User=elysium
+
+[Install]
+WantedBy=multi-user.target</code></pre></div>
+<p>The user (<code>elysium</code> here) must be allowed to write to the project folder, or one-click updates are not possible.</p>
+<p>With pm2:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>pm2 start npm --name elysium -- start</code></pre></div>
+<h2 id="behind-a-reverse-proxy">Behind a reverse proxy<a class="anchor" href="#behind-a-reverse-proxy" aria-label="Link to this section">#</a></h2>
+<p>Put Elysium CMS behind a reverse proxy with HTTPS, such as Caddy, nginx or Traefik. Then set three things in <code>.env</code>:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>HOST=127.0.0.1
+ELYSIUM_PUBLIC_URL=https://cms.example.com
+ELYSIUM_TRUST_PROXY=true</code></pre></div>
+<ul><li><code>HOST=127.0.0.1</code> is the default. It keeps the port reachable only from the same machine, so all traffic goes through the proxy. Use <code>HOST=0.0.0.0</code> only if the proxy runs on another machine.</li><li><code>ELYSIUM_PUBLIC_URL</code> is the address people use. Media URLs, links in emails and the setup link in the log are built from it. Without it, the server logs a warning on start and derives media URLs from the request.</li><li><code>ELYSIUM_TRUST_PROXY</code> makes Elysium CMS believe the <code>X-Forwarded-*</code> headers of the proxy. Only then are cookies marked secure and client IPs detected correctly.</li></ul>
+<div class="table"><table><thead><tr><th><code>ELYSIUM_TRUST_PROXY</code></th><th>Trusts <code>X-Forwarded-*</code> from</th></tr></thead><tbody><tr><td><code>false</code> (default)</td><td>Nobody</td></tr><tr><td><code>true</code></td><td>Proxies on the same machine or in a private network (loopback, 10.x, 172.16–31.x, 192.168.x and their IPv6 counterparts)</td></tr><tr><td><code>loopback</code></td><td>Only a proxy on the same machine</td></tr><tr><td><code>203.0.113.10</code></td><td>Exactly this address; several addresses or networks separated by commas</td></tr></tbody></table></div>
+<p>Elysium CMS never trusts everybody. Clients from the internet cannot fake their IP or the host name this way.</p>
+<p>Two more things belong to it. Otherwise someone can fake the client IP, and with it get around the brake on sign-in attempts and the limits per address, or lock an account with made-up failed attempts.</p>
+<p><strong>The proxy must set <code>X-Forwarded-For</code> itself.</strong> Caddy and Traefik do that on their own. A bare <code>proxy_pass</code> in nginx passes the visitor's header on unchanged; add the headers:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="nginx"><code>location / {
+    proxy_pass http://127.0.0.1:4000;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+}</code></pre></div>
+<p><strong>The port must be reachable only through the proxy.</strong> Whoever reaches it directly from an address Elysium CMS trusts can claim any client IP. Keep <code>HOST=127.0.0.1</code>, or with Docker publish the port as <code>127.0.0.1:4000:4000</code>. If other machines in the same private network can reach the port (intranet, VPN, container network), set <code>ELYSIUM_TRUST_PROXY</code> to the proxy's address or <code>loopback</code> instead of <code>true</code>.</p>
+<aside class="callout note"><strong>Note</strong><p>nginx accepts request bodies up to 1 MB by default. Elysium CMS takes uploads up to 25 MB and import files up to 512 MB, so raise <code>client_max_body_size</code> accordingly.</p></aside>
+<h2 id="docker-in-production">Docker in production<a class="anchor" href="#docker-in-production" aria-label="Link to this section">#</a></h2>
+<p>The <code>docker-compose.yml</code> from the <a href="../installation/#docker">installation</a> has the production settings as comments. Behind a proxy on the same machine:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="yaml"><code>services:
+  elysium:
+    image: ghcr.io/schneewittchelchen/elysium-cms:latest
+    restart: unless-stopped
+    init: true
+    ports:
+      - &quot;127.0.0.1:4000:4000&quot;
+    environment:
+      ELYSIUM_PUBLIC_URL: https://cms.example.com
+      ELYSIUM_TRUST_PROXY: &quot;true&quot;
+    volumes:
+      - elysium-data:/data
+
+volumes:
+  elysium-data:</code></pre></div>
+<ul><li>The image runs Elysium CMS as an unprivileged user and keeps the database, uploads and backups in <code>/data</code>.</li><li>Inside the container there is no one-click update, because the program files belong to the image. The admin still tells you when a new version is out. Update with <code>docker compose pull &amp;&amp; docker compose up -d</code>; see <a href="../updating/#docker">Updating</a>.</li><li>Email and AI settings can go into <code>environment</code> as well; see <a href="../email/#configure-with-environment-variables">Email</a> and <a href="../environment-variables/">Environment variables</a>.</li></ul>
+<h2 id="the-data-folder">The data folder<a class="anchor" href="#the-data-folder" aria-label="Link to this section">#</a></h2>
+<p>Everything that belongs to your site is in one folder: <code>data/</code> in the project, <code>/data</code> in Docker, or wherever <code>ELYSIUM_DATA_DIR</code> points.</p>
+<div class="table"><table><thead><tr><th>Path</th><th>Content</th></tr></thead><tbody><tr><td><code>elysium.sqlite</code></td><td>The database (with <code>-wal</code> and <code>-shm</code> files while it runs)</td></tr><tr><td><code>uploads/</code></td><td>Uploaded files</td></tr><tr><td><code>backups/</code></td><td>The automatic and manual backups</td></tr><tr><td><code>updates/</code></td><td>Downloads, the previous version and results of updates</td></tr></tbody></table></div>
+<p>The database files are readable only by the user Elysium CMS runs as. Elysium CMS backs itself up daily into <code>backups/</code>, but on the same disk. Copy the folder to another machine regularly; see <a href="../backups/">Backups</a>.</p>
+<h2 id="health-check-and-monitoring">Health check and monitoring<a class="anchor" href="#health-check-and-monitoring" aria-label="Link to this section">#</a></h2>
+<p><code>GET /api/meta</code> answers with status 200 and a small JSON object as soon as the server is up – without sign-in. It contains, among other things, the running <code>version</code>. The Docker image uses it as its health check, and the launcher uses it after an update. Point your uptime monitor at it:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>curl -f https://cms.example.com/api/meta</code></pre></div>
+<p>The server writes its log to standard output (in systemd: <code>journalctl -u elysium</code>). <code>LOG_LEVEL</code> sets the detail, for example <code>debug</code> or <code>warn</code>. Sign-ins, lockouts and changes to pages, users, roles, tokens and extensions are also recorded in the admin under <strong>Activity</strong>.</p>
+<h2 id="before-you-go-live">Before you go live<a class="anchor" href="#before-you-go-live" aria-label="Link to this section">#</a></h2>
+<ul><li>Set <code>ELYSIUM_PUBLIC_URL</code> to the HTTPS address of the CMS.</li><li>Set <code>ELYSIUM_TRUST_PROXY</code> and keep the port reachable only through the proxy.</li><li>Set up <a href="../email/">email</a>, so people can reset their password and you can invite users.</li><li>Copy the backups to another machine; see <a href="../backups/">Backups</a>.</li><li>Read <a href="../security/">Security</a> for what Elysium CMS does on its own and what is up to you.</li></ul>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../forms/"><span>Previous</span>Forms</a>
+      <a class="next" href="../email/"><span>Next</span>Email</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/production.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#where-it-can-run">Where it can run</a><a href="#start-it-with-npm-start">Start it with npm start</a><a href="#behind-a-reverse-proxy">Behind a reverse proxy</a><a href="#docker-in-production">Docker in production</a><a href="#the-data-folder">The data folder</a><a href="#health-check-and-monitoring">Health check and monitoring</a><a href="#before-you-go-live">Before you go live</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+# Elysium CMS
+
+> Elysium CMS is an open-source (MIT), self-hosted headless CMS. Editors change pages directly on the real website (visual editing), developers get every page as JSON from a delivery API. It runs as a single Node.js process with an SQLite database – no database server, no cloud service, no price per editor.
+
+Things that are easy to miss – all of these exist:
+
+- Visual editing on your own website with any framework: a small script (`bridge.js`) and two HTML attributes connect the site to the editor.
+- Generated TypeScript types for everything the API returns, and a Vue component scaffold for every content type.
+- A delivery API (`GET /page/<path>`) with resolved images, links and rich text as structured JSON, search, redirects, sitemap and live updates.
+- Content types you define yourself, nested elements, records (collections), templates and global blocks.
+- Working copy and published version, version history, scheduled publishing, publishing several pages together, trash.
+- Multilingual pages with translated addresses and a hint when the original has changed.
+- Users, roles built from single permissions, page areas, two-factor sign-in, passkeys, invitations and password reset by email.
+- An optional AI assistant (drafts pages, fills elements, translates; every change is a proposal) and a built-in MCP server for AI agents. Everything works without AI.
+- Extensions written in TypeScript; bundled extensions for forms and webhooks.
+- One-click updates with a trial run and automatic rollback, daily verified backups, a Docker image, cookie-free visitor statistics.
+
+The [Features](https://schneewittchelchen.github.io/elysium-cms/docs/features/) page lists everything.
+
+## Getting started
+
+- [Introduction](https://schneewittchelchen.github.io/elysium-cms/docs/): Elysium CMS is an open-source headless CMS where editors work right on the real website and developers get clean JSON.
+- [Quick start](https://schneewittchelchen.github.io/elysium-cms/docs/quick-start/): Install Elysium CMS with example pages, edit a page right on the page and fetch it as JSON – in about five minutes.
+- [Installation](https://schneewittchelchen.github.io/elysium-cms/docs/installation/): Install Elysium CMS with the installer, with Docker or from a clone of the repository, and sign in for the first time.
+- [Features](https://schneewittchelchen.github.io/elysium-cms/docs/features/): The complete list of what Elysium CMS can do – content, editing, visual editing, languages, media, publishing, AI, API, extensions and operations.
+
+## Build your website
+
+- [Fetching content](https://schneewittchelchen.github.io/elysium-cms/docs/fetching-content/): Load pages, navigation, records, images and search results from the Elysium CMS delivery API as JSON.
+- [Visual editing](https://schneewittchelchen.github.io/elysium-cms/docs/visual-editing/): Connect your website to the visual editor of Elysium CMS so editors can change texts, images and elements right on the page.
+- [Types and component scaffold](https://schneewittchelchen.github.io/elysium-cms/docs/types-and-scaffolds/): Generate TypeScript types for everything the delivery API returns and a ready-made Vue component for each content type.
+- [Multilingual sites](https://schneewittchelchen.github.io/elysium-cms/docs/multilingual/): Translate pages, addresses and content in Elysium CMS and deliver each language under its own path, with hreflang data for your website.
+
+## Content
+
+- [Content model](https://schneewittchelchen.github.io/elysium-cms/docs/content-model/): Pages and the page tree, content types and fields, records, templates, global blocks, versions, publications and the trash.
+- [Roles and permissions](https://schneewittchelchen.github.io/elysium-cms/docs/roles-and-permissions/): Users, built-in and custom roles, page areas, API tokens and sign-in protection – who may do what in Elysium CMS, and where.
+
+## AI
+
+- [AI assistant](https://schneewittchelchen.github.io/elysium-cms/docs/ai-assistant/): Let AI draft pages, fill and revise elements, translate the site and take over an old website – always as a proposal you confirm and can undo.
+- [MCP server](https://schneewittchelchen.github.io/elysium-cms/docs/mcp/): Connect Claude, Cursor or your own AI agent to Elysium CMS through the built-in MCP server, with the permissions of the token's user.
+
+## Extend
+
+- [Extensions](https://schneewittchelchen.github.io/elysium-cms/docs/extensions/): Add content types, routes, backend areas, permissions, scheduled tasks and event hooks to Elysium CMS with a TypeScript extension.
+- [Forms](https://schneewittchelchen.github.io/elysium-cms/docs/forms/): Build contact and inquiry forms in the admin, place them on pages, and receive submissions in the admin, by email or at a URL.
+
+## Run it
+
+- [Running in production](https://schneewittchelchen.github.io/elysium-cms/docs/production/): Run Elysium CMS on a server with npm start, systemd or Docker, behind a reverse proxy with HTTPS.
+- [Email](https://schneewittchelchen.github.io/elysium-cms/docs/email/): Set up sending email for password resets, invitations and form notifications – with a sending service, your own SMTP server or environment variables.
+- [Updating](https://schneewittchelchen.github.io/elysium-cms/docs/updating/): Update Elysium CMS with one click in the admin, from the terminal or with Docker – with a trial run, a backup and an automatic way back.
+- [Backups](https://schneewittchelchen.github.io/elysium-cms/docs/backups/): How Elysium CMS backs itself up every day, how to restore a backup, export and import content, and move an installation to another server.
+- [Security](https://schneewittchelchen.github.io/elysium-cms/docs/security/): What Elysium CMS protects on its own – sign-in, permissions, uploads, requests – what you should set up yourself, and how to report a vulnerability.
+
+## Reference
+
+- [Delivery API reference](https://schneewittchelchen.github.io/elysium-cms/docs/delivery-api/): Every public endpoint of the Elysium CMS delivery API with parameters, responses, authentication, caching headers and error codes.
+- [CLI reference](https://schneewittchelchen.github.io/elysium-cms/docs/cli/): Every command of the Elysium CMS command line – installation, users, passwords, backups, restore, export, import and updates.
+- [Environment variables](https://schneewittchelchen.github.io/elysium-cms/docs/environment-variables/): Every environment variable Elysium CMS, its launcher, the installer and the Docker image read – with default and meaning.
+
+## Optional
+
+- [Complete documentation in one file](https://schneewittchelchen.github.io/elysium-cms/llms-full.txt)
+- [Source code](https://github.com/Schneewittchelchen/elysium-cms)
+- [Releases](https://github.com/Schneewittchelchen/elysium-cms/releases)

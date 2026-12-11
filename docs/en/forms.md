@@ -1,0 +1,170 @@
+---
+title: Forms
+description: Build contact and inquiry forms in the admin, place them on pages, and receive submissions in the admin, by email or at a URL.
+updated: 2026-12-11
+---
+
+## What you get
+
+The bundled extension `forms` lets editors build forms – contact, inquiry, callback – without a developer. A form is placed on a page with the element "Formular" (form). Visitors' submissions arrive in the admin, and on request by email or as JSON at another service. Elysium CMS checks every submission on the server and keeps spam out without a captcha.
+
+Turn it on under **Settings → Extensions → Installed**. The installer also offers to turn it on.
+
+## Build a form
+
+After switching it on, the menu has a new item **Forms** with two tabs: one with your forms and one with the submissions.
+
+1. In the forms tab, click the button for a new form.
+2. Enter a **name** – it identifies the form in the page element and in submissions.
+3. Add up to 20 **fields**. Each has a label, a kind and a "required" switch. The kinds are: single line, email address, phone number, multi-line and checkbox (for example for consent).
+4. Optionally set the **button text** and the **message after sending**.
+5. **Publish** the form. As with records, only the published version counts.
+
+The forms list shows each form with its number of fields, the pages it is used on and its state: *Live*, *Draft*, or live with unpublished changes.
+
+> **Note:** The screens inside the **Forms** area are not translated yet and appear in German in every interface language. The tabs are called *Formulare* (forms) and *Einsendungen* (submissions).
+
+## Place it on a page
+
+In the page editor, add the element **Formular** (in the group "Marketing"). It has a headline, an introduction and the choice of the form. One form can stand on several pages; changes to it apply everywhere once they are published.
+
+- A page whose form is not published yet cannot be published. The message names the form.
+- A form that is still used on a page – in the working copy or live – cannot be deleted or unpublished. The message names the pages.
+- Put the form directly on the page, not inside columns.
+
+## What the page delivers
+
+The element type is `formular`. Besides `headline`, `intro` and `form` (the chosen form as a resolved record), the element carries the fields of the published form at the top of its data, so your website can render it directly (shortened):
+
+```json
+{
+  "id": 42,
+  "type": "formular",
+  "data": {
+    "headline": "Write to us",
+    "intro": null,
+    "form": { "id": 3, "type": "formular-vorlage", "title": "Contact", "data": { "…": "…" } },
+    "fields": [
+      { "label": "Name", "type": "text", "required": true },
+      { "label": "Email", "type": "email", "required": true },
+      { "label": "Message", "type": "textarea", "required": false },
+      { "label": "I agree to the privacy policy", "type": "checkbox", "required": true }
+    ],
+    "submitLabel": "Send",
+    "success": "Thank you!"
+  }
+}
+```
+
+- `type` of a field is `text`, `email`, `tel`, `textarea` or `checkbox`.
+- If no form is chosen, or the chosen one is not published, `fields` is empty and submitting answers `404`. In the preview, the draft of the form counts.
+- Forms are only delivered through pages: there is no list at `/api/delivery/records/formular-vorlage`, no single fetch and no search result.
+
+## Submit from your website
+
+Send the answers in the order of the fields to the ID of the form **element**:
+
+```http
+POST /api/ext/forms/submit/42
+Content-Type: application/json
+
+{ "values": ["Ada Lovelace", "ada@example.com", "Please call me back.", true], "website": "", "elapsedMs": 8200, "lang": "en" }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `values` | The answers, in the order of `fields`. Text as strings; checkboxes as `true` (also `"true"` or `"on"`). |
+| `website` | A field people never see. Render it hidden and leave it empty. |
+| `elapsedMs` | Milliseconds from showing the form to sending it. Required. |
+| `lang` | The language of the page the form is on (`page.lang` from the delivery API). Recommended on multilingual sites. |
+
+With `lang`, the form of the published translation counts – a translation can choose a different form. Without `lang`, with an unknown language or without a published translation, the form of the default language counts.
+
+In plain JavaScript:
+
+```js
+const startedAt = Date.now(); // when the form is shown
+
+async function send(elementId, values, website, lang) {
+  const res = await fetch(`https://cms.example.com/api/ext/forms/submit/${elementId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values, website, elapsedMs: Date.now() - startedAt, lang }),
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+```
+
+### Responses
+
+| Status | Body | When |
+| --- | --- | --- |
+| `200` | `{ "ok": true, "message": "<success message>" }` | Accepted |
+| `422` | `{ "error": "INVALID_FIELDS", "message": "…", "fields": { "1": "…" } }` | A field is invalid. The keys of `fields` are the positions of the fields (0 = first). |
+| `422` | `{ "error": "EMPTY", "message": "…" }` | Nothing was filled in |
+| `400` | `{ "error": "BAD_REQUEST", "message": "…" }` | `elapsedMs` is missing |
+| `404` | `{ "error": "NOT_FOUND", "message": "…" }` | No such form element, or it is not public: hidden, outside its period, on an unpublished page, or its form is not published |
+| `429` | – | More than 6 submissions per minute from the same sender |
+
+The messages come from the server and are in German. Show `fields` next to the matching inputs and `message` above the form.
+
+### What the server checks
+
+- Required fields, the form of email addresses and lengths (single line 300, email 200, phone 60, multi-line 5,000 characters) – against the published form. Checks in the browser are only for convenience.
+- Submissions are accepted only for forms on published, publicly visible pages. In a global block, the form of the block counts, as in delivery.
+
+## Spam protection
+
+No captcha. Three things keep automated submissions out:
+
+- **Hidden field:** if `website` is filled in, Elysium CMS answers as if all went well and stores nothing.
+- **Minimum time:** if `elapsedMs` is below 1.5 seconds, the same happens. If `elapsedMs` is missing completely, the answer is `400`, so a website that forgets it notices.
+- **Rate limit:** at most 6 submissions per minute per sender.
+
+## Submissions in the admin
+
+The submissions tab of **Forms** lists date, form and sender. The sender is the first answer that is an email address; without one, the name. The content of a submission is not shown in the table: click a row to open it with all answers and the page – it then counts as read. In the row or the window you can mark it as new again or delete it. The tab shows the number of new submissions, and the area opens there when there are new ones. A **Form submissions** widget for the overview shows how many are new.
+
+A submission stores only the answers and the page – no IP address.
+
+## Notifications
+
+### By email
+
+Elysium CMS can send each submission by email. Email sending must be set up and switched on under **Settings → Email** – see [Email](email.md). Otherwise the forms area shows that sending is off.
+
+- **For all forms:** in the extension's settings (**Settings → Extensions → Installed**), enter one or more addresses in **Email submissions to**, separated by commas (at most 5). Invalid addresses are skipped and logged.
+- **Per form:** in the forms tab, below the list, each form can have its own recipients (same rules; invalid addresses are refused on saving). Then its submissions go only there; when empty, the addresses from the settings apply.
+
+The recipients are deliberately not part of the form itself: people who may edit forms cannot redirect submissions to themselves. Per-form recipients are maintained only by people with the permission "View and delete form submissions" who may work in the whole page tree.
+
+The email has the subject "New submission: <form> – <page>" (in the recipient's language), lists every field as "Label: value" and has a button to the submissions in the admin. It is written in the language of the account with that address, otherwise in the site's default language, otherwise in English; recipients with different languages get one email per language. If the form has an email field, **Reply** goes straight to the person who filled it in. At most 60 emails per hour are sent; above that, or if the mail server fails, no email goes out – the submission is **always stored** in the admin.
+
+### By webhook URL
+
+In the extension's settings, **Notify on every submission (address)** takes a URL. Elysium CMS then sends each submission there as JSON – for example to a service that turns it into a chat message:
+
+```json
+{ "event": "form:submitted", "sentAt": "2026-12-11T09:30:00.000Z",
+  "data": { "id": 17, "form": "Contact", "page": "Contact", "fields": [{ "label": "Name", "value": "Ada Lovelace" }] } }
+```
+
+The request follows the rules for outgoing requests: no redirects and, in production, no internal addresses. If it fails, the error is logged and the submission is still stored.
+
+## Retention
+
+Submissions are deleted automatically after 180 days. Change this under **Keep submissions (days)** in the extension's settings (1 to 3650). A daily task does the cleanup; it appears under **Installed** and can be run by hand.
+
+## Permissions
+
+| Who | May |
+| --- | --- |
+| People with "View pages" | See the forms tab |
+| People with "Create, edit & delete records" | Create and edit forms |
+| People with "View and delete form submissions" | See and delete submissions – with a page area, only those from their own pages |
+
+Forms are records and therefore not bound to page areas: whoever may edit records can also change a form that is used on pages outside their area.
+
+## Forms from version 1.x
+
+Before version 2 of the extension, the fields stood directly in the element. Such elements are converted automatically on start: each becomes a form in the **Forms** area, and the element then chooses it. Nothing new goes live through the conversion. An element that cannot be converted keeps its own fields, is delivered with them and keeps accepting submissions.

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery API reference – Elysium CMS docs</title>
+<meta name="description" content="Every public endpoint of the Elysium CMS delivery API with parameters, responses, authentication, caching headers and error codes.">
+<meta property="og:title" content="Delivery API reference – Elysium CMS docs">
+<meta property="og:description" content="Every public endpoint of the Elysium CMS delivery API with parameters, responses, authentication, caching headers and error codes.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/delivery-api/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/delivery-api/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"Delivery API reference","item":"https://schneewittchelchen.github.io/elysium-cms/docs/delivery-api/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/" aria-current="page">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Reference</p>
+    <h1>Delivery API reference</h1>
+    <p class="docs-lead">Every public endpoint of the Elysium CMS delivery API with parameters, responses, authentication, caching headers and error codes.</p>
+    <div class="prose">
+<h2 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>All paths are relative to the address of your CMS, for example <code>https://cms.example.com</code>. Endpoints answer with JSON unless the table says otherwise. They are meant for websites and build tools; whether they need a token is described under <a href="#authentication">Authentication</a>.</p>
+<p>For an introduction with examples, read <a href="../fetching-content/">Fetching content</a> first.</p>
+<h2 id="authentication">Authentication<a class="anchor" href="#authentication" aria-label="Link to this section">#</a></h2>
+<p>Send a token in the <code>Authorization</code> header:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>curl -H &quot;Authorization: Bearer mdt_…&quot; https://cms.example.com/page/products</code></pre></div>
+<p>Create tokens under <strong>Settings → API access</strong>. The token is shown once; only a hash is stored. A token can have a validity period, after which it is rejected.</p>
+<div class="table"><table><thead><tr><th>Token type</th><th>What it reads</th></tr></thead><tbody><tr><td>Delivery</td><td>Published content</td></tr><tr><td>Preview</td><td>Published content, and drafts with <code>?preview=1</code></td></tr></tbody></table></div>
+<ul><li>Without a token, published content is available as long as <strong>Publicly available</strong> is on under <strong>Settings → Delivery</strong> (the default). When it is off, every request needs a token.</li><li>A Preview token only works while the account that created it is active, may see pages and is not limited to page areas.</li><li>A signed-in admin session with the permission to see pages also counts, so editors can open drafts in the browser. With page areas, drafts are only shown inside those areas.</li></ul>
+<h2 id="common-parameters">Common parameters<a class="anchor" href="#common-parameters" aria-label="Link to this section">#</a></h2>
+<p>The tables below list which endpoint takes which of these.</p>
+<div class="table"><table><thead><tr><th>Parameter</th><th>Meaning</th></tr></thead><tbody><tr><td><code>?preview=1</code></td><td>Include drafts and the working state. Needs a Preview token or a signed-in session; otherwise <code>403 PREVIEW_FORBIDDEN</code>. <code>true</code> works as well</td></tr><tr><td><code>?env=&lt;name&gt;</code> or header <code>X-Elysium-Env: &lt;name&gt;</code></td><td>The environment of the calling website, as named under <strong>Settings → Websites</strong> (at most 40 characters, case does not matter). Pages and elements restricted to environments are only delivered to a matching caller</td></tr><tr><td><code>?lang=&lt;code&gt;</code></td><td>Language for endpoints without a path, for example <code>en</code> or <code>de-ch</code>. Unknown codes fall back to the default language. <code>/page/...</code> takes the language from the path instead</td></tr></tbody></table></div>
+<p>Cross-origin requests may only send the headers <code>Authorization</code> and <code>Content-Type</code>, so browsers on another origin should use <code>?env=</code> instead of the header.</p>
+<h2 id="pages">Pages<a class="anchor" href="#pages" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Parameters</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /page</code></td><td><code>preview</code>, <code>env</code></td><td>The home page in the default language</td></tr><tr><td><code>GET /page/&lt;path&gt;</code></td><td><code>preview</code>, <code>env</code></td><td>The page with this path, for example <code>/page/products</code> or <code>/page/en/products</code></td></tr><tr><td><code>GET /api/delivery/pages/:id</code></td><td><code>preview</code>, <code>env</code>, <code>lang</code></td><td>The page with this id</td></tr><tr><td><code>GET /api/delivery/navigation</code></td><td><code>preview</code>, <code>env</code>, <code>lang</code></td><td>The navigation tree only</td></tr><tr><td><code>GET /api/delivery/routes</code></td><td><code>preview</code>, <code>env</code></td><td>Every deliverable path in every language, for static generation</td></tr></tbody></table></div>
+<p><strong>Page responses</strong> have the shape <code>{ site, page, navigation? }</code>:</p>
+<ul><li><code>site</code>: <code>name</code>, <code>frontends</code> (<code>name</code>, <code>url</code>), <code>languages</code> (<code>code</code>, <code>name</code>), <code>defaultLanguage</code>.</li><li><code>page</code>: <code>id</code>, <code>title</code>, <code>slug</code>, <code>path</code>, <code>lang</code>, <code>alternates</code> (<code>lang</code>, <code>path</code>), <code>kind</code> (<code>page</code> or <code>link</code>), <code>status</code>, <code>meta</code> (<code>seoTitle</code>, <code>seoDescription</code>, <code>noIndex</code>, <code>ogImage</code>, <code>navTitle</code>, and <code>url</code>, <code>newTab</code> for pages of the kind &quot;link&quot;), <code>publishedAt</code>, <code>updatedAt</code>, <code>breadcrumbs</code>, <code>children</code>, <code>elements</code>.</li><li><code>elements</code>: <code>id</code>, <code>type</code>, <code>data</code>, and <code>anchor</code> if set.</li><li><code>navigation</code>: only while <strong>Include navigation</strong> is on under <strong>Settings → Delivery</strong>.</li></ul>
+<p>Extensions can add fields to the page, for example the &quot;reading-time&quot; extension. The TypeScript type of the response is <code>ElysiumPageResponse</code> (see <a href="../types-and-scaffolds/">Types and component scaffold</a>).</p>
+<p><strong>Paths</strong> are matched case-insensitively, after decoding, without a trailing slash and without a trailing <code>.json</code>. Folders are never delivered as pages.</p>
+<p><strong>Navigation entries</strong> have <code>id</code>, <code>title</code> (the navigation title), <code>path</code>, <code>kind</code>, <code>children</code>, and <code>url</code> and <code>newTab</code> for pages of the kind &quot;link&quot;. The subpages of the home page form the top level; the home page itself is not an entry. Pages hidden from the navigation and folders (with their contents) are left out.</p>
+<p><strong>Routes</strong> are a list of <code>{ id, lang, path, title, updatedAt }</code>, sorted by path. Only pages of the kind &quot;page&quot; are listed.</p>
+<h2 id="redirects">Redirects<a class="anchor" href="#redirects" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Parameters</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /api/delivery/redirects</code></td><td><code>env</code></td><td>All redirects as <code>[{ &quot;from&quot;, &quot;to&quot;, &quot;status&quot; }]</code>, for example for <code>next.config.js</code>. Redirects whose target page is not visible are left out</td></tr></tbody></table></div>
+<p>When <code>GET /page/&lt;path&gt;</code> hits an address with a redirect instead of a page, it answers:</p>
+<div class="table"><table><thead><tr><th>Part</th><th>Value</th></tr></thead><tbody><tr><td>Status</td><td><code>301</code> or <code>302</code>, as set on the redirect</td></tr><tr><td>Header <code>X-Elysium-Redirect</code></td><td>The target; characters outside ASCII are percent-encoded</td></tr><tr><td>Header <code>Location</code></td><td>Only for internal targets: <code>/page/&lt;new path&gt;</code>, so a client that follows redirects gets the new page's JSON</td></tr><tr><td>Body</td><td><code>{ &quot;redirect&quot;: { &quot;from&quot;: &quot;/old&quot;, &quot;to&quot;: &quot;/new&quot;, &quot;status&quot;: 301 } }</code> with the target unchanged</td></tr></tbody></table></div>
+<p>External targets never get a <code>Location</code> header. Read them from the body and send the browser there.</p>
+<h2 id="records">Records<a class="anchor" href="#records" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Parameters</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /api/delivery/records/:type</code></td><td><code>limit</code> (1–200, default 50), <code>offset</code> (default 0), <code>preview</code>, <code>env</code>, <code>lang</code></td><td>Published records of a type, newest first</td></tr><tr><td><code>GET /api/delivery/records/:type/:id</code></td><td><code>preview</code>, <code>env</code>, <code>lang</code></td><td>One record</td></tr></tbody></table></div>
+<p>A list has the shape <code>{ type: { key, name }, total, limit, offset, items }</code>. Each record has <code>id</code>, <code>type</code>, <code>title</code>, <code>publishedAt</code>, <code>updatedAt</code> and <code>data</code>. With <code>?preview=1</code> the list includes drafts, sorted by creation date. Unknown types, element types and record types that an extension delivers only through pages answer <code>404</code>. Records are not translated; <code>lang</code> only affects the paths of page links inside them.</p>
+<h2 id="search">Search<a class="anchor" href="#search" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Parameters</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /api/delivery/search</code></td><td><code>q</code> (at most 100 characters), <code>limit</code> (1–50, default 20), <code>lang</code>, <code>env</code>, <code>preview</code></td><td>Pages and records that contain every term</td></tr></tbody></table></div>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="json"><code>{ &quot;query&quot;: &quot;workshop&quot;, &quot;total&quot;: 1, &quot;results&quot;: [
+  { &quot;kind&quot;: &quot;page&quot;, &quot;id&quot;: 6, &quot;title&quot;: &quot;Contact&quot;, &quot;path&quot;: &quot;/contact&quot;, &quot;lang&quot;: &quot;en&quot;, &quot;snippet&quot;: &quot;… our workshop service …&quot;, &quot;score&quot;: 3 }
+] }</code></pre></div>
+<p>Records appear as <code>{ &quot;kind&quot;: &quot;record&quot;, &quot;id&quot;, &quot;type&quot;, &quot;title&quot;, &quot;snippet&quot;, &quot;score&quot; }</code>. Results are sorted by score; hits in the title score higher. <code>total</code> is the number of results returned. An empty <code>q</code> returns no results. Each client may search 60 times per minute.</p>
+<h2 id="typescript-types">TypeScript types<a class="anchor" href="#typescript-types" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /api/delivery/types.ts</code></td><td>A TypeScript file (<code>text/plain</code>) with types for everything this API returns, generated from your content types</td></tr></tbody></table></div>
+<p>It follows the same token rules as the content endpoints. See <a href="../types-and-scaffolds/">Types and component scaffold</a>.</p>
+<h2 id="images">Images<a class="anchor" href="#images" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /uploads/&lt;file&gt;</code></td><td>The uploaded file, or an image variant when parameters are given</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Parameter</th><th>Values</th></tr></thead><tbody><tr><td><code>w</code>, <code>h</code></td><td>Width and height in pixels. Rounded to steps of 10, at least 16, at most 2560, never larger than the original</td></tr><tr><td><code>format</code></td><td><code>webp</code>, <code>avif</code>, <code>jpeg</code> (or <code>jpg</code>), <code>png</code></td></tr><tr><td><code>fit</code></td><td><code>cover</code> (default: crop around the focus point), <code>contain</code> or <code>inside</code> (fit the whole image into the box). Only with both <code>w</code> and <code>h</code></td></tr><tr><td><code>q</code></td><td>Quality from 30 to 95 in steps of 5, default 80. Only for WebP, AVIF and JPEG</td></tr></tbody></table></div>
+<ul><li>Variants exist for JPEG, PNG, WebP, AVIF and GIF. Other files (PDF, video) are sent as they are; videos support range requests.</li><li>Files under <code>/uploads</code> need no token, even when delivery is token-only.</li><li>Originals are cached with <code>public, max-age=31536000, immutable</code>, variants with <code>public, max-age=86400</code>.</li><li>At most 60 variants are kept per image. Creating new variants is limited per client (<code>429</code>); already created variants are not limited. When too many conversions are waiting, the answer is <code>503 BUSY</code>.</li></ul>
+<p>The image object in the JSON has <code>id</code>, <code>url</code> (absolute), <code>alt</code>, <code>mime</code>, <code>width</code>, <code>height</code>, <code>focus</code> (<code>x</code>, <code>y</code> between 0 and 1) and <code>name</code>.</p>
+<h2 id="sitemap-and-robots-txt">Sitemap and robots.txt<a class="anchor" href="#sitemap-and-robots-txt" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Parameters</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /sitemap.xml</code></td><td><code>frontend</code></td><td>XML sitemap</td></tr><tr><td><code>GET /api/delivery/sitemap.xml</code></td><td><code>frontend</code></td><td>The same</td></tr><tr><td><code>GET /robots.txt</code></td><td><code>frontend</code></td><td>The robots.txt from <strong>Settings → Sitemap &amp; robots.txt</strong>, with <code>{sitemap}</code> replaced by the sitemap address</td></tr><tr><td><code>GET /api/delivery/robots.txt</code></td><td><code>frontend</code></td><td>The same</td></tr></tbody></table></div>
+<ul><li><code>frontend</code> names a website from <strong>Settings → Websites</strong> (case does not matter). Without it, the website named &quot;Live&quot; is used, otherwise the first one. Without any website, the CMS's own address.</li><li>The sitemap only lists pages that exist for that website, with <code>lastmod</code>, without pages marked <code>noIndex</code>, and with <code>hreflang</code> links when there is more than one language. It follows the token rules; robots.txt is always public.</li><li>robots.txt is cached for an hour (<code>public, max-age=3600</code>). When the address has to come from the request because no website and no <code>ELYSIUM_PUBLIC_URL</code> is set, neither file may be cached (<code>no-store</code>).</li></ul>
+<h2 id="live-updates">Live updates<a class="anchor" href="#live-updates" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /api/delivery/events</code></td><td>A stream of server-sent events</td></tr></tbody></table></div>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="text"><code>event: change
+data: {&quot;event&quot;:&quot;publish&quot;,&quot;pageId&quot;:6,&quot;path&quot;:&quot;/contact&quot;}</code></pre></div>
+<ul><li><code>event</code> is one of <code>publish</code>, <code>unpublish</code>, <code>update</code>, <code>move</code> and <code>delete</code>. Changes to drafts are not reported.</li><li><code>pageId</code> and <code>path</code> are <code>null</code> when visitors cannot see the page (for example, it is scheduled for later or sits below a draft).</li><li>The stream exists only while delivery is public; otherwise it answers <code>403 FORBIDDEN</code>. It needs no token.</li><li>Each client may keep 8 connections, the server 500 in total. Beyond that the answer is <code>429</code> with <code>Retry-After: 30</code>.</li><li>The server sends a keep-alive comment every 25 seconds and asks clients to reconnect after 5 seconds.</li></ul>
+<h2 id="visitor-statistics">Visitor statistics<a class="anchor" href="#visitor-statistics" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Method and path</th><th>Body</th><th>Returns</th></tr></thead><tbody><tr><td><code>POST /api/delivery/visit</code></td><td>JSON, also sent as text (for <code>navigator.sendBeacon</code>), at most 2048 bytes</td><td>Always <code>204</code>, whether the visit was counted or not</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>p</code></td><td>Path of the page view (1–600 characters)</td></tr><tr><td><code>r</code></td><td>Referrer host or URL (at most 300 characters)</td></tr><tr><td><code>w</code></td><td>Window width in pixels (0–20000)</td></tr><tr><td><code>c</code></td><td>Campaign name (at most 200 characters)</td></tr><tr><td><code>e</code></td><td>Name of an event (1–200 characters); a body with <code>e</code> counts as an event, not a page view</td></tr></tbody></table></div>
+<p>It needs no token and no CORS approval. Each client may send 120 reports per minute.</p>
+<h2 id="scripts-for-websites">Scripts for websites<a class="anchor" href="#scripts-for-websites" aria-label="Link to this section">#</a></h2>
+<p>The CMS serves three small scripts. Load them from the CMS address.</p>
+<div class="table"><table><thead><tr><th>Path</th><th>Purpose</th><th>Interface</th></tr></thead><tbody><tr><td><code>/bridge.js</code></td><td>Connects the website to <strong>Visual editing</strong>. Does nothing outside the editor</td><td><code>elysium.onUpdate(callback)</code>, <code>data-elysium-element</code>, <code>data-elysium-field</code>, <code>data-elysium-link</code>, optional <code>data-admin-origin</code> on the script tag. See <a href="../visual-editing/">Visual editing</a></td></tr><tr><td><code>/live.js</code></td><td>Reports published changes to the open page</td><td><code>elysiumLive.onChange(callback)</code>; the callback gets <code>{ event, pageId, path }</code></td></tr><tr><td><code>/visits.js</code></td><td>Counts page views without cookies, plus downloads and clicks on external links</td><td><code>elysiumVisits.event('Name')</code>, or <code>data-elysium-event=&quot;Name&quot;</code> on an element. Silent inside the admin's preview</td></tr></tbody></table></div>
+<p>The scripts are sent with <code>Cache-Control: no-cache</code>. A small demo website that uses this API runs under <code>/demo/</code>.</p>
+<p>Extensions add their own routes under <code>/api/ext/&lt;extension&gt;/…</code>; the form submission of the &quot;Forms&quot; extension is one of them (see <a href="../forms/">Forms</a>).</p>
+<h2 id="caching">Caching<a class="anchor" href="#caching" aria-label="Link to this section">#</a></h2>
+<p>Content responses carry these headers:</p>
+<div class="table"><table><thead><tr><th>Situation</th><th><code>Cache-Control</code></th></tr></thead><tbody><tr><td>Token, signed-in session, <code>?preview=1</code>, or delivery not public</td><td><code>private, no-store</code></td></tr><tr><td>Public, <strong>Caching in CDNs</strong> set and <code>ELYSIUM_PUBLIC_URL</code> set</td><td><code>public, max-age=0, s-maxage=&lt;seconds&gt;, stale-while-revalidate=&lt;seconds&gt;</code></td></tr><tr><td>Public otherwise</td><td><code>public, max-age=0, must-revalidate</code></td></tr></tbody></table></div>
+<p>All of them send <code>Vary: Authorization, Cookie, X-Elysium-Env</code>. Public <code>200</code> responses of <code>/page</code>, <code>/page/...</code> and <code>/api/delivery/...</code> carry an <code>ETag</code>; a request with a matching <code>If-None-Match</code> gets <code>304 Not Modified</code> with an empty body.</p>
+<p>Media URLs in the JSON are absolute. They are built from <code>ELYSIUM_PUBLIC_URL</code>, or from the request's host when it is not set (see <a href="../environment-variables/">Environment variables</a>).</p>
+<h2 id="cors">CORS<a class="anchor" href="#cors" aria-label="Link to this section">#</a></h2>
+<p>Every origin may read the delivery API, <code>/uploads</code> and the scripts, unless you list allowed origins under <strong>Settings → Delivery → Allowed origins (CORS)</strong>. Allowed methods are <code>GET</code>, <code>HEAD</code> and <code>OPTIONS</code>, plus <code>POST</code> for <code>/api/delivery/visit</code> and extension routes under <code>/api/ext/</code>. Allowed request headers are <code>Authorization</code> and <code>Content-Type</code>. Credentials are not allowed. The admin API never answers other origins.</p>
+<h2 id="status-codes-and-errors">Status codes and errors<a class="anchor" href="#status-codes-and-errors" aria-label="Link to this section">#</a></h2>
+<p>Errors have this shape (the messages are in German):</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="json"><code>{ &quot;error&quot;: &quot;TOKEN_REQUIRED&quot;, &quot;message&quot;: &quot;Für die Delivery-API wird ein API-Token benötigt.&quot; }</code></pre></div>
+<p>Some errors add <code>details</code>; an unknown page on <code>/page/...</code> adds the normalized <code>path</code>.</p>
+<div class="table"><table><thead><tr><th>Status</th><th><code>error</code></th><th>When</th></tr></thead><tbody><tr><td><code>200</code></td><td>–</td><td>Success</td></tr><tr><td><code>204</code></td><td>–</td><td><code>POST /api/delivery/visit</code></td></tr><tr><td><code>301</code>, <code>302</code></td><td>–</td><td><code>/page/...</code> hit a redirect (see <a href="#redirects">Redirects</a>)</td></tr><tr><td><code>304</code></td><td>–</td><td>The <code>ETag</code> in <code>If-None-Match</code> is current</td></tr><tr><td><code>401</code></td><td><code>INVALID_TOKEN</code></td><td>Unknown or expired token, or a Preview token whose account may no longer see drafts</td></tr><tr><td><code>401</code></td><td><code>TOKEN_REQUIRED</code></td><td>Delivery is not public and the request has no token</td></tr><tr><td><code>403</code></td><td><code>PREVIEW_FORBIDDEN</code></td><td><code>?preview=1</code> without a Preview token or session, or a page outside the signed-in user's page areas</td></tr><tr><td><code>403</code></td><td><code>FORBIDDEN</code></td><td>Live updates while delivery is not public</td></tr><tr><td><code>404</code></td><td><code>NOT_FOUND</code></td><td>No page, record, record type or file</td></tr><tr><td><code>422</code></td><td><code>INVALID_FIELDS</code></td><td>A parameter is out of range, for example <code>limit=500</code>; <code>details.fields</code> names it</td></tr><tr><td><code>429</code></td><td>–</td><td>Too many requests: search, statistics, new image variants, live update connections. Image variants and live updates answer with <code>RATE_LIMITED</code></td></tr><tr><td><code>503</code></td><td><code>NOT_INSTALLED</code></td><td>Elysium CMS is not installed yet</td></tr><tr><td><code>503</code></td><td><code>UPDATING</code></td><td>An update is running. Reading works; <code>POST</code> requests are rejected with <code>Retry-After: 30</code></td></tr><tr><td><code>503</code></td><td><code>BUSY</code></td><td>Too many image conversions at once</td></tr></tbody></table></div>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../security/"><span>Previous</span>Security</a>
+      <a class="next" href="../cli/"><span>Next</span>CLI reference</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/delivery-api.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#overview">Overview</a><a href="#authentication">Authentication</a><a href="#common-parameters">Common parameters</a><a href="#pages">Pages</a><a href="#redirects">Redirects</a><a href="#records">Records</a><a href="#search">Search</a><a href="#typescript-types">TypeScript types</a><a href="#images">Images</a><a href="#sitemap-and-robots-txt">Sitemap and robots.txt</a><a href="#live-updates">Live updates</a><a href="#visitor-statistics">Visitor statistics</a><a href="#scripts-for-websites">Scripts for websites</a><a href="#caching">Caching</a><a href="#cors">CORS</a><a href="#status-codes-and-errors">Status codes and errors</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

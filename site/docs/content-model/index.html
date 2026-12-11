@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content model – Elysium CMS docs</title>
+<meta name="description" content="Pages and the page tree, content types and fields, records, templates, global blocks, versions, publications and the trash.">
+<meta property="og:title" content="Content model – Elysium CMS docs">
+<meta property="og:description" content="Pages and the page tree, content types and fields, records, templates, global blocks, versions, publications and the trash.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/content-model/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/content-model/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"Content model","item":"https://schneewittchelchen.github.io/elysium-cms/docs/content-model/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/" aria-current="page">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Content</p>
+    <h1>Content model</h1>
+    <p class="docs-lead">Pages and the page tree, content types and fields, records, templates, global blocks, versions, publications and the trash.</p>
+    <div class="prose">
+<h2 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>Content in Elysium CMS is built from a few parts that fit together:</p>
+<div class="table"><table><thead><tr><th>Part</th><th>What it is</th></tr></thead><tbody><tr><td>Page tree</td><td>Pages, folders and links in a hierarchy. The tree gives every page its path and the website its navigation.</td></tr><tr><td>Content element</td><td>One block on a page, such as a hero, a text or an FAQ. A page is an ordered list of elements.</td></tr><tr><td>Content type</td><td>The blueprint of an element or a record: its fields and their rules.</td></tr><tr><td>Record</td><td>An entry that stands on its own, such as a product or a team member. Records live in collections, not on pages.</td></tr><tr><td>Template, global block</td><td>Saved elements you reuse: as an independent copy, or as one shared piece of content.</td></tr></tbody></table></div>
+<p>Your website gets all of this as JSON. How each part is delivered is described in <a href="../fetching-content/">Fetching content</a>.</p>
+<h2 id="pages-and-the-page-tree">Pages and the page tree<a class="anchor" href="#pages-and-the-page-tree" aria-label="Link to this section">#</a></h2>
+<p>You manage pages under <strong>Pages</strong>. Drag a page onto another to move it: the top third drops it before, the middle inside, the bottom third after the target. Create a page with <strong>New</strong> or with the <code>+</code> next to an existing page (as a subpage).</p>
+<p>A tree entry has one of three kinds:</p>
+<div class="table"><table><thead><tr><th>Kind</th><th>Purpose</th></tr></thead><tbody><tr><td><strong>Page</strong></td><td>Has a path and content elements.</td></tr><tr><td><strong>Folder</strong></td><td>Groups pages in the tree. It has no content and cannot be fetched.</td></tr><tr><td><strong>Link</strong></td><td>An entry in the navigation that leads somewhere else.</td></tr></tbody></table></div>
+<h3 id="paths-and-the-home-page">Paths and the home page<a class="anchor" href="#paths-and-the-home-page" aria-label="Link to this section">#</a></h3>
+<p>A page's path is built from the slugs of the page and its parents, for example <code>/products/alpha</code>. Elysium CMS checks paths when you save or move a page: duplicate paths and cycles (a page inside its own subpage) are refused. When you move a page next to one with the same slug, the slug is made unique (<code>team</code> becomes <code>team-2</code>).</p>
+<p>The <strong>home page</strong> has the path <code>/</code>. Only a normal page can be the home page. Its subpages sit directly below it, so a child &quot;Products&quot; has the path <code>/products</code>, not <code>/home/products</code>.</p>
+<p>When a page is moved or renamed, Elysium CMS creates a 301 redirect from the old address. The redirect points to the page itself, so moving a page several times does not build chains. You maintain your own redirects under <strong>Redirects</strong>.</p>
+<h3 id="properties-of-a-page">Properties of a page<a class="anchor" href="#properties-of-a-page" aria-label="Link to this section">#</a></h3>
+<p>The <strong>Properties</strong> tab of a page holds what applies to the page as a whole:</p>
+<ul><li><strong>Title</strong>, address (slug), <strong>Navigation title</strong> and the SEO details (<strong>SEO title</strong>, description, <strong>Don't index</strong>, <strong>Social media image</strong>).</li><li><strong>Hide in navigation</strong>: the page stays reachable at its path but does not appear in the navigation. A crossed-out eye marks it in the tree.</li><li><strong>Schedule</strong>: <strong>Online from</strong> and <strong>Offline from</strong>. Elysium CMS checks these on every request, so no cron job is needed.</li><li><strong>Environments</strong>: limit a page to some of your websites, for example &quot;Staging only&quot;. The limit also applies to all subpages. A limited page is only delivered to a website that identifies itself with <code>?env=Staging</code> or the header <code>X-Elysium-Env: Staging</code>; for every other request it does not exist. Only people who may publish can change this. A small globe marks such pages in the tree.</li></ul>
+<aside class="callout note"><strong>Note</strong><p>An environment name is not a secret. Anyone who knows it can fetch pages limited to it. For confidential content, keep the page as a draft or switch delivery to tokens.</p></aside>
+<h2 id="content-elements">Content elements<a class="anchor" href="#content-elements" aria-label="Link to this section">#</a></h2>
+<p>A page consists of content elements. In the page editor you add one with <strong>Add element</strong>, or with the <code>+</code> that appears between two elements. Sort them with the handle or the arrows, hide them with the eye. Changes take effect when you <strong>Save</strong>.</p>
+<p>Each element has a <strong>Settings</strong> tab next to its content:</p>
+<div class="table"><table><thead><tr><th>Setting</th><th>Effect</th></tr></thead><tbody><tr><td><strong>Visibility</strong></td><td>Hidden elements are not delivered.</td></tr><tr><td><strong>Period</strong></td><td>The element appears and disappears on its own (from / until), checked on every request. The preview still shows it.</td></tr><tr><td><strong>Environments</strong></td><td>Deliver the element only to some websites (<code>?env=…</code> or <code>X-Elysium-Env</code>).</td></tr><tr><td><strong>Anchor</strong></td><td>Delivered as <code>anchor</code>, for links such as <code>/contact#form</code>.</td></tr><tr><td><strong>Languages</strong></td><td>Show the element only in some languages. See <a href="../multilingual/">Multilingual content</a>.</td></tr></tbody></table></div>
+<p>Elements can be copied, duplicated and pasted onto any page. A copy includes settings, visibility, translations and nested elements.</p>
+<h2 id="content-types">Content types<a class="anchor" href="#content-types" aria-label="Link to this section">#</a></h2>
+<p>A content type is the blueprint of an element or a record. You create and edit content types under <strong>Building blocks → Content types</strong>; this needs the permission &quot;Manage content types&quot;. Each type has:</p>
+<ul><li>a <strong>key</strong> (lower-case letters, digits and hyphens, for example <code>text-image</code>) – it appears as <code>type</code> in the JSON,</li><li>a name, description, icon and an optional <strong>group</strong> that filters the &quot;Add element&quot; dialog,</li><li>a <strong>kind</strong>: <em>Element</em> (a block on a page) or <em>Record</em> (an entry in a collection),</li><li>a list of fields.</li></ul>
+<p>A fresh installation comes with seven element types: <code>hero</code>, <code>text</code>, <code>text-image</code>, <code>faq</code>, <code>gallery</code>, <code>columns</code> (two columns of nested elements) and <code>cta</code> (call to action). Their names in the admin are created in German and can be changed. Types that an extension registers in code are read-only in the admin. A type that is still in use cannot be deleted, and its kind can only change while nothing uses it.</p>
+<aside class="callout tip"><strong>Tip</strong><p>Choose field keys carefully. The key is what your website reads; renaming it breaks the link to existing values. The label can change at any time.</p></aside>
+<h3 id="field-types">Field types<a class="anchor" href="#field-types" aria-label="Link to this section">#</a></h3>
+<div class="table"><table><thead><tr><th>Type</th><th>Name in the admin</th><th>Stored as</th></tr></thead><tbody><tr><td><code>text</code></td><td>Text</td><td><code>string</code>, one line (default limit 1,000 characters)</td></tr><tr><td><code>textarea</code></td><td>Multi-line</td><td><code>string</code> (default limit 20,000 characters)</td></tr><tr><td><code>richtext</code></td><td>Rich text</td><td>A ProseMirror/TipTap document, rebuilt against an allow-list of nodes and marks</td></tr><tr><td><code>number</code></td><td>Number</td><td><code>number</code></td></tr><tr><td><code>boolean</code></td><td>Yes/No toggle</td><td><code>boolean</code></td></tr><tr><td><code>select</code></td><td>Selection</td><td><code>string</code>, or <code>string[]</code> with <code>multiple</code></td></tr><tr><td><code>date</code></td><td>Date</td><td><code>&quot;YYYY-MM-DD&quot;</code></td></tr><tr><td><code>link</code></td><td>Link</td><td><code>{ &quot;type&quot;: &quot;page&quot;, &quot;pageId&quot;: 4, &quot;newTab&quot;: false }</code> or <code>{ &quot;type&quot;: &quot;url&quot;, &quot;url&quot;: &quot;https://…&quot;, &quot;newTab&quot;: false }</code></td></tr><tr><td><code>media</code></td><td>File</td><td>ID of a file in <strong>Media</strong>; delivered as an object with URL, alt text and size</td></tr><tr><td><code>repeater</code></td><td>Repeater</td><td>A list of entries with their own sub-fields</td></tr><tr><td><code>blocks</code></td><td>Elements</td><td>Nested content elements, for example columns</td></tr><tr><td><code>record</code></td><td>Reference</td><td>The ID of a record, or a list of IDs with <code>multiple</code>; delivered as the resolved records</td></tr></tbody></table></div>
+<p>Options per field:</p>
+<div class="table"><table><thead><tr><th>Option</th><th>Applies to</th><th>Meaning</th></tr></thead><tbody><tr><td><code>key</code>, <code>label</code></td><td>all</td><td>Key in the JSON (starts with a letter; letters, digits, <code>_</code>) and label in the form</td></tr><tr><td><code>required</code></td><td>all</td><td>The value must be filled in before saving</td></tr><tr><td><code>help</code>, <code>placeholder</code></td><td>all</td><td>Help text and placeholder in the form</td></tr><tr><td><code>maxLength</code></td><td><code>text</code>, <code>textarea</code></td><td>Maximum number of characters</td></tr><tr><td><code>min</code>, <code>max</code></td><td><code>number</code></td><td>Smallest and largest value</td></tr><tr><td><code>options</code>, <code>multiple</code></td><td><code>select</code></td><td>Allowed values (at least one); <code>multiple</code> allows several</td></tr><tr><td><code>fields</code>, <code>maxItems</code></td><td><code>repeater</code></td><td>Sub-fields and the maximum number of entries</td></tr><tr><td><code>allowedTypes</code>, <code>maxItems</code></td><td><code>blocks</code></td><td>Which content types may be nested (empty = all) and how many</td></tr><tr><td><code>recordType</code>, <code>multiple</code>, <code>maxItems</code></td><td><code>record</code></td><td>Which record type is referenced, one or several (at most 100 by default)</td></tr></tbody></table></div>
+<p>Link fields accept addresses that start with <code>http://</code>, <code>https://</code>, <code>mailto:</code>, <code>tel:</code> or <code>/</code>. Unknown keys in submitted data are dropped.</p>
+<h3 id="nested-elements">Nested elements<a class="anchor" href="#nested-elements" aria-label="Link to this section">#</a></h3>
+<p>A <code>blocks</code> field holds other content elements, each as <code>{ &quot;_uid&quot;, &quot;type&quot;, &quot;data&quot; }</code>. Elements can be nested at most three levels deep. Repeaters cannot contain another repeater, and a <code>blocks</code> field cannot sit inside a repeater.</p>
+<h2 id="records-and-collections">Records and collections<a class="anchor" href="#records-and-collections" aria-label="Link to this section">#</a></h2>
+<p>For content without a page of its own – news, products, team members, categories, footer texts – use <strong>records</strong>. A collection is a content type of the kind <em>Record</em>. Create one under <strong>Records → Create collection</strong>, or under content types.</p>
+<ul><li>Records have a working copy and a published version, like pages: <strong>Save</strong>, <strong>Publish</strong>, <strong>Discard</strong>.</li><li>Each publication of a record is kept as a version (the last 30). <strong>Restore</strong> makes an older version the working copy.</li><li>A <code>record</code> field puts records into page elements, for example a &quot;News list&quot; element that references several news items. Only published records are delivered.</li><li>Your website can also fetch them directly: <code>GET /api/delivery/records/news</code>.</li><li>Permissions: &quot;Create, edit &amp; delete records&quot; (<code>records.edit</code>) and &quot;Publish records&quot; (<code>records.publish</code>).</li><li>Records are single-language for now.</li></ul>
+<h2 id="working-copy-and-published-version">Working copy and published version<a class="anchor" href="#working-copy-and-published-version" aria-label="Link to this section">#</a></h2>
+<p>Saving only changes the <strong>working copy</strong>. The delivery API always returns the last <strong>published</strong> version, even while someone works on a live page.</p>
+<ul><li><strong>Publish</strong> freezes the content of the page – its elements with their translations – as a new version and puts it live.</li><li><strong>Discard</strong> resets the working copy to the live version.</li><li>The status shows <em>Draft</em>, <em>Live</em> or <em>Unpublished changes</em>. In the tree, a green dot means live and an orange ring means draft.</li><li>Title, slug, SEO details and the position in the tree are not versioned. They take effect at once because they change paths and navigation for all pages. On a published page you need the permission to publish to change them.</li></ul>
+<p>If someone else saves an element or record you have open, Elysium CMS tells you when you save. You can load their version or deliberately overwrite it.</p>
+<h3 id="versions">Versions<a class="anchor" href="#versions" aria-label="Link to this section">#</a></h3>
+<p>The <strong>Versions</strong> tab lists every publication of a page with who, when and how many elements. <strong>Restore</strong> loads a version into the working copy; it goes live only when you publish. An unsaved working copy is kept as a <em>Backup</em> before it is replaced.</p>
+<h3 id="trash">Trash<a class="anchor" href="#trash" aria-label="Link to this section">#</a></h3>
+<p>Deleted pages (with subpages, elements, translations, versions and redirects) and deleted records stay in the <strong>Trash</strong> for 30 days. Restoring brings them back with their old IDs, so links from other pages and the page areas of roles still match.</p>
+<ul><li>Something that was published comes back published only if you may publish; otherwise it returns as a draft.</li><li>If the former parent page no longer exists, the page lands at the top level. If its path is taken, it gets a new slug. The message tells you.</li><li><strong>Delete permanently</strong> and <strong>Empty trash</strong> are available to everyone who may delete. After 30 days the trash empties itself.</li></ul>
+<p>Files from <strong>Media</strong> do not go to the trash. They are deleted right away.</p>
+<h2 id="templates-and-global-blocks">Templates and global blocks<a class="anchor" href="#templates-and-global-blocks" aria-label="Link to this section">#</a></h2>
+<p>Both live under <strong>Building blocks</strong> and are inserted where you add new elements: <strong>Add element</strong>, then the tab <strong>Templates</strong> or <strong>Global blocks</strong>.</p>
+<ul><li>A <strong>template</strong> is a saved element (element menu → <strong>Save as template</strong>) or the content of a whole page (page menu in the tree). Inserting it creates <strong>independent copies</strong> with settings and translations. New pages can start from a page template.</li><li>A <strong>global block</strong> is maintained in one place and appears on every page that shows it, for example a contact banner. On the page sits an ordinary element that points to the block. Delivery takes the type and content from the block – also on published pages, without publishing them again. Your website receives a normal element. Visibility, period and anchor stay adjustable per page.</li></ul>
+<p>Because a global block changes all pages at once, only people who may publish can edit it. <strong>Detach from block</strong> turns the element back into an independent one with the same content.</p>
+<h2 id="publications">Publications<a class="anchor" href="#publications" aria-label="Link to this section">#</a></h2>
+<p>A <strong>publication</strong> collects pages and records that should go live together, for example all pages of a campaign. Create one under <strong>Publications</strong>, or from the page editor with <strong>Publish together</strong>. In the API it is called <code>releases</code>.</p>
+<ul><li>The list shows beforehand what will happen to each entry: <em>goes online</em>, <em>updating</em> or <em>no change</em>.</li><li><strong>Publish now</strong>, or set a date. Elysium CMS checks dates every 20 seconds.</li><li>All or nothing: every entry is checked first (permissions, page areas, required fields of records, objections from extensions). If one fails, nothing goes online.</li><li>A scheduled publication runs with the permissions of the person who scheduled it, as they are at that moment. If it fails, it stays open and the reason is shown.</li><li>While a date is set, only people who may publish can change the pages and records in it.</li></ul>
+<h2 id="quality-check">Quality check<a class="anchor" href="#quality-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Quality check</strong> goes through all pages in your page area and lists what should be fixed before publishing: links to deleted or unpublished pages, empty required fields, forgotten placeholder texts, images without alt text, missing SEO details, published pages without content, missing translations and changes that have been unpublished for more than two weeks. It checks the working copy. External links are requested on demand (at most 80 per run).</p>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../multilingual/"><span>Previous</span>Multilingual sites</a>
+      <a class="next" href="../roles-and-permissions/"><span>Next</span>Roles and permissions</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/content-model.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#overview">Overview</a><a href="#pages-and-the-page-tree">Pages and the page tree</a><a href="#content-elements">Content elements</a><a href="#content-types">Content types</a><a href="#records-and-collections">Records and collections</a><a href="#working-copy-and-published-version">Working copy and published version</a><a href="#templates-and-global-blocks">Templates and global blocks</a><a href="#publications">Publications</a><a href="#quality-check">Quality check</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

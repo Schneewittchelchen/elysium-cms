@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elysium CMS documentation</title>
+<meta name="description" content="Elysium CMS is an open-source headless CMS where editors work right on the real website and developers get clean JSON.">
+<meta property="og:title" content="Elysium CMS documentation">
+<meta property="og:description" content="Elysium CMS is an open-source headless CMS where editors work right on the real website and developers get clean JSON.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../self-hosted-cms/">Self-hosted</a>
+      <a href="../sqlite-cms/">SQLite</a>
+      <a href="../ai-cms/">AI</a>
+      <a href="../mcp-cms/">MCP</a>
+      <a href="../cms-for-agencies/">Agencies</a>
+      <a href="./" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="./" aria-current="page">Introduction</a><a href="quick-start/">Quick start</a><a href="installation/">Installation</a><a href="features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="fetching-content/">Fetching content</a><a href="visual-editing/">Visual editing</a><a href="types-and-scaffolds/">Types and component scaffold</a><a href="multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="content-model/">Content model</a><a href="roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="ai-assistant/">AI assistant</a><a href="mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="extensions/">Extensions</a><a href="forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="production/">Running in production</a><a href="email/">Email</a><a href="updating/">Updating</a><a href="backups/">Backups</a><a href="security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="delivery-api/">Delivery API reference</a><a href="cli/">CLI reference</a><a href="environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Getting started</p>
+    <h1>Introduction</h1>
+    <p class="docs-lead">Elysium CMS is an open-source headless CMS where editors work right on the real website and developers get clean JSON.</p>
+    <div class="prose">
+<h2 id="what-elysium-cms-is">What Elysium CMS is<a class="anchor" href="#what-elysium-cms-is" aria-label="Link to this section">#</a></h2>
+<p>Elysium CMS is a headless content management system you host yourself. Editors manage pages in a page tree and edit them directly on your real website: they click a headline and type. Developers get every page as plain JSON and build the website with the framework they like.</p>
+<p>It runs as a single Node.js process with an SQLite database in one folder. There is no database server to set up, no cloud service to sign up for, and no price per editor. The licence is MIT.</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site</code></pre></div>
+<p>That command installs the CMS with example pages. The <a href="quick-start/">Quick start</a> walks you through it in five minutes.</p>
+<h2 id="who-it-is-for">Who it is for<a class="anchor" href="#who-it-is-for" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>Editors</strong> who are not developers. They see the website, not a form that hopes to look right afterwards. Nothing they do can break the layout: they change texts, swap images and add the content elements a developer has defined.</li><li><strong>Developers</strong> who want a small, predictable API. One request returns a page with its elements, the navigation and everything resolved: images with sizes, links with current paths, rich text as structured JSON instead of HTML.</li><li><strong>Agencies and freelancers</strong> who hand a website over. One small installation per client, roles and page areas for the client's team, no licence talks.</li></ul>
+<h2 id="how-it-fits-together">How it fits together<a class="anchor" href="#how-it-fits-together" aria-label="Link to this section">#</a></h2>
+<p>Elysium CMS has two sides:</p>
+<ul><li>The <strong>admin</strong> is where content is created: page tree, content elements, media, translations, users. It is part of the CMS and runs in the browser.</li><li>The <strong>delivery API</strong> hands the published content to your website as JSON. Your website asks for a page by its path and renders it.</li></ul>
+<div class="code"><button class="copy" type="button">Copy</button><pre><code>GET https://cms.example.com/page/products   →   the page &quot;Products&quot; as JSON</code></pre></div>
+<p>Your website is a separate project, built with Nuxt, Next.js, Astro, plain HTML or anything else that can fetch JSON. It can be hosted anywhere, including Vercel, Netlify or Cloudflare Pages. The CMS itself needs a server or container that keeps running and a disk for its data.</p>
+<p>For <a href="visual-editing/">visual editing</a>, the admin shows your real website in a frame and talks to it through a small script. Editors change the page where they read it, and the change appears while they type.</p>
+<h2 id="what-you-get">What you get<a class="anchor" href="#what-you-get" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>Visual editing on your own website</strong> – with your design, your components, your framework.</li><li><strong>Content you define yourself</strong> – content types with text, rich text, images, links, selects, lists, nested elements and references to records.</li><li><strong>Safe publishing</strong> – a working copy next to the published version, version history, scheduled publishing, publishing several pages together.</li><li><strong>Multilingual sites</strong> – translated pages, addresses and navigation, with a hint when the original has changed.</li><li><strong>A team</strong> – roles from single permissions, page areas, two-factor sign-in and passkeys, invitations by email.</li><li><strong>An AI assistant, if you want one</strong> – it drafts pages, fills elements and translates, always as a proposal you confirm. Agents connect through the built-in MCP server with exactly one user's rights. Without AI, everything works the same.</li><li><strong>A CMS that looks after itself</strong> – daily verified backups and one-click updates that test themselves on a copy of your data and switch back if anything goes wrong.</li></ul>
+<p>The complete list is on the <a href="features/">Features</a> page.</p>
+<h2 id="where-to-go-next">Where to go next<a class="anchor" href="#where-to-go-next" aria-label="Link to this section">#</a></h2>
+<ul><li><a href="quick-start/">Quick start</a> – install it and edit your first page.</li><li><a href="installation/">Installation</a> – the installer in detail, Docker, and running from source.</li><li><a href="fetching-content/">Fetching content</a> – the delivery API, if you build your website from scratch.</li><li><a href="production/">Running in production</a> – reverse proxy, backups and updates.</li></ul>
+<aside class="callout note"><strong>Note</strong><p>Elysium CMS is in beta and ready for production use. Until version 1.0, an update may change the API or the extension interface; the release notes say when your website or your own extensions need an adjustment.</p></aside>
+    </div>
+    <div class="docs-foot">
+      <span></span>
+      <a class="next" href="quick-start/"><span>Next</span>Quick start</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/introduction.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#what-elysium-cms-is">What Elysium CMS is</a><a href="#who-it-is-for">Who it is for</a><a href="#how-it-fits-together">How it fits together</a><a href="#what-you-get">What you get</a><a href="#where-to-go-next">Where to go next</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="./">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../impressum.html">Impressum</a>
+      <a href="../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="docs.js"></script>
+</body>
+</html>

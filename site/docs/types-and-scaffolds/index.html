@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Types and component scaffold – Elysium CMS docs</title>
+<meta name="description" content="Generate TypeScript types for everything the delivery API returns and a ready-made Vue component for each content type.">
+<meta property="og:title" content="Types and component scaffold – Elysium CMS docs">
+<meta property="og:description" content="Generate TypeScript types for everything the delivery API returns and a ready-made Vue component for each content type.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/types-and-scaffolds/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/types-and-scaffolds/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"Types and component scaffold","item":"https://schneewittchelchen.github.io/elysium-cms/docs/types-and-scaffolds/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/" aria-current="page">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Build your website</p>
+    <h1>Types and component scaffold</h1>
+    <p class="docs-lead">Generate TypeScript types for everything the delivery API returns and a ready-made Vue component for each content type.</p>
+    <div class="prose">
+<h2 id="typescript-types-for-your-content">TypeScript types for your content<a class="anchor" href="#typescript-types-for-your-content" aria-label="Link to this section">#</a></h2>
+<p>Elysium CMS generates one TypeScript file for everything the delivery API returns, built from your content types:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>curl https://cms.example.com/api/delivery/types.ts &gt; types/elysium.ts</code></pre></div>
+<p>In the admin, the same file is behind <strong>TypeScript types</strong> on <strong>Building blocks → Content types</strong>. Fetch it again after every change to your content types.</p>
+<p>With the types, the <code>type</code> of an element decides the shape of its <code>data</code>:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="ts"><code>import type { ElysiumPageResponse, ElysiumElement } from '~/types/elysium';
+
+const { page } = await $fetch&lt;ElysiumPageResponse&gt;('https://cms.example.com/page/products');
+
+function render(el: ElysiumElement) {
+  if (el.type === 'text-image') el.data.image?.url; // data has exactly the fields of this type
+}</code></pre></div>
+<h3 id="what-the-file-contains">What the file contains<a class="anchor" href="#what-the-file-contains" aria-label="Link to this section">#</a></h3>
+<p>Each content type gets an interface named after its key: <code>text-image</code> becomes <code>TextImageData</code>, a record type <code>news</code> becomes <code>NewsRecordData</code>. The label and help text of each field become a doc comment. This excerpt shows two content types of a fresh installation:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="ts"><code>export interface FaqData {
+  /** Überschrift */
+  headline: string | null;
+  /** Fragen */
+  items: {
+    _uid?: string;
+    /** Frage */
+    question: string | null;
+    /** Antwort */
+    answer: string | null;
+  }[];
+}
+
+export interface TextImageData {
+  /** Überschrift */
+  headline: string | null;
+  /** Text */
+  body: ElysiumRichText | null;
+  /** Bild */
+  image: ElysiumMedia | null;
+  /** Bildposition */
+  imagePosition: &quot;left&quot; | &quot;right&quot; | null;
+}</code></pre></div>
+<div class="table"><table><thead><tr><th>Field type</th><th>TypeScript type</th></tr></thead><tbody><tr><td><code>text</code>, <code>textarea</code>, <code>date</code></td><td><code>string | null</code></td></tr><tr><td><code>richtext</code></td><td><code>ElysiumRichText | null</code></td></tr><tr><td><code>number</code></td><td><code>number | null</code></td></tr><tr><td><code>boolean</code></td><td><code>boolean | null</code></td></tr><tr><td><code>select</code></td><td>its allowed values, for example <code>&quot;left&quot; | &quot;right&quot; | null</code>; an array with multiple selection</td></tr><tr><td><code>link</code></td><td><code>ElysiumLink | null</code></td></tr><tr><td><code>media</code></td><td><code>ElysiumMedia | null</code></td></tr><tr><td><code>repeater</code></td><td>an array of objects with <code>_uid</code> and the subfields</td></tr><tr><td><code>blocks</code> (nested elements)</td><td><code>ElysiumBlock&lt;…&gt;[]</code>, limited to the allowed content types</td></tr><tr><td><code>record</code> (reference)</td><td><code>ElysiumRecord&lt;&quot;news&quot;&gt;</code>, nullable or as an array with multiple selection</td></tr></tbody></table></div>
+<p>Around these, the file has the shared types:</p>
+<div class="table"><table><thead><tr><th>Type</th><th>What it describes</th></tr></thead><tbody><tr><td><code>ElysiumPageResponse</code></td><td>The response of <code>GET /page/...</code>: <code>site</code>, <code>page</code>, optional <code>navigation</code></td></tr><tr><td><code>ElysiumPage</code>, <code>ElysiumPageLink</code>, <code>ElysiumNavItem</code></td><td>A page, a breadcrumb or child link, a navigation entry</td></tr><tr><td><code>ElysiumElement&lt;K&gt;</code>, <code>ElysiumElementMap</code></td><td>An element of a page; the map from content type key to data</td></tr><tr><td><code>ElysiumBlock&lt;K&gt;</code></td><td>A nested element (for example in columns)</td></tr><tr><td><code>ElysiumRecord&lt;K&gt;</code>, <code>ElysiumRecordList&lt;K&gt;</code>, <code>ElysiumRecordMap</code></td><td>A record, a list of records, the map from record type key to data</td></tr><tr><td><code>ElysiumMedia</code>, <code>ElysiumLink</code>, <code>ElysiumRichText</code></td><td>Image, link and rich text values</td></tr><tr><td><code>ElysiumSearchResponse</code></td><td>The response of <code>GET /api/delivery/search</code></td></tr></tbody></table></div>
+<h2 id="vue-scaffold-for-a-content-type">Vue scaffold for a content type<a class="anchor" href="#vue-scaffold-for-a-content-type" aria-label="Link to this section">#</a></h2>
+<p>For an element type, Elysium CMS writes a Vue component as a starting point: every field is already connected, including the field paths for <a href="../visual-editing/">visual editing</a>. You do the structure and design yourself.</p>
+<ol><li>Open the content type under <strong>Building blocks → Content types</strong>.</li><li>Choose <strong>Vue starter</strong>. The button is there for element types once they are saved; record types have no scaffold, because the website shows records in its own lists and detail pages.</li><li>The dialog shows the file name and the code. <strong>Copy</strong> puts the code on the clipboard.</li></ol>
+<p>The scaffold is written for Nuxt. It imports the types from <code>~/types/elysium</code> and uses four components that you provide in your project:</p>
+<div class="table"><table><thead><tr><th>Component</th><th>Props</th><th>What it renders</th></tr></thead><tbody><tr><td><code>ElysiumRichText</code></td><td><code>doc</code>, <code>field</code></td><td>A rich text field; <code>field</code> is its field path for visual editing</td></tr><tr><td><code>ElysiumLink</code></td><td><code>link</code></td><td>A link field</td></tr><tr><td><code>ElysiumImage</code></td><td><code>image</code>, <code>width</code></td><td>An image field</td></tr><tr><td><code>ElysiumElements</code></td><td><code>elements</code>, <code>nested</code>, <code>prefix</code></td><td>Nested elements, for example in columns</td></tr></tbody></table></div>
+<p>In another Vue setup, adjust the import path and register these components.</p>
+<h3 id="what-the-scaffold-contains">What the scaffold contains<a class="anchor" href="#what-the-scaffold-contains" aria-label="Link to this section">#</a></h3>
+<ul><li>The props: <code>data</code> typed with the generated interface, and <code>fp</code>, the field path prefix that is only set when the element is nested.</li><li>An outer <code>&lt;section&gt;</code> with the classes <code>container el-&lt;key&gt;</code>.</li><li>The first text field as an <code>&lt;h2&gt;</code>, every other field below it: texts as paragraphs, rich text, images and links through the components above, lists as <code>&lt;ul&gt;</code> with one <code>&lt;li&gt;</code> per entry, nested elements through <code>ElysiumElements</code>, references as the title of the record.</li><li><code>boolean</code> and <code>select</code> fields as a comment naming the field and its values, for example to use as a class.</li><li>A <code>data-elysium-field</code> path on every text, so editors can type in it.</li></ul>
+<p>The comments in the generated code are in German.</p>
+<h3 id="example">Example<a class="anchor" href="#example" aria-label="Link to this section">#</a></h3>
+<p>This is the scaffold for the FAQ content type of a fresh installation (a heading and a list of questions with answers):</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="vue"><code>&lt;script setup lang=&quot;ts&quot;&gt;
+// Inhaltstyp „FAQ“ (faq) – Gerüst aus Elysium CMS. In der Zuordnung eintragen: 'faq': Faq
+import type { FaqData } from '~/types/elysium';
+
+/** fp: Feldpfad-Präfix – nur gesetzt, wenn das Element verschachtelt ist (für die Inline-Bearbeitung) */
+defineProps&lt;{ data: FaqData; fp?: string }&gt;();
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;section class=&quot;container el-faq&quot;&gt;
+    &lt;h2 v-if=&quot;data.headline&quot; :data-elysium-field=&quot;`${fp ?? ''}headline`&quot;&gt;{{ data.headline }}&lt;/h2&gt;
+    &lt;ul v-if=&quot;data.items?.length&quot;&gt;
+      &lt;li v-for=&quot;(item, i) in data.items&quot; :key=&quot;item._uid ?? i&quot;&gt;
+        &lt;p v-if=&quot;item.question&quot; :data-elysium-field=&quot;`${fp ?? ''}items.${i}.question`&quot;&gt;{{ item.question }}&lt;/p&gt;
+        &lt;p v-if=&quot;item.answer&quot; class=&quot;multiline&quot; :data-elysium-field=&quot;`${fp ?? ''}items.${i}.answer`&quot;&gt;{{ item.answer }}&lt;/p&gt;
+      &lt;/li&gt;
+    &lt;/ul&gt;
+  &lt;/section&gt;
+&lt;/template&gt;
+
+&lt;style scoped&gt;
+.el-faq {
+}
+&lt;/style&gt;</code></pre></div>
+<h3 id="through-the-api">Through the API<a class="anchor" href="#through-the-api" aria-label="Link to this section">#</a></h3>
+<p>The admin fetches the scaffold from the admin API, so you need to be signed in:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="text"><code>GET /api/admin/content-types/faq/component</code></pre></div>
+<p>The response is <code>{ &quot;file&quot;, &quot;code&quot; }</code>. A record type answers <code>400</code>.</p>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../visual-editing/"><span>Previous</span>Visual editing</a>
+      <a class="next" href="../multilingual/"><span>Next</span>Multilingual sites</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/types-and-scaffolds.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#typescript-types-for-your-content">TypeScript types for your content</a><a href="#vue-scaffold-for-a-content-type">Vue scaffold for a content type</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

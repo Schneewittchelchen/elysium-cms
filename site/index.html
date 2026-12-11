@@ -56,6 +56,7 @@
       <a href="ai-cms/">AI</a>
       <a href="mcp-cms/">MCP</a>
       <a href="cms-for-agencies/">Agencies</a>
+      <a href="docs/">Docs</a>
       <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
     </div>
     <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
@@ -399,7 +400,7 @@
     <div class="head"><h2>Questions</h2></div>
     <div class="faq">
       <details><summary>Is it ready for production?</summary><p>Yes. Elysium is in beta, but it is covered by tests, security-hardened and backs itself up daily. Updates migrate your data automatically and switch back on their own if anything goes wrong. Until version 1.0, an update may change the API or the extension interface – the release notes say when your frontend or own extensions need an adjustment.</p></details>
-      <details><summary>How do I update?</summary><p>With one click under Settings → Update. Elysium downloads the new version, checks it against its checksum, tries it on a copy of your data and makes a backup before it switches over. If the new version doesn't come up, the previous one is back automatically – files and database. Installations from before version 0.6 update once by hand, as described in the README. With Docker, you pull the new image instead: <code>docker compose pull &amp;&amp; docker compose up -d</code> – your content stays in the volume.</p></details>
+      <details><summary>How do I update?</summary><p>With one click under Settings → Update. Elysium downloads the new version, checks it against its checksum, tries it on a copy of your data and makes a backup before it switches over. If the new version doesn't come up, the previous one is back automatically – files and database. Installations from before version 0.6 update once by hand, as described in the <a href="docs/updating/">docs</a>. With Docker, you pull the new image instead: <code>docker compose pull &amp;&amp; docker compose up -d</code> – your content stays in the volume.</p></details>
       <details><summary>Can my client break the layout?</summary><p>No. Editors work with the content elements you defined – headline, text, image, link and so on. They change content and order, not your CSS or markup.</p></details>
       <details><summary>Can I use it for client projects?</summary><p>Yes. The MIT license allows commercial use, including websites you build for clients. If you publish a modified version of Elysium itself, give it its own name and logo – "based on Elysium CMS" is welcome.</p></details>
       <details><summary>Why not just use WordPress?</summary><p>If you want themes and plugins in one system, WordPress is a fine choice. Elysium is for when you build the frontend yourself and want structured content, a small API and an editor that still shows the real page.</p></details>
@@ -447,6 +448,7 @@
     </a>
     <span>© 2026 Nico Pabst · MIT License</span>
     <div class="f">
+      <a href="docs/">Docs</a>
       <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
       <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
       <a href="https://buymeacoffee.com/schneewittelchen">Support</a>

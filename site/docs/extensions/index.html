@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extensions – Elysium CMS docs</title>
+<meta name="description" content="Add content types, routes, backend areas, permissions, scheduled tasks and event hooks to Elysium CMS with a TypeScript extension.">
+<meta property="og:title" content="Extensions – Elysium CMS docs">
+<meta property="og:description" content="Add content types, routes, backend areas, permissions, scheduled tasks and event hooks to Elysium CMS with a TypeScript extension.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/extensions/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/extensions/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"Extensions","item":"https://schneewittchelchen.github.io/elysium-cms/docs/extensions/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/" aria-current="page">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Extend</p>
+    <h1>Extensions</h1>
+    <p class="docs-lead">Add content types, routes, backend areas, permissions, scheduled tasks and event hooks to Elysium CMS with a TypeScript extension.</p>
+    <div class="prose">
+<h2 id="what-an-extension-is">What an extension is<a class="anchor" href="#what-an-extension-is" aria-label="Link to this section">#</a></h2>
+<p>An extension adds features to Elysium CMS that go beyond maintaining content: its own content types and record types, API routes, areas in the admin, permissions, settings, scheduled tasks and reactions to events. It is a folder in <code>extensions/</code> with an <code>index.ts</code>:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="ts"><code>import { defineExtension } from '@elysium/server/extension';
+
+export default defineExtension({
+  name: 'hello-world',
+  title: 'Hello World',
+  version: '1.0.0',
+  setup(ctx) {
+    ctx.on('page:afterPublish', ({ path }) =&gt; ctx.log.info(`${path} is live`));
+  },
+});</code></pre></div>
+<ul><li><code>name</code> is the folder name: lower-case letters, digits and hyphens. It must be unique.</li><li>The entry file is <code>index.ts</code>, <code>index.mjs</code> or <code>index.js</code>. Folders whose name starts with <code>.</code> or <code>_</code> are skipped.</li><li>The folder is <code>./extensions</code> in the project; <code>ELYSIUM_EXTENSIONS_DIR</code> points elsewhere.</li></ul>
+<aside class="callout warning"><strong>Warning</strong><p>Extensions run on the server with full rights. Only install extensions you trust.</p></aside>
+<h2 id="turn-extensions-on-and-off">Turn extensions on and off<a class="anchor" href="#turn-extensions-on-and-off" aria-label="Link to this section">#</a></h2>
+<p>Extensions are managed under <strong>Settings → Extensions</strong>, with the permission &quot;Manage extensions&quot;. The tab <strong>Installed</strong> lists every extension found, with a switch, its settings and what it brings along (content types, events, routes, permissions).</p>
+<ul><li>An extension you put into the folder by hand appears after the next server start, <strong>switched off</strong>. Turn it on under <strong>Installed</strong>.</li><li>Turning an extension on or off takes effect without a restart. <code>setup()</code> runs at start for every extension found, also for switched-off ones; what it registers only runs while the extension is on.</li><li><strong>Uninstall</strong> (trash icon) switches the extension off at once, moves its folder to <code>extensions/.papierkorb/</code> and deletes its settings. Content that uses its types stays stored. To bring it back, move the folder back.</li><li>Changing an extension's settings or running its tasks by hand needs &quot;Manage extensions&quot; plus the permissions the extension registers itself.</li></ul>
+<h2 id="bundled-extensions">Bundled extensions<a class="anchor" href="#bundled-extensions" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Folder</th><th>What it does</th></tr></thead><tbody><tr><td><code>forms</code></td><td>Forms built in the admin, placed on pages with the &quot;Form&quot; element, submissions in the admin, by email or to a URL. See <a href="../forms/">Forms</a>.</td></tr><tr><td><code>ai-pages</code></td><td>The page assistant and the help assistant. See <a href="../ai-assistant/">AI assistant</a>.</td></tr><tr><td><code>webhooks</code></td><td>Sends a signed POST to one URL when pages change. See <a href="#webhooks">Webhooks</a>.</td></tr><tr><td><code>reading-time</code></td><td>A small example: adds <code>readingTime</code> to every delivered page, brings the content type &quot;Zitat&quot; (quote) and the route <code>GET /api/ext/reading-time/stats</code>.</td></tr></tbody></table></div>
+<h2 id="create-one-in-the-admin">Create one in the admin<a class="anchor" href="#create-one-in-the-admin" aria-label="Link to this section">#</a></h2>
+<p>Under <strong>Settings → Extensions → Create your own</strong> you get a starting point in three steps:</p>
+<ol><li>Enter a title. The folder name follows the title until you change it.</li><li>Choose with switches what it starts with: <strong>Your own area in the backend with its own records</strong>, <strong>Custom content element</strong>, <strong>React to events</strong>, <strong>Settings in the backend</strong>.</li><li>Click <strong>Create extension</strong>.</li></ol>
+<p>Elysium CMS writes <code>extensions/&lt;name&gt;/index.ts</code> itself from the checked inputs and installs and switches on the extension. During development (<code>npm run dev</code>) the server restarts and the new area appears in the menu. At the end of the generated file is a cheat sheet of everything else the API offers.</p>
+<p>Because extensions run with full rights, this is tightly limited: only administrators can use it, the server never accepts code from the browser, and existing files are never overwritten. In production it is off until you set <code>ELYSIUM_ALLOW_SCAFFOLD=true</code>; there, <strong>Instead of creating: download index.ts</strong> gives you the file for your deployment.</p>
+<h2 id="a-complete-example">A complete example<a class="anchor" href="#a-complete-example" aria-label="Link to this section">#</a></h2>
+<p>This extension collects newsletter sign-ups through a public endpoint, stores them as records, sends an email to a configurable address and lists the sign-ups in its own area in the admin. Save it as <code>extensions/newsletter/index.ts</code>:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="ts"><code>import { defineExtension } from '@elysium/server/extension';
+
+export default defineExtension({
+  name: 'newsletter',
+  title: 'Newsletter',
+  version: '1.0.0',
+  description: 'Collects newsletter sign-ups and lists them in the admin.',
+  settings: [{ key: 'notifyEmail', label: 'Notify this address', type: 'text', placeholder: 'team@example.com' }],
+
+  setup(ctx) {
+    // Storage: a record type that is managed in this extension's own area
+    ctx.registerRecordType({
+      key: 'subscriber',
+      name: 'Subscriber',
+      icon: 'Envelope',
+      menu: false, // not listed under &quot;Records&quot;
+      delivery: 'pages', // never delivered on its own by the delivery API
+      fields: [{ key: 'email', label: 'Email', type: 'text', required: true, maxLength: 200 }],
+    });
+
+    const manage = ctx.registerPermission('manage', 'Manage subscribers');
+
+    // Public endpoint: POST /api/ext/newsletter/subscribe  { &quot;email&quot;: &quot;…&quot; }
+    ctx.routes((app) =&gt; {
+      app.post('/subscribe', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) =&gt; {
+        const email = String((req.body as { email?: unknown } | null)?.email ?? '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+          return reply.code(422).send({ message: 'Please enter a valid email address.' });
+        }
+        ctx.content.records.create('subscriber', { email });
+
+        const to = ctx.settings&lt;{ notifyEmail?: string }&gt;().notifyEmail?.trim();
+        if (to &amp;&amp; ctx.mail.available()) {
+          await ctx.mail
+            .send({ to, subject: 'New subscriber', text: `${email} signed up for the newsletter.` })
+            .catch((err) =&gt; ctx.log.warn({ err }, 'Newsletter: notification failed'));
+        }
+        return { ok: true };
+      });
+    });
+
+    // Backend area: menu item &quot;Subscribers&quot; for people with the permission above
+    ctx.registerBackendModule({
+      key: 'subscribers',
+      label: 'Subscribers',
+      icon: 'Envelope',
+      permission: manage,
+      view: () =&gt; {
+        const list = ctx.content.records.list('subscriber');
+        return {
+          title: 'Subscribers',
+          blocks: [
+            { type: 'stats', items: [{ label: 'Total', value: list.length }] },
+            {
+              type: 'table',
+              columns: [{ key: 'email', label: 'Email' }],
+              rows: list.map((r) =&gt; ({ id: r.id, email: String(r.data.email) })),
+              rowActions: [{ action: 'remove', label: 'Remove', danger: true, confirm: 'Remove this subscriber?' }],
+              empty: 'No sign-ups yet.',
+            },
+          ],
+        };
+      },
+      actions: {
+        remove: ({ row }) =&gt; {
+          // `row` comes from the browser: only touch entries of this extension
+          const entry = ctx.content.records.get(Number(row));
+          if (!entry || entry.type !== 'subscriber') throw ctx.reject('This entry no longer exists.');
+          ctx.content.records.delete(entry.id);
+          return { message: 'Removed.' };
+        },
+      },
+    });
+  },
+});</code></pre></div>
+<p>Notes on the example:</p>
+<ul><li>After a server start, turn it on under <strong>Settings → Extensions → Installed</strong>, then give a role the new permission &quot;Manage subscribers&quot; (key <code>ext.newsletter.manage</code>).</li><li>Routes are mounted under <code>/api/ext/&lt;name&gt;/</code>, so the endpoint is <code>POST /api/ext/newsletter/subscribe</code>. A route without a <code>preHandler</code> is public – limit it, as here with <code>rateLimit</code>.</li><li><code>delivery: 'pages'</code> keeps the email addresses out of the delivery API: records of this type are not available at <code>/api/delivery/records/subscriber</code>, not as a list and not in search.</li><li>The settings field appears as a form under <strong>Installed</strong>. <code>ctx.settings()</code> always returns the current values.</li><li><code>ctx.reject('…')</code> shows the message to the person in the admin.</li></ul>
+<h2 id="the-extension-api">The extension API<a class="anchor" href="#the-extension-api" aria-label="Link to this section">#</a></h2>
+<p><code>setup(ctx)</code> receives the context. Register hooks, routes, types, areas and tasks there – nothing else.</p>
+<div class="table"><table><thead><tr><th>In code</th><th>What it is for</th></tr></thead><tbody><tr><td><code>settings: [...]</code> + <code>ctx.settings()</code></td><td>A settings form in the admin. Fields are the same as in content types. <code>secret: true</code> makes a top-level text field a password field that never leaves the server in plain text; <code>secretFor: ['via', 'baseUrl']</code> asks for the secret again when those settings change.</td></tr><tr><td><code>ctx.registerContentType({ key, name, fields })</code></td><td>A content element defined in code; read-only in the admin</td></tr><tr><td><code>ctx.registerRecordType({ key, name, fields, menu, delivery })</code></td><td>A record type, for example as storage. <code>menu: false</code> hides it from <strong>Records</strong>; <code>delivery: 'pages'</code> delivers entries only as references from page elements.</td></tr><tr><td><code>ctx.registerPermission(key, label)</code></td><td>A permission for roles; returns the full key <code>ext.&lt;name&gt;.&lt;key&gt;</code></td></tr><tr><td><code>ctx.routes((app, { guard, pageAllowed }) =&gt; …)</code></td><td>Fastify routes under <code>/api/ext/&lt;name&gt;/</code>. <code>guard('perm')</code> as <code>preHandler</code> requires sign-in and permissions; <code>pageAllowed(req, pageId)</code> respects page areas.</td></tr><tr><td><code>ctx.serveFiles('ui')</code></td><td>Serves <code>extensions/&lt;name&gt;/ui/…</code> at <code>/api/ext/&lt;name&gt;/ui/…</code> to signed-in users</td></tr><tr><td><code>ctx.registerBackendModule({ key, label, icon, permission, view, actions })</code></td><td>An area in the admin (see below)</td></tr><tr><td><code>ctx.registerDashboardWidget({ key, title, description, size, permission, view })</code></td><td>A widget people can add to their overview: stats, text or a table, and an optional link</td></tr><tr><td><code>ctx.registerEditorAction({ key, target, label, hint, input, purpose, run })</code></td><td>An entry in the page's <strong>Assistant</strong> menu (<code>target: 'page'</code>) or on each element (<code>target: 'element'</code>). <code>run({ user, pageId, elementId, input })</code> returns a message; the editor reloads the page. &quot;Edit pages &amp; content&quot; and the page area are always checked.</td></tr><tr><td><code>ctx.on(event, handler)</code></td><td>React after something happened</td></tr><tr><td><code>ctx.before(event, handler)</code></td><td>Check or change something before it is saved, published or deleted</td></tr><tr><td><code>ctx.transform(name, handler)</code></td><td>Change delivered JSON or an import file</td></tr><tr><td><code>ctx.schedule({ key, label, everyMinutes, run })</code></td><td>A recurring task</td></tr><tr><td><code>ctx.content</code></td><td>Read and write content with the same checks as the admin</td></tr><tr><td><code>ctx.mail</code></td><td>Send email through the email setup</td></tr><tr><td><code>ctx.post(url, body)</code>, <code>ctx.get(url)</code>, <code>ctx.request(url, options)</code></td><td>Outgoing requests to addresses set in the admin</td></tr><tr><td><code>ctx.db</code>, <code>ctx.log</code></td><td>The SQLite database (better-sqlite3) and the logger</td></tr></tbody></table></div>
+<h3 id="backend-areas">Backend areas<a class="anchor" href="#backend-areas" aria-label="Link to this section">#</a></h3>
+<p><code>view()</code> returns <code>{ title, description, blocks }</code> and is rendered in the admin's own design – no frontend code needed. The menu item appears among the extension areas.</p>
+<div class="table"><table><thead><tr><th>Block</th><th>Shows</th></tr></thead><tbody><tr><td><code>{ type: 'stats', items }</code></td><td>Key figures</td></tr><tr><td><code>{ type: 'text', text, tone }</code></td><td>A note; <code>tone</code> is <code>info</code>, <code>success</code> or <code>warning</code></td></tr><tr><td><code>{ type: 'table', columns, rows, rowActions, details, empty }</code></td><td>A table. Each row needs an <code>id</code>. <code>_to</code> on a row links the first column to an admin path; <code>_details</code> (up to 40 label/value pairs) makes the row open a window with the details.</td></tr><tr><td><code>{ type: 'form', action, fields, values, submitLabel }</code></td><td>A form with the same field types as content types. Values arrive checked against the fields.</td></tr><tr><td><code>{ type: 'actions', items }</code></td><td>Buttons. An item with <code>action</code> calls <code>actions[action]</code>; an item with <code>to</code> (for example <code>{ to: '/records/notiz/new', label: 'New note' }</code>) leads to another place in the admin. Only admin paths are allowed.</td></tr></tbody></table></div>
+<ul><li><strong>Tabs:</strong> return <code>tabs: [{ key, label, blocks, badge }]</code> instead of, or in addition to, <code>blocks</code>. The open tab is part of the address (<code>?tab=&lt;key&gt;</code>). Leave out tabs a person should not see; with one tab, no tab bar is shown.</li><li><strong>Actions:</strong> <code>actions: { name: ({ values, row, user }) =&gt; … }</code>. Return <code>{ message }</code> to show a message, or <code>throw ctx.reject('…')</code>. <code>row</code> comes from the browser – check that it belongs to your extension.</li><li><strong>Permissions:</strong> <code>permission</code> is one permission or a list (any of them is enough). Without it, every signed-in person sees the area; then check inside with <code>user.can(…)</code>. <code>user.pageAllowed(pageId)</code> checks page areas.</li><li><strong>Long jobs:</strong> start the work in the background and return at once. With <code>refresh: 3</code>, the view reloads quietly every three seconds.</li><li><strong>Own page:</strong> <code>ctx.registerBackendModule({ key, label, page: '/ui/index.html' })</code> together with <code>ctx.serveFiles('ui')</code> embeds your own HTML and JavaScript.</li></ul>
+<h3 id="events-and-guards">Events and guards<a class="anchor" href="#events-and-guards" aria-label="Link to this section">#</a></h3>
+<p>After-events (<code>ctx.on</code>): <code>page:afterCreate</code>, <code>page:afterUpdate</code>, <code>page:afterPublish</code>, <code>page:afterUnpublish</code>, <code>page:afterMove</code>, <code>page:afterDelete</code>, <code>element:afterSave</code>, <code>element:afterDelete</code>, <code>media:afterUpload</code>.</p>
+<p>Guards (<code>ctx.before</code>): <code>element:beforeSave</code> and <code>record:beforeSave</code> may return changed data; <code>page:beforePublish</code>, <code>page:beforeDelete</code>, <code>record:beforeDelete</code> and <code>record:beforeUnpublish</code> may refuse.</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="ts"><code>ctx.before('element:beforeSave', ({ type, data }) =&gt; {
+  if (type === 'hero' &amp;&amp; !data.image) throw ctx.reject('A hero needs an image.');
+});</code></pre></div>
+<ul><li>Only <code>throw ctx.reject('…')</code> refuses. A programming error in a handler is logged and does not block editors.</li><li>Guards apply to the admin, the <a href="../mcp/">MCP server</a> and to writes of other extensions through <code>ctx.content</code> (for example the AI assistant). <code>ctx.content</code> is synchronous, so it cannot wait for an <code>async</code> guard and refuses the write. Write guards without <code>async</code> if they should also apply there.</li></ul>
+<h3 id="transforms">Transforms<a class="anchor" href="#transforms" aria-label="Link to this section">#</a></h3>
+<div class="table"><table><thead><tr><th>Transform</th><th>Changes</th></tr></thead><tbody><tr><td><code>delivery:page</code></td><td>Every delivered page, before it goes out as JSON. The second argument tells you whether it is a preview.</td></tr><tr><td><code>delivery:navigation</code></td><td>The navigation tree</td></tr><tr><td><code>import:bundle</code></td><td>An export file before it is imported – to bring data of older versions of your extension into today's shape. The result is checked like any import.</td></tr></tbody></table></div>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="ts"><code>ctx.transform('delivery:page', (page) =&gt; ({ ...page, campaign: 'spring' }));</code></pre></div>
+<h3 id="content-api">Content API<a class="anchor" href="#content-api" aria-label="Link to this section">#</a></h3>
+<p><code>ctx.content</code> reads and writes with the same checks as the admin, instead of raw SQL. Pass <code>{ userId }</code> where you act on behalf of a person.</p>
+<div class="table"><table><thead><tr><th>Area</th><th>Methods</th></tr></thead><tbody><tr><td><code>pages</code></td><td><code>list</code>, <code>get</code>, <code>path</code>, <code>create</code>, <code>update</code> (title and SEO), <code>delete</code> (to the trash)</td></tr><tr><td><code>elements</code></td><td><code>forPage</code>, <code>published</code>, <code>isPublic</code>, <code>create</code>, <code>update</code>, <code>move</code>, <code>delete</code>, <code>snapshot</code>, <code>restore</code></td></tr><tr><td><code>records</code></td><td><code>list</code>, <code>get</code> (working copy), <code>published</code>, <code>create</code>, <code>update</code>, <code>publish</code>, <code>unpublish</code>, <code>delete</code></td></tr><tr><td><code>media</code></td><td><code>get</code>, <code>list</code>, <code>folders</code>, <code>usage</code>, <code>upload</code> (optionally into a folder such as <code>{ folder: 'Team/Portraits' }</code>), <code>delete</code></td></tr><tr><td><code>contentTypes</code></td><td><code>list</code>, <code>create</code>, <code>delete</code></td></tr><tr><td><code>translations</code></td><td><code>languages</code>, <code>page</code>, <code>elements</code>, <code>outdated</code>, <code>setPage</code>, <code>setElement</code></td></tr><tr><td><code>trash</code></td><td><code>restore</code></td></tr></tbody></table></div>
+<p>Writes through <code>ctx.content</code> run the guards of other extensions and fire the usual after-events; the writing extension's own handlers are skipped.</p>
+<h3 id="scheduled-tasks">Scheduled tasks<a class="anchor" href="#scheduled-tasks" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="ts"><code>ctx.schedule({ key: 'cleanup', label: 'Delete old entries', everyMinutes: 24 * 60, run: () =&gt; { /* … */ } });</code></pre></div>
+<p>A task runs only while the extension is on. Its last run and a <strong>Run now</strong> button are shown under <strong>Installed</strong>.</p>
+<h3 id="sending-email">Sending email<a class="anchor" href="#sending-email" aria-label="Link to this section">#</a></h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="ts"><code>if (ctx.mail.available()) {
+  await ctx.mail.send({
+    to: 'team@example.com',
+    subject: 'New request',
+    text: 'A new request came in.\n\nName: Bea',
+    replyTo: 'bea@example.org',
+    lang: ctx.mail.lang('team@example.com'),
+    link: { url: ctx.mail.adminUrl('/ext/newsletter/subscribers')!, label: 'Open' },
+  });
+}</code></pre></div>
+<ul><li><code>available()</code> is true when sending is set up and switched on. Offer features that send mail only then.</li><li><code>to</code> is one address or a list of up to 10; several recipients get one shared email. Blank lines in <code>text</code> separate paragraphs; everything is escaped (no HTML). <code>link</code> becomes a button (only <code>http://</code> and <code>https://</code>). <code>replyTo</code> is exactly one address.</li><li><code>lang(email)</code> returns the interface language of the account with that address, otherwise the site's default language if it is an interface language, otherwise English. <code>adminUrl('/path')</code> returns a link into the admin, or <code>null</code> while no address for links is set.</li><li>At most 60 emails per hour per extension. Above that, when sending is off or not set up, during an update's trial run and when the mail server refuses, <code>send</code> throws a <code>MailError</code> with a readable message.</li></ul>
+<p>Setting up email is described in <a href="../email/">Email</a>.</p>
+<h3 id="outgoing-requests">Outgoing requests<a class="anchor" href="#outgoing-requests" aria-label="Link to this section">#</a></h3>
+<p>For addresses someone enters in the admin, use <code>ctx.post</code>, <code>ctx.get</code> or <code>ctx.request</code> instead of <code>fetch</code>. They do not reach internal addresses in production (unless <code>ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true</code>) and do not follow redirects.</p>
+<ul><li><code>ctx.post(url, body)</code> sends data; objects go as JSON.</li><li><code>ctx.get(url)</code> reads a page, at most 2 MB.</li><li><code>ctx.request(url, { method, headers, body, timeoutMs, maxBytes, allowLoopback })</code> sends a <code>GET</code> or <code>POST</code> and returns the answer. The timeout is 30 seconds by default and at most 10 minutes; it reads 2 MB by default and at most 10 MB. <code>allowLoopback</code> allows a service on the same machine in production, but only when the address literally says <code>localhost</code>, <code>127.x.x.x</code> or <code>[::1]</code>.</li></ul>
+<h2 id="updates-and-your-own-extensions">Updates and your own extensions<a class="anchor" href="#updates-and-your-own-extensions" aria-label="Link to this section">#</a></h2>
+<p>Updates never replace your own extensions in <code>extensions/</code>. If a new version brings an extension with the same folder name as one of yours, the update stops before changing anything and names it. Give your extension a different name (folder and <code>name</code>), switch it on again under <strong>Settings → Extensions</strong>, and update again. See <a href="../updating/">Updating</a>.</p>
+<p>Until 1.0, an update may change the extension interface; the release notes say when your extensions need an adjustment.</p>
+<h2 id="webhooks">Webhooks<a class="anchor" href="#webhooks" aria-label="Link to this section">#</a></h2>
+<p>Webhooks tell another service that something changed – typically your host's build hook after &quot;page published&quot;. Elysium CMS has two ways to send them.</p>
+<h3 id="webhooks-under-api-access">Webhooks under API access<a class="anchor" href="#webhooks-under-api-access" aria-label="Link to this section">#</a></h3>
+<p>The built-in webhooks live under <strong>Settings → API access</strong>, section <strong>Webhooks</strong>, and need the permission &quot;Change settings&quot;. Click <strong>Create webhook</strong>, enter a name and an address, choose the events and save.</p>
+<p>Events: page published, unpublished, created, changed (title, slug, properties), moved or deleted; element saved or deleted; file uploaded.</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="http"><code>POST https://api.example.com/build-hook
+Content-Type: application/json
+X-Elysium-Event: page:afterPublish
+X-Elysium-Delivery: 5f0c…
+X-Elysium-Signature: sha256=&lt;HMAC-SHA256 of the body with the webhook's secret&gt;
+
+{ &quot;event&quot;: &quot;page:afterPublish&quot;, &quot;sentAt&quot;: &quot;2026-12-02T06:48:56.000Z&quot;,
+  &quot;data&quot;: { &quot;page&quot;: { &quot;id&quot;: 6, &quot;title&quot;: &quot;Contact&quot;, &quot;slug&quot;: &quot;contact&quot;, &quot;kind&quot;: &quot;page&quot;, &quot;status&quot;: &quot;published&quot; }, &quot;path&quot;: &quot;/contact&quot; } }</code></pre></div>
+<ul><li>Each webhook gets its own <strong>Secret</strong> (starting with <code>whsec_</code>). Check the signature on the receiving side:</li></ul>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="js"><code>import { createHmac, timingSafeEqual } from 'node:crypto';
+
+const expected = 'sha256=' + createHmac('sha256', secret).update(rawBody).digest('hex');
+const valid = signature.length === expected.length &amp;&amp; timingSafeEqual(Buffer.from(signature), Buffer.from(expected));</code></pre></div>
+<ul><li>Delivery runs in the background; saving in the admin does not wait. Each request times out after 10 seconds. Without an answer, or with a 5xx or 429 status, Elysium CMS tries twice more, after 2 and 15 seconds.</li><li>Redirects are not followed – enter the final address. In production, internal addresses are blocked unless <code>ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true</code>.</li><li><strong>Send test message</strong> sends a <code>ping</code> at once. The <strong>Delivery log</strong> shows the last 50 messages per webhook with result and duration.</li><li>A webhook can be switched off without deleting it. Up to 30 webhooks are possible.</li></ul>
+<h3 id="the-webhooks-extension">The <code>webhooks</code> extension<a class="anchor" href="#the-webhooks-extension" aria-label="Link to this section">#</a></h3>
+<p>The bundled <code>webhooks</code> extension is a simpler variant with one address in its settings: <strong>Webhook URL</strong>, an optional <strong>Signing secret</strong> (sent as HMAC-SHA256 in <code>X-Elysium-Signature</code>) and <strong>Trigger on</strong> – publish, unpublish, every change to pages, delete (publish only, if nothing is chosen). It sends <code>{ &quot;event&quot;: &quot;publish&quot;, &quot;page&quot;: { &quot;id&quot;, &quot;title&quot;, &quot;path&quot; }, &quot;sentAt&quot; }</code> once, without retries; results go to the server log. For several addresses, retries and a delivery log, use the webhooks under <strong>API access</strong>.</p>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../mcp/"><span>Previous</span>MCP server</a>
+      <a class="next" href="../forms/"><span>Next</span>Forms</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/extensions.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#what-an-extension-is">What an extension is</a><a href="#turn-extensions-on-and-off">Turn extensions on and off</a><a href="#bundled-extensions">Bundled extensions</a><a href="#create-one-in-the-admin">Create one in the admin</a><a href="#a-complete-example">A complete example</a><a href="#the-extension-api">The extension API</a><a href="#updates-and-your-own-extensions">Updates and your own extensions</a><a href="#webhooks">Webhooks</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

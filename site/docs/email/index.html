@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email – Elysium CMS docs</title>
+<meta name="description" content="Set up sending email for password resets, invitations and form notifications – with a sending service, your own SMTP server or environment variables.">
+<meta property="og:title" content="Email – Elysium CMS docs">
+<meta property="og:description" content="Set up sending email for password resets, invitations and form notifications – with a sending service, your own SMTP server or environment variables.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/email/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/email/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"Email","item":"https://schneewittchelchen.github.io/elysium-cms/docs/email/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/" aria-current="page">Email</a><a href="../updating/">Updating</a><a href="../backups/">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Run it</p>
+    <h1>Email</h1>
+    <p class="docs-lead">Set up sending email for password resets, invitations and form notifications – with a sending service, your own SMTP server or environment variables.</p>
+    <div class="prose">
+<p>Elysium CMS sends email for four things:</p>
+<ul><li><strong>Forgot password?</strong> on the sign-in page.</li><li><strong>Invitations:</strong> a new user gets a link and chooses their own password, so you never have to pass one on.</li><li><strong>Reset links from an admin:</strong> in the user list, menu ⋯ → <strong>Send reset link</strong>.</li><li><strong>Form submissions,</strong> with the <strong>forms</strong> extension; see <a href="../forms/">Forms</a>.</li></ul>
+<p>Without email set up, or with sending switched off, everything works as before: the sign-in page shows no &quot;Forgot password?&quot; link, new users are created with a password, the ⋯ menu in the user list offers no emails, and form submissions are only in the admin.</p>
+<h2 id="set-it-up-in-the-admin">Set it up in the admin<a class="anchor" href="#set-it-up-in-the-admin" aria-label="Link to this section">#</a></h2>
+<p>Open <strong>Settings → Email</strong>.</p>
+<p>The easiest way is a sending service. Choose <strong>Resend</strong>, <strong>Brevo</strong> or <strong>Mailjet</strong> as <strong>Provider</strong>, paste its key and set the sender address. Server, port and encryption are filled in for you. All three have a free plan that is usually enough for a CMS. While the key is missing, the tab shows the steps:</p>
+<ol><li>Create an account with the service.</li><li>Confirm your domain there. The service shows which DNS entries you need.</li><li>Copy the key into the tab:<ul><li><strong>Resend:</strong> an <strong>API key</strong>.</li><li><strong>Brevo:</strong> the <strong>SMTP login</strong> and an <strong>SMTP key</strong> (in Brevo's settings under &quot;SMTP &amp; API&quot;).</li><li><strong>Mailjet:</strong> the <strong>API key</strong> and the <strong>Secret key</strong>.</li></ul></li></ol>
+<p>The sender address must belong to the confirmed domain; otherwise the test email reports that the provider rejects the sender address. For a first try, Resend accepts the sender <code>onboarding@resend.dev</code>, but such mails only reach the address of your own Resend account.</p>
+<p>If you already have a mail server, choose <strong>Your own mail server</strong> and enter its values. Any provider with SMTP works, for example Google Workspace, Microsoft 365, Mailgun or Postmark. Gmail and Google Workspace usually need an app password.</p>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>Provider</strong></td><td>Resend, Brevo, Mailjet or <strong>Your own mail server</strong></td></tr><tr><td><strong>Outgoing mail server (SMTP)</strong>, <strong>Port</strong></td><td>Only for your own mail server, e.g. <code>smtp.example.com</code> and <code>587</code></td></tr><tr><td><strong>Encryption</strong></td><td>Only for your own mail server: <strong>STARTTLS</strong> (usually port 587), <strong>TLS</strong> (usually 465) or <strong>None (local only)</strong></td></tr><tr><td><strong>Username</strong>, <strong>Password</strong></td><td>Only for your own mail server. Leave both empty if the server needs no sign-in. A username needs a password</td></tr><tr><td><strong>Sender address</strong>, <strong>Sender name</strong></td><td>How the emails appear in the inbox. Without a name, only the address is shown</td></tr><tr><td><strong>Address for links</strong></td><td>Where the links in emails lead, e.g. <code>https://cms.example.com</code>; see <a href="#address-for-links">Address for links</a></td></tr></tbody></table></div>
+<p>Elysium CMS stores a sending service the same way as your own mail server (<code>smtp.resend.com</code>, <code>smtp-relay.brevo.com</code> or <code>in-v3.mailjet.com</code>, port 587, STARTTLS); the tab recognises the service by its server.</p>
+<p>The password is never shown and never returned by the API; the tab only says that one is saved. Leave the field empty to keep it. If you change the server, enter the password again – a saved password only applies to the server it was entered for.</p>
+<h3 id="send-a-test-email">Send a test email<a class="anchor" href="#send-a-test-email" aria-label="Link to this section">#</a></h3>
+<p><strong>Send me a test email</strong> sends a mail to your own address with the saved values; unsaved changes are saved first. The mail also names the address links in emails lead to. If sending fails, the message names the cause – sign-in failed, server not reachable, invalid certificate, no STARTTLS – together with the answer of the mail server. The original error is in the server log.</p>
+<p>To try email on your own computer, <a href="https://mailpit.axllent.org" rel="noopener">Mailpit</a> catches every mail: port <code>1025</code>, encryption <strong>None (local only)</strong>.</p>
+<h3 id="turn-sending-off">Turn sending off<a class="anchor" href="#turn-sending-off" aria-label="Link to this section">#</a></h3>
+<p>The <strong>Send emails</strong> switch at the top of the tab turns all sending off without losing the settings. It saves immediately. Use it, for example, on a staging copy with real accounts that must not email real people.</p>
+<p>While it is off, Elysium CMS sends no emails at all: no &quot;Forgot password?&quot;, no invitations, no links from the user list, no mails from extensions such as forms. Links that were already sent keep working, because redeeming them needs no email. The test email still goes out, so you can check everything before you turn sending on. The switch also applies when the values come from environment variables.</p>
+<h3 id="status-line">Status line<a class="anchor" href="#status-line" aria-label="Link to this section">#</a></h3>
+<p>The line at the top of the tab tells you where you stand:</p>
+<div class="table"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>Set up</strong></td><td>Ready, and sending is on</td></tr><tr><td><strong>Set via environment variables</strong></td><td>Ready, with values from the environment</td></tr><tr><td><strong>Turned off</strong></td><td>Ready, but <strong>Send emails</strong> is off</td></tr><tr><td><strong>Not set up yet</strong></td><td>Nothing saved</td></tr><tr><td><strong>Not set up – missing: …</strong></td><td>Names what is missing</td></tr><tr><td><strong>Set via environment variables – missing: …</strong></td><td>Names the missing variables</td></tr></tbody></table></div>
+<p>&quot;Set up&quot; means: server, sender address and address for links are known, a username has a password, and the connection is allowed (unencrypted only to a local server). Only then – and with sending on – does <code>GET /api/meta</code> report <code>&quot;mail&quot;: true</code>. Whether mails really arrive only the test email shows.</p>
+<h3 id="who-may-change-it">Who may change it<a class="anchor" href="#who-may-change-it" aria-label="Link to this section">#</a></h3>
+<ul><li>With the permission <strong>Change settings</strong>, people can open the tab, use the <strong>Send emails</strong> switch and send a test email.</li><li>Only an administrator can change the mail server and the address for links. Whoever controls them would also receive the reset emails for other people's accounts.</li></ul>
+<h2 id="configure-with-environment-variables">Configure with environment variables<a class="anchor" href="#configure-with-environment-variables" aria-label="Link to this section">#</a></h2>
+<p>Instead of the admin, you can set the mail server in the environment (Docker, <code>.env</code>):</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>ELYSIUM_SMTP_HOST=smtp.example.com
+ELYSIUM_SMTP_PORT=587
+ELYSIUM_SMTP_SECURE=starttls          # starttls, tls or none
+ELYSIUM_SMTP_USER=cms@example.com
+ELYSIUM_SMTP_PASSWORD=…
+ELYSIUM_MAIL_FROM=&quot;Elysium &lt;cms@example.com&gt;&quot;</code></pre></div>
+<div class="table"><table><thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead><tbody><tr><td><code>ELYSIUM_SMTP_HOST</code></td><td>–</td><td>Outgoing mail server. Once set, all mail server values come from the environment</td></tr><tr><td><code>ELYSIUM_SMTP_PORT</code></td><td><code>587</code> (<code>465</code> with <code>tls</code>, <code>25</code> with <code>none</code>)</td><td>Port</td></tr><tr><td><code>ELYSIUM_SMTP_SECURE</code></td><td><code>tls</code> on port 465, otherwise <code>starttls</code></td><td><code>starttls</code>, <code>tls</code> or <code>none</code></td></tr><tr><td><code>ELYSIUM_SMTP_USER</code></td><td>–</td><td>Username; leave it out if the server needs no sign-in</td></tr><tr><td><code>ELYSIUM_SMTP_PASSWORD</code></td><td>–</td><td>Password</td></tr><tr><td><code>ELYSIUM_MAIL_FROM</code></td><td>–</td><td>Sender: <code>cms@example.com</code> or <code>Elysium &lt;cms@example.com&gt;</code>. Required, otherwise email counts as not set up</td></tr></tbody></table></div>
+<ul><li><strong>All or nothing:</strong> once <code>ELYSIUM_SMTP_HOST</code> is set, every mail server value and the sender come from the environment, and the fields in the admin no longer apply. There is no mixing field by field. The tab shows the values read-only, never the password.</li><li>The <strong>Address for links</strong> stays editable in the tab unless <code>ELYSIUM_PUBLIC_URL</code> is set.</li><li>An unknown value for <code>ELYSIUM_SMTP_SECURE</code> counts as if it were not set, so it never becomes &quot;unencrypted&quot;.</li></ul>
+<h2 id="encryption">Encryption<a class="anchor" href="#encryption" aria-label="Link to this section">#</a></h2>
+<p>Use STARTTLS (usually port 587) or TLS (usually 465). Unencrypted connections are allowed only to a mail server on the same machine or network: <code>localhost</code>, <code>127.0.0.1</code>, <code>::1</code> or a name without a dot, such as a Docker service called <code>mailpit</code>. Otherwise passwords and links would travel the network in plain text. This also applies to environment variables: <code>ELYSIUM_SMTP_SECURE=none</code> with another server counts as not set up, and the status line says why.</p>
+<p>Elysium CMS also never connects to an IP address of internal services of the server, such as a cloud provider's metadata service. Mail servers on the same machine or in your internal network are allowed.</p>
+<h2 id="address-for-links">Address for links<a class="anchor" href="#address-for-links" aria-label="Link to this section">#</a></h2>
+<p>Links in emails lead to <code>&lt;address&gt;/admin/reset?token=…</code> and <code>&lt;address&gt;/admin/invite?token=…</code>. The address is <code>ELYSIUM_PUBLIC_URL</code> if set, otherwise the <strong>Address for links</strong> saved in the tab. The tab suggests the address it is currently open at. Without an address, email counts as not set up.</p>
+<p>The address never comes from the incoming request. Otherwise someone could trigger &quot;Forgot password?&quot; with a forged host name and redirect the link, token included, to their own domain.</p>
+<p>If the address points to <code>localhost</code> or <code>127.0.0.1</code> while you use the admin at another address, the tab warns you: such links only work on the server itself. This mostly affects Docker – the bundled <code>docker-compose.yml</code> sets <code>ELYSIUM_PUBLIC_URL: http://localhost:4000</code>, so change it before you send mail.</p>
+<h2 id="what-the-emails-do">What the emails do<a class="anchor" href="#what-the-emails-do" aria-label="Link to this section">#</a></h2>
+<h3 id="forgot-password">Forgot password<a class="anchor" href="#forgot-password" aria-label="Link to this section">#</a></h3>
+<ul><li>The &quot;Forgot password?&quot; link under the password field appears only when email is set up and switched on.</li><li>The page always shows the same sentence, whether the account exists or not. A mail goes out only to existing, active accounts.</li><li>The link is valid for <strong>1 hour</strong> and works <strong>once</strong>. Only the newest reset link of a person counts.</li><li>Setting a new password lifts lockouts, ends all of that person's sessions and revokes their agent and preview tokens. The person is not signed in automatically.</li><li>The authenticator app is still asked for at the next sign-in. Accounts with a passkey confirm the reset with one of them; see <a href="../security/">Security</a>.</li></ul>
+<h3 id="invitations">Invitations<a class="anchor" href="#invitations" aria-label="Link to this section">#</a></h3>
+<ul><li>When you create a user under <strong>Users</strong>, choose <strong>Invite by email</strong> (preselected when email is available) or <strong>Set password</strong>.</li><li>The invitation link is valid for <strong>7 days</strong>. Until the person accepts, they cannot sign in; the user list shows <strong>Invited</strong> or <strong>Invitation expired</strong>.</li><li><strong>Resend invitation</strong> in the ⋯ menu sends a new link; the old one stops working once the new mail is out. If sending fails when you create the user, the account stays and you can resend.</li></ul>
+<h3 id="reset-link-from-an-admin">Reset link from an admin<a class="anchor" href="#reset-link-from-an-admin" aria-label="Link to this section">#</a></h3>
+<p>In the ⋯ menu of a person, <strong>Send reset link</strong> sends the same email as &quot;Forgot password?&quot; (1 hour, once). It needs the permission <strong>Manage users</strong>. It is not offered for your own account (change your password in your profile) or for invited people (resend the invitation instead).</p>
+<h3 id="form-submissions">Form submissions<a class="anchor" href="#form-submissions" aria-label="Link to this section">#</a></h3>
+<p>The <strong>forms</strong> extension mails each submission to the addresses in its settings or of the form, with a button to the submissions in the admin. The submission is always saved, even if the mail cannot be sent. Details are in <a href="../forms/">Forms</a>.</p>
+<h2 id="languages">Languages<a class="anchor" href="#languages" aria-label="Link to this section">#</a></h2>
+<p>Emails come in the eight languages of the admin interface (German, English, French, Spanish, Italian, Dutch, Chinese, Japanese):</p>
+<div class="table"><table><thead><tr><th>Email</th><th>Language</th></tr></thead><tbody><tr><td>Forgot password, reset link from an admin</td><td>The interface language of the person, otherwise German</td></tr><tr><td>Invitation</td><td>The language chosen for the new user, otherwise that of the inviting admin</td></tr><tr><td>Test email</td><td>Your own interface language</td></tr><tr><td>Mails from extensions (forms)</td><td>The language of the account with that address, otherwise the default language of the website if it is one of these, otherwise English</td></tr></tbody></table></div>
+<h2 id="limits-and-timeouts">Limits and timeouts<a class="anchor" href="#limits-and-timeouts" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>What</th><th>Limit</th></tr></thead><tbody><tr><td>Connecting to the mail server</td><td>10 seconds</td></tr><tr><td>Sending a mail</td><td>20 seconds</td></tr><tr><td>&quot;Forgot password?&quot; per network (IPv4 address or IPv6 /64)</td><td>5 requests in 15 minutes</td></tr><tr><td>&quot;Forgot password?&quot; mails per account</td><td>1 in 5 minutes, 5 per day; further requests are dropped silently</td></tr><tr><td><strong>Send reset link</strong> and <strong>Resend invitation</strong></td><td>10 requests per minute</td></tr><tr><td>Test email</td><td>5 per minute</td></tr><tr><td>Mails per extension</td><td>60 per hour, at most 10 recipients per mail</td></tr></tbody></table></div>
+<p>The counters per account are kept in memory; a restart resets them. Someone else can use up the limit of an account by requesting links for its address. The last link sent still works for its hour, and an admin can always send a reset link – that limit does not apply there.</p>
+<p>During the trial run of an <a href="../updating/">update</a>, no emails are sent.</p>
+<p>The <strong>Activity</strong> log records changes to the email settings, test emails, invitations and reset links from admins, passwords set through a link, and every mail that could not be sent, with the reason.</p>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../production/"><span>Previous</span>Running in production</a>
+      <a class="next" href="../updating/"><span>Next</span>Updating</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/email.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#set-it-up-in-the-admin">Set it up in the admin</a><a href="#configure-with-environment-variables">Configure with environment variables</a><a href="#encryption">Encryption</a><a href="#address-for-links">Address for links</a><a href="#what-the-emails-do">What the emails do</a><a href="#languages">Languages</a><a href="#limits-and-timeouts">Limits and timeouts</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>

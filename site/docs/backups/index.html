@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backups – Elysium CMS docs</title>
+<meta name="description" content="How Elysium CMS backs itself up every day, how to restore a backup, export and import content, and move an installation to another server.">
+<meta property="og:title" content="Backups – Elysium CMS docs">
+<meta property="og:description" content="How Elysium CMS backs itself up every day, how to restore a backup, export and import content, and move an installation to another server.">
+<meta property="og:image" content="https://schneewittchelchen.github.io/elysium-cms/images/social-preview.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Elysium CMS">
+<meta property="og:url" content="https://schneewittchelchen.github.io/elysium-cms/docs/backups/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://schneewittchelchen.github.io/elysium-cms/docs/backups/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Elysium CMS","item":"https://schneewittchelchen.github.io/elysium-cms/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://schneewittchelchen.github.io/elysium-cms/docs/"},{"@type":"ListItem","position":3,"name":"Backups","item":"https://schneewittchelchen.github.io/elysium-cms/docs/backups/"}]}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
+<link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<div class="sheet">
+
+<nav>
+  <div class="wrap">
+    <a class="mark" href="../../" aria-label="Elysium CMS home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <div class="links" id="menu">
+      <a href="../../headless-cms-visual-editor/">Visual editor</a>
+      <a href="../../self-hosted-cms/">Self-hosted</a>
+      <a href="../../sqlite-cms/">SQLite</a>
+      <a href="../../ai-cms/">AI</a>
+      <a href="../../mcp-cms/">MCP</a>
+      <a href="../../cms-for-agencies/">Agencies</a>
+      <a href="../" aria-current="page">Docs</a>
+      <button class="menu-theme js-theme" type="button"><span>Dark mode</span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <button class="icon js-theme desk" type="button" aria-label="Switch between light and dark mode" title="Light / dark">
+      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <a class="btn sm" href="https://github.com/Schneewittchelchen/elysium-cms">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+    <button class="icon burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <svg class="open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="docs">
+  <aside class="docs-nav">
+    <details open>
+      <summary>Documentation</summary>
+      <div class="docs-groups">
+        <div class="group"><p>Getting started</p><a href="../">Introduction</a><a href="../quick-start/">Quick start</a><a href="../installation/">Installation</a><a href="../features/">Features</a></div>
+        <div class="group"><p>Build your website</p><a href="../fetching-content/">Fetching content</a><a href="../visual-editing/">Visual editing</a><a href="../types-and-scaffolds/">Types and component scaffold</a><a href="../multilingual/">Multilingual sites</a></div>
+        <div class="group"><p>Content</p><a href="../content-model/">Content model</a><a href="../roles-and-permissions/">Roles and permissions</a></div>
+        <div class="group"><p>AI</p><a href="../ai-assistant/">AI assistant</a><a href="../mcp/">MCP server</a></div>
+        <div class="group"><p>Extend</p><a href="../extensions/">Extensions</a><a href="../forms/">Forms</a></div>
+        <div class="group"><p>Run it</p><a href="../production/">Running in production</a><a href="../email/">Email</a><a href="../updating/">Updating</a><a href="../backups/" aria-current="page">Backups</a><a href="../security/">Security</a></div>
+        <div class="group"><p>Reference</p><a href="../delivery-api/">Delivery API reference</a><a href="../cli/">CLI reference</a><a href="../environment-variables/">Environment variables</a></div>
+      </div>
+    </details>
+  </aside>
+
+  <main class="docs-main">
+    <p class="docs-crumb">Run it</p>
+    <h1>Backups</h1>
+    <p class="docs-lead">How Elysium CMS backs itself up every day, how to restore a backup, export and import content, and move an installation to another server.</p>
+    <div class="prose">
+<h2 id="the-daily-backup">The daily backup<a class="anchor" href="#the-daily-backup" aria-label="Link to this section">#</a></h2>
+<p>Elysium CMS backs itself up: once a day, a backup of the whole installation – the database and all uploaded files – goes to <code>data/backups/</code> (or <code>backups/</code> in <code>ELYSIUM_DATA_DIR</code>). The last 7 are kept.</p>
+<p>You find the backups under <strong>Settings → General</strong>, in the section <strong>Backups</strong>:</p>
+<ul><li><strong>Back up automatically every day</strong> turns the daily backup on or off.</li><li><strong>Keep</strong> sets how many backups are kept: the last 3, 7, 14, 30 or 60.</li><li><strong>Back up now</strong> makes one right away.</li><li>The list shows each backup with its date, its kind (&quot;automatic&quot;, &quot;before an update&quot; or &quot;manual&quot;), the number of pages and files, its size and its name. <strong>Delete backup</strong> (the bin icon) removes one.</li></ul>
+<p>Elysium CMS checks hourly whether the newest backup is older than a day; the first check runs two minutes after the server starts.</p>
+<p>From the terminal:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- backup      # back up now, e.g. before a bigger change
+npm run cli -- backups     # list backups</code></pre></div>
+<aside class="callout warning"><strong>Warning</strong><p>The backups are on the same machine as Elysium CMS. They protect you from mistakes and failed updates, not from a failed server or disk. Copy the <code>backups/</code> folder – or the whole data folder – to another machine regularly.</p></aside>
+<h2 id="how-a-backup-works">How a backup works<a class="anchor" href="#how-a-backup-works" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>The database</strong> is copied consistently while Elysium CMS keeps running.</li><li><strong>Uploaded files</strong> never change once uploaded, so they are hard-linked instead of copied. Another backup only costs the space of the database. If hard links are not possible (another drive), files are copied.</li><li><strong>Every backup is verified</strong> before it counts: the copied database must open and be complete, and every file listed in it must be in the backup. A backup that was interrupted never shows up in the list.</li></ul>
+<p>Each backup is a folder named after its time, such as <code>elysium-20261202-031500</code>:</p>
+<div class="table"><table><thead><tr><th>Path</th><th>Content</th></tr></thead><tbody><tr><td><code>elysium.sqlite</code></td><td>The database: pages, records, users, roles, tokens, settings</td></tr><tr><td><code>uploads/</code></td><td>The uploaded files</td></tr><tr><td><code>backup.json</code></td><td>Date, kind, number of pages and files, sizes, and files that were missing</td></tr></tbody></table></div>
+<p>A backup does not contain the program, your <code>.env</code> or your own extensions. Keep those in Git or copy them separately.</p>
+<h3 id="missing-files">Missing files<a class="anchor" href="#missing-files" aria-label="Link to this section">#</a></h3>
+<p>If an uploaded file is already missing on disk – deleted by hand, for example – the backup still succeeds. The file is recorded in the backup's <code>backup.json</code>, logged as a warning and named in the list under <strong>Settings → General</strong>. So a single lost file does not block the daily backup, updates or <strong>Replace everything</strong> on import.</p>
+<p>If the whole uploads folder or a larger part of it is missing (more than 5 files and more than 10 %), the backup fails with a message instead. Usually the drive is not mounted.</p>
+<h3 id="which-backups-are-kept">Which backups are kept<a class="anchor" href="#which-backups-are-kept" aria-label="Link to this section">#</a></h3>
+<p>Beyond the number you set under <strong>Keep</strong>, the oldest backups are deleted – with two exceptions:</p>
+<ul><li>The backups from before the last two updates always stay. The <a href="../updating/">update</a> needs them to go back to the previous version.</li><li>The newest backup that still holds a file missing from later backups is never deleted, so the last copy of that file is not lost.</li></ul>
+<h2 id="backups-elysium-cms-makes-on-its-own">Backups Elysium CMS makes on its own<a class="anchor" href="#backups-elysium-cms-makes-on-its-own" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>When</th><th>What</th></tr></thead><tbody><tr><td>Every day</td><td>A backup in <code>backups/</code>, if <strong>Back up automatically every day</strong> is on</td></tr><tr><td>Before an update</td><td>A backup in <code>backups/</code>, shown as &quot;before an update&quot;; if it fails, the update stops without changing anything</td></tr><tr><td>Before <strong>Replace everything</strong> on import</td><td>A backup in <code>backups/</code>; if it fails, nothing is imported</td></tr><tr><td>Before a database migration that rebuilds tables</td><td>A copy of the database next to it, <code>elysium.vor-v&lt;number&gt;.bak.sqlite</code></td></tr><tr><td>Before restoring a backup</td><td>The current database next to it, see below</td></tr></tbody></table></div>
+<h2 id="restore-a-backup">Restore a backup<a class="anchor" href="#restore-a-backup" aria-label="Link to this section">#</a></h2>
+<ol><li>Stop the server.</li><li>Find the name of the backup with <code>npm run cli -- backups</code>.</li><li>Restore it with <code>npm run cli -- restore &lt;name&gt;</code>.</li><li>Start the server again.</li></ol>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- backups
+npm run cli -- restore elysium-20261202-031500</code></pre></div>
+<ul><li><code>restore</code> refuses while Elysium CMS is running. It checks whether the configured address answers – also if the address does not answer in time, and once more after you confirm. Restoring while the server writes to the database could damage it.</li><li>It asks before restoring. <code>--yes</code> skips only that question, for scripts.</li><li><code>--force</code> restores even if something answers at the address. Use it only if you are sure another program uses the port.</li><li>The current database is kept next to it as <code>elysium.vor-&lt;name&gt;.bak.sqlite</code> (with <code>-2</code>, <code>-3</code> … on further restores). It includes changes that after a crash were only in the <code>-wal</code> file.</li><li>Uploaded files missing on disk come back from the backup. Newer files stay.</li><li>Afterwards, <strong>everyone is signed out</strong>. Accounts, passwords and API tokens are as they were in the backup: whoever has changed a password or deleted a token since then must do it again.</li><li>Cached image sizes are created anew.</li></ul>
+<p>The messages of the command line tools are in German.</p>
+<h2 id="export-and-import-content">Export and import content<a class="anchor" href="#export-and-import-content" aria-label="Link to this section">#</a></h2>
+<p>Under <strong>Settings → General</strong>, in the section <strong>Export &amp; import</strong>, you can save all pages, content, translations, content types and redirects as one JSON file – for example to bring content from staging to live.</p>
+<ul><li><strong>Export</strong> downloads the file. With <strong>Include files in export</strong>, the uploaded files are inside too, up to 150 MB of files in total (the server needs roughly four times that in memory while exporting). Above that, Elysium CMS refuses up front: export without files and copy the <code>uploads</code> folder separately, or use a backup.</li><li><strong>Import</strong> takes such a file (up to 512 MB) in one of two modes:<ul><li><strong>Add (as drafts):</strong> adds the imported pages as drafts, at the top level or under the page you choose in <strong>Where to import?</strong>.</li><li><strong>Replace everything:</strong> deletes all pages, content and redirects and replaces them with the import. Elysium CMS makes a backup first.</li></ul></li></ul>
+<p>Notes:</p>
+<ul><li>IDs are assigned anew; links between pages and images in the content are rewritten automatically.</li><li>Global blocks do not come along. Elements that pointed to a block arrive as ordinary elements with the block's last content.</li><li>If a translated address is already taken (for example when you add your own export again), the imported translation gets a free address and becomes a draft. The result says how many.</li><li>An import file is treated as untrusted: everything in it goes through the same checks as a normal save.</li><li>Users, roles and settings are not part of an export.</li><li>Export and import need all the permissions involved and access to the whole page tree.</li></ul>
+<p>From the terminal:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- export backup.json --files
+npm run cli -- import backup.json --replace</code></pre></div>
+<p><code>--replace</code> makes a backup first, as in the admin; if that fails, nothing changes. <code>--parent &lt;id&gt;</code> imports under an existing page, <code>--publish</code> keeps the status of the imported pages instead of making them drafts. See <a href="../cli/#export-and-import">CLI reference</a>.</p>
+<h2 id="move-to-another-server">Move to another server<a class="anchor" href="#move-to-another-server" aria-label="Link to this section">#</a></h2>
+<p>The data folder holds everything that belongs to your site. To move an installation with users, settings and content:</p>
+<ol><li>Install Elysium CMS on the new server, with the <a href="../installation/#installer">installer</a> or <a href="../installation/#docker">Docker</a>, in the same version or a newer one. A newer version updates the database when it starts.</li><li>Stop Elysium CMS on both servers.</li><li>Copy the data folder of the old server over the one on the new server. Also copy <code>.env</code> (check <code>ELYSIUM_PUBLIC_URL</code>, <code>PORT</code> and <code>HOST</code>) and your own extensions from <code>extensions/</code>.</li><li>Make sure the user Elysium CMS runs as owns the copied files – the database is readable only by that user.</li><li>Start Elysium CMS on the new server and sign in.</li></ol>
+<p>To bring only content over – for example from staging to an installation with its own users – use <a href="#export-and-import-content">export and import</a> instead.</p>
+    </div>
+    <div class="docs-foot">
+      <a class="prev" href="../updating/"><span>Previous</span>Updating</a>
+      <a class="next" href="../security/"><span>Next</span>Security</a>
+    </div>
+    <p class="docs-edit"><a href="https://github.com/Schneewittchelchen/elysium-cms/blob/main/docs/en/backups.md" rel="noopener">Edit this page on GitHub</a></p>
+  </main>
+
+  <aside class="docs-toc"><p>On this page</p><a href="#the-daily-backup">The daily backup</a><a href="#how-a-backup-works">How a backup works</a><a href="#backups-elysium-cms-makes-on-its-own">Backups Elysium CMS makes on its own</a><a href="#restore-a-backup">Restore a backup</a><a href="#export-and-import-content">Export and import content</a><a href="#move-to-another-server">Move to another server</a></aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="../../" style="font-size:15px">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Elysium CMS
+    </a>
+    <span>© 2026 Nico Pabst · MIT License</span>
+    <div class="f">
+      <a href="../">Docs</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms">GitHub</a>
+      <a href="https://github.com/Schneewittchelchen/elysium-cms/releases">Releases</a>
+      <a href="https://buymeacoffee.com/schneewittelchen">Support</a>
+      <a href="../../impressum.html">Impressum</a>
+      <a href="../../datenschutz.html">Datenschutz</a>
+    </div>
+  </div>
+</footer>
+</div>
+<script src="../docs.js"></script>
+</body>
+</html>
