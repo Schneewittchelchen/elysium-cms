@@ -138,12 +138,6 @@ describe('Doku der Website: Seiten', () => {
     for (const page of nav.pages) expect(full, page.slug).toContain(`# ${page.title}\n\nSource: ${SITE_URL}docs/`);
     // In den Textdateien führen Verweise auf die Website, nicht auf Dateinamen
     expect(`${llms}${full}`).not.toMatch(/\]\([\w-]+\.md[#)]/);
-    // Im Repo liegt dieselbe Kurzfassung neben der README – dort führen die Verweise auf die Markdown-Dateien, die es gibt
-    const repo = files.get('../llms.txt')!;
-    expect(repo.startsWith('# Elysium CMS\n\n> ')).toBe(true);
-    const targets = [...repo.matchAll(/\]\((docs\/[\w/.-]+\.md)(#[\w-]*)?\)/g)].map((m) => m[1]!);
-    expect(targets.length).toBeGreaterThan(nav.pages.length);
-    for (const target of targets) expect(fs.existsSync(path.join(SITE_DIR, '..', target)), target).toBe(true);
   });
 
   it('erwähnt nirgends, womit an Elysium CMS gearbeitet wird', () => {

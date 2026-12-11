@@ -80,7 +80,7 @@ The [features page](https://schneewittchelchen.github.io/elysium-cms/docs/featur
 | [Running in production](https://schneewittchelchen.github.io/elysium-cms/docs/production/) | Reverse proxy, email, backups, updates |
 | [Reference](https://schneewittchelchen.github.io/elysium-cms/docs/delivery-api/) | Endpoints, CLI, environment variables |
 
-The same pages are in this repository under [`docs/en/`](docs/en/); [`llms.txt`](llms.txt) is a short summary with links to every page, written for language models. The admin has built-in documentation for editors and developers (under **Info → Documentation**, in all eight interface languages), and a detailed technical reference in German is in [`docs/referenz.md`](docs/referenz.md).
+The same pages are in this repository under [`docs/en/`](docs/en/). The admin has built-in documentation for editors and developers (under **Info → Documentation**, in all eight interface languages), and a detailed technical reference in German is in [`docs/referenz.md`](docs/referenz.md).
 
 ## Status
 

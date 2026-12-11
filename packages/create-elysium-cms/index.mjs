@@ -45,7 +45,7 @@ const fromSource = flag('--from-source');
 /** Nur für Tests: npm-Schritte (Abhängigkeiten, Oberfläche bauen, Datenbank) auslassen und nur die Befehle nennen */
 const skipNpm = process.env.ELYSIUM_INSTALLER_SKIP_NPM === '1';
 
-const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', '.papierkorb', 'coverage', 'packages', '.env', '.DS_Store', 'site', '.nuxt', '.output', '.next', '.angular', 'llms.txt']);
+const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', '.papierkorb', 'coverage', 'packages', '.env', '.DS_Store', 'site', '.nuxt', '.output', '.next', '.angular']);
 const isWin = process.platform === 'win32';
 
 // ---------------------------------------------------------------- Hilfen

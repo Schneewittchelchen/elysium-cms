@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 
-const SKIP = new Set(['node_modules', 'data', 'uploads', 'backups', '.papierkorb', 'dist', '.git', '.github', '.idea', '.vscode', '.claude', '.superpowers', 'graphify-out', 'coverage', 'packages', '.DS_Store', '.mcp.json', 'site', 'llms.txt']);
+const SKIP = new Set(['node_modules', 'data', 'uploads', 'backups', '.papierkorb', 'dist', '.git', '.github', '.idea', '.vscode', '.claude', '.superpowers', 'graphify-out', 'coverage', 'packages', '.DS_Store', '.mcp.json', 'site']);
 
 /**
  * Zweites Netz, falls so etwas doch einmal eingecheckt wird: jede .env-Variante, SQLite-Dateien (Benutzer,
