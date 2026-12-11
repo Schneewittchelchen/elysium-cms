@@ -1206,7 +1206,6 @@
  "Vorschau in Suchergebnissen": "Aperçu dans les résultats de recherche",
  "Vorschau schließen": "Fermer l’aperçu",
  "Vue und Vue Router": "Vue et Vue Router",
- "Vue-Gerüst": "Squelette Vue",
  "Wann": "Quand",
  "War veröffentlicht – wird beim Wiederherstellen wieder öffentlich, wenn du veröffentlichen darfst": "Était publié – redevient public lors de la restauration, si vous avez le droit de publier",
  "Warte auf den Neustart des Servers … (in der Entwicklung passiert das von selbst, sonst bitte einmal neu starten)": "En attente du redémarrage du serveur … (en développement, cela se fait tout seul ; sinon, veuillez le redémarrer une fois)",
@@ -1891,5 +1890,14 @@
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "Des modèles à réutiliser et des blocs qui figurent sur plusieurs pages. Vous modifiez un tel bloc à un seul endroit, et il est à jour partout.",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "Si vous ne savez plus comment avancer : vous trouverez ici, étape par étape, comment procéder.",
  "Neuer Datensatz": "Nouvel enregistrement",
- "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Seul un administrateur peut modifier le serveur de messagerie et l’adresse des liens."
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Seul un administrateur peut modifier le serveur de messagerie et l’adresse des liens.",
+ "Framework": "Framework",
+ "Frontend-Gerüst": "Squelette du composant",
+ "Gehört in den Ordner": "À placer dans le dossier",
+ "Womit dein Frontend gebaut ist. Dafür erzeugt Elysium CMS das Gerüst eines Inhaltstyps (Bausteine → Inhaltstypen).": "Avec quoi votre site est construit. Elysium CMS génère pour cela le squelette du composant d’un type de contenu (Composants → Types de contenu).",
+ "Nuxt": "Nuxt",
+ "Next.js": "Next.js",
+ "React": "React",
+ "Vue": "Vue",
+ "Angular": "Angular"
 }

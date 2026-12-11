@@ -1,0 +1,319 @@
+/// <reference lib="dom" />
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import vm from 'node:vm';
+import { afterEach, describe, expect, it } from 'vitest';
+import forms from '../../extensions/forms/index';
+// @ts-expect-error – reines Node-Skript ohne Typen
+import { outdated, STARTERS, STARTERS_DIR } from '../../scripts/sync-starters.mjs';
+// @ts-expect-error – reines Node-Skript ohne Typen
+import { wanted } from '../../scripts/release-files.mjs';
+import { apiPath, fieldPrefix, galleryLayout, genericParts, imageAttrs, isPreview, isSafePath, linkTarget, loadPage, pageHead, richText, safeUrl, submitForm } from '../../starters/_shared/elysium/core';
+import type { ElysiumMedia, ElysiumPageResponse } from '../../starters/_shared/types/elysium';
+import { createTestApp, type TestApp } from './helpers';
+
+/**
+ * Frontend-Vorlagen (starters/): ein gemeinsamer Kern, der zu dem passt, was das CMS ausliefert, und fünf Vorlagen,
+ * die ihn unverändert mitbringen.
+ */
+let t: TestApp;
+afterEach(async () => {
+  await t?.close();
+});
+
+const SHARED = path.join(STARTERS_DIR, '_shared');
+const names = Object.keys(STARTERS as Record<string, string>);
+
+/** Frische Installation mit Beispielseiten und eingeschalteter Extension „Formulare“ – darauf sind die Vorlagen gebaut */
+async function freshInstall() {
+  t = await createTestApp({ demo: true, extensions: [forms] });
+  const enabled = await t.req({ method: 'POST', url: '/api/admin/extensions/forms/enable', cookie: t.token });
+  expect(enabled.statusCode).toBe(200);
+  return t;
+}
+
+describe('Frontend-Vorlagen', () => {
+  it('bringen die Typen einer frischen Installation mit', async () => {
+    await freshInstall();
+    const types = (await t.req({ method: 'GET', url: '/api/delivery/types.ts' })).body;
+    const file = path.join(SHARED, 'types', 'elysium.ts');
+    // Nach einer Änderung an den Start-Inhaltstypen oder am Typen-Generator: UPDATE_STARTERS=1 npx vitest run test/starters.test.ts
+    if (process.env.UPDATE_STARTERS) fs.writeFileSync(file, types);
+    expect(fs.readFileSync(file, 'utf8')).toBe(types);
+    for (const key of ['hero', 'text', 'text-image', 'faq', 'gallery', 'columns', 'cta', 'formular']) expect(types).toContain(`${JSON.stringify(key).replace(/^"([a-z]+)"$/, '$1')}: `);
+  });
+
+  it('teilen sich Kern, Typen, Aussehen und Typen-Skript unverändert', () => {
+    expect(names).toEqual(['nuxt', 'next', 'react', 'vue', 'angular']);
+    for (const name of names) expect(fs.existsSync(path.join(STARTERS_DIR, name, 'package.json')), `starters/${name}/package.json`).toBe(true);
+    // Abgleichen mit: node scripts/sync-starters.mjs
+    expect(outdated()).toEqual([]);
+  });
+
+  it('kommen vollständig ins Paket: keine Datei fällt durch die Regeln für Release und Installer', () => {
+    const skipDirs = new Set(['node_modules', '.nuxt', '.output', '.next', '.angular', 'dist', '.vite', 'out']);
+    const all: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (skipDirs.has(entry.name) || entry.name === '.DS_Store') continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        // Lokale Einstellungen (.env) gehören nie ins Paket – die Vorlage bringt dafür env.example mit
+        else if (!/^\.env(\..*)?$/.test(entry.name) && !/\.(log|tsbuildinfo)$/.test(entry.name) && entry.name !== 'next-env.d.ts') all.push(path.relative(path.join(STARTERS_DIR, '..'), full).split(path.sep).join('/'));
+      }
+    };
+    walk(STARTERS_DIR);
+    expect(all.length).toBeGreaterThan(20);
+    expect(all.filter((file) => !wanted(file))).toEqual([]);
+    for (const name of names) expect(fs.existsSync(path.join(STARTERS_DIR, name, 'env.example')), `starters/${name}/env.example`).toBe(true);
+  });
+});
+
+describe('Kern der Vorlagen', () => {
+  const config = (app: TestApp) => ({ url: 'http://cms.test', env: 'Live', app });
+  /** fetch, das die Anfragen des Kerns an die Test-Installation gibt (ohne Netz) */
+  const viaApp = (app: TestApp) =>
+    (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const res = await app.req({ method: (init?.method ?? 'GET') as 'GET', url: `${url.pathname}${url.search}`, payload: init?.body ? JSON.parse(String(init.body)) : undefined });
+      // Wie ein Browser: internen Weiterleitungen folgen (Location), alles andere unverändert durchreichen
+      const location = res.headers.location;
+      if (res.statusCode >= 300 && res.statusCode < 400 && typeof location === 'string') return viaApp(app)(new URL(location, url), init);
+      const response = new Response(res.body, { status: res.statusCode, headers: { 'content-type': String(res.headers['content-type'] ?? 'application/json') } });
+      Object.defineProperty(response, 'url', { value: url.href });
+      return response;
+    }) as typeof fetch;
+
+  it('lädt Seiten, folgt Umbenennungen und reicht fremde Ziele nur als Weiterleitung weiter', async () => {
+    await freshInstall();
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = viaApp(t);
+    try {
+      const home = await loadPage(config(t), '/');
+      expect(home.kind).toBe('page');
+      if (home.kind !== 'page') return;
+      expect(home.data.page.path).toBe('/');
+      expect(home.data.page.elements[0]?.type).toBe('hero');
+      expect(pageHead(home.data)).toMatchObject({ title: `Willkommen · ${home.data.site.name}`, description: 'Unsere neue Website.', lang: 'de' });
+
+      // Andere Schreibweise → die Website stellt ihre Adresse um
+      expect(await loadPage(config(t), '/Produkte/')).toEqual({ kind: 'page', data: expect.objectContaining({ page: expect.objectContaining({ path: '/produkte' }) }) });
+      expect(await loadPage(config(t), '/PRODUKTE/produkt-alpha')).toMatchObject({ kind: 'page', data: { page: { path: '/produkte/produkt-alpha' } } });
+      expect(await loadPage(config(t), '/gibt-es-nicht')).toEqual({ kind: 'not-found' });
+      // Entwurf: für Besucher nicht da
+      expect(await loadPage(config(t), '/kontakt')).toEqual({ kind: 'not-found' });
+      // Nie ans CMS: Pfade, die dort auf andere Endpunkte zeigen würden
+      for (const bad of ['/../api/admin/users', '/%2e%2e/api', '/a\\b', '/%zz']) expect(await loadPage(config(t), bad)).toEqual({ kind: 'not-found' });
+
+      // Weiterleitungen aus dem CMS
+      const add = (body: Record<string, unknown>) => t.req({ method: 'POST', url: '/api/admin/redirects', payload: body, cookie: t.token });
+      expect((await add({ fromPath: '/alt', toUrl: 'https://example.org/neu', statusCode: 302 })).statusCode).toBeLessThan(300);
+      expect((await add({ fromPath: '/frueher', toUrl: '/produkte', statusCode: 301 })).statusCode).toBeLessThan(300);
+      expect(await loadPage(config(t), '/alt')).toEqual({ kind: 'redirect', to: 'https://example.org/neu', status: 302, external: true });
+      expect(await loadPage(config(t), '/frueher')).toEqual({ kind: 'redirect', to: '/produkte', status: 301, external: false });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('zählt eine Antwort nur, wenn sie vom CMS stammt', async () => {
+    const realFetch = globalThis.fetch;
+    const page = { site: { name: 'X', frontends: [], languages: [], defaultLanguage: 'de' }, page: { path: '/' } };
+    const answer = (url: string, body: unknown, status = 200) => {
+      const res = new Response(JSON.stringify(body), { status });
+      Object.defineProperty(res, 'url', { value: url });
+      return res;
+    };
+    try {
+      globalThis.fetch = (async () => answer('https://boese.example/page', page)) as typeof fetch;
+      expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'error' });
+      globalThis.fetch = (async () => answer('http://cms.test/page', { redirect: { to: 'javascript:alert(1)', status: 301 } }, 301)) as typeof fetch;
+      expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'not-found' });
+      // Nicht erreichbar oder gestört ist nicht „gibt es nicht“: Die Website soll dafür keine 404 senden
+      globalThis.fetch = (async () => {
+        throw new Error('offline');
+      }) as typeof fetch;
+      expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'error' });
+      globalThis.fetch = (async () => answer('http://cms.test/page', { error: 'INTERNAL' }, 502)) as typeof fetch;
+      expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'error' });
+      globalThis.fetch = (async () => {
+        const res = new Response('<html>Bad Gateway</html>', { status: 200 });
+        Object.defineProperty(res, 'url', { value: 'http://cms.test/page' });
+        return res;
+      }) as typeof fetch;
+      expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'error' });
+      globalThis.fetch = (async () => answer('http://cms.test/page', { error: 'NOT_FOUND' }, 404)) as typeof fetch;
+      expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'not-found' });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('lässt nur ungefährliche Adressen durch', () => {
+    for (const ok of ['https://example.org', 'http://example.org/a?b=1', 'mailto:a@example.org', 'tel:+4930123', '/produkte', '#oben']) expect(safeUrl(ok)).toBe(ok);
+    for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,x', '//boese.example', 'vbscript:x', '', null, 42, {}]) expect(safeUrl(bad)).toBeUndefined();
+    // Was Browser wie „//fremd“ lesen: Backslash und Steuerzeichen im Pfad
+    for (const bad of ['/\\boese.example', '/\t/boese.example', '/a\nb', 'https://example.org/\u0000']) expect(safeUrl(bad), JSON.stringify(bad)).toBeUndefined();
+    expect(linkTarget({ type: 'page', pageId: 2, path: '/produkte', title: 'Produkte', newTab: false })).toEqual({ to: '/produkte', newTab: false, label: 'Produkte' });
+    expect(linkTarget({ type: 'url', url: 'https://example.org', newTab: true })).toEqual({ href: 'https://example.org', newTab: true, label: 'https://example.org' });
+    expect(linkTarget({ type: 'url', url: 'javascript:alert(1)', newTab: false })).toBeNull();
+    expect(linkTarget(null)).toBeNull();
+  });
+
+  it('macht aus Richtext einen Baum erlaubter Tags – Text bleibt Text', () => {
+    const doc = {
+      type: 'doc' as const,
+      content: [
+        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Titel' }] },
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: '<script>alert(1)</script>', marks: [{ type: 'bold' }] },
+            { type: 'text', text: 'intern', marks: [{ type: 'link', attrs: { href: '/produkte' } }] },
+            { type: 'text', text: 'extern', marks: [{ type: 'link', attrs: { href: 'https://example.org', target: '_blank' } }] },
+            { type: 'text', text: 'böse', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
+            { type: 'text', text: 'fremd', marks: [{ type: 'link', attrs: { href: '//boese.example' } }] },
+          ],
+        },
+        { type: 'constructor', content: [{ type: 'text', text: 'kein Typ' }] },
+        { type: 'script', content: [{ type: 'text', text: 'auch nicht' }] },
+      ],
+    };
+    expect(richText(doc)).toEqual([
+      // Überschriften im Text beginnen bei h2 – die h1 gehört der Seite
+      { tag: 'h2', children: ['Titel'] },
+      {
+        tag: 'p',
+        children: [
+          { tag: 'strong', children: ['<script>alert(1)</script>'] },
+          { tag: 'a', to: '/produkte', children: ['intern'] },
+          { tag: 'a', attrs: { href: 'https://example.org', rel: 'noopener', target: '_blank' }, children: ['extern'] },
+          'böse',
+          'fremd',
+        ],
+      },
+    ]);
+    // Mit Feldpfad: jeder Textabschnitt ist in der Vorschau direkt bearbeitbar
+    expect(richText({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hallo' }] }] }, 'left.k3.data.body')).toEqual([
+      { tag: 'p', children: [{ tag: 'span', attrs: { 'data-elysium-field': 'left.k3.data.body.content.0.content.0' }, children: ['Hallo'] }] },
+    ]);
+    expect(richText(null)).toEqual([]);
+  });
+
+  it('bereitet Bilder, Pfade und Elemente auf', () => {
+    const media: ElysiumMedia = { id: 1, url: 'http://cms.test/uploads/a.jpg', alt: 'Ein Haus', mime: 'image/jpeg', width: 2000, height: 1000, focus: { x: 0.25, y: 0.75 }, name: 'a.jpg' };
+    expect(imageAttrs(media, { width: 800, ratio: 2 })).toEqual({
+      src: 'http://cms.test/uploads/a.jpg?w=800&format=webp&h=400',
+      srcset: 'http://cms.test/uploads/a.jpg?w=400&format=webp&h=200 400w, http://cms.test/uploads/a.jpg?w=800&format=webp&h=400 800w, http://cms.test/uploads/a.jpg?w=1200&format=webp&h=600 1200w',
+      sizes: '100vw',
+      alt: 'Ein Haus',
+      width: 800,
+      height: 400,
+      objectPosition: '25% 75%',
+    });
+    expect(imageAttrs(media, { width: 800 }).height).toBe(400);
+    expect(apiPath('/')).toBe('/page');
+    expect(apiPath('/produkte/')).toBe('/page/produkte');
+    expect(isSafePath('/produkte/produkt-alpha')).toBe(true);
+    // Ein Pfad ist nur ein Pfad: nichts, was an der Anfrage ans CMS Parameter ändert
+    for (const bad of ['/a?preview=1', '/a#x', 'produkte', '//host/x']) expect(isSafePath(bad), bad).toBe(false);
+    expect(isPreview('?elysium-preview=1')).toBe(true);
+    expect(isPreview({ 'elysium-preview': '' })).toBe(true);
+    expect(isPreview('?a=1')).toBe(false);
+    expect(fieldPrefix({ id: 4, type: 'text', data: {} }, false)).toBe('');
+    expect(fieldPrefix({ id: 'k3j9', type: 'text', data: {} }, true, 'left.')).toBe('left.k3j9.data.');
+    expect(galleryLayout(3)).toEqual({ columns: 3, featured: true });
+    expect(galleryLayout(4)).toEqual({ columns: 4, featured: false });
+    expect(galleryLayout(1)).toEqual({ columns: 1, featured: false });
+    const parts = genericParts({ title: 'Neues Element', tone: 'brand', text: 'x'.repeat(200), items: [{ name: 'Eins', _uid: 'a' }], date: '2026-12-24', _uid: 'q' });
+    expect(parts.title).toEqual({ key: 'title', value: 'Neues Element' });
+    expect(parts.texts.map((p) => p.key)).toEqual(['text', 'date']);
+    expect(parts.texts[1]?.value).toBe('24. Dezember 2026');
+    expect(parts.lists[0]?.items[0]?.title).toEqual({ key: 'items.0.name', value: 'Eins' });
+  });
+
+  it('die Skripte der Vorlagen arbeiten im eigenen Ordner – auch mit Leerzeichen und Umlauten im Pfad', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium starter müller-'));
+    const server = http.createServer((req, res) => {
+      res.setHeader('content-type', 'text/plain; charset=utf-8');
+      res.end(req.url === '/api/delivery/types.ts' ? '// Typen\nexport interface ElysiumPageResponse {}\n' : 'nein');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as { port: number };
+    const run = promisify(execFile);
+    try {
+      for (const starter of ['nuxt', 'angular']) {
+        const project = path.join(dir, starter);
+        fs.mkdirSync(path.join(project, 'scripts'), { recursive: true });
+        fs.mkdirSync(path.join(project, starter === 'nuxt' ? 'app' : 'src', 'elysium'), { recursive: true });
+        fs.copyFileSync(path.join(STARTERS_DIR, starter, 'scripts', 'types.mjs'), path.join(project, 'scripts', 'types.mjs'));
+        fs.writeFileSync(path.join(project, '.env'), `${starter === 'nuxt' ? 'NUXT_PUBLIC' : 'NG_APP'}_ELYSIUM_URL=http://127.0.0.1:${port}\r\n`);
+        await run('node', ['scripts/types.mjs'], { cwd: project, env: { ...process.env, ELYSIUM_URL: '' } });
+        expect(fs.readFileSync(path.join(project, starter === 'nuxt' ? 'app' : 'src', 'types', 'elysium.ts'), 'utf8')).toContain('export interface ElysiumPageResponse');
+      }
+      // Angular: Einstellungen aus der .env landen im Quelltext dieses Projekts
+      const angular = path.join(dir, 'angular');
+      fs.copyFileSync(path.join(STARTERS_DIR, 'angular', 'scripts', 'env.mjs'), path.join(angular, 'scripts', 'env.mjs'));
+      await run('node', ['scripts/env.mjs'], { cwd: angular, env: { ...process.env, NG_APP_ELYSIUM_URL: '', NG_APP_ELYSIUM_ENV: '' } });
+      expect(fs.readFileSync(path.join(angular, 'src', 'app', 'elysium', 'env.ts'), 'utf8')).toContain(`"http://127.0.0.1:${port}"`);
+    } finally {
+      server.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ein Element mit dem Anker „elysium“ steht der Vorschau nicht im Weg', () => {
+    // Im Browser heißt ein Element mit id="elysium" auch window.elysium – das ist nicht die Bridge
+    class HTMLScriptElement {}
+    const element = { tagName: 'SECTION' };
+    const window: Record<string, unknown> = { elysium: element };
+    window.parent = window;
+    const context = vm.createContext({ window, document: { currentScript: null }, HTMLScriptElement, location: { href: 'http://localhost:3000/' }, URL });
+    vm.runInContext(fs.readFileSync(path.join(STARTERS_DIR, '..', 'server', 'demo', 'bridge.js'), 'utf8'), context);
+    const bridge = window.elysium as { inEditor: boolean; onUpdate: (cb: () => void) => () => void };
+    expect(bridge).not.toBe(element);
+    expect(typeof bridge.onUpdate).toBe('function');
+    // Ein zweites Einbinden lässt die Bridge, wie sie ist
+    vm.runInContext(fs.readFileSync(path.join(STARTERS_DIR, '..', 'server', 'demo', 'bridge.js'), 'utf8'), context);
+    expect(window.elysium).toBe(bridge);
+  });
+
+  it('schickt Formulare so ab, wie die Extension sie erwartet', async () => {
+    await freshInstall();
+    const api = (method: 'POST' | 'GET', url: string, payload?: unknown) => t.req({ method, url, payload: payload as Record<string, unknown>, cookie: t.token });
+    const created = await api('POST', '/api/admin/records', {
+      type: 'formular-vorlage',
+      data: { name: 'Kontakt', fields: [{ label: 'Name', type: 'text', required: true }, { label: 'E-Mail', type: 'email', required: true }], submitLabel: 'Senden', success: 'Danke dir!' },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const form = created.json() as { id: number };
+    expect((await api('POST', `/api/admin/records/${form.id}/publish`, {})).statusCode).toBe(200);
+    const home = ((await t.req({ method: 'GET', url: '/page' })).json() as ElysiumPageResponse).page;
+    const added = await api('POST', `/api/admin/pages/${home.id}/elements`, { type: 'formular', data: { headline: 'Schreib uns', form: form.id } });
+    expect(added.statusCode, added.body).toBe(200);
+    const el = added.json() as { id: number };
+    expect((await api('POST', `/api/admin/pages/${home.id}/publish`, {})).statusCode).toBe(200);
+
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = viaApp(t);
+    try {
+      const page = await loadPage(config(t), '/');
+      const delivered = page.kind === 'page' ? page.data.page.elements.find((e) => e.type === 'formular') : undefined;
+      expect(delivered?.data).toMatchObject({ headline: 'Schreib uns', submitLabel: 'Senden', fields: [{ label: 'Name', type: 'text', required: true }, { label: 'E-Mail', type: 'email', required: true }] });
+
+      expect(await submitForm(config(t), el.id, { values: ['', 'keine-adresse'], website: '', elapsedMs: 5000, lang: 'de' })).toEqual({
+        ok: false,
+        message: 'Bitte prüfe deine Angaben.',
+        fields: { 0: 'Bitte ausfüllen.', 1: 'Das ist keine gültige E-Mail-Adresse.' },
+      });
+      expect(await submitForm(config(t), el.id, { values: ['Ada', 'ada@example.org'], website: '', elapsedMs: 5000, lang: 'de' })).toEqual({ ok: true, message: 'Danke dir!' });
+      expect((await submitForm(config(t), 999999, { values: [], website: '', elapsedMs: 5000 })).ok).toBe(false);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

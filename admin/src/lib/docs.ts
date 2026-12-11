@@ -152,7 +152,7 @@ export function buildDocs(origin: string): DocChapter[] {
       icon: 'shapes',
       audience: 'Entwicklung',
       intro: 'Bausteine definieren: welche Felder, welche Regeln.',
-      summary: ['Ein Inhaltstyp ist entweder ein Element (Baustein einer Seite) oder ein Datensatz-Typ.', 'Zwölf Feldtypen – von Text über Bild bis zu verschachtelten Elementen.', 'Zu jedem Typ erzeugt Elysium CMS TypeScript-Typen und ein Vue-Gerüst.'],
+      summary: ['Ein Inhaltstyp ist entweder ein Element (Baustein einer Seite) oder ein Datensatz-Typ.', 'Zwölf Feldtypen – von Text über Bild bis zu verschachtelten Elementen.', 'Zu jedem Typ erzeugt Elysium CMS TypeScript-Typen und ein Gerüst für dein Framework.'],
       sections: [
         {
           title: 'Feldtypen',
@@ -412,13 +412,22 @@ export function buildDocs(origin: string): DocChapter[] {
       icon: 'plug',
       audience: 'Entwicklung',
       intro: 'Inhalte als JSON abrufen und darstellen.',
-      summary: ['Elysium CMS liefert JSON – wie es aussieht, entscheidet dein Frontend.', '`GET /page/<pfad>` liefert Seite, Elemente und Navigation in einem Abruf.', 'TypeScript-Typen und Vue-Gerüste erzeugt Elysium CMS für dich.'],
+      summary: ['Elysium CMS liefert JSON – wie es aussieht, entscheidet dein Frontend.', '`GET /page/<pfad>` liefert Seite, Elemente und Navigation in einem Abruf.', 'Fertige Website-Vorlagen, TypeScript-Typen und ein Gerüst je Inhaltstyp bringt Elysium CMS mit.'],
       sections: [
         {
           title: 'So hängt es zusammen',
           lead: 'Das Backend kennt dein HTML nicht – es liefert nur Daten.',
           figure: 'headless',
           blocks: [],
+        },
+        {
+          title: 'Mit einer Vorlage starten',
+          lead: 'Fünf fertige Websites liegen im Projekt unter `starters/`.',
+          blocks: [
+            { table: [['nuxt', 'Nuxt (Vue) – auf dem Server gerendert'], ['next', 'Next.js (React) – auf dem Server gerendert'], ['react', 'React mit Vite'], ['vue', 'Vue mit Vite'], ['angular', 'Angular']] },
+            { code: 'cp -r starters/nuxt ../meine-website\ncd ../meine-website\ncp env.example .env    # Adresse des CMS eintragen\nnpm install\nnpm run dev', title: 'Vorlage herauskopieren und starten' },
+            { p: 'Jede Vorlage zeigt alle Seiten, die Navigation und jedes Element einer frischen Installation und spielt mit „Visuell bearbeiten“ zusammen. Trage ihre Adresse unter „Einstellungen → Frontends“ ein und wähle dort das Framework.' },
+          ],
         },
         {
           title: 'Eine Seite abrufen',
@@ -448,7 +457,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Typen und Vorlagen',
           lead: 'Nicht von Hand tippen.',
-          blocks: [{ code: `curl ${origin}/api/delivery/types.ts -o elysium.d.ts`, title: 'TypeScript-Typen aller Inhaltstypen' }, { p: 'Unter „Bausteine → Inhaltstypen“ erzeugt Elysium CMS je Typ ein **Vue-Gerüst**, das die Felder ausgibt und für den visuellen Editor markiert.' }],
+          blocks: [{ code: `curl ${origin}/api/delivery/types.ts -o elysium.d.ts`, title: 'TypeScript-Typen aller Inhaltstypen' }, { p: 'Unter „Bausteine → Inhaltstypen“ erzeugt Elysium CMS je Typ ein **Frontend-Gerüst** für dein Framework (Nuxt, Next.js, React, Vue oder Angular), das die Felder ausgibt und für den visuellen Editor markiert.' }],
         },
         {
           title: 'Bilder',
@@ -534,7 +543,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Texte direkt bearbeitbar machen',
           lead: 'Jedes Textfeld bekommt seinen Feldschlüssel.',
-          blocks: [{ code: `<h1 data-elysium-field="headline">{{ data.headline }}</h1>` }, { p: 'Das erzeugte Vue-Gerüst eines Inhaltstyps enthält diese Markierungen bereits.' }],
+          blocks: [{ code: `<h1 data-elysium-field="headline">{{ data.headline }}</h1>` }, { p: 'Das erzeugte Frontend-Gerüst eines Inhaltstyps enthält diese Markierungen bereits.' }],
           more: {
             label: 'Listen und verschachtelte Elemente',
             blocks: [

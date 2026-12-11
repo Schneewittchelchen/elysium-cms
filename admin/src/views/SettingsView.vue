@@ -15,7 +15,7 @@ import BackupsPanel from '../components/BackupsPanel.vue';
 import { loadSite, session } from '../lib/session';
 import { BRAND_COLORS, applyBrand } from '../lib/theme';
 import { clone, confirmDialog, toast } from '../lib/ui';
-import type { SiteSettings } from '../lib/types';
+import { FRONTEND_FRAMEWORKS, type SiteSettings } from '../lib/types';
 
 const form = ref<SiteSettings | null>(null);
 const origins = ref('');
@@ -278,6 +278,12 @@ async function save() {
           >
             <PhPlus :size="16" weight="bold" /> Frontend hinzufügen
           </button>
+
+          <FieldWrap class="mt-4" label="Framework" hint="Womit dein Frontend gebaut ist. Dafür erzeugt Elysium CMS das Gerüst eines Inhaltstyps (Bausteine → Inhaltstypen).">
+            <select v-model="form.framework" class="select max-w-[280px]">
+              <option v-for="f in FRONTEND_FRAMEWORKS" :key="f.key" :value="f.key">{{ f.label }}</option>
+            </select>
+          </FieldWrap>
         </div>
       </section>
 

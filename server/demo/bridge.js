@@ -20,7 +20,8 @@
  *   <script src="/bridge.js" data-admin-origin="https://cms.example.com"></script>
  */
 (function () {
-  if (window.elysium) return;
+  // Schon eingebunden? (Nur „gibt es window.elysium?“ reicht nicht: Ein Element mit id="elysium" hieße im Browser genauso.)
+  if (window.elysium && typeof window.elysium.onUpdate === 'function') return;
   var inEditor = window.parent !== window;
   var listeners = [];
   var last = null; // letzte Live-Änderung – auch für Listener, die sich erst später anmelden (z. B. nach Hydration)

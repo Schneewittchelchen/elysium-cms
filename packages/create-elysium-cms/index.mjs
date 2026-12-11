@@ -15,6 +15,10 @@
  *
  *   --from-source   gleich den mitgelieferten Stand installieren (Entwicklung, Tests) – ohne Manifest
  *
+ * Auf Wunsch legt der Installer neben dem Projekt eine fertige Website an (Vorlage aus starters/: Nuxt, Next.js, React,
+ * Vue oder Angular) – im Ordner <projekt>-frontend, eingerichtet auf dieses CMS und dort als Frontend „Dev“ eingetragen.
+ * Unbeaufsichtigt: "starter": "nuxt" in der Konfigurationsdatei.
+ *
  * Dieser Stand ist das Elysium-CMS-Repo selbst: Von GitHub geladen, liegt der Installer darin unter
  * packages/create-elysium-cms – zwei Ebenen darüber steht das ganze Projekt.
  *
@@ -41,7 +45,7 @@ const fromSource = flag('--from-source');
 /** Nur für Tests: npm-Schritte (Abhängigkeiten, Oberfläche bauen, Datenbank) auslassen und nur die Befehle nennen */
 const skipNpm = process.env.ELYSIUM_INSTALLER_SKIP_NPM === '1';
 
-const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', '.papierkorb', 'coverage', 'packages', '.env', '.DS_Store', 'site']);
+const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', '.papierkorb', 'coverage', 'packages', '.env', '.DS_Store', 'site', '.nuxt', '.output', '.next', '.angular']);
 const isWin = process.platform === 'win32';
 
 // ---------------------------------------------------------------- Hilfen
@@ -107,6 +111,19 @@ const EXTENSIONS = [
 ];
 const validName = (v) => typeof v === 'string' && /^[a-z][a-z0-9-]{1,40}$/.test(v);
 
+/**
+ * Website-Vorlagen (starters/<value>). `port`: ab hier sucht der Installer einen freien Port für die Entwicklung,
+ * `portFlag`: so nimmt das jeweilige Werkzeug ihn im Skript „dev“ entgegen.
+ */
+const STARTERS = [
+  { value: 'nuxt', label: 'Nuxt', hint: 'Vue – auf dem Server gerendert', port: 3000, portFlag: '--port' },
+  { value: 'next', label: 'Next.js', hint: 'React – auf dem Server gerendert', port: 3000, portFlag: '-p' },
+  { value: 'react', label: 'React', hint: 'mit Vite', port: 3000, portFlag: '--port' },
+  { value: 'vue', label: 'Vue', hint: 'mit Vite', port: 3000, portFlag: '--port' },
+  { value: 'angular', label: 'Angular', hint: '', port: 4200, portFlag: '--port' },
+];
+const starterOf = (value) => STARTERS.find((st) => st.value === value);
+
 async function askPassword() {
   for (;;) {
     const pw = bail(await p.password({ message: 'Passwort (mind. 10 Zeichen)', mask: '•', validate: validPassword }));
@@ -117,17 +134,28 @@ async function askPassword() {
 }
 
 /** Ist der Port auf diesem Rechner frei? (Läuft dort schon etwas – z. B. ein anderes Elysium CMS –, startet der Server nicht.) */
-function portFree(port) {
+function portFree(port, host = '127.0.0.1') {
   return new Promise((resolve) => {
     const probe = net.createServer();
-    probe.once('error', () => resolve(false));
+    // Gibt es die Adresse auf diesem Rechner gar nicht (kein IPv6), kann dort auch nichts laufen
+    probe.once('error', (err) => resolve(err.code === 'EADDRNOTAVAIL' || err.code === 'EAFNOSUPPORT'));
     probe.once('listening', () => probe.close(() => resolve(true)));
-    probe.listen(Number(port), '127.0.0.1');
+    probe.listen(Number(port), host);
   });
 }
 /** Der nächste freie Port ab `start` */
 async function nextFreePort(start) {
   for (let port = Number(start); port <= 65535; port++) if (await portFree(port)) return port;
+  return Number(start);
+}
+/**
+ * Der nächste Port ab `start`, der für die Entwicklung einer Website frei ist – weder das CMS noch etwas anderes läuft
+ * dort. Entwicklungs-Server hören je nach Werkzeug auf IPv4 oder IPv6, deshalb zählen beide.
+ */
+async function nextFreeFrontendPort(start, cmsPort) {
+  for (let port = Number(start); port <= 65535; port++) {
+    if (port !== Number(cmsPort) && (await portFree(port)) && (await portFree(port, '::1'))) return port;
+  }
   return Number(start);
 }
 
@@ -163,13 +191,18 @@ if (configFile) {
     dir: positional[0] ?? cfg.dir ?? 'elysium-site',
     siteName: cfg.site?.name ?? 'Meine Website',
     port: String(cfg.port ?? 4000),
-    frontends: cfg.site?.frontends ?? [],
+    frontends: Array.isArray(cfg.site?.frontends) ? cfg.site.frontends : [],
     adminName: cfg.admin?.name,
     email: cfg.admin?.email,
     password: cfg.admin?.password,
     demoContent: cfg.demoContent ?? true,
     extensions: Array.isArray(cfg.extensions) ? cfg.extensions.filter(validName) : [],
+    starter: cfg.starter ?? '',
   };
+  if (answers.starter && !starterOf(answers.starter)) {
+    console.error(`Konfiguration: starter – „${String(answers.starter).slice(0, 40)}“ gibt es nicht. Möglich sind: ${STARTERS.map((st) => st.value).join(', ')}.`);
+    process.exit(1);
+  }
   for (const [key, check] of [['adminName', required], ['email', validEmail], ['password', validPassword]]) {
     const err = check(answers[key]);
     if (err) {
@@ -209,9 +242,19 @@ if (configFile) {
     port = String(free);
   }
 
+  p.log.step('Website-Vorlage');
+  const starter = bail(
+    await p.select({
+      message: 'Soll ich eine fertige Website mit anlegen? Sie zeigt die Inhalte aus Elysium CMS und lässt sich im Backend direkt bearbeiten.',
+      options: [...STARTERS.map(({ value, label, hint }) => ({ value, label, ...(hint ? { hint } : {}) })), { value: '', label: 'Nein', hint: 'ich baue meine Website selbst' }],
+      initialValue: 'nuxt',
+    }),
+  );
+
   p.log.step('Frontends (optional – Enter überspringt)');
   const frontends = [];
-  for (const name of ['Live', 'Staging', 'Dev']) {
+  // Mit Vorlage steht die Adresse für die Entwicklung fest – der Installer trägt sie selbst als „Dev“ ein
+  for (const name of starter ? ['Live', 'Staging'] : ['Live', 'Staging', 'Dev']) {
     const url = bail(await p.text({ message: `${name}-URL`, placeholder: name === 'Dev' ? 'http://localhost:3000' : `https://${name === 'Live' ? 'www' : 'staging'}.example.com`, validate: validUrl }));
     if (url) frontends.push({ name, url });
   }
@@ -236,13 +279,14 @@ if (configFile) {
       )
     : [];
 
-  answers = { dir, siteName, port, frontends, adminName, email, password, demoContent, extensions };
+  answers = { dir, siteName, port, frontends, adminName, email, password, demoContent, extensions, starter };
 
   p.note(
     [
       `Ordner      ${path.resolve(answers.dir)}`,
       `Version     ${fromSource ? 'mitgelieferter Stand (--from-source)' : 'neueste veröffentlichte Version'}`,
       `Website     ${siteName}`,
+      `Vorlage     ${starter ? `${starterOf(starter).label} – im Ordner ${path.resolve(`${answers.dir}-frontend`)}` : '–'}`,
       `Backend     http://localhost:${port}/admin/`,
       `API         http://localhost:${port}/page/…`,
       `Frontends   ${frontends.length ? frontends.map((f) => `${f.name} ${f.url}`).join(', ') : '–'}`,
@@ -262,6 +306,13 @@ if (fs.existsSync(target) && fs.readdirSync(target).length > 0) {
   p.cancel(`Der Ordner ${target} existiert bereits und ist nicht leer.`);
   process.exit(1);
 }
+// Die Website liegt neben dem Projekt, nicht darin: eigener Ordner, eigenes Git, eigenes Deployment
+const starter = starterOf(answers.starter);
+const frontendDir = `${target}-frontend`;
+if (starter && fs.existsSync(frontendDir) && fs.readdirSync(frontendDir).length > 0) {
+  p.cancel(`Der Ordner ${frontendDir} für die Website existiert bereits und ist nicht leer.`);
+  process.exit(1);
+}
 
 // Port und Ordner landen in .env, im Dateisystem und (mit --start) in einem Befehl – deshalb immer prüfen,
 // auch wenn sie per --config oder als Argument kamen und der Dialog übersprungen wurde.
@@ -273,6 +324,9 @@ if (typeof answers.dir !== 'string' || !/^[\w.\/\\:~ -]+$/.test(answers.dir)) {
   console.error('Der Projektordner enthält unzulässige Zeichen.');
   process.exit(1);
 }
+
+// Adresse der Website in der Entwicklung: fester Port, damit sie im CMS unter „Frontends“ stimmt
+const frontendUrl = starter ? `http://localhost:${await nextFreeFrontendPort(starter.port, answers.port)}` : null;
 
 const s = p.spinner();
 const targetExisted = fs.existsSync(target);
@@ -390,6 +444,38 @@ fs.writeFileSync(
 );
 s.stop('Projekt angelegt');
 
+// 1b. Website-Vorlage neben das Projekt legen und auf dieses CMS einrichten
+let frontendReady = false;
+if (starter) {
+  // Die Vorlagen kommen mit dem Paket; fehlen sie dort (ältere Version), nimmt der Installer seine eigenen
+  const source = [path.join(target, 'starters', starter.value), ...(template ? [path.join(template, 'starters', starter.value)] : [])].find((dir) => fs.existsSync(path.join(dir, 'package.json')));
+  if (!source) {
+    p.log.warn(`Diese Version bringt noch keine Website-Vorlagen mit – ${starter.label} wurde nicht angelegt. Nach dem nächsten Update liegen sie im Projekt unter starters/.`);
+  } else {
+    s.start(`Website anlegen (${starter.label})`);
+    fs.cpSync(source, frontendDir, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) && !/^\.env(\..*)?$/.test(path.basename(src)) && !/\.(log|tsbuildinfo)$/i.test(path.basename(src)) && path.basename(src) !== 'package-lock.json' });
+    const pkgPath = path.join(frontendDir, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    pkg.name = `${projectName}-frontend`;
+    // Fester Port: Unter dieser Adresse kennt das CMS die Website („Frontends“ → Dev)
+    if (pkg.scripts?.dev) pkg.scripts.dev = `${pkg.scripts.dev.replace(/\s+(--port|-p)[ =]\d+/g, '')} ${starter.portFlag} ${new URL(frontendUrl).port}`;
+    fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+    // .env aus env.example: Adresse dieses CMS und der Name, unter dem es die Website kennt
+    const example = path.join(frontendDir, 'env.example');
+    const lines = fs.existsSync(example) ? fs.readFileSync(example, 'utf8').split(/\r?\n/) : [];
+    const env = lines
+      .filter((line) => !/^#\s*Nach \.env kopieren/.test(line))
+      .map((line) => line.replace(/^([A-Z_]*ELYSIUM_URL)=.*$/, `$1=http://localhost:${answers.port}`).replace(/^([A-Z_]*ELYSIUM_ENV)=.*$/, '$1=Dev'));
+    fs.writeFileSync(path.join(frontendDir, '.env'), env.join('\n'));
+    // npm lässt .gitignore in einem veröffentlichten Paket weg – ohne sie landeten Abhängigkeiten und .env leicht in Git
+    if (!fs.existsSync(path.join(frontendDir, '.gitignore'))) {
+      fs.writeFileSync(path.join(frontendDir, '.gitignore'), ['node_modules', '.nuxt', '.output', '.next', '.angular', 'dist', '*.log', '.DS_Store', '.env', '.env.*', ''].join('\n'));
+    }
+    frontendReady = true;
+    s.stop(`Website angelegt (${starter.label})`);
+  }
+}
+
 // 2. Abhängigkeiten – mit Lock-Datei des Release-Pakets genau die geprüften Versionen (npm ci)
 s.start('Abhängigkeiten installieren (kann eine Minute dauern)');
 let res = await npm([useCi ? 'ci' : 'install', '--no-audit', '--no-fund'], { cwd: target });
@@ -404,6 +490,19 @@ if (res.code !== 0) {
   process.exit(1);
 }
 s.stop('Abhängigkeiten installiert');
+
+// 2b. Abhängigkeiten der Website – scheitert das, bleibt das CMS trotzdem fertig eingerichtet
+let frontendInstalled = false;
+if (frontendReady) {
+  s.start('Abhängigkeiten der Website installieren (kann eine Minute dauern)');
+  const fe = await npm(['install', '--no-audit', '--no-fund'], { cwd: frontendDir });
+  frontendInstalled = fe.code === 0;
+  if (frontendInstalled) s.stop('Abhängigkeiten der Website installiert');
+  else {
+    s.stop('Die Abhängigkeiten der Website ließen sich nicht installieren', 1);
+    p.log.warn(`Hole das später nach: cd ${path.relative(process.cwd(), frontendDir) || '.'} && npm install`);
+  }
+}
 
 // 3. Admin bauen – das Release-Paket bringt die Oberfläche fertig gebaut mit
 if (fs.existsSync(path.join(target, 'admin', 'dist', 'index.html'))) {
@@ -421,10 +520,16 @@ if (fs.existsSync(path.join(target, 'admin', 'dist', 'index.html'))) {
 
 // 4. Installation (Passwort geht über stdin, nie über Kommandozeile oder Datei)
 s.start('Elysium CMS installieren');
+// Mit Vorlage kennt das CMS die Website: als Frontend „Dev“ unter ihrer Adresse und mit ihrem Framework (dafür erzeugt
+// es später das Gerüst eines Inhaltstyps). Nur, wenn sie wirklich angelegt wurde.
+const siteInput = frontendReady
+  ? { name: answers.siteName, framework: starter.value, frontends: [{ name: 'Dev', url: frontendUrl }, ...answers.frontends.filter((f) => f?.name !== 'Dev')] }
+  : { name: answers.siteName, frontends: answers.frontends };
+if (skipNpm) p.log.info(`Testmodus, Website: ${JSON.stringify(siteInput)}`);
 res = await npm(['run', '--silent', 'cli', '--', 'install', '--json'], {
   cwd: target,
   input: JSON.stringify({
-    site: { name: answers.siteName, frontends: answers.frontends },
+    site: siteInput,
     admin: { name: answers.adminName, email: answers.email, password: answers.password },
     demoContent: answers.demoContent,
     extensions: answers.extensions,
@@ -449,6 +554,16 @@ p.note(
     `API       http://localhost:${answers.port}/page/produkte`,
     `Typen     http://localhost:${answers.port}/api/delivery/types.ts`,
     `KI (MCP)  http://localhost:${answers.port}/api/mcp   (braucht einen Agent-Token)`,
+    ...(frontendReady
+      ? [
+          '',
+          `Website (${starter.label}) – in einem zweiten Terminal:`,
+          `cd ${path.relative(process.cwd(), frontendDir) || '.'}`,
+          ...(frontendInstalled ? [] : ['npm install']),
+          `npm run dev        # ${frontendUrl}`,
+          'Im Backend unter „Visuell bearbeiten“ bearbeitest du sie direkt auf der Seite.',
+        ]
+      : []),
     '',
     'Gesichert wird täglich von selbst nach data/backups (Einstellungen → Sicherungen).',
     'Verwaltung: npm run cli -- help   (u. a. backup, restore, create-user)',

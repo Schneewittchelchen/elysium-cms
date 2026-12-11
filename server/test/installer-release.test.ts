@@ -42,22 +42,23 @@ afterAll(() => {
 let counter = 0;
 const fresh = (name: string) => fs.mkdtempSync(path.join(work, `${name}-${++counter}-`));
 
-function writeConfig(dir: string) {
+function writeConfig(dir: string, extra: Record<string, unknown> = {}) {
   const file = path.join(dir, 'install.json');
   fs.writeFileSync(
     file,
-    JSON.stringify({ site: { name: 'Test' }, port: 4999, admin: { name: 'Ada', email: 'ada@example.com', password: 'ein-langes-passwort' }, demoContent: false }),
+    JSON.stringify({ site: { name: 'Test' }, port: 4999, admin: { name: 'Ada', email: 'ada@example.com', password: 'ein-langes-passwort' }, demoContent: false, ...extra }),
   );
   return file;
 }
 
 /** Startet den Installer unbeaufsichtigt; gibt Exit-Code, Ausgabe und Zielordner zurück */
-function install(extraArgs: string[], env: Record<string, string> = {}) {
+function install(extraArgs: string[], env: Record<string, string> = {}, config: Record<string, unknown> = {}, prepare?: (dir: string) => void) {
   const dir = fresh('run');
   const target = path.join(dir, 'site');
+  prepare?.(dir);
   const base = { ...process.env };
   delete base.ELYSIUM_UPDATE_FEED;
-  const res = spawnSync('node', [INSTALLER, target, '--config', writeConfig(dir), '--no-start', ...extraArgs], {
+  const res = spawnSync('node', [INSTALLER, target, '--config', writeConfig(dir, config), '--no-start', ...extraArgs], {
     cwd: dir,
     env: { ...base, NODE_ENV: 'test', ELYSIUM_INSTALLER_SKIP_NPM: '1', ...env },
     encoding: 'utf8',
@@ -181,6 +182,77 @@ describe('Installer: Release-Paket', { timeout: 120_000 }, () => {
     expect(output).not.toContain('Stattdessen kann ich');
     expect(fs.existsSync(path.join(target, 'server', 'src', 'index.ts'))).toBe(true);
     expect(fs.existsSync(path.join(target, '.elysium', 'manifest.json'))).toBe(false);
+  });
+});
+
+describe('Installer: Website-Vorlage', { timeout: 120_000 }, () => {
+  /** Was der Installer als Website an die Installation übergibt (im Testmodus steht es in der Ausgabe) */
+  const siteInput = (output: string) => JSON.parse(/Testmodus, Website: (\{.*\})/.exec(output)?.[1] ?? 'null') as { framework?: string; frontends: { name: string; url: string }[] } | null;
+
+  it('legt die gewählte Vorlage neben dem Projekt an – eingerichtet auf dieses CMS', () => {
+    const { status, output, target } = install(['--from-source'], {}, { starter: 'nuxt', site: { name: 'Test', frontends: [{ name: 'Live', url: 'https://www.example.com' }] } });
+    expect(status, output).toBe(0);
+    const frontend = `${target}-frontend`;
+    const pkg = JSON.parse(fs.readFileSync(path.join(frontend, 'package.json'), 'utf8')) as { name: string; scripts: Record<string, string> };
+    expect(pkg.name).toBe('site-frontend');
+    // Fester Port für die Entwicklung: dieselbe Adresse steht im CMS unter Frontends
+    const port = /--port (\d+)$/.exec(pkg.scripts.dev ?? '')?.[1];
+    expect(port, pkg.scripts.dev).toBeTruthy();
+    const env = fs.readFileSync(path.join(frontend, '.env'), 'utf8');
+    expect(env).toContain('NUXT_PUBLIC_ELYSIUM_URL=http://localhost:4999');
+    expect(env).toContain('NUXT_PUBLIC_ELYSIUM_ENV=Dev');
+    expect(fs.existsSync(path.join(frontend, 'app', 'elysium', 'core.ts'))).toBe(true);
+    expect(fs.readFileSync(path.join(frontend, '.gitignore'), 'utf8')).toContain('.env');
+    // Nichts vom Rechner, auf dem der Installer lief
+    for (const local of ['node_modules', '.nuxt', '.output']) expect(fs.existsSync(path.join(frontend, local)), local).toBe(false);
+    // Das CMS kennt die Website: als Frontend „Dev“ und mit ihrem Framework (fürs Gerüst je Inhaltstyp)
+    expect(siteInput(output)).toEqual({ name: 'Test', framework: 'nuxt', frontends: [{ name: 'Dev', url: `http://localhost:${port}` }, { name: 'Live', url: 'https://www.example.com' }] });
+    expect(output).toContain(`http://localhost:${port}`);
+    // Die übrigen Vorlagen bleiben im Projekt – für später
+    expect(fs.existsSync(path.join(target, 'starters', 'next', 'package.json'))).toBe(true);
+  });
+
+  it('trägt die Website nur ein, wenn die Vorlage wirklich angelegt wurde', () => {
+    // Eine ältere Version ohne Vorlagen: Paket und mitgelieferter Stand bringen keinen Ordner starters/ mit
+    const template = fresh('template');
+    for (const entry of ['server', 'admin', 'extensions', 'scripts', 'package.json', 'package-lock.json']) fs.cpSync(path.join(ROOT_DIR, entry), path.join(template, entry), { recursive: true, filter: (src) => !/node_modules|\/dist$|\/data$/.test(src) });
+    const { status, output, target } = install(['--from-source'], { ELYSIUM_TEMPLATE: template }, { starter: 'nuxt', site: { name: 'Test', frontends: [{ name: 'Live', url: 'https://www.example.com' }] } });
+    expect(status, output).toBe(0);
+    expect(output).toContain('noch keine Website-Vorlagen');
+    expect(fs.existsSync(`${target}-frontend`)).toBe(false);
+    // Kein Frontend „Dev“, das es nicht gibt, und kein Framework
+    expect(siteInput(output)).toEqual({ name: 'Test', frontends: [{ name: 'Live', url: 'https://www.example.com' }] });
+  });
+
+  it('kommt mit Frontends zurecht, die in der Konfiguration keine Liste sind', () => {
+    const { status, output, target } = install(['--from-source'], {}, { starter: 'vue', site: { name: 'Test', frontends: { Live: 'https://www.example.com' } } });
+    expect(status, output).toBe(0);
+    expect(fs.existsSync(path.join(`${target}-frontend`, 'package.json'))).toBe(true);
+    expect(siteInput(output)?.frontends.map((f) => f.name)).toEqual(['Dev']);
+  });
+
+  it('ohne Vorlage bleibt alles wie bisher', () => {
+    const { status, output, target } = install(['--from-source']);
+    expect(status, output).toBe(0);
+    expect(fs.existsSync(`${target}-frontend`)).toBe(false);
+    expect(siteInput(output)).toEqual({ name: 'Test', frontends: [] });
+  });
+
+  it('bricht ab, bevor etwas angelegt wird: unbekannte Vorlage, belegter Ordner', () => {
+    const unknown = install(['--from-source'], {}, { starter: 'svelte' });
+    expect(unknown.status).toBe(1);
+    expect(unknown.output).toContain('svelte');
+    expect(unknown.output).toMatch(/nuxt.*next.*react.*vue.*angular/);
+    expect(fs.existsSync(unknown.target)).toBe(false);
+
+    const taken = install(['--from-source'], {}, { starter: 'vue' }, (dir) => {
+      fs.mkdirSync(path.join(dir, 'site-frontend'));
+      fs.writeFileSync(path.join(dir, 'site-frontend', 'wichtig.txt'), 'nicht überschreiben');
+    });
+    expect(taken.status).toBe(1);
+    expect(taken.output).toContain('site-frontend');
+    expect(fs.existsSync(taken.target)).toBe(false);
+    expect(fs.readFileSync(`${taken.target}-frontend/wichtig.txt`, 'utf8')).toBe('nicht überschreiben');
   });
 });
 

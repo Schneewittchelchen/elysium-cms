@@ -1206,7 +1206,6 @@
  "Vorschau in Suchergebnissen": "Preview in search results",
  "Vorschau schließen": "Close preview",
  "Vue und Vue Router": "Vue and Vue Router",
- "Vue-Gerüst": "Vue starter",
  "Wann": "When",
  "War veröffentlicht – wird beim Wiederherstellen wieder öffentlich, wenn du veröffentlichen darfst": "Was published – will be public again on restore, if you may publish",
  "Warte auf den Neustart des Servers … (in der Entwicklung passiert das von selbst, sonst bitte einmal neu starten)": "Waiting for the server to restart … (during development this happens by itself, otherwise please restart it once)",
@@ -1891,5 +1890,14 @@
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "Templates to reuse and blocks that appear on several pages. You change such a block in one place and it is up to date everywhere.",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "If you ever get stuck: this is where you’ll find how things work, step by step.",
  "Neuer Datensatz": "New record",
- "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Only an administrator can change the mail server and the address for links."
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "Only an administrator can change the mail server and the address for links.",
+ "Framework": "Framework",
+ "Frontend-Gerüst": "Component scaffold",
+ "Gehört in den Ordner": "Goes into the folder",
+ "Womit dein Frontend gebaut ist. Dafür erzeugt Elysium CMS das Gerüst eines Inhaltstyps (Bausteine → Inhaltstypen).": "What your website is built with. Elysium CMS generates the component scaffold of a content type for it (Building blocks → Content types).",
+ "Nuxt": "Nuxt",
+ "Next.js": "Next.js",
+ "React": "React",
+ "Vue": "Vue",
+ "Angular": "Angular"
 }

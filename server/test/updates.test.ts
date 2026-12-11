@@ -347,9 +347,16 @@ describe('Geänderte Kerndateien', () => {
 });
 
 describe('Gründe gegen ein Ein-Klick-Update', () => {
-  it('ohne Wächter: no-launcher; Projektordner mit .git: git', async () => {
-    const projectDir = tmpDir();
+  /** Ein Git-Checkout des Quelltexts von Elysium CMS: .git und der Installer, den kein Release-Paket enthält */
+  const sourceCheckout = (projectDir: string) => {
     fs.writeFileSync(path.join(projectDir, '.git'), 'gitdir: /irgendwo\n');
+    fs.mkdirSync(path.join(projectDir, 'packages', 'create-elysium-cms'), { recursive: true });
+    fs.writeFileSync(path.join(projectDir, 'packages', 'create-elysium-cms', 'package.json'), '{}');
+  };
+
+  it('ohne Wächter: no-launcher; Git-Checkout des Quelltexts: git', async () => {
+    const projectDir = tmpDir();
+    sourceCheckout(projectDir);
     t = await createTestApp({ config: { projectDir }, fetchReleases: async () => [] });
     const status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;
     expect(status.blockers).toContain('no-launcher');
@@ -369,6 +376,21 @@ describe('Gründe gegen ein Ein-Klick-Update', () => {
     } finally {
       if (before === undefined) delete process.env.ELYSIUM_DOCKER;
       else process.env.ELYSIUM_DOCKER = before;
+    }
+  });
+
+  it('eine Installation im eigenen Git-Ordner lässt sich mit einem Klick aktualisieren', async () => {
+    // Wer seine Installation selbst unter Git stellt (z. B. um eigene Extensions zu versionieren), hat keinen Klon
+    // von Elysium CMS: „git pull“ wäre für ihn der falsche Rat
+    for (const git of ['file', 'dir'] as const) {
+      const projectDir = tmpDir();
+      if (git === 'file') fs.writeFileSync(path.join(projectDir, '.git'), 'gitdir: /irgendwo\n');
+      else fs.mkdirSync(path.join(projectDir, '.git'));
+      fs.mkdirSync(path.join(projectDir, 'extensions', 'meine'), { recursive: true });
+      t = await createTestApp({ config: { projectDir, launcher: true }, fetchReleases: async () => [] });
+      const status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;
+      expect(status.blockers).toEqual([]);
+      await t.close();
     }
   });
 

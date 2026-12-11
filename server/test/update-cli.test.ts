@@ -401,6 +401,8 @@ describe('update (Ablauf)', () => {
   it('Git-Checkout: kein Update, verständlicher Grund (Wächter fehlt zählt nicht)', async () => {
     const s = setup();
     fs.mkdirSync(path.join(s.project, '.git'));
+    fs.mkdirSync(path.join(s.project, 'packages', 'create-elysium-cms'), { recursive: true });
+    fs.writeFileSync(path.join(s.project, 'packages', 'create-elysium-cms', 'package.json'), '{}');
     const res = await s.run([]);
     expect(res.code).toBe(1);
     expect(res.out).toContain('git pull');

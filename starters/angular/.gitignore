@@ -1,0 +1,9 @@
+node_modules
+dist
+.angular
+*.log
+.DS_Store
+.env
+.env.*
+# Erzeugt aus .env von scripts/env.mjs (vor dev, build und typecheck)
+src/app/elysium/env.ts

@@ -16,3 +16,6 @@ extensions/.papierkorb/
 .claude/
 graphify-out/
 docs/superpowers/
+
+# Vorlagen: jede bringt ihre eigenen Abhängigkeiten mit – Lockfiles entstehen beim Installieren
+starters/*/package-lock.json

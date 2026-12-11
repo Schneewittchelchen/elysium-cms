@@ -1206,7 +1206,6 @@
  "Vorschau in Suchergebnissen": "検索結果でのプレビュー",
  "Vorschau schließen": "プレビューを閉じる",
  "Vue und Vue Router": "VueとVue Router",
- "Vue-Gerüst": "Vueのひな形",
  "Wann": "日時",
  "War veröffentlicht – wird beim Wiederherstellen wieder öffentlich, wenn du veröffentlichen darfst": "公開されていました。復元すると、公開する権限がある場合は再び公開されます",
  "Warte auf den Neustart des Servers … (in der Entwicklung passiert das von selbst, sonst bitte einmal neu starten)": "サーバーの再起動を待っています …（開発中は自動で行われます。それ以外の場合は一度再起動してください）",
@@ -1891,5 +1890,14 @@
  "Vorlagen zum Wiederverwenden und Blöcke, die auf mehreren Seiten stehen. Einen solchen Block änderst du an einer Stelle, und er ist überall aktuell.": "再利用できるテンプレートと、複数のページに表示されるブロックです。こうしたブロックは一か所で変更すれば、すべてのページに反映されます。",
  "Wenn du einmal nicht weiterweißt: Hier steht Schritt für Schritt, wie etwas geht.": "行き詰まったときは、ここに手順がひとつずつ書かれています。",
  "Neuer Datensatz": "新しいレコード",
- "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "メールサーバーとリンク用のアドレスを変更できるのは管理者だけです。"
+ "Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.": "メールサーバーとリンク用のアドレスを変更できるのは管理者だけです。",
+ "Framework": "フレームワーク",
+ "Frontend-Gerüst": "コンポーネントのひな形",
+ "Gehört in den Ordner": "保存先のフォルダ:",
+ "Womit dein Frontend gebaut ist. Dafür erzeugt Elysium CMS das Gerüst eines Inhaltstyps (Bausteine → Inhaltstypen).": "サイトが何で作られているか。Elysium CMSはそれに合わせて、コンテンツタイプのコンポーネントのひな形を生成します（構成要素 → コンテンツタイプ）。",
+ "Nuxt": "Nuxt",
+ "Next.js": "Next.js",
+ "React": "React",
+ "Vue": "Vue",
+ "Angular": "Angular"
 }

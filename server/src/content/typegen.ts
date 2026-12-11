@@ -1,10 +1,12 @@
+import type { FrontendFramework } from '../core/settings';
 import type { ContentTypeDef } from '../core/types';
 import type { FieldDef } from './fields';
 
 /**
  * Code für Frontends aus den Inhaltstypen: TypeScript-Typen für alles, was die Delivery-API liefert, und ein
- * Vue-Gerüst für die Komponente eines Elementtyps. Beides spiegelt genau die Form, in der die Auslieferung die
- * Felder ausgibt (siehe DeliveryService.resolveFields) – leere oder unpassende Werte kommen als null.
+ * Gerüst für die Komponente eines Elementtyps – passend zum Framework des Frontends und zu den Vorlagen unter
+ * starters/. Beides spiegelt genau die Form, in der die Auslieferung die Felder ausgibt (siehe
+ * DeliveryService.resolveFields) – leere oder unpassende Werte kommen als null.
  */
 
 /** „text-image“ → „TextImage“ */
@@ -241,14 +243,14 @@ function fieldMarkup(f: FieldDef, source: string, path: string, indent: string):
  * Startpunkt für die Vue-Komponente eines Elementtyps: alle Felder sind schon angebunden (samt Pfaden für die
  * Inline-Bearbeitung in der Vorschau) – Aufbau und Gestaltung macht man danach selbst.
  */
-export function generateVueComponent(type: ContentTypeDef): string {
+export function generateVueComponent(type: ContentTypeDef, typesImport = '~/types/elysium'): string {
   const name = pascal(type.key);
   const first = type.fields.find((f) => f.type === 'text');
   const rest = type.fields.filter((f) => f !== first);
   const heading = first ? `    <h2 v-if="data.${first.key}" :data-elysium-field="\`\${fp ?? ''}${first.key}\`">{{ data.${first.key} }}</h2>\n` : '';
   return `<script setup lang="ts">
 // Inhaltstyp „${commentText(type.name)}“ (${type.key}) – Gerüst aus Elysium CMS. In der Zuordnung eintragen: '${type.key}': ${name}
-import type { ${dataName(type)} } from '~/types/elysium';
+import type { ${dataName(type)} } from '${typesImport}';
 
 /** fp: Feldpfad-Präfix – nur gesetzt, wenn das Element verschachtelt ist (für die Inline-Bearbeitung) */
 defineProps<{ data: ${dataName(type)}; fp?: string }>();
@@ -264,4 +266,210 @@ ${heading}${rest.map((f) => fieldMarkup(f, 'data', "${fp ?? ''}", '    ')).join(
 }
 </style>
 `;
+}
+
+// ---------------------------------------------------------------- Angular-Gerüst für einen Elementtyp
+
+/**
+ * Text, der in einem Template steht (zwischen Tags oder in einem Kommentar): ohne Zeichen, die dort oder im
+ * umgebenden Template-String eine Bedeutung haben
+ */
+const plainText = (v: string) => commentText(v).replace(/[{}&@`$\\]/g, ' ').replace(/\s+/g, ' ').trim();
+
+interface AngularUse {
+  image: boolean;
+  link: boolean;
+  richText: boolean;
+  elements: boolean;
+}
+
+/** `path`: Ausdruck im Template, der den Feldpfad bis hierher ergibt, z. B. `fp()` oder `fp() + 'items.' + i + '.'` */
+function angularMarkup(f: FieldDef, source: string, path: string, indent: string, use: AngularUse): string {
+  const value = `${source}.${f.key}`;
+  const field = `[attr.data-elysium-field]="${path} + '${f.key}'"`;
+  const when = (condition: string, inner: string) => `${indent}@if (${condition}) {\n${inner}${indent}}\n`;
+  switch (f.type) {
+    case 'text':
+      return when(value, `${indent}  <p ${field}>{{ ${value} }}</p>\n`);
+    case 'textarea':
+      return when(value, `${indent}  <p class="multiline" ${field}>{{ ${value} }}</p>\n`);
+    case 'richtext':
+      use.richText = true;
+      return when(value, `${indent}  <elysium-rich-text [doc]="${value}" [field]="${path} + '${f.key}'" />\n`);
+    case 'number':
+    case 'date':
+      return when(`${value} != null`, `${indent}  <span>{{ ${value} }}</span>\n`);
+    case 'boolean':
+      return `${indent}<!-- ${plainText(f.label)}: ${value} (true/false) -->\n`;
+    case 'select':
+      return `${indent}<!-- ${plainText(f.label)}: ${value}${f.options?.length ? ` (${plainText(f.options.map((o) => o.value).join(' | '))})` : ''} – z. B. als Klasse verwenden -->\n`;
+    case 'link':
+      use.link = true;
+      return when(value, `${indent}  <a [elysiumLink]="${value}">${plainText(f.label)}</a>\n`);
+    case 'media':
+      use.image = true;
+      return when(value, `${indent}  <elysium-image [image]="${value}" [width]="1200" />\n`);
+    case 'repeater': {
+      // Listen lassen sich nicht verschachteln – „item“ und „i“ gibt es deshalb nur einmal
+      const inner = (f.fields ?? []).map((sub) => angularMarkup(sub, 'item', `${path} + '${f.key}.' + i + '.'`, `${indent}        `, use)).join('');
+      return when(
+        `${value}?.length`,
+        `${indent}  <ul>\n${indent}    @for (item of ${value}; track item._uid ?? i; let i = $index) {\n${indent}      <li>\n${inner}${indent}      </li>\n${indent}    }\n${indent}  </ul>\n`,
+      );
+    }
+    case 'blocks':
+      use.elements = true;
+      return `${indent}<elysium-elements [elements]="${value} ?? []" nested [prefix]="${path} + '${f.key}.'" />\n`;
+    case 'record':
+      return f.multiple
+        ? when(`${value}?.length`, `${indent}  <ul>\n${indent}    @for (rec of ${value}; track rec.id) {\n${indent}      <li>{{ rec.title }}</li>\n${indent}    }\n${indent}  </ul>\n`)
+        : // „as rec“: Hinter einem Signal-Aufruf (data()) merkt sich das Template sonst nicht, dass der Wert nicht null ist
+          `${indent}@if (${value}; as rec) {\n${indent}  <p>{{ rec.title }}</p>\n${indent}}\n`;
+    default:
+      return '';
+  }
+}
+
+/** Startpunkt für die Angular-Komponente eines Elementtyps – passend zur Vorlage starters/angular */
+export function generateAngularComponent(type: ContentTypeDef): string {
+  const name = `${pascal(type.key)}Element`;
+  const first = type.fields.find((f) => f.type === 'text');
+  const rest = type.fields.filter((f) => f !== first);
+  const use: AngularUse = { image: false, link: false, richText: false, elements: false };
+  const heading = first ? `    @if (data().${first.key}) {\n      <h2 [attr.data-elysium-field]="fp() + '${first.key}'">{{ data().${first.key} }}</h2>\n    }\n` : '';
+  const body = rest.map((f) => angularMarkup(f, 'data()', 'fp()', '    ', use)).join('');
+  const imports = [
+    ...(use.elements ? ['forwardRef(() => ElysiumElements)'] : []),
+    ...(use.image ? ['ElysiumImage'] : []),
+    ...(use.link ? ['ElysiumLink'] : []),
+    ...(use.richText ? ['ElysiumRichText'] : []),
+  ];
+  return `import { Component, ${use.elements ? 'forwardRef, ' : ''}input } from '@angular/core';
+import type { ${dataName(type)} } from '../../../types/elysium';
+${use.elements ? "import { ElysiumElements } from '../elements.component';\n" : ''}${use.image ? "import { ElysiumImage } from '../image.component';\n" : ''}${use.link ? "import { ElysiumLink } from '../link.component';\n" : ''}${use.richText ? "import { ElysiumRichText } from '../rich-text.component';\n" : ''}
+// Inhaltstyp „${commentText(type.name)}“ (${type.key}) – Gerüst aus Elysium CMS. In elements.component.ts eintragen: '${type.key}': ${name}
+/** fp: Feldpfad-Präfix – nur gesetzt, wenn das Element verschachtelt ist (für die Inline-Bearbeitung) */
+@Component({
+  selector: 'section[elysium-${type.key}]',
+${imports.length ? `  imports: [${imports.join(', ')}],\n` : ''}  host: { class: 'container el-${type.key}' },
+  template: \`
+${heading}${body}  \`,
+})
+export class ${name} {
+  readonly data = input.required<${dataName(type)}>();
+  readonly fp = input('');
+}
+`;
+}
+
+// ---------------------------------------------------------------- React-Gerüst für einen Elementtyp (React und Next.js)
+
+interface ReactUse {
+  image: boolean;
+  link: boolean;
+  richText: boolean;
+  elements: boolean;
+}
+
+/** `path`: Inhalt eines Template-Strings, der den Feldpfad bis hierher ergibt, z. B. `${fp}` oder `${fp}items.${i}.` */
+function reactMarkup(f: FieldDef, source: string, path: string, indent: string, use: ReactUse): string {
+  const value = `${source}.${f.key}`;
+  const field = `data-elysium-field={\`${path}${f.key}\`}`;
+  switch (f.type) {
+    case 'text':
+      return `${indent}{${value} && <p ${field}>{${value}}</p>}\n`;
+    case 'textarea':
+      return `${indent}{${value} && <p className="multiline" ${field}>{${value}}</p>}\n`;
+    case 'richtext':
+      use.richText = true;
+      return `${indent}{${value} && <ElysiumRichText doc={${value}} field={\`${path}${f.key}\`} />}\n`;
+    case 'number':
+    case 'date':
+      return `${indent}{${value} != null && <span>{${value}}</span>}\n`;
+    case 'boolean':
+      return `${indent}{/* ${commentText(f.label)}: ${value} (true/false) */}\n`;
+    case 'select':
+      return `${indent}{/* ${commentText(f.label)}: ${value}${f.options?.length ? ` (${commentText(f.options.map((o) => o.value).join(' | '))})` : ''} – z. B. als Klasse verwenden */}\n`;
+    case 'link':
+      use.link = true;
+      return `${indent}{${value} && <ElysiumLink link={${value}}>${plainText(f.label)}</ElysiumLink>}\n`;
+    case 'media':
+      use.image = true;
+      return `${indent}{${value} && <ElysiumImage image={${value}} width={1200} />}\n`;
+    case 'repeater': {
+      // Listen lassen sich nicht verschachteln – „item“ und „i“ gibt es deshalb nur einmal
+      const inner = (f.fields ?? []).map((sub) => reactMarkup(sub, 'item', `${path}${f.key}.\${i}.`, `${indent}        `, use)).join('');
+      return `${indent}{!!${value}?.length && (\n${indent}  <ul>\n${indent}    {${value}.map((item, i) => (\n${indent}      <li key={item._uid ?? i}>\n${inner}${indent}      </li>\n${indent}    ))}\n${indent}  </ul>\n${indent})}\n`;
+    }
+    case 'blocks':
+      use.elements = true;
+      return `${indent}<ElysiumElements elements={${value} ?? []} nested prefix={\`${path}${f.key}.\`} />\n`;
+    case 'record':
+      return f.multiple
+        ? `${indent}{!!${value}?.length && (\n${indent}  <ul>\n${indent}    {${value}.map((rec) => (\n${indent}      <li key={rec.id}>{rec.title}</li>\n${indent}    ))}\n${indent}  </ul>\n${indent})}\n`
+        : `${indent}{${value} && <p>{${value}.title}</p>}\n`;
+    default:
+      return '';
+  }
+}
+
+/** Startpunkt für die React-Komponente eines Elementtyps – passend zu den Vorlagen starters/react und starters/next */
+export function generateReactComponent(type: ContentTypeDef): string {
+  const name = pascal(type.key);
+  const first = type.fields.find((f) => f.type === 'text');
+  const rest = type.fields.filter((f) => f !== first);
+  const use: ReactUse = { image: false, link: false, richText: false, elements: false };
+  const heading = first ? `      {data.${first.key} && <h2 data-elysium-field={\`\${fp}${first.key}\`}>{data.${first.key}}</h2>}\n` : '';
+  const body = rest.map((f) => reactMarkup(f, 'data', '${fp}', '      ', use)).join('');
+  return `import type { ${dataName(type)} } from '@/types/elysium';
+${use.elements ? "import { ElysiumElements, type ElysiumElementProps } from '@/components/elysium/Elements';" : "import type { ElysiumElementProps } from '@/components/elysium/Elements';"}
+${use.image ? "import { ElysiumImage } from '@/components/elysium/Image';\n" : ''}${use.link ? "import { ElysiumLink } from '@/components/elysium/Link';\n" : ''}${use.richText ? "import { ElysiumRichText } from '@/components/elysium/RichText';\n" : ''}
+// Inhaltstyp „${commentText(type.name)}“ (${type.key}) – Gerüst aus Elysium CMS. In Elements.tsx eintragen: '${type.key}': ${name}
+/**
+ * fp: Feldpfad-Präfix – nur gesetzt, wenn das Element verschachtelt ist (für die Inline-Bearbeitung).
+ * attrs: Anker und Markierung für die Vorschau – gehören auf den äußersten Knoten.
+ */
+export default function ${name}({ data, fp = '', attrs }: ElysiumElementProps<${dataName(type)}>) {
+  return (
+    <section {...attrs} className="container el-${type.key}">
+${heading}${body}    </section>
+  );
+}
+`;
+}
+
+// ---------------------------------------------------------------- Gerüst je Framework
+
+export interface ComponentScaffold {
+  /** Dateiname der Komponente */
+  file: string;
+  code: string;
+  framework: FrontendFramework;
+  /** Ordner in der Frontend-Vorlage, in den die Datei gehört */
+  folder: string;
+}
+
+/** Wohin die Komponente eines Inhaltstyps in der Vorlage des jeweiligen Frameworks gehört */
+const SCAFFOLD_FOLDER: Record<FrontendFramework, string> = {
+  nuxt: 'app/components/elysium/elements',
+  next: 'src/components/elysium/elements',
+  react: 'src/components/elysium/elements',
+  vue: 'src/components/elysium/elements',
+  angular: 'src/app/elysium/elements',
+};
+
+/** Startpunkt für die Komponente eines Elementtyps im Framework des Frontends */
+export function generateComponent(type: ContentTypeDef, framework: FrontendFramework): ComponentScaffold {
+  const folder = SCAFFOLD_FOLDER[framework];
+  switch (framework) {
+    case 'vue':
+      return { file: `${pascal(type.key)}.vue`, code: generateVueComponent(type, '@/types/elysium'), framework, folder };
+    case 'react':
+    case 'next':
+      return { file: `${pascal(type.key)}.tsx`, code: generateReactComponent(type), framework, folder };
+    case 'angular':
+      return { file: `${type.key}.component.ts`, code: generateAngularComponent(type), framework, folder };
+    default:
+      return { file: `${pascal(type.key)}.vue`, code: generateVueComponent(type), framework: 'nuxt', folder: SCAFFOLD_FOLDER.nuxt };
+  }
 }

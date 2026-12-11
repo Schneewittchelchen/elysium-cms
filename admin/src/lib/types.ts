@@ -350,9 +350,21 @@ export interface Frontend {
   url: string;
 }
 
+/** Frameworks, für die es eine Frontend-Vorlage und ein Gerüst je Inhaltstyp gibt */
+export type FrontendFramework = 'nuxt' | 'next' | 'react' | 'vue' | 'angular';
+export const FRONTEND_FRAMEWORKS: { key: FrontendFramework; label: string }[] = [
+  { key: 'nuxt', label: 'Nuxt' },
+  { key: 'next', label: 'Next.js' },
+  { key: 'react', label: 'React' },
+  { key: 'vue', label: 'Vue' },
+  { key: 'angular', label: 'Angular' },
+];
+
 export interface SiteSettings {
   name: string;
   frontends: Frontend[];
+  /** Womit das Frontend gebaut ist – dafür entsteht das Gerüst eines Inhaltstyps */
+  framework: FrontendFramework;
   deliveryPublic: boolean;
   corsOrigins: string[];
   includeNavigation: boolean;
