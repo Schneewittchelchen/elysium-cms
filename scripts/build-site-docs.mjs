@@ -5,9 +5,6 @@
  * Reihenfolge und Gruppen. Daraus entstehen statische Seiten unter site/docs/ im Aussehen der Website – die Website
  * wird ohne Build-Schritt ausgeliefert, deshalb liegen die erzeugten Seiten im Repo.
  *
- * Daneben entstehen site/llms.txt und site/llms-full.txt (Kurzfassung und ganze Doku für Sprachmodelle) und dieselbe
- * Kurzfassung als llms.txt in der Wurzel des Repos.
- *
  * `--check` ändert nichts und meldet, welche Seiten vom Stand der Quellen abweichen (Exit-Code 1).
  *
  * Markdown: bewusst nur, was die Doku braucht – Überschriften (##, ###), Absätze, Listen (eine Ebene Einrückung),
@@ -400,12 +397,6 @@ export function buildFiles() {
   files.set(
     'llms.txt',
     `${intro}\n\n${nav.groups.map((g) => `## ${g.title}\n\n${g.pages.map((slug) => nav.pages.find((p) => p.slug === slug)).map((p) => `- [${p.title}](${SITE_URL}${pagePath(p)}): ${p.description}`).join('\n')}`).join('\n\n')}\n\n## Optional\n\n- [Complete documentation in one file](${SITE_URL}llms-full.txt)\n- [Source code](${REPO_URL})\n- [Releases](${REPO_URL}/releases)\n`,
-  );
-  // Dieselbe Kurzfassung im Repo selbst (llms.txt neben der README) – dort führen die Verweise auf die Markdown-Dateien
-  const inRepo = (md) => md.replace(/\]\(([\w-]+)\.md(#[\w-]*)?\)/g, (_m, slug, hash) => `](docs/en/${slug}.md${hash ?? ''})`);
-  files.set(
-    '../llms.txt',
-    `${inRepo(fs.readFileSync(path.join(SOURCE_DIR, '_llms.md'), 'utf8').replace(/\r\n?/g, '\n').trim())}\n\n${nav.groups.map((g) => `## ${g.title}\n\n${g.pages.map((slug) => nav.pages.find((p) => p.slug === slug)).map((p) => `- [${p.title}](docs/en/${p.slug}.md): ${p.description}`).join('\n')}`).join('\n\n')}\n\n## Optional\n\n- [Complete documentation in one file](${SITE_URL}llms-full.txt)\n- [Documentation on the website](${SITE_URL}docs/)\n- [Detailed reference in German](docs/referenz.md)\n`,
   );
   files.set('llms-full.txt', `${intro}\n\n${nav.pages.map((p) => `---\n\n# ${p.title}\n\nSource: ${SITE_URL}${pagePath(p)}\n\n${p.description}\n\n${absolute(p.body.trim(), p.slug)}`).join('\n\n')}\n`);
   // Sitemap: die Einträge der Doku ersetzen, alles andere bleibt
