@@ -404,7 +404,10 @@ export function buildFiles() {
   const sitemap = fs.readFileSync(sitemapFile, 'utf8');
   const others = [...sitemap.matchAll(/ {2}<url>[\s\S]*?<\/url>\n/g)].map((m) => m[0]).filter((entry) => !entry.includes(`${SITE_URL}docs/`));
   const docs = nav.pages.map((p) => `  <url>\n    <loc>${SITE_URL}${pagePath(p)}</loc>\n${p.updated ? `    <lastmod>${p.updated}</lastmod>\n` : ''}  </url>\n`);
-  files.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...others, ...docs].join('')}</urlset>\n`);
+  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...others, ...docs].join('')}</urlset>\n`;
+  files.set('sitemap.xml', sitemapXml);
+  // Dieselbe Sitemap unter einem zweiten Namen: Die Search Console hält an einem Fehlversuch für sitemap.xml fest
+  files.set('sitemap-pages.xml', sitemapXml);
   return files;
 }
 
