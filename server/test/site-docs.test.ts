@@ -129,6 +129,7 @@ describe('Doku der Website: Seiten', () => {
 
   it('steht in der Sitemap und in den Dateien für Sprachmodelle', () => {
     const sitemap = files.get('sitemap.xml')!;
+    expect(files.get('sitemap-pages.xml')).toBe(sitemap);
     expect(sitemap).toContain(`<loc>${SITE_URL}</loc>`);
     for (const page of nav.pages) expect(sitemap, page.slug).toContain(`<loc>${SITE_URL}docs/${page.index ? '' : `${page.slug}/`}</loc>`);
     const llms = files.get('llms.txt')!;
