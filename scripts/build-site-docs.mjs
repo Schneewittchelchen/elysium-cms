@@ -265,7 +265,7 @@ export function renderPage(page, nav) {
 <nav>
   <div class="wrap">
     <a class="mark" href="${root}" aria-label="Elysium-CMS home">
-      <img src="${root}images/logo.png" width="52" height="44" alt="">
+      <img src="${root}images/logo.png" width="62" height="44" alt="">
       Elysium-CMS
     </a>
     <div class="links" id="menu">
@@ -323,7 +323,7 @@ ${html}
 <footer>
   <div class="wrap">
     <a class="mark" href="${root}" style="font-size:15px">
-      <img src="${root}images/logo.png" width="36" height="30" alt="">
+      <img src="${root}images/logo.png" width="42" height="30" alt="">
       Elysium-CMS
     </a>
     <span>© 2026 Nico Pabst · MIT License</span>
