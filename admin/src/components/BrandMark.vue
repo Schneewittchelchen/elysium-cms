@@ -45,7 +45,7 @@ function onError() {
       @load="onLoad"
       @error="onError"
     />
-    <img v-else :src="elysiumLogo" alt="" class="shrink-0 object-contain" :style="{ height: `${props.size}px`, width: `${Math.round(props.size * 1.19)}px` }" />
+    <img v-else :src="elysiumLogo" alt="" class="shrink-0 object-contain" :style="{ height: `${props.size}px`, width: `${Math.round(props.size * 1.41)}px` }" />
     <span v-if="wordmark" class="text-[18px] leading-none font-semibold tracking-[-0.03em] text-ink">Elysium CMS</span>
   </span>
 </template>
