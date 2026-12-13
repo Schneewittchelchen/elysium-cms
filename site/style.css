@@ -31,7 +31,7 @@ p{margin:0}
 .kicker{font-size:14px;font-weight:600;color:var(--brand)}
 .mark{display:inline-flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.02em;text-decoration:none;font-size:17px;white-space:nowrap}
 .mark svg{flex:none}
-nav{position:sticky;top:var(--gap);z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0}
+nav{position:sticky;top:calc(var(--gap) + 1px);z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0}
 /* Oberer Rand der Box an der Navigation: die Linie (::after) und außerhalb der runden Ecken die Farbe des Rahmens (::before),
    damit dort kein Inhalt durchscheint. Am Seitenanfang liegen beide genau auf dem Rand der Box und fallen nicht auf. */
 nav::before,nav::after{content:"";position:absolute;inset:-1px -1px auto;height:var(--radius);pointer-events:none}
