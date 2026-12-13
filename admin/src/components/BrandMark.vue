@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { session } from '../lib/session';
+import elysiumLogo from '../assets/logo.png';
 
 /**
  * Logo oben links und auf der Anmeldeseite: das eigene Logo aus den Einstellungen, sonst das Elysium-CMS-Zeichen.
@@ -44,17 +45,7 @@ function onError() {
       @load="onLoad"
       @error="onError"
     />
-    <svg v-else :width="size" :height="size" viewBox="0 0 32 32" aria-hidden="true" class="shrink-0">
-      <rect width="32" height="32" rx="9" fill="var(--brand)" />
-      <path
-        d="M21.5 10.5h-9.5v11h9.5M12 16h7.5"
-        fill="none"
-        stroke="var(--on-brand)"
-        stroke-width="2.4"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
+    <img v-else :src="elysiumLogo" alt="" class="shrink-0 object-contain" :style="{ height: `${props.size}px`, width: `${Math.round(props.size * 1.19)}px` }" />
     <span v-if="wordmark" class="text-[18px] leading-none font-semibold tracking-[-0.03em] text-ink">Elysium CMS</span>
   </span>
 </template>
