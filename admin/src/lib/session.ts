@@ -24,7 +24,7 @@ export const session = reactive({
   mail: false,
 });
 
-const DEFAULT_FAVICON = { href: '/admin/favicon.svg', type: 'image/svg+xml' };
+const DEFAULT_FAVICON = { href: '/admin/favicon-32.png', type: 'image/png' };
 
 /** Logo & Favicon übernehmen; das Favicon wird direkt im Dokument getauscht (ohne Einstellung: Elysium-CMS-Standard). */
 function applyBranding(logoUrl?: string | null, faviconUrl?: string | null) {
