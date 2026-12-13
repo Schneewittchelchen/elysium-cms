@@ -194,7 +194,6 @@ export function loadNav() {
   return { groups: nav, pages };
 }
 
-const ICON = `<rect width="32" height="32" rx="9" fill="#12a150"/><path d="M21.5 10.5h-9.5v11h9.5M12 16h7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
 const GITHUB_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>`;
 
 /** Adresse einer Doku-Seite relativ zur Wurzel der Website */
@@ -255,7 +254,8 @@ export function renderPage(page, nav) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${url}">
 <script type="application/ld+json">${JSON.stringify(crumbs).replace(/</g, '\\u003c')}</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2312a150'/%3E%3Cpath d='M21.5 10.5h-9.5v11h9.5M12 16h7.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="${root}favicon-32.png">
+<link rel="apple-touch-icon" href="${root}apple-touch-icon.png">
 <script>{let t=null;try{t=localStorage.getItem('elysium-site-theme')}catch{}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}</script>
 <link rel="stylesheet" href="${root}style.css">
 </head>
@@ -264,9 +264,9 @@ export function renderPage(page, nav) {
 
 <nav>
   <div class="wrap">
-    <a class="mark" href="${root}" aria-label="Elysium CMS home">
-      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">${ICON}</svg>
-      Elysium CMS
+    <a class="mark" href="${root}" aria-label="Elysium-CMS home">
+      <img src="${root}images/logo.png" width="62" height="44" alt="">
+      Elysium-CMS
     </a>
     <div class="links" id="menu">
       <a href="${root}headless-cms-visual-editor/">Visual editor</a>
@@ -323,8 +323,8 @@ ${html}
 <footer>
   <div class="wrap">
     <a class="mark" href="${root}" style="font-size:15px">
-      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">${ICON}</svg>
-      Elysium CMS
+      <img src="${root}images/logo.png" width="42" height="30" alt="">
+      Elysium-CMS
     </a>
     <span>© 2026 Nico Pabst · MIT License</span>
     <div class="f">

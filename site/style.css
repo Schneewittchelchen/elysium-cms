@@ -8,12 +8,15 @@
 @font-face{font-family:"Geist Mono";src:url(fonts/geist-mono.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--frame:light-dark(#ebebee,#08080a);--bg:light-dark(#fcfcfd,#111113);--surface:light-dark(#ffffff,#161618);--surface2:light-dark(#fafafa,#1b1b1e);--sunk:light-dark(#efeff1,#1c1c1f);--line:light-dark(#e7e7ea,#2c2c31);--line2:light-dark(#d6d6db,#45454d);--ink:light-dark(#18181b,#f5f5f6);--ink2:light-dark(#52525b,#c8c8ce);--ink3:light-dark(#8e8e96,#a1a1aa);--brand:light-dark(#12a150,#22c768);--brandh:light-dark(#0e8a44,#3bd47b);--brandsoft:light-dark(#e6f6ec,#0f2a1b);--onbrand:light-dark(#ffffff,#04130a);--draft:light-dark(#d97706,#f0a43a);--draftsoft:light-dark(#fef3e2,#2e2212);--ai:linear-gradient(100deg,#f08a4b,#e0679a 34%,#9a6fe0 67%,#5b8fe8);--pop:light-dark(0 24px 48px -28px rgba(16,16,20,.28),0 24px 56px -12px rgba(0,0,0,.7))}
 :root[data-theme=dark]{color-scheme:dark}
+:root{--gap:12px;--radius:18px}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:84px}
-body{margin:0;padding:12px;background:var(--frame);color:var(--ink);font:16px/1.6 Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+html{scroll-padding-top:calc(var(--gap) + 92px)}
+body{margin:0;padding:var(--gap);background:var(--frame);color:var(--ink);font:16px/1.6 Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 img{max-width:100%;height:auto;display:block}
 a{color:inherit}
-.sheet{max-width:1320px;margin:0 auto;background:var(--bg);border:1px solid var(--line);border-radius:18px;overflow:clip}
+.sheet{max-width:1320px;margin:0 auto;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);overflow:clip;overflow-clip-margin:border-box}
+/* Der Rand um die Seite bleibt beim Scrollen stehen: Was nach oben wegläuft, verschwindet unter der Navigation, nie im Rand darüber */
+body::before{content:"";position:fixed;inset:0 0 auto;height:var(--gap);background:var(--frame);z-index:19;pointer-events:none}
 .wrap{max-width:1140px;margin:0 auto;padding:0 max(4vw,16px)}
 .band{padding-block:clamp(56px,7vw,96px);border-top:1px solid var(--line)}
 .band.sunk{background:var(--surface2)}
@@ -28,8 +31,13 @@ p{margin:0}
 .kicker{font-size:14px;font-weight:600;color:var(--brand)}
 .mark{display:inline-flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.02em;text-decoration:none;font-size:17px;white-space:nowrap}
 .mark svg{flex:none}
-nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;gap:16px;height:64px}
+nav{position:sticky;top:calc(var(--gap) + 1px);z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0}
+/* Oberer Rand der Box an der Navigation: die Linie (::after) und außerhalb der runden Ecken die Farbe des Rahmens (::before),
+   damit dort kein Inhalt durchscheint. Am Seitenanfang liegen beide genau auf dem Rand der Box und fallen nicht auf. */
+nav::before,nav::after{content:"";position:absolute;inset:-1px -1px auto;height:var(--radius);pointer-events:none}
+nav::before{background:radial-gradient(circle at 100% 100%,transparent calc(var(--radius) - .5px),var(--frame) var(--radius)) 0 0/var(--radius) var(--radius) no-repeat,radial-gradient(circle at 0 100%,transparent calc(var(--radius) - .5px),var(--frame) var(--radius)) 100% 0/var(--radius) var(--radius) no-repeat}
+nav::after{border:1px solid var(--line);border-bottom:0;border-radius:var(--radius) var(--radius) 0 0}
+nav .wrap{display:flex;align-items:center;gap:16px;height:72px}
 nav .links{display:flex;gap:2px;margin-left:auto;font-size:14.5px}
 nav .links a{text-decoration:none;color:var(--ink2);padding:7px 11px;border-radius:8px;white-space:nowrap}
 nav .links a:hover{background:var(--sunk);color:var(--ink)}
@@ -202,7 +210,7 @@ footer a:hover{color:var(--ink)}
 /* Docs: Seitenleiste, Text, Inhaltsverzeichnis – erzeugt von scripts/build-site-docs.mjs aus docs/en */
 nav .links a[aria-current=page]{color:var(--ink);font-weight:550}
 .docs{display:grid;grid-template-columns:220px minmax(0,1fr) 170px;gap:clamp(24px,3vw,44px);max-width:1260px;margin:0 auto;padding:clamp(28px,4vw,48px) clamp(16px,3vw,36px) clamp(48px,6vw,80px);align-items:start}
-.docs-nav{position:sticky;top:84px;max-height:calc(100vh - 104px);overflow-y:auto;font-size:14.5px;scrollbar-width:thin}
+.docs-nav{position:sticky;top:calc(var(--gap) + 92px);max-height:calc(100vh - var(--gap) - 112px);overflow-y:auto;font-size:14.5px;scrollbar-width:thin}
 .docs-nav details{background:none;border:0;border-radius:0;padding:0;overflow:visible}
 .docs-nav summary{display:none}
 .docs-groups{display:grid;gap:22px}
@@ -256,7 +264,7 @@ nav .links a[aria-current=page]{color:var(--ink);font-weight:550}
 .docs-foot .next{text-align:right}
 .docs-edit{margin-top:18px;font-size:13.5px;color:var(--ink3)}
 .docs-edit a:hover{color:var(--ink)}
-.docs-toc{position:sticky;top:84px;display:grid;gap:7px;font-size:13.5px;line-height:1.4}
+.docs-toc{position:sticky;top:calc(var(--gap) + 92px);display:grid;gap:7px;font-size:13.5px;line-height:1.4}
 .docs-toc p{font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);margin-bottom:2px}
 .docs-toc a{text-decoration:none;color:var(--ink2)}
 .docs-toc a:hover{color:var(--brand)}
@@ -272,7 +280,7 @@ nav .links a[aria-current=page]{color:var(--ink);font-weight:550}
 .legal address{font-style:normal;color:var(--ink);line-height:1.7}
 .todo{background:#fff4d6;color:#7a4b00;border-radius:4px;padding:0 4px}
 @media(max-width:960px){.hero{grid-template-columns:1fr;padding-right:max(4vw,16px)}.hero-text{justify-self:start}.stage{padding-left:0}.stage .shot{border-right:1px solid var(--line);border-radius:14px}.topic,.split,.final{grid-template-columns:1fr}.topic.flip .txt{order:0}.agency,.steps{grid-template-columns:1fr 1fr}}
-@media(max-width:700px){.vs,.agency,.steps,.ends{grid-template-columns:1fr}.strip .wrap{grid-template-columns:1fr 1fr}.strip .wrap>div:nth-child(3){border-left:0;padding-left:0}body{padding:8px}.sheet{border-radius:14px}.chip.c{display:none}}
+@media(max-width:700px){.vs,.agency,.steps,.ends{grid-template-columns:1fr}.strip .wrap{grid-template-columns:1fr 1fr}.strip .wrap>div:nth-child(3){border-left:0;padding-left:0}:root{--gap:8px;--radius:14px}.chip.c{display:none}}
 @media(max-width:520px){.cmd{width:100%}.chip{font-size:12.5px;padding:8px 10px}.chip.b{display:none}.publish{position:static;transform:none;margin-top:14px}.canvas{display:block}}
 @media(max-width:700px){
 .stage{display:flex;flex-wrap:wrap;gap:8px;padding:0}
@@ -300,7 +308,7 @@ nav .wrap{gap:8px}
 nav .btn.sm{margin-left:auto}
 .desk{display:none}
 .burger{display:inline-grid}
-nav .links{display:none;position:absolute;top:64px;left:0;right:0;flex-direction:column;gap:2px;margin:0;padding:8px max(4vw,16px) 16px;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:var(--pop)}
+nav .links{display:none;position:absolute;top:72px;left:0;right:0;flex-direction:column;gap:2px;margin:0;padding:8px max(4vw,16px) 16px;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:var(--pop)}
 nav.open .links{display:flex}
 nav .links a{padding:12px 10px;font-size:16px;color:var(--ink)}
 .menu-theme{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;padding:12px 10px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:16px Geist,sans-serif;cursor:pointer;text-align:left}
