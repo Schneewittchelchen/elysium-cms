@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useAttrs, useId } from 'vue';
-import { submitForm, type FormField } from '@/elysium/core';
+import { submitForm, type FormularElementData } from '@/elysium/core';
 import { useElysiumConfig, useElysiumState } from '@/composables/elysium';
-import type { FormularData } from '@/types/elysium';
 
 /**
  * Element „Formular“ (Extension „Formulare“). Die Felder stellt die Redaktion im Backend zusammen; abgeschickt wird
@@ -10,7 +9,7 @@ import type { FormularData } from '@/types/elysium';
  * Felder, Knopf und Meldung des gewählten Formulars liefert das CMS oben in den Daten des Elements mit.
  */
 const props = defineProps<{
-  data: FormularData & { fields?: FormField[]; submitLabel?: string | null; success?: string | null };
+  data: FormularElementData;
   fp?: string;
 }>();
 

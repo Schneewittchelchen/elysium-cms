@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import { isPreview, loadPage } from '@/elysium/core';
+import { isCurrentUrl, isPreview, linkPageTarget, loadPage } from '@/elysium/core';
 import { useElysiumConfig, useElysiumState } from '@/composables/elysium';
 import Page from '@/pages/Page.vue';
 import NotFound from '@/pages/NotFound.vue';
@@ -45,6 +45,12 @@ router.beforeEach(async (to) => {
   if (mine !== ticket) return false;
 
   if (result.kind === 'page') {
+    // Eine Seite der Art „Link“, die wieder hierher führt, schickte den Browser endlos im Kreis – dafür die Fehlerseite
+    const target = linkPageTarget(result.data);
+    if (target && isCurrentUrl(target, new URL(to.fullPath, window.location.origin).href)) {
+      state.value = null;
+      return { name: 'not-found', params: to.params, query: to.query, hash: to.hash, replace: true };
+    }
     state.value = result.data;
     return;
   }

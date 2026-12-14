@@ -130,6 +130,20 @@ describe('Sitemap & robots.txt', () => {
     const robots = (await t.req({ method: 'GET', url: '/robots.txt' })).body;
     expect(robots).toContain('Sitemap: https://www.example.com/sitemap.xml');
   });
+
+  it('zeigt ohne Live-Website nicht auf eine Website auf dem eigenen Rechner', async () => {
+    // Der Installer trägt mit einem Starter „Dev http://localhost:3000“ ein – das gehört in keine Sitemap
+    t = await createTestApp({ demo: true });
+    const s = (await api('GET', '/api/admin/settings')).json();
+    await api('PUT', '/api/admin/settings', { ...s, frontends: [{ name: 'Dev', url: 'http://localhost:3000' }, { name: 'Staging', url: 'https://staging.example.com' }] });
+    expect((await t.req({ method: 'GET', url: '/sitemap.xml' })).body).toContain('<loc>https://staging.example.com/produkte</loc>');
+
+    await api('PUT', '/api/admin/settings', { ...s, frontends: [{ name: 'Dev', url: 'http://localhost:3000' }] });
+    const xml = (await t.req({ method: 'GET', url: '/sitemap.xml' })).body;
+    expect(xml).not.toContain('localhost:3000');
+    // Ausdrücklich gewählt, darf es die Website auf dem eigenen Rechner sein
+    expect((await t.req({ method: 'GET', url: '/sitemap.xml?frontend=Dev' })).body).toContain('http://localhost:3000/produkte');
+  });
 });
 
 describe('Bilder', () => {

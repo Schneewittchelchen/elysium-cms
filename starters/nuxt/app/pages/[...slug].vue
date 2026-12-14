@@ -8,7 +8,8 @@ const head = computed(() => (data.value ? pageHead(data.value) : null));
 useSeoMeta({
   title: () => head.value?.title ?? '',
   description: () => head.value?.description,
-  robots: () => head.value?.robots,
+  // Wartet die Vorschau noch auf den Editor, gehört die Seite in keinen Suchindex
+  robots: () => head.value?.robots ?? (inPreview.value && !page.value ? 'noindex, nofollow' : undefined),
   ogTitle: () => page.value?.meta.seoTitle,
   ogDescription: () => head.value?.description,
   ogImage: () => head.value?.ogImage,

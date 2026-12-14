@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { linkPageTarget, pageHead } from '@/elysium/core';
+import { isCurrentUrl, linkPageTarget, pageHead } from '@/elysium/core';
 import { useElysiumPage } from '@/composables/elysium';
 import { useHead } from '@/composables/head';
 
@@ -22,9 +22,10 @@ useHead(() => ({
   alternates: head.value?.alternates ?? [],
 }));
 
-// Seiten der Art „Link“ führen auf eine andere Adresse
+// Seiten der Art „Link“ führen auf eine andere Adresse – nie wieder hierher (zeigt sie auf sich selbst, nimmt der
+// Router schon die Fehlerseite)
 const target = linkPageTarget(data.value);
-if (target) window.location.replace(target);
+if (target && !isCurrentUrl(target, window.location.href)) window.location.replace(target);
 </script>
 
 <template>

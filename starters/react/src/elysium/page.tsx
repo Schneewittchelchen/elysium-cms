@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { connectEditor, isPreview, linkPageTarget, loadPage, onLiveChange } from './core';
+import { connectEditor, isCurrentUrl, isPreview, linkPageTarget, loadPage, onLiveChange } from './core';
 import { elysiumConfig } from './config';
 import { ElysiumPageContext } from '@/components/elysium/context';
 import type { ElysiumPageResponse } from '@/types/elysium';
@@ -25,6 +25,7 @@ const StateContext = createContext<PageState & { inPreview: boolean }>({ data: n
  * - CMS nicht erreichbar oder gestört → Fehlerseite „Etwas ist schiefgelaufen.“ (in der Vorschau wie „nicht gefunden“)
  * - die Seite liegt unter einer anderen Adresse → Browser-Adresse auf den neuen Pfad umstellen (Query und Anker bleiben)
  * - Weiterleitung auf eine andere Website und Seiten der Art „Link“ → der Browser wird dorthin geschickt
+ *   (eine Seite der Art „Link“ auf sich selbst → Fehlerseite)
  * Die Seite entsteht erst im Browser: Eine Weiterleitung oder ein 404 kann deshalb kein HTTP-Status sein.
  */
 export function ElysiumPageProvider({ children }: { children: ReactNode }) {
@@ -38,10 +39,12 @@ export function ElysiumPageProvider({ children }: { children: ReactNode }) {
     loadPage(elysiumConfig, pathname).then((result) => {
       if (!current) return;
       if (result.kind === 'page') {
-        // Seiten der Art „Link“ führen auf eine andere Adresse
+        // Seiten der Art „Link“ führen auf eine andere Adresse – zeigt sie wieder hierher, ginge das endlos im Kreis:
+        // dann die Fehlerseite
         const target = linkPageTarget(result.data);
-        if (target) window.location.replace(target);
-        else setState({ data: result.data, status: 'ready' });
+        if (!target) setState({ data: result.data, status: 'ready' });
+        else if (isCurrentUrl(target, window.location.href)) setState({ data: null, status: 'not-found' });
+        else window.location.replace(target);
       } else if (result.kind === 'redirect') {
         if (result.external) window.location.replace(result.to);
         else navigate({ pathname: result.to, search, hash }, { replace: true });

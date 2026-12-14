@@ -1,11 +1,8 @@
 'use client';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { submitForm, type FormField } from '@/elysium/core';
+import { submitForm, type FormularElementData } from '@/elysium/core';
 import { elysiumConfig } from '@/elysium/config';
-import type { FormularData } from '@/types/elysium';
 import type { ElysiumElementProps } from '@/components/elysium/Elements';
-
-type Data = FormularData & { fields?: FormField[]; submitLabel?: string | null; success?: string | null };
 
 /**
  * Element „Formular“ (Extension „Formulare“). Die Felder stellt die Redaktion im Backend zusammen; abgeschickt wird
@@ -14,7 +11,7 @@ type Data = FormularData & { fields?: FormField[]; submitLabel?: string | null; 
  * elementId und lang reicht ElysiumElements herein: daran ordnet das CMS die Einsendung zu und antwortet in der
  * Sprache der Seite.
  */
-export default function Formular({ data, fp = '', attrs, elementId, lang }: ElysiumElementProps<Data>) {
+export default function Formular({ data, fp = '', attrs, elementId, lang }: ElysiumElementProps<FormularElementData>) {
   const uid = useId();
   const fields = data.fields ?? [];
   const [values, setValues] = useState<(string | boolean)[]>(() => fields.map((f) => (f.type === 'checkbox' ? false : '')));

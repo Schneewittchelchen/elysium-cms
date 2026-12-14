@@ -42,12 +42,21 @@ export function safeUrl(url: unknown): string | undefined {
   return /^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(value) ? value : undefined;
 }
 
+/** Ein Pfad der eigenen Website nach denselben Regeln wie `safeUrl` – „//fremd“ oder „/\\fremd“ sind keiner */
+const safePath = (path: unknown) => {
+  const value = safeUrl(path);
+  return value?.startsWith('/') ? value : undefined;
+};
+
 /** Ein Link-Feld so aufbereitet, wie ihn das Frontend braucht: `to` für Seiten der eigenen Website, sonst `href` */
 export type LinkTarget = { to: string; newTab: boolean; label: string } | { href: string; newTab: boolean; label: string };
 
 export function linkTarget(link: ElysiumLink | null | undefined): LinkTarget | null {
   if (!link) return null;
-  if (link.type === 'page') return typeof link.path === 'string' && link.path.startsWith('/') ? { to: link.path, newTab: !!link.newTab, label: link.title } : null;
+  if (link.type === 'page') {
+    const to = safePath(link.path);
+    return to ? { to, newTab: !!link.newTab, label: link.title } : null;
+  }
   const href = safeUrl(link.url);
   return href ? { href, newTab: !!link.newTab, label: link.url } : null;
 }
@@ -87,13 +96,28 @@ export type PageResult =
   /** Das CMS ist nicht erreichbar oder antwortet nicht wie ein CMS – die Seite kann es trotzdem geben */
   | { kind: 'error' };
 
+/** So lange wartet das Frontend höchstens auf das CMS (danach: `error` statt einer Seite, die nie fertig wird) */
+const TIMEOUT_MS = 10_000;
+
+/** Signal, das nach TIMEOUT_MS abbricht – ein eigenes Signal des Aufrufers gilt zusätzlich */
+function withTimeout(signal?: AbortSignal | null): AbortSignal | undefined {
+  // Sehr alte Browser (Safari vor 16) kennen AbortSignal.timeout nicht – dann ohne Zeitgrenze statt gar nicht
+  if (typeof AbortSignal.timeout !== 'function') return signal ?? undefined;
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  if (!signal) return timeout;
+  // Ältere Browser kennen AbortSignal.any nicht – dort gilt das Signal des Aufrufers allein
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
+}
+
 /**
  * Lädt die Seite zu einem Pfad der Website.
  * - Gibt es sie unter einer anderen Adresse (umbenannt, verschoben, andere Schreibweise), kommt `redirect` zurück.
- * - Weiterleitungen aus dem CMS auf eine andere Website kommen als `redirect` mit `external: true`.
+ * - Weiterleitungen aus dem CMS kommen als `redirect` – auf dem Server mit dem Status aus dem CMS (301 oder 302), auf
+ *   eine andere Website mit `external: true`.
  * - Kennt das CMS die Adresse nicht (oder ist die Seite ein Entwurf), ist das Ergebnis `not-found`.
- * - Ist das CMS nicht erreichbar, gestört oder antwortet etwas anderes an seiner Stelle, ist es `error` – die Website
- *   zeigt dafür keine „Seite nicht gefunden“ (Suchmaschinen würden die Seite sonst aus dem Index nehmen).
+ * - Ist das CMS nicht erreichbar, gestört, verlangt es einen Token oder antwortet etwas anderes an seiner Stelle, ist
+ *   es `error` – die Website zeigt dafür keine „Seite nicht gefunden“ (Suchmaschinen würden die Seite sonst aus dem
+ *   Index nehmen). Nach 10 Sekunden ohne Antwort ebenso.
  * Die Funktion wirft nie.
  */
 export async function loadPage(config: ElysiumConfig, routePath: string, init?: RequestInit): Promise<PageResult> {
@@ -102,7 +126,14 @@ export async function loadPage(config: ElysiumConfig, routePath: string, init?: 
   const query = config.env ? `?env=${encodeURIComponent(config.env)}` : '';
   let res: Response;
   try {
-    res = await fetch(`${base}${apiPath(routePath)}${query}`, { ...init, headers: { accept: 'application/json', ...init?.headers } });
+    res = await fetch(`${base}${apiPath(routePath)}${query}`, {
+      // Auf dem Server (SSR) kommt eine Weiterleitung des CMS selbst zurück – mit ihrem echten Status und Ziel. Im
+      // Browser folgt fetch ihr (eine nicht gefolgte Weiterleitung wäre dort nicht lesbar).
+      redirect: typeof window === 'undefined' ? 'manual' : 'follow',
+      ...init,
+      signal: withTimeout(init?.signal),
+      headers: { accept: 'application/json', ...init?.headers },
+    });
   } catch {
     return { kind: 'error' };
   }
@@ -132,15 +163,37 @@ export async function loadPage(config: ElysiumConfig, routePath: string, init?: 
   }
 
   const data = json as ElysiumPageResponse | null;
-  if (!res.ok) return { kind: 'not-found' };
+  // Nur „gibt es nicht“ (404) und „gibt es nicht mehr“ (410) sind ein 404 der Website. Token nötig (401), Auslieferung
+  // nicht öffentlich (403), zu viele Anfragen (429) & Co. sagen nichts darüber, ob es die Seite gibt.
+  if (!res.ok) return res.status === 404 || res.status === 410 ? { kind: 'not-found' } : { kind: 'error' };
   if (!data?.page || typeof data.page.path !== 'string') return { kind: 'error' };
   const current = routePath.replace(/\/+$/, '') || '/';
-  if (data.page.path.toLowerCase() !== current.toLowerCase()) return { kind: 'redirect', to: data.page.path, status: 301, external: false };
+  if (data.page.path.toLowerCase() !== current.toLowerCase()) {
+    // Im Browser ist fetch hierher womöglich einer Weiterleitung des CMS gefolgt, deren Art es nicht verrät – dann
+    // vorsichtshalber vorübergehend. Ohne Weiterleitung ist es dieselbe Seite unter ihrer richtigen Adresse: dauerhaft.
+    return { kind: 'redirect', to: data.page.path, status: res.redirected ? 302 : 301, external: false };
+  }
   return { kind: 'page', data };
 }
 
 /** Seiten der Art „Link“ führen auf eine andere Adresse – das Ziel, wenn es eines gibt */
 export const linkPageTarget = (data: ElysiumPageResponse | null | undefined) => (data?.page.kind === 'link' ? safeUrl(data.page.meta.url) : undefined);
+
+/**
+ * Führt `target` wieder auf die Seite unter `current` (volle Adresse)? Groß- und Kleinschreibung, „/“ am Ende, Query
+ * und Anker zählen nicht – so lädt das CMS die Seite auch. Eine Seite der Art „Link“, die auf sich selbst zeigt,
+ * schickte den Browser sonst endlos im Kreis.
+ */
+export function isCurrentUrl(target: string, current: string): boolean {
+  try {
+    const to = new URL(target, current);
+    const here = new URL(current);
+    const path = (url: URL) => url.pathname.replace(/\/+$/, '').toLowerCase();
+    return to.origin === here.origin && path(to) === path(here);
+  } catch {
+    return false;
+  }
+}
 
 // ---------------------------------------------------------------- Kopfangaben, Navigation
 
@@ -251,9 +304,10 @@ function richNode(node: ElysiumRichTextNode | null | undefined, path: string, fi
     let out: RichNode = field ? { tag: 'span', attrs: { 'data-elysium-field': `${field}.${path}` }, children: [text] } : text;
     for (const mark of node.marks ?? []) {
       if (mark.type === 'link') {
-        const href = String(mark.attrs?.href ?? '');
-        if (href.startsWith('/') && !href.startsWith('//')) out = { tag: 'a', to: href, children: [out] };
-        else if (/^(https?:|mailto:|tel:|#)/i.test(href)) {
+        // Dieselben Regeln wie für jede Adresse aus dem CMS – was nicht durchkommt, bleibt einfacher Text
+        const href = safeUrl(mark.attrs?.href);
+        if (href?.startsWith('/')) out = { tag: 'a', to: href, children: [out] };
+        else if (href) {
           const attrs: Record<string, string> = { href, rel: 'noopener' };
           if (mark.attrs?.target === '_blank') attrs.target = '_blank';
           out = { tag: 'a', attrs, children: [out] };
@@ -393,19 +447,43 @@ export function trackVisits(config: ElysiumConfig): void {
  * Live-Updates: Wird im Backend etwas veröffentlicht, zurückgezogen oder verschoben, ruft das CMS `onChange` auf –
  * das Frontend lädt dann die gerade offene Seite neu, ohne dass Besucher neu laden müssen. In der Vorschau bleibt
  * das aus; dort kommen die Änderungen über die Bridge. Gibt eine Funktion zum Abmelden zurück.
+ *
+ * Die Verbindung steht nur, solange der Tab zu sehen ist: Jede offene Verbindung belegt eine der wenigen, die ein
+ * Browser je Server gleichzeitig aufbaut (bei HTTP/1.1 sechs) – mit vielen Tabs im Hintergrund kämen Seiten, Bilder
+ * und Formulare sonst nicht mehr durch. Wird der Tab wieder sichtbar, lädt er einmal nach, was er verpasst hat.
  */
 export function onLiveChange(config: ElysiumConfig, onChange: () => void): () => void {
   if (typeof window === 'undefined' || typeof EventSource !== 'function' || window.parent !== window || isPreview(window.location.search)) return () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const source = new EventSource(`${baseUrl(config)}/api/delivery/events`);
-  source.addEventListener('change', () => {
-    // Mehrere Änderungen kurz hintereinander (z. B. eine Veröffentlichung mehrerer Seiten) lösen nur einen Abruf aus
+  let source: EventSource | undefined;
+  const later = (ms: number) => {
     clearTimeout(timer);
-    timer = setTimeout(onChange, 200);
-  });
+    timer = setTimeout(onChange, ms);
+  };
+  const visible = () => document.visibilityState !== 'hidden';
+  const open = () => {
+    source = new EventSource(`${baseUrl(config)}/api/delivery/events`);
+    // Mehrere Änderungen kurz hintereinander (z. B. eine Veröffentlichung mehrerer Seiten) lösen nur einen Abruf aus.
+    // Dazu eine zufällige Wartezeit: Nach einer Veröffentlichung fragen nicht alle Besucher im selben Moment beim CMS an.
+    source.addEventListener('change', () => later(200 + Math.random() * 1500));
+  };
+  const close = () => {
+    clearTimeout(timer);
+    source?.close();
+    source = undefined;
+  };
+  const onVisibility = () => {
+    if (!visible()) close();
+    else if (!source) {
+      open();
+      later(0);
+    }
+  };
+  if (visible()) open();
+  document.addEventListener('visibilitychange', onVisibility);
   return () => {
-    clearTimeout(timer);
-    source.close();
+    document.removeEventListener('visibilitychange', onVisibility);
+    close();
   };
 }
 
@@ -418,11 +496,25 @@ export interface FormField {
   required: boolean | null;
 }
 
+/**
+ * Daten des Elements „Formular“, so wie die Komponente sie liest. Steht hier und nicht in types/elysium.ts: Dort gibt
+ * es „FormularData“ nur, solange die Extension „Formulare“ installiert ist – die Vorlagen bauen auch ohne sie.
+ */
+export interface FormularElementData {
+  headline?: string | null;
+  intro?: string | null;
+  /** Felder, Knopf und Meldung des gewählten Formulars – das CMS liefert sie oben in den Daten des Elements mit */
+  fields?: FormField[];
+  submitLabel?: string | null;
+  success?: string | null;
+}
+
 export type FormResult = { ok: true; message: string } | { ok: false; message: string; fields: Record<number, string> };
 
 /**
  * Schickt ein Formular an das CMS. Geprüft wird dort auf dem Server – Fehlermeldungen je Feld kommen von dort zurück.
  * `website` ist das unsichtbare Feld gegen Spam (Menschen lassen es leer), `elapsedMs` die Zeit seit dem Anzeigen.
+ * Antwortet das CMS nicht binnen 10 Sekunden, kommt die Meldung „hat nicht geklappt“.
  */
 export async function submitForm(
   config: ElysiumConfig,
@@ -435,6 +527,7 @@ export async function submitForm(
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(body),
+      signal: withTimeout(),
     });
     const json = (await res.json().catch(() => null)) as { message?: unknown; fields?: unknown } | null;
     const message = typeof json?.message === 'string' ? json.message : '';

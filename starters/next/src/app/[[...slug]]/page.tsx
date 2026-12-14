@@ -16,9 +16,11 @@ function withQuery(to: string, query: Query): string {
 }
 
 /** Kopfangaben: Titel, Beschreibung, Robots, Open Graph und die Sprachfassungen */
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const result = await getPage(pathFromSlug((await params).slug));
-  if (result.kind !== 'page') return {};
+  // Die Vorschau wartet noch auf die Daten aus dem Editor: gehört in keinen Suchindex. (Zwischengespeichert wird sie
+  // nicht – die Seite wird bei jedem Aufruf neu erzeugt, Next sendet dafür „no-store“.)
+  if (result.kind !== 'page') return isPreview(await searchParams) ? { robots: { index: false, follow: false } } : {};
   const head = pageHead(result.data);
   return {
     title: head.title,

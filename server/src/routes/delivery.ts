@@ -115,13 +115,23 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     }
   };
 
-  /** Basis-URL eines Frontends (für Sitemap/robots). Ohne Frontends: das Backend selbst. */
+  /**
+   * Basis-URL eines Frontends (für Sitemap/robots). Ohne Frontends: das Backend selbst. Ohne ausdrückliche Wahl nie
+   * eine Website auf dem eigenen Rechner (der Installer trägt „Dev http://localhost:…“ ein) – die gehört in keine Sitemap.
+   */
   function frontend(req: FastifyRequest, name?: string) {
     const fronts = ctx.settings.site().frontends;
+    const onThisMachine = (url: string) => {
+      try {
+        return /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$|\.localhost$/i.test(new URL(url).hostname);
+      } catch {
+        return true;
+      }
+    };
     const chosen =
       (name && fronts.find((f) => f.name.toLowerCase() === name.toLowerCase())) ||
       fronts.find((f) => f.name.toLowerCase() === 'live') ||
-      fronts[0];
+      fronts.find((f) => !onThisMachine(f.url));
     return { name: chosen?.name, base: (chosen?.url ?? ctx.config.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/+$/, '') };
   }
 
@@ -207,7 +217,11 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
         // Header vertragen nur ASCII – alles andere wird kodiert (im JSON steht das Ziel unverändert)
         const headerSafe = to.replace(/[^\x21-\x7e]/g, (c) => encodeURIComponent(c));
         reply.code(redirect.statusCode).header('X-Elysium-Redirect', headerSafe);
-        if (to.startsWith('/')) reply.header('Location', `/page${headerSafe === '/' ? '' : headerSafe}`);
+        // Die Umgebung (?env=) bleibt dran: Wer der Weiterleitung folgt, bekommt die Seite für dieselbe Website
+        if (to.startsWith('/')) {
+          const env = opts.env ? `${headerSafe.includes('?') ? '&' : '?'}env=${encodeURIComponent(opts.env)}` : '';
+          reply.header('Location', `/page${headerSafe === '/' ? '' : headerSafe}${env}`);
+        }
         return { redirect: { from: redirect.fromPath, to, status: redirect.statusCode } };
       }
     }

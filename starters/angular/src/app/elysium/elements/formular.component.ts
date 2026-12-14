@@ -1,6 +1,5 @@
 import { Component, computed, inject, input, signal, type OnInit } from '@angular/core';
-import { submitForm, type FormField } from '../../../elysium/core';
-import type { FormularData } from '../../../types/elysium';
+import { submitForm, type FormularElementData } from '../../../elysium/core';
 import { ElysiumPageService } from '../page.service';
 
 let nextId = 0;
@@ -92,7 +91,7 @@ let nextId = 0;
   `,
 })
 export class FormularElement implements OnInit {
-  readonly data = input.required<FormularData & { fields?: FormField[]; submitLabel?: string | null; success?: string | null }>();
+  readonly data = input.required<FormularElementData>();
   readonly fp = input('');
   readonly elementId = input<number | string>();
 

@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { RedirectCommand, Router, type CanActivateFn, type Routes } from '@angular/router';
-import { isPreview, linkPageTarget, loadPage } from '../elysium/core';
+import { isCurrentUrl, isPreview, linkPageTarget, loadPage } from '../elysium/core';
 import { ElysiumPageService } from './elysium/page.service';
 import { PageComponent } from './pages/page.component';
 
@@ -35,6 +35,11 @@ export const elysiumPage: CanActivateFn = async (route, state) => {
     // Seiten der Art „Link“ führen auf eine andere Adresse
     const target = linkPageTarget(result.data);
     if (target) {
+      // Zeigt sie wieder hierher, ginge das endlos im Kreis – dafür die Fehlerseite
+      if (isCurrentUrl(target, new URL(state.url, window.location.origin).href)) {
+        page.showFailure(404, isPreview(route.queryParams));
+        return true;
+      }
       window.location.replace(target);
       return false;
     }

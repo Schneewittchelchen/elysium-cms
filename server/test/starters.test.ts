@@ -6,13 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import vm from 'node:vm';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import forms from '../../extensions/forms/index';
 // @ts-expect-error – reines Node-Skript ohne Typen
 import { outdated, STARTERS, STARTERS_DIR } from '../../scripts/sync-starters.mjs';
 // @ts-expect-error – reines Node-Skript ohne Typen
 import { wanted } from '../../scripts/release-files.mjs';
-import { apiPath, fieldPrefix, galleryLayout, genericParts, imageAttrs, isPreview, isSafePath, linkTarget, loadPage, pageHead, richText, safeUrl, submitForm } from '../../starters/_shared/elysium/core';
+import { apiPath, fieldPrefix, galleryLayout, genericParts, imageAttrs, isCurrentUrl, isPreview, isSafePath, linkTarget, loadPage, onLiveChange, pageHead, richText, safeUrl, submitForm } from '../../starters/_shared/elysium/core';
 import type { ElysiumMedia, ElysiumPageResponse } from '../../starters/_shared/types/elysium';
 import { createTestApp, type TestApp } from './helpers';
 
@@ -76,15 +76,20 @@ describe('Frontend-Vorlagen', () => {
 describe('Kern der Vorlagen', () => {
   const config = (app: TestApp) => ({ url: 'http://cms.test', env: 'Live', app });
   /** fetch, das die Anfragen des Kerns an die Test-Installation gibt (ohne Netz) */
-  const viaApp = (app: TestApp) =>
+  const viaApp = (app: TestApp, requests: string[] = [], followed = false): typeof fetch =>
     (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
+      requests.push(`${url.pathname}${url.search}`);
       const res = await app.req({ method: (init?.method ?? 'GET') as 'GET', url: `${url.pathname}${url.search}`, payload: init?.body ? JSON.parse(String(init.body)) : undefined });
-      // Wie ein Browser: internen Weiterleitungen folgen (Location), alles andere unverändert durchreichen
+      // Wie fetch: internen Weiterleitungen folgen (Location) – außer mit `redirect: 'manual'`, dann kommt die Weiterleitung
+      // selbst zurück. Alles andere unverändert durchreichen.
       const location = res.headers.location;
-      if (res.statusCode >= 300 && res.statusCode < 400 && typeof location === 'string') return viaApp(app)(new URL(location, url), init);
-      const response = new Response(res.body, { status: res.statusCode, headers: { 'content-type': String(res.headers['content-type'] ?? 'application/json') } });
+      if (res.statusCode >= 300 && res.statusCode < 400 && typeof location === 'string' && init?.redirect !== 'manual') return viaApp(app, requests, true)(new URL(location, url), init);
+      const headers = new Headers({ 'content-type': String(res.headers['content-type'] ?? 'application/json') });
+      for (const name of ['location', 'x-elysium-redirect']) if (typeof res.headers[name] === 'string') headers.set(name, res.headers[name]);
+      const response = new Response(res.body, { status: res.statusCode, headers });
       Object.defineProperty(response, 'url', { value: url.href });
+      Object.defineProperty(response, 'redirected', { value: followed });
       return response;
     }) as typeof fetch;
 
@@ -120,6 +125,229 @@ describe('Kern der Vorlagen', () => {
     }
   });
 
+  it('übernimmt Art und Ziel einer internen Weiterleitung – auf dem Server genau, im Browser nie dauerhaft', async () => {
+    await freshInstall();
+    const add = (body: Record<string, unknown>) => t.req({ method: 'POST', url: '/api/admin/redirects', payload: body, cookie: t.token });
+    expect((await add({ fromPath: '/vorher', toUrl: '/produkte', statusCode: 302 })).statusCode).toBeLessThan(300);
+    expect((await add({ fromPath: '/frueher', toUrl: '/produkte', statusCode: 301 })).statusCode).toBeLessThan(300);
+    // Das CMS behält die Umgebung im Location-Header – wer der Weiterleitung folgt, fragt weiter für dieselbe Umgebung
+    const res = await t.req({ method: 'GET', url: '/page/vorher?env=Live' });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe('/page/produkte?env=Live');
+    expect((await t.req({ method: 'GET', url: '/page/vorher?env=Sta%20ging' })).headers.location).toBe('/page/produkte?env=Sta%20ging');
+    expect((await t.req({ method: 'GET', url: '/page/vorher' })).headers.location).toBe('/page/produkte');
+
+    const realFetch = globalThis.fetch;
+    try {
+      // Auf dem Server (SSR): Die Weiterleitung kommt selbst zurück – mit dem Status aus dem CMS
+      const requests: string[] = [];
+      globalThis.fetch = viaApp(t, requests);
+      expect(await loadPage(config(t), '/vorher')).toEqual({ kind: 'redirect', to: '/produkte', status: 302, external: false });
+      expect(await loadPage(config(t), '/frueher')).toEqual({ kind: 'redirect', to: '/produkte', status: 301, external: false });
+      expect(requests).toEqual(['/page/vorher?env=Live', '/page/frueher?env=Live']);
+
+      // Im Browser folgt fetch der Weiterleitung; aus einer vorübergehenden wird dabei keine dauerhafte
+      vi.stubGlobal('window', {});
+      const followed: string[] = [];
+      globalThis.fetch = viaApp(t, followed);
+      expect(await loadPage(config(t), '/vorher')).toEqual({ kind: 'redirect', to: '/produkte', status: 302, external: false });
+      expect(followed).toEqual(['/page/vorher?env=Live', '/page/produkte?env=Live']);
+    } finally {
+      vi.unstubAllGlobals();
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('wartet nicht ewig auf das CMS: nach 10 Sekunden ist Schluss', async () => {
+    const realFetch = globalThis.fetch;
+    const timeouts: number[] = [];
+    let timeout = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
+      timeouts.push(ms);
+      timeout = new AbortController();
+      return timeout.signal;
+    });
+    /** fetch, das nie antwortet – nur ein Abbruch beendet es (wie bei einem hängenden CMS) */
+    let seen: AbortSignal | null | undefined;
+    globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => {
+      seen = init?.signal;
+      return new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Zeit abgelaufen', 'TimeoutError'))));
+    }) as typeof fetch;
+    try {
+      const page = loadPage({ url: 'http://cms.test' }, '/');
+      await Promise.resolve();
+      timeout.abort();
+      expect(await page).toEqual({ kind: 'error' });
+
+      // Ein eigenes Signal des Aufrufers gilt weiterhin – zusätzlich zur Zeitgrenze
+      const own = new AbortController();
+      const cancelled = loadPage({ url: 'http://cms.test' }, '/', { signal: own.signal });
+      await Promise.resolve();
+      expect(seen?.aborted).toBe(false);
+      own.abort();
+      expect(await cancelled).toEqual({ kind: 'error' });
+
+      const sent = submitForm({ url: 'http://cms.test' }, 1, { values: [], website: '', elapsedMs: 5000 });
+      await Promise.resolve();
+      timeout.abort();
+      expect(await sent).toMatchObject({ ok: false });
+      expect(timeouts).toEqual([10_000, 10_000, 10_000]);
+    } finally {
+      vi.restoreAllMocks();
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('lädt Seiten auch in Browsern ohne AbortSignal.timeout (Safari vor 16)', async () => {
+    const realFetch = globalThis.fetch;
+    const realTimeout = AbortSignal.timeout;
+    // @ts-expect-error – so sieht ein alter Browser aus
+    delete AbortSignal.timeout;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ page: { path: '/', kind: 'page' } }), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+    try {
+      expect((await loadPage({ url: 'http://cms.test' }, '/')).kind).toBe('page');
+    } finally {
+      AbortSignal.timeout = realTimeout;
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('hält die Live-Updates nur offen, solange der Tab zu sehen ist – und lädt nicht alle gleichzeitig nach', () => {
+    class FakeEventSource {
+      static all: FakeEventSource[] = [];
+      closed = false;
+      listeners: Record<string, (() => void)[]> = {};
+      constructor(public url: string) {
+        FakeEventSource.all.push(this);
+      }
+      addEventListener(name: string, cb: () => void) {
+        (this.listeners[name] ??= []).push(cb);
+      }
+      emit(name: string) {
+        for (const cb of this.listeners[name] ?? []) cb();
+      }
+      close() {
+        this.closed = true;
+      }
+    }
+    const docListeners: Record<string, (() => void)[]> = {};
+    const doc = {
+      visibilityState: 'visible',
+      addEventListener: (name: string, cb: () => void) => (docListeners[name] ??= []).push(cb),
+      removeEventListener: (name: string, cb: () => void) => (docListeners[name] = (docListeners[name] ?? []).filter((c) => c !== cb)),
+    };
+    const setVisibility = (state: 'visible' | 'hidden') => {
+      doc.visibilityState = state;
+      for (const cb of docListeners.visibilitychange ?? []) cb();
+    };
+    const win: Record<string, unknown> = { location: { search: '' } };
+    win.parent = win;
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('EventSource', FakeEventSource);
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      let calls = 0;
+      const off = onLiveChange({ url: 'http://cms.test/' }, () => calls++);
+      expect(FakeEventSource.all.map((s) => s.url)).toEqual(['http://cms.test/api/delivery/events']);
+
+      // Eine Veröffentlichung: nachgeladen wird nach einer zufälligen Wartezeit, nicht von allen Besuchern im selben Moment
+      FakeEventSource.all[0]!.emit('change');
+      vi.advanceTimersByTime(200);
+      expect(calls).toBe(0);
+      vi.advanceTimersByTime(1500);
+      expect(calls).toBe(1);
+
+      // Tab im Hintergrund: Verbindung zu. Wieder sichtbar: neue Verbindung und einmal nachladen
+      setVisibility('hidden');
+      expect(FakeEventSource.all[0]!.closed).toBe(true);
+      setVisibility('visible');
+      expect(FakeEventSource.all).toHaveLength(2);
+      expect(FakeEventSource.all[1]!.closed).toBe(false);
+      vi.advanceTimersByTime(2000);
+      expect(calls).toBe(2);
+      // Ein zweites „sichtbar“ öffnet keine weitere Verbindung
+      setVisibility('visible');
+      expect(FakeEventSource.all).toHaveLength(2);
+
+      off();
+      expect(FakeEventSource.all[1]!.closed).toBe(true);
+      setVisibility('hidden');
+      setVisibility('visible');
+      expect(FakeEventSource.all).toHaveLength(2);
+
+      // Ein Tab, der im Hintergrund geöffnet wird, verbindet sich erst, wenn er zu sehen ist
+      doc.visibilityState = 'hidden';
+      const off2 = onLiveChange({ url: 'http://cms.test' }, () => calls++);
+      expect(FakeEventSource.all).toHaveLength(2);
+      setVisibility('visible');
+      expect(FakeEventSource.all).toHaveLength(3);
+      off2();
+
+      // In der Vorschau und im iframe bleibt es aus
+      win.location = { search: '?elysium-preview=1' };
+      onLiveChange({ url: 'http://cms.test' }, () => calls++);
+      win.location = { search: '' };
+      win.parent = {};
+      onLiveChange({ url: 'http://cms.test' }, () => calls++);
+      expect(FakeEventSource.all).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('bauen auch ohne die Extension „Formulare“: Komponenten nutzen nur Typen, die es immer gibt', async () => {
+    // Ohne Extension erzeugt `npm run types` keinen Typ „FormularData“ – die Vorlagen müssen trotzdem bauen
+    t = await createTestApp({ demo: true });
+    const types = (await t.req({ method: 'GET', url: '/api/delivery/types.ts' })).body;
+    expect(types).not.toContain('FormularData');
+    const exported = new Set([...types.matchAll(/^export (?:interface|type) (\w+)/gm)].map((m) => m[1]));
+    const skipDirs = new Set(['node_modules', '.nuxt', '.output', '.next', '.angular', 'dist', '.vite', 'out', 'types']);
+    const missing: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (skipDirs.has(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.(ts|tsx|vue)$/.test(entry.name)) {
+          for (const m of fs.readFileSync(full, 'utf8').matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"][^'"]*types\/elysium['"]/g)) {
+            for (const name of m[1]!.split(',').map((n) => n.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]!).filter(Boolean)) {
+              if (!exported.has(name)) missing.push(`${path.relative(STARTERS_DIR, full)}: ${name}`);
+            }
+          }
+        }
+      }
+    };
+    walk(STARTERS_DIR);
+    expect(missing).toEqual([]);
+  });
+
+  it('Vorschau-Wartezustand in Nuxt und Next: nicht in den Suchindex, nicht zwischenspeichern', () => {
+    const read = (file: string) => fs.readFileSync(path.join(STARTERS_DIR, file), 'utf8');
+    // Nuxt: noindex in der Seite, solange sie auf den Editor wartet; der Server schickt dafür „no-store“
+    expect(read('nuxt/app/pages/[...slug].vue')).toMatch(/robots:\s*\(\)\s*=>[^\n]*inPreview\.value[^\n]*noindex/);
+    expect(read('nuxt/app/middleware/elysium.global.ts')).toMatch(/isPreview\(to\.query\)[\s\S]*no-store/);
+    // Next: Kopfangaben mit noindex, wenn die Seite in der Vorschau (noch) nicht vom CMS kommt
+    expect(read('next/src/app/[[...slug]]/page.tsx')).toMatch(/generateMetadata\([^)]*searchParams[\s\S]*isPreview\([\s\S]*index: false/);
+  });
+
+  it('eine Seite der Art „Link“ auf sich selbst schickt den Browser nicht im Kreis', () => {
+    expect(isCurrentUrl('/produkte', 'http://localhost:5173/produkte')).toBe(true);
+    // Andere Schreibweise, Schrägstrich am Ende, Query und Anker führen trotzdem wieder hierher
+    expect(isCurrentUrl('/Produkte/', 'http://localhost:5173/produkte?a=1#x')).toBe(true);
+    expect(isCurrentUrl('http://localhost:5173/produkte', 'http://localhost:5173/produkte')).toBe(true);
+    expect(isCurrentUrl('/kontakt', 'http://localhost:5173/produkte')).toBe(false);
+    expect(isCurrentUrl('https://example.org/produkte', 'http://localhost:5173/produkte')).toBe(false);
+    expect(isCurrentUrl('#oben', 'http://localhost:5173/produkte')).toBe(true);
+    // Die Browser-Vorlagen prüfen das, bevor sie weiterschicken
+    for (const file of ['react/src/elysium/page.tsx', 'vue/src/pages/Page.vue', 'vue/src/router.ts', 'angular/src/app/app.routes.ts']) {
+      expect(fs.readFileSync(path.join(STARTERS_DIR, file), 'utf8'), file).toMatch(/isCurrentUrl\(/);
+    }
+  });
+
   it('zählt eine Antwort nur, wenn sie vom CMS stammt', async () => {
     const realFetch = globalThis.fetch;
     const page = { site: { name: 'X', frontends: [], languages: [], defaultLanguage: 'de' }, page: { path: '/' } };
@@ -148,6 +376,18 @@ describe('Kern der Vorlagen', () => {
       expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'error' });
       globalThis.fetch = (async () => answer('http://cms.test/page', { error: 'NOT_FOUND' }, 404)) as typeof fetch;
       expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'not-found' });
+      globalThis.fetch = (async () => answer('http://cms.test/page', { error: 'GONE' }, 410)) as typeof fetch;
+      expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'not-found' });
+      // Token nötig, Auslieferung nicht öffentlich, zu viele Anfragen: Die Seite kann es geben – also kein 404 der Website
+      for (const [status, error] of [
+        [401, 'TOKEN_REQUIRED'],
+        [403, 'FORBIDDEN'],
+        [429, 'RATE_LIMITED'],
+        [400, 'BAD_REQUEST'],
+      ] as const) {
+        globalThis.fetch = (async () => answer('http://cms.test/page', { error }, status)) as typeof fetch;
+        expect(await loadPage({ url: 'http://cms.test' }, '/'), String(status)).toEqual({ kind: 'error' });
+      }
     } finally {
       globalThis.fetch = realFetch;
     }
@@ -161,6 +401,10 @@ describe('Kern der Vorlagen', () => {
     expect(linkTarget({ type: 'page', pageId: 2, path: '/produkte', title: 'Produkte', newTab: false })).toEqual({ to: '/produkte', newTab: false, label: 'Produkte' });
     expect(linkTarget({ type: 'url', url: 'https://example.org', newTab: true })).toEqual({ href: 'https://example.org', newTab: true, label: 'https://example.org' });
     expect(linkTarget({ type: 'url', url: 'javascript:alert(1)', newTab: false })).toBeNull();
+    // Auch der Pfad einer Seite geht durch dieselben Regeln: nichts, was der Browser als fremde Adresse liest
+    for (const bad of ['//boese.example', '/\\boese.example', '/\t/boese.example', 'produkte']) {
+      expect(linkTarget({ type: 'page', pageId: 2, path: bad, title: 'X', newTab: false }), JSON.stringify(bad)).toBeNull();
+    }
     expect(linkTarget(null)).toBeNull();
   });
 
@@ -177,6 +421,10 @@ describe('Kern der Vorlagen', () => {
             { type: 'text', text: 'extern', marks: [{ type: 'link', attrs: { href: 'https://example.org', target: '_blank' } }] },
             { type: 'text', text: 'böse', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
             { type: 'text', text: 'fremd', marks: [{ type: 'link', attrs: { href: '//boese.example' } }] },
+            // Browser lesen „/\“ wie „//“ – und Tab oder Zeilenumbruch lassen sie einfach weg
+            { type: 'text', text: 'schräg', marks: [{ type: 'link', attrs: { href: '/\\boese.example' } }] },
+            { type: 'text', text: 'tab', marks: [{ type: 'link', attrs: { href: '/\t/boese.example' } }] },
+            { type: 'text', text: 'umbruch', marks: [{ type: 'link', attrs: { href: 'https://example.org/\nx' } }] },
           ],
         },
         { type: 'constructor', content: [{ type: 'text', text: 'kein Typ' }] },
@@ -194,6 +442,9 @@ describe('Kern der Vorlagen', () => {
           { tag: 'a', attrs: { href: 'https://example.org', rel: 'noopener', target: '_blank' }, children: ['extern'] },
           'böse',
           'fremd',
+          'schräg',
+          'tab',
+          'umbruch',
         ],
       },
     ]);
