@@ -37,7 +37,7 @@ The admin is at `http://localhost:4000/admin/` (the installer tells you the exac
 
 ## 3. Start the website
 
-In a second terminal:
+In a second terminal, in the folder where you ran the installer (the website sits next to `my-site`):
 
 ```bash
 cd my-site-frontend

@@ -44,6 +44,7 @@ The installer asks for a site name, your admin account and whether to add a read
 
 ```bash
 cd my-site && npm start            # the CMS: http://localhost:4000/admin/
+# in a second terminal, from the same folder you ran the installer in:
 cd my-site-frontend && npm run dev # the website, if you chose a starter
 ```
 

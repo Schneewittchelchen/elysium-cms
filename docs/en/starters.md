@@ -56,6 +56,8 @@ Then add the website's address in the CMS under **Settings → Websites** and ch
 
 If you keep a list under **Allowed origins (CORS)** (in **Settings → Delivery**), add the website's address there too. **Take from websites** copies the addresses over. An empty list allows every origin.
 
+The starters fetch published pages without a token, so **Publicly available** under **Settings → Delivery** has to stay on (the default). When it is off, every page of the website shows the error page instead of its content.
+
 ## Configuration
 
 Each starter reads two values from `.env`. Copy `env.example` to `.env` and adjust them:
