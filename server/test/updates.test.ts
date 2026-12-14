@@ -472,6 +472,37 @@ describe('Ergebnis des Wächters ins Protokoll', () => {
     updates.close();
   });
 
+  it('holt eine eigene .gitignore zurück, die ein älterer Wächter beim Update ersetzt hat (Update von 0.8)', async () => {
+    const { updates, writeResult } = await withAudit();
+    const root = t!.ctx.config.projectDir;
+    const kept = path.join(t!.ctx.config.dataDir, 'updates', 'previous');
+    fs.mkdirSync(kept, { recursive: true });
+    fs.writeFileSync(path.join(kept, '.version'), '0.5.0');
+    fs.writeFileSync(path.join(kept, '.gitignore'), 'node_modules\nsecrets/\n!admin/dist/\n');
+    fs.writeFileSync(path.join(root, '.gitignore'), 'node_modules\ndist/\n');
+    writeResult();
+    updates.report();
+    expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toBe('node_modules\nsecrets/\n!admin/dist/\n');
+    // Nur einmal: Wer sie danach selbst ändert, behält seine Fassung
+    fs.writeFileSync(path.join(root, '.gitignore'), 'node_modules\n');
+    updates.report();
+    expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toBe('node_modules\n');
+    updates.close();
+  });
+
+  it('nach einer Rückkehr oder einem gescheiterten Update bleibt die .gitignore, wie sie ist', async () => {
+    const { updates } = await withAudit();
+    const root = t!.ctx.config.projectDir;
+    const kept = path.join(t!.ctx.config.dataDir, 'updates', 'previous');
+    fs.mkdirSync(kept, { recursive: true });
+    fs.writeFileSync(path.join(kept, '.gitignore'), 'alt\n');
+    fs.writeFileSync(path.join(root, '.gitignore'), 'neu\n');
+    fs.writeFileSync(path.join(t!.ctx.config.dataDir, 'updates', 'result.json'), JSON.stringify({ ok: false, version: '0.5.1', at: '2026-12-06T14:30:59.724Z' }));
+    updates.report();
+    expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toBe('neu\n');
+    updates.close();
+  });
+
   it('meldet ein Ergebnis auch ohne Statusabfrage – kurz nach dem Start von selbst', async () => {
     const { updates, audit, writeResult } = await withAudit();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });

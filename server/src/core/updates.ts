@@ -361,6 +361,24 @@ export class UpdateService {
     return { ok: raw.ok, version: raw.version, message: typeof raw.message === 'string' ? raw.message : '', at: raw.at };
   }
 
+  /**
+   * Eine eigene `.gitignore` gehört dem Nutzer – der Wächter ab 0.9 lässt sie stehen. Ältere Wächter (das Update von
+   * 0.8 tauscht noch der alte) haben sie wie eine Programmdatei ersetzt und die bisherige nach `previous/` gelegt: Die
+   * kommt hier einmal nach dem Update zurück, damit Regeln wie „secrets/“ oder „!admin/dist/“ nicht verloren gehen.
+   */
+  private restoreOwnGitignore() {
+    const kept = path.join(updatesDirOf(this.config), 'previous', '.gitignore');
+    const target = path.join(this.config.projectDir, '.gitignore');
+    try {
+      const own = fs.readFileSync(kept, 'utf8');
+      if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === own) return;
+      fs.writeFileSync(target, own);
+      this.log.info('Update: eigene .gitignore wiederhergestellt');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') this.log.warn({ err }, 'Eigene .gitignore ließ sich nicht wiederherstellen');
+    }
+  }
+
   /** Aufbewahrte vorherige Version (`data/updates/previous/.version`) – dahin führt „Zurück zur vorherigen Version“ */
   previous(): string | null {
     try {
@@ -393,6 +411,7 @@ export class UpdateService {
           ? `Update auf Version ${result.version} abgeschlossen`
           : `Update auf Version ${result.version} hat nicht geklappt, die vorherige Version läuft wieder${why}`;
       this.audit(userId, rollback ? 'system.rollback' : result.ok ? 'system.update' : 'system.update.failed', summary);
+      if (result.ok && !rollback) this.restoreOwnGitignore();
     } catch (err) {
       this.log.warn({ err }, 'Ergebnis des Updates ließ sich nicht protokollieren');
     }
