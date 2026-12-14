@@ -190,6 +190,9 @@ const fileLike = (stat) => Boolean(stat && (stat.isFile() || stat.isSymbolicLink
 
 const inModules = (rel) => rel.split('/').includes('node_modules');
 
+/** Gehört dem Nutzer, sobald es sie gibt: eigene Regeln (z. B. „secrets/“) bleiben, die mitgelieferte kommt nur, wenn keine da ist */
+const ownedOnceThere = (rel) => rel === '.gitignore';
+
 /** Verschieben; über Laufwerksgrenzen kopieren. Unter Windows kurz nachfassen, wenn ein Virenscanner die Datei hält. */
 function move(from, to) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -302,7 +305,7 @@ export function swap(root, handover, env = process.env) {
   const oldFiles = new Set(
     handover.files
       .map(safeRel)
-      .filter((rel) => rel && !inModules(rel) && !guard(rel))
+      .filter((rel) => rel && !inModules(rel) && !guard(rel) && !ownedOnceThere(rel))
       .filter((rel) => {
         const stat = exists(path.join(root, rel));
         return !stat || fileLike(stat);
@@ -314,6 +317,7 @@ export function swap(root, handover, env = process.env) {
   for (const rel of tree.files) {
     if (guard(rel)) continue;
     const there = exists(path.join(root, rel));
+    if (there && ownedOnceThere(rel)) continue;
     if (oldFiles.has(rel) || !there) installed.push(rel);
     else if (!fileLike(there)) throw new Error(`Im Weg: ${rel}`);
     else if (!sameContent(path.join(root, rel), path.join(staged, rel))) {

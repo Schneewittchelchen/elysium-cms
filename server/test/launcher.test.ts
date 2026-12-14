@@ -285,6 +285,22 @@ describe('Wächter: Dateien tauschen', () => {
     expect(fs.existsSync(path.join(root, 'data/updates/previous/uralt.txt'))).toBe(false);
   });
 
+  it('lässt eine vorhandene .gitignore stehen und legt sie nur an, wenn sie fehlt', () => {
+    // Eigene Regeln (z. B. „secrets/“) dürfen beim Update nicht verloren gehen – sonst landen solche Dateien beim nächsten Commit in Git
+    const own = oldProject();
+    write(path.join(own.root, '.gitignore'), 'node_modules\nsecrets/\n');
+    const staged = stagedProject(own.root);
+    write(path.join(staged, '.gitignore'), 'node_modules\ndata/\n');
+    swap(own.root, { mode: 'update', version: '0.6.0', staged, files: [...own.files, '.gitignore'], previousVersion: '0.5.0' }, {});
+    expect(read(path.join(own.root, '.gitignore'))).toBe('node_modules\nsecrets/\n');
+
+    const none = oldProject();
+    const staged2 = stagedProject(none.root);
+    write(path.join(staged2, '.gitignore'), 'node_modules\ndata/\n');
+    swap(none.root, { mode: 'update', version: '0.6.0', staged: staged2, files: none.files, previousVersion: '0.5.0' }, {});
+    expect(read(path.join(none.root, '.gitignore'))).toBe('node_modules\ndata/\n');
+  });
+
   it('nimmt PORT/HOST aus Umgebung bzw. .env wie der Server', () => {
     const root = tmp();
     expect(serverUrl(root, {})).toBe('http://127.0.0.1:4000');
