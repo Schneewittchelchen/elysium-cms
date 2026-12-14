@@ -38,10 +38,12 @@ interface Scaffold {
   folder: string;
 }
 const scaffold = ref<Scaffold | null>(null);
-async function openScaffold(framework?: FrontendFramework) {
+async function openScaffold(framework?: FrontendFramework, select?: HTMLSelectElement) {
   try {
     scaffold.value = await http.get<Scaffold>(`/api/admin/content-types/${form.value.key}/component${framework ? `?framework=${framework}` : ''}`);
   } catch (err) {
+    // Auswahl zurück auf das Framework, zu dem Code und Ordner gehören – sonst kopierte man das falsche Gerüst
+    if (select && scaffold.value) select.value = scaffold.value.framework;
     toast.error(errorMessage(err));
   }
 }
@@ -256,7 +258,7 @@ async function remove() {
       <div v-if="scaffold" class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <label class="flex items-center gap-2 text-[14px] text-ink-2">
           Framework
-          <select :value="scaffold.framework" class="select h-9 min-h-9 w-auto py-1 text-[14px]" @change="openScaffold(($event.target as HTMLSelectElement).value as FrontendFramework)">
+          <select :value="scaffold.framework" class="select h-9 min-h-9 w-auto py-1 text-[14px]" @change="openScaffold(($event.target as HTMLSelectElement).value as FrontendFramework, $event.target as HTMLSelectElement)">
             <option v-for="f in FRONTEND_FRAMEWORKS" :key="f.key" :value="f.key">{{ f.label }}</option>
           </select>
         </label>

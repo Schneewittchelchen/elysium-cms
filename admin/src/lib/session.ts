@@ -25,15 +25,20 @@ export const session = reactive({
 });
 
 const DEFAULT_FAVICON = { href: '/admin/favicon-32.png', type: 'image/png' };
+const DEFAULT_TOUCH_ICON = '/admin/apple-touch-icon.png';
 
 /** Logo & Favicon übernehmen; das Favicon wird direkt im Dokument getauscht (ohne Einstellung: Elysium-CMS-Standard). */
 function applyBranding(logoUrl?: string | null, faviconUrl?: string | null) {
   session.logoUrl = logoUrl ?? null;
   session.faviconUrl = faviconUrl ?? null;
   const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-  if (!link) return;
-  link.type = faviconUrl ? 'image/png' : DEFAULT_FAVICON.type;
-  link.href = faviconUrl ?? DEFAULT_FAVICON.href;
+  if (link) {
+    link.type = faviconUrl ? 'image/png' : DEFAULT_FAVICON.type;
+    link.href = faviconUrl ?? DEFAULT_FAVICON.href;
+  }
+  // Symbol beim Ablegen auf dem Home-Bildschirm (iOS/iPadOS): ebenfalls das eigene Favicon (der Server liefert es als 180×180-PNG)
+  const touch = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+  if (touch) touch.href = faviconUrl ?? DEFAULT_TOUCH_ICON;
 }
 
 /**
