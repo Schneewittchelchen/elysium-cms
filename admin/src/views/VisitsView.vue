@@ -11,7 +11,7 @@ import { storage, toast } from '../lib/ui';
 
 /**
  * Statistiken: wie die Website besucht wird. Oben der Zeitraum und die Kennzahlen, dann der Verlauf, darunter
- * vier Ranglisten – Seiten, Herkunft, Geräte und Ereignisse. Jede Rangliste hat oben ihre Ansichten zum Umschalten.
+ * vier Ranglisten in zwei Spalten – links Seiten und Ereignisse, rechts Herkunft und Geräte. Jede Rangliste hat oben ihre Ansichten zum Umschalten.
  */
 type Range = '7d' | '30d' | '90d' | '12m';
 type Measure = 'visitors' | 'views';
@@ -306,55 +306,61 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
         </div>
       </div>
 
-      <!-- Vier Ranglisten -->
+      <!-- Vier Ranglisten in zwei Spalten, die unabhängig voneinander wachsen (keine Lücke neben einer langen Liste).
+           Schmal: eine Spalte in der Reihenfolge Seiten, Herkunft, Geräte, Ereignisse. -->
       <div class="mt-3 grid items-start gap-3 lg:grid-cols-2">
-        <section class="card overflow-hidden">
-          <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
-            <h2 class="flex-1 text-[15.5px]">Seiten</h2>
-            <div class="seg seg-sm" role="group" aria-label="Welche Seiten">
-              <button type="button" class="seg-item" :aria-pressed="pagesTab === 'pages'" @click="pagesTab = 'pages'">Meistbesucht</button>
-              <button type="button" class="seg-item" title="Mit welcher Seite Besuche begonnen haben" :aria-pressed="pagesTab === 'entries'" @click="pagesTab = 'entries'">Einstieg</button>
+        <div class="contents lg:flex lg:flex-col lg:gap-3">
+          <section class="card overflow-hidden">
+            <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
+              <h2 class="flex-1 text-[15.5px]">Seiten</h2>
+              <div class="seg seg-sm" role="group" aria-label="Welche Seiten">
+                <button type="button" class="seg-item" :aria-pressed="pagesTab === 'pages'" @click="pagesTab = 'pages'">Meistbesucht</button>
+                <button type="button" class="seg-item" title="Mit welcher Seite Besuche begonnen haben" :aria-pressed="pagesTab === 'entries'" @click="pagesTab = 'entries'">Einstieg</button>
+              </div>
             </div>
-          </div>
-          <StatList :rows="pagesList" unit="Besucher" empty="In diesem Zeitraum wurde nichts aufgerufen." />
-        </section>
+            <StatList :rows="pagesList" unit="Besucher" empty="In diesem Zeitraum wurde nichts aufgerufen." />
+          </section>
 
-        <section class="card overflow-hidden">
-          <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
-            <h2 class="flex-1 text-[15.5px]">Herkunft</h2>
-            <div class="seg seg-sm" role="group" aria-label="Welche Herkunft">
-              <button type="button" class="seg-item" :aria-pressed="sourcesTab === 'sites'" @click="sourcesTab = 'sites'">Websites</button>
-              <button type="button" class="seg-item" title="Links mit einem Kampagnen-Namen, z. B. aus dem Newsletter (utm_campaign)" :aria-pressed="sourcesTab === 'campaigns'" @click="sourcesTab = 'campaigns'">Kampagnen</button>
+          <section class="card order-last overflow-hidden lg:order-none">
+            <div class="flex items-center gap-3 px-5 pt-4 pb-3">
+              <h2 class="flex-1 text-[15.5px]">Ereignisse</h2>
+              <!-- hält die Überschrift auf der Höhe der Nachbarn mit Umschalter -->
+              <span class="h-9" aria-hidden="true" />
             </div>
-          </div>
-          <StatList
-            :rows="sourcesList"
-            unit="Besucher"
-            :empty="sourcesTab === 'campaigns' ? 'Noch niemand kam über einen Kampagnen-Link. Dafür hängt man an einen Link z. B. „?utm_campaign=Newsletter“ an.' : 'In diesem Zeitraum kam niemand.'"
-          />
-        </section>
+            <StatList :rows="eventsList" unit="Anzahl" empty="Noch nichts gezählt. Heruntergeladene Dateien und Klicks auf Links zu anderen Websites erscheinen hier von selbst – eigene Ereignisse wie „Formular abgeschickt“ lassen sich ergänzen (siehe „Einbinden“)." />
+          </section>
 
-        <section class="card overflow-hidden">
-          <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
-            <h2 class="flex-1 text-[15.5px]">Geräte</h2>
-            <div class="seg seg-sm" role="group" aria-label="Welche Angabe">
-              <button type="button" class="seg-item" :aria-pressed="devicesTab === 'devices'" @click="devicesTab = 'devices'">Gerät</button>
-              <button type="button" class="seg-item" :aria-pressed="devicesTab === 'browsers'" @click="devicesTab = 'browsers'">Browser</button>
-              <button type="button" class="seg-item" :aria-pressed="devicesTab === 'systems'" @click="devicesTab = 'systems'">System</button>
-              <button type="button" class="seg-item" :aria-pressed="devicesTab === 'languages'" @click="devicesTab = 'languages'">Sprache</button>
+        </div>
+        <div class="contents lg:flex lg:flex-col lg:gap-3">
+          <section class="card overflow-hidden">
+            <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
+              <h2 class="flex-1 text-[15.5px]">Herkunft</h2>
+              <div class="seg seg-sm" role="group" aria-label="Welche Herkunft">
+                <button type="button" class="seg-item" :aria-pressed="sourcesTab === 'sites'" @click="sourcesTab = 'sites'">Websites</button>
+                <button type="button" class="seg-item" title="Links mit einem Kampagnen-Namen, z. B. aus dem Newsletter (utm_campaign)" :aria-pressed="sourcesTab === 'campaigns'" @click="sourcesTab = 'campaigns'">Kampagnen</button>
+              </div>
             </div>
-          </div>
-          <StatList :rows="devicesList" unit="Besucher" empty="Dazu gibt es in diesem Zeitraum noch keine Zahlen." />
-        </section>
+            <StatList
+              :rows="sourcesList"
+              unit="Besucher"
+              :empty="sourcesTab === 'campaigns' ? 'Noch niemand kam über einen Kampagnen-Link. Dafür hängt man an einen Link z. B. „?utm_campaign=Newsletter“ an.' : 'In diesem Zeitraum kam niemand.'"
+            />
+          </section>
 
-        <section class="card overflow-hidden">
-          <div class="flex items-center gap-3 px-5 pt-4 pb-3">
-            <h2 class="flex-1 text-[15.5px]">Ereignisse</h2>
-            <!-- hält die Überschrift auf der Höhe der Nachbarn mit Umschalter -->
-            <span class="h-9" aria-hidden="true" />
-          </div>
-          <StatList :rows="eventsList" unit="Anzahl" empty="Noch nichts gezählt. Heruntergeladene Dateien und Klicks auf Links zu anderen Websites erscheinen hier von selbst – eigene Ereignisse wie „Formular abgeschickt“ lassen sich ergänzen (siehe „Einbinden“)." />
-        </section>
+          <section class="card overflow-hidden">
+            <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
+              <h2 class="flex-1 text-[15.5px]">Geräte</h2>
+              <div class="seg seg-sm" role="group" aria-label="Welche Angabe">
+                <button type="button" class="seg-item" :aria-pressed="devicesTab === 'devices'" @click="devicesTab = 'devices'">Gerät</button>
+                <button type="button" class="seg-item" :aria-pressed="devicesTab === 'browsers'" @click="devicesTab = 'browsers'">Browser</button>
+                <button type="button" class="seg-item" :aria-pressed="devicesTab === 'systems'" @click="devicesTab = 'systems'">System</button>
+                <button type="button" class="seg-item" :aria-pressed="devicesTab === 'languages'" @click="devicesTab = 'languages'">Sprache</button>
+              </div>
+            </div>
+            <StatList :rows="devicesList" unit="Besucher" empty="Dazu gibt es in diesem Zeitraum noch keine Zahlen." />
+          </section>
+
+        </div>
       </div>
       <p class="mt-4 text-[13px] text-ink-3">Besucher werden je Tag gezählt: Wer an zwei Tagen kommt, zählt zweimal. Suchmaschinen und die Vorschau im Backend zählen nicht mit.</p>
     </template>
