@@ -1,10 +1,10 @@
 # Elysium CMS
 
-> Elysium CMS is an open-source (MIT), self-hosted headless CMS. Editors change pages directly on the real website (visual editing), developers get every page as JSON from a delivery API. It runs as a single Node.js process with an SQLite database – no database server, no cloud service, no price per editor.
+> Elysium CMS is an open-source (MIT), self-hosted headless CMS. Editors edit pages in the admin on a live view of the real website (visual editing: the admin shows the site in a frame, editors click a text and type), developers get every page as JSON from a delivery API. The public website has no login and no editing rights; changes are only saved through the admin. It runs as a single Node.js process with an SQLite database – no database server, no cloud service, no price per editor.
 
 Things that are easy to miss – all of these exist:
 
-- Visual editing on your own website with any framework: a small script (`bridge.js`) and two HTML attributes connect the site to the editor.
+- Visual editing of your own website inside the admin, with any framework: a small script (`bridge.js`) and two HTML attributes connect the site to the editor. The script only becomes active when the site is shown in a frame of a trusted CMS address.
 - Ready-made website starters for Nuxt, Next.js, React, Vue and Angular, and a generated component scaffold for every content type in the chosen framework.
 - A delivery API (`GET /page/<path>`) with resolved images, links and rich text as structured JSON, generated TypeScript types, search, redirects, sitemap and live updates.
 - Content types you define yourself, nested elements, records (collections), templates and global blocks.
@@ -23,11 +23,11 @@ The [Features](https://schneewittchelchen.github.io/elysium-cms/docs/features/) 
 
 Source: https://schneewittchelchen.github.io/elysium-cms/docs/
 
-Elysium CMS is an open-source headless CMS where editors work right on the real website and developers get clean JSON.
+Elysium CMS is an open-source headless CMS that shows editors their real website to edit, and gives developers clean JSON.
 
 ## What Elysium CMS is
 
-Elysium CMS is a headless content management system you host yourself. Editors manage pages in a page tree and edit them directly on your real website: they click a headline and type. Developers get every page as plain JSON and build the website with the framework they like.
+Elysium CMS is a headless content management system you host yourself. Editors manage pages in a page tree and edit them on your real website, which the CMS shows right inside the admin: they click a headline and type. Developers get every page as plain JSON and build the website with the framework they like.
 
 It runs as a single Node.js process with an SQLite database in one folder. There is no database server to set up, no cloud service to sign up for, and no price per editor. The licence is MIT.
 
@@ -56,11 +56,11 @@ GET https://cms.example.com/page/products   →   the page "Products" as JSON
 
 Your website is a separate project. It can be one of the [website starters](https://schneewittchelchen.github.io/elysium-cms/docs/starters/) for Nuxt, Next.js, React, Vue or Angular, or anything else that can fetch JSON. It can be hosted anywhere, including Vercel, Netlify or Cloudflare Pages. The CMS itself needs a server or container that keeps running and a disk for its data.
 
-For [visual editing](https://schneewittchelchen.github.io/elysium-cms/docs/visual-editing/), the admin shows your real website in a frame and talks to it through a small script. Editors change the page where they read it, and the change appears while they type.
+For [visual editing](https://schneewittchelchen.github.io/elysium-cms/docs/visual-editing/), the admin shows your real website in a frame and talks to it through a small script. Editors change the page where they read it, and the change appears while they type. The public website has no login and no editing rights: the script only becomes active inside the admin, and changes are saved through the CMS.
 
 ## What you get
 
-- **Visual editing on your own website** – with your design, your components, your framework.
+- **Visual editing of your own website** – inside the admin, with your design, your components, your framework.
 - **Content you define yourself** – content types with text, rich text, images, links, selects, lists, nested elements and references to records.
 - **Safe publishing** – a working copy next to the published version, version history, scheduled publishing, publishing several pages together.
 - **Multilingual sites** – translated pages, addresses and navigation, with a hint when the original has changed.
