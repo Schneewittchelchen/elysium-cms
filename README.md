@@ -7,11 +7,11 @@
 [![Docker](https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/Schneewittchelchen/elysium-cms/pkgs/container/elysium-cms)
 [![Roadmap](https://img.shields.io/badge/roadmap-what's%20next-8250df)](https://github.com/users/Schneewittchelchen/projects/1)
 
-**The headless CMS where editors work right on the real website.** Open source, self-hosted, one Node.js process with SQLite.
+**The headless CMS that shows editors their real website – and lets them edit it right there.** Open source, self-hosted, one Node.js process with SQLite.
 
-![Visual editing: click a headline on your own website and type](docs/images/visual-editing.gif)
+![Visual editing in the admin: click a headline on your website and type](docs/images/visual-editing.gif)
 
-Elysium CMS gives editors a page tree and a visual editor that runs inside your own website: they click a headline and type. Developers get every page as plain JSON and build the site with the framework they like.
+Elysium CMS gives editors a page tree and a visual editor that shows your real website inside the CMS: they click a headline and type. The public website itself has no login – changes are only saved through the CMS. Developers get every page as plain JSON and build the site with the framework they like.
 
 ```bash
 npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site
