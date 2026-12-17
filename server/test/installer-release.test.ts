@@ -121,6 +121,37 @@ describe('Installer: Release-Paket', { timeout: 120_000 }, () => {
     expect(fs.readFileSync(path.join(target, '.env'), 'utf8')).toContain('PORT=4999');
   });
 
+  it('--from-source aus einem Git-Repo: nur, was Git verwaltet – ohne Git keine .env-Dateien', () => {
+    const template = fresh('template');
+    for (const entry of ['server', 'admin', 'extensions', 'scripts', 'package.json', 'package-lock.json']) fs.cpSync(path.join(ROOT_DIR, entry), path.join(template, entry), { recursive: true, filter: (src) => !/node_modules|\/dist$|\/data$/.test(src) });
+    const noGit = fresh('template-ohne-git');
+    fs.cpSync(template, noGit, { recursive: true });
+    fs.writeFileSync(path.join(template, '.gitignore'), 'node_modules/\n.env*\ngeheim.json\n');
+    const git = (...args: string[]) => execFileSync('git', ['-C', template, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' });
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Stand');
+    // Lokale Reste eines Entwicklungsrechners: ignoriert oder nur noch nicht eingecheckt
+    for (const dir of [template, noGit]) {
+      fs.writeFileSync(path.join(dir, '.env.local'), 'SMTP_PASSWORD=geheim\n');
+      fs.writeFileSync(path.join(dir, 'server', '.env.production'), 'SMTP_PASSWORD=geheim\n');
+      fs.writeFileSync(path.join(dir, 'geheim.json'), '{}');
+      fs.writeFileSync(path.join(dir, 'notizen.txt'), 'noch nicht eingecheckt');
+    }
+
+    const fromGit = install(['--from-source'], { ELYSIUM_TEMPLATE: template });
+    expect(fromGit.status, fromGit.output).toBe(0);
+    expect(fs.existsSync(path.join(fromGit.target, 'server', 'src', 'index.ts'))).toBe(true);
+    for (const local of ['.env.local', 'server/.env.production', 'geheim.json', 'notizen.txt']) expect(fs.existsSync(path.join(fromGit.target, local)), local).toBe(false);
+    // Die .env legt der Installer selbst an
+    expect(fs.readFileSync(path.join(fromGit.target, '.env'), 'utf8')).toContain('PORT=4999');
+
+    const withoutGit = install(['--from-source'], { ELYSIUM_TEMPLATE: noGit });
+    expect(withoutGit.status, withoutGit.output).toBe(0);
+    expect(fs.existsSync(path.join(withoutGit.target, 'server', 'src', 'index.ts'))).toBe(true);
+    for (const local of ['.env.local', 'server/.env.production']) expect(fs.existsSync(path.join(withoutGit.target, local)), local).toBe(false);
+  });
+
   it('installiert das Release-Paket aus der Liste und legt sein Manifest bei', () => {
     const out = fresh('release');
     execFileSync('node', [path.join(ROOT_DIR, 'scripts', 'build-release.mjs'), out], { cwd: ROOT_DIR, env: { ...process.env, ELYSIUM_SKIP_ADMIN_BUILD: '1' }, stdio: 'pipe' });
