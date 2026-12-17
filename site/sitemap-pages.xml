@@ -30,7 +30,7 @@
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/quick-start/</loc>
@@ -38,14 +38,10 @@
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/installation/</loc>
-    <lastmod>2026-12-17</lastmod>
-  </url>
-  <url>
-    <loc>https://schneewittchelchen.github.io/elysium-cms/docs/features/</loc>
     <lastmod>2026-12-11</lastmod>
   </url>
   <url>
-    <loc>https://schneewittchelchen.github.io/elysium-cms/docs/starters/</loc>
+    <loc>https://schneewittchelchen.github.io/elysium-cms/docs/features/</loc>
     <lastmod>2026-12-11</lastmod>
   </url>
   <url>
@@ -86,11 +82,11 @@
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/forms/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/production/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/email/</loc>
@@ -98,15 +94,15 @@
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/updating/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/backups/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/security/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/delivery-api/</loc>
@@ -118,6 +114,6 @@
   </url>
   <url>
     <loc>https://schneewittchelchen.github.io/elysium-cms/docs/environment-variables/</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-11</lastmod>
   </url>
 </urlset>

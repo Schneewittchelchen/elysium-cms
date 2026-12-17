@@ -108,7 +108,7 @@ docs/en/     Documentation (the source of the website's docs)
 site/        The website
 ```
 
-The admin interface is written in German; a Vite plugin makes its texts translatable at build time. After changing UI texts, `npm run i18n -- --missing` (in `admin/`) lists texts that have no translation yet. After changing `docs/en/`, run `node scripts/build-site-docs.mjs`.
+The admin interface is written in German; a Vite plugin makes its texts translatable at build time. After changing UI texts, `npm run i18n -- --missing` (in `admin/`) lists texts that have no translation yet.
 
 ## Contributing
 
