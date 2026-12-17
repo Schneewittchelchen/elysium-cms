@@ -185,7 +185,7 @@ export interface ElysiumPage {
 
 /** Antwort von GET /page/… */
 export interface ElysiumPageResponse {
-  site: { name: string; frontends: { name: string; url: string }[]; languages: { code: string; name: string }[]; defaultLanguage: string };
+  site: { name: string; languages: { code: string; name: string }[]; defaultLanguage: string };
   page: ElysiumPage;
   /** Nur, wenn „Navigation mitliefern“ eingeschaltet ist */
   navigation?: ElysiumNavItem[];

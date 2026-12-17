@@ -142,7 +142,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Planen',
           lead: 'Online ab, offline ab – für Seiten und für einzelne Elemente.',
-          blocks: [{ table: [['Seite', 'unter „Eigenschaften“: „Online ab“ und „Offline ab“'], ['Element', 'in seinen Einstellungen: sichtbar von/bis'], ['Umgebungen', 'Seite oder Element nur in bestimmten Frontends zeigen, z. B. nur im Staging']] }],
+          blocks: [{ table: [['Seite', 'unter „Eigenschaften“: „Online ab“ und „Offline ab“'], ['Element', 'in seinen Einstellungen: sichtbar von/bis'], ['Umgebungen', 'Seite oder Element nur in bestimmten Frontends zeigen, z. B. nur im Staging']] }, { note: 'Umgebungen sind kein Schutz: Wer den Namen kennt (etwa „Staging“), kann solche Seiten abrufen. Vertrauliches bleibt besser ein Entwurf.' }],
         },
       ],
     },

@@ -105,7 +105,7 @@ Details: [Content model](content-model.md#publications)
 - **Publications:** put several pages and records live together, now or at a set date, all or nothing.
 - **Locked while scheduled:** pages and records in a scheduled publication can only be changed by people who may publish.
 - **Drafts in the preview** with a Preview token and `?preview=1`.
-- **Several websites** (Live, Staging, Dev) with a **View** button per page and their addresses in `site.frontends`.
+- **Several websites** (Live, Staging, Dev) with a **View** button per page; their addresses stay in the admin and are not part of public responses.
 - **Public or token-only delivery,** with configurable CORS origins.
 - **Live updates:** visitors' pages learn about publications through Server-Sent Events (`live.js`).
 - **Webhooks** for build hooks and cache purges, signed and retried.

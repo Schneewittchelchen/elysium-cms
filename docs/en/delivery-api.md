@@ -41,6 +41,8 @@ The tables below list which endpoint takes which of these.
 
 Cross-origin requests may only send the headers `Authorization` and `Content-Type`, so browsers on another origin should use `?env=` instead of the header.
 
+> **Note:** `?env=` and `X-Elysium-Env` select content, they do not protect it. Anyone who knows or guesses an environment name (such as `Staging`) can fetch the pages and elements limited to it. Keep confidential content as a draft, or turn off **Publicly available** under **Settings → General** so that every request needs a Delivery token. The addresses of your websites are not part of public responses.
+
 ## Pages
 
 | Method and path | Parameters | Returns |
@@ -53,7 +55,7 @@ Cross-origin requests may only send the headers `Authorization` and `Content-Typ
 
 **Page responses** have the shape `{ site, page, navigation? }`:
 
-- `site`: `name`, `frontends` (`name`, `url`), `languages` (`code`, `name`), `defaultLanguage`.
+- `site`: `name`, `languages` (`code`, `name`), `defaultLanguage`. The addresses of your websites (**Settings → Websites**) are not included: they would tell every visitor where your staging or development site runs.
 - `page`: `id`, `title`, `slug`, `path`, `lang`, `alternates` (`lang`, `path`), `kind` (`page` or `link`), `status`, `meta` (`seoTitle`, `seoDescription`, `noIndex`, `ogImage`, `navTitle`, and `url`, `newTab` for pages of the kind "link"), `publishedAt`, `updatedAt`, `breadcrumbs`, `children`, `elements`.
 - `elements`: `id`, `type`, `data`, and `anchor` if set.
 - `navigation`: only while **Include navigation** is on under **Settings → Delivery**.
