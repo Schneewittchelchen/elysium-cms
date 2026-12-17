@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyServerOptions } from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
@@ -127,8 +127,9 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     requestTimeout: 5 * 60_000,
     // Fehler, bevor eine Route gefunden ist (kaputte Prozent-Kodierung, zu lange Parameter): ohne Hooks, also auch ohne
     // helmet – die Kopfzeilen kommen deshalb hier dazu. Den angefragten Pfad wiederholt die Meldung nicht.
-    frameworkErrors: (error, _req, reply) => {
+    frameworkErrors: (error, _req, res) => {
       const internal = error.code === 'FST_ERR_ASYNC_CONSTRAINT';
+      const reply = res as unknown as FastifyReply;
       void reply
         .headers(BARE_SECURITY_HEADERS)
         .code(internal ? 500 : 400)

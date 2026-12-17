@@ -143,7 +143,7 @@ describe('Import', () => {
     } catch (err) {
       error = err;
     }
-    const decoded = decode.mock.calls.some(([, enc]) => enc === 'base64');
+    const decoded = decode.mock.calls.some((args) => (args as unknown[])[1] === 'base64');
     decode.mockRestore();
     expect(error).toBeInstanceOf(HttpError);
     expect((error as HttpError).statusCode).toBe(400);
