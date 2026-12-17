@@ -12,7 +12,7 @@ import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef } f
 import { EXTENSION_EVENTS, generateExtension, validateDraft, type ExtensionDraft } from '../extensions/template';
 import { randomToken, sha256 } from '../lib/crypto';
 import { siteSettingsSchema } from '../core/settings';
-import { MAX_UPLOAD_BYTES } from '../content/media';
+import { MAX_UPLOAD_BYTES, cleanMediaName } from '../content/media';
 import { mediaUsage } from '../content/usage';
 import { adminSearch } from '../content/search';
 import { WEBHOOK_EVENTS } from '../core/webhooks';
@@ -996,7 +996,9 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
           .trim()
           .min(1)
           .max(200)
-          .transform((v) => v.replace(/[\u0000-\u001f\\/]/g, '_'))
+          // Zeichen für die Schreibrichtung entfernen (wie beim Hochladen), Steuerzeichen und Schrägstriche ersetzen
+          .transform((v) => cleanMediaName(v.replace(/[\u0000-\u001f\\/]/g, '_')).trim())
+          .refine((v) => v.length > 0, 'Name fehlt')
           .optional(),
       })
       .parse(req.body);

@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
 
@@ -92,5 +93,30 @@ describe('Besucherstatistik', () => {
     expect(s.campaigns).toEqual([{ value: 'Herbst', count: 1 }]);
     expect(s.events).toEqual([{ value: 'Formular abgeschickt', count: 1 }]);
     expect(JSON.stringify(s)).not.toMatch(/[<>]/);
+  });
+});
+
+describe('Dateinamen in der Mediathek', () => {
+  it('entfernt Steuerzeichen für die Schreibrichtung (eine „.exe“ sähe sonst aus wie ein Bild)', async () => {
+    t = await createTestApp();
+    const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#369' } }).png().toBuffer();
+    const boundary = '----elysium';
+    const name = 'bild\u202Egnp.exe\u2066\u200F.png';
+    const up = await t.req({
+      method: 'POST',
+      url: '/api/admin/media',
+      cookie: t.token,
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: image/png\r\n\r\n`), png, Buffer.from(`\r\n--${boundary}--\r\n`)]),
+    });
+    expect(up.statusCode, up.body).toBe(200);
+    const media = up.json() as { id: number; originalName: string };
+    expect(media.originalName).toBe('bildgnp.exe.png');
+
+    const renamed = await api('PATCH', `/api/admin/media/${media.id}`, { originalName: 'foto\u202A\u202B\u202C\u202D\u200E\u2067\u2068\u2069.jpg' });
+    expect(renamed.statusCode, renamed.body).toBe(200);
+    expect((renamed.json() as { originalName: string }).originalName).toBe('foto.jpg');
+    // Besteht der Name nur aus solchen Zeichen, bleibt nichts übrig – das ist kein Name
+    expect((await api('PATCH', `/api/admin/media/${media.id}`, { originalName: '\u202E\u202E' })).statusCode).toBe(422);
   });
 });
