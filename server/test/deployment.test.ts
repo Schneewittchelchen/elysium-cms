@@ -49,8 +49,11 @@ describe('Produktivbetrieb', () => {
 
   it('npm run dev läuft ausdrücklich als Entwicklung, npm start als Produktion', () => {
     const scripts = (JSON.parse(read('server', 'package.json')) as { scripts: Record<string, string> }).scripts;
-    expect(scripts.dev).toMatch(/^NODE_ENV=development /);
-    expect(scripts.start).toMatch(/^NODE_ENV=production /);
+    // Gesetzt in Code (src/dev.ts, src/start.ts) – „NODE_ENV=… befehl“ kennt die Windows-Eingabeaufforderung nicht
+    expect(scripts.dev).toMatch(/ src\/dev\.ts$/);
+    expect(scripts.start).toMatch(/ src\/start\.ts$/);
+    expect(read('server', 'src', 'dev.ts')).toMatch(/^process\.env\.NODE_ENV \?\?= 'development';$/m);
+    expect(read('server', 'src', 'start.ts')).toMatch(/^process\.env\.NODE_ENV = 'production';$/m);
   });
 });
 
