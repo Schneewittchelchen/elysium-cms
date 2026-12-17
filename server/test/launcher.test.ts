@@ -427,7 +427,7 @@ const fakeServer = (version: string, { reports = version, crashAfterMs }: { repo
 import http from 'node:http';
 const version: string = ${JSON.stringify(version)};
 fs.mkdirSync('../data', { recursive: true });
-fs.appendFileSync('../data/starts.log', version + ' ' + process.env.ELYSIUM_LAUNCHER + ' ' + process.env.NODE_ENV + '\\n');
+fs.appendFileSync('../data/starts.log', version + ' ' + process.env.ELYSIUM_LAUNCHER + ' ' + process.env.NODE_ENV + ' ' + process.env.ELYSIUM_LAUNCHER_VERSION + '\\n');
 const server = http.createServer((req, res) => {
   if (req.url === '/api/meta') return res.end(JSON.stringify({ version: ${JSON.stringify(reports)} }));
   if (req.url === '/restart' || req.url === '/exit3') {
@@ -538,8 +538,8 @@ describe('Wächter: Ende zu Ende', () => {
     const restore = JSON.parse(read(path.join(root, 'data/restore.json')));
     expect(restore.args).toEqual(['vor-update-0.6.0', '--yes']);
     expect(restore.index).toBe(originalIndex);
-    // Kind lief mit den Wächter-Variablen
-    expect(read(path.join(root, 'data/starts.log'))).toContain('0.5.0 1 production');
+    // Kind lief mit den Wächter-Variablen – samt Stand des Wächters (daran erkennt der Server einen Wächter vor 0.9)
+    expect(read(path.join(root, 'data/starts.log'))).toContain('0.5.0 1 production 2');
   });
 
   it('neue Version startet → result.ok === true, alte Version in previous/', async () => {

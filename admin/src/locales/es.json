@@ -207,6 +207,7 @@
  "Bitte erst speichern – die Aktion arbeitet mit dem gespeicherten Stand.": "Guarda primero, por favor – la acción trabaja con la versión guardada.",
  "Bitte erst speichern – übersetzt wird der gespeicherte Stand.": "Guarda primero: se traduce la versión guardada.",
  "Bitte gib einen Namen ein": "Introduce un nombre, por favor",
+ "Bitte starte Elysium CMS bei Gelegenheit einmal ganz neu – also den Dienst auf dem Server, zum Beispiel mit `systemctl restart elysium`. Seit dem letzten Update läuft dort noch das alte Startprogramm. Updates mit einem Klick gehen auch so.": "Cuando puedas, reinicia Elysium CMS por completo, es decir, el servicio en el servidor, por ejemplo con `systemctl restart elysium`. Desde la última actualización sigue funcionando allí el programa de inicio anterior. Las actualizaciones con un clic funcionan igualmente.",
  "Bitte warten …": "Espera, por favor …",
  "Blau": "Azul",
  "Block bearbeiten": "Editar bloque",

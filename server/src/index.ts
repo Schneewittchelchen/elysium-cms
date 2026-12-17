@@ -19,6 +19,11 @@ if (config.production && !config.publicUrl) {
   app.log.warn('ELYSIUM_PUBLIC_URL ist nicht gesetzt – Medien-URLs werden aus dem Host-Header abgeleitet. Für Produktion bitte setzen.');
 }
 
+// Nach dem Update von 0.8 läuft der alte Wächter weiter – ein Neustart des Dienstes holt den neuen (siehe config.ts)
+if (config.launcher && config.launcherOutdated) {
+  app.log.warn('Der Wächter (npm start) stammt noch von vor Version 0.9. Bitte den Dienst einmal neu starten, damit künftige Updates der neue Wächter einspielt. Updates mit einem Klick gehen auch so.');
+}
+
 if (ctx.install.token) {
   const line = '─'.repeat(64);
   console.log(`\n${line}\n  Elysium CMS ist noch nicht installiert.\n\n  Öffne den Installations-Wizard:\n  ${adminUrl}install?token=${ctx.install.token}\n\n  Der Token schützt die Installation vor Fremden und gilt nur\n  bis zum Abschluss des Wizards.\n${line}\n`);

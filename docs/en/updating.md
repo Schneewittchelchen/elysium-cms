@@ -120,6 +120,10 @@ ELYSIUM_UPDATE_CHECK=false
 
 Then Elysium CMS makes no requests to GitHub at all, and one-click updates are off. Going back to the previous version still works.
 
+## After the update from 0.8
+
+The update from 0.8 to 0.9 is still carried out by the launcher of 0.8, and that launcher keeps running afterwards. Restart the service once when it suits you (for example `systemctl restart elysium` or `pm2 restart elysium`, or Ctrl+C and `npm start` again). From then on the new launcher carries out updates, with all checks of 0.9. Until the restart, **Settings → Update** shows a note; one-click updates work in the meantime too. See [Running in production](production.md#the-launcher).
+
 ## Installed before the update assistant (0.5.x or older)
 
 Older installations do not have the launcher yet, so the first update to a version with the update assistant is done by hand. After that, updates work as described above.

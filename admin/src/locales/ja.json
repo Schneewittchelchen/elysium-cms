@@ -207,6 +207,7 @@
  "Bitte erst speichern – die Aktion arbeitet mit dem gespeicherten Stand.": "先に保存してください – アクションは保存済みの内容で動作します。",
  "Bitte erst speichern – übersetzt wird der gespeicherte Stand.": "先に保存してください。翻訳されるのは保存済みの内容です。",
  "Bitte gib einen Namen ein": "名前を入力してください",
+ "Bitte starte Elysium CMS bei Gelegenheit einmal ganz neu – also den Dienst auf dem Server, zum Beispiel mit `systemctl restart elysium`. Seit dem letzten Update läuft dort noch das alte Startprogramm. Updates mit einem Klick gehen auch so.": "都合のよいときに Elysium CMS を一度完全に再起動してください。つまりサーバー上のサービスです（例: `systemctl restart elysium`）。前回の更新以降、そこではまだ古い起動プログラムが動いています。ワンクリック更新はこのままでも使えます。",
  "Bitte warten …": "お待ちください …",
  "Blau": "ブルー",
  "Block bearbeiten": "ブロックを編集",
