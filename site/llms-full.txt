@@ -726,7 +726,7 @@ The React, Vue and Angular starters load and render every page in the browser. T
 - **Redirects happen in the browser.** Pages moved inside the site get their new address without a reload; redirects to another website use `window.location.replace`. No 301 or 302 reaches search engines.
 - **Search engines and link previews** that do not run JavaScript see an empty page.
 - **Every path must serve `index.html`.** Configure your web server accordingly, for example `try_files $uri /index.html;` in nginx.
-- **`sitemap.xml` and `robots.txt`** come from the CMS. Forward them at your web server to `<CMS>/sitemap.xml?frontend=<env>` and `<CMS>/robots.txt?frontend=<env>`. The React starter's `npm run dev` and `npm run preview` already pass them through.
+- **`sitemap.xml` and `robots.txt`** come from the CMS. Forward them at your web server to `<CMS>/sitemap.xml?frontend=<env>` and `<CMS>/robots.txt?frontend=<env>`. For a website other than the default one (such as Staging), the forwarding must add a Delivery token as `Authorization: Bearer …`; without it the CMS returns the files of the default website. The React starter's `npm run dev` and `npm run preview` already pass them through.
 
 When any of this matters, use the Nuxt or Next.js starter. The server-rendered starters send redirects as HTTP redirects (Next.js sends 308 instead of 301 and 307 instead of 302) and pass `sitemap.xml` and `robots.txt` through themselves.
 
@@ -956,7 +956,7 @@ curl https://cms.example.com/sitemap.xml
 curl https://cms.example.com/robots.txt
 ```
 
-Both are generated for the website named "Live" (otherwise the first one under **Settings → Websites**). The sitemap lists every visible page with language versions (`hreflang`) and leaves out pages with `noIndex`. For another website, add `?frontend=Staging`. Your website can pass both through unchanged. Edit the content of robots.txt under **Settings → Sitemap & robots.txt**; `{sitemap}` is replaced by the sitemap address.
+Both are generated for the website named "Live" (otherwise the first one under **Settings → Websites**). The sitemap lists every visible page with language versions (`hreflang`) and leaves out pages with `noIndex`. For another website, add `?frontend=Staging` and send a Delivery token (`Authorization: Bearer …`); without a token you get the files of the default website, so the staging address stays private. Your website can pass both through unchanged. Edit the content of robots.txt under **Settings → Sitemap & robots.txt**; `{sitemap}` is replaced by the sitemap address.
 
 ## All endpoints
 
@@ -2151,7 +2151,7 @@ Notes on the example:
 | `ctx.registerContentType({ key, name, fields })` | A content element defined in code; read-only in the admin |
 | `ctx.registerRecordType({ key, name, fields, menu, delivery })` | A record type, for example as storage. `menu: false` hides it from **Records**; `delivery: 'pages'` delivers entries only as references from page elements. |
 | `ctx.registerPermission(key, label)` | A permission for roles; returns the full key `ext.<name>.<key>` |
-| `ctx.routes((app, { guard, pageAllowed, deliveryAccess }) => …)` | Fastify routes under `/api/ext/<name>/`. `guard('perm')` as `preHandler` requires sign-in and permissions; `pageAllowed(req, pageId)` respects page areas; `deliveryAccess(req)` is `true` when the request could read the delivery API (public delivery, or a delivery/preview token) – for public routes that should be open only where delivery is. |
+| `ctx.routes((app, { guard, pageAllowed, deliveryAccess }) => …)` | Fastify routes under `/api/ext/<name>/`. `guard('perm')` as `preHandler` requires sign-in and permissions; `pageAllowed(req, pageId)` respects page areas; `deliveryAccess(req)` is `true` when the request could read the delivery API, by the same rules (public delivery, a token the delivery API accepts, or a signed-in user who may view pages) – for public routes that should be open only where delivery is. |
 | `ctx.serveFiles('ui')` | Serves `extensions/<name>/ui/…` at `/api/ext/<name>/ui/…` to signed-in users |
 | `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | An area in the admin (see below) |
 | `ctx.registerDashboardWidget({ key, title, description, size, permission, view })` | A widget people can add to their overview: stats, text or a table, and an optional link |
@@ -2424,8 +2424,8 @@ The starters do the same with `submitForm(config, elementId, { values, website, 
 | `400` | `{ "error": "BAD_REQUEST", "message": "…" }` | `elapsedMs` is missing |
 | `401` | `{ "error": "TOKEN_REQUIRED", "message": "…" }` | Delivery is not public and the request has no API token – see [Sites without public delivery](#sites-without-public-delivery) |
 | `404` | `{ "error": "NOT_FOUND", "message": "…" }` | No such form element, or it is not public: hidden, outside its period, on an unpublished page, or its form is not published |
-| `429` | `{ "error": "RATE_LIMITED", "message": "…" }` | More than 6 submissions per minute from the same sender |
-| `429` | `{ "error": "TOO_MANY_SUBMISSIONS", "message": "…" }` | The form has had 30 submissions in the last hour, or all forms together 200 |
+| `429` | `{ "error": "RATE_LIMITED", "message": "…" }` | More than 6 attempts per minute, or more than 5 accepted submissions per hour, from the same sender |
+| `429` | `{ "error": "TOO_MANY_SUBMISSIONS", "message": "…" }` | The form has had 100 submissions in the last hour, or all forms together 500 (suspected spam does not count) |
 
 The messages come from the server, in German or English (see `lang` above), and are written for visitors. Show `fields` next to the matching inputs and `message` above the form. Both `429` answers carry a `Retry-After` header.
 
@@ -2440,8 +2440,8 @@ No captcha. These things keep automated submissions out:
 
 - **Hidden field:** if `website` is filled in, Elysium CMS answers as if all went well and stores nothing.
 - **Minimum time:** if `elapsedMs` is below 1.5 seconds, the same happens. If `elapsedMs` is missing completely, the answer is `400`, so a website that forgets it notices.
-- **Rate limit per sender:** at most 6 submissions per minute.
-- **Limits per hour:** at most 30 submissions per form and 200 for all forms together. Above that, visitors get a friendly "please try again in an hour". A contact form rarely gets more than a handful per hour, so these limits only bite during a flood from many senders. They need no setting.
+- **Rate limits per sender:** at most 6 attempts per minute (failed ones included) and 5 accepted submissions per hour. A single sender cannot use up the limit of a form for everybody else.
+- **Limits per hour:** at most 100 submissions per form and 500 for all forms together, so that real rushes such as event sign-ups still get through. Submissions marked as suspected spam do not count. Above that, visitors get a friendly "please try again in an hour". These limits only bite during a flood from many senders. They need no setting.
 - **At most 5,000 stored submissions:** above that, the oldest are deleted as new ones arrive.
 - **Suspected spam:** a submission with link markup (`<a href…>`, `[url]`) or three or more links is stored but marked *Spamverdacht* (suspected spam). It sends no email, so advertising cannot use up the hourly email limit, and it does not count as new.
 
@@ -2481,9 +2481,11 @@ Such addresses often contain the key of the service. The admin therefore treats 
 
 ## Sites without public delivery
 
-If **Publicly available** under **Settings → Delivery** is off, every delivery request needs an API token. Forms follow the same rule: a submission needs an API token too (`Authorization: Bearer …`, a delivery or preview token), for example when your website's server passes the submission on. Without a token the answer is `401 TOKEN_REQUIRED`, and the submissions tab says why nothing arrives.
+If **Publicly available** under **Settings → Delivery** is off, every delivery request needs an API token. Forms follow the same rule: a submission needs an API token too (`Authorization: Bearer …`, any token the delivery API accepts), for example when your website's server passes the submission on. Without a token the answer is `401 TOKEN_REQUIRED`, and the submissions tab says why nothing arrives.
 
 If visitors send the form straight from the browser – where no token may be – switch on **Einsendungen ohne API-Token annehmen** (accept submissions without an API token) in the extension's settings. All other protections stay.
+
+**After the update from 0.8:** up to 0.8, forms took submissions without a token even when delivery was not public. So that nothing stops working, sites that update with delivery not public get this setting switched on automatically. The submissions tab then shows a short note; if your website sends its forms through its own server with a token, switch the setting off to accept only submissions with a token. New installations start with the setting off.
 
 ## Retention
 
@@ -3285,6 +3287,7 @@ Cross-origin requests may only send the headers `Authorization` and `Content-Typ
 **Page responses** have the shape `{ site, page, navigation? }`:
 
 - `site`: `name`, `languages` (`code`, `name`), `defaultLanguage`. The addresses of your websites (**Settings → Websites**) are not included: they would tell every visitor where your staging or development site runs.
+- `site.frontends` is **deprecated** and always an empty array. It stays in the response and in the generated types so that existing frontends that read it keep working; it will be removed in a later version.
 - `page`: `id`, `title`, `slug`, `path`, `lang`, `alternates` (`lang`, `path`), `kind` (`page` or `link`), `status`, `meta` (`seoTitle`, `seoDescription`, `noIndex`, `ogImage`, `navTitle`, and `url`, `newTab` for pages of the kind "link"), `publishedAt`, `updatedAt`, `breadcrumbs`, `children`, `elements`.
 - `elements`: `id`, `type`, `data`, and `anchor` if set.
 - `navigation`: only while **Include navigation** is on under **Settings → Delivery**.
@@ -3375,6 +3378,7 @@ The image object in the JSON has `id`, `url` (absolute), `alt`, `mime`, `width`,
 | `GET /api/delivery/robots.txt` | `frontend` | The same |
 
 - `frontend` names a website from **Settings → Websites** (case does not matter). Without it, the website named "Live" is used, otherwise the first one. Without any website, the CMS's own address.
+- Other websites than that default one (for example `Staging`) are only used with a Delivery or Preview token (`Authorization: Bearer …`) or for a signed-in user; otherwise the default website is used, so that nobody learns the address of your staging site from these files. Websites on your own computer (`localhost`) can always be chosen. Responses for another website chosen with a token are never cached publicly.
 - The sitemap only lists pages that exist for that website, with `lastmod`, without pages marked `noIndex`, and with `hreflang` links when there is more than one language. It follows the token rules; robots.txt is always public.
 - robots.txt is cached for an hour (`public, max-age=3600`). When the address has to come from the request because no website and no `ELYSIUM_PUBLIC_URL` is set, neither file may be cached (`no-store`).
 
