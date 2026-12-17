@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
@@ -27,6 +28,14 @@ const DAY = 24 * HOUR;
 const MAX_NOTES = 50_000;
 /** So lange gilt die Liste geänderter Kerndateien, bevor sie neu berechnet wird (sonst: neues Manifest, Prüfung) */
 const CHANGED_FILES_TTL = 5 * 60_000;
+/**
+ * SHA-256 der `.gitignore`, wie sie in früheren Release-Paketen lag (0.5–0.6 und 0.7–0.8). Liegt genau so eine in
+ * `previous/`, hat sie niemand geändert – dann bleibt die neue mitgelieferte.
+ */
+export const SHIPPED_GITIGNORE_HASHES: ReadonlySet<string> = new Set([
+  '9e24bcf1510f2981b43aeee5419cdc47f40e423de4b8dcc308d2d178897a8162',
+  '03e00762559d5da1a0c0f3fbcc386fcdc00a62c3aaa9355d1179bed797492922',
+]);
 
 export type ReleaseInfo = {
   version: string;
@@ -36,7 +45,11 @@ export type ReleaseInfo = {
   breaking: boolean;
   publishedAt: string;
   prerelease: boolean;
-  assets: { tarball: string; sha256: string; manifest: string } | null;
+  /**
+   * `signature`: Adresse von `manifest.json.sig` (Ed25519) – null, wenn das Release keine hat (dann lehnt der
+   * Update-Ablauf es ab). Fehlt das Feld (Angaben aus einer Prüfung vor 0.9), liegt sie neben dem Manifest.
+   */
+  assets: { tarball: string; sha256: string; manifest: string; signature?: string | null } | null;
 };
 
 /** Was gegen ein Update mit einem Klick spricht */
@@ -203,6 +216,7 @@ export function toReleaseInfo(raw: unknown): ReleaseInfo | null {
   const sha256 = urls.get(`elysium-cms-${version}.tar.gz.sha256`);
   const manifest = urls.get('manifest.json');
   if (!tarball || !sha256 || !manifest) return null;
+  const signature = urls.get('manifest.json.sig') ?? null;
   const notes = text(r.body).slice(0, MAX_NOTES);
   return {
     version,
@@ -212,7 +226,7 @@ export function toReleaseInfo(raw: unknown): ReleaseInfo | null {
     breaking: hasBreakingChanges(notes),
     publishedAt: text(r.published_at),
     prerelease: r.prerelease === true || isPrerelease(version),
-    assets: { tarball, sha256, manifest },
+    assets: { tarball, sha256, manifest, signature },
   };
 }
 
@@ -365,17 +379,33 @@ export class UpdateService {
    * Eine eigene `.gitignore` gehört dem Nutzer – der Wächter ab 0.9 lässt sie stehen. Ältere Wächter (das Update von
    * 0.8 tauscht noch der alte) haben sie wie eine Programmdatei ersetzt und die bisherige nach `previous/` gelegt: Die
    * kommt hier einmal nach dem Update zurück, damit Regeln wie „secrets/“ oder „!admin/dist/“ nicht verloren gehen.
+   * Nur, wenn sie wirklich geändert war: Die unveränderte mitgelieferte Fassung (laut Manifest der alten Installation
+   * oder bekannter Prüfsumme) ersetzt die neue nicht. Die aufbewahrte Kopie wird dabei verbraucht – sonst käme sie
+   * nach einer zurückgespielten Sicherung (die das „schon gemeldet“ vergisst) noch einmal und überschriebe neue Regeln.
    */
   private restoreOwnGitignore() {
-    const kept = path.join(updatesDirOf(this.config), 'previous', '.gitignore');
+    const previous = path.join(updatesDirOf(this.config), 'previous');
+    const kept = path.join(previous, '.gitignore');
     const target = path.join(this.config.projectDir, '.gitignore');
+    let own: Buffer;
     try {
-      const own = fs.readFileSync(kept, 'utf8');
-      if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === own) return;
-      fs.writeFileSync(target, own);
-      this.log.info('Update: eigene .gitignore wiederhergestellt');
+      own = fs.readFileSync(kept);
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') this.log.warn({ err }, 'Eigene .gitignore ließ sich nicht wiederherstellen');
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') this.log.warn({ err }, 'Eigene .gitignore ließ sich nicht lesen');
+      return;
+    }
+    try {
+      const hash = crypto.createHash('sha256').update(own).digest('hex');
+      const shipped = readManifest(path.join(previous, '.elysium', 'manifest.json'))?.files['.gitignore']?.toLowerCase();
+      const untouched = hash === shipped || SHIPPED_GITIGNORE_HASHES.has(hash);
+      const same = fs.existsSync(target) && fs.readFileSync(target).equals(own);
+      if (!untouched && !same) {
+        fs.writeFileSync(target, own);
+        this.log.info('Update: eigene .gitignore wiederhergestellt');
+      }
+      fs.rmSync(kept, { force: true });
+    } catch (err) {
+      this.log.warn({ err }, 'Eigene .gitignore ließ sich nicht wiederherstellen');
     }
   }
 

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -11,7 +12,7 @@ import { APP_VERSION } from '../src/lib/version';
 import { BackupService } from '../src/core/backups';
 import { ExtensionManager } from '../src/extensions/manager';
 import { UpdateService } from '../src/core/updates';
-import { allowedDownloadUrl, defaultDownload, nodeSatisfies, runTrialServer, type UpdateRunnerOptions } from '../src/core/update-runner';
+import { MESSAGES, RELEASE_PUBLIC_KEY_FILE, allowedDownloadUrl, defaultDownload, nodeSatisfies, runTrialServer, type UpdateRunnerOptions } from '../src/core/update-runner';
 import { UpdateError, changedCoreFiles, readManifest } from '../src/core/update-files';
 import { defineExtension, type ExtensionDefinition } from '../src/extensions/sdk';
 
@@ -49,7 +50,14 @@ afterEach(async () => {
   for (const dir of temps.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// Das Release-Paket der aktuellen Version, einmal für alle Tests gebaut (ohne Oberfläche)
+/** Wegwerf-Schlüsselpaar (Ed25519) nur für diese Tests – der echte Release-Schlüssel bleibt beim Besitzer */
+const keyPair = () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  return { pub: publicKey.export({ type: 'spki', format: 'pem' }).toString(), priv: privateKey };
+};
+const TEST_KEY = keyPair();
+
+// Das Release-Paket der aktuellen Version, einmal für alle Tests gebaut (ohne Oberfläche) und mit dem Testschlüssel signiert
 let releaseDir = '';
 beforeAll(() => {
   releaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-runner-release-'));
@@ -58,13 +66,15 @@ beforeAll(() => {
     env: { ...process.env, ELYSIUM_SKIP_ADMIN_BUILD: '1' },
     stdio: 'pipe',
   });
+  const manifest = fs.readFileSync(path.join(releaseDir, 'manifest.json'));
+  fs.writeFileSync(path.join(releaseDir, 'manifest.json.sig'), `${crypto.sign(null, manifest, TEST_KEY.priv).toString('base64')}\n`);
 }, 120_000);
 afterAll(() => fs.rmSync(releaseDir, { recursive: true, force: true }));
 
-/** Release, wie es die GitHub-API liefert */
-function feedRelease(body = `Neu in ${V}`) {
+/** Release, wie es die GitHub-API liefert (mit `signed: false` ohne `manifest.json.sig`) */
+function feedRelease(body = `Neu in ${V}`, { signed = true } = {}) {
   const base = `https://github.com/Schneewittchelchen/elysium-cms/releases/download/v${V}`;
-  const files = [`elysium-cms-${V}.tar.gz`, `elysium-cms-${V}.tar.gz.sha256`, 'manifest.json'];
+  const files = [`elysium-cms-${V}.tar.gz`, `elysium-cms-${V}.tar.gz.sha256`, 'manifest.json', ...(signed ? ['manifest.json.sig'] : [])];
   return {
     tag_name: `v${V}`,
     name: `Elysium CMS ${V}`,
@@ -136,7 +146,7 @@ async function setup(
     fetchReleases: async () => opts.releases ?? [feedRelease(opts.body)],
     installedVersion: INSTALLED,
     extensions: [formExtension, ...(opts.extensions ?? [])],
-    updateRunner: { download: fromRelease, install: async () => {}, trial, exit, ...opts.runner },
+    updateRunner: { download: fromRelease, install: async () => {}, trial, exit, publicKey: TEST_KEY.pub, ...opts.runner },
   });
   // Die Test-Extension einschalten
   await t.req({ method: 'POST', url: '/api/admin/extensions/testform/enable', cookie: t.token });
@@ -361,6 +371,86 @@ describe('Update ausführen', () => {
     // Fehler steht auch im Stand für die Oberfläche
     expect((await t!.req({ method: 'GET', url: '/api/admin/update', cookie: t!.token })).json().progress.error.code).toBe('checksum');
   }, 60_000);
+
+  describe('Signatur', () => {
+    /** Erwartet den Abbruch wegen der Signatur – nichts vorbereitet, keine Übergabe, Sperre aus */
+    async function expectRejected(exit: ReturnType<typeof vi.fn>, updates: string) {
+      const p = await settle(exit);
+      expect(p.error?.code).toBe('signature');
+      expect(p.error?.message).toBe(MESSAGES.signature);
+      expect(fs.existsSync(path.join(updates, V))).toBe(false);
+      expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+      expect(t!.ctx.updateRunner.locked).toBe(false);
+      expect(exit).not.toHaveBeenCalled();
+    }
+    const tarballCalls = (download: ReturnType<typeof vi.fn>) => download.mock.calls.filter(([url]) => String(url).endsWith('.tar.gz'));
+
+    it('der öffentliche Schlüssel liegt an fester Stelle im Programm', () => {
+      expect(RELEASE_PUBLIC_KEY_FILE).toBe(path.join(ROOT_DIR, 'server', 'release-signing-key.pub'));
+    });
+
+    it('Installation ohne öffentlichen Schlüssel → kein Update (fail closed), nichts heruntergeladen', async () => {
+      const download = vi.fn(fromRelease);
+      const { exit, updates } = await setup({ runner: { download, publicKey: null } });
+      expect((await start()).statusCode).toBe(202);
+      await expectRejected(exit, updates);
+      expect(download).not.toHaveBeenCalled();
+    }, 60_000);
+
+    it('Release ohne Signatur → abgelehnt, das Archiv wird gar nicht erst geladen', async () => {
+      const download = vi.fn(fromRelease);
+      const { exit, updates } = await setup({ runner: { download }, releases: [feedRelease(undefined, { signed: false })] });
+      await start();
+      await expectRejected(exit, updates);
+      expect(tarballCalls(download)).toEqual([]);
+    }, 60_000);
+
+    it('Signatur von einem fremden Schlüssel → abgelehnt, bevor das Archiv geladen und entpackt wird', async () => {
+      const download = vi.fn(fromRelease);
+      const { exit, updates } = await setup({ runner: { download, publicKey: keyPair().pub } });
+      await start();
+      await expectRejected(exit, updates);
+      expect(tarballCalls(download)).toEqual([]);
+    }, 60_000);
+
+    it('verändertes Manifest (Signatur passt nicht mehr) → abgelehnt', async () => {
+      const download = vi.fn(async (url: string, file: string) => {
+        await fromRelease(url, file);
+        if (file.endsWith('manifest.json')) fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"files"', '"files" '));
+      });
+      const { exit, updates } = await setup({ runner: { download } });
+      await start();
+      await expectRejected(exit, updates);
+    }, 60_000);
+
+    it('anderes Archiv mit passender .sha256-Datei, aber nicht das signierte → abgelehnt vor dem Entpacken', async () => {
+      // Wer Archiv und Prüfsummen-Datei austauschen kann, kommt trotzdem nicht am signierten Manifest vorbei
+      const fake = tmp('elysium-runner-fake-');
+      write(path.join(fake, `elysium-cms-${V}`, 'server/src/index.ts'), 'eingeschleust\n');
+      execFileSync('tar', ['-czf', 'fake.tar.gz', `elysium-cms-${V}`], { cwd: fake, env: { ...process.env, COPYFILE_DISABLE: '1' } });
+      const fakeHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(fake, 'fake.tar.gz'))).digest('hex');
+      const download = vi.fn(async (url: string, file: string) => {
+        if (file.endsWith('.tar.gz')) fs.copyFileSync(path.join(fake, 'fake.tar.gz'), file);
+        else if (file.endsWith('.sha256')) fs.writeFileSync(file, `${fakeHash}  elysium-cms-${V}.tar.gz\n`);
+        else await fromRelease(url, file);
+      });
+      const { exit, updates } = await setup({ runner: { download } });
+      await start();
+      await expectRejected(exit, updates);
+    }, 60_000);
+
+    it('Release-Angaben aus einer Prüfung vor 0.9 (ohne Signatur-Adresse) → die Signatur wird neben dem Manifest geholt', async () => {
+      const download = vi.fn(fromRelease);
+      const { exit } = await setup({ runner: { download } });
+      const cache = t!.ctx.settings.get<{ releases: { assets: Record<string, unknown> }[] }>('updates.cache', { releases: [] });
+      for (const r of cache.releases) delete r.assets.signature;
+      t!.ctx.settings.set('updates.cache', cache);
+      await start();
+      const p = await settle(exit);
+      expect(p.error).toBeNull();
+      expect(download.mock.calls.some(([url]) => String(url).endsWith(`/v${V}/manifest.json.sig`))).toBe(true);
+    }, 60_000);
+  });
 
   it('Probelauf meldet eine kaputte Extension → trial mit Namen, alles aufgeräumt', async () => {
     const trial = async () => ({ ok: false, extensionErrors: [{ name: 'newsletter', error: 'boom' }] });

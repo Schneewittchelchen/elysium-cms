@@ -24,10 +24,10 @@ const tmpDir = () => {
 };
 
 /** Release so, wie es die GitHub-API liefert – mit den drei Dateien des Release-Pakets */
-function release(tag: string, opts: { draft?: boolean; prerelease?: boolean; body?: string; assets?: boolean } = {}) {
+function release(tag: string, opts: { draft?: boolean; prerelease?: boolean; body?: string; assets?: boolean; unsigned?: boolean } = {}) {
   const v = tag.replace(/^v/, '');
   const base = `https://github.com/Schneewittchelchen/elysium-cms/releases/download/${tag}`;
-  const files = [`elysium-cms-${v}.tar.gz`, `elysium-cms-${v}.tar.gz.sha256`, 'manifest.json'];
+  const files = [`elysium-cms-${v}.tar.gz`, `elysium-cms-${v}.tar.gz.sha256`, 'manifest.json', ...(opts.unsigned ? [] : ['manifest.json.sig'])];
   return {
     tag_name: tag,
     name: `Elysium CMS ${v}`,
@@ -60,10 +60,19 @@ describe('Updates erkennen', () => {
       tarball: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz',
       sha256: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz.sha256',
       manifest: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/manifest.json',
+      signature: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/manifest.json.sig',
     });
     expect(status.newer).toHaveLength(1);
     expect(status.checkedAt).not.toBeNull();
     expect(status).toMatchObject({ progress: null, lastResult: null, previous: null, changedFiles: [] });
+  });
+
+  it('ein Release ohne Signatur zählt weiter (die Ablehnung kommt beim Update, mit Begründung) – signature: null', async () => {
+    const { updates } = await service('0.5.0', [release('v0.6.0', { unsigned: true })]);
+    await updates.check(true);
+    const status = await updates.status();
+    expect(status.latest?.version).toBe('0.6.0');
+    expect(status.latest?.assets?.signature).toBeNull();
   });
 
   it('ab 1.0 zählen Pre-Releases nur, wenn auch die installierte Version eins ist', async () => {
@@ -488,6 +497,53 @@ describe('Ergebnis des Wächters ins Protokoll', () => {
     updates.report();
     expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toBe('node_modules\n');
     updates.close();
+  });
+
+  it('die eigene .gitignore kommt nur einmal zurück – auch nicht noch einmal, nachdem eine Sicherung zurückgespielt wurde', async () => {
+    const { updates, writeResult } = await withAudit();
+    const root = t!.ctx.config.projectDir;
+    const kept = path.join(t!.ctx.config.dataDir, 'updates', 'previous');
+    fs.mkdirSync(kept, { recursive: true });
+    fs.writeFileSync(path.join(kept, '.gitignore'), 'node_modules\nsecrets/\n');
+    fs.writeFileSync(path.join(root, '.gitignore'), 'node_modules\n');
+    writeResult();
+    updates.report();
+    expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toBe('node_modules\nsecrets/\n');
+    // Die aufbewahrte Kopie ist verbraucht
+    expect(fs.existsSync(path.join(kept, '.gitignore'))).toBe(false);
+    // Eine zurückgespielte Sicherung vergisst, dass das Ergebnis schon gemeldet war – die .gitignore bleibt trotzdem
+    fs.writeFileSync(path.join(root, '.gitignore'), 'node_modules\nsecrets/\nnoch-mehr/\n');
+    t!.ctx.settings.set('updates.reported', null);
+    updates.report();
+    expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8')).toBe('node_modules\nsecrets/\nnoch-mehr/\n');
+    updates.close();
+  });
+
+  it('eine unveränderte mitgelieferte .gitignore der alten Version ersetzt die neue nicht', async () => {
+    // So lag sie im Release-Paket von 0.7 und 0.8 – nie vom Nutzer geändert
+    const shipped08 = ['node_modules/', 'dist/', 'data/', '*.sqlite', '*.sqlite-*', '.DS_Store', '.env', '.env.*', 'coverage/', '*.tgz', 'extensions/.papierkorb/', '', '# Editor- und Werkzeug-Ordner', '.idea/', '.vscode/', '.claude/', 'graphify-out/', 'docs/superpowers/', ''].join('\n');
+    for (const via of ['bekannt', 'manifest'] as const) {
+      const { updates, writeResult } = await withAudit();
+      const root = t!.ctx.config.projectDir;
+      const kept = path.join(t!.ctx.config.dataDir, 'updates', 'previous');
+      fs.mkdirSync(kept, { recursive: true });
+      const old = via === 'bekannt' ? shipped08 : 'node_modules/\nselbst gebaut, aber so mitgeliefert\n';
+      fs.writeFileSync(path.join(kept, '.gitignore'), old);
+      if (via === 'manifest') {
+        // Das Manifest der alten Installation nennt genau diesen Inhalt
+        fs.mkdirSync(path.join(kept, '.elysium'), { recursive: true });
+        const hash = crypto.createHash('sha256').update(old).digest('hex');
+        fs.writeFileSync(path.join(kept, '.elysium', 'manifest.json'), JSON.stringify({ version: '0.5.0', createdAt: '2026-01-01T00:00:00Z', files: { '.gitignore': hash } }));
+      }
+      fs.writeFileSync(path.join(root, '.gitignore'), 'neu mitgeliefert\n');
+      writeResult();
+      updates.report();
+      expect(fs.readFileSync(path.join(root, '.gitignore'), 'utf8'), via).toBe('neu mitgeliefert\n');
+      expect(fs.existsSync(path.join(kept, '.gitignore'))).toBe(false);
+      updates.close();
+      await t!.close();
+      t = undefined;
+    }
   });
 
   it('nach einer Rückkehr oder einem gescheiterten Update bleibt die .gitignore, wie sie ist', async () => {

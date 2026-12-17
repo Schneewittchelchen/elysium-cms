@@ -14,11 +14,16 @@
  * Bewusst nur Node-Bordmittel (`node:`): Der Wächter lädt nichts aus node_modules, hält also keine nativen Module
  * offen und läuft weiter, wenn die neue Version oder ihr node_modules kaputt ist.
  *
+ * Hat ein Update den Wächter selbst erneuert (`server/launcher.mjs` auf der Platte ist nicht mehr der geladene), übergibt
+ * er beim nächsten Neustart-Wunsch (Code 75) an den neuen: Er startet ihn als Kindprozess mit `--after-restart`, reicht
+ * Signale weiter und endet mit dessen Code. Der neue liest die Übergabe – so tauscht nie ein veralteter Wächter.
+ *
  * Aufbewahrt wird die alte Version in `data/updates/previous/`: die Dateien in ihrer Ordnerstruktur, `.version`
  * (Versionsnummer) und `.swap.json` (was wohin verschoben wurde – damit lässt sich jeder Stand zurückdrehen, auch ein
  * unterbrochener).
  */
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -167,22 +172,46 @@ function realPath(abs) {
 
 /**
  * Was der Wächter nie anfasst: Daten, `.env`, Git – egal, was in Übergabe oder Nebenordner steht. Auch keine Ordner,
- * die so etwas enthalten, und nichts, was über eine Verknüpfung im Datenordner landet. Groß-/Kleinschreibung zählt
- * hier bewusst nie (lieber eine Datei zu wenig tauschen als die Datenbank verschieben).
+ * die so etwas enthalten, und nichts, was über eine Verknüpfung dort landet (im Datenordner, in `.git`, auf einer
+ * `.env` – auch über eine Verknüpfung auf den Projektordner selbst). Groß-/Kleinschreibung zählt hier bewusst nie
+ * (lieber eine Datei zu wenig tauschen als die Datenbank verschieben).
  */
 function guardFor(root, env) {
   const data = dataDir(root, env);
   const realData = realPath(data);
+  const realRoot = realPath(root);
   const blocked = ['data', '.git'];
   const relData = path.relative(root, data).split(path.sep).join('/');
   if (relData && !relData.startsWith('..') && !path.isAbsolute(relData)) blocked.push(relData.toLowerCase());
-  return (rel) => {
+  /** Gesperrt nach dem Namen (relativer POSIX-Pfad im Projekt) */
+  const byName = (rel) => {
     const lower = rel.toLowerCase();
     if (/^\.env(\..*)?$/.test(lower.split('/')[0])) return true;
-    if (blocked.some((b) => lower === b || lower.startsWith(`${b}/`) || b.startsWith(`${lower}/`))) return true;
-    const real = realPath(path.join(root, rel));
-    return within(real, realData) || within(realData, real);
+    return blocked.some((b) => lower === b || lower.startsWith(`${b}/`) || b.startsWith(`${lower}/`));
   };
+  return (rel) => {
+    if (byName(rel)) return true;
+    const real = realPath(path.join(root, rel));
+    if (within(real, realData) || within(realData, real)) return true;
+    // Über Verknüpfungen aufgelöst noch einmal nach dem Namen prüfen – der Projektordner selbst ist nie eine Programmdatei
+    if (!within(real, realRoot)) return false;
+    const realRel = path.relative(realRoot, real).split(path.sep).join('/');
+    return !realRel || realRel.startsWith('..') || byName(realRel);
+  };
+}
+
+/**
+ * Der Nebenordner einer Update-Übergabe muss `data/updates/<version>/<Wurzel>` sein – auch nach dem Auflösen von
+ * Verknüpfungen. Sonst null: Dann wird nichts getauscht (eine untergeschobene Übergabe holt keine fremden Dateien herein).
+ */
+function stagedDirOf(root, env, handover) {
+  const work = workDirOf(root, env, handover);
+  if (!work || path.basename(work) !== handover.version) return null;
+  const staged = path.resolve(handover.staged);
+  const realUpdates = realPath(path.resolve(updatesDir(root, env)));
+  const realStaged = realPath(staged);
+  if (fold(path.dirname(path.dirname(realStaged))) !== fold(realUpdates) || path.basename(path.dirname(realStaged)) !== handover.version) return null;
+  return staged;
 }
 
 /** Datei oder Verknüpfung – Ordner werden nie als Ganzes verschoben (außer node_modules) */
@@ -192,6 +221,16 @@ const inModules = (rel) => rel.split('/').includes('node_modules');
 
 /** Gehört dem Nutzer, sobald es sie gibt: eigene Regeln (z. B. „secrets/“) bleiben, die mitgelieferte kommt nur, wenn keine da ist */
 const ownedOnceThere = (rel) => rel === '.gitignore';
+
+/** SHA-256 einer Datei – oder null, wenn es keine lesbare Datei ist */
+function hashFile(file) {
+  try {
+    if (!exists(file)?.isFile()) return null;
+    return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  } catch {
+    return null;
+  }
+}
 
 /** Verschieben; über Laufwerksgrenzen kopieren. Unter Windows kurz nachfassen, wenn ein Virenscanner die Datei hält. */
 function move(from, to) {
@@ -294,7 +333,8 @@ function checkOwnExtensions(root, stagedFiles, oldFiles, staged, guard) {
  */
 export function swap(root, handover, env = process.env) {
   root = path.resolve(root);
-  const staged = path.resolve(handover.staged);
+  const staged = stagedDirOf(root, env, handover);
+  if (!staged) throw new Error(`Nebenordner liegt nicht in ${path.join(updatesDir(root, env), String(handover.version))}: ${handover.staged}`);
   if (!fs.statSync(staged).isDirectory()) throw new Error(`Nebenordner fehlt: ${staged}`);
   const guard = guardFor(root, env);
   const previous = previousDir(root, env);
@@ -334,7 +374,11 @@ export function swap(root, handover, env = process.env) {
   const modulesOld = [...candidates].filter((rel) => !guard(rel) && exists(path.join(root, rel))?.isDirectory());
   const modulesNew = tree.modules.filter((rel) => candidates.has(rel) && !guard(rel));
 
-  const record = { version: handover.version, previousVersion: handover.previousVersion ?? null, state: 'swapping', moved, installed, modulesOld, modulesNew };
+  // Neu angelegte Dateien, die danach dem Nutzer gehören (.gitignore): Inhalt merken – eine Rückkehr nimmt sie nur
+  // wieder weg, solange sie unverändert sind
+  const owned = {};
+  for (const rel of installed) if (ownedOnceThere(rel)) owned[rel] = hashFile(path.join(staged, rel));
+  const record = { version: handover.version, previousVersion: handover.previousVersion ?? null, state: 'swapping', moved, installed, modulesOld, modulesNew, owned };
   remove(previous);
   fs.mkdirSync(previous, { recursive: true });
   writeJson(path.join(previous, RECORD), record);
@@ -369,9 +413,12 @@ export function restoreFiles(root, env = process.env) {
   const kept = (rel) => exists(path.join(previous, rel)) !== null;
   const moved = new Set(record.moved);
   const modulesOld = new Set(record.modulesOld);
+  const owned = raw.owned && typeof raw.owned === 'object' ? raw.owned : {};
 
   for (const rel of record.installed) {
     if (moved.has(rel) && !kept(rel)) continue;
+    // Vom Update neu angelegt und seitdem geändert (oder ohne gemerkten Inhalt): gehört jetzt dem Nutzer, bleibt liegen
+    if (ownedOnceThere(rel) && !moved.has(rel) && (typeof owned[rel] !== 'string' || hashFile(path.join(root, rel)) !== owned[rel])) continue;
     remove(path.join(root, rel));
     pruneEmptyDirs(root, rel);
   }
@@ -511,14 +558,18 @@ export async function run(opts = {}) {
   const say = opts.log ?? ((line, isError) => (isError ? console.error : console.log)(`[Wächter] ${line}`));
   const childEnv = { ...env, NODE_ENV: 'production', ELYSIUM_LAUNCHER: '1' };
   const handoverFile = () => path.join(updatesDir(root, env), 'handover.json');
+  // Der Wächter, wie er geladen wurde – hat ein Update die Datei ersetzt, übernimmt beim nächsten Neustart der neue
+  const launcherFile = opts.launcherFile ?? fileURLToPath(import.meta.url);
+  const loadedHash = hashFile(launcherFile);
+  const [handOffCommand, handOffArgs] = opts.handOffCommand ?? [process.execPath, [launcherFile, '--after-restart']];
   const resultFile = () => path.join(updatesDir(root, env), 'result.json');
 
   /** Laufender Prozess als { proc, done, exited } */
   let current = null;
   let stopping = null;
 
-  const launch = (cmd, cmdArgs) => {
-    const proc = spawn(cmd, cmdArgs, { cwd, env: childEnv, stdio });
+  const launch = (cmd, cmdArgs, { cwd: dir = cwd, env: childVars = childEnv } = {}) => {
+    const proc = spawn(cmd, cmdArgs, { cwd: dir, env: childVars, stdio });
     const child = { proc, exited: false, done: null };
     child.done = new Promise((resolve) => {
       proc.once('exit', (code, signal) => resolve({ code, signal }));
@@ -775,6 +826,22 @@ export async function run(opts = {}) {
     return child;
   };
 
+  /** Liegt ein anderer Wächter auf der Platte als der geladene? (unlesbar: nein – dann macht dieser weiter) */
+  const launcherReplaced = () => {
+    const now = hashFile(launcherFile);
+    return Boolean(loadedHash && now && now !== loadedHash);
+  };
+
+  /**
+   * An den neuen Wächter übergeben: als Kindprozess mit `--after-restart` (er liest die Übergabe wie nach Code 75).
+   * Prozess und Kennung bleiben (wichtig für systemd und pm2), Signale reicht `onSignal` weiter.
+   */
+  const handOff = () => {
+    say('Der Wächter wurde mit dem Update erneuert – der neue übernimmt …');
+    current = launch(handOffCommand, handOffArgs, { cwd: process.cwd(), env });
+    return current;
+  };
+
   /** Server hat mit 75 um Neustart gebeten */
   const restart = async () => {
     const { handover, problem, version } = readHandover(handoverFile());
@@ -823,7 +890,7 @@ export async function run(opts = {}) {
     }
     // Von der CLI vorbereitet und noch nicht getauscht (der eigene Tausch fehlt; eine ältere aufbewahrte Version
     // zählt nicht): jetzt einsetzen wie nach dem Neustart-Code – mit Prüfung und Rückfall
-    const work = workDirOf(root, env, handover);
+    const work = stagedDirOf(root, env, handover);
     if (handover.mode === 'update' && handover.prepared === true && work && fs.statSync(handover.staged, { throwIfNoEntry: false })?.isDirectory()) {
       say(`Setze die vorbereitete Version ${handover.version} ein …`);
       return update(handover);
@@ -836,10 +903,18 @@ export async function run(opts = {}) {
   };
 
   try {
-    let child = stopping ? finished() : await resume();
+    let child = stopping ? finished() : opts.afterRestart ? await restart() : await resume();
+    let handedOff = false;
     for (;;) {
       const exit = await child.done;
+      // Nach der Übergabe an den neuen Wächter zählt nur noch sein Ergebnis
+      if (handedOff) return exitCode(exit);
       if (stopping) return exit.code === RESTART_CODE ? 0 : exitCode(exit);
+      if (exit.code === RESTART_CODE && launcherReplaced()) {
+        child = handOff();
+        handedOff = true;
+        continue;
+      }
       if (exit.code !== RESTART_CODE) {
         say(`Elysium CMS wurde beendet (Code ${exitCode(exit)}).`, exitCode(exit) !== 0);
         return exitCode(exit);
@@ -868,7 +943,8 @@ function isMain() {
 }
 
 if (isMain()) {
-  run().then(
+  // `--after-restart`: Ein älterer Wächter hat übergeben, der Server hat schon um den Neustart gebeten
+  run({ afterRestart: process.argv.includes('--after-restart') }).then(
     (code) => process.exit(code),
     (err) => {
       console.error(`[Wächter] ${err?.stack ?? err}`);

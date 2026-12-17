@@ -110,6 +110,7 @@
  "Es ist keine vorherige Version aufbewahrt.": "没有保留之前的版本。",
  "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "更新前的备份已不存在。没有它，无法安全地恢复之前的版本。",
  "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "下载的更新不完整或已损坏。未做任何更改——请稍后再试。",
+ "Das Update ließ sich nicht als echtes Update von Elysium CMS bestätigen und wird deshalb nicht eingesetzt. Es wurde nichts verändert.": "无法确认此更新是 Elysium CMS 的正式更新，因此不会安装。未做任何更改。",
  "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "无法下载更新。未做任何更改——请稍后再试。",
  "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "服务器上的可用存储空间不足。未做任何更改。",
  "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "服务器上的可用存储空间不足：更新大约需要 {0}，可用 {1}。未做任何更改。",

@@ -110,6 +110,7 @@
  "Es ist keine vorherige Version aufbewahrt.": "Non è stata conservata nessuna versione precedente.",
  "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "Il backup di prima dell’aggiornamento non esiste più. Senza di esso la versione precedente non può essere ripristinata in modo sicuro.",
  "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "L’aggiornamento scaricato è incompleto o danneggiato. Non è stato modificato nulla – riprova più tardi.",
+ "Das Update ließ sich nicht als echtes Update von Elysium CMS bestätigen und wird deshalb nicht eingesetzt. Es wurde nichts verändert.": "Non è stato possibile confermare che l’aggiornamento sia un aggiornamento autentico di Elysium CMS, quindi non verrà installato. Non è stato modificato nulla.",
  "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "Non è stato possibile scaricare l’aggiornamento. Non è stato modificato nulla – riprova più tardi.",
  "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "Sul server non c’è abbastanza spazio libero. Non è stato modificato nulla.",
  "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "Sul server non c’è abbastanza spazio libero: l’aggiornamento richiede circa {0}, liberi sono {1}. Non è stato modificato nulla.",

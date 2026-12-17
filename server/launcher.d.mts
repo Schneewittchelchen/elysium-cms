@@ -4,7 +4,7 @@
 export type Handover = {
   mode: 'update' | 'rollback';
   version: string;
-  /** Absoluter Pfad zur vorbereiteten neuen Version (vollständiger Baum inkl. node_modules) */
+  /** Absoluter Pfad zur vorbereiteten neuen Version (vollständiger Baum inkl. node_modules) – nur gültig als `data/updates/<version>/<Wurzel>` */
   staged: string;
   /** Name der Sicherung von vor dem Update */
   backup?: string;
@@ -29,6 +29,8 @@ export type SwapRecord = {
   installed: string[];
   modulesOld: string[];
   modulesNew: string[];
+  /** SHA-256 neu angelegter Dateien, die danach dem Nutzer gehören (`.gitignore`) – eine Rückkehr entfernt sie nur unverändert */
+  owned?: Record<string, string | null>;
 };
 
 export type RunOptions = {
@@ -50,6 +52,12 @@ export type RunOptions = {
   signal?: AbortSignal;
   stdio?: 'inherit' | 'ignore' | 'pipe';
   log?: (line: string, isError?: boolean) => void;
+  /** Ein älterer Wächter hat übergeben: Beim Start gleich die Übergabe lesen wie nach Code 75 (`--after-restart`) */
+  afterRestart?: boolean;
+  /** Datei des Wächters, deren Austausch eine Übergabe auslöst (Standard: diese Datei) */
+  launcherFile?: string;
+  /** Befehl, der den neuen Wächter startet (Standard: `node <launcherFile> --after-restart`) */
+  handOffCommand?: [string, string[]];
 };
 
 export const RESTART_CODE: 75;

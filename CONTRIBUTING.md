@@ -75,7 +75,21 @@ The admin interface is written in **German** in the source code. A Vite plugin m
 
 ## Releasing
 
-For maintainers. New installations and the update assistant only pick up **published** GitHub releases that carry the release package (`elysium-cms-<version>.tar.gz`, its `.sha256` file and `manifest.json`).
+For maintainers. New installations and the update assistant only pick up **published** GitHub releases that carry the release package (`elysium-cms-<version>.tar.gz`, its `.sha256` file, `manifest.json` and its signature `manifest.json.sig`).
+
+**Once: the signing key.** From 0.9 on, installations only install updates whose `manifest.json` is signed with the release key. Create it once, before the first signed release:
+
+```bash
+# Private key OUTSIDE the repository (the script refuses paths inside it); public key goes to server/release-signing-key.pub
+node scripts/release-key.mjs ~/elysium-release-signing.key
+# Store the private key as a repository secret (Settings → Secrets and variables → Actions)
+gh secret set ELYSIUM_RELEASE_SIGNING_KEY < ~/elysium-release-signing.key
+# Commit the public key – every version ships it and checks the next update with it
+git add server/release-signing-key.pub
+git commit -m "Release signing key for verified updates"
+```
+
+Keep the private key in your password manager and delete the file afterwards. Without the secret, or with a secret that doesn't match the committed public key, the release workflow stops before publishing. If the key is ever lost or leaked, create a new pair, commit the new public key and release a version: installations accept it with the old key, and check every later update with the new one. A leaked key must be replaced at once, since whoever holds it can sign updates.
 
 1. **Bump the version** in the root `package.json` (SemVer, e.g. `0.6.0`, or `0.6.0-beta` for a pre-release). Commit it on `main`.
 2. **Tag the commit** with exactly that version, prefixed with `v`, and push the tag:
@@ -85,9 +99,9 @@ For maintainers. New installations and the update assistant only pick up **publi
    git push origin v0.6.0
    ```
 
-3. **The workflow builds the package** (`.github/workflows/release.yml`): it stops if tag and `package.json` don't match, runs `npm ci`, `npm test` and `npm run typecheck` (and stops if one fails), builds the admin interface, packs the release with `scripts/build-release.mjs` and attaches the three files to a **draft** release (marked as pre-release if the version has a suffix like `-beta`). To try the package locally: `node scripts/build-release.mjs out`.
+3. **The workflow builds the package** (`.github/workflows/release.yml`): it stops if tag and `package.json` don't match, runs `npm ci`, `npm test` and `npm run typecheck` (and stops if one fails), builds the admin interface, packs the release with `scripts/build-release.mjs`, signs `manifest.json` with `scripts/sign-release.mjs` and attaches the four files to a **draft** release (marked as pre-release if the version has a suffix like `-beta`). To try the package locally: `node scripts/build-release.mjs out`.
 
-   Building and testing run in a `build` job that can only read the repository (no npm package ever sees a token that can write releases). A separate `publish` job only downloads the built files and attaches them. It replaces files only on a **draft**: if the release is already published and has files, the workflow stops instead of overwriting them. Publish a new version to fix a published release. The actions are pinned to commit SHAs; update the SHA together with the version comment.
+   Building and testing run in a `build` job that can only read the repository (no npm package ever sees a token that can write releases). A separate `sign` job sees the secret `ELYSIUM_RELEASE_SIGNING_KEY`, installs nothing and only runs `scripts/sign-release.mjs`, which also checks the signature against `server/release-signing-key.pub`. A separate `publish` job only downloads the signed files and attaches them. It replaces files only on a **draft**: if the release is already published and has files, the workflow stops instead of overwriting them. Publish a new version to fix a published release. The actions are pinned to commit SHAs; update the SHA together with the version comment.
 4. **Write the release notes** in the draft. If updating needs attention from people running Elysium CMS (a changed setting, a removed feature, an extension API change), add a section:
 
    ```markdown

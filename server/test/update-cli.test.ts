@@ -47,6 +47,11 @@ const write = (file: string, content: string) => {
 const read = (file: string) => fs.readFileSync(file, 'utf8');
 const readJson = (file: string) => JSON.parse(read(file));
 const sha = (data: string | Buffer) => crypto.createHash('sha256').update(data).digest('hex');
+/** Wegwerf-Schlüsselpaar (Ed25519) nur für diese Tests */
+const TEST_KEY = (() => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  return { pub: publicKey.export({ type: 'spki', format: 'pem' }).toString(), priv: privateKey };
+})();
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -122,22 +127,29 @@ describe('CLI-Befehle (eigener Prozess)', () => {
 // ---------------------------------------------------------------------------------------------------------------
 // Ablauf über das Modul
 
-/** Release-Paket wie von scripts/build-release.mjs: Archiv mit einem Wurzelordner, Prüfsumme, Manifest */
+/** Release-Paket wie von scripts/build-release.mjs: Archiv mit einem Wurzelordner, Prüfsumme, Manifest – signiert mit dem Testschlüssel */
 function buildRelease(version: string, files: Record<string, string>) {
   const dir = tmp('elysium-update-cli-release-');
   const rootName = `elysium-cms-${version}`;
   for (const [rel, content] of Object.entries(files)) write(path.join(dir, rootName, rel), content);
   const tarball = `${rootName}.tar.gz`;
   execFileSync('tar', ['-czf', tarball, rootName], { cwd: dir, env: { ...process.env, COPYFILE_DISABLE: '1' } });
-  write(path.join(dir, `${tarball}.sha256`), `${sha(fs.readFileSync(path.join(dir, tarball)))}  ${tarball}\n`);
-  const manifest = { version, createdAt: '2026-12-01T10:00:00Z', files: Object.fromEntries(Object.entries(files).map(([rel, c]) => [rel, sha(c)])) };
+  const archiveHash = sha(fs.readFileSync(path.join(dir, tarball)));
+  write(path.join(dir, `${tarball}.sha256`), `${archiveHash}  ${tarball}\n`);
+  const manifest = {
+    version,
+    createdAt: '2026-12-01T10:00:00Z',
+    archive: { name: tarball, sha256: archiveHash },
+    files: Object.fromEntries(Object.entries(files).map(([rel, c]) => [rel, sha(c)])),
+  };
   write(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+  write(path.join(dir, 'manifest.json.sig'), `${crypto.sign(null, fs.readFileSync(path.join(dir, 'manifest.json')), TEST_KEY.priv).toString('base64')}\n`);
   return dir;
 }
 
 function feedRelease(version: string, body: string) {
   const base = `https://github.com/Schneewittchelchen/elysium-cms/releases/download/v${version}`;
-  const names = [`elysium-cms-${version}.tar.gz`, `elysium-cms-${version}.tar.gz.sha256`, 'manifest.json'];
+  const names = [`elysium-cms-${version}.tar.gz`, `elysium-cms-${version}.tar.gz.sha256`, 'manifest.json', 'manifest.json.sig'];
   return {
     tag_name: `v${version}`,
     name: `Elysium CMS ${version}`,
@@ -226,7 +238,15 @@ function setup(opts: { body?: string; brokenNext?: boolean; runner?: Partial<Upd
     return createContext(openDatabase(cfg.dbFile), cfg, Fastify({ logger: { level: 'silent' } }).log, {
       installed: state.installed,
       fetchReleases: opts.fetchReleases ?? (async () => [feedRelease(NEXT, opts.body ?? `Neu in ${NEXT}`)]),
-      updateRunner: { download, install: async () => {}, trial: async () => ({ ok: true, navigationOk: true, extensionErrors: [] }), freeBytes: () => 1e12, ...opts.runner, ...runner },
+      updateRunner: {
+        download,
+        install: async () => {},
+        trial: async () => ({ ok: true, navigationOk: true, extensionErrors: [] }),
+        freeBytes: () => 1e12,
+        publicKey: TEST_KEY.pub,
+        ...opts.runner,
+        ...runner,
+      },
     });
   };
   const run = async (args: string[], extra: Partial<UpdateCliOptions> = {}) => {
@@ -287,7 +307,7 @@ function setup(opts: { body?: string; brokenNext?: boolean; runner?: Partial<Upd
     await started.stop();
     state.installed = NEXT;
   };
-  return { project, dataDir, updates, config, state, run, inspect, npmStart, updateAndStart };
+  return { project, dataDir, updates, config, state, run, inspect, npmStart, updateAndStart, download };
 }
 
 describe('update (Ablauf)', () => {
@@ -411,13 +431,17 @@ describe('update (Ablauf)', () => {
   });
 
   it('Download beschädigt: Meldung des Update-Ablaufs, nichts vorbereitet, nichts liegen geblieben', async () => {
+    // Manifest und Signatur kommen an, das Archiv nicht vollständig
+    let real: ReturnType<typeof setup>['download'] | null = null;
     const s = setup({
       runner: {
-        download: async (_url, file) => {
-          fs.writeFileSync(file, file.endsWith('.sha256') ? `${'0'.repeat(64)}  x\n` : 'kaputt');
+        download: async (url, file) => {
+          if (file.endsWith('.tar.gz') || file.endsWith('.sha256')) fs.writeFileSync(file, file.endsWith('.sha256') ? `${'0'.repeat(64)}  x\n` : 'kaputt');
+          else await real!(url, file);
         },
       },
     });
+    real = s.download;
     const res = await s.run([]);
     expect(res.code).toBe(1);
     expect(res.out).toContain('unvollständig oder beschädigt');
@@ -425,6 +449,16 @@ describe('update (Ablauf)', () => {
     expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
     expect(fs.existsSync(path.join(s.updates, NEXT))).toBe(false);
     expect(s.inspect().backups.list()).toEqual([]);
+  });
+
+  it('Signatur passt nicht: verständliche Meldung, nichts vorbereitet', async () => {
+    const other = crypto.generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const s = setup({ runner: { publicKey: other } });
+    const res = await s.run([]);
+    expect(res.code).toBe(1);
+    expect(res.out).toContain('nicht als echtes Update von Elysium CMS bestätigen');
+    expect(fs.existsSync(path.join(s.updates, 'handover.json'))).toBe(false);
+    expect(fs.existsSync(path.join(s.updates, NEXT))).toBe(false);
   });
 
   it('Sicherung scheitert: keine halbe Übergabe, Nebenordner aufgeräumt', async () => {

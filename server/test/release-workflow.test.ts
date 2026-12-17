@@ -49,11 +49,27 @@ describe('Release-Workflow', () => {
   it('veröffentlicht in einem eigenen Job ohne npm und ohne Checkout', () => {
     const publish = code(job('publish'));
     expect(publish).not.toBe('');
-    expect(publish).toMatch(/needs:\s*build/);
+    // Veröffentlicht wird nur das signierte Paket
+    expect(publish).toMatch(/needs:\s*sign/);
+    expect(publish).toMatch(/name:\s*release-signed/);
     expect(publish).toMatch(/contents:\s*write/);
     expect(publish).toMatch(/actions\/download-artifact@/);
     expect(publish).not.toMatch(/\bnpm\b|\bnpx\b|\bnode\b/);
     expect(publish).not.toMatch(/actions\/checkout@|actions\/setup-node@/);
+  });
+
+  it('signiert das Manifest in einem eigenen Job: sieht das Secret, installiert nichts und darf nichts veröffentlichen', () => {
+    const sign = code(job('sign'));
+    expect(sign).not.toBe('');
+    expect(sign).toMatch(/needs:\s*build/);
+    expect(sign).toMatch(/permissions:\s*\n\s+contents:\s*read/);
+    expect(sign).not.toMatch(/contents:\s*write/);
+    expect(sign).toMatch(/persist-credentials:\s*false/);
+    expect(sign).toMatch(/ELYSIUM_RELEASE_SIGNING_KEY:\s*\$\{\{\s*secrets\.ELYSIUM_RELEASE_SIGNING_KEY\s*\}\}/);
+    expect(sign).toMatch(/node scripts\/sign-release\.mjs out/);
+    expect(sign).not.toMatch(/\bnpm\b|\bnpx\b|GH_TOKEN|github\.token/);
+    // Das Secret sieht nur dieser Job
+    for (const other of ['build', 'publish']) expect(code(job(other))).not.toMatch(/ELYSIUM_RELEASE_SIGNING_KEY/);
   });
 
   it('überschreibt keine Dateien eines bereits veröffentlichten Releases', () => {
