@@ -89,7 +89,17 @@ git add server/release-signing-key.pub
 git commit -m "Release signing key for verified updates"
 ```
 
-Keep the private key in your password manager and delete the file afterwards. Without the secret, or with a secret that doesn't match the committed public key, the release workflow stops before publishing. If the key is ever lost or leaked, create a new pair, commit the new public key and release a version: installations accept it with the old key, and check every later update with the new one. A leaked key must be replaced at once, since whoever holds it can sign updates.
+Keep the private key in your password manager **and** in an offline backup (for example on a USB stick in a safe), then delete the file. Installations check every update with the public key their own version shipped. So the workflow checks the signature against the public key of the **previous release tag** (the highest lower version; the release before 0.9 has none, then the key of the release itself counts). Without the secret, or with a secret those installations would reject, the release workflow stops before publishing.
+
+**Changing the key** (planned, or because it leaked – a leaked key must be replaced at once, since whoever holds it can sign updates):
+
+1. Create a new pair with `node scripts/release-key.mjs` and commit the new `server/release-signing-key.pub`.
+2. Release the next version **still signed with the old key**: leave the secret as it is. Installations accept this version with the old key and from then on check updates with the new one. The workflow log says "Schlüsselwechsel".
+3. Only then replace the secret with the new private key: `gh secret set ELYSIUM_RELEASE_SIGNING_KEY < new.key`. Every later release is signed with the new key.
+
+Installations that skip the release from step 2 still know only the old key and reject later updates; leave some time before the next release. They have to update once by hand (see *Installed before the update assistant* in [Updating](docs/en/updating.md)).
+
+**A lost private key cannot be replaced this way.** Without it no release can carry the new key to the installations: every installation stays on its version and has to update once by hand. That is why the offline backup matters. To publish anyway, sign with `node scripts/sign-release.mjs out --previous none` (it then checks only against the key of the release itself) and attach the files to the release by hand.
 
 1. **Bump the version** in the root `package.json` (SemVer, e.g. `0.6.0`, or `0.6.0-beta` for a pre-release). Commit it on `main`.
 2. **Tag the commit** with exactly that version, prefixed with `v`, and push the tag:
@@ -101,7 +111,7 @@ Keep the private key in your password manager and delete the file afterwards. Wi
 
 3. **The workflow builds the package** (`.github/workflows/release.yml`): it stops if tag and `package.json` don't match, runs `npm ci`, `npm test` and `npm run typecheck` (and stops if one fails), builds the admin interface, packs the release with `scripts/build-release.mjs`, signs `manifest.json` with `scripts/sign-release.mjs` and attaches the four files to a **draft** release (marked as pre-release if the version has a suffix like `-beta`). To try the package locally: `node scripts/build-release.mjs out`.
 
-   Building and testing run in a `build` job that can only read the repository (no npm package ever sees a token that can write releases). A separate `sign` job sees the secret `ELYSIUM_RELEASE_SIGNING_KEY`, installs nothing and only runs `scripts/sign-release.mjs`, which also checks the signature against `server/release-signing-key.pub`. A separate `publish` job only downloads the signed files and attaches them. It replaces files only on a **draft**: if the release is already published and has files, the workflow stops instead of overwriting them. Publish a new version to fix a published release. The actions are pinned to commit SHAs; update the SHA together with the version comment.
+   Building and testing run in a `build` job that can only read the repository (no npm package ever sees a token that can write releases). A separate `sign` job sees the secret `ELYSIUM_RELEASE_SIGNING_KEY`, installs nothing and only runs `scripts/sign-release.mjs`, which also checks the signature against the public key of the previous release tag (or `server/release-signing-key.pub` if that release has none). The `sign` job checks out the full history, because it needs the tags. A separate `publish` job only downloads the signed files and attaches them. It replaces files only on a **draft**: if the release is already published and has files, the workflow stops instead of overwriting them. Publish a new version to fix a published release. The actions are pinned to commit SHAs; update the SHA together with the version comment.
 4. **Write the release notes** in the draft. If updating needs attention from people running Elysium CMS (a changed setting, a removed feature, an extension API change), add a section:
 
    ```markdown

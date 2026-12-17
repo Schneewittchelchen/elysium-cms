@@ -67,6 +67,8 @@ describe('Release-Workflow', () => {
     expect(sign).toMatch(/persist-credentials:\s*false/);
     expect(sign).toMatch(/ELYSIUM_RELEASE_SIGNING_KEY:\s*\$\{\{\s*secrets\.ELYSIUM_RELEASE_SIGNING_KEY\s*\}\}/);
     expect(sign).toMatch(/node scripts\/sign-release\.mjs out/);
+    // Geprüft wird gegen den Schlüssel des vorigen Releases – dafür braucht der Job alle Tags (kein flacher Klon)
+    expect(sign).toMatch(/fetch-depth:\s*0/);
     expect(sign).not.toMatch(/\bnpm\b|\bnpx\b|GH_TOKEN|github\.token/);
     // Das Secret sieht nur dieser Job
     for (const other of ['build', 'publish']) expect(code(job(other))).not.toMatch(/ELYSIUM_RELEASE_SIGNING_KEY/);

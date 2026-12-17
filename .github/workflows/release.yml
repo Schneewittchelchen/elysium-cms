@@ -4,7 +4,9 @@
 # - build: installiert, testet und baut nur mit Leserecht; der Token wird nicht in .git/config
 #   gespeichert. Das fertige Paket geht als Workflow-Artefakt weiter.
 # - sign: signiert manifest.json mit dem privaten Ed25519-Schlüssel aus dem Secret
-#   ELYSIUM_RELEASE_SIGNING_KEY (nur Node-Bordmittel, kein npm) und prüft die Signatur gegen
+#   ELYSIUM_RELEASE_SIGNING_KEY (nur Node-Bordmittel, kein npm) und prüft die Signatur gegen den
+#   öffentlichen Schlüssel des vorigen Release-Tags – mit dem prüfen die Installationen das Update
+#   (bei einem Schlüsselwechsel also noch der alte). Hat das vorige Release keinen, gegen
 #   server/release-signing-key.pub. Fehlt das Secret oder passt es nicht, wird nichts veröffentlicht.
 # - publish: lädt nur das signierte Artefakt herunter und ruft gh auf (kein Checkout, kein npm).
 # Die Actions sind an feste Commits gebunden (Kommentar: zugehörige Version).
@@ -64,6 +66,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          # Alle Tags: Geprüft wird gegen den öffentlichen Schlüssel des vorigen Releases
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -72,7 +76,8 @@ jobs:
         with:
           name: release
           path: out
-      # Installationen ab 0.9 setzen nur Updates ein, deren Manifest zu ihrem öffentlichen Schlüssel passt
+      # Installationen ab 0.9 setzen nur Updates ein, deren Manifest zu ihrem öffentlichen Schlüssel passt –
+      # dem ihrer Version, also dem des vorigen Releases
       - name: Manifest signieren
         env:
           ELYSIUM_RELEASE_SIGNING_KEY: ${{ secrets.ELYSIUM_RELEASE_SIGNING_KEY }}

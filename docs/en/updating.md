@@ -1,7 +1,7 @@
 ---
 title: Updating
 description: Update Elysium CMS with one click in the admin, from the terminal or with Docker – with a trial run, a backup and an automatic way back.
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 ## Update with one click
@@ -32,6 +32,7 @@ From 0.9 on, every release is signed. The release workflow signs `manifest.json`
 - If `server/release-signing-key.pub` is missing, Elysium CMS installs no updates at all (it fails closed). Put the file back from the release package of your version.
 - The update from 0.8 to 0.9 is not checked yet: 0.8 does not know signatures. Every update after 0.9 is.
 - `npm run cli -- update` checks the same way.
+- When the maintainers change the key, the release that brings the new key is still signed with the old one, so your installation accepts it and checks later updates with the new key. If your installation skips that release and the next one is already signed with the new key, the update stops with the message above: update once by hand as described under [Installed before the update assistant](#installed-before-the-update-assistant-0-5-x-or-older).
 
 ### Going back
 
