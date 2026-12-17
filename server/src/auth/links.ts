@@ -10,6 +10,15 @@ export type LinkKind = 'reset' | 'invite';
 
 /** Gültigkeit: Zurücksetzen eine Stunde, Einladung 7 Tage */
 export const LINK_LIFETIME_MS: Record<LinkKind, number> = { reset: 60 * 60_000, invite: 7 * 24 * 60 * 60_000 };
+/**
+ * Adresse für die Mail: `<basis>/admin/reset#token=…` bzw. `/admin/invite#token=…`. Das Token steht hinter „#“ – der
+ * Browser schickt es nie an den Server (Log, Proxy) und nie als Referer; die Seite liest es selbst und schickt es im
+ * Inhalt einer POST-Anfrage. Links aus älteren Mails (`?token=…`) nimmt die Seite weiter an.
+ */
+export function linkUrl(base: string, kind: LinkKind, token: string): string {
+  return `${base}/admin/${kind}#token=${token}`;
+}
+
 /** Platzhalter im Passwort-Feld eingeladener Konten – kein scrypt-Hash, passt also nie */
 export const INVITED_PASSWORD = '!invited';
 

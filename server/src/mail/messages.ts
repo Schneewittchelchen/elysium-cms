@@ -107,7 +107,7 @@ function both(t: ReturnType<typeof translator>, de: string, vars: Vars = {}) {
   return { text: t.text(de, vars), html: t.html(de, vars) };
 }
 
-/** „Passwort vergessen“: Link `<basis>/admin/reset?token=…`, gültig eine Stunde */
+/** „Passwort vergessen“: Link `<basis>/admin/reset#token=…`, gültig eine Stunde */
 export function resetMail(p: { lang: MailLang; to: string; name: string; siteName: string; url: string }): OutgoingMail {
   const t = translator(p.lang);
   const vars = { name: p.name, site: p.siteName };
@@ -120,7 +120,7 @@ export function resetMail(p: { lang: MailLang; to: string; name: string; siteNam
   });
 }
 
-/** Einladung: Link `<basis>/admin/invite?token=…`, gültig 7 Tage; bei deaktivierten Konten mit Hinweis auf die Freischaltung */
+/** Einladung: Link `<basis>/admin/invite#token=…`, gültig 7 Tage; bei deaktivierten Konten mit Hinweis auf die Freischaltung */
 export function inviteMail(p: {
   lang: MailLang;
   to: string;

@@ -31,9 +31,11 @@ interface LinkInfo {
 const route = useRoute();
 const router = useRouter();
 
-// Das Token kommt sofort aus der Adressleiste (und damit aus Verlauf, Lesezeichen und Referer). Damit ein Neuladen
-// (oder ein Handy, das den Tab wiederherstellt) nicht „abgelaufen“ zeigt, merkt sich nur dieser Tab das Token – bis
-// das Passwort gesetzt ist oder der Server den Link nicht mehr kennt.
+// Das Token steht hinter „#“ (`/admin/reset#token=…`) – der Browser schickt es nie an den Server. Links aus älteren
+// Mails tragen es noch als `?token=…`: Die gelten bis zu ihrem Ablauf weiter. Beides kommt sofort aus der Adressleiste
+// (und damit aus Verlauf, Lesezeichen und Referer); zum Server geht das Token nur im Inhalt einer POST-Anfrage. Damit
+// ein Neuladen (oder ein Handy, das den Tab wiederherstellt) nicht „abgelaufen“ zeigt, merkt sich nur dieser Tab das
+// Token – bis das Passwort gesetzt ist oder der Server den Link nicht mehr kennt.
 const TOKEN_KEY = `elysium:link-token:${String(route.name)}`;
 function remembered(): string {
   try {
@@ -50,10 +52,12 @@ function remember(value: string | null) {
     /* ohne Speicher: dann eben nur bis zum Neuladen */
   }
 }
+const fromHash = new URLSearchParams(route.hash.replace(/^#/, '')).get('token') ?? '';
 const fromQuery = typeof route.query.token === 'string' ? route.query.token : '';
-const token = fromQuery || remembered();
-if (fromQuery) remember(fromQuery);
-if ('token' in route.query) router.replace({ query: {} });
+const fromAddress = fromHash || fromQuery;
+const token = fromAddress || remembered();
+if (fromAddress) remember(fromAddress);
+if ('token' in route.query || route.hash) router.replace({ query: {}, hash: '' });
 
 // Solange die Seite offen ist, schickt der Browser keine Herkunft mit – falls doch einmal ein Link nach außen geht
 const referrer = document.createElement('meta');
@@ -74,7 +78,7 @@ let done = false;
 async function load() {
   if (!token) return void (state.value = 'gone');
   try {
-    const fresh = await http.get<LinkInfo>(`/api/auth/link?token=${encodeURIComponent(token)}`);
+    const fresh = await http.post<LinkInfo>('/api/auth/link/info', { token });
     // Die Seite in der Sprache der Mail – nur, solange sich der Browser noch keine Sprache gemerkt hat. Die Wahl wird
     // gespeichert, bevor die Seite neu lädt: Danach (und auf der Anmeldeseite) gilt sie, ein zweites Neuladen gibt es nicht.
     // Das Token übersteht das Neuladen (sessionStorage).
@@ -164,7 +168,7 @@ async function submit() {
 
 async function reloadChallenge() {
   try {
-    const fresh = await http.get<LinkInfo>(`/api/auth/link?token=${encodeURIComponent(token)}`);
+    const fresh = await http.post<LinkInfo>('/api/auth/link/info', { token });
     if (!done) info.value = fresh;
   } catch (err) {
     if (!done && err instanceof ApiError && err.status === 410) {
