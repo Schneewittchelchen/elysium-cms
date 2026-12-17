@@ -969,21 +969,29 @@ describe('Formulare: Schutz vor einer Flut von Einsendungen', () => {
     expect((await submit(elementId, GOOD, '198.51.100.34')).statusCode).toBe(429);
   });
 
-  it('one sender cannot block a form: at most 5 accepted submissions per sender and hour', async () => {
+  it('one sender cannot block a form: at most 20 accepted submissions per sender and hour', async () => {
     const { elementId } = await setup();
-    const codes: number[] = [];
-    for (let i = 0; i < 5; i++) codes.push((await submit(elementId, { ...GOOD, values: ['Max', `m${i}@example.com`, '', true] }, '198.51.100.35')).statusCode);
-    expect(codes).toEqual([200, 200, 200, 200, 200]);
-    const sixth = await submit(elementId, GOOD, '198.51.100.35');
-    expect(sixth.statusCode).toBe(429);
-    expect(sixth.json()).toEqual({ error: 'RATE_LIMITED', message: 'Von dir sind in der letzten Stunde schon einige Nachrichten angekommen. Bitte versuche es später noch einmal.' });
-    expect(Number(sixth.headers['retry-after'])).toBeGreaterThan(60);
-    // Englisch: eigener Absender (sonst greift vorher das Limit je Minute)
-    for (let i = 0; i < 5; i++) await submit(elementId, GOOD, '198.51.100.39');
-    expect((await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.39')).json().message).toBe('We have already received several messages from you in the last hour. Please try again later.');
-    expect(count()).toBe(10);
-    // Andere Absender kommen weiter durch – das Formular ist nicht blockiert
-    expect((await submit(elementId, GOOD, '198.51.100.36')).statusCode).toBe(200);
+    // Das Limit je Minute (6 Versuche) zurücksetzen, damit hier nur das je Stunde zählt
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const codes: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        if (i % 5 === 0) vi.setSystemTime(Date.now() + 61_000);
+        codes.push((await submit(elementId, { ...GOOD, values: ['Max', `m${i}@example.com`, '', true] }, '198.51.100.35')).statusCode);
+      }
+      expect(codes.every((c) => c === 200)).toBe(true);
+      vi.setSystemTime(Date.now() + 61_000);
+      const over = await submit(elementId, GOOD, '198.51.100.35');
+      expect(over.statusCode).toBe(429);
+      expect(over.json()).toEqual({ error: 'RATE_LIMITED', message: 'Von dir sind in der letzten Stunde schon einige Nachrichten angekommen. Bitte versuche es später noch einmal.' });
+      expect(Number(over.headers['retry-after'])).toBeGreaterThan(60);
+      expect((await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.35')).json().message).toBe('We have already received several messages from you in the last hour. Please try again later.');
+      expect(count()).toBe(20);
+      // Andere Absender kommen weiter durch – das Formular ist nicht blockiert
+      expect((await submit(elementId, GOOD, '198.51.100.36')).statusCode).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('suspected spam does not count toward the caps per form and overall', async () => {

@@ -50,10 +50,11 @@ const MAX_RECIPIENT_FIELDS = 100;
  * Wachstum. Einsendungen mit Spamverdacht zählen dafür nicht – Werbung soll echte Nachrichten nicht aussperren.
  * Gespeichert bleiben höchstens 5000 Einsendungen – darüber fallen die ältesten weg (sie sind längst gemailt bzw.
  * gelesen; die neuen sind die, auf die jemand wartet).
- * Je Absender: 6 Versuche in der Minute (auch fehlerhafte) und 5 angenommene Einsendungen in der Stunde – weit unter
- * dem Limit je Formular, damit ein einzelner Absender kein Formular für alle anderen sperren kann.
+ * Je Absender: 6 Versuche in der Minute (auch fehlerhafte) und 20 angenommene Einsendungen in der Stunde – genug für
+ * viele Besucher hinter einer Adresse (Büro, WLAN einer Veranstaltung), aber weit unter dem Limit je Formular, damit
+ * ein einzelner Absender kein Formular für alle anderen sperren kann.
  */
-const LIMITS = { perFormHour: 100, allHour: 500, keep: 5000, perVisitorMinute: 6, perVisitorHour: 5 } as const;
+const LIMITS = { perFormHour: 100, allHour: 500, keep: 5000, perVisitorMinute: 6, perVisitorHour: 20 } as const;
 /** So viele Einsendungen zeigt eine Seite der Liste */
 const PAGE_SIZE = 50;
 /** Sieht nach Werbung aus: Links als HTML oder BBCode – oder drei und mehr Links in einer Einsendung */

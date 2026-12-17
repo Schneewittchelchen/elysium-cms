@@ -111,7 +111,7 @@ The starters do the same with `submitForm(config, elementId, { values, website, 
 | `400` | `{ "error": "BAD_REQUEST", "message": "…" }` | `elapsedMs` is missing |
 | `401` | `{ "error": "TOKEN_REQUIRED", "message": "…" }` | Delivery is not public and the request has no API token – see [Sites without public delivery](#sites-without-public-delivery) |
 | `404` | `{ "error": "NOT_FOUND", "message": "…" }` | No such form element, or it is not public: hidden, outside its period, on an unpublished page, or its form is not published |
-| `429` | `{ "error": "RATE_LIMITED", "message": "…" }` | More than 6 attempts per minute, or more than 5 accepted submissions per hour, from the same sender |
+| `429` | `{ "error": "RATE_LIMITED", "message": "…" }` | More than 6 attempts per minute, or more than 20 accepted submissions per hour, from the same sender |
 | `429` | `{ "error": "TOO_MANY_SUBMISSIONS", "message": "…" }` | The form has had 100 submissions in the last hour, or all forms together 500 (suspected spam does not count) |
 
 The messages come from the server, in German or English (see `lang` above), and are written for visitors. Show `fields` next to the matching inputs and `message` above the form. Both `429` answers carry a `Retry-After` header.
@@ -127,7 +127,7 @@ No captcha. These things keep automated submissions out:
 
 - **Hidden field:** if `website` is filled in, Elysium CMS answers as if all went well and stores nothing.
 - **Minimum time:** if `elapsedMs` is below 1.5 seconds, the same happens. If `elapsedMs` is missing completely, the answer is `400`, so a website that forgets it notices.
-- **Rate limits per sender:** at most 6 attempts per minute (failed ones included) and 5 accepted submissions per hour. A single sender cannot use up the limit of a form for everybody else.
+- **Rate limits per sender:** at most 6 attempts per minute (failed ones included) and 20 accepted submissions per hour – enough for many visitors behind one address (an office, the Wi-Fi at an event), while a single sender cannot use up the limit of a form for everybody else.
 - **Limits per hour:** at most 100 submissions per form and 500 for all forms together, so that real rushes such as event sign-ups still get through. Submissions marked as suspected spam do not count. Above that, visitors get a friendly "please try again in an hour". These limits only bite during a flood from many senders. They need no setting.
 - **At most 5,000 stored submissions:** above that, the oldest are deleted as new ones arrive.
 - **Suspected spam:** a submission with link markup (`<a href…>`, `[url]`) or three or more links is stored but marked *Spamverdacht* (suspected spam). It sends no email, so advertising cannot use up the hourly email limit, and it does not count as new.
