@@ -461,7 +461,7 @@ Details: [Content model](https://schneewittchelchen.github.io/elysium-cms/docs/c
 - **Publications:** put several pages and records live together, now or at a set date, all or nothing.
 - **Locked while scheduled:** pages and records in a scheduled publication can only be changed by people who may publish.
 - **Drafts in the preview** with a Preview token and `?preview=1`.
-- **Several websites** (Live, Staging, Dev) with a **View** button per page and their addresses in `site.frontends`.
+- **Several websites** (Live, Staging, Dev) with a **View** button per page; their addresses stay in the admin and are not part of public responses.
 - **Public or token-only delivery,** with configurable CORS origins.
 - **Live updates:** visitors' pages learn about publications through Server-Sent Events (`live.js`).
 - **Webhooks** for build hooks and cache purges, signed and retried.
@@ -753,7 +753,6 @@ One request returns the page, its elements and the navigation:
 {
   "site": {
     "name": "My website",
-    "frontends": [{ "name": "Live", "url": "https://www.example.com" }],
     "languages": [{ "code": "en", "name": "English" }],
     "defaultLanguage": "en"
   },
@@ -1599,7 +1598,7 @@ A **publication** collects pages and records that should go live together, for e
 
 ## Quality check
 
-**Quality check** goes through all pages in your page area and lists what should be fixed before publishing: links to deleted or unpublished pages, empty required fields, forgotten placeholder texts, images without alt text, missing SEO details, published pages without content, missing translations and changes that have been unpublished for more than two weeks. It checks the working copy. External links are requested on demand (at most 80 per run).
+**Quality check** goes through all pages in your page area and lists what should be fixed before publishing: links to deleted or unpublished pages, empty required fields, forgotten placeholder texts, images without alt text, missing SEO details, published pages without content, missing translations and changes that have been unpublished for more than two weeks. It checks the working copy. People who may edit pages can have external links requested on demand (at most 80 per run, 10 runs per person and hour); the result only says whether a link works.
 
 ---
 
@@ -1636,7 +1635,7 @@ Custom roles are built from single permissions. When you edit a role, the dialog
 | View pages | `pages.view` | See pages, records, templates, publications, quality check and trash |
 | Create pages | `pages.create` | Create pages |
 | Edit pages & content | `pages.edit` | Change content, properties and translations |
-| Publish pages | `pages.publish` | Put pages live, unpublish them, edit global blocks, change environments |
+| Publish pages | `pages.publish` | Put pages live, unpublish them, edit global blocks, change environments, change the address of folders and of pages with published subpages |
 | Delete pages | `pages.delete` | Move pages to the trash |
 | Create, edit & delete records | `records.edit` | Work on records |
 | Publish records | `records.publish` | Put records live; delete or unpublish published records |
@@ -1663,6 +1662,7 @@ A role can be limited to subtrees of the page tree, for example "the careers tea
 A person is limited only if every role that gives them page permissions has a page area; their area is then the combination of these areas. For people who are limited:
 
 - The page tree shows only their areas. The quality check, comments, redirects and the lists on the overview only cover pages from their areas.
+- Their own redirects can only point to a page in their areas, never to a free address (such as another website).
 - They cannot change the home page and cannot create Preview tokens. Their Agent tokens carry the same limit.
 - Templates they save from their area are visible only to themselves, to unrestricted people and to others whose area contains the source page.
 - Global blocks that only stand on unpublished pages outside their area are locked for them.
@@ -2858,7 +2858,7 @@ After the restart, Elysium CMS is unreachable for about a minute. The new versio
 
 ### Going back
 
-The previous version is kept. Under **Settings → Update**, **Back to …** returns to it by hand. Your content stays as it is – unless the update changed the structure of the database. Then the backup from before the update is restored too, and everything changed since then is lost; the dialog tells you so before you confirm.
+The previous version is kept. Under **Settings → Update**, **Back to …** returns to it by hand. Your content stays as it is – unless the update changed the structure of the database. Then the backup from before the update is restored too, and everything changed since then is lost; the dialog tells you so before you confirm. Because of that, only administrators (all permissions) can start a return that restores the database; **Manage settings** is enough for one that leaves the database alone.
 
 ### Requirements
 
@@ -3061,7 +3061,7 @@ Notes:
 - IDs are assigned anew; links between pages and images in the content are rewritten automatically.
 - Global blocks do not come along. Elements that pointed to a block arrive as ordinary elements with the block's last content.
 - If a translated address is already taken (for example when you add your own export again), the imported translation gets a free address and becomes a draft. The result says how many.
-- An import file is treated as untrusted: everything in it goes through the same checks as a normal save.
+- An import file is treated as untrusted: everything in it goes through the same checks as a normal save. Each file inside may be at most 25 MB, like an upload.
 - Users, roles and settings are not part of an export.
 - Export and import need all the permissions involved and access to the whole page tree.
 
@@ -3118,7 +3118,7 @@ Elysium CMS comes with a set of protections that need no configuration. A few th
 
 ## Permissions and page areas
 
-- **Permissions** are checked on the server on every request, with protection against privilege escalation; see [Roles and permissions](https://schneewittchelchen.github.io/elysium-cms/docs/roles-and-permissions/). Only people who may publish decide what becomes public – this includes turning published pages into folders or moving them into other areas. Preview tokens, which show drafts, require permission to read pages.
+- **Permissions** are checked on the server on every request, with protection against privilege escalation; see [Roles and permissions](https://schneewittchelchen.github.io/elysium-cms/docs/roles-and-permissions/). Only people who may publish decide what becomes public – this includes turning published pages into folders, moving them into other areas and changing the address of a folder (it is part of the address of every page below it). Preview tokens, which show drafts, require permission to read pages.
 - **Page areas apply everywhere.** People limited to parts of the page tree cannot change the home page, see only published pages outside their area in the preview search, and can change a role only if they could edit every person with that role directly. The limit cannot be shed: changing or deleting roles and managing accounts works only as long as nobody – yourself included – ends up with a larger area than your own. Titles of pages outside the area appear neither in the quality check nor in the visitor statistics while the page is not public. The page tree is at most 60 levels deep.
 - **Preview tokens** work only as long as the account that created them could see all drafts itself: active, with the permission **View pages** and without a limit to page areas. Otherwise its tokens no longer show drafts; create a new one.
 - **AI agents (MCP)** need an agent token. An agent has exactly the permissions of the account behind the token, and every check runs through the same routes as in the admin interface. Web pages from other addresses are rejected. See [MCP](https://schneewittchelchen.github.io/elysium-cms/docs/mcp/).
@@ -3131,7 +3131,7 @@ Elysium CMS comes with a set of protections that need no configuration. A few th
 
 - **CSRF protection:** admin requests that change something need the header `X-Requested-With: elysium`, which other websites cannot set without a CORS permission.
 - **Admin API only for signed-in users:** requests without a session are rejected before their body is even read.
-- **HTTP headers** through Helmet (Content Security Policy, `frame-ancestors 'none'` and more). CORS applies only to the delivery API, never to the admin API.
+- **HTTP headers** through Helmet (Content Security Policy, `frame-ancestors 'none'` and more), plus a `Permissions-Policy` that turns off camera, microphone, location, payment and USB. Error responses for malformed addresses carry the same headers. CORS applies only to the delivery API, never to the admin API.
 - **Caching:** responses that use a token or session are sent as `private, no-store` with `Vary: Authorization, Cookie`, so nothing protected ends up in a CDN.
 - **Slow requests:** requests whose body does not arrive completely within five minutes are ended.
 - **Outgoing requests** (webhooks, notifications from extensions through `ctx.post`) cannot reach internal addresses in production. The check applies to the address the connection is actually made to, including IPv6 notations with an embedded IPv4 address, and redirects are not followed. Extensions should use `ctx.post` instead of `fetch` for addresses that can be set in the admin.
@@ -3225,6 +3225,8 @@ The tables below list which endpoint takes which of these.
 
 Cross-origin requests may only send the headers `Authorization` and `Content-Type`, so browsers on another origin should use `?env=` instead of the header.
 
+> **Note:** `?env=` and `X-Elysium-Env` select content, they do not protect it. Anyone who knows or guesses an environment name (such as `Staging`) can fetch the pages and elements limited to it. Keep confidential content as a draft, or turn off **Publicly available** under **Settings → General** so that every request needs a Delivery token. The addresses of your websites are not part of public responses.
+
 ## Pages
 
 | Method and path | Parameters | Returns |
@@ -3237,7 +3239,7 @@ Cross-origin requests may only send the headers `Authorization` and `Content-Typ
 
 **Page responses** have the shape `{ site, page, navigation? }`:
 
-- `site`: `name`, `frontends` (`name`, `url`), `languages` (`code`, `name`), `defaultLanguage`.
+- `site`: `name`, `languages` (`code`, `name`), `defaultLanguage`. The addresses of your websites (**Settings → Websites**) are not included: they would tell every visitor where your staging or development site runs.
 - `page`: `id`, `title`, `slug`, `path`, `lang`, `alternates` (`lang`, `path`), `kind` (`page` or `link`), `status`, `meta` (`seoTitle`, `seoDescription`, `noIndex`, `ogImage`, `navTitle`, and `url`, `newTab` for pages of the kind "link"), `publishedAt`, `updatedAt`, `breadcrumbs`, `children`, `elements`.
 - `elements`: `id`, `type`, `data`, and `anchor` if set.
 - `navigation`: only while **Include navigation** is on under **Settings → Delivery**.
@@ -3345,7 +3347,7 @@ data: {"event":"publish","pageId":6,"path":"/contact"}
 - `event` is one of `publish`, `unpublish`, `update`, `move` and `delete`. Changes to drafts are not reported.
 - `pageId` and `path` are `null` when visitors cannot see the page (for example, it is scheduled for later or sits below a draft).
 - The stream exists only while delivery is public; otherwise it answers `403 FORBIDDEN`. It needs no token.
-- Each client may keep 8 connections, the server 500 in total. Beyond that the answer is `429` with `Retry-After: 30`.
+- Each client (IPv4 address or IPv6 /64 network) may keep 8 connections, an IPv6 /48 network 32, the server 500 in total. Beyond that the answer is `429` with `Retry-After: 30`.
 - The server sends a keep-alive comment every 25 seconds and asks clients to reconnect after 5 seconds.
 
 ## Visitor statistics
@@ -3359,8 +3361,8 @@ data: {"event":"publish","pageId":6,"path":"/contact"}
 | `p` | Path of the page view (1–600 characters) |
 | `r` | Referrer host or URL (at most 300 characters) |
 | `w` | Window width in pixels (0–20000) |
-| `c` | Campaign name (at most 200 characters) |
-| `e` | Name of an event (1–200 characters); a body with `e` counts as an event, not a page view |
+| `c` | Campaign name (at most 200 characters, without `<` or `>`) |
+| `e` | Name of an event (1–200 characters, without `<` or `>`); a body with `e` counts as an event, not a page view |
 
 It needs no token and no CORS approval. Each client may send 120 reports per minute.
 
