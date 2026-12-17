@@ -33,6 +33,8 @@ describe('TypeScript-Typen und Vue-Gerüst', () => {
     expect(types).toContain('export interface TextImageData {');
     expect(types).toContain("imagePosition: \"left\" | \"right\" | null;");
     expect(types).toContain("'text-image': TextImageData;".replace(/'/g, '"'));
+    // site.frontends bleibt im Typ (immer leer, veraltet) – Frontends, die es lesen, kompilieren weiter
+    expect(types).toMatch(/@deprecated[^\n]*\n\s*frontends: \{ name: string; url: string \}\[\];/);
 
     // Eine echte Seite aus der Auslieferung muss ohne Typfehler in die erzeugten Typen passen …
     const page = (await t.req({ method: 'GET', url: '/page' })).body;

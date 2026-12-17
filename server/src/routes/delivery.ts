@@ -1,9 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
-import { now } from '../db/connection';
 import { sha256 } from '../lib/crypto';
-import { loadAuthUser } from '../auth/session';
+import { checkApiToken } from '../auth/api-tokens';
 import { HttpError, notFound } from '../lib/errors';
 import { normalizePath, type DeliveryOptions } from '../content/delivery';
 import { generateTypes } from '../content/typegen';
@@ -41,42 +40,21 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     return payload;
   });
 
-  // „Zuletzt verwendet“ höchstens einmal pro Minute schreiben – nicht bei jeder einzelnen Anfrage
-  const touchToken = ctx.db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)');
+  /** Meldungen, wenn ein mitgeschickter Token nicht gilt (Regeln: checkApiToken – dieselben wie für Extensions) */
+  const refused = {
+    invalid: 'Ungültiger oder abgelaufener API-Token.',
+    'preview-owner': 'Dieser Preview-Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert, gelöscht oder darf keine Entwürfe mehr sehen. Bitte einen neuen anlegen.',
+    'agent-owner': 'Dieser Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert oder gelöscht.',
+  } as const;
 
   /**
    * Prüft Zugriff und setzt passende Cache-Header: Antworten, die von Token oder Session
    * abhängen, dürfen nie in geteilten Caches (CDN, Proxy) landen.
    */
   function access(req: FastifyRequest, reply: FastifyReply): DeliveryOptions & { mounts: number[] | null } {
-    const header = req.headers.authorization;
-    let scope: string | null = null;
-    if (header?.startsWith('Bearer ')) {
-      const token = header.slice(7).trim();
-      const row = ctx.db
-        .prepare(
-          'SELECT t.id, t.scope, t.expires_at, t.created_by AS owner FROM api_tokens t WHERE t.token_hash = ?',
-        )
-        .get(sha256(token)) as { id: number; scope: string; expires_at: string | null; owner: number | null } | undefined;
-      if (!row || (row.expires_at && Date.parse(row.expires_at) < Date.now())) {
-        throw new HttpError(401, 'INVALID_TOKEN', 'Ungültiger oder abgelaufener API-Token.');
-      }
-      // Preview-Token zeigen alle Entwürfe. Sie gelten nur, solange das Konto, das sie angelegt hat, das selbst noch darf:
-      // aktiv, mit dem Recht Seiten zu sehen und ohne Beschränkung auf Seitenbereiche.
-      if (row.scope === 'preview') {
-        const owner = row.owner ? loadAuthUser(ctx.db, row.owner) : null;
-        const maySee = !!owner && owner.pageMounts === null && (owner.permissions.includes('*') || owner.permissions.includes('pages.view'));
-        if (!maySee) {
-          throw new HttpError(401, 'INVALID_TOKEN', 'Dieser Preview-Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert, gelöscht oder darf keine Entwürfe mehr sehen. Bitte einen neuen anlegen.');
-        }
-      }
-      // Agenten-Tokens handeln als die Person, die sie angelegt hat – ohne aktives Konto gelten sie auch hier nicht
-      if (row.scope.startsWith('mcp') && !(row.owner && loadAuthUser(ctx.db, row.owner))) {
-        throw new HttpError(401, 'INVALID_TOKEN', 'Dieser Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert oder gelöscht.');
-      }
-      scope = row.scope;
-      touchToken.run(now(), row.id, new Date(Date.now() - 60_000).toISOString());
-    }
+    const token = checkApiToken(ctx.db, req.headers.authorization);
+    if (token && !token.ok) throw new HttpError(401, 'INVALID_TOKEN', refused[token.reason]);
+    const scope = token?.scope ?? null;
     const sessionPreview = !!req.auth?.can('pages.view');
     if (!scope && !sessionPreview && !ctx.settings.site().deliveryPublic) {
       throw new HttpError(401, 'TOKEN_REQUIRED', 'Für die Delivery-API wird ein API-Token benötigt.');

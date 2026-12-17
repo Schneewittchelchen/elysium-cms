@@ -340,7 +340,8 @@ describe('Einstellungen', () => {
     const page = await t.req({ method: 'GET', url: '/page/produkte' });
     const body = page.json();
     // Eine Staging-Adresse gehört nicht in jede öffentliche Antwort – das Admin bekommt sie über /api/admin/site
-    expect(body.site.frontends).toBeUndefined();
+    // Das Feld bleibt (für Frontends, die es lesen) – immer leer und als veraltet markiert
+    expect(body.site.frontends).toEqual([]);
     expect(page.body).not.toContain('staging.example.com');
     expect(body.site).toMatchObject({ name: expect.any(String), defaultLanguage: expect.any(String) });
     expect((await api('GET', '/api/admin/site')).json().frontends.map((f: { name: string }) => f.name)).toEqual(['Live', 'Staging']);
@@ -509,6 +510,20 @@ describe('Seiten nur in bestimmten Umgebungen', () => {
     // Wieder überall
     await api('PATCH', `/api/admin/pages/${produkte.id}`, { environments: [] });
     expect((await get('/page/produkte')).statusCode).toBe(200);
+  });
+
+  it('wählt mit ?frontend= in Sitemap und robots.txt jede Website – ohne Token, wie bis 0.8', async () => {
+    await setup();
+    // Website-Vorlagen reichen beide Dateien ohne Token durch (?frontend=<Umgebung>) – das bleibt so
+    const robots = await get('/robots.txt?frontend=Staging');
+    expect(robots.body).toContain('https://staging.example.com/sitemap.xml');
+    expect(robots.headers['cache-control']).toBe('public, max-age=3600');
+    expect((await get('/robots.txt?frontend=staging')).body).toContain('https://staging.example.com/sitemap.xml');
+    expect((await get('/sitemap.xml?frontend=Staging')).body).toContain('https://staging.example.com/');
+    expect((await get('/robots.txt')).body).toContain('https://www.example.com/sitemap.xml');
+    // Ein falscher Token ändert an robots.txt nichts (öffentlich), die Sitemap lehnt ihn ab wie die übrige Auslieferung
+    expect((await get('/robots.txt?frontend=Staging', { authorization: 'Bearer falsch' })).body).toContain('https://staging.example.com/sitemap.xml');
+    expect((await get('/sitemap.xml?frontend=Staging', { authorization: 'Bearer falsch' })).statusCode).toBe(401);
   });
 
   it('prüft Umgebungsnamen und verlangt das Veröffentlichungsrecht', async () => {

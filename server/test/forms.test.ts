@@ -924,7 +924,8 @@ describe('Formulare: Sprache der Antworten', () => {
   it('the limit per sender answers kindly in the language of the page', async () => {
     const { elementId } = await setup();
     const answers: { statusCode: number; json(): { error?: string; message?: string } }[] = [];
-    for (let i = 0; i < 8; i++) answers.push(await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.20'));
+    // Fehlerhafte Versuche zählen für das Limit je Minute (nicht für das je Stunde, das nur angenommene zählt)
+    for (let i = 0; i < 8; i++) answers.push(await submit(elementId, { values: [], lang: 'en' }, '198.51.100.20'));
     const limited = answers.find((a) => a.statusCode === 429)!;
     expect(limited.json()).toEqual({ error: 'RATE_LIMITED', message: 'That was a lot of messages in a short time. Please wait a minute and try again.' });
     const de = await submit(elementId, GOOD, '198.51.100.20');
@@ -950,19 +951,57 @@ describe('Formulare: Schutz vor einer Flut von Einsendungen', () => {
 
   it('caps submissions per form and overall per hour – with a friendly message', async () => {
     const { elementId, formId, page } = await setup();
-    fill(30, { formId, elementId, pageId: page.id });
+    // 100 je Formular: Ein Ansturm (z. B. Anmeldungen zu einer Veranstaltung) kommt durch
+    fill(99, { formId, elementId, pageId: page.id });
+    expect((await submit(elementId, GOOD, '198.51.100.29')).statusCode).toBe(200);
     const full = await submit(elementId, GOOD, '198.51.100.30');
     expect(full.statusCode).toBe(429);
     expect(full.json()).toEqual({ error: 'TOO_MANY_SUBMISSIONS', message: 'Gerade kommen sehr viele Nachrichten an. Bitte versuche es in einer Stunde noch einmal.' });
     expect((await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.31')).json().message).toBe('We are receiving a lot of messages right now. Please try again in an hour.');
-    expect(count()).toBe(30);
+    expect(count()).toBe(100);
     // Was älter als eine Stunde ist, zählt nicht mehr
     t.ctx.db.prepare('UPDATE ext_forms_submissions SET created_at = ?').run(new Date(Date.now() - 61 * 60_000).toISOString());
     expect((await submit(elementId, GOOD, '198.51.100.32')).statusCode).toBe(200);
 
-    // Alle Formulare zusammen: höchstens 200 in der Stunde
-    fill(200, { formId: formId + 1000, elementId: elementId + 1000, pageId: page.id });
-    expect((await submit(elementId, GOOD, '198.51.100.33')).statusCode).toBe(429);
+    // Alle Formulare zusammen: höchstens 500 in der Stunde
+    fill(498, { formId: formId + 1000, elementId: elementId + 1000, pageId: page.id });
+    expect((await submit(elementId, GOOD, '198.51.100.33')).statusCode).toBe(200);
+    expect((await submit(elementId, GOOD, '198.51.100.34')).statusCode).toBe(429);
+  });
+
+  it('one sender cannot block a form: at most 20 accepted submissions per sender and hour', async () => {
+    const { elementId } = await setup();
+    // Das Limit je Minute (6 Versuche) zurücksetzen, damit hier nur das je Stunde zählt
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const codes: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        if (i % 5 === 0) vi.setSystemTime(Date.now() + 61_000);
+        codes.push((await submit(elementId, { ...GOOD, values: ['Max', `m${i}@example.com`, '', true] }, '198.51.100.35')).statusCode);
+      }
+      expect(codes.every((c) => c === 200)).toBe(true);
+      vi.setSystemTime(Date.now() + 61_000);
+      const over = await submit(elementId, GOOD, '198.51.100.35');
+      expect(over.statusCode).toBe(429);
+      expect(over.json()).toEqual({ error: 'RATE_LIMITED', message: 'Von dir sind in der letzten Stunde schon einige Nachrichten angekommen. Bitte versuche es später noch einmal.' });
+      expect(Number(over.headers['retry-after'])).toBeGreaterThan(60);
+      expect((await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.35')).json().message).toBe('We have already received several messages from you in the last hour. Please try again later.');
+      expect(count()).toBe(20);
+      // Andere Absender kommen weiter durch – das Formular ist nicht blockiert
+      expect((await submit(elementId, GOOD, '198.51.100.36')).statusCode).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('suspected spam does not count toward the caps per form and overall', async () => {
+    const { elementId, formId, page } = await setup();
+    fill(100, { formId, elementId, pageId: page.id });
+    t.ctx.db.prepare('UPDATE ext_forms_submissions SET spam = 1').run();
+    expect((await submit(elementId, GOOD, '198.51.100.37')).statusCode).toBe(200);
+    fill(500, { formId: formId + 1000, elementId: elementId + 1000, pageId: page.id });
+    t.ctx.db.prepare('UPDATE ext_forms_submissions SET spam = 1 WHERE element_id = ?').run(elementId + 1000);
+    expect((await submit(elementId, GOOD, '198.51.100.38')).statusCode).toBe(200);
   });
 
   it('keeps at most 5000 submissions – the oldest go first', async () => {
@@ -1049,7 +1088,76 @@ describe('Formulare: Auslieferung nicht öffentlich', () => {
     // Ausdrücklich erlaubt: auch ohne Token
     expect((await api('PUT', '/api/admin/extensions/forms/settings', { acceptWithoutToken: true })).statusCode).toBe(200);
     expect((await send(elementId)).statusCode).toBe(200);
-    expect((await tab('einsendungen'))!.some((b) => b.type === 'text' && (b.text ?? '').includes('API-Token'))).toBe(false);
+    // Keine Warnung mehr – aber ein ruhiger Hinweis, dass sich die strengere Einstellung einschalten lässt
+    const notes = (await tab('einsendungen'))!.filter((b) => b.type === 'text') as (Block & { tone?: string })[];
+    expect(notes.some((b) => b.tone === 'warning')).toBe(false);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.tone).toBe('info');
+    expect(notes[0]!.text).toContain('auch ohne API-Token');
+  });
+
+  it('accepts the same tokens as the delivery API – agent tokens included', async () => {
+    const { elementId } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, deliveryPublic: false })).statusCode).toBe(200);
+    const created = await api('POST', '/api/admin/tokens', { name: 'Agent', scope: 'mcp-read', currentPassword: ADMIN.password });
+    expect(created.statusCode, created.body).toBe(200);
+    const bearer = { authorization: `Bearer ${(created.json() as { token: string }).token}` };
+    // Gleiche Regeln: Was die Delivery-API annimmt, nimmt auch das Formular an
+    expect((await t.app.inject({ method: 'GET', url: '/page/kontakt', headers: bearer })).statusCode).toBe(200);
+    expect((await send(elementId, bearer)).statusCode).toBe(200);
+  });
+});
+
+describe('Formulare: Update von einer älteren Fassung', () => {
+  const copies: string[] = [];
+  afterEach(() => {
+    for (const f of copies.splice(0)) fs.rmSync(f, { force: true });
+  });
+  /** Stand wie vor Version 2.1 (vor 0.9): ohne Spalte „spam“, ohne die Einstellung „Einsendungen ohne API-Token annehmen“ */
+  async function restartAsOld(opts: { deliveryPublic: boolean; old?: boolean }) {
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, deliveryPublic: opts.deliveryPublic })).statusCode).toBe(200);
+    if (opts.old !== false) {
+      t.ctx.db.prepare("UPDATE extensions SET settings = '{}' WHERE name = 'forms'").run();
+      t.ctx.db.exec('DROP INDEX IF EXISTS ext_forms_submissions_created');
+      t.ctx.db.exec('ALTER TABLE ext_forms_submissions DROP COLUMN spam');
+    }
+    const file = path.join(os.tmpdir(), `elysium-forms-old-${process.pid}-${Date.now()}-${copies.length}.sqlite`);
+    copies.push(file);
+    t.ctx.db.exec(`VACUUM INTO '${file}'`);
+    await t.close();
+    t = await createTestApp({ install: false, extensions: [forms], config: { dbFile: file } });
+    t.token = await t.login(ADMIN.email, ADMIN.password);
+  }
+  const send = (elementId: number) =>
+    t.app.inject({ method: 'POST', url: `/api/ext/forms/submit/${elementId}`, payload: { ...GOOD, elapsedMs: 5000 }, remoteAddress: '198.51.100.70' });
+
+  it('a site without public delivery keeps taking submissions from the browser after the update', async () => {
+    const { elementId } = await setup();
+    await restartAsOld({ deliveryPublic: false });
+    expect(t.ctx.extensions.getSettings('forms')).toMatchObject({ acceptWithoutToken: true });
+    expect((await send(elementId)).statusCode).toBe(200);
+    // Der Bereich sagt ruhig, dass es strenger ginge
+    const notes = (await tab('einsendungen'))!.filter((b) => b.type === 'text') as (Block & { tone?: string })[];
+    expect(notes.map((b) => b.tone)).toEqual(['info']);
+    // Einmal entschieden, bleibt es dabei: Wer ausschaltet, bekommt es beim nächsten Start nicht zurück
+    expect((await api('PUT', '/api/admin/extensions/forms/settings', { acceptWithoutToken: false })).statusCode).toBe(200);
+    await restartAsOld({ deliveryPublic: false, old: false });
+    expect(t.ctx.extensions.getSettings('forms').acceptWithoutToken).not.toBe(true);
+    expect((await send(elementId)).statusCode).toBe(401);
+  });
+
+  it('public sites and new installs keep the strict default', async () => {
+    const { elementId } = await setup();
+    await restartAsOld({ deliveryPublic: true });
+    expect(t.ctx.extensions.getSettings('forms').acceptWithoutToken).toBeUndefined();
+    expect((await send(elementId)).statusCode).toBe(200);
+
+    // Neu installiert (Tabelle gleich mit allen Spalten): strenge Voreinstellung
+    await t.close();
+    t = await createTestApp({ demo: true, extensions: [forms] });
+    expect(t.ctx.extensions.getSettings('forms').acceptWithoutToken).toBeUndefined();
   });
 });
 

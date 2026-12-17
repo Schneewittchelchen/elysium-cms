@@ -17,8 +17,9 @@ import { ELEMENT_TYPE, FORM_TYPE, convertBundle, convertForms, isLegacy } from '
  * und die Einsendungen landen im Backend unter „Formulare“ → „Einsendungen“ – auf Wunsch zusätzlich per Mail an bis zu
  * 5 Adressen. Geprüft wird hier auf dem Server (Pflichtfelder, E-Mail-Form, Längen) – was das Frontend prüft, ist nur
  * Komfort. Gegen Spam: ein unsichtbares Feld, das Menschen leer lassen („website“), eine Mindestzeit zum Ausfüllen und
- * ein Limit je Absender. Gegen eine Flut (auch von vielen Absendern): Limits je Formular und insgesamt je Stunde und
- * höchstens 5000 gespeicherte Einsendungen. Was nach Werbung aussieht (viele Links), wird gespeichert, aber nicht gemailt.
+ * Limits je Absender (je Minute und je Stunde). Gegen eine Flut (auch von vielen Absendern): Limits je Formular und
+ * insgesamt je Stunde und höchstens 5000 gespeicherte Einsendungen. Was nach Werbung aussieht (viele Links), wird
+ * gespeichert, aber nicht gemailt – und zählt nicht für die Limits je Formular und insgesamt.
  * Antworten an Besucher: Deutsch, wenn `lang` Deutsch ist (ohne `lang`: die Standardsprache), sonst Englisch.
  *
  * Ausgeliefert wird das Element wie bis Version 1.x: `fields`, `submitLabel` und `success` stehen oben in den Daten des
@@ -44,13 +45,16 @@ const SUBMISSIONS = '/ext/forms/einsendungen?tab=einsendungen';
 /** So viele Formulare passen in den Baustein „Benachrichtigung per Mail“ (Grenze für Felder eines Bausteins) */
 const MAX_RECIPIENT_FIELDS = 100;
 /**
- * Schutz vor einer Flut, ohne dass jemand etwas einstellen muss. Ein Kontaktformular bekommt selten mehr als eine
- * Handvoll Einsendungen in der Stunde: 30 je Formular lassen auch einen Ansturm nach einem Newsletter durch, 200 für
- * alle Formulare zusammen begrenzen das Wachstum auf höchstens 4800 am Tag. Gespeichert bleiben höchstens 5000
- * Einsendungen – darüber fallen die ältesten weg (sie sind längst gemailt bzw. gelesen; die neuen sind die, auf die
- * jemand wartet). Je Absender: 6 in der Minute.
+ * Schutz vor einer Flut, ohne dass jemand etwas einstellen muss. 100 je Formular und Stunde lassen auch einen echten
+ * Ansturm durch (Anmeldungen zu einer Veranstaltung, ein Newsletter), 500 für alle Formulare zusammen begrenzen das
+ * Wachstum. Einsendungen mit Spamverdacht zählen dafür nicht – Werbung soll echte Nachrichten nicht aussperren.
+ * Gespeichert bleiben höchstens 5000 Einsendungen – darüber fallen die ältesten weg (sie sind längst gemailt bzw.
+ * gelesen; die neuen sind die, auf die jemand wartet).
+ * Je Absender: 6 Versuche in der Minute (auch fehlerhafte) und 20 angenommene Einsendungen in der Stunde – genug für
+ * viele Besucher hinter einer Adresse (Büro, WLAN einer Veranstaltung), aber weit unter dem Limit je Formular, damit
+ * ein einzelner Absender kein Formular für alle anderen sperren kann.
  */
-const LIMITS = { perFormHour: 30, allHour: 200, keep: 5000, perVisitorMinute: 6 } as const;
+const LIMITS = { perFormHour: 100, allHour: 500, keep: 5000, perVisitorMinute: 6, perVisitorHour: 20 } as const;
 /** So viele Einsendungen zeigt eine Seite der Liste */
 const PAGE_SIZE = 50;
 /** Sieht nach Werbung aus: Links als HTML oder BBCode – oder drei und mehr Links in einer Einsendung */
@@ -161,6 +165,8 @@ export default defineExtension({
     },
   ],
   setup(ctx) {
+    // Gab es die Tabelle schon (Update einer bestehenden Installation) – oder entsteht sie gerade neu?
+    const existed = !!ctx.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ext_forms_submissions'").get();
     ctx.db.exec(`
       CREATE TABLE IF NOT EXISTS ext_forms_submissions (
         id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -177,7 +183,24 @@ export default defineExtension({
     if (!columns.includes('form_id')) ctx.db.exec('ALTER TABLE ext_forms_submissions ADD COLUMN form_id INTEGER');
     if (!columns.includes('form_name')) ctx.db.exec("ALTER TABLE ext_forms_submissions ADD COLUMN form_name TEXT NOT NULL DEFAULT ''");
     // Seit 2.1: Spamverdacht (gespeichert, aber nicht gemailt) – und schnelles Zählen für die Limits je Stunde
-    if (!columns.includes('spam')) ctx.db.exec('ALTER TABLE ext_forms_submissions ADD COLUMN spam INTEGER NOT NULL DEFAULT 0');
+    if (!columns.includes('spam')) {
+      ctx.db.transaction(() => {
+        // Update von einer Fassung vor 2.1 (bis Elysium CMS 0.8): Damals nahmen Formulare Einsendungen aus dem Browser
+        // auch ohne API-Token an, wenn die Auslieferung nicht öffentlich ist. Das bleibt so – sonst kämen nach dem Update
+        // auf solchen Websites keine Nachrichten mehr an. Die strengere Einstellung schaltet der Betreiber selbst ein
+        // (Hinweis im Bereich „Formulare“). Neue Installationen bekommen gleich die strenge Voreinstellung.
+        if (existed) {
+          const site = ctx.db.prepare("SELECT json_extract(value, '$.deliveryPublic') AS open FROM settings WHERE key = 'site'").get() as { open: number | null } | undefined;
+          if (site?.open === 0) {
+            ctx.db
+              .prepare("UPDATE extensions SET settings = json_set(CASE WHEN json_valid(settings) THEN settings ELSE '{}' END, '$.acceptWithoutToken', json('true')) WHERE name = ? AND json_extract(CASE WHEN json_valid(settings) THEN settings ELSE '{}' END, '$.acceptWithoutToken') IS NULL")
+              .run(ctx.name);
+            ctx.log.info('Formulare: Die Auslieferung ist nicht öffentlich – Einsendungen ohne API-Token werden wie bisher angenommen (Einstellungen der Extension).');
+          }
+        }
+        ctx.db.exec('ALTER TABLE ext_forms_submissions ADD COLUMN spam INTEGER NOT NULL DEFAULT 0');
+      })();
+    }
     ctx.db.exec('CREATE INDEX IF NOT EXISTS ext_forms_submissions_created ON ext_forms_submissions (created_at)');
     // Eigene Empfänger je Formular – nicht am Formular selbst, damit nur pflegt, wer Einsendungen sehen darf
     ctx.db.exec('CREATE TABLE IF NOT EXISTS ext_forms_recipients (form_id INTEGER PRIMARY KEY, emails TEXT NOT NULL)');
@@ -458,15 +481,15 @@ export default defineExtension({
     };
     /** Höchstens LIMITS.keep Einsendungen: die ältesten fallen weg */
     const trim = () => ctx.db.prepare('DELETE FROM ext_forms_submissions WHERE id IN (SELECT id FROM ext_forms_submissions ORDER BY id DESC LIMIT -1 OFFSET ?)').run(LIMITS.keep).changes;
-    /** Ist für dieses Formular (oder für alle zusammen) die Grenze dieser Stunde erreicht? */
+    /** Ist für dieses Formular (oder für alle zusammen) die Grenze dieser Stunde erreicht? Spamverdacht zählt nicht mit. */
     function flooded(elementId: number, form: Form): boolean {
       const since = new Date(Date.now() - 3_600_000).toISOString();
-      const all = ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ?').get(since) as { c: number };
+      const all = ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ? AND spam = 0').get(since) as { c: number };
       if (all.c >= LIMITS.allHour) return true;
       const own = (
         form.id !== null
-          ? ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ? AND form_id = ?').get(since, form.id)
-          : ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ? AND form_id IS NULL AND element_id = ?').get(since, elementId)
+          ? ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ? AND spam = 0 AND form_id = ?').get(since, form.id)
+          : ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ? AND spam = 0 AND form_id IS NULL AND element_id = ?').get(since, elementId)
       ) as { c: number };
       return own.c >= LIMITS.perFormHour;
     }
@@ -481,6 +504,8 @@ export default defineExtension({
     ctx.routes((app, helpers) => {
       // Limit je Absender – selbst gezählt (statt über die Einstellung der Route), damit die Antwort die Sprache der Seite spricht
       const perVisitor = app.createRateLimit({ max: LIMITS.perVisitorMinute, timeWindow: '1 minute' });
+      // Je Absender und Stunde: zählt nur, was tatsächlich gespeichert würde (nicht Fehlversuche, nicht die Flut-Grenze)
+      const perVisitorHour = app.createRateLimit({ max: LIMITS.perVisitorHour, timeWindow: '1 hour' });
       // Öffentlich – deshalb mit Limit je Absender und engen Grenzen für die Größe
       app.post('/submit/:id', { bodyLimit: 64 * 1024 }, async (req, reply) => {
         const elementId = Number((req.params as { id?: string }).id);
@@ -538,6 +563,10 @@ export default defineExtension({
           warnOnce('flood', 'Formulare: Sehr viele Einsendungen in der letzten Stunde – weitere werden für eine Weile abgelehnt.');
           return reply.code(429).header('Retry-After', '3600').send({ error: 'TOO_MANY_SUBMISSIONS', message: say('flood') });
         }
+        const hourly = await perVisitorHour(req);
+        if (!hourly.isAllowed && hourly.isExceeded) {
+          return reply.code(429).header('Retry-After', String(hourly.ttlInSeconds)).send({ error: 'RATE_LIMITED', message: say('perVisitorHour') });
+        }
 
         const spam = looksLikeSpam(entries);
         const id = ctx.db.transaction(() => {
@@ -583,11 +612,15 @@ export default defineExtension({
         .prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(is_read = 0 AND spam = 0), 0) AS unread, COALESCE(SUM(spam = 1), 0) AS spam FROM ext_forms_submissions WHERE ${scope.where}`)
         .get(...scope.params) as { total: number; unread: number; spam: number };
     const stateOf = (r: Row) => (r.is_read ? 'gelesen' : r.spam ? 'Spamverdacht' : 'neu');
-    /** Ist die Auslieferung nicht öffentlich und ohne Token nichts erlaubt? Dann kommen Einsendungen aus dem Browser nicht an */
-    const tokenOnly = () => {
+    /** Ist die Auslieferung nicht öffentlich? */
+    const deliveryPrivate = () => {
       const row = ctx.db.prepare("SELECT json_extract(value, '$.deliveryPublic') AS open FROM settings WHERE key = 'site'").get() as { open: number | null } | undefined;
-      return row?.open === 0 && settings().acceptWithoutToken !== true;
+      return row?.open === 0;
     };
+    /** Ist die Auslieferung nicht öffentlich und ohne Token nichts erlaubt? Dann kommen Einsendungen aus dem Browser nicht an */
+    const tokenOnly = () => deliveryPrivate() && settings().acceptWithoutToken !== true;
+    /** Nicht öffentlich, aber Einsendungen ohne Token erlaubt (etwa nach dem Update von 0.8): Es ginge strenger */
+    const openForms = () => deliveryPrivate() && settings().acceptWithoutToken === true;
     const time = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const entriesOf = (row: Row): Entry[] => {
       try {
@@ -831,6 +864,13 @@ export default defineExtension({
           type: 'text',
           tone: 'warning',
           text: 'Die Auslieferung ist nicht öffentlich (Einstellungen → Auslieferung). Deshalb nehmen deine Formulare nur Einsendungen an, die mit einem API-Token kommen – etwa über den Server deiner Website. Schicken Besucher direkt aus dem Browser ab, schalte unter Extensions → Formulare „Einsendungen ohne API-Token annehmen“ ein.',
+        });
+      } else if (openForms()) {
+        // Ruhig, kein Alarm: So funktioniert es (wie bis 0.8) – wer mag, schaltet die strengere Einstellung ein
+        blocks.push({
+          type: 'text',
+          tone: 'info',
+          text: 'Deine Formulare nehmen Einsendungen auch ohne API-Token an, obwohl die Auslieferung nicht öffentlich ist. So kommen Nachrichten direkt aus dem Browser an. Schickt deine Website Formulare über ihren eigenen Server mit einem API-Token, kannst du unter Extensions → Formulare „Einsendungen ohne API-Token annehmen“ ausschalten – dann nehmen sie nur noch Einsendungen mit Token an.',
         });
       }
       blocks.push(

@@ -157,7 +157,7 @@ Notes on the example:
 | `ctx.registerContentType({ key, name, fields })` | A content element defined in code; read-only in the admin |
 | `ctx.registerRecordType({ key, name, fields, menu, delivery })` | A record type, for example as storage. `menu: false` hides it from **Records**; `delivery: 'pages'` delivers entries only as references from page elements. |
 | `ctx.registerPermission(key, label)` | A permission for roles; returns the full key `ext.<name>.<key>` |
-| `ctx.routes((app, { guard, pageAllowed, deliveryAccess }) => …)` | Fastify routes under `/api/ext/<name>/`. `guard('perm')` as `preHandler` requires sign-in and permissions; `pageAllowed(req, pageId)` respects page areas; `deliveryAccess(req)` is `true` when the request could read the delivery API (public delivery, or a delivery/preview token) – for public routes that should be open only where delivery is. |
+| `ctx.routes((app, { guard, pageAllowed, deliveryAccess }) => …)` | Fastify routes under `/api/ext/<name>/`. `guard('perm')` as `preHandler` requires sign-in and permissions; `pageAllowed(req, pageId)` respects page areas; `deliveryAccess(req)` is `true` when the request could read the delivery API, by the same rules (public delivery, a token the delivery API accepts, or a signed-in user who may view pages) – for public routes that should be open only where delivery is. |
 | `ctx.serveFiles('ui')` | Serves `extensions/<name>/ui/…` at `/api/ext/<name>/ui/…` to signed-in users |
 | `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | An area in the admin (see below) |
 | `ctx.registerDashboardWidget({ key, title, description, size, permission, view })` | A widget people can add to their overview: stats, text or a table, and an optional link |

@@ -201,7 +201,9 @@ export class DeliveryService {
       site: {
         name: site.name,
         // Keine Frontend-Adressen: Die Antwort ist öffentlich, eine Staging- oder Dev-Adresse ginge niemanden etwas an
-        // (das Admin bekommt sie angemeldet über /api/admin/site)
+        // (das Admin bekommt sie angemeldet über /api/admin/site). Das Feld bleibt – immer leer und veraltet –, damit
+        // Frontends, die es lesen, weiter ein Array bekommen statt `undefined`.
+        frontends: [],
         languages: site.languages,
         defaultLanguage: this.languages().default,
       },

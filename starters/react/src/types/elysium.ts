@@ -230,7 +230,13 @@ export interface ElysiumPage {
 
 /** Antwort von GET /page/… */
 export interface ElysiumPageResponse {
-  site: { name: string; languages: { code: string; name: string }[]; defaultLanguage: string };
+  site: {
+    name: string;
+    /** @deprecated Immer leer: Die Adressen der Websites stehen nicht in öffentlichen Antworten. Wird entfernt. */
+    frontends: { name: string; url: string }[];
+    languages: { code: string; name: string }[];
+    defaultLanguage: string;
+  };
   page: ElysiumPage;
   /** Nur, wenn „Navigation mitliefern“ eingeschaltet ist */
   navigation?: ElysiumNavItem[];

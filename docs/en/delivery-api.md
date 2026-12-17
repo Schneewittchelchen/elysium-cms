@@ -56,6 +56,7 @@ Cross-origin requests may only send the headers `Authorization` and `Content-Typ
 **Page responses** have the shape `{ site, page, navigation? }`:
 
 - `site`: `name`, `languages` (`code`, `name`), `defaultLanguage`. The addresses of your websites (**Settings → Websites**) are not included: they would tell every visitor where your staging or development site runs.
+- `site.frontends` is **deprecated** and always an empty array. It stays in the response and in the generated types so that existing frontends that read it keep working; it will be removed in a later version.
 - `page`: `id`, `title`, `slug`, `path`, `lang`, `alternates` (`lang`, `path`), `kind` (`page` or `link`), `status`, `meta` (`seoTitle`, `seoDescription`, `noIndex`, `ogImage`, `navTitle`, and `url`, `newTab` for pages of the kind "link"), `publishedAt`, `updatedAt`, `breadcrumbs`, `children`, `elements`.
 - `elements`: `id`, `type`, `data`, and `anchor` if set.
 - `navigation`: only while **Include navigation** is on under **Settings → Delivery**.
@@ -146,6 +147,7 @@ The image object in the JSON has `id`, `url` (absolute), `alt`, `mime`, `width`,
 | `GET /api/delivery/robots.txt` | `frontend` | The same |
 
 - `frontend` names a website from **Settings → Websites** (case does not matter). Without it, the website named "Live" is used, otherwise the first one. Without any website, the CMS's own address.
+- With `frontend`, both files are public and name that website's address – anyone can ask for `?frontend=Staging`. So do not enter a staging address that has to stay secret as a website under **Settings → Websites**.
 - The sitemap only lists pages that exist for that website, with `lastmod`, without pages marked `noIndex`, and with `hreflang` links when there is more than one language. It follows the token rules; robots.txt is always public.
 - robots.txt is cached for an hour (`public, max-age=3600`). When the address has to come from the request because no website and no `ELYSIUM_PUBLIC_URL` is set, neither file may be cached (`no-store`).
 

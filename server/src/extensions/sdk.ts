@@ -404,8 +404,9 @@ export interface ExtensionRouteHelpers {
   pageAllowed(req: FastifyRequest, pageId: number): boolean;
   /**
    * Dürfte diese Anfrage veröffentlichte Inhalte lesen – wie bei der Delivery-API? Ist die Auslieferung öffentlich
-   * (Einstellungen → Auslieferung), immer; sonst nur mit einem gültigen API-Token für die Auslieferung (oder als
-   * Angemeldeter, der Seiten sehen darf). Für öffentliche Routen, die nur auf öffentlichen Websites offen sein sollen.
+   * (Einstellungen → Auslieferung), immer; sonst nur mit einem API-Token, den auch die Delivery-API annimmt
+   * (Auslieferung, Vorschau oder Agent – dieselben Regeln), oder als Angemeldeter, der Seiten sehen darf. Für
+   * öffentliche Routen, die nur auf öffentlichen Websites offen sein sollen.
    */
   deliveryAccess(req: FastifyRequest): boolean;
 }
