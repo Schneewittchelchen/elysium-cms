@@ -4,15 +4,19 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import vm from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// proxy.ts der Next-Vorlage braucht nur NextResponse.next – Next selbst ist hier nicht installiert
+vi.mock('next/server', () => ({ NextResponse: { next: (init: unknown) => init } }));
 import forms from '../../extensions/forms/index';
 // @ts-expect-error – reines Node-Skript ohne Typen
 import { outdated, STARTERS, STARTERS_DIR } from '../../scripts/sync-starters.mjs';
 // @ts-expect-error – reines Node-Skript ohne Typen
 import { wanted } from '../../scripts/release-files.mjs';
-import { apiPath, fieldPrefix, galleryLayout, genericParts, imageAttrs, isCurrentUrl, isPreview, isSafePath, linkTarget, loadPage, onLiveChange, pageHead, richText, safeUrl, submitForm } from '../../starters/_shared/elysium/core';
+import { apiPath, fieldPrefix, fileUrl, galleryLayout, genericParts, homePath, imageAttrs, isCurrentUrl, isPreview, isSafePath, linkTarget, loadPage, onLiveChange, pageHead, richText, safeUrl, submitForm } from '../../starters/_shared/elysium/core';
 import type { ElysiumMedia, ElysiumPageResponse } from '../../starters/_shared/types/elysium';
 import { createTestApp, type TestApp } from './helpers';
 
@@ -112,7 +116,7 @@ describe('Kern der Vorlagen', () => {
       // Entwurf: für Besucher nicht da
       expect(await loadPage(config(t), '/kontakt')).toEqual({ kind: 'not-found' });
       // Nie ans CMS: Pfade, die dort auf andere Endpunkte zeigen würden
-      for (const bad of ['/../api/admin/users', '/%2e%2e/api', '/a\\b', '/%zz']) expect(await loadPage(config(t), bad)).toEqual({ kind: 'not-found' });
+      for (const bad of ['/../api/admin/users', '/%2e%2e/api', '/a\\b', '/%zz', '/a\tb', '/a%0d%0ab']) expect(await loadPage(config(t), bad)).toEqual({ kind: 'not-found' });
 
       // Weiterleitungen aus dem CMS
       const add = (body: Record<string, unknown>) => t.req({ method: 'POST', url: '/api/admin/redirects', payload: body, cookie: t.token });
@@ -334,6 +338,19 @@ describe('Kern der Vorlagen', () => {
     expect(read('next/src/app/[[...slug]]/page.tsx')).toMatch(/generateMetadata\([^)]*searchParams[\s\S]*isPreview\([\s\S]*index: false/);
   });
 
+  it('Next: das Layout bekommt nur den Pfad, den proxy.ts selbst gesetzt hat – nie einen vom Besucher', async () => {
+    // Über die Adresse geladen: Die Typprüfung des Servers kennt Next nicht
+    const mod = (await import(pathToFileURL(path.join(STARTERS_DIR, 'next', 'src', 'proxy.ts')).href)) as { proxy: (req: unknown) => unknown; config?: { matcher?: unknown } };
+    // proxy.ts läuft für jeden Pfad: Wo es nicht liefe, käme die Kopfzeile des Besuchers unverändert beim Layout an
+    expect(mod.config?.matcher).toBeUndefined();
+    const forwarded = (pathname: string) => {
+      const res = mod.proxy({ headers: new Headers({ 'x-elysium-path': '/vom-besucher' }), nextUrl: { pathname } }) as { request: { headers: Headers } };
+      return res.request.headers.get('x-elysium-path');
+    };
+    expect(forwarded('/produkte')).toBe('/produkte');
+    for (const pathname of ['/_next/static/chunks/a.js', '/_next/image', '/favicon.ico', '/sitemap.xml', '/robots.txt']) expect(forwarded(pathname), pathname).toBeNull();
+  });
+
   it('eine Seite der Art „Link“ auf sich selbst schickt den Browser nicht im Kreis', () => {
     expect(isCurrentUrl('/produkte', 'http://localhost:5173/produkte')).toBe(true);
     // Andere Schreibweise, Schrägstrich am Ende, Query und Anker führen trotzdem wieder hierher
@@ -361,6 +378,11 @@ describe('Kern der Vorlagen', () => {
       expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'error' });
       globalThis.fetch = (async () => answer('http://cms.test/page', { redirect: { to: 'javascript:alert(1)', status: 301 } }, 301)) as typeof fetch;
       expect(await loadPage({ url: 'http://cms.test' }, '/')).toEqual({ kind: 'not-found' });
+      // Die richtige Adresse einer Seite wird zur Weiterleitung – aber nie auf eine fremde Website
+      for (const bad of ['//boese.example', '/\\boese.example', '/\t/boese.example', 'boese']) {
+        globalThis.fetch = (async () => answer('http://cms.test/page', { ...page, page: { path: bad } })) as typeof fetch;
+        expect(await loadPage({ url: 'http://cms.test' }, '/'), JSON.stringify(bad)).toEqual({ kind: 'error' });
+      }
       // Nicht erreichbar oder gestört ist nicht „gibt es nicht“: Die Website soll dafür keine 404 senden
       globalThis.fetch = (async () => {
         throw new Error('offline');
@@ -406,6 +428,60 @@ describe('Kern der Vorlagen', () => {
       expect(linkTarget({ type: 'page', pageId: 2, path: bad, title: 'X', newTab: false }), JSON.stringify(bad)).toBeNull();
     }
     expect(linkTarget(null)).toBeNull();
+  });
+
+  it('Pfade für Links des Routers (Navigation, Brotkrumen, Unterseiten, Sprachen) gehen durch dieselben Regeln', async () => {
+    const bad = ['//boese.example', '/\\boese.example', '/\t/boese.example', 'boese'];
+    const link = (id: number, p: string) => ({ id, title: `S${id}`, path: p });
+    const data = {
+      site: { name: 'X', frontends: [], languages: [], defaultLanguage: 'de' },
+      page: {
+        path: '/',
+        lang: 'de',
+        alternates: [{ lang: 'en', path: '/en' }, ...bad.map((p) => ({ lang: 'xx', path: p }))],
+        breadcrumbs: [link(1, '/a'), ...bad.map((p, i) => link(10 + i, p))],
+        children: [link(2, '/b'), ...bad.map((p, i) => link(20 + i, p))],
+      },
+      navigation: [
+        { ...link(3, '/c'), kind: 'page', children: [link(4, '/c/d'), ...bad.map((p, i) => link(30 + i, p))].map((c) => ({ ...c, kind: 'page', children: [] })) },
+        // Einträge der Art „Link“ zeigen auf ihre Adresse (url) – die prüft navHref
+        { ...link(5, '/link'), kind: 'link', url: 'https://example.org', children: [] },
+        ...bad.map((p, i) => ({ ...link(40 + i, p), kind: 'page', children: [] })),
+      ],
+    } as unknown as ElysiumPageResponse;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      const res = new Response(JSON.stringify(data));
+      Object.defineProperty(res, 'url', { value: 'http://cms.test/page' });
+      return res;
+    }) as typeof fetch;
+    try {
+      const result = await loadPage({ url: 'http://cms.test' }, '/');
+      expect(result.kind).toBe('page');
+      if (result.kind !== 'page') return;
+      expect(result.data.page.alternates).toEqual([{ lang: 'en', path: '/en' }]);
+      expect(result.data.page.breadcrumbs.map((b) => b.path)).toEqual(['/a']);
+      expect(result.data.page.children.map((c) => c.path)).toEqual(['/b']);
+      expect(result.data.navigation!.map((n) => n.path)).toEqual(['/c', '/link']);
+      expect(result.data.navigation![0]!.children.map((n) => n.path)).toEqual(['/c/d']);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    // Startseite einer Sprache: aus dem Sprachkürzel wird nie eine fremde Adresse
+    expect(homePath({ ...data, page: { ...data.page, lang: 'en' } })).toBe('/en');
+    expect(homePath({ ...data, page: { ...data.page, lang: '/boese.example' } })).toBe('/');
+  });
+
+  it('Dateien (keine Bilder) verlinken nur auf ungefährliche Adressen – in allen fünf Vorlagen', () => {
+    const file = (url: string) => ({ id: 1, url, alt: '', mime: 'application/pdf', width: null, height: null, focus: null, name: 'a.pdf' }) as unknown as ElysiumMedia;
+    expect(fileUrl(file('http://cms.test/uploads/a.pdf'))).toBe('http://cms.test/uploads/a.pdf');
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', '//boese.example', '/\t/boese.example']) expect(fileUrl(file(bad)), bad).toBeUndefined();
+    expect(fileUrl(null)).toBeUndefined();
+    for (const component of ['nuxt/app/components/elysium/Image.vue', 'vue/src/components/elysium/Image.vue', 'next/src/components/elysium/Image.tsx', 'react/src/components/elysium/Image.tsx', 'angular/src/app/elysium/image.component.ts']) {
+      const code = fs.readFileSync(path.join(STARTERS_DIR, component), 'utf8');
+      expect(code, component).toMatch(/fileUrl\(/);
+      expect(code, component).not.toMatch(/href\]?=\{?"?(image|file)\.url/);
+    }
   });
 
   it('macht aus Richtext einen Baum erlaubter Tags – Text bleibt Text', () => {
@@ -472,6 +548,11 @@ describe('Kern der Vorlagen', () => {
     expect(isSafePath('/produkte/produkt-alpha')).toBe(true);
     // Ein Pfad ist nur ein Pfad: nichts, was an der Anfrage ans CMS Parameter ändert
     for (const bad of ['/a?preview=1', '/a#x', 'produkte', '//host/x']) expect(isSafePath(bad), bad).toBe(false);
+    // Steuerzeichen (Tab, Zeilenumbruch …) lassen Browser und Server weg oder lesen sie anders – roh wie kodiert
+    for (const bad of ['/a\tb', '/a\rb', '/a\nb', '/a\u0000b', '/a\u007fb', '/a%09b', '/a%0Db', '/a%0d%0a', '/a%0Ab', '/a%00b', '/a%7Fb', '/%09/host']) {
+      expect(isSafePath(bad), JSON.stringify(bad)).toBe(false);
+    }
+    expect(isSafePath('/a%20b')).toBe(true);
     expect(isPreview('?elysium-preview=1')).toBe(true);
     expect(isPreview({ 'elysium-preview': '' })).toBe(true);
     expect(isPreview('?a=1')).toBe(false);

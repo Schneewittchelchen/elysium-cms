@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { imageAttrs, isImage } from '~/elysium/core';
+import { fileUrl, imageAttrs, isImage } from '~/elysium/core';
 import type { ElysiumMedia } from '~/types/elysium';
 
 /** Bild aus dem CMS: WebP-Varianten in passenden Größen, Zuschnitt um den Fokuspunkt. Andere Dateien als Download-Link. */
@@ -8,6 +8,8 @@ const props = withDefaults(defineProps<{ image: ElysiumMedia | null; width?: num
   sizes: '100vw',
 });
 const img = computed(() => (isImage(props.image) ? imageAttrs(props.image, { width: props.width, ratio: props.ratio, sizes: props.sizes }) : null));
+// Andere Dateien: nur eine ungefährliche Adresse wird zum Link
+const file = computed(() => fileUrl(props.image));
 </script>
 
 <template>
@@ -23,5 +25,5 @@ const img = computed(() => (isImage(props.image) ? imageAttrs(props.image, { wid
     :style="{ objectPosition: img.objectPosition }"
     class="m-image"
   />
-  <a v-else-if="image" :href="image.url" class="file-link" target="_blank" rel="noopener">{{ image.name }}</a>
+  <a v-else-if="image && file" :href="file" class="file-link" target="_blank" rel="noopener">{{ image.name }}</a>
 </template>
