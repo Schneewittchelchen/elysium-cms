@@ -4,7 +4,7 @@ import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
 import { hashPassword } from '../lib/crypto';
 import { HttpError, notFound } from '../lib/errors';
-import { createLink, dropLink, findLink, stillInvited, useLink, voidLinks, voidOlderLinks } from '../auth/links';
+import { createLink, dropLink, findLink, linkUrl, stillInvited, useLink, voidLinks, voidOlderLinks } from '../auth/links';
 import { UI_LANGUAGES, destroyUserSessions, revokeUserTokens } from '../auth/session';
 import { ChallengeStore, WebAuthnError, verifyAssertion } from '../auth/webauthn';
 import { MailError, mailCause } from '../core/mail';
@@ -28,14 +28,17 @@ export function maskEmail(email: string): string {
 }
 
 const forgotSchema = z.object({ email: z.string().trim().max(200) });
+const tokenSchema = z.object({ token: z.string().max(200).default('') });
 const linkSchema = z.object({ token: z.string().max(200), password: passwordSchema, passkey: assertionSchema.optional() });
 
 /**
  * „Passwort vergessen“ und Passwort setzen über einen Link aus einer Mail (Zurücksetzen oder Einladung).
  *
  *   POST /api/auth/forgot  – Link per Mail anfordern; antwortet immer gleich, ob es das Konto gibt oder nicht
- *   GET  /api/auth/link    – Wessen Link ist das (Adresse nur angedeutet), braucht es einen Passkey?
- *   POST /api/auth/link    – Neues Passwort setzen; meldet nicht an
+ *   POST /api/auth/link/info – Wessen Link ist das (Adresse nur angedeutet), braucht es einen Passkey?
+ *   POST /api/auth/link      – Neues Passwort setzen; meldet nicht an
+ *
+ * Das Token kommt immer im Inhalt der Anfrage, nie in der Adresse: So steht es weder im Log noch im Verlauf eines Proxys.
  */
 export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db } = ctx;
@@ -73,7 +76,7 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
       siteName: ctx.settings.site().name,
       // Die Adresse kommt aus der Konfiguration bzw. den Einstellungen – nie aus dem Host-Header dieser Anfrage
       // (eingerichtet heißt: Es gibt eine Adresse – geprüft vor der Antwort)
-      url: `${ctx.mail.baseUrl()!}/admin/reset?token=${token}`,
+      url: linkUrl(ctx.mail.baseUrl()!, 'reset', token),
     });
     try {
       await ctx.mail.send(mail);
@@ -105,8 +108,8 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
   /** Passkeys der Person – bei „Zurücksetzen“ muss sie einen davon bestätigen */
   const passkeysOf = (userId: number) => db.prepare('SELECT credential_id FROM passkeys WHERE user_id = ?').all(userId) as { credential_id: string }[];
 
-  app.get('/api/auth/link', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
-    const { token } = z.object({ token: z.string().max(200).default('') }).parse(req.query ?? {});
+  app.post('/api/auth/link/info', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const { token } = tokenSchema.parse(req.body ?? {});
     const link = findLink(db, token);
     // Eine Einladung gilt nur, solange das Konto noch keine Anmeldung hat
     if (!link || (link.kind === 'invite' && !stillInvited(db, link.userId))) throw gone();
@@ -130,7 +133,7 @@ export async function linkRoutes(app: FastifyInstance, ctx: AppContext) {
       uiLanguage: user.lang && (UI_LANGUAGES as readonly string[]).includes(user.lang) ? user.lang : null,
     };
     if (!credentials.length) return info;
-    // Ein GET von derselben Adresse nennt meist keinen Origin – dann nimmt der Browser seine eigene Adresse (geprüft wird beim Setzen)
+    // Ohne Origin (etwa ein Aufruf ohne Browser) nimmt der Browser später seine eigene Adresse (geprüft wird beim Setzen)
     const rpId = req.headers.origin ? relyingParty(ctx, req).rpId : undefined;
     const { id, challenge } = challenges.issue('login', link.userId);
     return {

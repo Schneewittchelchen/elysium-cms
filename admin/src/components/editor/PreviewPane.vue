@@ -4,6 +4,7 @@ import { PhArrowClockwise, PhDesktop, PhDeviceMobile, PhDeviceTablet, PhX } from
 import { deliveryOrigin, http } from '../../lib/api';
 import { session } from '../../lib/session';
 import { storage } from '../../lib/ui';
+import { createBridgeGate, type BridgeMessage } from '../../lib/bridge-gate';
 import type { ElementDraft } from './ElementsPanel.vue';
 
 /**
@@ -145,10 +146,19 @@ function bridgeLook() {
   };
 }
 
+/** Speichern, Texte und Aufbau nimmt der Editor aus der Vorschau nur an, solange die Person dort arbeitet (siehe bridge-gate) */
+const gate = createBridgeGate();
+/** Die Vorschau hat die Tastatur: Die Person hat hineingeklickt und arbeitet dort */
+const frameFocused = () => !!frame.value && document.activeElement === frame.value && document.hasFocus();
+
 function onMessage(e: MessageEvent) {
   if (e.source !== frame.value?.contentWindow || e.data?.source !== 'elysium-bridge') return;
   // Nur das eingestellte Frontend darf steuern – nicht eine fremde Seite, zu der im iframe navigiert wurde
   if (!origin.value || e.origin !== origin.value) return;
+  const type = e.data.type as BridgeMessage;
+  const focused = frameFocused();
+  gate.message(type, focused);
+  if (!gate.allows(type, focused)) return;
   if (e.data.type === 'ready') {
     connected.value = true;
     // Handschlag: erst danach nimmt die Bridge Klicks/Eingaben an und schickt Daten zurück
@@ -245,6 +255,7 @@ watch(src, () => (connected.value = false));
               class="block origin-top-left border-0"
               :style="{ width: `${deviceWidth}px`, height: `${frameHeight}px`, transform: `scale(${scale})`, borderRadius: `${11 / scale}px` }"
               title="Live-Vorschau"
+              @blur="gate.frameBlurred()"
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
             />
           </div>

@@ -92,11 +92,13 @@ If the wrong link field opens, name it on the link:
 
 The admin loads your website in a frame. Your website must allow that: do not send `X-Frame-Options: DENY`, and if you send a `Content-Security-Policy` with `frame-ancestors`, include the address of the CMS.
 
-The bridge only accepts messages from the CMS it was loaded from. During local development, any port on `localhost` counts as the same machine. If the admin runs under a different address than the script, name it:
+The bridge only accepts messages from the CMS it was loaded from. During local development (script loaded from `localhost`, `127.0.0.1` or `[::1]`), it also accepts the admin's development server on port 5173 (`npm run dev`), but no other port. If the admin runs under a different address than the script, name it:
 
 ```html
 <script src="/bridge.js" data-admin-origin="https://cms.example.com"></script>
 ```
+
+The admin, in turn, takes typed text and moved or duplicated elements from the preview only while you work in it (the preview has the keyboard). ⌘S / Ctrl+S inside the preview saves only after you clicked into a text there; otherwise save with the button below the preview.
 
 A foreign website that frames yours gets nothing from the bridge: no editing and no injected content.
 

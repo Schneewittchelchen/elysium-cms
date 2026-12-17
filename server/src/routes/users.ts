@@ -7,7 +7,7 @@ import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { ALL, grants } from '../auth/permissions';
 import { authOf, guard } from '../auth/guard';
 import { UI_LANGUAGES, destroyUserSessions, effectiveMounts, revokeUserTokens, type AuthContext } from '../auth/session';
-import { INVITED_PASSWORD, createLink, dropLink, stillInvited, voidLinks, voidOlderLinks } from '../auth/links';
+import { INVITED_PASSWORD, createLink, dropLink, linkUrl, stillInvited, voidLinks, voidOlderLinks } from '../auth/links';
 import { MailError, mailCause, type OutgoingMail } from '../core/mail';
 import { inviteMail, mailLangOf, resetMail } from '../mail/messages';
 import { emailSchema, parseId, passwordSchema } from './helpers';
@@ -232,7 +232,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
   /** Sprache: die der Person, sonst die des Admins, der die Mail auslöst */
   const langFor = (auth: AuthContext, user: MailTarget) => mailLangOf(user.ui_language, mailLangOf(auth.user.uiLanguage));
 
-  /** Einladung mit Link `<basis>/admin/invite?token=…` – die Adresse kommt aus der Konfiguration, nie aus der Anfrage */
+  /** Einladung mit Link `<basis>/admin/invite#token=…` – die Adresse kommt aus der Konfiguration, nie aus der Anfrage */
   const sendInvite = (req: FastifyRequest, auth: AuthContext, user: MailTarget, token: string, again: boolean) =>
     deliver(
       req,
@@ -242,7 +242,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
         to: user.email,
         name: user.name,
         siteName: ctx.settings.site().name,
-        url: `${ctx.mail.baseUrl()!}/admin/invite?token=${token}`,
+        url: linkUrl(ctx.mail.baseUrl()!, 'invite', token),
         invitedBy: auth.user.name,
         inactive: !user.is_active,
       }),
@@ -313,7 +313,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
       to: user.email,
       name: user.name,
       siteName: ctx.settings.site().name,
-      url: `${ctx.mail.baseUrl()!}/admin/reset?token=${token}`,
+      url: linkUrl(ctx.mail.baseUrl()!, 'reset', token),
     });
     const result = await deliver(req, id, mail, 'user.reset-link', (r) => `Link zum Zurücksetzen des Passworts an ${user.email} ${r}`);
     settleLink(token, result);

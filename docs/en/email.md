@@ -109,7 +109,7 @@ Elysium CMS also never connects to an IP address of internal services of the ser
 
 ## Address for links
 
-Links in emails lead to `<address>/admin/reset?token=…` and `<address>/admin/invite?token=…`. The address is `ELYSIUM_PUBLIC_URL` if set, otherwise the **Address for links** saved in the tab. The tab suggests the address it is currently open at. Without an address, email counts as not set up.
+Links in emails lead to `<address>/admin/reset#token=…` and `<address>/admin/invite#token=…`. The token sits after the `#`, so the browser never sends it to the server or a proxy, and it does not end up in their logs. Links from emails sent by earlier versions (`?token=…`) keep working until they expire. The address is `ELYSIUM_PUBLIC_URL` if set, otherwise the **Address for links** saved in the tab. The tab suggests the address it is currently open at. Without an address, email counts as not set up.
 
 The address never comes from the incoming request. Otherwise someone could trigger "Forgot password?" with a forged host name and redirect the link, token included, to their own domain.
 

@@ -40,7 +40,7 @@ Details: [Content model](content-model.md)
 
 - **Page editor:** elements as collapsed rows that open in place; sort, hide, copy, duplicate and delete them.
 - **Preview from your website:** an optional thumbnail of each element, rendered by your own frontend.
-- **Copy and paste elements** between pages and browser tabs, with settings, translations and nested elements.
+- **Copy and paste elements** between pages and browser tabs, with settings, translations and nested elements. Signing out empties this list.
 - **Element settings:** visibility, period, environments, anchor and languages.
 - **Working copy and live version:** saving never publishes; discard returns to the live version.
 - **Versions:** every publication is kept and can be restored into the working copy; records keep their last 30.

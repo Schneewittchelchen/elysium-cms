@@ -8,8 +8,8 @@ import { MAIL_KEYS, inviteMail, mailLangOf, resetMail, testMail } from '../src/m
 const LOCALES = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/mail/locales');
 const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
 
-const RESET = { to: 'eve@example.com', name: 'Eve', siteName: 'Meine Seite', url: 'https://cms.example.com/admin/reset?token=abc_DEF-123' };
-const INVITE = { to: 'eve@example.com', name: 'Eve', siteName: 'Meine Seite', url: 'https://cms.example.com/admin/invite?token=xyz', invitedBy: 'Ada Admin', inactive: false };
+const RESET = { to: 'eve@example.com', name: 'Eve', siteName: 'Meine Seite', url: 'https://cms.example.com/admin/reset#token=abc_DEF-123' };
+const INVITE = { to: 'eve@example.com', name: 'Eve', siteName: 'Meine Seite', url: 'https://cms.example.com/admin/invite#token=xyz', invitedBy: 'Ada Admin', inactive: false };
 
 describe('Mail-Texte', () => {
   it('every language has every key', () => {

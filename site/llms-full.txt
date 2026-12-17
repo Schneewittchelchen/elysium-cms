@@ -399,7 +399,7 @@ Details: [Content model](https://schneewittchelchen.github.io/elysium-cms/docs/c
 
 - **Page editor:** elements as collapsed rows that open in place; sort, hide, copy, duplicate and delete them.
 - **Preview from your website:** an optional thumbnail of each element, rendered by your own frontend.
-- **Copy and paste elements** between pages and browser tabs, with settings, translations and nested elements.
+- **Copy and paste elements** between pages and browser tabs, with settings, translations and nested elements. Signing out empties this list.
 - **Element settings:** visibility, period, environments, anchor and languages.
 - **Working copy and live version:** saving never publishes; discard returns to the live version.
 - **Versions:** every publication is kept and can be restored into the working copy; records keep their last 30.
@@ -1058,11 +1058,13 @@ If the wrong link field opens, name it on the link:
 
 The admin loads your website in a frame. Your website must allow that: do not send `X-Frame-Options: DENY`, and if you send a `Content-Security-Policy` with `frame-ancestors`, include the address of the CMS.
 
-The bridge only accepts messages from the CMS it was loaded from. During local development, any port on `localhost` counts as the same machine. If the admin runs under a different address than the script, name it:
+The bridge only accepts messages from the CMS it was loaded from. During local development (script loaded from `localhost`, `127.0.0.1` or `[::1]`), it also accepts the admin's development server on port 5173 (`npm run dev`), but no other port. If the admin runs under a different address than the script, name it:
 
 ```html
 <script src="/bridge.js" data-admin-origin="https://cms.example.com"></script>
 ```
+
+The admin, in turn, takes typed text and moved or duplicated elements from the preview only while you work in it (the preview has the keyboard). ⌘S / Ctrl+S inside the preview saves only after you clicked into a text there; otherwise save with the button below the preview.
 
 A foreign website that frames yours gets nothing from the bridge: no editing and no injected content.
 
@@ -2778,7 +2780,7 @@ Elysium CMS also never connects to an IP address of internal services of the ser
 
 ## Address for links
 
-Links in emails lead to `<address>/admin/reset?token=…` and `<address>/admin/invite?token=…`. The address is `ELYSIUM_PUBLIC_URL` if set, otherwise the **Address for links** saved in the tab. The tab suggests the address it is currently open at. Without an address, email counts as not set up.
+Links in emails lead to `<address>/admin/reset#token=…` and `<address>/admin/invite#token=…`. The token sits after the `#`, so the browser never sends it to the server or a proxy, and it does not end up in their logs. Links from emails sent by earlier versions (`?token=…`) keep working until they expire. The address is `ELYSIUM_PUBLIC_URL` if set, otherwise the **Address for links** saved in the tab. The tab suggests the address it is currently open at. Without an address, email counts as not set up.
 
 The address never comes from the incoming request. Otherwise someone could trigger "Forgot password?" with a forged host name and redirect the link, token included, to their own domain.
 

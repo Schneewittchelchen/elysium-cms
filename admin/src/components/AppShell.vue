@@ -36,7 +36,8 @@ import TourOffer from './TourOffer.vue';
 import { can, logout, session } from '../lib/session';
 import { SECTIONS, type SectionTab } from '../lib/sections';
 import { openPalette } from '../lib/palette';
-import { initials, storage } from '../lib/ui';
+import { confirmDialog, initials, storage } from '../lib/ui';
+import { allowLeave, hasUnsaved } from '../lib/unsaved';
 import { TYPE_ICONS } from '../lib/icons';
 import { useUpdateBadge } from '../lib/update';
 
@@ -147,8 +148,13 @@ onMounted(() => window.addEventListener('keydown', onKey));
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
 async function signOut() {
+  // Ungespeichertes vorher bestätigen lassen – danach lädt die Anmeldeseite ganz neu (siehe logout)
+  if (hasUnsaved()) {
+    const ok = await confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Beim Abmelden gehen deine ungespeicherten Änderungen verloren. Trotzdem abmelden?', confirmLabel: 'Abmelden', danger: true });
+    if (!ok) return;
+  }
+  allowLeave();
   await logout();
-  router.push('/login');
 }
 </script>
 

@@ -22,13 +22,13 @@ const NEW_PASSWORD = 'ganz-neues-passwort-1';
 const api = (method: string, url: string, payload?: unknown, cookie: string | null = t.token, headers: Record<string, string> = {}) =>
   t.req({ method: method as 'GET', url, payload: payload as object, cookie: cookie ?? undefined, headers });
 const forgot = (email: string, headers: Record<string, string> = {}) => api('POST', '/api/auth/forgot', { email }, null, headers);
-const getLink = (token: string, headers: Record<string, string> = {}) => api('GET', `/api/auth/link?token=${encodeURIComponent(token)}`, undefined, null, headers);
+const getLink = (token: string, headers: Record<string, string> = {}) => api('POST', '/api/auth/link/info', { token }, null, headers);
 const useToken = (token: string, password = NEW_PASSWORD, extra: Record<string, unknown> = {}, cookie: string | null = null, headers: Record<string, string> = {}) =>
   api('POST', '/api/auth/link', { token, password, ...extra }, cookie, headers);
 const login = (email: string, password: string, extra: Record<string, unknown> = {}) => api('POST', '/api/auth/login', { email, password, ...extra }, null);
 const adminId = () => (t.ctx.db.prepare('SELECT id FROM users WHERE email = ?').get(ADMIN.email) as { id: number }).id;
 const mailsTo = (email: string) => t.mails.filter((m) => m.to === email);
-const tokenOf = (text: string) => /\/admin\/reset\?token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? '';
+const tokenOf = (text: string) => /\/admin\/reset#token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? '';
 
 /** App mit eingerichtetem Mail-Versand (Mails landen in `t.mails`) */
 async function setup(opts: Parameters<typeof createTestApp>[0] = { mail: 'capture' }) {
@@ -112,7 +112,10 @@ describe('Passwort vergessen', () => {
     await forgot(ADMIN.email, { host: 'evil.example', 'x-forwarded-host': 'evil.example' });
     await vi.waitFor(() => expect(t.mails).toHaveLength(1));
     const { text, html } = t.mails[0]!;
-    expect(text).toContain(`${PUBLIC}/admin/reset?token=`);
+    // Das Token steht hinter „#“: Der Browser schickt es nie an den Server (Log, Proxy) und nie als Referer
+    expect(text).toContain(`${PUBLIC}/admin/reset#token=`);
+    expect(text).not.toContain('?token=');
+    expect(html).not.toContain('?token=');
     expect(text).not.toContain('evil.example');
     expect(html).not.toContain('evil.example');
     // Gespeichert ist nur der Hash des Tokens
@@ -420,11 +423,25 @@ describe('Einmal-Link', () => {
     await setup({ mail: 'capture', logStream: log.stream, config: { logLevel: 'info' } });
     const token = createLink(t.ctx.db, adminId(), 'reset', null);
     expect((await getLink(token)).statusCode).toBe(200);
+    // Links aus älteren Mails tragen das Token noch in der Adresse – auch die stehen nur verdeckt im Log
     expect((await api('GET', `/admin/reset?token=${token}`, undefined, null)).statusCode).toBeLessThan(500);
     const requests = log.entries().filter((e) => e.msg === 'incoming request');
     expect(requests.length).toBeGreaterThan(0);
-    expect(log.text()).toContain('/api/auth/link?token=***');
+    expect(log.text()).toContain('/admin/reset?token=***');
     expect(log.text()).not.toContain(token);
+  });
+
+  it('takes the token only from the request body, never from the address', async () => {
+    await setup();
+    const token = createLink(t.ctx.db, adminId(), 'reset', null);
+    // Die frühere Abfrage mit dem Token in der Adresse gibt es nicht mehr
+    const old = await api('GET', `/api/auth/link?token=${token}`, undefined, null);
+    expect(old.statusCode).toBe(404);
+    expect(old.body).not.toContain('a***@example.com');
+    expect((await api('POST', `/api/auth/link/info?token=${token}`, {}, null)).statusCode).toBe(410);
+    expect((await api('POST', `/api/auth/link?token=${token}`, { password: NEW_PASSWORD }, null)).statusCode).toBe(422);
+    // Der Link gilt weiter
+    expect((await getLink(token)).statusCode).toBe(200);
   });
 
   it('hides tokens in logged addresses', () => {

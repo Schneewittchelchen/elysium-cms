@@ -1031,7 +1031,7 @@ ELYSIUM_MAIL_FROM="Elysium <cms@example.com>"
 
 ### Adresse für Links
 
-Links in Mails führen zu `<Adresse>/admin/reset?token=…` bzw. `<Adresse>/admin/invite?token=…`. Die Adresse ist `ELYSIUM_PUBLIC_URL`, sonst die gespeicherte **Adresse für Links** (vorgeschlagen: die Adresse, unter der der Reiter gerade offen ist). Sie kommt **nie aus der Anfrage** (Host-Header) – sonst könnte jemand „Passwort vergessen“ mit einem gefälschten Host auslösen und den Link samt Token auf seine eigene Domain umbiegen. Ohne Adresse gilt der Mail-Versand als nicht eingerichtet.
+Links in Mails führen zu `<Adresse>/admin/reset#token=…` bzw. `<Adresse>/admin/invite#token=…`. Das Token steht hinter dem `#`: Der Browser schickt es nie an den Server oder einen Proxy, es landet also in keinem Log. Links aus Mails älterer Versionen (`?token=…`) gelten bis zu ihrem Ablauf weiter – die Seite nimmt das Token aus der Adresse und entfernt es sofort. Die Adresse ist `ELYSIUM_PUBLIC_URL`, sonst die gespeicherte **Adresse für Links** (vorgeschlagen: die Adresse, unter der der Reiter gerade offen ist). Sie kommt **nie aus der Anfrage** (Host-Header) – sonst könnte jemand „Passwort vergessen“ mit einem gefälschten Host auslösen und den Link samt Token auf seine eigene Domain umbiegen. Ohne Adresse gilt der Mail-Versand als nicht eingerichtet.
 
 Zeigt die Adresse auf `localhost` oder `127.0.0.1`, das Backend ist aber unter einer anderen Adresse geöffnet, warnt der Reiter: „Links in Mails zeigen auf localhost – ELYSIUM_PUBLIC_URL anpassen.“ (bzw. „… bitte die Adresse für Links anpassen.“, wenn sie im Reiter eingetragen ist) Das betrifft vor allem Docker: Die mitgelieferte `docker-compose.yml` setzt `ELYSIUM_PUBLIC_URL: http://localhost:4000`.
 
@@ -1047,7 +1047,7 @@ Zeigt die Adresse auf `localhost` oder `127.0.0.1`, das Backend ist aber unter e
 
 ### Neues Passwort über den Link
 
-- `GET /api/auth/link?token=…` prüft den Link, ohne ihn zu verbrauchen: Art, Name und angedeutete Adresse (`n***@example.com`), ob ein Passkey nötig ist, und die Sprache der Mail (`uiLanguage`). Abgelaufen oder benutzt: `410`.
+- `POST /api/auth/link/info` `{ token }` prüft den Link, ohne ihn zu verbrauchen (das Token steht nie in der Adresse einer Anfrage): Art, Name und angedeutete Adresse (`n***@example.com`), ob ein Passkey nötig ist, und die Sprache der Mail (`uiLanguage`). Abgelaufen oder benutzt: `410`.
 - Die Seite erscheint in der Sprache der Mail, solange sich der Browser noch keine Sprache gemerkt hat; die Anmeldeseite danach ebenso.
 - Die Seite fragt das neue Passwort zweimal ab (mindestens 10 Zeichen, nicht zu einfach – wie überall) und schickt es mit `POST /api/auth/link` `{ token, password }`. Wird der Link doppelt abgeschickt (Doppelklick, zwei Tabs), setzt nur der erste das Passwort, der zweite bekommt `410`.
 - Danach: Sperren nach Fehlversuchen sind aufgehoben, **alle Sitzungen der Person enden**, ihre Agent- und Preview-Tokens werden widerrufen, alle ihre offenen Links verfallen. Angemeldet wird **nicht** automatisch – es geht zur Anmeldeseite, die Adresse ist vorausgefüllt. Ist im selben Browser jemand anderes angemeldet, bleibt dessen Sitzung.

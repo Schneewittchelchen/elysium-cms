@@ -18,12 +18,12 @@ const UNREACHABLE = 'Mail-Server nicht erreichbar – Server und Port prüfen.';
 
 const api = (method: string, url: string, payload?: unknown, cookie: string | null = t.token) =>
   t.req({ method: method as 'GET', url, payload: payload as object, cookie: cookie ?? undefined });
-const getLink = (token: string) => api('GET', `/api/auth/link?token=${encodeURIComponent(token)}`, undefined, null);
+const getLink = (token: string) => api('POST', '/api/auth/link/info', { token }, null);
 const useToken = (token: string, password = NEW_PASSWORD) => api('POST', '/api/auth/link', { token, password }, null);
 const login = (email: string, password: string) => api('POST', '/api/auth/login', { email, password }, null);
 const mailsTo = (email: string) => t.mails.filter((m) => m.to === email);
-const inviteToken = (text: string) => /\/admin\/invite\?token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? '';
-const resetToken = (text: string) => /\/admin\/reset\?token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? '';
+const inviteToken = (text: string) => /\/admin\/invite#token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? '';
+const resetToken = (text: string) => /\/admin\/reset#token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? '';
 const lastInviteTo = (email: string) => inviteToken(mailsTo(email).at(-1)?.text ?? '');
 const userRow = (email: string) =>
   t.ctx.db.prepare('SELECT id, password_hash, invited_at, is_active FROM users WHERE email = ?').get(email) as
@@ -69,7 +69,7 @@ describe('Einladungen', () => {
     const [mail] = mailsTo(BEA.email);
     expect(mail!.subject).toBe('Einladung zu Testseite');
     expect(mail!.text).toContain(`${ADMIN.name} hat dich zu Testseite eingeladen`);
-    expect(mail!.text).toContain(`${PUBLIC}/admin/invite?token=`);
+    expect(mail!.text).toContain(`${PUBLIC}/admin/invite#token=`);
     expect(lastInviteTo(BEA.email)).toMatch(/^[A-Za-z0-9_-]{43}$/);
     // Der Platzhalter passt nie, ein beliebiges Passwort auch nicht
     for (const password of ['!invited', 'irgendein-passwort-9']) {

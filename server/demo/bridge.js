@@ -15,7 +15,8 @@
  *
  * Sicherheit: Die Bridge vertraut nur dem Backend, von dem dieses Skript geladen wurde (dort läuft der Editor).
  * Bettet eine fremde Website dein Frontend in einen iframe ein, bleibt die Bridge stumm: keine Bearbeitung,
- * keine untergeschobenen Inhalte. Liegt der Editor unter einer anderen Adresse als dieses Skript, gib sie an:
+ * keine untergeschobenen Inhalte. Lokal (Skript von localhost) gilt zusätzlich der Entwicklungs-Server des Admins auf
+ * Port 5173. Liegt der Editor unter einer anderen Adresse als dieses Skript, gib sie an:
  *
  *   <script src="/bridge.js" data-admin-origin="https://cms.example.com"></script>
  */
@@ -52,10 +53,14 @@
       return false;
     }
   }
-  /** Lokale Entwicklung: Backend und Editor laufen auf verschiedenen Ports desselben Rechners. */
-  var localDev = trusted.some(isLocal);
+  // Lokale Entwicklung: Das Backend läuft auf diesem Rechner, der Editor im Entwicklungs-Server des Admins (Port 5173,
+  // siehe admin/vite.config.ts). Nur diesem Port wird zusätzlich vertraut – nicht jeder beliebigen Seite auf einem
+  // anderen Port des Rechners. Läuft der Editor woanders, nennt ihn data-admin-origin.
+  if (script && script.src && isLocal(script.src)) {
+    ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://[::1]:5173'].forEach(trust);
+  }
   function isTrusted(origin) {
-    return trusted.indexOf(origin) !== -1 || (localDev && isLocal(origin));
+    return trusted.indexOf(origin) !== -1;
   }
   /** Herkunft des Editors – steht erst fest, wenn er sich gemeldet hat. Vorher ist die Bridge passiv. */
   var adminOrigin = null;
