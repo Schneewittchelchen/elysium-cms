@@ -800,7 +800,7 @@ export function buildDocs(origin: string): DocChapter[] {
                 'Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.',
               ],
             },
-            { note: 'Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.' },
+            { note: 'Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück. Muss dabei die Sicherung von vor dem Update zurück, können das nur Administratoren.' },
           ],
           more: {
             label: 'Für den Betrieb',

@@ -147,6 +147,9 @@ async function setup(
 
 const start = (payload: Record<string, unknown> = { version: V }) => t!.req({ method: 'POST', url: '/api/admin/update/start', payload, cookie: t!.token });
 
+/** „Zurück zur vorherigen Version“ – mit der Bestätigung, die die Oberfläche mitschickt (Zielversion und Sicherung) */
+const rollback = (payload: Record<string, unknown> | undefined, cookie = t!.token) => t!.req({ method: 'POST', url: '/api/admin/update/rollback', payload, cookie });
+
 /** Wartet, bis das Update fertig ist: Fehler gesetzt oder Neustart angefordert */
 async function settle(exit: ReturnType<typeof vi.fn>) {
   for (let i = 0; i < 600; i++) {
@@ -561,7 +564,19 @@ describe('Zurück zur vorherigen Version', () => {
     const status = (await t!.req({ method: 'GET', url: '/api/admin/update', cookie: t!.token })).json();
     expect(status.previous).toBe('0.0.1');
 
-    const res = await t!.req({ method: 'POST', url: '/api/admin/update/rollback', cookie: t!.token });
+    // Ohne (oder mit veralteter) Bestätigung passiert nichts – die Datenbank käme zurück
+    expect((await rollback(undefined)).statusCode).toBe(400);
+    expect((await rollback({ version: '0.0.1', backup: null })).statusCode).toBe(400);
+    expect((await rollback({ version: '0.0.2', backup: backup.name })).statusCode).toBe(400);
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+    // Einstellungen ändern reicht dafür nicht: Wer die Datenbank zurückspielt, muss alle Rechte haben
+    const roleId = ((await t!.req({ method: 'POST', url: '/api/admin/roles', cookie: t!.token, payload: { name: 'Technik', permissions: ['settings.manage'], pageMounts: [] } })).json() as { id: number }).id;
+    await t!.req({ method: 'POST', url: '/api/admin/users', cookie: t!.token, payload: { name: 'Tina', email: 'tina@example.com', password: 'auch-geheim-456', roleIds: [roleId] } });
+    const tina = await t!.login('tina@example.com', 'auch-geheim-456');
+    expect((await rollback({ version: '0.0.1', backup: backup.name }, tina)).statusCode).toBe(403);
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+
+    const res = await rollback({ version: '0.0.1', backup: backup.name });
     expect(res.statusCode).toBe(202);
     await settle(exit);
     expect(exit).toHaveBeenCalledWith(75);
@@ -587,7 +602,9 @@ describe('Zurück zur vorherigen Version', () => {
     keepPrevious(updates);
     const schema = (t!.ctx.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v;
     write(path.join(updates, 'last-run.json'), JSON.stringify({ mode: 'update', version: INSTALLED, previousVersion: '0.0.0', backup: 'elysium-20261201-100000', schema, userId: 1, at: '2026-12-01T10:00:00Z' }));
-    expect((await t!.req({ method: 'POST', url: '/api/admin/update/rollback', cookie: t!.token })).statusCode).toBe(202);
+    // Auch hier nur mit Bestätigung der Zielversion; dafür reicht „Einstellungen ändern“
+    expect((await rollback(undefined)).statusCode).toBe(400);
+    expect((await rollback({ version: '0.0.1', backup: null })).statusCode).toBe(202);
     await settle(exit);
     expect(readJson(path.join(updates, 'handover.json')).backup).toBeUndefined();
   }, 60_000);
