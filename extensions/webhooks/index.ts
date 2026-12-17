@@ -12,7 +12,8 @@ export default defineExtension({
   description: 'Benachrichtigt externe Dienste (z. B. Deploy-Hooks), wenn Seiten veröffentlicht, geändert oder gelöscht werden.',
   author: 'Elysium CMS',
   settings: [
-    { key: 'url', label: 'Webhook-URL', type: 'text', placeholder: 'https://api.vercel.com/v1/integrations/deploy/…', required: true },
+    // Geheim: Deploy-Hooks tragen ihren Schlüssel oft in der Adresse
+    { key: 'url', label: 'Webhook-URL', type: 'text', secret: true, placeholder: 'https://api.vercel.com/v1/integrations/deploy/…', required: true },
     { key: 'secret', label: 'Signatur-Secret', type: 'text', secret: true, help: 'Wird als HMAC-SHA256 im Header X-Elysium-Signature mitgeschickt.' },
     {
       key: 'events',

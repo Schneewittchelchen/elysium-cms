@@ -555,12 +555,14 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ---------------------------------------------------------------- Extensions
 
-  // Geheime Felder (z. B. Webhook-Secret) verlassen den Server nie im Klartext.
-  app.get('/api/admin/extensions', { preHandler: guard('extensions.manage') }, async () =>
+  // Geheime Felder (z. B. Webhook-Secret) verlassen den Server nie im Klartext. Einstellungen sieht – wie beim
+  // Speichern – nur, wer auch die eigenen Rechte der Extension hat (z. B. wohin Einsendungen gemeldet werden).
+  app.get('/api/admin/extensions', { preHandler: guard('extensions.manage') }, async (req) =>
     ctx.extensions.list().map((e) => {
-      const settings = { ...ctx.extensions.getSettings(e.name) };
-      for (const f of e.settingsFields) if (f.secret) settings[f.key] = settings[f.key] ? SECRET_PLACEHOLDER : '';
-      return { ...e, settings };
+      const settingsAllowed = e.permissions.every((p) => authOf(req).can(p));
+      const settings = settingsAllowed ? { ...ctx.extensions.getSettings(e.name) } : {};
+      if (settingsAllowed) for (const f of e.settingsFields) if (f.secret) settings[f.key] = settings[f.key] ? SECRET_PLACEHOLDER : '';
+      return { ...e, settings, settingsAllowed };
     }),
   );
 

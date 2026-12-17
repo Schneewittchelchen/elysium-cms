@@ -723,7 +723,7 @@ export function buildDocs(origin: string): DocChapter[] {
           title: 'Formulare im Frontend',
           lead: 'Abgeschickt wird direkt an Elysium CMS.',
           blocks: [{ code: `POST ${origin}/api/ext/forms/submit/<element-id>\n\n{ "values": ["Ada", "ada@example.com"], "website": "", "elapsedMs": 8200 }` }],
-          more: { label: 'Die Angaben', blocks: [{ table: [['values', 'die Antworten, in der Reihenfolge der Felder'], ['website', 'unsichtbares Feld gegen Spam – muss leer bleiben'], ['elapsedMs', 'Zeit seit dem Laden des Formulars in Millisekunden (Pflicht)'], ['lang', 'Sprache der Seite – auf mehrsprachigen Websites empfohlen']] }] },
+          more: { label: 'Die Angaben', blocks: [{ table: [['values', 'die Antworten, in der Reihenfolge der Felder'], ['website', 'unsichtbares Feld gegen Spam – muss leer bleiben'], ['elapsedMs', 'Zeit seit dem Laden des Formulars in Millisekunden (Pflicht)'], ['lang', 'Sprache der Seite – wählt das Formular der Übersetzung; Antworten kommen bei „de“ auf Deutsch, sonst auf Englisch']] }] },
         },
       ],
     },

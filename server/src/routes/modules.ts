@@ -36,6 +36,8 @@ const blockSchema = z.discriminatedUnion('type', [
     details: z.object({ title: text(80), openAction: text(60).optional() }).strict().optional(),
     rowActions: z.array(actionRef).max(4).optional(),
     empty: text(200).optional(),
+    /** Lange Listen seitenweise: gezeigte Seite und Zahl der Seiten */
+    paging: z.object({ page: z.number().int().min(1).max(100_000), pages: z.number().int().min(1).max(100_000) }).strict().optional(),
   }),
   z.object({ type: z.literal('form'), title: text(120).optional(), action: text(60), submitLabel: text(60).optional(), fields: fieldListSchema, values: z.record(z.string(), z.unknown()).optional() }),
   z.object({ type: z.literal('actions'), items: z.array(z.union([linkRef, actionRef])).min(1).max(8) }),
@@ -117,12 +119,18 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
     };
   };
 
+  /** Seite einer langen Liste (`?page=` bzw. `page` bei Aktionen) – ohne oder ungültig: die erste */
+  const listPage = (raw: unknown) => {
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 1 && n <= 100_000 ? n : 1;
+  };
+
   /** Ruft view() auf und bringt das Ergebnis in die erlaubte Form. Fehler der Extension werden zu einer klaren Meldung. */
-  const render = async (req: FastifyRequest, ext: string, module: BackendModule): Promise<ModuleView> => {
+  const render = async (req: FastifyRequest, ext: string, module: BackendModule, page = 1): Promise<ModuleView> => {
     if (!module.view) return { blocks: [] };
     let raw: unknown;
     try {
-      raw = await module.view(moduleContext(req));
+      raw = await module.view({ ...moduleContext(req), listPage: page });
     } catch (err) {
       if (err instanceof HttpError) throw err;
       req.log.error({ err, extension: ext, module: module.key }, 'Ansicht der Extension fehlgeschlagen');
@@ -152,7 +160,7 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
     const base = { extension: ext, key: module.key, label: module.label, ...(module.ai ? { ai: true } : {}) };
     // Eigene Seite: wird im Backend eingebettet (liegt immer unterhalb der Routen dieser Extension)
     if (module.page) return { ...base, page: `/api/ext/${ext}${module.page}` };
-    return { ...base, view: await render(req, ext, module) };
+    return { ...base, view: await render(req, ext, module, listPage((req.query as { page?: unknown } | undefined)?.page)) };
   });
 
   app.post('/api/admin/modules/:ext/:key/actions/:name', { preHandler: guard() }, async (req) => {
@@ -160,10 +168,12 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
     const { name } = z.object({ name: z.string().max(60) }).parse(req.params);
     const handler = module.actions && Object.hasOwn(module.actions, name) ? module.actions[name] : undefined;
     if (!handler) throw notFound('Diese Aktion gibt es nicht.');
-    const body = z.object({ values: z.unknown().optional(), row: z.union([z.string().max(200), z.number()]).nullish() }).parse(req.body ?? {});
+    const body = z.object({ values: z.unknown().optional(), row: z.union([z.string().max(200), z.number()]).nullish(), page: z.unknown().optional() }).parse(req.body ?? {});
+    // Die Ansicht danach zeigt dieselbe Seite einer langen Liste wie davor
+    const page = listPage(body.page);
 
     // Gehört die Aktion zu einem Formular der Ansicht, werden die Werte gegen dessen Felder geprüft – wie überall im Backend
-    const view = await render(req, ext, module);
+    const view = await render(req, ext, module, page);
     const form = allBlocks(view).find((b) => b.type === 'form' && b.action === name);
     const values = form && form.type === 'form' ? normalizeData(form.fields, body.values, ctx.values) : {};
 
@@ -177,7 +187,7 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     ctx.audit(req, 'extension.action', 'extension', ext, `Aktion „${name}“ im Bereich „${module.label}“ ausgeführt`);
     const message = result && typeof result.message === 'string' ? result.message.slice(0, 300) : null;
-    return { message, view: await render(req, ext, module) };
+    return { message, view: await render(req, ext, module, page) };
   });
 
   // ---------------------------------------------------------------- Aktionen im Seiten-Editor

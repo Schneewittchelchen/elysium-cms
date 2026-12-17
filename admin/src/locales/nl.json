@@ -1900,5 +1900,7 @@
  "React": "React",
  "Vue": "Vue",
  "Angular": "Angular",
- "Dafür fehlt dir ein Recht": "Je mist hiervoor een recht"
+ "Dafür fehlt dir ein Recht": "Je mist hiervoor een recht",
+ "Seite {0} von {1}": "Pagina {0} van {1}",
+ "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "Instellingen: je hebt ook de rechten van deze extensie nodig."
 }

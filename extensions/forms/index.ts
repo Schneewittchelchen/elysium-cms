@@ -1,5 +1,6 @@
 import { defineExtension, type FieldDef, type MailLang, type ModuleBlock, type ModuleTab } from '@elysium/server/extension';
 import { formMailText } from './mail-texts';
+import { visitorLang, visitorText } from './visitor-texts';
 import { ELEMENT_TYPE, FORM_TYPE, convertBundle, convertForms, isLegacy } from './convert';
 
 /**
@@ -16,7 +17,9 @@ import { ELEMENT_TYPE, FORM_TYPE, convertBundle, convertForms, isLegacy } from '
  * und die Einsendungen landen im Backend unter „Formulare“ → „Einsendungen“ – auf Wunsch zusätzlich per Mail an bis zu
  * 5 Adressen. Geprüft wird hier auf dem Server (Pflichtfelder, E-Mail-Form, Längen) – was das Frontend prüft, ist nur
  * Komfort. Gegen Spam: ein unsichtbares Feld, das Menschen leer lassen („website“), eine Mindestzeit zum Ausfüllen und
- * ein Limit je Absender.
+ * ein Limit je Absender. Gegen eine Flut (auch von vielen Absendern): Limits je Formular und insgesamt je Stunde und
+ * höchstens 5000 gespeicherte Einsendungen. Was nach Werbung aussieht (viele Links), wird gespeichert, aber nicht gemailt.
+ * Antworten an Besucher: Deutsch, wenn `lang` Deutsch ist (ohne `lang`: die Standardsprache), sonst Englisch.
  *
  * Ausgeliefert wird das Element wie bis Version 1.x: `fields`, `submitLabel` und `success` stehen oben in den Daten des
  * Elements (übernommen aus dem gewählten, veröffentlichten Formular) – Frontends müssen nichts ändern. Daneben steht
@@ -40,6 +43,19 @@ const isMailAddress = (s: string) => s.length <= 200 && MAIL_ADDRESS.test(s);
 const SUBMISSIONS = '/ext/forms/einsendungen?tab=einsendungen';
 /** So viele Formulare passen in den Baustein „Benachrichtigung per Mail“ (Grenze für Felder eines Bausteins) */
 const MAX_RECIPIENT_FIELDS = 100;
+/**
+ * Schutz vor einer Flut, ohne dass jemand etwas einstellen muss. Ein Kontaktformular bekommt selten mehr als eine
+ * Handvoll Einsendungen in der Stunde: 30 je Formular lassen auch einen Ansturm nach einem Newsletter durch, 200 für
+ * alle Formulare zusammen begrenzen das Wachstum auf höchstens 4800 am Tag. Gespeichert bleiben höchstens 5000
+ * Einsendungen – darüber fallen die ältesten weg (sie sind längst gemailt bzw. gelesen; die neuen sind die, auf die
+ * jemand wartet). Je Absender: 6 in der Minute.
+ */
+const LIMITS = { perFormHour: 30, allHour: 200, keep: 5000, perVisitorMinute: 6 } as const;
+/** So viele Einsendungen zeigt eine Seite der Liste */
+const PAGE_SIZE = 50;
+/** Sieht nach Werbung aus: Links als HTML oder BBCode – oder drei und mehr Links in einer Einsendung */
+const LINK = /\bhttps?:\/\/|\bwww\./gi;
+const LINK_MARKUP = /<a\s|\[url[=\]]|\[link[=\]]/i;
 
 /** Aufbau eines Formulars (Datensatz-Typ – steht nicht unter „Datensätze“, sondern im eigenen Bereich) */
 const FORM_FIELDS: FieldDef[] = [
@@ -116,7 +132,7 @@ const cleanFields = (raw: unknown, withUid = false): (FormField & { _uid?: strin
 export default defineExtension({
   name: 'forms',
   title: 'Formulare',
-  version: '2.0.0',
+  version: '2.1.0',
   description: 'Formulare (Kontakt, Anfrage …) im Backend anlegen und mit dem Element „Formular“ auf Seiten einbinden. Einsendungen landen im Backend unter „Formulare“ – mit Spam-Schutz, Aufbewahrungsfrist und optionaler Benachrichtigung.',
   author: 'Elysium CMS',
   settings: [
@@ -124,6 +140,8 @@ export default defineExtension({
       key: 'notifyUrl',
       label: 'Bei jeder Einsendung benachrichtigen (Adresse)',
       type: 'text',
+      // Geheim: Solche Adressen tragen oft den Schlüssel des Dienstes in sich
+      secret: true,
       placeholder: 'https://hooks.example.com/…',
       help: 'Optional: Elysium CMS schickt jede Einsendung als JSON an diese Adresse – z. B. an einen Dienst, der daraus eine E-Mail oder Chat-Nachricht macht.',
     },
@@ -135,6 +153,12 @@ export default defineExtension({
       help: 'Optional: eine oder mehrere Adressen, durch Komma getrennt (höchstens 5). Gilt für alle Formulare ohne eigene Adressen. Braucht den eingerichteten Mail-Versand (Einstellungen → E-Mail).',
     },
     { key: 'keepDays', label: 'Einsendungen aufbewahren (Tage)', type: 'number', min: 1, max: 3650, placeholder: String(DEFAULT_KEEP_DAYS), help: 'Ältere Einsendungen werden von selbst gelöscht. Ohne Angabe: 180 Tage.' },
+    {
+      key: 'acceptWithoutToken',
+      label: 'Einsendungen ohne API-Token annehmen',
+      type: 'boolean',
+      help: 'Nur wichtig, wenn die Auslieferung nicht öffentlich ist (Einstellungen → Auslieferung): Dann nehmen Formulare nur Einsendungen an, die mit einem API-Token kommen – etwa über den Server deiner Website. Schicken Besucher direkt aus dem Browser ab, schalte das ein.',
+    },
   ],
   setup(ctx) {
     ctx.db.exec(`
@@ -152,10 +176,13 @@ export default defineExtension({
     const columns = (ctx.db.prepare("SELECT name FROM pragma_table_info('ext_forms_submissions')").all() as { name: string }[]).map((c) => c.name);
     if (!columns.includes('form_id')) ctx.db.exec('ALTER TABLE ext_forms_submissions ADD COLUMN form_id INTEGER');
     if (!columns.includes('form_name')) ctx.db.exec("ALTER TABLE ext_forms_submissions ADD COLUMN form_name TEXT NOT NULL DEFAULT ''");
+    // Seit 2.1: Spamverdacht (gespeichert, aber nicht gemailt) – und schnelles Zählen für die Limits je Stunde
+    if (!columns.includes('spam')) ctx.db.exec('ALTER TABLE ext_forms_submissions ADD COLUMN spam INTEGER NOT NULL DEFAULT 0');
+    ctx.db.exec('CREATE INDEX IF NOT EXISTS ext_forms_submissions_created ON ext_forms_submissions (created_at)');
     // Eigene Empfänger je Formular – nicht am Formular selbst, damit nur pflegt, wer Einsendungen sehen darf
     ctx.db.exec('CREATE TABLE IF NOT EXISTS ext_forms_recipients (form_id INTEGER PRIMARY KEY, emails TEXT NOT NULL)');
 
-    const settings = () => ctx.settings<{ notifyUrl?: string; notifyEmail?: string; keepDays?: number }>();
+    const settings = () => ctx.settings<{ notifyUrl?: string; notifyEmail?: string; keepDays?: number; acceptWithoutToken?: boolean }>();
     const keepDays = () => Math.min(Math.max(Math.round(Number(settings().keepDays) || DEFAULT_KEEP_DAYS), 1), 3650);
     const permission = ctx.registerPermission('view', 'Formular-Einsendungen ansehen und löschen');
 
@@ -342,7 +369,7 @@ export default defineExtension({
       return form.fields.length ? { pageId: page.id, pageTitle: page.title, form } : null;
     }
 
-    async function notify(entry: { id: number; form: string; page: string; fields: Entry[] }) {
+    async function notify(entry: { id: number; form: string; page: string; fields: Entry[]; spam: boolean }) {
       const url = settings().notifyUrl?.trim();
       if (!url || !/^https?:\/\//i.test(url)) return;
       try {
@@ -424,23 +451,64 @@ export default defineExtension({
       }
     }
 
-    ctx.routes((app) => {
+    /** Sieht die Einsendung nach Werbung aus? Dann wird sie gespeichert, aber nicht gemailt (das Mail-Limit bleibt für echte) */
+    const looksLikeSpam = (entries: Entry[]) => {
+      const text = entries.map((e) => e.value).join('\n');
+      return LINK_MARKUP.test(text) || (text.match(LINK)?.length ?? 0) >= 3;
+    };
+    /** Höchstens LIMITS.keep Einsendungen: die ältesten fallen weg */
+    const trim = () => ctx.db.prepare('DELETE FROM ext_forms_submissions WHERE id IN (SELECT id FROM ext_forms_submissions ORDER BY id DESC LIMIT -1 OFFSET ?)').run(LIMITS.keep).changes;
+    /** Ist für dieses Formular (oder für alle zusammen) die Grenze dieser Stunde erreicht? */
+    function flooded(elementId: number, form: Form): boolean {
+      const since = new Date(Date.now() - 3_600_000).toISOString();
+      const all = ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ?').get(since) as { c: number };
+      if (all.c >= LIMITS.allHour) return true;
+      const own = (
+        form.id !== null
+          ? ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ? AND form_id = ?').get(since, form.id)
+          : ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ? AND form_id IS NULL AND element_id = ?').get(since, elementId)
+      ) as { c: number };
+      return own.c >= LIMITS.perFormHour;
+    }
+    /** Höchstens einmal in der Stunde ins Protokoll – eine Flut soll nicht auch noch das Protokoll füllen */
+    const warnedAt = new Map<string, number>();
+    const warnOnce = (key: string, msg: string) => {
+      if (Date.now() - (warnedAt.get(key) ?? 0) < 3_600_000) return;
+      warnedAt.set(key, Date.now());
+      ctx.log.warn(msg);
+    };
+
+    ctx.routes((app, helpers) => {
+      // Limit je Absender – selbst gezählt (statt über die Einstellung der Route), damit die Antwort die Sprache der Seite spricht
+      const perVisitor = app.createRateLimit({ max: LIMITS.perVisitorMinute, timeWindow: '1 minute' });
       // Öffentlich – deshalb mit Limit je Absender und engen Grenzen für die Größe
-      app.post('/submit/:id', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } }, bodyLimit: 64 * 1024 }, async (req, reply) => {
+      app.post('/submit/:id', { bodyLimit: 64 * 1024 }, async (req, reply) => {
         const elementId = Number((req.params as { id?: string }).id);
         const body = (req.body && typeof req.body === 'object' ? req.body : {}) as { values?: unknown; website?: unknown; elapsedMs?: unknown; lang?: unknown };
         // `lang`: Sprache der Seite, auf der das Formular steht – nimmt dann das Formular dieser Übersetzung
-        const found = Number.isInteger(elementId) && elementId > 0 ? formOf(elementId, typeof body.lang === 'string' ? body.lang.slice(0, 10) : undefined) : null;
-        if (!found) return reply.code(404).send({ error: 'NOT_FOUND', message: 'Dieses Formular gibt es nicht (mehr).' });
+        const lang = typeof body.lang === 'string' ? body.lang.slice(0, 10) : undefined;
+        // Antworten: Deutsch auf deutschen Seiten, sonst Englisch; ohne Angabe zählt die Standardsprache der Website
+        const answerLang = visitorLang(lang ?? defaultLang());
+        const say = (key: Parameters<typeof visitorText>[1], vars?: Record<string, string | number>) => visitorText(answerLang, key, vars);
+
+        const limit = await perVisitor(req);
+        if (!limit.isAllowed && limit.isExceeded) {
+          return reply.code(429).header('Retry-After', String(limit.ttlInSeconds)).send({ error: 'RATE_LIMITED', message: say('perVisitor') });
+        }
+        // Auslieferung nicht öffentlich: nur mit API-Token – außer, es ist ausdrücklich erlaubt
+        if (!helpers.deliveryAccess(req) && settings().acceptWithoutToken !== true) {
+          warnOnce('token', 'Formulare: Einsendung ohne API-Token abgelehnt – die Auslieferung ist nicht öffentlich. Erlauben lässt es sich in den Einstellungen der Extension („Einsendungen ohne API-Token annehmen“).');
+          return reply.code(401).send({ error: 'TOKEN_REQUIRED', message: say('tokenRequired') });
+        }
+        const found = Number.isInteger(elementId) && elementId > 0 ? formOf(elementId, lang) : null;
+        if (!found) return reply.code(404).send({ error: 'NOT_FOUND', message: say('notFound') });
         const { form } = found;
 
-        const success = { ok: true, message: form.success || 'Vielen Dank! Deine Nachricht ist angekommen.' };
+        const success = { ok: true, message: form.success || say('thanks') };
         // Automaten füllen das unsichtbare Feld aus oder schicken sofort ab: freundlich antworten, nichts speichern
         if (typeof body.website === 'string' && body.website.trim() !== '') return success;
         // Ohne Zeitangabe deutlich ablehnen (kein stilles Verwerfen): Ein Frontend, das sie vergisst, soll das merken
-        if (typeof body.elapsedMs !== 'number') {
-          return reply.code(400).send({ error: 'BAD_REQUEST', message: 'elapsedMs fehlt: die Zeit in Millisekunden vom Anzeigen bis zum Absenden des Formulars.' });
-        }
+        if (typeof body.elapsedMs !== 'number') return reply.code(400).send({ error: 'BAD_REQUEST', message: say('elapsed') });
         if (body.elapsedMs < 1500) return success;
 
         const values = Array.isArray(body.values) ? body.values : [];
@@ -450,34 +518,44 @@ export default defineExtension({
           const raw = values[i];
           if (field.type === 'checkbox') {
             const checked = raw === true || raw === 'true' || raw === 'on';
-            if (field.required && !checked) errors[i] = 'Bitte ankreuzen.';
+            if (field.required && !checked) errors[i] = say('tick');
             fields.push({ label: field.label, value: checked ? 'Ja' : 'Nein', type: field.type });
             return;
           }
           const value = (typeof raw === 'string' ? raw : '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim();
           const max = MAX[field.type as keyof typeof MAX] ?? MAX.text;
           if (!value) {
-            if (field.required) errors[i] = 'Bitte ausfüllen.';
-          } else if (value.length > max) errors[i] = `Höchstens ${max} Zeichen.`;
-          else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) errors[i] = 'Das ist keine gültige E-Mail-Adresse.';
+            if (field.required) errors[i] = say('required');
+          } else if (value.length > max) errors[i] = say('tooLong', { max });
+          else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) errors[i] = say('email');
           fields.push({ label: field.label, value: field.type === 'textarea' ? value : value.replace(/\s+/g, ' '), type: field.type });
         });
         // Gespeichert (und an die Benachrichtigung geschickt) werden nur Bezeichnung und Wert – wie bisher
         const entries: Entry[] = fields.map(({ label, value }) => ({ label, value }));
-        if (Object.keys(errors).length) return reply.code(422).send({ error: 'INVALID_FIELDS', message: 'Bitte prüfe deine Angaben.', fields: errors });
-        if (!entries.some((e) => e.value && e.value !== 'Nein')) return reply.code(422).send({ error: 'EMPTY', message: 'Das Formular ist leer.' });
+        if (Object.keys(errors).length) return reply.code(422).send({ error: 'INVALID_FIELDS', message: say('invalid'), fields: errors });
+        if (!entries.some((e) => e.value && e.value !== 'Nein')) return reply.code(422).send({ error: 'EMPTY', message: say('empty') });
+        if (flooded(elementId, form)) {
+          warnOnce('flood', 'Formulare: Sehr viele Einsendungen in der letzten Stunde – weitere werden für eine Weile abgelehnt.');
+          return reply.code(429).header('Retry-After', '3600').send({ error: 'TOO_MANY_SUBMISSIONS', message: say('flood') });
+        }
 
-        const res = ctx.db
-          .prepare('INSERT INTO ext_forms_submissions (element_id, page_id, page_title, form_id, form_name, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(elementId, found.pageId, found.pageTitle, form.id, form.name, JSON.stringify(entries), new Date().toISOString());
-        void notify({ id: Number(res.lastInsertRowid), form: form.name, page: found.pageTitle, fields: entries });
-        void mailOut(form, found.pageTitle, fields);
+        const spam = looksLikeSpam(entries);
+        const id = ctx.db.transaction(() => {
+          const res = ctx.db
+            .prepare('INSERT INTO ext_forms_submissions (element_id, page_id, page_title, form_id, form_name, data, spam, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(elementId, found.pageId, found.pageTitle, form.id, form.name, JSON.stringify(entries), spam ? 1 : 0, new Date().toISOString());
+          trim();
+          return Number(res.lastInsertRowid);
+        })();
+        void notify({ id, form: form.name, page: found.pageTitle, fields: entries, spam });
+        // Spamverdacht: keine Mail – sonst verbrauchte Werbung das Limit von 60 Mails in der Stunde
+        if (!spam) void mailOut(form, found.pageTitle, fields);
         return success;
       });
     });
 
-    // Aufbewahrungsfrist: täglich aufräumen
-    const purge = () => ctx.db.prepare('DELETE FROM ext_forms_submissions WHERE created_at < ?').run(new Date(Date.now() - keepDays() * 86_400_000).toISOString()).changes;
+    // Aufbewahrungsfrist: täglich aufräumen (und nie mehr als LIMITS.keep behalten)
+    const purge = () => ctx.db.prepare('DELETE FROM ext_forms_submissions WHERE created_at < ?').run(new Date(Date.now() - keepDays() * 86_400_000).toISOString()).changes + trim();
     ctx.schedule({ key: 'aufraeumen', label: 'Alte Einsendungen löschen', everyMinutes: 24 * 60, run: () => void purge() });
 
     interface Row {
@@ -487,8 +565,29 @@ export default defineExtension({
       form_name: string;
       data: string;
       is_read: number;
+      spam: number;
       created_at: string;
     }
+    /**
+     * Welche Einsendungen jemand sieht – als Bedingung für SQL: alle, oder mit Seitenbereichen nur die der eigenen
+     * Seiten (Einsendungen gelöschter Seiten nur, wer überall arbeiten darf; wie `mine`).
+     */
+    function visible(user: { pageAllowed(pageId: number | null): boolean }): { where: string; params: number[] } {
+      if (user.pageAllowed(null)) return { where: '1 = 1', params: [] };
+      const ids = (ctx.db.prepare('SELECT DISTINCT page_id FROM ext_forms_submissions').all() as { page_id: number }[]).map((r) => r.page_id).filter((id) => mine(user, id));
+      return ids.length ? { where: `page_id IN (${ids.map(() => '?').join(',')})`, params: ids } : { where: '0 = 1', params: [] };
+    }
+    /** Zahlen für Liste und Widget: alle, neue (ohne Spamverdacht), mit Spamverdacht */
+    const counts = (scope: { where: string; params: number[] }) =>
+      ctx.db
+        .prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(is_read = 0 AND spam = 0), 0) AS unread, COALESCE(SUM(spam = 1), 0) AS spam FROM ext_forms_submissions WHERE ${scope.where}`)
+        .get(...scope.params) as { total: number; unread: number; spam: number };
+    const stateOf = (r: Row) => (r.is_read ? 'gelesen' : r.spam ? 'Spamverdacht' : 'neu');
+    /** Ist die Auslieferung nicht öffentlich und ohne Token nichts erlaubt? Dann kommen Einsendungen aus dem Browser nicht an */
+    const tokenOnly = () => {
+      const row = ctx.db.prepare("SELECT json_extract(value, '$.deliveryPublic') AS open FROM settings WHERE key = 'site'").get() as { open: number | null } | undefined;
+      return row?.open === 0 && settings().acceptWithoutToken !== true;
+    };
     const time = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const entriesOf = (row: Row): Entry[] => {
       try {
@@ -523,15 +622,17 @@ export default defineExtension({
       description: 'Wie viele neue Einsendungen es gibt – mit den letzten vier.',
       permission,
       view: ({ user }) => {
-        const rows = (ctx.db.prepare('SELECT * FROM ext_forms_submissions ORDER BY id DESC LIMIT 200').all() as Row[]).filter((r) => mine(user, r.page_id));
+        const scope = visible(user);
+        const { total, unread } = counts(scope);
+        const rows = ctx.db.prepare(`SELECT * FROM ext_forms_submissions WHERE ${scope.where} ORDER BY id DESC LIMIT 4`).all(...scope.params) as Row[];
         return {
           blocks: [
-            { type: 'stats', items: [{ label: 'Neu', value: rows.filter((r) => !r.is_read).length }, { label: 'Gesamt', value: rows.length }] },
+            { type: 'stats', items: [{ label: 'Neu', value: unread }, { label: 'Gesamt', value: total }] },
             {
               type: 'table',
               // Nur, von wem und über welches Formular – was drinsteht, zeigt erst der Bereich „Formulare“
               columns: [{ key: 'from', label: 'Von' }, { key: 'form', label: 'Formular' }, { key: 'time', label: 'Eingang' }],
-              rows: rows.slice(0, 4).map((r) => {
+              rows: rows.map((r) => {
                 const entries = entriesOf(r);
                 return { id: r.id, from: senderOf(entries) || '–', form: r.form_name || '–', time: time(r.created_at) };
               }),
@@ -702,10 +803,13 @@ export default defineExtension({
       return blocks;
     }
 
-    /** Reiter „Einsendungen“: wie bis 1.x, dazu das Formular jeder Einsendung */
-    function submissionsTab(user: { pageAllowed(pageId: number | null): boolean }): { blocks: ModuleBlock[]; unread: number } {
-      const rows = (ctx.db.prepare('SELECT * FROM ext_forms_submissions ORDER BY id DESC LIMIT 200').all() as Row[]).filter((r) => mine(user, r.page_id));
-      const unread = rows.filter((r) => !r.is_read).length;
+    /** Reiter „Einsendungen“: wie bis 1.x, dazu das Formular jeder Einsendung – seitenweise, die neuesten zuerst */
+    function submissionsTab(user: { pageAllowed(pageId: number | null): boolean }, listPage: number): { blocks: ModuleBlock[]; unread: number } {
+      const scope = visible(user);
+      const { total, unread, spam } = counts(scope);
+      const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      const page = Math.min(Math.max(listPage, 1), pages);
+      const rows = ctx.db.prepare(`SELECT * FROM ext_forms_submissions WHERE ${scope.where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...scope.params, PAGE_SIZE, (page - 1) * PAGE_SIZE) as Row[];
       const to = addresses(settings().notifyEmail);
       const perForm = [...ownRecipients().values()].filter((emails) => addresses(emails).length).length;
       const perFormHint = perForm ? `${perForm} ${perForm === 1 ? 'Formular schickt' : 'Formulare schicken'} an eigene Adressen (Reiter „Formulare“).` : '';
@@ -721,12 +825,20 @@ export default defineExtension({
               : perForm
                 ? [{ label: 'Benachrichtigung', value: 'Nur einzelne Formulare', hint: perFormHint }]
                 : [];
-      const blocks: ModuleBlock[] = [
+      const blocks: ModuleBlock[] = [];
+      if (tokenOnly()) {
+        blocks.push({
+          type: 'text',
+          tone: 'warning',
+          text: 'Die Auslieferung ist nicht öffentlich (Einstellungen → Auslieferung). Deshalb nehmen deine Formulare nur Einsendungen an, die mit einem API-Token kommen – etwa über den Server deiner Website. Schicken Besucher direkt aus dem Browser ab, schalte unter Extensions → Formulare „Einsendungen ohne API-Token annehmen“ ein.',
+        });
+      }
+      blocks.push(
         {
           type: 'stats',
           items: [
             { label: 'Neu', value: unread },
-            { label: 'Gesamt', value: rows.length },
+            { label: 'Gesamt', value: total },
             { label: 'Aufbewahrung', value: `${keepDays()} Tage`, hint: 'Ältere Einsendungen löscht Elysium CMS von selbst – einstellbar unter Extensions.' },
             ...mailed,
           ],
@@ -749,7 +861,7 @@ export default defineExtension({
               time: time(r.created_at),
               form: r.form_name || '–',
               sender: senderOf(entries) || '–',
-              state: r.is_read ? 'gelesen' : 'neu',
+              state: stateOf(r),
               // Der Eingang steht schon unter der Überschrift des Fensters (erste Spalte)
               _details: [
                 { label: 'Formular', value: r.form_name || '–' },
@@ -763,9 +875,29 @@ export default defineExtension({
             { action: 'loeschen', label: 'Löschen', danger: true, confirm: 'Diese Einsendung wird endgültig gelöscht.' },
           ],
           empty: 'Noch keine Einsendungen. Was Besucher über deine Formulare abschicken, erscheint hier.',
+          ...(pages > 1 ? { paging: { page, pages } } : {}),
         },
-      ];
-      if (unread) blocks.push({ type: 'actions', items: [{ action: 'alle-gelesen', label: 'Alle als gelesen markieren' }] });
+      );
+      const several = (n: number, one: string, many: string) => (n === 1 ? one : `Alle ${n} ${many}`);
+      const actions: Extract<ModuleBlock, { type: 'actions' }>['items'] = [];
+      if (unread) actions.push({ action: 'alle-gelesen', label: 'Alle als gelesen markieren' });
+      if (spam) {
+        actions.push({
+          action: 'spam-loeschen',
+          label: 'Spamverdacht löschen',
+          danger: true,
+          confirm: `${several(spam, 'Die Einsendung mit Spamverdacht wird', 'Einsendungen mit Spamverdacht werden')} endgültig gelöscht.`,
+        });
+      }
+      if (total) {
+        actions.push({
+          action: 'alle-loeschen',
+          label: 'Alle löschen',
+          danger: true,
+          confirm: `${several(total, 'Die Einsendung wird', 'Einsendungen werden')} endgültig gelöscht – auch ungelesene. Das lässt sich nicht rückgängig machen.`,
+        });
+      }
+      if (actions.length) blocks.push({ type: 'actions', items: actions });
       return { blocks, unread };
     }
 
@@ -776,13 +908,13 @@ export default defineExtension({
       icon: 'Envelope',
       // Formulare pflegt, wer Datensätze sehen darf; Einsendungen nur mit dem eigenen Recht
       permission: [permission, 'pages.view'],
-      view: ({ user }) => {
+      view: ({ user, listPage }) => {
         ensureConverted();
         const tabs: ModuleTab[] = [];
         if (user.can('pages.view')) tabs.push({ key: 'formulare', label: 'Formulare', blocks: formsTab(user) });
         let unread = 0;
         if (user.can(permission)) {
-          const submissions = submissionsTab(user);
+          const submissions = submissionsTab(user, listPage);
           unread = submissions.unread;
           tabs.push({ key: 'einsendungen', label: 'Einsendungen', blocks: submissions.blocks, ...(unread ? { badge: unread } : {}) });
         }
@@ -832,10 +964,22 @@ export default defineExtension({
         },
         'alle-gelesen': ({ user }) => {
           assertReader(user);
-          const unread = ctx.db.prepare('SELECT id, page_id FROM ext_forms_submissions WHERE is_read = 0').all() as { id: number; page_id: number }[];
-          const mark = ctx.db.prepare('UPDATE ext_forms_submissions SET is_read = 1 WHERE id = ?');
-          for (const r of unread) if (mine(user, r.page_id)) mark.run(r.id);
+          const scope = visible(user);
+          ctx.db.prepare(`UPDATE ext_forms_submissions SET is_read = 1 WHERE is_read = 0 AND ${scope.where}`).run(...scope.params);
           return { message: 'Alle als gelesen markiert.' };
+        },
+        // Auf einmal löschen (nach Rückfrage im Backend) – mit Seitenbereichen nur die der eigenen Seiten
+        'alle-loeschen': ({ user }) => {
+          assertReader(user);
+          const scope = visible(user);
+          const n = ctx.db.prepare(`DELETE FROM ext_forms_submissions WHERE ${scope.where}`).run(...scope.params).changes;
+          return { message: n ? (n === 1 ? '1 Einsendung gelöscht.' : `${n} Einsendungen gelöscht.`) : 'Nichts zu löschen.' };
+        },
+        'spam-loeschen': ({ user }) => {
+          assertReader(user);
+          const scope = visible(user);
+          const n = ctx.db.prepare(`DELETE FROM ext_forms_submissions WHERE spam = 1 AND ${scope.where}`).run(...scope.params).changes;
+          return { message: n ? (n === 1 ? '1 Einsendung mit Spamverdacht gelöscht.' : `${n} Einsendungen mit Spamverdacht gelöscht.`) : 'Nichts zu löschen.' };
         },
       },
     });

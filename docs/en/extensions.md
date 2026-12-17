@@ -157,7 +157,7 @@ Notes on the example:
 | `ctx.registerContentType({ key, name, fields })` | A content element defined in code; read-only in the admin |
 | `ctx.registerRecordType({ key, name, fields, menu, delivery })` | A record type, for example as storage. `menu: false` hides it from **Records**; `delivery: 'pages'` delivers entries only as references from page elements. |
 | `ctx.registerPermission(key, label)` | A permission for roles; returns the full key `ext.<name>.<key>` |
-| `ctx.routes((app, { guard, pageAllowed }) => …)` | Fastify routes under `/api/ext/<name>/`. `guard('perm')` as `preHandler` requires sign-in and permissions; `pageAllowed(req, pageId)` respects page areas. |
+| `ctx.routes((app, { guard, pageAllowed, deliveryAccess }) => …)` | Fastify routes under `/api/ext/<name>/`. `guard('perm')` as `preHandler` requires sign-in and permissions; `pageAllowed(req, pageId)` respects page areas; `deliveryAccess(req)` is `true` when the request could read the delivery API (public delivery, or a delivery/preview token) – for public routes that should be open only where delivery is. |
 | `ctx.serveFiles('ui')` | Serves `extensions/<name>/ui/…` at `/api/ext/<name>/ui/…` to signed-in users |
 | `ctx.registerBackendModule({ key, label, icon, permission, view, actions })` | An area in the admin (see below) |
 | `ctx.registerDashboardWidget({ key, title, description, size, permission, view })` | A widget people can add to their overview: stats, text or a table, and an optional link |
@@ -179,7 +179,7 @@ Notes on the example:
 | --- | --- |
 | `{ type: 'stats', items }` | Key figures |
 | `{ type: 'text', text, tone }` | A note; `tone` is `info`, `success` or `warning` |
-| `{ type: 'table', columns, rows, rowActions, details, empty }` | A table. Each row needs an `id`. `_to` on a row links the first column to an admin path; `_details` (up to 40 label/value pairs) makes the row open a window with the details. |
+| `{ type: 'table', columns, rows, rowActions, details, empty, paging }` | A table. Each row needs an `id`. `_to` on a row links the first column to an admin path; `_details` (up to 40 label/value pairs) makes the row open a window with the details. For long lists, `paging: { page, pages }` shows previous/next buttons below the table; `view({ user, listPage })` then gets the page that is open (1 = first), also after an action. |
 | `{ type: 'form', action, fields, values, submitLabel }` | A form with the same field types as content types. Values arrive checked against the fields. |
 | `{ type: 'actions', items }` | Buttons. An item with `action` calls `actions[action]`; an item with `to` (for example `{ to: '/records/notiz/new', label: 'New note' }`) leads to another place in the admin. Only admin paths are allowed. |
 

@@ -1900,5 +1900,7 @@
  "React": "React",
  "Vue": "Vue",
  "Angular": "Angular",
- "Dafür fehlt dir ein Recht": "You lack a permission for this"
+ "Dafür fehlt dir ein Recht": "You lack a permission for this",
+ "Seite {0} von {1}": "Page {0} of {1}",
+ "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "Settings: you also need the permissions of this extension."
 }

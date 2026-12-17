@@ -105,6 +105,11 @@ export type ModuleBlock =
       /** Knöpfe pro Zeile – rufen `actions[action]` mit `row = id` auf */
       rowActions?: { action: string; label: string; danger?: boolean; confirm?: string }[];
       empty?: string;
+      /**
+       * Lange Listen seitenweise: `page` ist die gezeigte Seite (1 = erste), `pages` die Zahl der Seiten. Das Backend
+       * zeigt darunter „Zurück“/„Weiter“ und fragt die Ansicht dann mit `listPage` (siehe ModuleContext) neu an.
+       */
+      paging?: { page: number; pages: number };
     }
   | { type: 'form'; title?: string; action: string; submitLabel?: string; fields: FieldDef[]; values?: Record<string, unknown> }
   | {
@@ -145,6 +150,11 @@ export interface ModuleView {
 export interface ModuleContext {
   user: ModuleUser;
 }
+/** Für die Ansicht eines Bereichs */
+export interface ModuleViewContext extends ModuleContext {
+  /** Seite einer langen Liste, die gerade offen ist (1 = erste; siehe `paging` an der Tabelle) */
+  listPage: number;
+}
 export interface ModuleActionContext extends ModuleContext {
   /** Formularwerte – bereits gegen die Felder des Formulars geprüft */
   values: Record<string, unknown>;
@@ -167,7 +177,7 @@ export interface BackendModule {
   /** KI-Funktion: Das Backend hebt Menüpunkt und Eingabe mit dem KI-Farbverlauf hervor */
   ai?: boolean;
   /** Variante 1 – Ansicht aus Bausteinen (Kennzahlen, Tabellen, Formulare, Knöpfe) */
-  view?(ctx: ModuleContext): ModuleView | Promise<ModuleView>;
+  view?(ctx: ModuleViewContext): ModuleView | Promise<ModuleView>;
   /** Was die Knöpfe und Formulare der Ansicht auslösen. Rückgabe: Meldung für den Benutzer. */
   actions?: Record<string, (ctx: ModuleActionContext) => { message?: string } | void | Promise<{ message?: string } | void>>;
   /**
@@ -392,6 +402,12 @@ export interface ExtensionRouteHelpers {
    * beschränkt sind). Eigene Routen, die Seiten auflisten, sollten damit filtern.
    */
   pageAllowed(req: FastifyRequest, pageId: number): boolean;
+  /**
+   * Dürfte diese Anfrage veröffentlichte Inhalte lesen – wie bei der Delivery-API? Ist die Auslieferung öffentlich
+   * (Einstellungen → Auslieferung), immer; sonst nur mit einem gültigen API-Token für die Auslieferung (oder als
+   * Angemeldeter, der Seiten sehen darf). Für öffentliche Routen, die nur auf öffentlichen Websites offen sein sollen.
+   */
+  deliveryAccess(req: FastifyRequest): boolean;
 }
 
 export interface ExtensionContentType {

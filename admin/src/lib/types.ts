@@ -333,6 +333,8 @@ export interface Extension {
   error: string | null;
   settingsFields: FieldDef[];
   settings: Record<string, unknown>;
+  /** Fehlen dem Benutzer die eigenen Rechte der Extension, bleiben ihre Einstellungen verborgen (`settings` ist leer) */
+  settingsAllowed: boolean;
   contentTypes: { key: string; name: string }[];
   permissions: string[];
   events: string[];
