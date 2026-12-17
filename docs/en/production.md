@@ -131,6 +131,10 @@ services:
     init: true
     ports:
       - "127.0.0.1:4000:4000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       ELYSIUM_PUBLIC_URL: https://cms.example.com
       ELYSIUM_TRUST_PROXY: "true"
@@ -141,7 +145,8 @@ volumes:
   elysium-data:
 ```
 
-- The image runs Elysium CMS as an unprivileged user and keeps the database, uploads and backups in `/data`.
+- The image runs Elysium CMS as an unprivileged user and keeps the database, uploads and backups in `/data`. The program files belong to another user, so the server cannot change them; only `/data` is writable. This is also why the admin cannot create extension skeletons in the container: build your own extensions into your own image.
+- Inside the container, the proxy connects from the Docker network, not from `127.0.0.1`. That is why `ELYSIUM_TRUST_PROXY` is `"true"` here (proxies in a private network) and not `loopback`. Publishing the port only on `127.0.0.1` keeps everybody else out.
 - Inside the container there is no one-click update, because the program files belong to the image. The admin still tells you when a new version is out. Update with `docker compose pull && docker compose up -d`; see [Updating](updating.md#docker).
 - Email and AI settings can go into `environment` as well; see [Email](email.md#configure-with-environment-variables) and [Environment variables](environment-variables.md).
 

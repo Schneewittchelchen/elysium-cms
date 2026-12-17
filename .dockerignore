@@ -1,27 +1,55 @@
-# Nichts Lokales ins Image: Abhängigkeiten werden neu installiert, Daten und Geheimnisse bleiben draußen
+# Nichts Lokales ins Image: Abhängigkeiten werden neu installiert, Daten und Geheimnisse bleiben draußen.
+# Dieselben Regeln wie für das Release-Paket (scripts/release-files.mjs) – der Build kopiert den ganzen Ordner,
+# also auch Dateien, die Git nicht kennt (ein Export, eine .env.local, eine alte Datenbank).
+
+# Ordner (in jeder Tiefe)
 node_modules
 **/node_modules
-admin/dist
 data
-**/*.sqlite
-**/*.sqlite-*
-.env
-.env.*
-**/*.log
-**/*.tgz
-coverage
+**/data.*
+**/uploads
+**/backups
+**/.papierkorb
+admin/dist
+**/dist
 .git
 .github
-.claude
-.superpowers
 .idea
 .vscode
-.DS_Store
+.claude
+.superpowers
 graphify-out
+coverage
 packages
+**/.DS_Store
+**/.mcp.json
 site
 docs/images
 docs/superpowers
-extensions/.papierkorb
+
+# Geheimnisse und Daten: jede .env-Variante, Datenbanken, Archive, Logs, Exporte, Sicherungskopien, Schlüssel
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.sqlite*
+**/*.sqlite3*
+**/*.db
+**/*.db-*
+**/*.tgz
+**/*.log
+**/*.bak
+**/*.sql
+**/*.dump
+**/*.pem
+**/*.key
+**/*.p12
+**/elysium-export*.json
+**/id_rsa*
+**/id_dsa*
+**/id_ecdsa*
+**/id_ed25519*
+
+# Nur für den Bau des Images selbst
 Dockerfile
 docker-compose.yml

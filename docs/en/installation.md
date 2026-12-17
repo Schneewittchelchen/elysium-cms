@@ -1,7 +1,7 @@
 ---
 title: Installation
 description: Install Elysium CMS with the installer, with Docker or from a clone of the repository, and sign in for the first time.
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 ## Requirements
@@ -110,14 +110,17 @@ docker compose logs elysium    # shows the link to the setup wizard
 
 Open the link from the logs, create your admin account, done. The link contains a token, so nobody who stumbles upon the address can make themselves admin.
 
-The image `ghcr.io/schneewittchelchen/elysium-cms` is built for amd64 and arm64, so it also runs on a Raspberry Pi and most NAS. It runs Elysium CMS as an unprivileged user with `HOST=0.0.0.0`, `PORT=4000` and `ELYSIUM_DATA_DIR=/data`. The database, uploads and backups live in the volume `elysium-data` (`/data` in the container) and survive updates. A health check against `/api/meta` is built in.
+The image `ghcr.io/schneewittchelchen/elysium-cms` is built for amd64 and arm64, so it also runs on a Raspberry Pi and most NAS. It runs Elysium CMS as an unprivileged user with `HOST=0.0.0.0`, `PORT=4000` and `ELYSIUM_DATA_DIR=/data`. The program files belong to another user and cannot be changed by the server; only `/data` is writable. The database, uploads and backups live in the volume `elysium-data` (`/data` in the container) and survive updates. A health check against `/api/meta` is built in.
+
+`docker-compose.yml` publishes the port only on the machine itself (`127.0.0.1:4000:4000`): open `http://localhost:4000` there, or put a reverse proxy on the same machine in front of it. To reach the CMS from other machines without a proxy, for example on a NAS in your home network, change the line to `"4000:4000"`. The file also starts the container without extra Linux rights (`no-new-privileges`, `cap_drop: ALL`).
 
 Set `ELYSIUM_PUBLIC_URL` in `docker-compose.yml` to the address people use to reach the CMS. The setup link in the logs and the links in emails point there. The file sets `http://localhost:4000`, which is fine for trying it out but not for sending email. The commented lines in the file show the settings for a reverse proxy, AI keys and email; see [Running in production](production.md#docker-in-production).
 
 Without Compose:
 
 ```bash
-docker run -d --name elysium -p 4000:4000 -v elysium-data:/data \
+docker run -d --name elysium -p 127.0.0.1:4000:4000 -v elysium-data:/data \
+  --security-opt no-new-privileges:true --cap-drop ALL \
   -e ELYSIUM_PUBLIC_URL=http://localhost:4000 ghcr.io/schneewittchelchen/elysium-cms:latest
 ```
 

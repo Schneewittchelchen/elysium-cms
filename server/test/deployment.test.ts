@@ -130,3 +130,104 @@ describe('Proxy, dem nicht vertraut wird', () => {
     expect((await t.req({ method: 'GET', url: '/api/admin/notices', cookie: editor })).statusCode).toBe(403);
   });
 });
+
+describe('Docker', () => {
+  const compose = read('docker-compose.yml');
+  /** Zeilen ohne Kommentare */
+  const code = (s: string) =>
+    s
+      .split('\n')
+      .filter((l) => !/^\s*#/.test(l))
+      .join('\n');
+
+  it('veröffentlicht den Port nur auf diesem Rechner und ohne zusätzliche Rechte', () => {
+    expect(code(compose)).toMatch(/-\s*"127\.0\.0\.1:4000:4000"/);
+    expect(code(compose)).not.toMatch(/-\s*"4000:4000"/);
+    expect(code(compose)).toMatch(/no-new-privileges:true/);
+    expect(code(compose)).toMatch(/cap_drop:\s*\n\s*-\s*ALL/);
+  });
+
+  it('Programmdateien gehören im Image nicht dem Benutzer, unter dem der Server läuft – nur /data', () => {
+    const dockerfile = code(read('Dockerfile'));
+    const runtime = dockerfile.slice(dockerfile.lastIndexOf('\nFROM '));
+    expect(runtime).toMatch(/COPY --from=build \/app \/app/);
+    expect(runtime).not.toMatch(/--chown=node/);
+    expect(runtime).toMatch(/chown node:node \/data/);
+    expect(runtime).toMatch(/\nUSER node/);
+  });
+
+  it('.dockerignore hält dieselben Dateien draußen wie das Release-Paket', () => {
+    const ignored = read('.dockerignore')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#'));
+    for (const pattern of [
+      '**/node_modules',
+      'data',
+      '**/data.*',
+      '**/uploads',
+      '**/backups',
+      '**/.papierkorb',
+      '**/dist',
+      '.git',
+      '.github',
+      '.idea',
+      '.vscode',
+      '.claude',
+      '.superpowers',
+      'graphify-out',
+      'coverage',
+      'packages',
+      '**/.DS_Store',
+      '**/.mcp.json',
+      'site',
+      '**/.env',
+      '**/.env.*',
+      '**/*.sqlite*',
+      '**/*.sqlite3*',
+      '**/*.db',
+      '**/*.db-*',
+      '**/*.tgz',
+      '**/*.log',
+      '**/*.bak',
+      '**/*.sql',
+      '**/*.dump',
+      '**/*.pem',
+      '**/*.key',
+      '**/*.p12',
+      '**/elysium-export*.json',
+      '**/id_rsa*',
+      '**/id_dsa*',
+      '**/id_ecdsa*',
+      '**/id_ed25519*',
+      'docs/superpowers',
+    ]) {
+      expect(ignored, pattern).toContain(pattern);
+    }
+  });
+
+  it('der Workflow veröffentlicht ein Image nur nach bestandenen Tests', () => {
+    const yml = read('.github', 'workflows', 'docker.yml');
+    const lines = yml.split('\n');
+    const job = (name: string) => {
+      const start = lines.findIndex((l) => l === `  ${name}:`);
+      if (start < 0) return '';
+      let end = start + 1;
+      while (end < lines.length && !/^ {2}\S/.test(lines[end]!) && !/^\S/.test(lines[end]!)) end++;
+      return code(lines.slice(start, end).join('\n'));
+    };
+    const test = job('test');
+    expect(test).toMatch(/npm ci/);
+    expect(test).toMatch(/npm test/);
+    expect(test).toMatch(/npm run typecheck/);
+    expect(test).toMatch(/persist-credentials:\s*false/);
+    // Der Test-Job braucht kein Schreibrecht für Pakete
+    expect(test).toMatch(/permissions:\s*\n\s+contents:\s*read/);
+    expect(test).not.toMatch(/packages:\s*write/);
+    const image = job('image');
+    expect(image).toMatch(/needs:\s*test/);
+    expect(image).toMatch(/packages:\s*write/);
+    // Schreibrecht nur im Job, der das Image veröffentlicht – nicht global
+    expect(code(yml.slice(0, yml.indexOf('\njobs:')))).not.toMatch(/packages:\s*write/);
+  });
+});

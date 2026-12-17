@@ -785,6 +785,7 @@ export function buildDocs(origin: string): DocChapter[] {
           blocks: [
             { code: `docker compose up -d                          # starten\ndocker compose logs elysium                   # beim ersten Start: Link zum Installations-Wizard\ndocker compose pull && docker compose up -d   # neue Version holen` },
             { p: 'In der `docker-compose.yml` `ELYSIUM_PUBLIC_URL` auf die Adresse setzen, unter der das Backend erreichbar ist. Das Volume bleibt bei jedem Update erhalten; die Datenbank wird vor jeder Umstellung gesichert.' },
+            { p: 'Der Port ist dort nur auf dem Rechner selbst erreichbar (`127.0.0.1:4000:4000`) – für einen Proxy auf demselben Rechner. Sollen andere Rechner ohne Proxy darauf zugreifen, etwa im Heimnetz, die Zeile auf `"4000:4000"` ändern.' },
             { p: 'Befehle im Terminal laufen im Container, zum Beispiel `docker compose exec elysium npm run cli -- reset-password`.' },
           ],
         },
