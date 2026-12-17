@@ -1907,5 +1907,8 @@
  "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "服务器运行在一个它不信任的代理之后——请由服务器的维护者设置 ELYSIUM_TRUST_PROXY。",
  "Deshalb können das nur Administratoren.": "因此只有管理员才能执行此操作。",
  "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "登录限速目前对所有访客合并计算。",
- "Mehr dazu": "了解更多"
+ "Mehr dazu": "了解更多",
+ "Nicht gespeichert": "未保存",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit ⌘S, während du in der Vorschau arbeitest.": "请用“保存”按钮保存；在预览中操作时也可以按 ⌘S。",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit Strg+S, während du in der Vorschau arbeitest.": "请用“保存”按钮保存；在预览中操作时也可以按 Ctrl+S。"
 }

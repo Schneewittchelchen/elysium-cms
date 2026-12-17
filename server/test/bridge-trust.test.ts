@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { createBridgeGate } from '../../admin/src/lib/bridge-gate';
+import { bridgeAllows, createRefusedSaveNotice } from '../../admin/src/lib/bridge-gate';
 
 const BRIDGE = fs.readFileSync(path.join(import.meta.dirname, '..', 'demo', 'bridge.js'), 'utf8');
 
@@ -81,41 +81,32 @@ describe('Bridge: Wem sie glaubt', () => {
 });
 
 describe('Editor: was er aus der Vorschau annimmt', () => {
-  it('speichert nur, solange in der Vorschau gerade ein Text bearbeitet wird', () => {
-    const gate = createBridgeGate();
-    // Die Vorschau schickt „speichern“, ohne dass dort jemand tippt
-    expect(gate.allows('save', true)).toBe(false);
-    expect(gate.allows('save', false)).toBe(false);
-    // Die Person klickt in einen Text in der Vorschau
-    gate.message('focus', true);
-    expect(gate.allows('save', true)).toBe(true);
-    // ⌘S nach Enter: Der Text ist beendet, die Vorschau hat aber noch die Tastatur
-    expect(gate.allows('save', true)).toBe(true);
-    // Die Tastatur ist zurück im Backend: Die Bearbeitung in der Vorschau ist vorbei
-    gate.frameBlurred();
-    expect(gate.allows('save', true)).toBe(false);
+  it('speichert, solange die Vorschau die Tastatur hat – wie bis 0.8, auch ohne laufende Bearbeitung im Text', () => {
+    // ⌘S in der Vorschau, nachdem die Person dort geklickt oder fertig getippt hat
+    expect(bridgeAllows('save', true)).toBe(true);
   });
 
-  it('ein „focus“ aus der Vorschau zählt nur, wenn die Vorschau wirklich die Tastatur hat', () => {
-    const gate = createBridgeGate();
-    gate.message('focus', false);
-    expect(gate.allows('save', true)).toBe(false);
+  it('speichert nicht, wenn die Vorschau „speichern“ schickt, während die Person im Backend arbeitet', () => {
+    // Die Tastatur ist im Backend (oder in einem anderen Fenster): Das Skript der Vorschau kann nicht allein speichern
+    expect(bridgeAllows('save', false)).toBe(false);
   });
 
-  it('eine neu geladene Vorschau beginnt ohne laufende Bearbeitung', () => {
-    const gate = createBridgeGate();
-    gate.message('focus', true);
-    gate.message('ready', true);
-    expect(gate.allows('save', true)).toBe(false);
+  it('ein abgewiesenes „speichern“ meldet der Editor – höchstens alle zehn Sekunden einmal', () => {
+    let now = 1_000;
+    const notice = createRefusedSaveNotice(10_000, () => now);
+    expect(notice()).toBe(true);
+    now += 2_000;
+    expect(notice()).toBe(false); // eine Vorschau, die es dauernd schickt, flutet das Backend nicht
+    now += 8_000;
+    expect(notice()).toBe(true);
   });
 
   it('Texte und Aufbau ändert die Vorschau nur, solange die Person dort arbeitet', () => {
-    const gate = createBridgeGate();
     for (const type of ['edit', 'structure'] as const) {
-      expect(gate.allows(type, false)).toBe(false);
-      expect(gate.allows(type, true)).toBe(true);
+      expect(bridgeAllows(type, false)).toBe(false);
+      expect(bridgeAllows(type, true)).toBe(true);
     }
     // Auswahl, Klick daneben, Anklopfen: öffnen oder schließen nur Fenster im Backend
-    for (const type of ['select', 'pointer', 'ready', 'focus'] as const) expect(gate.allows(type, false)).toBe(true);
+    for (const type of ['select', 'pointer', 'ready', 'focus'] as const) expect(bridgeAllows(type, false)).toBe(true);
   });
 });
