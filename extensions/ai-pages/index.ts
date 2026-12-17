@@ -1,6 +1,6 @@
 import { defineExtension, type ModuleBlock } from '@elysium/server/extension';
 import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, inContainer, listModels, openAiRequest, type ModelRequest, type Net } from './access';
-import { registerHelp } from './help';
+import { grantHelpOnce, registerHelp } from './help';
 import { runAgent, type Capabilities } from './agent';
 import { createExecutor } from './execute';
 import { ALL_LANGUAGES, registerEditorActions } from './editor';
@@ -592,10 +592,12 @@ export default defineExtension({
     });
 
     // Hilfs-Assistent (Menü „Infos“): beantwortet Fragen zum Backend – über denselben Zugang, mit einem eigenen Recht.
-    // Bis 0.8 durften alle Angemeldeten fragen: Die mitgelieferten Rollen haben es, bestehende bekamen es beim Update
-    // (Migration 27 im Server) – abwählen lässt es sich je Rolle.
+    // Bis 0.8 durften alle Angemeldeten fragen: Die mitgelieferten Rollen haben es, bestehende bekommen es einmal beim
+    // ersten Start mit dieser Version (grantHelpOnce) – abwählen lässt es sich je Rolle.
+    const helpPermission = ctx.registerPermission('help', 'Den Hilfs-Assistenten fragen');
+    grantHelpOnce(ctx.db, helpPermission);
     registerHelp(ctx, {
-      permission: ctx.registerPermission('help', 'Den Hilfs-Assistenten fragen'),
+      permission: helpPermission,
       access,
       unavailable,
       noAccess,

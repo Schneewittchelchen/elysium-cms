@@ -5,7 +5,7 @@ import { normalizeData, type FieldDef } from '../content/fields';
 
 /**
  * Rollen einer neuen Installation. `ext.ai-pages.help` ist das Recht für den Hilfs-Assistenten unter „Infos“ (Extension
- * „ai-pages“) – wie bis 0.8 für alle; bestehende Installationen bekommen es mit Migration 27.
+ * „ai-pages“) – wie bis 0.8 für alle; bestehende Installationen bekommen es beim ersten Start von der Extension.
  */
 export const DEFAULT_ROLES = [
   {
