@@ -1,6 +1,9 @@
 import sharp from 'sharp';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
+import { EXPORT_FORMAT, importContent } from '../src/content/transfer';
+import { MAX_UPLOAD_BYTES } from '../src/content/media';
+import { HttpError } from '../src/lib/errors';
 
 /**
  * Nachgestellte Wege aus der Sicherheitsprüfung vor 0.9 – jeder Test beschreibt, was vorher ging, und prüft, dass es
@@ -118,5 +121,34 @@ describe('Dateinamen in der Mediathek', () => {
     expect((renamed.json() as { originalName: string }).originalName).toBe('foto.jpg');
     // Besteht der Name nur aus solchen Zeichen, bleibt nichts übrig – das ist kein Name
     expect((await api('PATCH', `/api/admin/media/${media.id}`, { originalName: '\u202E\u202E' })).statusCode).toBe(422);
+  });
+});
+
+describe('Import', () => {
+  it('weist eine Datei im Import ab, die gr\u00F6\u00DFer ist als ein Upload sein darf \u2013 bevor sie entschl\u00FCsselt wird', async () => {
+    t = await createTestApp();
+    const bundle = (file: string) => ({
+      format: EXPORT_FORMAT,
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      media: [{ id: 1, originalName: 'riesig.png', mime: 'image/png', file }],
+      pages: [],
+    });
+    // Ein Zeichen mehr, als die Base64-Form einer Datei mit der Upload-Grenze braucht
+    const tooLong = 'A'.repeat(Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 4);
+    const decode = vi.spyOn(Buffer, 'from');
+    let error: unknown;
+    try {
+      importContent(t.ctx, bundle(tooLong), { mode: 'merge', userId: 1 });
+    } catch (err) {
+      error = err;
+    }
+    const decoded = decode.mock.calls.some(([, enc]) => enc === 'base64');
+    decode.mockRestore();
+    expect(error).toBeInstanceOf(HttpError);
+    expect((error as HttpError).statusCode).toBe(400);
+    expect(JSON.stringify((error as HttpError).details)).toContain('media.0.file');
+    expect(decoded).toBe(false);
+    expect((t.ctx.db.prepare('SELECT COUNT(*) AS n FROM media').get() as { n: number }).n).toBe(0);
   });
 });

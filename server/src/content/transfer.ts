@@ -8,6 +8,7 @@ import { normalizeDataLoose, type FieldDef } from './fields';
 import { contentTypeInputSchema, contentTypeKeySchema } from './content-types';
 import { elementSettingsSchema } from '../routes/content';
 import type { PageMeta } from '../core/types';
+import { MAX_UPLOAD_BYTES } from './media';
 
 // ---------------------------------------------------------------------------
 // Eine Importdatei ist nicht vertrauenswürdig (sie kann von überall stammen). Alles, was sie mitbringt, läuft
@@ -61,6 +62,9 @@ function cleanSettings(settings: unknown): Record<string, unknown> {
 
 export const EXPORT_FORMAT = 'elysium-export';
 
+/** Längste Base64-Form einer Datei im Import: so groß, wie ein Upload höchstens sein darf */
+const MAX_FILE_BASE64 = Math.ceil(MAX_UPLOAD_BYTES / 3) * 4;
+
 const bundleSchema = z.object({
   format: z.literal(EXPORT_FORMAT),
   version: z.literal(1),
@@ -81,7 +85,8 @@ const bundleSchema = z.object({
         focusX: z.number().nullable().optional(),
         focusY: z.number().nullable().optional(),
         folder: z.string().max(400).optional(),
-        file: z.string().optional(),
+        // Höchstens so lang wie die Base64-Form einer Datei mit der Upload-Grenze – geprüft, bevor etwas entschlüsselt wird
+        file: z.string().max(MAX_FILE_BASE64, 'Die Datei ist zu groß (max. 25 MB).').optional(),
       }),
     )
     .default([]),

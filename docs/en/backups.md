@@ -101,7 +101,7 @@ Notes:
 - IDs are assigned anew; links between pages and images in the content are rewritten automatically.
 - Global blocks do not come along. Elements that pointed to a block arrive as ordinary elements with the block's last content.
 - If a translated address is already taken (for example when you add your own export again), the imported translation gets a free address and becomes a draft. The result says how many.
-- An import file is treated as untrusted: everything in it goes through the same checks as a normal save.
+- An import file is treated as untrusted: everything in it goes through the same checks as a normal save. Each file inside may be at most 25 MB, like an upload.
 - Users, roles and settings are not part of an export.
 - Export and import need all the permissions involved and access to the whole page tree.
 
