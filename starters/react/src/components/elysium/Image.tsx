@@ -1,4 +1,4 @@
-import { imageAttrs, isImage } from '@/elysium/core';
+import { fileUrl, imageAttrs, isImage } from '@/elysium/core';
 import type { ElysiumMedia } from '@/types/elysium';
 
 /** Bild aus dem CMS: WebP-Varianten in passenden Größen, Zuschnitt um den Fokuspunkt. Andere Dateien als Download-Link. */
@@ -31,9 +31,11 @@ export function ElysiumImage({
       />
     );
   }
-  if (image) {
+  // Andere Dateien: nur eine ungefährliche Adresse wird zum Link
+  const file = fileUrl(image);
+  if (image && file) {
     return (
-      <a href={image.url} className="file-link" target="_blank" rel="noopener">
+      <a href={file} className="file-link" target="_blank" rel="noopener">
         {image.name}
       </a>
     );

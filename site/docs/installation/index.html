@@ -88,7 +88,7 @@
 <p>If the dependencies of the website cannot be installed, the CMS is still set up; run <code>npm install</code> in the website folder later.</p>
 <h3 id="when-no-release-can-be-downloaded">When no release can be downloaded<a class="anchor" href="#when-no-release-can-be-downloaded" aria-label="Link to this section">#</a></h3>
 <p>If no release package can be downloaded (offline, GitHub's rate limit, or no release published yet), the installer says so and offers to install the version it was delivered with instead. Unattended, it does so automatically and prints a warning. That installation works the same; only the first update cannot tell whether program files were changed by hand.</p>
-<p><code>--from-source</code> skips the download and installs the delivered version right away. It is meant for development and tests.</p>
+<p><code>--from-source</code> skips the download and installs the delivered version right away. It is meant for development and tests. Run from a Git checkout, it copies only the files Git tracks, so local files such as <code>.env.local</code> or exports stay behind; without Git, every <code>.env</code> file is left out.</p>
 <h3 id="unattended-installation">Unattended installation<a class="anchor" href="#unattended-installation" aria-label="Link to this section">#</a></h3>
 <p>For CI and servers, put the answers in a JSON file:</p>
 <div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site --config install.json --no-start</code></pre></div>

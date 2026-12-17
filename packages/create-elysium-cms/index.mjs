@@ -27,7 +27,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import * as p from '@clack/prompts';
@@ -47,6 +47,8 @@ const skipNpm = process.env.ELYSIUM_INSTALLER_SKIP_NPM === '1';
 
 const SKIP = new Set(['node_modules', 'data', 'dist', '.git', '.idea', '.vscode', '.claude', 'graphify-out', '.papierkorb', 'coverage', 'packages', '.env', '.DS_Store', 'site', '.nuxt', '.output', '.next', '.angular']);
 const isWin = process.platform === 'win32';
+/** Lokale Reste, die nie ins neue Projekt gehören: jede .env-Variante, gepackte Installer, Logs, Datenbanken */
+const isLocalLeftover = (name) => SKIP.has(name) || /^\.env(\..*)?$/.test(name) || /\.(tgz|log|sqlite|sqlite3)(-shm|-wal)?$/i.test(name);
 
 // ---------------------------------------------------------------- Hilfen
 
@@ -57,6 +59,42 @@ function findTemplate() {
   const repo = path.resolve(here, '..', '..'); // lokale Entwicklung im Elysium-CMS-Repo
   if (fs.existsSync(path.join(repo, 'server', 'package.json'))) return repo;
   return null;
+}
+
+/**
+ * Dateien, die Git im mitgelieferten Stand verwaltet (relative Pfade) – oder null, wenn der Stand kein eigenes
+ * Git-Repo ist (Paket von npm, Download ohne .git). Liegt er in einem fremden Repo, zählt das nicht.
+ */
+function gitFiles(dir) {
+  try {
+    const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+    if (fs.realpathSync(git('rev-parse', '--show-toplevel').trim()) !== fs.realpathSync(dir)) return null;
+    const files = git('ls-files', '-z', '--cached').split('\0').filter(Boolean);
+    return files.length ? files : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mitgelieferten Stand ins Projekt kopieren. Aus einem Git-Repo nur, was Git verwaltet – so landet nichts, was
+ * zufällig im Ordner liegt (eine .env.local mit Passwörtern, ein Export, eine alte Datenbank). Ohne Git alles außer
+ * lokalen Resten.
+ */
+function copySource(from, to) {
+  const files = gitFiles(from);
+  if (!files) {
+    fs.cpSync(from, to, { recursive: true, filter: (src) => !isLocalLeftover(path.basename(src)) });
+    return;
+  }
+  for (const file of files) {
+    if (file.split('/').some(isLocalLeftover)) continue;
+    const src = path.join(from, file);
+    // gelöscht, aber noch nicht eingecheckt – oder kein normales File (Verweis): auslassen
+    if (!fs.lstatSync(src, { throwIfNoEntry: false })?.isFile()) continue;
+    fs.mkdirSync(path.dirname(path.join(to, file)), { recursive: true });
+    fs.copyFileSync(src, path.join(to, file));
+  }
 }
 
 function run(cmd, args, { cwd, input, env } = {}) {
@@ -374,8 +412,8 @@ if (!fromSource) {
 s.start('Projekt anlegen');
 fs.mkdirSync(target, { recursive: true });
 if (!release) {
-  // Mitgelieferter Stand, ohne lokale Reste: Abhängigkeiten, Daten, gepackte Installer, Datenbanken
-  fs.cpSync(template, target, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) && !/\.(tgz|log|sqlite|sqlite3)(-shm|-wal)?$/i.test(path.basename(src)) });
+  // Mitgelieferter Stand, ohne lokale Reste: Abhängigkeiten, Daten, .env-Dateien, gepackte Installer, Datenbanken
+  copySource(template, target);
 }
 if (fs.existsSync(path.join(target, '_gitignore'))) fs.renameSync(path.join(target, '_gitignore'), path.join(target, '.gitignore'));
 // npm lässt .gitignore beim Laden von GitHub weg – ohne sie landeten Datenbank und Uploads leicht in Git

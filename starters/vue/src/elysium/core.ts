@@ -76,7 +76,8 @@ export const apiPath = (routePath: string) => `/page${routePath === '/' ? '' : r
 
 /**
  * Was als Pfad ans CMS gehen darf: beginnt mit einem „/“ und ist nur ein Pfad. Pfade mit „..“ (auch kodiert) oder
- * Backslash würden dort auf andere Endpunkte zeigen, „?“ und „#“ an der Anfrage Parameter ändern.
+ * Backslash würden dort auf andere Endpunkte zeigen, „?“ und „#“ an der Anfrage Parameter ändern. Steuerzeichen wie
+ * Tab oder Zeilenumbruch (auch kodiert, „%09“, „%0A“) lassen Browser und Server weg oder lesen sie anders.
  */
 export function isSafePath(routePath: string): boolean {
   let decoded = routePath;
@@ -85,7 +86,32 @@ export function isSafePath(routePath: string): boolean {
   } catch {
     return false;
   }
-  return routePath.startsWith('/') && !routePath.startsWith('//') && !/[?#]/.test(routePath) && !/(^|[\\/])\.\.?([\\/]|$)/.test(decoded) && !decoded.includes('\\');
+  return (
+    routePath.startsWith('/') &&
+    !routePath.startsWith('//') &&
+    !/[?#]/.test(routePath) &&
+    !/(^|[\\/])\.\.?([\\/]|$)/.test(decoded) &&
+    !decoded.includes('\\') &&
+    // „decoded“ enthält auch die rohen Zeichen
+    !/[\u0000-\u001f\u007f]/.test(decoded)
+  );
+}
+
+/** Eine Liste von Pfaden der eigenen Website ohne die Einträge, deren Pfad keiner ist */
+const withSafePath = <T extends { path: string }>(links: T[] | undefined): T[] => (links ?? []).filter((link) => safePath(link.path) !== undefined);
+
+/** Navigation ohne Seiten, deren Pfad keiner ist – Einträge der Art „Link“ zeigen auf ihre Adresse (siehe navHref) */
+const navWithSafePaths = (items: ElysiumNavItem[]): ElysiumNavItem[] =>
+  items.filter((item) => item.kind === 'link' || safePath(item.path) !== undefined).map((item) => ({ ...item, children: navWithSafePaths(item.children ?? []) }));
+
+/**
+ * Pfade aus dem CMS, auf die die Vorlage mit dem Link ihres Routers zeigt (Navigation, Brotkrumen, Unterseiten,
+ * Sprachfassungen), nach denselben Regeln wie jeder andere Link: Was der Browser als fremde Adresse liest
+ * („//fremd“, „/\\fremd“), fällt weg.
+ */
+export function safePagePaths(data: ElysiumPageResponse): ElysiumPageResponse {
+  const page = { ...data.page, alternates: withSafePath(data.page.alternates), breadcrumbs: withSafePath(data.page.breadcrumbs), children: withSafePath(data.page.children) };
+  return data.navigation ? { ...data, page, navigation: navWithSafePaths(data.navigation) } : { ...data, page };
 }
 
 export type PageResult =
@@ -169,11 +195,14 @@ export async function loadPage(config: ElysiumConfig, routePath: string, init?: 
   if (!data?.page || typeof data.page.path !== 'string') return { kind: 'error' };
   const current = routePath.replace(/\/+$/, '') || '/';
   if (data.page.path.toLowerCase() !== current.toLowerCase()) {
+    // Nie auf eine fremde Website: Die richtige Adresse muss ein Pfad dieser Website sein
+    const to = safePath(data.page.path);
+    if (!to) return { kind: 'error' };
     // Im Browser ist fetch hierher womöglich einer Weiterleitung des CMS gefolgt, deren Art es nicht verrät – dann
     // vorsichtshalber vorübergehend. Ohne Weiterleitung ist es dieselbe Seite unter ihrer richtigen Adresse: dauerhaft.
-    return { kind: 'redirect', to: data.page.path, status: res.redirected ? 302 : 301, external: false };
+    return { kind: 'redirect', to, status: res.redirected ? 302 : 301, external: false };
   }
-  return { kind: 'page', data };
+  return { kind: 'page', data: safePagePaths(data) };
 }
 
 /** Seiten der Art „Link“ führen auf eine andere Adresse – das Ziel, wenn es eines gibt */
@@ -220,7 +249,7 @@ export function pageHead(data: ElysiumPageResponse): PageHead {
 }
 
 /** Startseite der gerade gezeigten Sprache */
-export const homePath = (data: ElysiumPageResponse | null | undefined) => (data && data.page.lang !== data.site.defaultLanguage ? `/${data.page.lang}` : '/');
+export const homePath = (data: ElysiumPageResponse | null | undefined) => (data && data.page.lang !== data.site.defaultLanguage ? (safePath(`/${data.page.lang}`) ?? '/') : '/');
 
 /** Ist dieser Eintrag der Navigation die aktuelle Seite oder liegt sie darunter? */
 export const isActivePath = (itemPath: string, currentPath: string) => itemPath !== '/' && (currentPath === itemPath || currentPath.startsWith(`${itemPath}/`));
@@ -236,6 +265,9 @@ export function imageUrl(media: ElysiumMedia, w: number, h?: number, format: 'we
   if (h) q.set('h', String(h));
   return `${media.url}?${q}`;
 }
+
+/** Adresse einer Datei, die kein Bild ist (Download-Link) – nach denselben Regeln wie jede Adresse aus dem CMS */
+export const fileUrl = (media: ElysiumMedia | null | undefined) => safeUrl(media?.url);
 
 export const isImage = (media: ElysiumMedia | null | undefined): media is ElysiumMedia => !!media && typeof media.mime === 'string' && media.mime.startsWith('image/');
 
@@ -424,8 +456,9 @@ export function connectEditor(config: ElysiumConfig, onUpdate: (data: ElysiumPag
   let stopped = false;
   // Nicht nur „gibt es window.elysium?“: Ein Element mit dem Anker „elysium“ hieße im Browser genauso
   const bridge = () => (typeof window.elysium?.onUpdate === 'function' ? window.elysium : undefined);
+  // Auch die Daten aus dem Editor gehen durch dieselben Regeln für Pfade wie eine geladene Seite
   const listen = () => {
-    if (!stopped && !off) off = bridge()?.onUpdate(onUpdate);
+    if (!stopped && !off) off = bridge()?.onUpdate((json) => onUpdate(safePagePaths(json)));
   };
   const script = loadScript(`${baseUrl(config)}/bridge.js`);
   if (bridge()) listen();

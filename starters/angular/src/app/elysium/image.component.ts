@@ -1,5 +1,5 @@
 import { Component, booleanAttribute, computed, input } from '@angular/core';
-import { imageAttrs, isImage } from '../../elysium/core';
+import { fileUrl, imageAttrs, isImage } from '../../elysium/core';
 import type { ElysiumMedia } from '../../types/elysium';
 
 /** Bild aus dem CMS: WebP-Varianten in passenden Größen, Zuschnitt um den Fokuspunkt. Andere Dateien als Download-Link. */
@@ -18,8 +18,10 @@ import type { ElysiumMedia } from '../../types/elysium';
         [style.object-position]="img.objectPosition"
         class="m-image"
       />
-    } @else if (image(); as file) {
-      <a [href]="file.url" class="file-link" target="_blank" rel="noopener">{{ file.name }}</a>
+    } @else if (image(); as media) {
+      @if (file(); as href) {
+        <a [href]="href" class="file-link" target="_blank" rel="noopener">{{ media.name }}</a>
+      }
     }
   `,
 })
@@ -34,4 +36,7 @@ export class ElysiumImage {
     const image = this.image();
     return isImage(image) ? imageAttrs(image, { width: this.width(), ratio: this.ratio(), sizes: this.sizes() }) : null;
   });
+
+  /** Andere Dateien: nur eine ungefährliche Adresse wird zum Link */
+  protected readonly file = computed(() => fileUrl(this.image()));
 }
