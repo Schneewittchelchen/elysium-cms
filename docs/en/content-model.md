@@ -172,4 +172,4 @@ A **publication** collects pages and records that should go live together, for e
 
 ## Quality check
 
-**Quality check** goes through all pages in your page area and lists what should be fixed before publishing: links to deleted or unpublished pages, empty required fields, forgotten placeholder texts, images without alt text, missing SEO details, published pages without content, missing translations and changes that have been unpublished for more than two weeks. It checks the working copy. External links are requested on demand (at most 80 per run).
+**Quality check** goes through all pages in your page area and lists what should be fixed before publishing: links to deleted or unpublished pages, empty required fields, forgotten placeholder texts, images without alt text, missing SEO details, published pages without content, missing translations and changes that have been unpublished for more than two weeks. It checks the working copy. People who may edit pages can have external links requested on demand (at most 80 per run, 10 runs per person and hour); the result only says whether a link works.

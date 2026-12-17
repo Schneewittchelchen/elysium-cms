@@ -102,8 +102,28 @@ describe('QM', () => {
 
     const res = (await api('POST', '/api/admin/quality/links')).json() as { checked: number; findings: Finding[] };
     expect(res.checked).toBe(5);
-    expect(res.findings.map((f) => f.message).sort()).toEqual([`Teaser: `.slice(0, 0) + `Der Link „${base}/weg“ antwortet mit Fehler 404.`, 'Der Link „http://127.0.0.1:9/nichts“ ist nicht erreichbar.'].sort());
+    // Nur „funktioniert“ oder „funktioniert nicht“ – kein Fehlercode, keine Unterscheidung zwischen „Server antwortet
+    // nicht“ und „antwortet mit Fehler“ (sonst ließe sich damit abtasten, welche Dienste im Netz des Servers laufen)
+    expect(res.findings.map((f) => f.message).sort()).toEqual([`Der Link „${base}/weg“ funktioniert nicht.`, 'Der Link „http://127.0.0.1:9/nichts“ funktioniert nicht.'].sort());
     expect(res.findings.every((f) => f.kind === 'external' && f.pageId === p && f.elementId)).toBe(true);
+  });
+
+  it('ruft externe Links nur für Personen auf, die Seiten bearbeiten dürfen – und nur begrenzt oft je Person', async () => {
+    const { page } = await setup();
+    const p = await page('Links');
+    await element(p, { headline: 'tot', link: { type: 'url', url: 'http://127.0.0.1:9/nichts' } });
+    const viewer = ((await api('POST', '/api/admin/roles', { name: 'Nur lesen', permissions: ['pages.view'], pageMounts: [] })).json() as { id: number }).id;
+    await api('POST', '/api/admin/users', { name: 'Vera', email: 'vera@example.com', password: 'auch-geheim-456', roleIds: [viewer] });
+    const vera = await t.login('vera@example.com', 'auch-geheim-456');
+    expect((await api('GET', '/api/admin/quality', undefined, vera)).statusCode).toBe(200);
+    expect((await api('POST', '/api/admin/quality/links', undefined, vera)).statusCode).toBe(403);
+
+    // Je Person ein Kontingent je Stunde – auch über wechselnde Adressen hinweg (die Bremse je Adresse greift dort nicht)
+    const run = (i: number) => t.req({ method: 'POST', url: '/api/admin/quality/links', cookie: t.token, remoteAddress: `10.9.0.${i}` });
+    for (let i = 1; i <= 10; i++) expect((await run(i)).statusCode, `Lauf ${i}`).toBe(200);
+    const over = await run(11);
+    expect(over.statusCode).toBe(429);
+    expect(over.headers['retry-after']).toBeDefined();
   });
 
   it('zeigt nur den eigenen Seitenbereich und braucht das Recht, Seiten zu sehen', async () => {

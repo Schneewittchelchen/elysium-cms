@@ -137,12 +137,12 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Weiterleitungen',
           lead: 'Alte Adressen führen nicht ins Leere.',
-          blocks: [{ list: ['**Automatisch**: Wird eine veröffentlichte Seite verschoben oder umbenannt, legt Elysium CMS eine dauerhafte Weiterleitung von der alten Adresse an.', '**Manuell**: Unter „Weiterleitungen“ ergänzt du eigene – auf eine Seite oder eine fremde Adresse.', 'Die Liste zeigt, wie oft jede Weiterleitung aufgerufen wurde.'] }],
+          blocks: [{ list: ['**Automatisch**: Wird eine veröffentlichte Seite verschoben oder umbenannt, legt Elysium CMS eine dauerhafte Weiterleitung von der alten Adresse an.', '**Manuell**: Unter „Weiterleitungen“ ergänzt du eigene – auf eine Seite oder eine fremde Adresse. Wer nur einen Seitenbereich hat, leitet nur auf Seiten darin weiter.', 'Die Liste zeigt, wie oft jede Weiterleitung aufgerufen wurde.'] }],
         },
         {
           title: 'Planen',
           lead: 'Online ab, offline ab – für Seiten und für einzelne Elemente.',
-          blocks: [{ table: [['Seite', 'unter „Eigenschaften“: „Online ab“ und „Offline ab“'], ['Element', 'in seinen Einstellungen: sichtbar von/bis'], ['Umgebungen', 'Seite oder Element nur in bestimmten Frontends zeigen, z. B. nur im Staging']] }],
+          blocks: [{ table: [['Seite', 'unter „Eigenschaften“: „Online ab“ und „Offline ab“'], ['Element', 'in seinen Einstellungen: sichtbar von/bis'], ['Umgebungen', 'Seite oder Element nur in bestimmten Frontends zeigen, z. B. nur im Staging']] }, { note: 'Umgebungen sind kein Schutz: Wer den Namen kennt (etwa „Staging“), kann solche Seiten abrufen. Vertrauliches bleibt besser ein Entwurf.' }],
         },
       ],
     },
@@ -800,7 +800,7 @@ export function buildDocs(origin: string): DocChapter[] {
                 'Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.',
               ],
             },
-            { note: 'Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.' },
+            { note: 'Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück. Muss dabei die Sicherung von vor dem Update zurück, können das nur Administratoren.' },
           ],
           more: {
             label: 'Für den Betrieb',

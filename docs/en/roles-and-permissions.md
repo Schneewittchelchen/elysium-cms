@@ -31,7 +31,7 @@ Custom roles are built from single permissions. When you edit a role, the dialog
 | View pages | `pages.view` | See pages, records, templates, publications, quality check and trash |
 | Create pages | `pages.create` | Create pages |
 | Edit pages & content | `pages.edit` | Change content, properties and translations |
-| Publish pages | `pages.publish` | Put pages live, unpublish them, edit global blocks, change environments |
+| Publish pages | `pages.publish` | Put pages live, unpublish them, edit global blocks, change environments, change the address of folders and of pages with published subpages |
 | Delete pages | `pages.delete` | Move pages to the trash |
 | Create, edit & delete records | `records.edit` | Work on records |
 | Publish records | `records.publish` | Put records live; delete or unpublish published records |
@@ -58,6 +58,7 @@ A role can be limited to subtrees of the page tree, for example "the careers tea
 A person is limited only if every role that gives them page permissions has a page area; their area is then the combination of these areas. For people who are limited:
 
 - The page tree shows only their areas. The quality check, comments, redirects and the lists on the overview only cover pages from their areas.
+- Their own redirects can only point to a page in their areas, never to a free address (such as another website).
 - They cannot change the home page and cannot create Preview tokens. Their Agent tokens carry the same limit.
 - Templates they save from their area are visible only to themselves, to unrestricted people and to others whose area contains the source page.
 - Global blocks that only stand on unpublished pages outside their area are locked for them.

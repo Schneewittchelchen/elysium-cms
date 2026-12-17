@@ -22,7 +22,6 @@ One request returns the page, its elements and the navigation:
 {
   "site": {
     "name": "My website",
-    "frontends": [{ "name": "Live", "url": "https://www.example.com" }],
     "languages": [{ "code": "en", "name": "English" }],
     "defaultLanguage": "en"
   },

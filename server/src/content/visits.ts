@@ -99,10 +99,11 @@ export const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-$
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/;
-/** Kurzer, druckbarer Text – oder leer */
+/** Kurzer, druckbarer Text – oder leer. Ohne spitze Klammern: Das Backend zeigt Werte zwar nur als Text, aber was von
+ *  fremden Websites kommt, soll auch keinem anderen Programm als HTML gefährlich werden können. */
 const label = (raw: unknown, max: number) => {
   const text = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '';
-  return text && text.length <= max && !CONTROL.test(text) ? text : '';
+  return text && text.length <= max && !CONTROL.test(text) && !/[<>]/.test(text) ? text : '';
 };
 
 export function browserOf(ua: string): string {

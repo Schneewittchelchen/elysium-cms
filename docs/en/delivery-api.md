@@ -41,6 +41,8 @@ The tables below list which endpoint takes which of these.
 
 Cross-origin requests may only send the headers `Authorization` and `Content-Type`, so browsers on another origin should use `?env=` instead of the header.
 
+> **Note:** `?env=` and `X-Elysium-Env` select content, they do not protect it. Anyone who knows or guesses an environment name (such as `Staging`) can fetch the pages and elements limited to it. Keep confidential content as a draft, or turn off **Publicly available** under **Settings → General** so that every request needs a Delivery token. The addresses of your websites are not part of public responses.
+
 ## Pages
 
 | Method and path | Parameters | Returns |
@@ -53,7 +55,7 @@ Cross-origin requests may only send the headers `Authorization` and `Content-Typ
 
 **Page responses** have the shape `{ site, page, navigation? }`:
 
-- `site`: `name`, `frontends` (`name`, `url`), `languages` (`code`, `name`), `defaultLanguage`.
+- `site`: `name`, `languages` (`code`, `name`), `defaultLanguage`. The addresses of your websites (**Settings → Websites**) are not included: they would tell every visitor where your staging or development site runs.
 - `page`: `id`, `title`, `slug`, `path`, `lang`, `alternates` (`lang`, `path`), `kind` (`page` or `link`), `status`, `meta` (`seoTitle`, `seoDescription`, `noIndex`, `ogImage`, `navTitle`, and `url`, `newTab` for pages of the kind "link"), `publishedAt`, `updatedAt`, `breadcrumbs`, `children`, `elements`.
 - `elements`: `id`, `type`, `data`, and `anchor` if set.
 - `navigation`: only while **Include navigation** is on under **Settings → Delivery**.
@@ -161,7 +163,7 @@ data: {"event":"publish","pageId":6,"path":"/contact"}
 - `event` is one of `publish`, `unpublish`, `update`, `move` and `delete`. Changes to drafts are not reported.
 - `pageId` and `path` are `null` when visitors cannot see the page (for example, it is scheduled for later or sits below a draft).
 - The stream exists only while delivery is public; otherwise it answers `403 FORBIDDEN`. It needs no token.
-- Each client may keep 8 connections, the server 500 in total. Beyond that the answer is `429` with `Retry-After: 30`.
+- Each client (IPv4 address or IPv6 /64 network) may keep 8 connections, an IPv6 /48 network 32, the server 500 in total. Beyond that the answer is `429` with `Retry-After: 30`.
 - The server sends a keep-alive comment every 25 seconds and asks clients to reconnect after 5 seconds.
 
 ## Visitor statistics
@@ -175,8 +177,8 @@ data: {"event":"publish","pageId":6,"path":"/contact"}
 | `p` | Path of the page view (1–600 characters) |
 | `r` | Referrer host or URL (at most 300 characters) |
 | `w` | Window width in pixels (0–20000) |
-| `c` | Campaign name (at most 200 characters) |
-| `e` | Name of an event (1–200 characters); a body with `e` counts as an event, not a page view |
+| `c` | Campaign name (at most 200 characters, without `<` or `>`) |
+| `e` | Name of an event (1–200 characters, without `<` or `>`); a body with `e` counts as an event, not a page view |
 
 It needs no token and no CORS approval. Each client may send 120 reports per minute.
 

@@ -12,7 +12,7 @@ import { assertValidFieldDefs, fieldListSchema, normalizeData, type FieldDef } f
 import { EXTENSION_EVENTS, generateExtension, validateDraft, type ExtensionDraft } from '../extensions/template';
 import { randomToken, sha256 } from '../lib/crypto';
 import { siteSettingsSchema } from '../core/settings';
-import { MAX_UPLOAD_BYTES } from '../content/media';
+import { MAX_UPLOAD_BYTES, cleanMediaName } from '../content/media';
 import { mediaUsage } from '../content/usage';
 import { adminSearch } from '../content/search';
 import { WEBHOOK_EVENTS } from '../core/webhooks';
@@ -782,10 +782,11 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
   // ---------------------------------------------------------------- Weiterleitungen
 
   // Wer auf Seitenbereiche beschränkt ist, arbeitet nur mit Weiterleitungen zu Seiten in seinem Bereich – die Liste
-  // nennt sonst Titel und Adressen fremder (auch unveröffentlichter) Seiten.
-  const redirectAllowed = (req: FastifyRequest, r: { toPageId: number | null }) => {
+  // nennt sonst Titel und Adressen fremder (auch unveröffentlichter) Seiten. Eine freie Ziel-Adresse (auch neben einer
+  // Seite) führt aus dem Bereich hinaus, womöglich auf eine fremde Website – das bleibt Personen ohne Bereich vorbehalten.
+  const redirectAllowed = (req: FastifyRequest, r: { toPageId: number | null; toUrl?: string | null }) => {
     const mounts = authOf(req).user.pageMounts;
-    return mounts === null || (r.toPageId !== null && ctx.pages.exists(r.toPageId) && ctx.pages.isWithin(r.toPageId, mounts));
+    return mounts === null || (!r.toUrl && r.toPageId !== null && ctx.pages.exists(r.toPageId) && ctx.pages.isWithin(r.toPageId, mounts));
   };
 
   app.get('/api/admin/redirects', { preHandler: guard('redirects.manage') }, async (req) => {
@@ -807,7 +808,7 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
         statusCode: z.union([z.literal(301), z.literal(302)]).default(301),
       })
       .parse(req.body);
-    if (!redirectAllowed(req, { toPageId: input.toPageId ?? null })) throw forbidden('Du kannst nur auf Seiten in deinem Bereich weiterleiten.');
+    if (!redirectAllowed(req, { toPageId: input.toPageId ?? null, toUrl: input.toUrl })) throw forbidden('Du kannst nur auf Seiten in deinem Bereich weiterleiten.');
     if (input.toPageId && !ctx.pages.exists(input.toPageId)) throw badRequest('Zielseite existiert nicht.');
     const r = ctx.redirects.create({ ...input, toLang: '' });
     ctx.audit(req, 'redirect.create', 'redirect', r.id, `Weiterleitung ${r.fromPath} angelegt`);
@@ -995,7 +996,9 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
           .trim()
           .min(1)
           .max(200)
-          .transform((v) => v.replace(/[\u0000-\u001f\\/]/g, '_'))
+          // Zeichen für die Schreibrichtung entfernen (wie beim Hochladen), Steuerzeichen und Schrägstriche ersetzen
+          .transform((v) => cleanMediaName(v.replace(/[\u0000-\u001f\\/]/g, '_')).trim())
+          .refine((v) => v.length > 0, 'Name fehlt')
           .optional(),
       })
       .parse(req.body);

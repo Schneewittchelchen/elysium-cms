@@ -28,7 +28,7 @@ Elysium CMS comes with a set of protections that need no configuration. A few th
 
 ## Permissions and page areas
 
-- **Permissions** are checked on the server on every request, with protection against privilege escalation; see [Roles and permissions](roles-and-permissions.md). Only people who may publish decide what becomes public – this includes turning published pages into folders or moving them into other areas. Preview tokens, which show drafts, require permission to read pages.
+- **Permissions** are checked on the server on every request, with protection against privilege escalation; see [Roles and permissions](roles-and-permissions.md). Only people who may publish decide what becomes public – this includes turning published pages into folders, moving them into other areas and changing the address of a folder (it is part of the address of every page below it). Preview tokens, which show drafts, require permission to read pages.
 - **Page areas apply everywhere.** People limited to parts of the page tree cannot change the home page, see only published pages outside their area in the preview search, and can change a role only if they could edit every person with that role directly. The limit cannot be shed: changing or deleting roles and managing accounts works only as long as nobody – yourself included – ends up with a larger area than your own. Titles of pages outside the area appear neither in the quality check nor in the visitor statistics while the page is not public. The page tree is at most 60 levels deep.
 - **Preview tokens** work only as long as the account that created them could see all drafts itself: active, with the permission **View pages** and without a limit to page areas. Otherwise its tokens no longer show drafts; create a new one.
 - **AI agents (MCP)** need an agent token. An agent has exactly the permissions of the account behind the token, and every check runs through the same routes as in the admin interface. Web pages from other addresses are rejected. See [MCP](mcp.md).
@@ -41,7 +41,7 @@ Elysium CMS comes with a set of protections that need no configuration. A few th
 
 - **CSRF protection:** admin requests that change something need the header `X-Requested-With: elysium`, which other websites cannot set without a CORS permission.
 - **Admin API only for signed-in users:** requests without a session are rejected before their body is even read.
-- **HTTP headers** through Helmet (Content Security Policy, `frame-ancestors 'none'` and more). CORS applies only to the delivery API, never to the admin API.
+- **HTTP headers** through Helmet (Content Security Policy, `frame-ancestors 'none'` and more), plus a `Permissions-Policy` that turns off camera, microphone, location, payment and USB. Error responses for malformed addresses carry the same headers. CORS applies only to the delivery API, never to the admin API.
 - **Caching:** responses that use a token or session are sent as `private, no-store` with `Vary: Authorization, Cookie`, so nothing protected ends up in a CDN.
 - **Slow requests:** requests whose body does not arrive completely within five minutes are ended.
 - **Outgoing requests** (webhooks, notifications from extensions through `ctx.post`) cannot reach internal addresses in production. The check applies to the address the connection is actually made to, including IPv6 notations with an embedded IPv4 address, and redirects are not followed. Extensions should use `ctx.post` instead of `fetch` for addresses that can be set in the admin.

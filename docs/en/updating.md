@@ -27,7 +27,7 @@ After the restart, Elysium CMS is unreachable for about a minute. The new versio
 
 ### Going back
 
-The previous version is kept. Under **Settings → Update**, **Back to …** returns to it by hand. Your content stays as it is – unless the update changed the structure of the database. Then the backup from before the update is restored too, and everything changed since then is lost; the dialog tells you so before you confirm.
+The previous version is kept. Under **Settings → Update**, **Back to …** returns to it by hand. Your content stays as it is – unless the update changed the structure of the database. Then the backup from before the update is restored too, and everything changed since then is lost; the dialog tells you so before you confirm. Because of that, only administrators (all permissions) can start a return that restores the database; **Manage settings** is enough for one that leaves the database alone.
 
 ### Requirements
 

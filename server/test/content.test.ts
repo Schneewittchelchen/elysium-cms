@@ -325,7 +325,7 @@ describe('Medien', () => {
 });
 
 describe('Einstellungen', () => {
-  it('speichert mehrere Frontends und liefert sie in der Delivery mit', async () => {
+  it('speichert mehrere Frontends, verrät ihre Adressen aber nicht in der öffentlichen Delivery', async () => {
     t = await createTestApp({ demo: true });
     const settings = (await api('GET', '/api/admin/settings')).json();
     const res = await api('PUT', '/api/admin/settings', {
@@ -337,8 +337,13 @@ describe('Einstellungen', () => {
     });
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json().frontends[0].url).toBe('https://www.example.com');
-    const body = (await t.req({ method: 'GET', url: '/page/produkte' })).json();
-    expect(body.site.frontends.map((f: { name: string }) => f.name)).toEqual(['Live', 'Staging']);
+    const page = await t.req({ method: 'GET', url: '/page/produkte' });
+    const body = page.json();
+    // Eine Staging-Adresse gehört nicht in jede öffentliche Antwort – das Admin bekommt sie über /api/admin/site
+    expect(body.site.frontends).toBeUndefined();
+    expect(page.body).not.toContain('staging.example.com');
+    expect(body.site).toMatchObject({ name: expect.any(String), defaultLanguage: expect.any(String) });
+    expect((await api('GET', '/api/admin/site')).json().frontends.map((f: { name: string }) => f.name)).toEqual(['Live', 'Staging']);
     const bad = await api('PUT', '/api/admin/settings', { ...settings, frontends: [{ name: 'X', url: 'javascript:alert(1)' }] });
     expect(bad.statusCode).toBe(422);
   });

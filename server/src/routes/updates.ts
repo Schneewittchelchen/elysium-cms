@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
+import { ALL } from '../auth/permissions';
+import { HttpError, forbidden } from '../lib/errors';
 
 /**
  * Update-Assistent:
@@ -12,7 +14,8 @@ import { authOf, guard } from '../auth/guard';
  *                                     aber nur wer Einstellungen verwalten darf, bekommt `available: true`)
  *   POST /api/admin/update/start    → { version, acceptBreaking } Update anstoßen → 202; läuft im Hintergrund
  *                                     (409 `busy` / `not-allowed`, 422 `breaking` ohne Bestätigung)
- *   POST /api/admin/update/rollback → zurück zur aufbewahrten vorherigen Version → 202
+ *   POST /api/admin/update/rollback → { version, backup } zurück zur aufbewahrten vorherigen Version → 202
+ *                                     (400 ohne passende Bestätigung; mit Datenbank-Rückspielung nur für Administratoren)
  *   GET  /api/trial/health          → nur im Probelauf (ELYSIUM_TRIAL=1): { ok, navigationOk, extensionErrors }
  */
 export async function updateRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -39,8 +42,24 @@ export async function updateRoutes(app: FastifyInstance, ctx: AppContext) {
     return reply.code(202).send({ progress: ctx.updateRunner.progress });
   });
 
+  // Die Rückkehr braucht eine ausdrückliche Bestätigung: die Zielversion und – wenn die Datenbank zurückgespielt wird –
+  // den Namen der Sicherung, die die Oberfläche angezeigt hat. Passt beides nicht mehr zum heutigen Stand (oder fehlt),
+  // passiert nichts. Das Zurückspielen der Datenbank verwirft alles seit dem Update – das darf nur, wer alle Rechte hat.
+  const rollbackBody = z.object({ version: z.string().max(64).optional(), backup: z.string().max(200).nullable().optional() });
   app.post('/api/admin/update/rollback', { preHandler: guard('settings.manage') }, async (req, reply) => {
-    ctx.updateRunner.rollback(authOf(req).user.id);
+    const auth = authOf(req);
+    const confirm = rollbackBody.parse(req.body ?? {});
+    const plan = ctx.updateRunner.rollbackPlan();
+    // Ohne aufbewahrte Version oder ohne Sicherung lehnt der Ablauf selbst ab (409 mit Grund)
+    if (plan.version && plan.backup !== false) {
+      const stale = new HttpError(400, 'CONFIRMATION_REQUIRED', 'Bitte bestätige die Rückkehr noch einmal – der Stand hat sich geändert. Lade die Seite dazu neu.');
+      if (confirm.version !== plan.version) throw stale;
+      if (typeof plan.backup === 'string') {
+        if (!auth.can(ALL)) throw forbidden('Eine Rückkehr, bei der die Datenbank zurückgespielt wird, dürfen nur Administratoren anstoßen.');
+        if (confirm.backup !== plan.backup) throw stale;
+      }
+    }
+    ctx.updateRunner.rollback(auth.user.id);
     return reply.code(202).send({ progress: ctx.updateRunner.progress });
   });
 

@@ -6,6 +6,7 @@ import ViewFrame from '../components/ViewFrame.vue';
 import SectionTabs from '../components/SectionTabs.vue';
 import PageHeader from '../components/PageHeader.vue';
 import { SECTIONS } from '../lib/sections';
+import { can } from '../lib/session';
 import { errorMessage, http } from '../lib/api';
 import { confirmDialog, formatDate, relativeTime, storage, toast } from '../lib/ui';
 import { errorText, parseInline, parseNotes, resolveWait, resultText, useUpdateBadge, type Blocker, type NoteBlock, type ReleaseInfo, type UpdateStatus, type UpdateStep, type UpdateWait } from '../lib/update';
@@ -23,6 +24,8 @@ const checking = ref(false);
 const checkFailed = ref(false);
 const accepted = ref(false);
 const starting = ref(false);
+/** Die Datenbank zurückspielen (bei der Rückkehr zur vorherigen Version) dürfen nur Administratoren */
+const admin = computed(() => can('*'));
 
 /** Angestoßenes Update bzw. Rückkehr, bis das Ergebnis da ist – gemerkt, damit Neuladen während des Neustarts nichts verliert */
 type Waiting = UpdateWait;
@@ -198,7 +201,11 @@ async function rollback() {
   starting.value = true;
   outcome.value = null;
   try {
-    const res = await http.post<{ progress: UpdateStatus['progress'] }>('/api/admin/update/rollback');
+    // Bestätigung für den Server: genau die Version und Sicherung, die hier zu sehen waren
+    const res = await http.post<{ progress: UpdateStatus['progress'] }>('/api/admin/update/rollback', {
+      version: target,
+      backup: withBackup ? current.rollbackBackup : null,
+    });
     status.value = { ...current, progress: res.progress };
     setWaiting({ mode: 'rollback', version: target, before: current.lastResult?.at ?? null, since: Date.now() });
   } catch (err) {
@@ -478,12 +485,13 @@ Notes.props = ['blocks'];
           </p>
           <p v-else-if="typeof status.rollbackBackup === 'string'" class="mt-2 text-[14px] text-ink-3">
             Dabei wird auch die Sicherung von vor dem Update zurückgespielt – was seitdem geändert wurde, geht verloren.
+            <template v-if="!admin"> Deshalb können das nur Administratoren.</template>
           </p>
           <template v-if="rollbackBlockers.length && !latest">
             <p v-for="b in rollbackBlockers" :key="b" class="mt-2 text-[14px] text-ink-3"><Inline :text="BLOCKER_TEXTS[b]" /></p>
           </template>
         </div>
-        <button v-if="!rollbackBlockers.length && status.rollbackBackup !== false" class="btn" :disabled="starting" @click="rollback">
+        <button v-if="!rollbackBlockers.length && status.rollbackBackup !== false && (admin || status.rollbackBackup === null)" class="btn" :disabled="starting" @click="rollback">
           <PhArrowCounterClockwise :size="16" /> {{ `Zurück zu ${status.previous}` }}
         </button>
       </section>

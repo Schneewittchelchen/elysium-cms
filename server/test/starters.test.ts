@@ -350,7 +350,7 @@ describe('Kern der Vorlagen', () => {
 
   it('zählt eine Antwort nur, wenn sie vom CMS stammt', async () => {
     const realFetch = globalThis.fetch;
-    const page = { site: { name: 'X', frontends: [], languages: [], defaultLanguage: 'de' }, page: { path: '/' } };
+    const page = { site: { name: 'X', languages: [], defaultLanguage: 'de' }, page: { path: '/' } };
     const answer = (url: string, body: unknown, status = 200) => {
       const res = new Response(JSON.stringify(body), { status });
       Object.defineProperty(res, 'url', { value: url });

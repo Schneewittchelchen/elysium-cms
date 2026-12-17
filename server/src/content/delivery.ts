@@ -200,7 +200,8 @@ export class DeliveryService {
     const result: Record<string, unknown> = {
       site: {
         name: site.name,
-        frontends: site.frontends,
+        // Keine Frontend-Adressen: Die Antwort ist öffentlich, eine Staging- oder Dev-Adresse ginge niemanden etwas an
+        // (das Admin bekommt sie angemeldet über /api/admin/site)
         languages: site.languages,
         defaultLanguage: this.languages().default,
       },

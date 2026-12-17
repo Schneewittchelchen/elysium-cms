@@ -5,6 +5,7 @@ import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import { errorMessage, http } from '../lib/api';
 import { relativeTime, toast } from '../lib/ui';
+import { can } from '../lib/session';
 
 /**
  * Qualitätssicherung: was vor dem Veröffentlichen auffallen sollte, über alle Seiten hinweg.
@@ -101,7 +102,7 @@ const word = { error: 'Fehler', warn: 'Sollte behoben werden', info: 'Zur Kenntn
           <span class="size-2 rounded-full" :class="dot[k.severity]" /> {{ k.label }} <span class="text-ink-3">{{ counts[k.kind] }}</span>
         </button>
         <span class="flex-1" />
-        <button v-if="report.externalCount" class="btn" :disabled="checkingLinks" :title="`${report.externalCount} Adressen außerhalb der Website wirklich aufrufen – dauert einen Moment`" @click="checkLinks">
+        <button v-if="report.externalCount && can('pages.edit')" class="btn" :disabled="checkingLinks" :title="`${report.externalCount} Adressen außerhalb der Website wirklich aufrufen – dauert einen Moment`" @click="checkLinks">
           <span v-if="checkingLinks" class="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
           <PhLinkSimple v-else :size="15" />
           {{ checkingLinks ? 'Prüft …' : `${report.externalCount} externe Links prüfen` }}

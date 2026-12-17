@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { PhArrowRight, PhArrowsSplit, PhPlus, PhRobot, PhTrash } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
@@ -11,6 +11,10 @@ import { loadPages, pageStore } from '../lib/stores';
 import PageSelect from '../components/PageSelect.vue';
 import { confirmDialog, relativeTime, toast } from '../lib/ui';
 import type { Redirect } from '../lib/types';
+import { session } from '../lib/session';
+
+// Wer auf Seitenbereiche beschränkt ist, leitet nur auf Seiten im eigenen Bereich weiter (keine freie Adresse)
+const onlyPages = computed(() => session.user?.pageMounts != null);
 
 const list = ref<Redirect[]>([]);
 const loading = ref(true);
@@ -155,7 +159,7 @@ const visible = () => list.value.filter((r) => filter.value === 'all' || (filter
           <input v-model="form.fromPath" class="input input-mono" placeholder="/alte-seite" autofocus />
         </FieldWrap>
         <FieldWrap label="Ziel">
-          <div class="seg mb-2">
+          <div v-if="!onlyPages" class="seg mb-2">
             <button type="button" class="seg-item" :aria-pressed="form.target === 'page'" @click="form.target = 'page'">Seite</button>
             <button type="button" class="seg-item" :aria-pressed="form.target === 'url'" @click="form.target = 'url'">URL</button>
           </div>

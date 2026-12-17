@@ -10,6 +10,14 @@ import type { MediaFolder, MediaRecord } from '../core/types';
 import { MAX_PIXELS } from './images';
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Steuerzeichen und Zeichen, die die Schreibrichtung umdrehen (U+200E/F, U+202A–U+202E, U+2066–U+2069): Mit ihnen sähe
+ * „bild<RLO>gnp.exe“ in der Mediathek aus wie „bildexe.png“. Raus aus jedem Dateinamen.
+ */
+// eslint-disable-next-line no-control-regex
+const UNSAFE_NAME_CHARS = /[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+export const cleanMediaName = (name: string) => name.replace(UNSAFE_NAME_CHARS, '');
 const MAX_IMAGE_SIDE = 16_000;
 const MAX_FOLDERS = 500;
 const MAX_FOLDER_DEPTH = 6;
@@ -174,7 +182,7 @@ export class MediaService {
     const filename = `${randomToken(12).replace(/[^a-zA-Z0-9]/g, 'x')}.${type.ext}`;
     fs.writeFileSync(path.join(this.uploadsDir, filename), buf, { flag: 'wx', mode: 0o640 });
 
-    const cleanName = path.basename(originalName).replace(/[\u0000-\u001f]/g, '').slice(0, 200) || `datei.${type.ext}`;
+    const cleanName = cleanMediaName(path.basename(originalName)).slice(0, 200) || `datei.${type.ext}`;
     const res = this.db
       .prepare(
         'INSERT INTO media (filename, original_name, mime, size, width, height, alt, folder_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
