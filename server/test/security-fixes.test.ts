@@ -74,3 +74,23 @@ describe('Weiterleitungen mit Seitenbereich', () => {
     expect(list.map((r) => r.fromPath)).toEqual([]);
   });
 });
+
+describe('Besucherstatistik', () => {
+  it('nimmt keine spitzen Klammern in Ereignissen und Kampagnen an (Schutz für die Anzeige)', async () => {
+    t = await createTestApp();
+    const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+    expect(t.ctx.visits.event({ name: '<img src=x onerror=alert(1)>', ip: '10.0.0.1', userAgent: CHROME })).toBe(false);
+    expect(t.ctx.visits.event({ name: 'Formular > Kontakt', ip: '10.0.0.1', userAgent: CHROME })).toBe(false);
+    expect(t.ctx.visits.event({ name: 'Formular abgeschickt', ip: '10.0.0.1', userAgent: CHROME })).toBe(true);
+    // Über die öffentliche Schnittstelle: Der Aufruf zählt, die Kampagne mit Klammern nicht
+    const visit = (payload: object, remoteAddress: string) => t.app.inject({ method: 'POST', url: '/api/delivery/visit', headers: { 'user-agent': CHROME }, remoteAddress, payload });
+    expect((await visit({ p: '/', c: '<b>Sommer</b>', r: '<script>' }, '10.0.0.2')).statusCode).toBe(204);
+    await visit({ e: '<i>Klick</i>' }, '10.0.0.2');
+    await visit({ p: '/', c: 'Herbst' }, '10.0.0.3');
+    const s = t.ctx.visits.summary('7d');
+    expect(s.totals.views).toBe(2);
+    expect(s.campaigns).toEqual([{ value: 'Herbst', count: 1 }]);
+    expect(s.events).toEqual([{ value: 'Formular abgeschickt', count: 1 }]);
+    expect(JSON.stringify(s)).not.toMatch(/[<>]/);
+  });
+});

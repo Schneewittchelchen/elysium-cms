@@ -177,8 +177,8 @@ data: {"event":"publish","pageId":6,"path":"/contact"}
 | `p` | Path of the page view (1–600 characters) |
 | `r` | Referrer host or URL (at most 300 characters) |
 | `w` | Window width in pixels (0–20000) |
-| `c` | Campaign name (at most 200 characters) |
-| `e` | Name of an event (1–200 characters); a body with `e` counts as an event, not a page view |
+| `c` | Campaign name (at most 200 characters, without `<` or `>`) |
+| `e` | Name of an event (1–200 characters, without `<` or `>`); a body with `e` counts as an event, not a page view |
 
 It needs no token and no CORS approval. Each client may send 120 reports per minute.
 
