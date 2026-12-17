@@ -67,6 +67,8 @@ export class RedirectService {
     const from = normalizePath(input.fromPath);
     if (from === '/') throw badRequest('Die Startseite kann nicht weitergeleitet werden.');
     if (!input.toPageId && !input.toUrl) throw badRequest('Ziel fehlt.');
+    // Beides zugleich wäre mehrdeutig (die Adresse gewänne) und ließe eine fremde Adresse hinter einer Seite verschwinden
+    if (input.toPageId && input.toUrl) throw badRequest('Bitte entweder eine Seite oder eine Adresse als Ziel wählen, nicht beides.');
     if (input.toUrl) {
       // Nur echte Adressen bzw. Pfade – „mailto:“ & Co. ergeben keine Weiterleitung
       if (!isSafeUrl(input.toUrl) || !/^(https?:\/\/|\/)/i.test(input.toUrl.trim())) throw badRequest('Ziel-URL muss mit http(s):// oder / beginnen.');

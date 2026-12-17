@@ -137,7 +137,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Weiterleitungen',
           lead: 'Alte Adressen führen nicht ins Leere.',
-          blocks: [{ list: ['**Automatisch**: Wird eine veröffentlichte Seite verschoben oder umbenannt, legt Elysium CMS eine dauerhafte Weiterleitung von der alten Adresse an.', '**Manuell**: Unter „Weiterleitungen“ ergänzt du eigene – auf eine Seite oder eine fremde Adresse.', 'Die Liste zeigt, wie oft jede Weiterleitung aufgerufen wurde.'] }],
+          blocks: [{ list: ['**Automatisch**: Wird eine veröffentlichte Seite verschoben oder umbenannt, legt Elysium CMS eine dauerhafte Weiterleitung von der alten Adresse an.', '**Manuell**: Unter „Weiterleitungen“ ergänzt du eigene – auf eine Seite oder eine fremde Adresse. Wer nur einen Seitenbereich hat, leitet nur auf Seiten darin weiter.', 'Die Liste zeigt, wie oft jede Weiterleitung aufgerufen wurde.'] }],
         },
         {
           title: 'Planen',

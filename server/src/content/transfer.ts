@@ -446,7 +446,8 @@ export function importContent(
         const toPageId = r.toPageId ? (pageMap.get(r.toPageId) ?? null) : null;
         if (!toPageId && !r.toUrl) continue;
         if (r.toUrl && !isSafeUrl(r.toUrl)) continue; // unsichere Ziele (z. B. „javascript:“) nicht übernehmen
-        ctx.redirects.create({ fromPath: r.fromPath, toPageId, toLang: r.toLang, toUrl: r.toUrl, statusCode: r.statusCode }, true);
+        // Ältere Exporte können beides enthalten – wie bisher gewinnt die Adresse
+        ctx.redirects.create({ fromPath: r.fromPath, toPageId: r.toUrl ? null : toPageId, toLang: r.toLang, toUrl: r.toUrl, statusCode: r.statusCode }, true);
         result.redirects++;
       }
     }

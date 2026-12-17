@@ -58,6 +58,7 @@ A role can be limited to subtrees of the page tree, for example "the careers tea
 A person is limited only if every role that gives them page permissions has a page area; their area is then the combination of these areas. For people who are limited:
 
 - The page tree shows only their areas. The quality check, comments, redirects and the lists on the overview only cover pages from their areas.
+- Their own redirects can only point to a page in their areas, never to a free address (such as another website).
 - They cannot change the home page and cannot create Preview tokens. Their Agent tokens carry the same limit.
 - Templates they save from their area are visible only to themselves, to unrestricted people and to others whose area contains the source page.
 - Global blocks that only stand on unpublished pages outside their area are locked for them.

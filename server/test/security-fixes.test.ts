@@ -52,3 +52,25 @@ describe('Adressen ändern ohne Veröffentlichungsrecht', () => {
     expect((await api('PATCH', `/api/admin/pages/${folder.id}`, { slug: 'sortiment' })).statusCode).toBe(200);
   });
 });
+
+describe('Weiterleitungen mit Seitenbereich', () => {
+  it('wer auf Seitenbereiche beschränkt ist, legt keine Weiterleitung auf fremde Adressen an', async () => {
+    t = await createTestApp();
+    const area = await page('Bereich');
+    const scoped = await user('sc@example.com', [await role('Bereich-Redaktion', ['pages.view', 'redirects.manage'], [area.id])]);
+    // Seite im eigenen Bereich als Tarnung, dazu eine fremde Adresse: die fremde Adresse hätte gewonnen
+    const both = await api('POST', '/api/admin/redirects', { fromPath: '/aktion', toPageId: area.id, toUrl: 'https://boese.example.com/' }, scoped.token);
+    expect(both.statusCode, both.body).toBe(403);
+    expect((await api('POST', '/api/admin/redirects', { fromPath: '/aktion', toUrl: 'https://boese.example.com/' }, scoped.token)).statusCode).toBe(403);
+    expect((await api('POST', '/api/admin/redirects', { fromPath: '/aktion', toUrl: '/bereich' }, scoped.token)).statusCode).toBe(403);
+    expect((await api('POST', '/api/admin/redirects', { fromPath: '/aktion', toPageId: area.id }, scoped.token)).statusCode).toBe(200);
+    // Auch ohne Seitenbereich: Seite und Adresse zugleich sind kein eindeutiges Ziel
+    const ambiguous = await api('POST', '/api/admin/redirects', { fromPath: '/zwei', toPageId: area.id, toUrl: 'https://example.com/' });
+    expect(ambiguous.statusCode).toBe(400);
+    expect((await api('POST', '/api/admin/redirects', { fromPath: '/zwei', toUrl: 'https://example.com/' })).statusCode).toBe(200);
+    // Alte Zeilen mit fremder Adresse (vor dieser Prüfung angelegt) sieht die beschränkte Person nicht
+    t.ctx.db.prepare("UPDATE redirects SET to_url = 'https://boese.example.com/' WHERE from_path = '/aktion'").run();
+    const list = (await api('GET', '/api/admin/redirects', undefined, scoped.token)).json() as { fromPath: string }[];
+    expect(list.map((r) => r.fromPath)).toEqual([]);
+  });
+});
