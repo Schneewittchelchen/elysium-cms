@@ -46,17 +46,17 @@ describe('Hilfs-Assistent', () => {
     expect(seen[0]!.schema).toMatchObject({ required: ['answer', 'chapter'], additionalProperties: false });
   });
 
-  it('steht allen mit dem Recht der KI-Funktionen offen – und sagt dem Modell, was die Person darf', async () => {
+  it('steht allen mit dem Recht für den Hilfs-Assistenten offen – und sagt dem Modell, was die Person darf', async () => {
     await setup();
     const seen = fakeModel({ answer: 'Dafür fehlt dir das Recht.', chapter: null });
-    const roleId = ((await api('POST', '/api/admin/roles', { name: 'Nur lesen', permissions: ['pages.view', 'ext.ai-pages.generate'], pageMounts: [] })).json() as { id: number }).id;
+    const roleId = ((await api('POST', '/api/admin/roles', { name: 'Nur lesen', permissions: ['pages.view', 'ext.ai-pages.help'], pageMounts: [] })).json() as { id: number }).id;
     await api('POST', '/api/admin/users', { name: 'Rita', email: 'rita@example.com', password: 'auch-geheim-456', roleIds: [roleId] });
     const rita = await t.login('rita@example.com', 'auch-geheim-456');
 
     const res = await api('POST', HELP, { question: 'Wie lege ich einen Benutzer an?' }, rita);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toEqual({ answer: 'Dafür fehlt dir das Recht.', chapter: null });
-    expect(seen[0]!.user).toMatch(/Rollen: Nur lesen; Rechte: (ext.ai-pages.generate, pages.view|pages.view, ext.ai-pages.generate)/);
+    expect(seen[0]!.user).toMatch(/Rollen: Nur lesen; Rechte: (ext.ai-pages.help, pages.view|pages.view, ext.ai-pages.help)/);
     // Geheimes gehört nicht in die Anfrage
     expect(`${seen[0]!.system}${seen[0]!.user}`).not.toMatch(/auch-geheim|rita@example\.com|password_hash/);
 

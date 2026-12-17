@@ -11,8 +11,9 @@ import { GenerateError, ask, type Json, type ModelRequest } from './access';
  * dieser Installation – mehr nicht. Mit jeder Frage geht nur ein passender Auszug der Referenz mit, nicht die ganze.
  * Er kann nichts im Backend lesen oder ändern: Er bekommt nur die Frage und antwortet mit Text.
  *
- * Jede Frage kostet Rechenzeit bzw. Geld beim Anbieter: Fragen darf nur, wer das Recht der KI-Funktionen hat, und
- * jede Person höchstens HELP_DAILY_LIMIT Fragen am Tag.
+ * Jede Frage kostet Rechenzeit bzw. Geld beim Anbieter: Fragen darf nur, wer das Recht für den Hilfs-Assistenten hat
+ * (`ext.ai-pages.help` – die mitgelieferten und alle vor 0.9 angelegten Rollen haben es), und jede Person höchstens
+ * HELP_DAILY_LIMIT Fragen am Tag.
  */
 export const HELP_CHAPTERS = ['start', 'redaktion', 'medien', 'datensaetze', 'seo', 'frontend', 'editor', 'typen', 'api', 'mcp', 'extensions', 'benutzer', 'betrieb', 'sicherheit'] as const;
 
@@ -144,7 +145,7 @@ ${doc}
 </dokumentation>`;
 
 export interface HelpDeps {
-  /** Recht der KI-Funktionen – ohne es keine Fragen (jede kostet beim Anbieter) */
+  /** Recht für den Hilfs-Assistenten – ohne es keine Fragen (jede kostet beim Anbieter) */
   permission: string;
   access(): { label: string; request: ModelRequest } | null;
   /** Zugänge, die auf diesem Server nicht gehen können (z. B. Claude Code in Docker) – für die Einstellungen */
@@ -171,7 +172,7 @@ export function registerHelp(ctx: ExtensionContext, deps: HelpDeps) {
           available: false,
           allowed: false,
           via: null,
-          reason: 'Für den Hilfs-Assistenten fehlt dir das Recht, die KI-Funktionen zu nutzen. Jemand mit Verwaltungsrechten kann es dir unter „Benutzer → Rollen“ geben.',
+          reason: 'Dir fehlt das Recht, den Hilfs-Assistenten zu fragen. Jemand mit Verwaltungsrechten kann es dir unter „Benutzer → Rollen“ geben.',
           unavailable,
         };
       }

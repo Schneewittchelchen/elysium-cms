@@ -537,7 +537,7 @@ describe('Nachbesserungen nach dem Review', () => {
 });
 
 describe('0.9: Hilfs-Assistent', () => {
-  const KI = 'ext.ai-pages.generate';
+  const KI = 'ext.ai-pages.help';
   const ask = (question: string, cookie = t.token) => api('POST', '/api/ext/ai-pages/help', { question }, cookie);
   const answering = () => {
     const calls: ModelRequestInput[] = [];
@@ -548,7 +548,26 @@ describe('0.9: Hilfs-Assistent', () => {
     return calls;
   };
 
-  it('fragen darf nur, wer das Recht für die KI-Funktionen hat', async () => {
+  it('die mitgelieferten Rollen dürfen fragen – auch ohne das Recht, Seiten per KI anzulegen', async () => {
+    await start();
+    answering();
+    const roles = (await api('GET', '/api/admin/roles')).json() as { id: number; name: string; permissions: string[] }[];
+    for (const name of ['Redaktion', 'Autor']) {
+      const role = roles.find((r) => r.name === name)!;
+      expect(role.permissions).toContain(KI);
+      expect(role.permissions).not.toContain('ext.ai-pages.generate');
+      const email = `${name.toLowerCase()}@example.com`;
+      expect((await api('POST', '/api/admin/users', { name, email, password: 'auch-geheim-456', roleIds: [role.id] })).statusCode).toBe(200);
+      const cookie = await t.login(email, 'auch-geheim-456');
+      expect((await ask('Wie geht das?', cookie)).statusCode).toBe(200);
+      expect((await api('GET', '/api/ext/ai-pages/help', undefined, cookie)).json()).toMatchObject({ available: true, allowed: true });
+    }
+    // Das Recht steht als eigener Punkt in der Rollen-Verwaltung
+    const perms = (await api('GET', '/api/admin/permissions')).json() as { key: string }[];
+    expect(perms.map((p) => p.key)).toContain(KI);
+  });
+
+  it('fragen darf nur, wer das Recht für den Hilfs-Assistenten hat', async () => {
     await start();
     answering();
     const plain = await user('ohne-ki@example.com', ['pages.view']);
@@ -557,6 +576,9 @@ describe('0.9: Hilfs-Assistent', () => {
     const status = (await api('GET', '/api/ext/ai-pages/help', undefined, plain)).json() as { available: boolean; allowed: boolean; reason: string };
     expect(status).toMatchObject({ available: false, allowed: false });
     expect(status.reason).toContain('Recht');
+    // Das Recht, Seiten per KI anzulegen, reicht allein nicht – der Hilfs-Assistent hat sein eigenes
+    const generator = await user('nur-seiten-ki@example.com', ['pages.view', 'ext.ai-pages.generate']);
+    expect((await ask('Wie geht das?', generator)).statusCode).toBe(403);
     const allowed = await user('mit-ki@example.com', ['pages.view', KI]);
     expect((await ask('Wie geht das?', allowed)).statusCode).toBe(200);
     expect((await api('GET', '/api/ext/ai-pages/help', undefined, allowed)).json()).toMatchObject({ available: true, allowed: true });
