@@ -3749,7 +3749,7 @@ Backups always go to `backups/` inside this folder. How many are kept and whethe
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions – no requests to GitHub. One-click updates are then off as well |
-| `ELYSIUM_UPDATE_FEED` | – | **Testing only:** read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (`npm run dev` sets `development`). The installer reads it too and then prints a warning |
+| `ELYSIUM_UPDATE_FEED` | – | **Testing only:** read releases from this JSON file instead of GitHub. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (`npm run dev` sets `development`). That lets you check the update page and the release list – a one-click update itself does not run there, because it needs the watchdog (`npm start`), which always runs in production mode and reads releases from GitHub only. The installer reads it too and then prints a warning |
 
 ## Email
 
