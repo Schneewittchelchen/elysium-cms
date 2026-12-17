@@ -1,7 +1,7 @@
 ---
 title: Backups
 description: How Elysium CMS backs itself up every day, how to restore a backup, export and import content, and move an installation to another server.
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 ## The daily backup
@@ -36,11 +36,13 @@ Each backup is a folder named after its time, such as `elysium-20261202-031500`:
 
 | Path | Content |
 | --- | --- |
-| `elysium.sqlite` | The database: pages, records, users, roles, tokens, settings |
+| `elysium.sqlite` | The database: pages, records, users, roles, tokens, settings – including the mail password, AI keys and webhook secrets in plain text |
 | `uploads/` | The uploaded files |
 | `backup.json` | Date, kind, number of pages and files, sizes, and files that were missing |
 
 A backup does not contain the program, your `.env` or your own extensions. Keep those in Git or copy them separately.
+
+Keep backups as safe as passwords: the database in them holds the passwords and keys entered in the admin in plain text. See [Security](security.md#what-you-should-do-yourself).
 
 ### Missing files
 

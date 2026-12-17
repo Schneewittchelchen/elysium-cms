@@ -1,7 +1,7 @@
 ---
 title: Environment variables
 description: Every environment variable Elysium CMS, its launcher, the installer and the Docker image read – with default and meaning.
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 Elysium CMS reads its settings from environment variables. They can also live in a `.env` file in the project folder; it is loaded on every start, by the server, the launcher and the command line tool. Variables already set in the environment win over `.env`.
@@ -11,7 +11,7 @@ Elysium CMS reads its settings from environment variables. They can also live in
 PORT=4000
 HOST=127.0.0.1
 ELYSIUM_PUBLIC_URL=https://cms.example.com
-ELYSIUM_TRUST_PROXY=true
+ELYSIUM_TRUST_PROXY=loopback
 ```
 
 Restart Elysium CMS after changing a variable.
@@ -22,7 +22,7 @@ Restart Elysium CMS after changing a variable.
 | --- | --- | --- |
 | `PORT` | `4000` | Port of the server |
 | `HOST` | `127.0.0.1` | Address the server listens on. The default makes it reachable only from the same machine; `0.0.0.0` listens on all addresses |
-| `NODE_ENV` | – | `npm start` and the Docker image set `production`. In production, webhooks cannot reach internal addresses and, by default, the admin cannot create extension skeletons. `test` or `development` allows `ELYSIUM_UPDATE_FEED` |
+| `NODE_ENV` | – | Elysium CMS runs in production mode unless `NODE_ENV` is exactly `development` or `test` – also when it is empty or set to something else, such as `staging`. `npm run dev` sets `development`. In production, webhooks cannot reach internal addresses and, by default, the admin cannot create extension skeletons. `test` or `development` allows `ELYSIUM_UPDATE_FEED` |
 | `LOG_LEVEL` | `info` | Detail of the server log: `debug`, `info`, `warn`, `error` … |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Folder of the extensions |
 | `ELYSIUM_INSTALL_TOKEN` | random | Fixed token for the setup wizard, e.g. for automated deployments. Without it, a random token is printed in the server log |
@@ -50,7 +50,7 @@ Backups always go to `backups/` inside this folder. How many are kept and whethe
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions – no requests to GitHub. One-click updates are then off as well |
-| `ELYSIUM_UPDATE_FEED` | – | **Testing only:** read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (e.g. `NODE_ENV=development npm run dev`). The installer reads it too and then prints a warning |
+| `ELYSIUM_UPDATE_FEED` | – | **Testing only:** read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (`npm run dev` sets `development`). The installer reads it too and then prints a warning |
 
 ## Email
 

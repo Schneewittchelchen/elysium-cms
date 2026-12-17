@@ -1,7 +1,7 @@
 ---
 title: Security
 description: What Elysium CMS protects on its own – sign-in, permissions, uploads, requests – what you should set up yourself, and how to report a vulnerability.
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 Elysium CMS comes with a set of protections that need no configuration. A few things depend on how you run it; they are listed under [What you should do yourself](#what-you-should-do-yourself).
@@ -75,7 +75,7 @@ Elysium CMS comes with a set of protections that need no configuration. A few th
 - **Turn on login protection** – an authenticator app or a passkey – at least for administrators.
 - **Only add frontends you control** under **Settings → General**, section **Websites**; scripts there can see the drafts of the page open in the editor.
 - **Only install extensions you trust.** Extensions run with full rights on the server. Leave `ELYSIUM_ALLOW_SCAFFOLD` off in production and `ELYSIUM_WEBHOOKS_ALLOW_PRIVATE` off unless you need webhooks into your internal network.
-- **Protect the backups.** They contain the database with password hashes and authenticator secrets. Copy them to another machine, but not to a place others can read.
+- **Protect the database and the backups like a password safe.** They contain password hashes and authenticator secrets, and in plain text everything you entered in the admin: the password of your mail server or the key of your sending service, AI keys, webhook secrets and the secret settings of extensions. Whoever gets a copy of `elysium.sqlite` or a backup can use them. Copy backups to another machine, but not to a place others can read. Keys you set as environment variables (for example `ELYSIUM_SMTP_PASSWORD` or `ANTHROPIC_API_KEY`) are not in the database; use them if you want to keep secrets out of backups. If a backup ever gets into the wrong hands, change those passwords and keys.
 - **Stay up to date.** Security fixes go into the latest release only; see [Updating](updating.md).
 
 ## Report a vulnerability

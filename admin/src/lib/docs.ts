@@ -750,7 +750,7 @@ export function buildDocs(origin: string): DocChapter[] {
           title: 'Einstellungen des Servers',
           lead: 'Als Umgebungsvariablen oder in einer `.env` im Projektordner.',
           blocks: [{ table: [['HOST, PORT', 'Adresse und Port (Standard: 127.0.0.1:4000)'], ['ELYSIUM_PUBLIC_URL', 'öffentliche Adresse – nötig für Passkeys hinter einem Proxy, für CDN-Caching und für Links in Mails'], ['ELYSIUM_TRUST_PROXY', 'welchem Proxy geglaubt wird, z. B. `loopback`'], ['ELYSIUM_DATA_DIR', 'Ordner für Datenbank, Uploads und Sicherungen']] }],
-          more: { label: 'Hinter einem Reverse Proxy', blocks: [{ p: '`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen.' }] },
+          more: { label: 'Hinter einem Reverse Proxy', blocks: [{ p: '`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen. Bemerkt der Server einen Proxy, dem er nicht vertraut, zeigt die Übersicht allen, die Einstellungen verwalten, einen Hinweis. Mit Docker kommt der Proxy aus dem Container-Netz – dort `ELYSIUM_TRUST_PROXY=true`.' }] },
         },
         {
           title: 'E-Mail einrichten',
@@ -785,6 +785,7 @@ export function buildDocs(origin: string): DocChapter[] {
           blocks: [
             { code: `docker compose up -d                          # starten\ndocker compose logs elysium                   # beim ersten Start: Link zum Installations-Wizard\ndocker compose pull && docker compose up -d   # neue Version holen` },
             { p: 'In der `docker-compose.yml` `ELYSIUM_PUBLIC_URL` auf die Adresse setzen, unter der das Backend erreichbar ist. Das Volume bleibt bei jedem Update erhalten; die Datenbank wird vor jeder Umstellung gesichert.' },
+            { p: 'Der Port ist dort nur auf dem Rechner selbst erreichbar (`127.0.0.1:4000:4000`) – für einen Proxy auf demselben Rechner. Sollen andere Rechner ohne Proxy darauf zugreifen, etwa im Heimnetz, die Zeile auf `"4000:4000"` ändern.' },
             { p: 'Befehle im Terminal laufen im Container, zum Beispiel `docker compose exec elysium npm run cli -- reset-password`.' },
           ],
         },
@@ -817,7 +818,10 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Sicherungen',
           lead: 'Täglich und vor jedem Import mit „Ersetzen“.',
-          blocks: [{ p: 'Sie liegen im Datenordner und sind nur für den Dienst lesbar. Abschalten lässt sich die tägliche Sicherung unter Einstellungen.' }],
+          blocks: [
+            { p: 'Sie liegen im Datenordner und sind nur für den Dienst lesbar. Abschalten lässt sich die tägliche Sicherung unter Einstellungen.' },
+            { note: 'Sicherungen wie Passwörter aufbewahren: Die Datenbank darin enthält alles, was im Backend eingetragen ist, im Klartext – das Passwort des Mail-Servers, KI-Schlüssel und die Geheimnisse von Webhooks. Schlüssel aus Umgebungsvariablen stehen nicht darin.' },
+          ],
         },
       ],
     },

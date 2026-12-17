@@ -251,6 +251,11 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     return reply.code(503).header('retry-after', '30').send({ error: 'UPDATING', message: UPDATE_MESSAGES.locked });
   });
 
+  // Proxy davor, dem nicht vertraut wird? Einmal warnen (siehe ProxyCheck)
+  app.addHook('onRequest', async (req) => {
+    ctx.proxyCheck.inspect(req.socket?.remoteAddress ?? req.ip, req.headers);
+  });
+
   app.addHook('onRequest', async (req) => {
     req.auth = null;
     const url = req.url;

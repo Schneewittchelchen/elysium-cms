@@ -890,7 +890,7 @@ Vorher Name/Version in `packages/create-elysium-cms/package.json` prüfen – `c
 ```bash
 npm install
 npm run build        # baut das Admin nach admin/dist
-NODE_ENV=production HOST=0.0.0.0 PORT=4000 npm start
+HOST=127.0.0.1 PORT=4000 npm start     # npm start läuft immer im Produktivbetrieb
 ```
 
 Dann liefert ein einziger Prozess alles aus: Admin unter `/admin/`, Seiten-JSON unter `/page/…`, API unter `/api/`, Dateien unter `/uploads/`.
@@ -903,13 +903,15 @@ docker compose up -d
 docker compose logs elysium     # Link zum Installations-Wizard
 ```
 
-Das Image `ghcr.io/schneewittchelchen/elysium-cms` (amd64 und arm64) startet den Server als unprivilegierten Benutzer mit `HOST=0.0.0.0`, `PORT=4000` und `ELYSIUM_DATA_DIR=/data`. Datenbank, Uploads und Sicherungen liegen im Volume `/data`. `ELYSIUM_PUBLIC_URL` in der `docker-compose.yml` auf die Adresse setzen, unter der das Backend erreichbar ist – dann zeigen auch der Wizard-Link und die Links in Mails dorthin. Die Vorgabe `http://localhost:4000` taugt für Mails nicht: Solche Links funktionieren nur auf dem Server selbst. Eine Gesundheitsprüfung (`/api/meta`) ist eingebaut. Selbst bauen: `docker build -t elysium-cms .`
+Das Image `ghcr.io/schneewittchelchen/elysium-cms` (amd64 und arm64) startet den Server als unprivilegierten Benutzer mit `HOST=0.0.0.0`, `PORT=4000` und `ELYSIUM_DATA_DIR=/data`. Die Programmdateien gehören einem anderen Benutzer, beschreibbar ist nur `/data`. Datenbank, Uploads und Sicherungen liegen im Volume `/data`. Die `docker-compose.yml` veröffentlicht den Port nur auf dem Rechner selbst (`127.0.0.1:4000:4000`) und startet ohne zusätzliche Rechte (`no-new-privileges`, `cap_drop: ALL`); von anderen Rechnern ohne Proxy erreichbar wird er mit `"4000:4000"`. `ELYSIUM_PUBLIC_URL` in der `docker-compose.yml` auf die Adresse setzen, unter der das Backend erreichbar ist – dann zeigen auch der Wizard-Link und die Links in Mails dorthin. Die Vorgabe `http://localhost:4000` taugt für Mails nicht: Solche Links funktionieren nur auf dem Server selbst. Eine Gesundheitsprüfung (`/api/meta`) ist eingebaut. Selbst bauen: `docker build -t elysium-cms .`
 
 **Updates:** Im Container gibt es kein Update mit einem Klick (die Programmdateien gehören zum Image). Das Backend meldet neue Versionen trotzdem; aktualisiert wird mit `docker compose pull && docker compose up -d`. Migrationen laufen beim Start, die Datenbank wird vorher gesichert. Ob Elysium im Container läuft, erkennt es an `ELYSIUM_DOCKER=1` (im Image gesetzt) oder `/.dockerenv`.
 
 **Wo betreiben?** Die Website selbst kann überall liegen, auch auf Vercel oder Netlify. Elysium CMS braucht einen dauerhaft laufenden Prozess und eine Festplatte, die erhalten bleibt (SQLite und Uploads) – also einen VPS, ein NAS, einen eigenen Server oder Plattformen mit dauerhaftem Volume (Railway, Fly.io, Render mit Disk, Coolify, Dokku), nicht Serverless-Funktionen.
 
-Betreibe Elysium CMS hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) und setze `ELYSIUM_TRUST_PROXY=true`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden. Läuft der Proxy auf demselben Rechner, lass `HOST=127.0.0.1` – dann ist der Port von außen gar nicht erreichbar.
+Betreibe Elysium CMS hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik). Läuft der Proxy auf demselben Rechner, setze `HOST=127.0.0.1` (Standard – dann ist der Port von außen gar nicht erreichbar) und `ELYSIUM_TRUST_PROXY=loopback`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden. Mit Docker kommt der Proxy aus dem Container-Netz, dort `ELYSIUM_TRUST_PROXY=true`.
+
+Kommen `X-Forwarded-For`/`Forwarded`-Header von einem lokalen oder privaten Absender, obwohl `ELYSIUM_TRUST_PROXY` fehlt, schreibt der Server einmal eine Warnung ins Protokoll und zeigt Personen mit dem Recht „Einstellungen verwalten“ einen Hinweis in der Übersicht. Ohne die Einstellung sähe er alle Besucher als einen: Fünf falsche Passwörter irgendeines Besuchers sperrten dann die Anmeldung für alle.
 
 `ELYSIUM_TRUST_PROXY=true` glaubt den `X-Forwarded-*`-Headern nur von Proxys auf demselben Rechner oder im privaten Netz (Loopback, 10.x, 172.16–31.x, 192.168.x). Steht dein Proxy woanders, trag seine Adresse(n) ein, z. B. `ELYSIUM_TRUST_PROXY=203.0.113.10`. Clients aus dem Internet können ihre IP oder den Hostnamen so nicht fälschen.
 
@@ -924,11 +926,12 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | Variable | Standard | Bedeutung |
 |----------|----------|-----------|
 | `PORT` | `4000` | Port des Servers |
-| `HOST` | `127.0.0.1` | Bind-Adresse (bewusst nur lokal; für Server `0.0.0.0`) |
+| `HOST` | `127.0.0.1` | Bind-Adresse (bewusst nur lokal – auch hinter einem Reverse Proxy auf demselben Rechner; `0.0.0.0` nur, wenn der Proxy auf einem anderen Rechner läuft) |
 | `ELYSIUM_DATA_DIR` | `./data` | SQLite-Datei + Uploads |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension-Ordner |
-| `ELYSIUM_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
+| `ELYSIUM_TRUST_PROXY` | `false` | Hinter einem Reverse Proxy auf demselben Rechner `loopback`; sonst die Adresse(n) des Proxys oder `true` (lokale/private Proxys, z. B. im Docker-Netz) |
 | `ELYSIUM_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
+| `NODE_ENV` | – | Produktivbetrieb, außer mit genau `development` oder `test` – auch wenn die Variable leer ist oder z. B. `staging` lautet. `npm run dev` setzt `development` |
 | `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
 | `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs, Links in Mails und den Link zum Installations-Wizard im Log – in Produktion setzen |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name des Session-Cookies |
@@ -939,7 +942,7 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_SMTP_PASSWORD` | – | Passwort beim Mail-Server |
 | `ELYSIUM_MAIL_FROM` | – | Absender: `cms@example.com` oder `Elysium <cms@example.com>` – nötig, sonst gilt der Mail-Versand als nicht eingerichtet |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` schaltet das Nachsehen nach neuen Versionen ab (keine Anfragen an GitHub) |
-| `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (z. B. `NODE_ENV=development npm run dev`); der Installer weist dann darauf hin |
+| `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (`npm run dev` setzt `development`); der Installer weist dann darauf hin |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 ### Backup

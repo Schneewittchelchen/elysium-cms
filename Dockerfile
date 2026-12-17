@@ -1,6 +1,6 @@
 # Elysium CMS als Container: ein Prozess, Daten und Uploads im Volume /data
 # Bauen:   docker build -t elysium-cms .
-# Starten: docker run -p 4000:4000 -v elysium-data:/data elysium-cms
+# Starten: docker run -p 127.0.0.1:4000:4000 --cap-drop ALL --security-opt no-new-privileges:true -v elysium-data:/data elysium-cms
 
 # 1. Abhängigkeiten installieren und die Admin-Oberfläche bauen
 FROM node:22-bookworm-slim AS build
@@ -33,8 +33,10 @@ ENV NODE_ENV=production \
     ELYSIUM_DATA_DIR=/data \
     ELYSIUM_DOCKER=1
 WORKDIR /app
-COPY --from=build --chown=node:node /app /app
-COPY --from=deps --chown=node:node /app/node_modules /app/node_modules
+# Programmdateien gehören root: Der Server (Benutzer node) kann sie lesen, aber nicht ändern – auch nicht nach einer
+# Lücke. Beschreibbar ist nur /data. (Updates mit einem Klick gibt es im Container ohnehin nicht.)
+COPY --from=build /app /app
+COPY --from=deps /app/node_modules /app/node_modules
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
