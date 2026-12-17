@@ -40,6 +40,16 @@ export function clearClipboard() {
   copyElements([]);
 }
 
+/** Beim Abmelden: Was diese Person kopiert hat (samt Textanfängen), bleibt nicht für die nächste an diesem Browser stehen */
+export function forgetClipboard() {
+  clipboard.items = [];
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* privater Modus o. Ä. – dann gab es nur die Liste in diesem Tab */
+  }
+}
+
 /** Entfernt Einträge, deren Quelle es nicht mehr gibt */
 export function forgetElements(ids: number[]) {
   if (clipboard.items.some((i) => ids.includes(i.id))) copyElements(clipboard.items.filter((i) => !ids.includes(i.id)));

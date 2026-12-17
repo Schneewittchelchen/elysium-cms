@@ -5,6 +5,7 @@ import { applyBrand } from './theme';
 import { applyUiLanguage } from './i18n';
 import { reloginState } from './ui';
 import { hasUnsaved, unauthorizedAction } from './unsaved';
+import { forgetClipboard } from './clipboard';
 
 export const session = reactive({
   ready: false,
@@ -106,9 +107,15 @@ export function can(permission: string): boolean {
   return perms.includes('*') || perms.includes(permission);
 }
 
+/**
+ * Abmelden und die Oberfläche ganz neu laden: Was die Ansichten im Speicher halten (Listen, Gespräch mit der Hilfe,
+ * Seiten), sieht die nächste Person an diesem Browser nicht. Die Zwischenablage für Elemente wird ebenfalls geleert.
+ */
 export async function logout() {
   await http.post('/api/auth/logout').catch(() => null);
   session.user = null;
+  forgetClipboard();
+  location.assign('/admin/login');
 }
 
 /** Anmeldeseite, danach zurück zur aktuellen Seite */
