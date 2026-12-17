@@ -1,7 +1,7 @@
 ---
 title: Running in production
 description: Run Elysium CMS on a server with npm start, systemd or Docker, behind a reverse proxy with HTTPS.
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 ## Where it can run
@@ -84,12 +84,12 @@ Put Elysium CMS behind a reverse proxy with HTTPS, such as Caddy, nginx or Traef
 ```bash
 HOST=127.0.0.1
 ELYSIUM_PUBLIC_URL=https://cms.example.com
-ELYSIUM_TRUST_PROXY=true
+ELYSIUM_TRUST_PROXY=loopback
 ```
 
 - `HOST=127.0.0.1` is the default. It keeps the port reachable only from the same machine, so all traffic goes through the proxy. Use `HOST=0.0.0.0` only if the proxy runs on another machine.
 - `ELYSIUM_PUBLIC_URL` is the address people use. Media URLs, links in emails and the setup link in the log are built from it. Without it, the server logs a warning on start and derives media URLs from the request.
-- `ELYSIUM_TRUST_PROXY` makes Elysium CMS believe the `X-Forwarded-*` headers of the proxy. Only then are cookies marked secure and client IPs detected correctly.
+- `ELYSIUM_TRUST_PROXY` makes Elysium CMS believe the `X-Forwarded-*` headers of the proxy. Only then are cookies marked secure and client IPs detected correctly. `loopback` trusts only a proxy on the same machine. If the proxy runs elsewhere, use its address; with Docker, see [below](#docker-in-production).
 
 | `ELYSIUM_TRUST_PROXY` | Trusts `X-Forwarded-*` from |
 | --- | --- |
@@ -99,6 +99,8 @@ ELYSIUM_TRUST_PROXY=true
 | `203.0.113.10` | Exactly this address; several addresses or networks separated by commas |
 
 Elysium CMS never trusts everybody. Clients from the internet cannot fake their IP or the host name this way.
+
+**Without `ELYSIUM_TRUST_PROXY`, every visitor looks like the proxy.** Then every limit per visitor applies to all of them together: five wrong passwords for an account, typed by anyone, lock that account for everybody for 15 minutes – the admin's account included, and the limits for "Forgot password?", live preview connections and form submissions are shared by the whole site. When requests with `X-Forwarded-For` or `Forwarded` arrive from the same machine or a private network while `ELYSIUM_TRUST_PROXY` is not set, Elysium CMS writes a warning to the log once and shows a notice on the dashboard to everyone who may manage settings. The notice goes away after a restart with the variable set.
 
 Two more things belong to it. Otherwise someone can fake the client IP, and with it get around the brake on sign-in attempts and the limits per address, or lock an account with made-up failed attempts.
 

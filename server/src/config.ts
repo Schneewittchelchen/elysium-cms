@@ -132,7 +132,8 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     uploadsDir: path.join(dataDir, 'uploads'),
     extensionsDir: path.resolve(env.ELYSIUM_EXTENSIONS_DIR ?? path.join(ROOT_DIR, 'extensions')),
     adminDistDir: path.join(ROOT_DIR, 'admin', 'dist'),
-    // Sicherer Default: nur lokal erreichbar. Für Server-Betrieb HOST=0.0.0.0 hinter einem Reverse Proxy setzen.
+    // Sicherer Default: nur lokal erreichbar – so auch hinter einem Reverse Proxy auf demselben Rechner (dazu
+    // ELYSIUM_TRUST_PROXY=loopback). HOST=0.0.0.0 nur, wenn der Proxy auf einem anderen Rechner läuft.
     host: env.HOST ?? '127.0.0.1',
     port: Number(env.PORT ?? 4000),
     trustProxy: parseTrustProxy(env.ELYSIUM_TRUST_PROXY),

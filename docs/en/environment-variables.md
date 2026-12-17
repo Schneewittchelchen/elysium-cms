@@ -11,7 +11,7 @@ Elysium CMS reads its settings from environment variables. They can also live in
 PORT=4000
 HOST=127.0.0.1
 ELYSIUM_PUBLIC_URL=https://cms.example.com
-ELYSIUM_TRUST_PROXY=true
+ELYSIUM_TRUST_PROXY=loopback
 ```
 
 Restart Elysium CMS after changing a variable.

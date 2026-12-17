@@ -890,7 +890,7 @@ Vorher Name/Version in `packages/create-elysium-cms/package.json` prüfen – `c
 ```bash
 npm install
 npm run build        # baut das Admin nach admin/dist
-NODE_ENV=production HOST=0.0.0.0 PORT=4000 npm start
+HOST=127.0.0.1 PORT=4000 npm start     # npm start läuft immer im Produktivbetrieb
 ```
 
 Dann liefert ein einziger Prozess alles aus: Admin unter `/admin/`, Seiten-JSON unter `/page/…`, API unter `/api/`, Dateien unter `/uploads/`.
@@ -909,7 +909,9 @@ Das Image `ghcr.io/schneewittchelchen/elysium-cms` (amd64 und arm64) startet den
 
 **Wo betreiben?** Die Website selbst kann überall liegen, auch auf Vercel oder Netlify. Elysium CMS braucht einen dauerhaft laufenden Prozess und eine Festplatte, die erhalten bleibt (SQLite und Uploads) – also einen VPS, ein NAS, einen eigenen Server oder Plattformen mit dauerhaftem Volume (Railway, Fly.io, Render mit Disk, Coolify, Dokku), nicht Serverless-Funktionen.
 
-Betreibe Elysium CMS hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik) und setze `ELYSIUM_TRUST_PROXY=true`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden. Läuft der Proxy auf demselben Rechner, lass `HOST=127.0.0.1` – dann ist der Port von außen gar nicht erreichbar.
+Betreibe Elysium CMS hinter einem Reverse Proxy mit HTTPS (Caddy, nginx, Traefik). Läuft der Proxy auf demselben Rechner, setze `HOST=127.0.0.1` (Standard – dann ist der Port von außen gar nicht erreichbar) und `ELYSIUM_TRUST_PROXY=loopback`, damit Cookies als `Secure` markiert und Client-IPs korrekt erkannt werden. Mit Docker kommt der Proxy aus dem Container-Netz, dort `ELYSIUM_TRUST_PROXY=true`.
+
+Kommen `X-Forwarded-For`/`Forwarded`-Header von einem lokalen oder privaten Absender, obwohl `ELYSIUM_TRUST_PROXY` fehlt, schreibt der Server einmal eine Warnung ins Protokoll und zeigt Personen mit dem Recht „Einstellungen verwalten“ einen Hinweis in der Übersicht. Ohne die Einstellung sähe er alle Besucher als einen: Fünf falsche Passwörter irgendeines Besuchers sperrten dann die Anmeldung für alle.
 
 `ELYSIUM_TRUST_PROXY=true` glaubt den `X-Forwarded-*`-Headern nur von Proxys auf demselben Rechner oder im privaten Netz (Loopback, 10.x, 172.16–31.x, 192.168.x). Steht dein Proxy woanders, trag seine Adresse(n) ein, z. B. `ELYSIUM_TRUST_PROXY=203.0.113.10`. Clients aus dem Internet können ihre IP oder den Hostnamen so nicht fälschen.
 
@@ -924,10 +926,10 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | Variable | Standard | Bedeutung |
 |----------|----------|-----------|
 | `PORT` | `4000` | Port des Servers |
-| `HOST` | `127.0.0.1` | Bind-Adresse (bewusst nur lokal; für Server `0.0.0.0`) |
+| `HOST` | `127.0.0.1` | Bind-Adresse (bewusst nur lokal – auch hinter einem Reverse Proxy auf demselben Rechner; `0.0.0.0` nur, wenn der Proxy auf einem anderen Rechner läuft) |
 | `ELYSIUM_DATA_DIR` | `./data` | SQLite-Datei + Uploads |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension-Ordner |
-| `ELYSIUM_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
+| `ELYSIUM_TRUST_PROXY` | `false` | Hinter einem Reverse Proxy auf demselben Rechner `loopback`; sonst die Adresse(n) des Proxys oder `true` (lokale/private Proxys, z. B. im Docker-Netz) |
 | `ELYSIUM_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
 | `NODE_ENV` | – | Produktivbetrieb, außer mit genau `development` oder `test` – auch wenn die Variable leer ist oder z. B. `staging` lautet. `npm run dev` setzt `development` |
 | `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |

@@ -13,6 +13,7 @@ import { ElementService } from '../content/elements';
 import { MediaService } from '../content/media';
 import { WebhookService } from './webhooks';
 import { LoginGuard } from '../auth/login-guard';
+import { ProxyCheck } from './proxy-check';
 import { BackupService } from './backups';
 import { UpdateService } from './updates';
 import { UpdateRunner, type UpdateRunnerOptions } from './update-runner';
@@ -57,6 +58,8 @@ export interface AppContext {
   jobs: Map<string, () => Promise<void>>;
   webhooks: WebhookService;
   loginGuard: LoginGuard;
+  /** Proxy davor, dem nicht vertraut wird? (Warnung im Protokoll und Hinweis im Backend) */
+  proxyCheck: ProxyCheck;
   backups: BackupService;
   /** Neue Versionen von Elysium CMS erkennen */
   updates: UpdateService;
@@ -439,6 +442,7 @@ export function createContext(
     jobs: new Map(),
     webhooks,
     loginGuard: new LoginGuard(),
+    proxyCheck: new ProxyCheck(config.trustProxy, log),
     backups,
     updates,
     updateRunner,

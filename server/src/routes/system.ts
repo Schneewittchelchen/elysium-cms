@@ -417,6 +417,10 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     };
   });
 
+  // Hinweise zum Betrieb für die Übersicht – nur für die, die sich um die Installation kümmern.
+  // `proxy`: Ein Proxy sitzt davor, dem nicht vertraut wird (ELYSIUM_TRUST_PROXY fehlt, siehe ProxyCheck).
+  app.get('/api/admin/notices', { preHandler: guard('settings.manage') }, async () => ({ proxy: ctx.proxyCheck.hint }));
+
   app.put('/api/admin/dashboard/layout', { preHandler: guard() }, async (req) => {
     const input = z
       .object({ widgets: z.array(z.object({ key: z.string().max(120), size: z.enum(SIZES), x: z.number().int().min(0).max(5), y: z.number().int().min(0).max(500) })).max(40).nullable() })

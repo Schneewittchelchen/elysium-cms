@@ -750,7 +750,7 @@ export function buildDocs(origin: string): DocChapter[] {
           title: 'Einstellungen des Servers',
           lead: 'Als Umgebungsvariablen oder in einer `.env` im Projektordner.',
           blocks: [{ table: [['HOST, PORT', 'Adresse und Port (Standard: 127.0.0.1:4000)'], ['ELYSIUM_PUBLIC_URL', 'öffentliche Adresse – nötig für Passkeys hinter einem Proxy, für CDN-Caching und für Links in Mails'], ['ELYSIUM_TRUST_PROXY', 'welchem Proxy geglaubt wird, z. B. `loopback`'], ['ELYSIUM_DATA_DIR', 'Ordner für Datenbank, Uploads und Sicherungen']] }],
-          more: { label: 'Hinter einem Reverse Proxy', blocks: [{ p: '`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen.' }] },
+          more: { label: 'Hinter einem Reverse Proxy', blocks: [{ p: '`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen. Bemerkt der Server einen Proxy, dem er nicht vertraut, zeigt die Übersicht allen, die Einstellungen verwalten, einen Hinweis. Mit Docker kommt der Proxy aus dem Container-Netz – dort `ELYSIUM_TRUST_PROXY=true`.' }] },
         },
         {
           title: 'E-Mail einrichten',
