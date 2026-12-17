@@ -648,4 +648,27 @@ describe('Kern der Vorlagen', () => {
       globalThis.fetch = realFetch;
     }
   });
+
+  it('Formulare: zu viele Versuche und Ausfälle in der Sprache der Seite – die Meldung des CMS hat Vorrang', async () => {
+    const realFetch = globalThis.fetch;
+    const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+    const cfg = { url: 'http://cms.test' };
+    const send = (lang?: string) => submitForm(cfg, 1, { values: [], website: '', elapsedMs: 5000, lang });
+    try {
+      globalThis.fetch = answer(429, { message: 'Too many submissions right now.' });
+      expect(await send('en')).toEqual({ ok: false, message: 'Too many submissions right now.', fields: {} });
+      globalThis.fetch = answer(429, {});
+      expect((await send('en')).message).toBe('Too many attempts. Please wait a moment.');
+      expect((await send('de')).message).toBe('Das waren zu viele Versuche. Bitte warte einen Moment.');
+      globalThis.fetch = (async () => {
+        throw new Error('offline');
+      }) as typeof fetch;
+      expect((await send('en-GB')).message).toBe('That did not work. Please try again later.');
+      expect((await send('de-AT')).message).toBe('Das hat leider nicht geklappt. Bitte versuch es später noch einmal.');
+      globalThis.fetch = answer(200, {});
+      expect(await send('en')).toEqual({ ok: true, message: 'Thank you! Your message has arrived.' });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
 });

@@ -554,7 +554,9 @@ export async function submitForm(
   elementId: number | string,
   body: { values: (string | boolean)[]; website: string; elapsedMs: number; lang?: string },
 ): Promise<FormResult> {
-  const failed = 'Das hat leider nicht geklappt. Bitte versuch es später noch einmal.';
+  // Eigene Meldungen nur, wenn das CMS keine schickt – auf Deutsch für deutsche Seiten, sonst Englisch (wie das CMS)
+  const de = /^de(-|$)/i.test(body.lang ?? '');
+  const failed = de ? 'Das hat leider nicht geklappt. Bitte versuch es später noch einmal.' : 'That did not work. Please try again later.';
   try {
     const res = await fetch(`${baseUrl(config)}/api/ext/forms/submit/${encodeURIComponent(String(elementId))}`, {
       method: 'POST',
@@ -564,8 +566,8 @@ export async function submitForm(
     });
     const json = (await res.json().catch(() => null)) as { message?: unknown; fields?: unknown } | null;
     const message = typeof json?.message === 'string' ? json.message : '';
-    if (res.ok) return { ok: true, message: message || 'Vielen Dank! Deine Nachricht ist angekommen.' };
-    if (res.status === 429) return { ok: false, message: 'Das waren zu viele Versuche. Bitte warte einen Moment.', fields: {} };
+    if (res.ok) return { ok: true, message: message || (de ? 'Vielen Dank! Deine Nachricht ist angekommen.' : 'Thank you! Your message has arrived.') };
+    if (res.status === 429) return { ok: false, message: message || (de ? 'Das waren zu viele Versuche. Bitte warte einen Moment.' : 'Too many attempts. Please wait a moment.'), fields: {} };
     return { ok: false, message: message || failed, fields: isObject(json?.fields) ? (json.fields as Record<number, string>) : {} };
   } catch {
     return { ok: false, message: failed, fields: {} };
