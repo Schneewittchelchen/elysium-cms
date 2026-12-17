@@ -49,9 +49,9 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
 
   /**
    * Prüft Zugriff und setzt passende Cache-Header: Antworten, die von Token oder Session
-   * abhängen, dürfen nie in geteilten Caches (CDN, Proxy) landen. `scope`: Art des mitgeschickten (gültigen) Tokens.
+   * abhängen, dürfen nie in geteilten Caches (CDN, Proxy) landen.
    */
-  function access(req: FastifyRequest, reply: FastifyReply): DeliveryOptions & { mounts: number[] | null; scope: string | null } {
+  function access(req: FastifyRequest, reply: FastifyReply): DeliveryOptions & { mounts: number[] | null } {
     const token = checkApiToken(ctx.db, req.headers.authorization);
     if (token && !token.ok) throw new HttpError(401, 'INVALID_TOKEN', refused[token.reason]);
     const scope = token?.scope ?? null;
@@ -84,7 +84,7 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     // Vorschau über die Anmeldung (ohne Preview-Token): Wer auf Seitenbereiche beschränkt ist, sieht nur dort Entwürfe.
     // (gilt für Seiteninhalte ebenso wie für Navigation, Routen und Verweise – siehe DeliveryOptions.mounts)
     const mounts = wantsPreview && scope !== 'preview' ? (req.auth?.user.pageMounts ?? null) : null;
-    return { preview: wantsPreview, env, lang, baseUrl: ctx.config.publicUrl ?? `${req.protocol}://${req.host}`, mounts, scope };
+    return { preview: wantsPreview, env, lang, baseUrl: ctx.config.publicUrl ?? `${req.protocol}://${req.host}`, mounts };
   }
 
   const assertPreviewAllowed = (pageId: number, opts: { preview: boolean; mounts: number[] | null }) => {
@@ -96,13 +96,8 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   /**
    * Basis-URL eines Frontends (für Sitemap/robots). Ohne Frontends: das Backend selbst. Ohne ausdrückliche Wahl nie
    * eine Website auf dem eigenen Rechner (der Installer trägt „Dev http://localhost:…“ ein) – die gehört in keine Sitemap.
-   *
-   * Eine andere als die Standard-Website gilt nur für `trusted` (gültiger Token für Auslieferung/Vorschau oder
-   * angemeldet): Sonst verriete `?frontend=Staging` jedem die Adresse der Staging-Website. Websites auf dem eigenen
-   * Rechner verraten nichts und bleiben frei wählbar. Ohne Berechtigung gilt die Standard-Website. `chosenOther`: Eine
-   * andere Website wurde wegen der Berechtigung gewählt – die Antwort darf dann in keinen geteilten Cache.
    */
-  function frontend(req: FastifyRequest, name: string | undefined, trusted: boolean) {
+  function frontend(req: FastifyRequest, name?: string) {
     const fronts = ctx.settings.site().frontends;
     const onThisMachine = (url: string) => {
       try {
@@ -111,14 +106,12 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
         return true;
       }
     };
-    const standard = fronts.find((f) => f.name.toLowerCase() === 'live') || fronts.find((f) => !onThisMachine(f.url));
-    const named = name ? fronts.find((f) => f.name.toLowerCase() === name.toLowerCase()) : undefined;
-    const open = !!named && (named === standard || onThisMachine(named.url));
-    const chosen = named && (open || trusted) ? named : standard;
-    return { name: chosen?.name, base: (chosen?.url ?? ctx.config.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/+$/, ''), chosenOther: !!named && !open && chosen === named };
+    const chosen =
+      (name && fronts.find((f) => f.name.toLowerCase() === name.toLowerCase())) ||
+      fronts.find((f) => f.name.toLowerCase() === 'live') ||
+      fronts.find((f) => !onThisMachine(f.url));
+    return { name: chosen?.name, base: (chosen?.url ?? ctx.config.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/+$/, '') };
   }
-  /** Darf diese Anfrage eine andere als die Standard-Website wählen? Mit Token für Auslieferung/Vorschau oder angemeldet. */
-  const mayChooseFrontend = (req: FastifyRequest, scope: string | null) => scope === 'delivery' || scope === 'preview' || !!req.auth;
 
   app.get('/api/delivery/navigation', async (req, reply) => ctx.delivery.navigation(access(req, reply)));
   app.get('/api/delivery/routes', async (req, reply) => ctx.delivery.routes(access(req, reply)));
@@ -216,30 +209,23 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/page', byPath);
   app.get('/page/*', byPath);
 
-  // Sitemap & robots.txt – das Frontend kann sie 1:1 durchreichen (?frontend=Staging für andere Umgebungen – außer
-  // der Standard-Website und Websites auf dem eigenen Rechner nur mit Token oder angemeldet, siehe frontend())
+  // Sitemap & robots.txt – das Frontend kann sie 1:1 durchreichen (?frontend=Staging für andere Umgebungen)
   const sitemap = async (req: FastifyRequest, reply: FastifyReply) => {
-    const { scope } = access(req, reply);
+    access(req, reply);
     const q = (req.query ?? {}) as Record<string, unknown>;
     reply.type('application/xml; charset=utf-8');
     // Die Sitemap gilt für genau ein Frontend → nur Seiten, die es in dieser Umgebung gibt
-    const target = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined, mayChooseFrontend(req, scope));
-    // Adresse aus dem Host-Header der Anfrage (kein Frontend, keine öffentliche URL): nicht zwischenspeichern.
-    // (Mit Token oder Anmeldung setzt access() ohnehin „private, no-store“.)
+    const target = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined);
+    // Adresse aus dem Host-Header der Anfrage (kein Frontend, keine öffentliche URL): nicht zwischenspeichern
     if (!target.name && !ctx.config.publicUrl) reply.header('Cache-Control', 'no-store');
     return ctx.delivery.sitemap(target.base, target.name);
   };
   const robots = async (req: FastifyRequest, reply: FastifyReply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
-    const wanted = typeof q.frontend === 'string' ? q.frontend : undefined;
-    // robots.txt ist immer öffentlich: Ein ungültiger Token führt nicht zur Ablehnung, er berechtigt nur zu nichts
-    const token = wanted ? checkApiToken(ctx.db, req.headers.authorization) : null;
-    const { base, name, chosenOther } = frontend(req, wanted, mayChooseFrontend(req, token?.ok ? token.scope : null));
-    // Ohne Frontend und ohne öffentliche URL stammt die Adresse aus dem Host-Header der Anfrage – das darf kein Cache
-    // festhalten. Ebenso wenig die Antwort für eine andere Website, die nur mit Token/Anmeldung herauskommt.
+    const { base, name } = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined);
+    // Ohne Frontend und ohne öffentliche URL stammt die Adresse aus dem Host-Header der Anfrage – das darf kein Cache festhalten
     const fromRequest = !name && !ctx.config.publicUrl;
-    if (wanted) reply.header('Vary', 'Authorization, Cookie');
-    reply.type('text/plain; charset=utf-8').header('Cache-Control', chosenOther ? 'private, no-store' : fromRequest ? 'no-store' : 'public, max-age=3600');
+    reply.type('text/plain; charset=utf-8').header('Cache-Control', fromRequest ? 'no-store' : 'public, max-age=3600');
     return ctx.settings.site().robotsTxt.replaceAll('{sitemap}', `${base}/sitemap.xml`);
   };
   app.get('/sitemap.xml', sitemap);

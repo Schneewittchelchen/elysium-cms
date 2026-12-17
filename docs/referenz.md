@@ -91,7 +91,7 @@ Ruft das Frontend eine alte URL ab, antwortet die API mit `301`/`302`, dem Heade
 
 ### Sitemap & robots.txt
 
-`GET /sitemap.xml` und `GET /robots.txt` – mit der Live-Domain aus den Frontends, Sprachvarianten (`hreflang`) und ohne Seiten mit noIndex. Für andere Umgebungen: `?frontend=Staging` – mit einem Delivery-Token (`Authorization: Bearer …`), sonst gilt die Live-Domain (die Staging-Adresse bleibt geheim). Den Inhalt der robots.txt pflegst du unter Einstellungen.
+`GET /sitemap.xml` und `GET /robots.txt` – mit der Live-Domain aus den Frontends, Sprachvarianten (`hreflang`) und ohne Seiten mit noIndex. Für andere Umgebungen: `?frontend=Staging`. Beide Dateien sind öffentlich und nennen dann die Adresse dieser Website – eine Staging-Adresse, die geheim bleiben soll, trägst du deshalb nicht als Frontend ein. Den Inhalt der robots.txt pflegst du unter Einstellungen.
 
 ### Bilder in Wunschgröße
 

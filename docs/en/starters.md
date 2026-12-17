@@ -131,6 +131,6 @@ The React, Vue and Angular starters load and render every page in the browser. T
 - **Redirects happen in the browser.** Pages moved inside the site get their new address without a reload; redirects to another website use `window.location.replace`. No 301 or 302 reaches search engines.
 - **Search engines and link previews** that do not run JavaScript see an empty page.
 - **Every path must serve `index.html`.** Configure your web server accordingly, for example `try_files $uri /index.html;` in nginx.
-- **`sitemap.xml` and `robots.txt`** come from the CMS. Forward them at your web server to `<CMS>/sitemap.xml?frontend=<env>` and `<CMS>/robots.txt?frontend=<env>`. For a website other than the default one (such as Staging), the forwarding must add a Delivery token as `Authorization: Bearer …`; without it the CMS returns the files of the default website. The React starter's `npm run dev` and `npm run preview` already pass them through.
+- **`sitemap.xml` and `robots.txt`** come from the CMS. Forward them at your web server to `<CMS>/sitemap.xml?frontend=<env>` and `<CMS>/robots.txt?frontend=<env>`. The React starter's `npm run dev` and `npm run preview` already pass them through.
 
 When any of this matters, use the Nuxt or Next.js starter. The server-rendered starters send redirects as HTTP redirects (Next.js sends 308 instead of 301 and 307 instead of 302) and pass `sitemap.xml` and `robots.txt` through themselves.

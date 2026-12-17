@@ -147,7 +147,7 @@ The image object in the JSON has `id`, `url` (absolute), `alt`, `mime`, `width`,
 | `GET /api/delivery/robots.txt` | `frontend` | The same |
 
 - `frontend` names a website from **Settings → Websites** (case does not matter). Without it, the website named "Live" is used, otherwise the first one. Without any website, the CMS's own address.
-- Other websites than that default one (for example `Staging`) are only used with a Delivery or Preview token (`Authorization: Bearer …`) or for a signed-in user; otherwise the default website is used, so that nobody learns the address of your staging site from these files. Websites on your own computer (`localhost`) can always be chosen. Responses for another website chosen with a token are never cached publicly.
+- With `frontend`, both files are public and name that website's address – anyone can ask for `?frontend=Staging`. So do not enter a staging address that has to stay secret as a website under **Settings → Websites**.
 - The sitemap only lists pages that exist for that website, with `lastmod`, without pages marked `noIndex`, and with `hreflang` links when there is more than one language. It follows the token rules; robots.txt is always public.
 - robots.txt is cached for an hour (`public, max-age=3600`). When the address has to come from the request because no website and no `ELYSIUM_PUBLIC_URL` is set, neither file may be cached (`no-store`).
 

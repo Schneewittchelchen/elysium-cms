@@ -222,7 +222,7 @@ curl https://cms.example.com/sitemap.xml
 curl https://cms.example.com/robots.txt
 ```
 
-Both are generated for the website named "Live" (otherwise the first one under **Settings → Websites**). The sitemap lists every visible page with language versions (`hreflang`) and leaves out pages with `noIndex`. For another website, add `?frontend=Staging` and send a Delivery token (`Authorization: Bearer …`); without a token you get the files of the default website, so the staging address stays private. Your website can pass both through unchanged. Edit the content of robots.txt under **Settings → Sitemap & robots.txt**; `{sitemap}` is replaced by the sitemap address.
+Both are generated for the website named "Live" (otherwise the first one under **Settings → Websites**). The sitemap lists every visible page with language versions (`hreflang`) and leaves out pages with `noIndex`. For another website, add `?frontend=Staging`. Your website can pass both through unchanged. Edit the content of robots.txt under **Settings → Sitemap & robots.txt**; `{sitemap}` is replaced by the sitemap address.
 
 ## All endpoints
 
