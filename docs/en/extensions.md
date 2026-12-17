@@ -55,7 +55,7 @@ Under **Settings → Extensions → Create your own** you get a starting point i
 
 Elysium CMS writes `extensions/<name>/index.ts` itself from the checked inputs and installs and switches on the extension. During development (`npm run dev`) the server restarts and the new area appears in the menu. At the end of the generated file is a cheat sheet of everything else the API offers.
 
-Because extensions run with full rights, this is tightly limited: only administrators can use it, the server never accepts code from the browser, and existing files are never overwritten. In production it is off until you set `ELYSIUM_ALLOW_SCAFFOLD=true`; there, **Instead of creating: download index.ts** gives you the file for your deployment.
+Because extensions run with full rights, this is tightly limited: only administrators can use it, the server never accepts code from the browser, and existing files are never overwritten. In production it is off until you set `ELYSIUM_ALLOW_SCAFFOLD=true`; there, **Instead of creating: download index.ts** gives you the file for your deployment. In the Docker image creating does not work even with `ELYSIUM_ALLOW_SCAFFOLD=true`: the program files, the extension folder included, belong to another user, and only `/data` is writable. Download `index.ts` instead and build your extension into your own image (see [Running in production](production.md#docker-in-production)).
 
 ## A complete example
 

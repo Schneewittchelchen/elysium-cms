@@ -12,7 +12,7 @@
 import { loadConfig } from './config'; // zuerst: lädt .env
 import fs from 'node:fs';
 import { exportContent } from './content/transfer';
-import { importFromCli, importOptions, setPasswordFromCli, stripLocationsFromCli } from './core/cli-actions';
+import { exportTarget, importFromCli, importOptions, inDocker, setPasswordFromCli, stripLocationsFromCli, writableDir } from './core/cli-actions';
 import Fastify from 'fastify';
 import * as p from '@clack/prompts';
 import { openDatabase } from './db/connection';
@@ -182,9 +182,16 @@ async function resetSecurity() {
 
 async function exportCmd() {
   const ctx = context();
-  const file = args.find((a) => !a.startsWith('--')) ?? `elysium-export-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = exportTarget(args.find((a) => !a.startsWith('--')), { cwd: process.cwd(), dataDir: config.dataDir, docker: inDocker(), writable: writableDir });
   const bundle = exportContent(ctx, { withFiles: args.includes('--files') });
-  fs.writeFileSync(file, JSON.stringify(bundle, null, 2));
+  try {
+    fs.writeFileSync(file, JSON.stringify(bundle, null, 2));
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code !== 'EACCES' && code !== 'EPERM' && code !== 'EROFS') throw err;
+    console.error(`Keine Schreibrechte für ${file}. Gib eine Datei an, in deren Ordner du schreiben darfst – z. B. im Datenordner: npm run cli -- export ${config.dataDir}/export.json`);
+    process.exit(1);
+  }
   console.log(`Exportiert: ${bundle.pages.length} Seiten, ${bundle.media.length} Dateien → ${file}`);
 }
 
@@ -267,7 +274,8 @@ function help() {
   npm run cli -- reset-password [--activate]   Passwort zurücksetzen & Sperre nach Fehlversuchen aufheben
                                     (--activate: auch ein deaktiviertes Konto wieder aktivieren)
   npm run cli -- reset-2fa          Authenticator-App und Passkeys eines Kontos entfernen (Gerät verloren)
-  npm run cli -- export [datei] [--files]            Inhalte exportieren (mit Dateien)
+  npm run cli -- export [datei] [--files]            Inhalte exportieren (mit Dateien); ohne Datei in den aktuellen
+                                    Ordner – im Container oder ohne Schreibrecht dort in den Datenordner
   npm run cli -- import <datei> [--replace] [--parent <id>] [--publish]   Inhalte importieren (--publish: Status beibehalten;
                                     --replace legt vorher eine Sicherung an)
   npm run cli -- backup             Sicherung anlegen (Datenbank + Dateien, geprüft)

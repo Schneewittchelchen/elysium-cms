@@ -3,7 +3,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, createTestApp, type TestApp } from './helpers';
-import { importFromCli, importOptions, setPasswordFromCli, stripLocationsFromCli } from '../src/core/cli-actions';
+import { exportTarget, importFromCli, importOptions, setPasswordFromCli, stripLocationsFromCli } from '../src/core/cli-actions';
 import { exportContent, exportLimits } from '../src/content/transfer';
 import { hashPassword } from '../src/lib/crypto';
 
@@ -12,6 +12,31 @@ let t: TestApp;
 afterEach(async () => {
   vi.restoreAllMocks();
   await t?.close();
+});
+
+describe('cli export: wohin ohne Dateiname', () => {
+  const day = new Date('2026-12-17T10:00:00Z');
+  const base = { cwd: '/app/server', dataDir: '/data', docker: false, writable: () => true, now: day };
+
+  it('wie bisher in den aktuellen Ordner, wo man dort schreiben darf', () => {
+    expect(exportTarget(undefined, base)).toBe('elysium-export-2026-12-17.json');
+  });
+
+  it('im Container in den Datenordner – die Programmdateien unter /app gehören root', () => {
+    expect(exportTarget(undefined, { ...base, docker: true })).toBe(path.join('/data', 'elysium-export-2026-12-17.json'));
+  });
+
+  it('ohne Schreibrecht im aktuellen Ordner ebenfalls in den Datenordner', () => {
+    const asked: string[] = [];
+    const writable = (dir: string) => (asked.push(dir), dir !== '/app/server');
+    expect(exportTarget(undefined, { ...base, writable })).toBe(path.join('/data', 'elysium-export-2026-12-17.json'));
+    expect(asked).toContain('/app/server');
+  });
+
+  it('ein angegebener Dateiname gilt, wie er ist', () => {
+    expect(exportTarget('site.json', { ...base, docker: true })).toBe('site.json');
+    expect(exportTarget('/data/x.json', base)).toBe('/data/x.json');
+  });
 });
 
 describe('cli import', () => {

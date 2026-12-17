@@ -138,7 +138,7 @@ npm run cli -- export site.json --files
 npm run cli -- import site.json --replace
 ```
 
-`export` writes all pages, content, translations, content types and redirects to a JSON file. Without a file name, it writes `elysium-export-<date>.json`.
+`export` writes all pages, content, translations, content types and redirects to a JSON file. Without a file name, it writes `elysium-export-<date>.json` to the current folder. In Docker, or when the current folder is not writable, it writes that file to the data folder (`ELYSIUM_DATA_DIR`, `/data` in the image) instead.
 
 | Option | Meaning |
 | --- | --- |
@@ -189,6 +189,13 @@ The image runs the server from `/app/server`. Run commands inside the running co
 ```bash
 docker compose exec elysium node --import tsx src/cli.ts status
 docker compose exec elysium node --import tsx src/cli.ts backup
+```
+
+In the container only `/data` is writable, so `export` without a file name writes there. Copy the file out afterwards:
+
+```bash
+docker compose exec elysium node --import tsx src/cli.ts export --files
+docker compose cp elysium:/data/elysium-export-2026-12-17.json .
 ```
 
 `restore` needs the server stopped. Stop the service and run the command in a one-off container with the same volume:
