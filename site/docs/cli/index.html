@@ -120,7 +120,7 @@ npm run cli -- backups</code></pre></div>
 <h3 id="export-and-import">export and import<a class="anchor" href="#export-and-import" aria-label="Link to this section">#</a></h3>
 <div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>npm run cli -- export site.json --files
 npm run cli -- import site.json --replace</code></pre></div>
-<p><code>export</code> writes all pages, content, translations, content types and redirects to a JSON file. Without a file name, it writes <code>elysium-export-&lt;date&gt;.json</code>.</p>
+<p><code>export</code> writes all pages, content, translations, content types and redirects to a JSON file. Without a file name, it writes <code>elysium-export-&lt;date&gt;.json</code> to the current folder. In Docker, or when the current folder is not writable, it writes that file to the data folder (<code>ELYSIUM_DATA_DIR</code>, <code>/data</code> in the image) instead.</p>
 <div class="table"><table><thead><tr><th>Option</th><th>Meaning</th></tr></thead><tbody><tr><td><code>--files</code></td><td>Export: include the uploaded files (up to 150 MB in total)</td></tr><tr><td><code>--replace</code></td><td>Import: replace all pages, records and redirects. Makes a backup first; if that fails, nothing changes</td></tr><tr><td><code>--parent &lt;id&gt;</code></td><td>Import: add the pages under the page with this ID. Without it, they go to the top level</td></tr><tr><td><code>--publish</code></td><td>Import: keep the status of the imported pages and records instead of making them drafts</td></tr></tbody></table></div>
 <p>Without <code>--replace</code>, the import adds the pages as drafts. It prints how many pages, elements, files and content types were imported. See <a href="../backups/#export-and-import-content">Export and import content</a>.</p>
 <h3 id="strip-locations">strip-locations<a class="anchor" href="#strip-locations" aria-label="Link to this section">#</a></h3>
@@ -139,6 +139,9 @@ npm start                         # swaps the files and checks the new version</
 <p>The image runs the server from <code>/app/server</code>. Run commands inside the running container like this:</p>
 <div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>docker compose exec elysium node --import tsx src/cli.ts status
 docker compose exec elysium node --import tsx src/cli.ts backup</code></pre></div>
+<p>In the container only <code>/data</code> is writable, so <code>export</code> without a file name writes there. Copy the file out afterwards:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>docker compose exec elysium node --import tsx src/cli.ts export --files
+docker compose cp elysium:/data/elysium-export-2026-12-17.json .</code></pre></div>
 <p><code>restore</code> needs the server stopped. Stop the service and run the command in a one-off container with the same volume:</p>
 <div class="code"><button class="copy" type="button">Copy</button><pre data-lang="bash"><code>docker compose stop elysium
 docker compose run --rm elysium node --import tsx src/cli.ts restore elysium-20261202-031500 --yes

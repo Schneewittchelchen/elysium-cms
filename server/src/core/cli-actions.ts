@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { importContent } from '../content/transfer';
 import { stripLocation } from '../lib/exif';
@@ -10,6 +11,30 @@ import type { AppContext } from './context';
 /**
  * Die Arbeit einzelner CLI-Befehle ohne Terminal-Dialog (cli.ts fragt nach und gibt aus) – so lässt sie sich testen.
  */
+
+/** Läuft Elysium CMS im Container? (wie beim Update-Assistenten: Variable des Images oder Docker-Kennung) */
+export const inDocker = () => process.env.ELYSIUM_DOCKER === '1' || fs.existsSync('/.dockerenv');
+
+/** Darf dieser Prozess in den Ordner schreiben? */
+export function writableDir(dir: string): boolean {
+  try {
+    fs.accessSync(dir, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Wohin `export` schreibt: eine angegebene Datei, wie sie ist. Ohne Angabe wie bisher `elysium-export-<datum>.json`
+ * im aktuellen Ordner – außer im Container (dort gehören die Programmdateien root, beschreibbar ist nur der
+ * Datenordner) oder wenn der aktuelle Ordner nicht beschreibbar ist: dann in den Datenordner.
+ */
+export function exportTarget(given: string | undefined, opts: { cwd: string; dataDir: string; docker: boolean; writable: (dir: string) => boolean; now?: Date }): string {
+  if (given) return given;
+  const name = `elysium-export-${(opts.now ?? new Date()).toISOString().slice(0, 10)}.json`;
+  return opts.docker || !opts.writable(opts.cwd) ? path.join(opts.dataDir, name) : name;
+}
 
 /** `import <datei> [--replace] [--parent <id>] [--publish]` auswerten; wirft mit verständlichem Grund */
 export function importOptions(args: string[]) {

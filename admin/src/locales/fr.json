@@ -1908,5 +1908,8 @@
  "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "Le serveur fonctionne derrière un proxy auquel il ne fait pas confiance – la personne qui s’en occupe définit ELYSIUM_TRUST_PROXY.",
  "Deshalb können das nur Administratoren.": "C’est pourquoi seuls les administrateurs peuvent le faire.",
  "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "La limite de tentatives de connexion s’applique actuellement à tous les visiteurs ensemble.",
- "Mehr dazu": "En savoir plus"
+ "Mehr dazu": "En savoir plus",
+ "Nicht gespeichert": "Non enregistré",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit ⌘S, während du in der Vorschau arbeitest.": "On enregistre avec le bouton « Enregistrer » – ou avec ⌘S pendant que vous travaillez dans l’aperçu.",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit Strg+S, während du in der Vorschau arbeitest.": "On enregistre avec le bouton « Enregistrer » – ou avec Ctrl+S pendant que vous travaillez dans l’aperçu."
 }

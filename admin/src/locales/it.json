@@ -1908,5 +1908,8 @@
  "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "Il server funziona dietro un proxy di cui non si fida – chi lo gestisce imposta ELYSIUM_TRUST_PROXY.",
  "Deshalb können das nur Administratoren.": "Per questo possono farlo solo gli amministratori.",
  "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "La protezione dell’accesso al momento vale per tutti i visitatori insieme.",
- "Mehr dazu": "Scopri di più"
+ "Mehr dazu": "Scopri di più",
+ "Nicht gespeichert": "Non salvato",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit ⌘S, während du in der Vorschau arbeitest.": "Si salva con il pulsante «Salva», oppure con ⌘S mentre lavori nell’anteprima.",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit Strg+S, während du in der Vorschau arbeitest.": "Si salva con il pulsante «Salva», oppure con Ctrl+S mentre lavori nell’anteprima."
 }

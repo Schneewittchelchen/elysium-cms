@@ -154,10 +154,10 @@ describe('Import', () => {
 });
 
 describe('Sicherheits-Kopfzeilen', () => {
-  it('schickt Permissions-Policy mit jeder Antwort – auch mit der 400 für eine kaputte Adresse', async () => {
+  it('schickt Permissions-Policy mit jeder Antwort der Schnittstellen und der Auslieferung – auch mit der 400 für eine kaputte Adresse', async () => {
     t = await createTestApp();
-    for (const url of ['/api/meta', '/admin/', '/page']) {
-      const res = await t.app.inject({ method: 'GET', url });
+    for (const url of ['/api/meta', '/api/admin/pages', '/page', '/api/delivery/pages']) {
+      const res = await t.app.inject({ method: 'GET', url, headers: { cookie: t.token } });
       expect(res.headers['permissions-policy'], url).toMatch(/camera=\(\)/);
     }
     const bad = await t.app.inject({ method: 'GET', url: '/%' });
@@ -170,5 +170,14 @@ describe('Sicherheits-Kopfzeilen', () => {
     expect(bad.json()).toMatchObject({ error: 'BAD_REQUEST' });
     // Den angefragten Pfad wiederholt die Antwort nicht
     expect(bad.body).not.toContain('%');
+  });
+
+  it('nicht auf den Seiten des Backends: Die Vorschau im visuellen Editor ist das eigene Frontend und darf Kamera, Standort und Bezahlen nutzen', async () => {
+    t = await createTestApp();
+    // Ein Permissions-Policy der einbettenden Seite gälte auch für das Frontend im iframe
+    for (const url of ['/admin', '/admin/', '/admin/pages/1/visual', '/admin/install']) {
+      const res = await t.app.inject({ method: 'GET', url, headers: { cookie: t.token } });
+      expect(res.headers['permissions-policy'], url).toBeUndefined();
+    }
   });
 });

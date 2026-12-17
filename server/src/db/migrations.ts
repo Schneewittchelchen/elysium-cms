@@ -599,6 +599,27 @@ const migrations: Migration[] = [
       }
     },
   },
+  {
+    version: 27,
+    name: 'roles: the help assistant gets its own permission',
+    // Bis 0.8 durfte jede angemeldete Person den Hilfs-Assistenten (Extension „ai-pages“) fragen; jetzt hängt er an einem
+    // eigenen Recht. Damit nach dem Update niemand etwas verliert, bekommt es jede bestehende Rolle – einmal: Wer es
+    // danach einer Rolle wegnimmt, bekommt es nicht zurück (die Migration ist in schema_migrations vermerkt).
+    run: (db) => {
+      const roles = db.prepare('SELECT id, permissions FROM roles').all() as { id: number; permissions: string }[];
+      const update = db.prepare('UPDATE roles SET permissions = ? WHERE id = ?');
+      for (const role of roles) {
+        let list: unknown;
+        try {
+          list = JSON.parse(role.permissions);
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(list) || list.includes('*') || list.includes('ext.ai-pages.help')) continue;
+        update.run(JSON.stringify([...list, 'ext.ai-pages.help']), role.id);
+      }
+    },
+  },
 ];
 
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */

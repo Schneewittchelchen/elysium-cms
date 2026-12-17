@@ -94,12 +94,52 @@ describe('Migrationen', () => {
     try {
       const of = (name: string) => JSON.parse((db.prepare('SELECT permissions FROM roles WHERE name = ?').get(name) as { permissions: string }).permissions) as string[];
       // Bisher hing die Statistik an „Seiten ansehen“ – beim Update verliert niemand etwas
-      expect(of('Redaktion')).toEqual(['pages.view', 'pages.edit', 'media.view', 'stats.view']);
+      // (Den Hilfs-Assistenten bekommen alle Rollen mit Migration 27 – siehe unten)
+      expect(of('Redaktion')).toEqual(['pages.view', 'pages.edit', 'media.view', 'stats.view', 'ext.ai-pages.help']);
       expect(of('Administrator')).toEqual(['*']);
-      expect(of('Nur Medien')).toEqual(['media.view', 'media.manage']);
-      expect(of('Leer')).toEqual([]);
+      expect(of('Nur Medien')).toEqual(['media.view', 'media.manage', 'ext.ai-pages.help']);
+      expect(of('Leer')).toEqual(['ext.ai-pages.help']);
     } finally {
       db.close();
+    }
+  });
+
+  it('v26 → current: alle bestehenden Rollen behalten den Hilfs-Assistenten – genau einmal', () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-migrate-'));
+    const file = path.join(dir, 'alt.sqlite');
+    const old = new Database(file);
+    old.pragma('foreign_keys = ON');
+    migrate(old, 26);
+    const ts = '2026-01-02T03:04:05.000Z';
+    const insert = old.prepare('INSERT INTO roles (name, description, permissions, is_system, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
+    insert.run('Administrator', '', JSON.stringify(['*']), 1, ts, ts);
+    insert.run('Redaktion', '', JSON.stringify(['pages.view', 'pages.edit']), 0, ts, ts);
+    insert.run('Schon da', '', JSON.stringify(['pages.view', 'ext.ai-pages.help']), 0, ts, ts);
+    insert.run('Leer', '', '[]', 0, ts, ts);
+    insert.run('Kaputt', '', 'kein json', 0, ts, ts);
+    old.close();
+
+    const db = openDatabase(file);
+    const of = (name: string) => (db.prepare('SELECT permissions FROM roles WHERE name = ?').get(name) as { permissions: string }).permissions;
+    try {
+      // Bis 0.8 durfte jede angemeldete Person den Hilfs-Assistenten fragen – nach dem Update weiterhin
+      expect(JSON.parse(of('Redaktion'))).toEqual(['pages.view', 'pages.edit', 'ext.ai-pages.help']);
+      expect(JSON.parse(of('Schon da'))).toEqual(['pages.view', 'ext.ai-pages.help']);
+      expect(JSON.parse(of('Leer'))).toEqual(['ext.ai-pages.help']);
+      expect(JSON.parse(of('Administrator'))).toEqual(['*']);
+      expect(of('Kaputt')).toBe('kein json');
+
+      // Nimmt jemand das Recht danach einer Rolle weg, kommt es beim nächsten Start nicht zurück
+      db.prepare('UPDATE roles SET permissions = ? WHERE name = ?').run(JSON.stringify(['pages.view', 'pages.edit']), 'Redaktion');
+      migrate(db);
+    } finally {
+      db.close();
+    }
+    const again = openDatabase(file);
+    try {
+      expect(JSON.parse((again.prepare("SELECT permissions FROM roles WHERE name = 'Redaktion'").get() as { permissions: string }).permissions)).toEqual(['pages.view', 'pages.edit']);
+    } finally {
+      again.close();
     }
   });
 });

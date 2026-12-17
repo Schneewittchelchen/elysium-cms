@@ -1656,7 +1656,7 @@ Custom roles are built from single permissions. When you edit a role, the dialog
 | Change settings | `settings.manage` | **Settings → General**, **Email**, **Update**, webhooks |
 | View activity log | `audit.view` | **Activity** |
 
-Extensions add their own permissions, named `ext.<extension>.<key>`. The bundled ones add "Create and revise pages with AI" (`ext.ai-pages.generate`, also needed for the help assistant), "View and delete form submissions" (`ext.forms.view`) and "View reading-time statistics" (`ext.reading-time.stats`). They appear in the role dialog once the extension is installed.
+Extensions add their own permissions, named `ext.<extension>.<key>`. The bundled ones add "Create and revise pages with AI" (`ext.ai-pages.generate`), "Ask the help assistant" (`ext.ai-pages.help` – the bundled roles have it, and every role that existed before 0.9 got it once with the update; untick it per role to switch the assistant off), "View and delete form submissions" (`ext.forms.view`) and "View reading-time statistics" (`ext.reading-time.stats`). They appear in the role dialog once the extension is installed.
 
 Without "Manage content types", **Building blocks** only shows templates and global blocks.
 
@@ -2049,7 +2049,7 @@ Under **Settings → Extensions → Create your own** you get a starting point i
 
 Elysium CMS writes `extensions/<name>/index.ts` itself from the checked inputs and installs and switches on the extension. During development (`npm run dev`) the server restarts and the new area appears in the menu. At the end of the generated file is a cheat sheet of everything else the API offers.
 
-Because extensions run with full rights, this is tightly limited: only administrators can use it, the server never accepts code from the browser, and existing files are never overwritten. In production it is off until you set `ELYSIUM_ALLOW_SCAFFOLD=true`; there, **Instead of creating: download index.ts** gives you the file for your deployment.
+Because extensions run with full rights, this is tightly limited: only administrators can use it, the server never accepts code from the browser, and existing files are never overwritten. In production it is off until you set `ELYSIUM_ALLOW_SCAFFOLD=true`; there, **Instead of creating: download index.ts** gives you the file for your deployment. In the Docker image creating does not work even with `ELYSIUM_ALLOW_SCAFFOLD=true`: the program files, the extension folder included, belong to another user, and only `/data` is writable. Download `index.ts` instead and build your extension into your own image (see [Running in production](https://schneewittchelchen.github.io/elysium-cms/docs/production/#docker-in-production)).
 
 ## A complete example
 
@@ -3185,7 +3185,7 @@ Elysium CMS comes with a set of protections that need no configuration. A few th
 
 - **CSRF protection:** admin requests that change something need the header `X-Requested-With: elysium`, which other websites cannot set without a CORS permission.
 - **Admin API only for signed-in users:** requests without a session are rejected before their body is even read.
-- **HTTP headers** through Helmet (Content Security Policy, `frame-ancestors 'none'` and more), plus a `Permissions-Policy` that turns off camera, microphone, location, payment and USB. Error responses for malformed addresses carry the same headers. CORS applies only to the delivery API, never to the admin API.
+- **HTTP headers** through Helmet (Content Security Policy, `frame-ancestors 'none'` and more), plus a `Permissions-Policy` that turns off camera, microphone, location, payment and USB on the APIs and the delivery. The admin pages leave it out, because the visual editor shows your frontend inside them and the header would switch these features off there too. Error responses for malformed addresses carry the same headers. CORS applies only to the delivery API, never to the admin API.
 - **Caching:** responses that use a token or session are sent as `private, no-store` with `Vary: Authorization, Cookie`, so nothing protected ends up in a CDN.
 - **Slow requests:** requests whose body does not arrive completely within five minutes are ended.
 - **Outgoing requests** (webhooks, notifications from extensions through `ctx.post`) cannot reach internal addresses in production. The check applies to the address the connection is actually made to, including IPv6 notations with an embedded IPv4 address, and redirects are not followed. Extensions should use `ctx.post` instead of `fetch` for addresses that can be set in the admin.
@@ -3621,7 +3621,7 @@ npm run cli -- export site.json --files
 npm run cli -- import site.json --replace
 ```
 
-`export` writes all pages, content, translations, content types and redirects to a JSON file. Without a file name, it writes `elysium-export-<date>.json`.
+`export` writes all pages, content, translations, content types and redirects to a JSON file. Without a file name, it writes `elysium-export-<date>.json` to the current folder. In Docker, or when the current folder is not writable, it writes that file to the data folder (`ELYSIUM_DATA_DIR`, `/data` in the image) instead.
 
 | Option | Meaning |
 | --- | --- |
@@ -3674,6 +3674,13 @@ docker compose exec elysium node --import tsx src/cli.ts status
 docker compose exec elysium node --import tsx src/cli.ts backup
 ```
 
+In the container only `/data` is writable, so `export` without a file name writes there. Copy the file out afterwards:
+
+```bash
+docker compose exec elysium node --import tsx src/cli.ts export --files
+docker compose cp elysium:/data/elysium-export-2026-12-17.json .
+```
+
 `restore` needs the server stopped. Stop the service and run the command in a one-off container with the same volume:
 
 ```bash
@@ -3714,7 +3721,7 @@ Restart Elysium CMS after changing a variable.
 | `LOG_LEVEL` | `info` | Detail of the server log: `debug`, `info`, `warn`, `error` … |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Folder of the extensions |
 | `ELYSIUM_INSTALL_TOKEN` | random | Fixed token for the setup wizard, e.g. for automated deployments. Without it, a random token is printed in the server log |
-| `ELYSIUM_ALLOW_SCAFFOLD` | development: on, production: off | `true` lets the admin create the skeleton of a new extension in the extension folder (**Settings → Extensions → Create your own**); `false` forbids it |
+| `ELYSIUM_ALLOW_SCAFFOLD` | development: on, production: off | `true` lets the admin create the skeleton of a new extension in the extension folder (**Settings → Extensions → Create your own**); `false` forbids it. Has no effect in the Docker image, where the extension folder is read-only |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name of the session cookie. Over HTTPS it gets the prefix `__Host-` |
 
 ## URLs and proxy

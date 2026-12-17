@@ -1908,5 +1908,8 @@
  "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "サーバーは信頼していないプロキシの内側で動いています。サーバーの管理者が ELYSIUM_TRUST_PROXY を設定してください。",
  "Deshalb können das nur Administratoren.": "そのため、これを行えるのは管理者だけです。",
  "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "ログイン制限は現在、すべての訪問者にまとめて適用されています。",
- "Mehr dazu": "詳しく見る"
+ "Mehr dazu": "詳しく見る",
+ "Nicht gespeichert": "保存されていません",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit ⌘S, während du in der Vorschau arbeitest.": "「保存」ボタンで保存します。プレビューで作業中は ⌘S でも保存できます。",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit Strg+S, während du in der Vorschau arbeitest.": "「保存」ボタンで保存します。プレビューで作業中は Ctrl+S でも保存できます。"
 }

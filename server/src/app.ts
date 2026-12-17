@@ -214,8 +214,12 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     crossOriginEmbedderPolicy: false,
   });
 
-  // helmet kennt Permissions-Policy nicht – für alle Antworten (Routen mit eigenem Schreiben übernehmen die Kopfzeilen)
-  app.addHook('onRequest', async (_req, reply) => {
+  // helmet kennt Permissions-Policy nicht – für alle Antworten (Routen mit eigenem Schreiben übernehmen die Kopfzeilen).
+  // Nicht für die Oberfläche unter /admin: Dort läuft im visuellen Editor das eigene Frontend als iframe, und die Regeln
+  // der einbettenden Seite gälten auch für es – Kamera, Standort oder Bezahlen gingen in der Vorschau nicht mehr.
+  app.addHook('onRequest', async (req, reply) => {
+    const path = pathOf(req.url);
+    if (path === '/admin' || path.startsWith('/admin/')) return;
     reply.header('Permissions-Policy', PERMISSIONS_POLICY);
   });
 

@@ -1908,5 +1908,8 @@
  "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "The server is running behind a proxy it doesn’t trust – whoever maintains the server sets ELYSIUM_TRUST_PROXY.",
  "Deshalb können das nur Administratoren.": "That’s why only administrators can do this.",
  "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "The login throttle currently applies to all visitors together.",
- "Mehr dazu": "Learn more"
+ "Mehr dazu": "Learn more",
+ "Nicht gespeichert": "Not saved",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit ⌘S, während du in der Vorschau arbeitest.": "Save with the “Save” button – or with ⌘S while you are working in the preview.",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit Strg+S, während du in der Vorschau arbeitest.": "Save with the “Save” button – or with Ctrl+S while you are working in the preview."
 }

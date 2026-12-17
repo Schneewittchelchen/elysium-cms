@@ -1908,5 +1908,8 @@
  "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "De server draait achter een proxy die hij niet vertrouwt – wie de server beheert, zet ELYSIUM_TRUST_PROXY.",
  "Deshalb können das nur Administratoren.": "Daarom kunnen alleen beheerders dit.",
  "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "De inlogrem geldt op dit moment voor alle bezoekers samen.",
- "Mehr dazu": "Meer hierover"
+ "Mehr dazu": "Meer hierover",
+ "Nicht gespeichert": "Niet opgeslagen",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit ⌘S, während du in der Vorschau arbeitest.": "Opslaan gaat met de knop ‘Opslaan’ – of met ⌘S terwijl je in het voorbeeld werkt.",
+ "Gespeichert wird mit dem Knopf „Speichern“ – oder mit Strg+S, während du in der Vorschau arbeitest.": "Opslaan gaat met de knop ‘Opslaan’ – of met Ctrl+S terwijl je in het voorbeeld werkt."
 }

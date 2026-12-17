@@ -8,8 +8,8 @@
     "./extension": "./src/extensions/sdk.ts"
   },
   "scripts": {
-    "dev": "NODE_ENV=development tsx watch --clear-screen=false --include \"../extensions/**/*.ts\" src/index.ts",
-    "start": "NODE_ENV=production tsx src/index.ts",
+    "dev": "tsx watch --clear-screen=false --include \"../extensions/**/*.ts\" src/dev.ts",
+    "start": "tsx src/start.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "cli": "tsx src/cli.ts"
