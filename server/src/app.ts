@@ -60,8 +60,12 @@ export interface BuildOptions {
 
 /** Diese Anfragen ändern nichts – sie gehen auch während eines Updates durch */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-/** Schreibende Anfragen, die auch während der Update-Sperre gehen: Anmelden (auch per Passkey) und Abmelden */
-const LOCK_EXEMPT = new Set(['/api/auth/login', '/api/auth/logout', '/api/auth/passkey-login', '/api/auth/passkey-login/options']);
+/**
+ * Anfragen per POST, die auch während der Update-Sperre gehen: Anmelden (auch per Passkey), Abmelden und das Öffnen eines
+ * Links aus einer Mail (`/api/auth/link/info` liest nur – bis 0.8 war das ein GET). Das Passwort über den Link setzen
+ * (`/api/auth/link`) bleibt gesperrt wie bisher: Es ginge bei einem Rückfall still verloren.
+ */
+const LOCK_EXEMPT = new Set(['/api/auth/login', '/api/auth/logout', '/api/auth/passkey-login', '/api/auth/passkey-login/options', '/api/auth/link/info']);
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** Pfad so, wie ihn der Router sieht (einmal dekodiert) – sonst ließen sich die Präfix-Prüfungen mit „/api/%61dmin“ umgehen */

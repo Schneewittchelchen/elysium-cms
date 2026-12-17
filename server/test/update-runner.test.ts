@@ -604,8 +604,12 @@ describe('Sperre während des Updates', () => {
     expect(login.statusCode).not.toBe(503);
     expect((await t!.req({ method: 'POST', url: '/api/auth/passkey-login/options', payload: {} })).statusCode).not.toBe(503);
     expect((await t!.req({ method: 'POST', url: '/api/auth/passkey-login', payload: {} })).statusCode).not.toBe(503);
+    // … einen Link aus einer Mail (Einladung, Passwort zurücksetzen) öffnen auch – das war bis 0.8 ein GET
+    expect((await t!.req({ method: 'POST', url: '/api/auth/link/info', payload: { token: 'x'.repeat(43) } })).statusCode).not.toBe(503);
     // … Änderungen am eigenen Konto nicht: Sie gingen bei einem Rückfall still verloren
     const blocked = [
+      // Das neue Passwort über den Link setzen – war auch bis 0.8 während der Sperre gesperrt
+      { method: 'POST', url: '/api/auth/link', payload: { token: 'x'.repeat(43), password: 'ein-neues-passwort' } },
       { method: 'POST', url: '/api/auth/password', payload: { current: 'x', next: 'y' } },
       { method: 'PATCH', url: '/api/auth/me', payload: { name: 'Neu' } },
       { method: 'POST', url: '/api/auth/totp/setup', payload: {} },
