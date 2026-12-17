@@ -591,11 +591,9 @@ export default defineExtension({
       });
     });
 
-    // Hilfs-Assistent (Menü „Infos“): beantwortet Fragen zum Backend – über denselben Zugang, mit einem eigenen Recht.
-    // Bis 0.8 durften alle Angemeldeten fragen: Die mitgelieferten Rollen haben es, bestehende bekamen es beim Update
-    // (Migration 27 im Server) – abwählen lässt es sich je Rolle.
+    // Hilfs-Assistent (Menü „Infos“): beantwortet Fragen zum Backend – über denselben Zugang, für alle Angemeldeten
+    // (mit einer Tagesgrenze je Person)
     registerHelp(ctx, {
-      permission: ctx.registerPermission('help', 'Den Hilfs-Assistenten fragen'),
       access,
       unavailable,
       noAccess,

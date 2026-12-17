@@ -30,7 +30,7 @@ describe('Hilfs-Assistent', () => {
   it('beantwortet eine Frage aus der Dokumentation und nennt das passende Kapitel', async () => {
     await setup();
     const seen = fakeModel({ answer: 'Unter **Seiten** auf „Veröffentlichen“ klicken.', chapter: 'redaktion' });
-    expect((await api('GET', HELP)).json()).toMatchObject({ available: true, allowed: true, via: 'Test', reason: null });
+    expect((await api('GET', HELP)).json()).toMatchObject({ available: true, via: 'Test', reason: null });
 
     const res = await api('POST', HELP, { question: '  Wie veröffentliche ich eine Seite?  ', history: [{ role: 'user', text: 'Hallo' }, { role: 'assistant', text: 'Hallo! Wobei kann ich helfen?' }] });
     expect(res.statusCode, res.body).toBe(200);
@@ -46,17 +46,17 @@ describe('Hilfs-Assistent', () => {
     expect(seen[0]!.schema).toMatchObject({ required: ['answer', 'chapter'], additionalProperties: false });
   });
 
-  it('steht allen mit dem Recht für den Hilfs-Assistenten offen – und sagt dem Modell, was die Person darf', async () => {
+  it('steht allen Angemeldeten offen – und sagt dem Modell, was die Person darf', async () => {
     await setup();
     const seen = fakeModel({ answer: 'Dafür fehlt dir das Recht.', chapter: null });
-    const roleId = ((await api('POST', '/api/admin/roles', { name: 'Nur lesen', permissions: ['pages.view', 'ext.ai-pages.help'], pageMounts: [] })).json() as { id: number }).id;
+    const roleId = ((await api('POST', '/api/admin/roles', { name: 'Nur lesen', permissions: ['pages.view'], pageMounts: [] })).json() as { id: number }).id;
     await api('POST', '/api/admin/users', { name: 'Rita', email: 'rita@example.com', password: 'auch-geheim-456', roleIds: [roleId] });
     const rita = await t.login('rita@example.com', 'auch-geheim-456');
 
     const res = await api('POST', HELP, { question: 'Wie lege ich einen Benutzer an?' }, rita);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toEqual({ answer: 'Dafür fehlt dir das Recht.', chapter: null });
-    expect(seen[0]!.user).toMatch(/Rollen: Nur lesen; Rechte: (ext.ai-pages.help, pages.view|pages.view, ext.ai-pages.help)/);
+    expect(seen[0]!.user).toMatch(/Rollen: Nur lesen; Rechte: pages.view/);
     // Geheimes gehört nicht in die Anfrage
     expect(`${seen[0]!.system}${seen[0]!.user}`).not.toMatch(/auch-geheim|rita@example\.com|password_hash/);
 

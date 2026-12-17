@@ -3,10 +3,6 @@ import { now } from '../db/connection';
 import type { AppContext } from './context';
 import { normalizeData, type FieldDef } from '../content/fields';
 
-/**
- * Rollen einer neuen Installation. `ext.ai-pages.help` ist das Recht für den Hilfs-Assistenten unter „Infos“ (Extension
- * „ai-pages“) – wie bis 0.8 für alle; bestehende Installationen bekommen es mit Migration 27.
- */
 export const DEFAULT_ROLES = [
   {
     name: 'Administrator',
@@ -17,13 +13,13 @@ export const DEFAULT_ROLES = [
   {
     name: 'Redaktion',
     description: 'Pflegt und veröffentlicht Seiten und Medien.',
-    permissions: ['pages.view', 'pages.create', 'pages.edit', 'pages.publish', 'pages.delete', 'records.edit', 'records.publish', 'media.view', 'media.manage', 'stats.view', 'ext.ai-pages.help'],
+    permissions: ['pages.view', 'pages.create', 'pages.edit', 'pages.publish', 'pages.delete', 'records.edit', 'records.publish', 'media.view', 'media.manage', 'stats.view'],
     system: false,
   },
   {
     name: 'Autor',
     description: 'Schreibt Inhalte, darf aber nicht veröffentlichen oder löschen.',
-    permissions: ['pages.view', 'pages.create', 'pages.edit', 'records.edit', 'media.view', 'media.manage', 'ext.ai-pages.help'],
+    permissions: ['pages.view', 'pages.create', 'pages.edit', 'records.edit', 'media.view', 'media.manage'],
     system: false,
   },
 ];

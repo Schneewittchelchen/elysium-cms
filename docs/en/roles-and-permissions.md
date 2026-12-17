@@ -47,7 +47,7 @@ Custom roles are built from single permissions. When you edit a role, the dialog
 | Change settings | `settings.manage` | **Settings → General**, **Email**, **Update**, webhooks |
 | View activity log | `audit.view` | **Activity** |
 
-Extensions add their own permissions, named `ext.<extension>.<key>`. The bundled ones add "Create and revise pages with AI" (`ext.ai-pages.generate`), "Ask the help assistant" (`ext.ai-pages.help` – the bundled roles have it, and every role that existed before 0.9 got it once with the update; untick it per role to switch the assistant off), "View and delete form submissions" (`ext.forms.view`) and "View reading-time statistics" (`ext.reading-time.stats`). They appear in the role dialog once the extension is installed.
+Extensions add their own permissions, named `ext.<extension>.<key>`. The bundled ones add "Create and revise pages with AI" (`ext.ai-pages.generate`), "View and delete form submissions" (`ext.forms.view`) and "View reading-time statistics" (`ext.reading-time.stats`). They appear in the role dialog once the extension is installed.
 
 Without "Manage content types", **Building blocks** only shows templates and global blocks.
 

@@ -143,7 +143,7 @@ Claude Code and Codex are called only as text generators: without tools, without
 
 Under **Info → Help assistant**, people ask in their own words how something works ("How do I publish a page?"). It answers from the project's reference documentation, knows the permissions of the person asking, and points to the matching chapter of the built-in documentation. It sees no content and changes nothing. It uses the same access as the page assistant; when the AI features are off, the page says what to do.
 
-Every question costs the provider's usage, so asking needs the AI permission ("Create and revise pages with AI"), and each person can ask up to 50 questions a day. With each question only the sections of the reference that match it are sent, not the whole reference.
+Every signed-in account can ask, as before. Every question costs the provider's usage, so each person can ask up to 50 questions a day. With each question only the sections of the reference that match it are sent, not the whole reference.
 
 ## For agents outside the admin
 

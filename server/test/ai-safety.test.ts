@@ -537,7 +537,6 @@ describe('Nachbesserungen nach dem Review', () => {
 });
 
 describe('0.9: Hilfs-Assistent', () => {
-  const KI = 'ext.ai-pages.help';
   const ask = (question: string, cookie = t.token) => api('POST', '/api/ext/ai-pages/help', { question }, cookie);
   const answering = () => {
     const calls: ModelRequestInput[] = [];
@@ -548,47 +547,26 @@ describe('0.9: Hilfs-Assistent', () => {
     return calls;
   };
 
-  it('die mitgelieferten Rollen dürfen fragen – auch ohne das Recht, Seiten per KI anzulegen', async () => {
+  it('fragen darf jede angemeldete Person – wie bis 0.8, ohne eigenes Recht', async () => {
     await start();
     answering();
-    const roles = (await api('GET', '/api/admin/roles')).json() as { id: number; name: string; permissions: string[] }[];
-    for (const name of ['Redaktion', 'Autor']) {
-      const role = roles.find((r) => r.name === name)!;
-      expect(role.permissions).toContain(KI);
-      expect(role.permissions).not.toContain('ext.ai-pages.generate');
-      const email = `${name.toLowerCase()}@example.com`;
-      expect((await api('POST', '/api/admin/users', { name, email, password: 'auch-geheim-456', roleIds: [role.id] })).statusCode).toBe(200);
-      const cookie = await t.login(email, 'auch-geheim-456');
+    for (const [email, perms] of [['ohne-rechte@example.com', []], ['nur-lesen@example.com', ['pages.view']]] as const) {
+      const cookie = await user(email, [...perms]);
       expect((await ask('Wie geht das?', cookie)).statusCode).toBe(200);
-      expect((await api('GET', '/api/ext/ai-pages/help', undefined, cookie)).json()).toMatchObject({ available: true, allowed: true });
+      expect((await api('GET', '/api/ext/ai-pages/help', undefined, cookie)).json()).toMatchObject({ available: true });
     }
-    // Das Recht steht als eigener Punkt in der Rollen-Verwaltung
+    // Ohne Anmeldung nicht
+    expect((await ask('Wie geht das?', '')).statusCode).toBe(401);
+    // Kein neues Recht in der Rollen-Verwaltung (0.8 kennte es nicht)
     const perms = (await api('GET', '/api/admin/permissions')).json() as { key: string }[];
-    expect(perms.map((p) => p.key)).toContain(KI);
-  });
-
-  it('fragen darf nur, wer das Recht für den Hilfs-Assistenten hat', async () => {
-    await start();
-    answering();
-    const plain = await user('ohne-ki@example.com', ['pages.view']);
-    expect((await ask('Wie geht das?', plain)).statusCode).toBe(403);
-    // Die Oberfläche erfährt, dass das Recht fehlt – nicht, dass die KI ausgeschaltet wäre
-    const status = (await api('GET', '/api/ext/ai-pages/help', undefined, plain)).json() as { available: boolean; allowed: boolean; reason: string };
-    expect(status).toMatchObject({ available: false, allowed: false });
-    expect(status.reason).toContain('Recht');
-    // Das Recht, Seiten per KI anzulegen, reicht allein nicht – der Hilfs-Assistent hat sein eigenes
-    const generator = await user('nur-seiten-ki@example.com', ['pages.view', 'ext.ai-pages.generate']);
-    expect((await ask('Wie geht das?', generator)).statusCode).toBe(403);
-    const allowed = await user('mit-ki@example.com', ['pages.view', KI]);
-    expect((await ask('Wie geht das?', allowed)).statusCode).toBe(200);
-    expect((await api('GET', '/api/ext/ai-pages/help', undefined, allowed)).json()).toMatchObject({ available: true, allowed: true });
+    expect(perms.map((p) => p.key)).not.toContain('ext.ai-pages.help');
   });
 
   it('je Person höchstens eine feste Zahl Fragen am Tag – mit einer freundlichen Meldung', async () => {
     await start();
     const calls = answering();
     setHelpDailyLimitForTests(2);
-    const other = await user('zweite@example.com', ['pages.view', KI]);
+    const other = await user('zweite@example.com', ['pages.view']);
     expect((await ask('Eins')).statusCode).toBe(200);
     expect((await ask('Zwei')).statusCode).toBe(200);
     const third = await ask('Drei');

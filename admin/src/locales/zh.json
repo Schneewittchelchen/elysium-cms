@@ -1901,7 +1901,6 @@
  "React": "React",
  "Vue": "Vue",
  "Angular": "Angular",
- "Dafür fehlt dir ein Recht": "你缺少相应的权限",
  "Seite {0} von {1}": "第 {0} 页，共 {1} 页",
  "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "设置：你还需要此扩展的权限。",
  "Beim Abmelden gehen deine ungespeicherten Änderungen verloren. Trotzdem abmelden?": "退出登录后，未保存的更改将会丢失。仍要退出登录吗？",

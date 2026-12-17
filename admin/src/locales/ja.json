@@ -1901,7 +1901,6 @@
  "React": "React",
  "Vue": "Vue",
  "Angular": "Angular",
- "Dafür fehlt dir ein Recht": "この操作に必要な権限がありません",
  "Seite {0} von {1}": "{1} ページ中 {0} ページ目",
  "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "設定：この拡張機能の権限も必要です。",
  "Beim Abmelden gehen deine ungespeicherten Änderungen verloren. Trotzdem abmelden?": "ログアウトすると、保存されていない変更は失われます。それでもログアウトしますか？",
