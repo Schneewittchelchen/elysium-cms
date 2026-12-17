@@ -929,6 +929,7 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension-Ordner |
 | `ELYSIUM_TRUST_PROXY` | `false` | Hinter Reverse Proxy auf `true` (lokale/private Proxys) oder eine Liste von Proxy-Adressen/-Netzen |
 | `ELYSIUM_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
+| `NODE_ENV` | – | Produktivbetrieb, außer mit genau `development` oder `test` – auch wenn die Variable leer ist oder z. B. `staging` lautet. `npm run dev` setzt `development` |
 | `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
 | `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs, Links in Mails und den Link zum Installations-Wizard im Log – in Produktion setzen |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name des Session-Cookies |
@@ -939,7 +940,7 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_SMTP_PASSWORD` | – | Passwort beim Mail-Server |
 | `ELYSIUM_MAIL_FROM` | – | Absender: `cms@example.com` oder `Elysium <cms@example.com>` – nötig, sonst gilt der Mail-Versand als nicht eingerichtet |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` schaltet das Nachsehen nach neuen Versionen ab (keine Anfragen an GitHub) |
-| `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (z. B. `NODE_ENV=development npm run dev`); der Installer weist dann darauf hin |
+| `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (`npm run dev` setzt `development`); der Installer weist dann darauf hin |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 ### Backup

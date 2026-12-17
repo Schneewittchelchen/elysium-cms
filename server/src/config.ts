@@ -37,6 +37,7 @@ export interface AppConfig {
   port: number;
   /** Welchen Proxys X-Forwarded-* geglaubt wird: false = keinem, sonst Liste von IPs/Netzen (kommagetrennt) */
   trustProxy: boolean | string;
+  /** Produktivbetrieb: immer, außer mit NODE_ENV=development oder test (`npm run dev` setzt development) */
   production: boolean;
   logLevel: string;
   /** Öffentliche Basis-URL des Backends (für absolute Medien-URLs). Ohne: aus dem Request abgeleitet. */
@@ -119,7 +120,10 @@ function smtpFromEnv(env: NodeJS.ProcessEnv): SmtpConfig | undefined {
 
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const env = process.env;
-  const updateTesting = env.NODE_ENV === 'test' || env.NODE_ENV === 'development';
+  // Entwicklung nur ausdrücklich: Alles andere – auch ein fehlendes NODE_ENV oder „staging“ – gilt als Produktion
+  // (sonst öffnete ein Tippfehler interne Adressen für Webhooks und das Grundgerüst für Extensions)
+  const development = env.NODE_ENV === 'test' || env.NODE_ENV === 'development';
+  const updateTesting = development;
   const dataDir = path.resolve(overrides.dataDir ?? env.ELYSIUM_DATA_DIR ?? path.join(ROOT_DIR, 'data'));
   return {
     dataDir,
@@ -132,10 +136,10 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     host: env.HOST ?? '127.0.0.1',
     port: Number(env.PORT ?? 4000),
     trustProxy: parseTrustProxy(env.ELYSIUM_TRUST_PROXY),
-    production: env.NODE_ENV === 'production',
+    production: !development,
     logLevel: env.LOG_LEVEL ?? 'info',
     installToken: env.ELYSIUM_INSTALL_TOKEN || undefined,
-    allowScaffold: env.ELYSIUM_ALLOW_SCAFFOLD ? env.ELYSIUM_ALLOW_SCAFFOLD === 'true' : env.NODE_ENV !== 'production',
+    allowScaffold: env.ELYSIUM_ALLOW_SCAFFOLD ? env.ELYSIUM_ALLOW_SCAFFOLD === 'true' : development,
     publicUrl: env.ELYSIUM_PUBLIC_URL ? env.ELYSIUM_PUBLIC_URL.replace(/\/+$/, '') : undefined,
     launcher: env.ELYSIUM_LAUNCHER === '1',
     projectDir: ROOT_DIR,
