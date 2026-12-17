@@ -818,7 +818,10 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Sicherungen',
           lead: 'Täglich und vor jedem Import mit „Ersetzen“.',
-          blocks: [{ p: 'Sie liegen im Datenordner und sind nur für den Dienst lesbar. Abschalten lässt sich die tägliche Sicherung unter Einstellungen.' }],
+          blocks: [
+            { p: 'Sie liegen im Datenordner und sind nur für den Dienst lesbar. Abschalten lässt sich die tägliche Sicherung unter Einstellungen.' },
+            { note: 'Sicherungen wie Passwörter aufbewahren: Die Datenbank darin enthält alles, was im Backend eingetragen ist, im Klartext – das Passwort des Mail-Servers, KI-Schlüssel und die Geheimnisse von Webhooks. Schlüssel aus Umgebungsvariablen stehen nicht darin.' },
+          ],
         },
       ],
     },
