@@ -825,6 +825,82 @@ run({ ...JSON.parse(process.argv[2]), stdio: 'ignore', log: () => {} }).then((co
   });
 });
 
+describe('Wächter: vom Update erneuert', () => {
+  /**
+   * Der laufende Wächter ist eine Kopie im Projekt (`server/launcher.mjs`); den neuen startet er über eine kleine
+   * Startdatei, die dieselben Testoptionen nutzt und mitschreibt, was der neue Wächter tut.
+   */
+  async function replaceableLauncher() {
+    const project = await makeProject(false);
+    const launcherFile = path.join(project.root, 'server/launcher.mjs');
+    fs.copyFileSync(path.join(REPO, 'server/launcher.mjs'), launcherFile);
+    const driver = path.join(project.tools, 'handoff.mjs');
+    write(
+      driver,
+      `import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+const [file, options] = process.argv.slice(2).filter((a) => a !== '--after-restart');
+const { run } = await import(pathToFileURL(file).href);
+const log = (line) => fs.appendFileSync(${JSON.stringify(path.join(project.root, 'data/handoff.log'))}, line + '\\n');
+run({ ...JSON.parse(options), afterRestart: process.argv.includes('--after-restart'), stdio: 'ignore', log }).then((code) => process.exit(code));
+`,
+    );
+    const lines: string[] = [];
+    const ac = new AbortController();
+    const done = run({
+      ...project.options,
+      launcherFile,
+      handOffCommand: [process.execPath, [driver, launcherFile, JSON.stringify(project.options), '--after-restart']],
+      signal: ac.signal,
+      stdio: 'ignore',
+      log: (l: string) => lines.push(l),
+    });
+    cleanups.push(async () => {
+      ac.abort();
+      await done;
+    });
+    return { ...project, launcherFile, lines, done, ac };
+  }
+
+  it('Neustart nach einem Update, das den Wächter ersetzt hat → der neue Wächter übernimmt und setzt das nächste Update ein', async () => {
+    const { root, url, handover, updates, launcherFile, lines, ac, done } = await replaceableLauncher();
+    await waitFor(() => getJson(`${url}/api/meta`));
+    // Ein Update hat den Wächter auf der Platte erneuert
+    fs.appendFileSync(launcherFile, '\n// neue Fassung\n');
+    write(path.join(updates, 'handover.json'), JSON.stringify(handover));
+    await getJson(`${url}/restart`);
+
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: true, version: '0.6.0' });
+    expect((await getJson(`${url}/api/meta`)).body.version).toBe('0.6.0');
+    expect(lines.some((l) => l.includes('der neue übernimmt'))).toBe(true);
+    // Getauscht hat der neue Wächter, nicht der alte
+    expect(read(path.join(root, 'data/handoff.log'))).toContain('Tausche Dateien');
+    expect(lines.some((l) => l.includes('Tausche Dateien'))).toBe(false);
+
+    // Beenden erreicht über den alten Wächter auch den neuen und den Server
+    ac.abort();
+    expect(await done).toBe(0);
+    await waitFor(async () => {
+      try {
+        await getJson(`${url}/api/meta`);
+        return false;
+      } catch {
+        return true;
+      }
+    });
+  });
+
+  it('Wächter unverändert → kein Wechsel, er startet den Server selbst neu', async () => {
+    const { root, url, lines } = await replaceableLauncher();
+    await waitFor(() => getJson(`${url}/api/meta`));
+    await getJson(`${url}/restart`);
+    await waitFor(() => read(path.join(root, 'data/starts.log')).trim().split('\n').length === 2);
+    expect(lines.some((l) => l.includes('der neue übernimmt'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'data/handoff.log'))).toBe(false);
+  });
+});
+
 describe('Wächter: vorbereitete Übergabe aus der CLI (prepared)', () => {
   it('beim Start eingesetzt: Tausch, neue Version läuft, result.ok === true', async () => {
     const { root, url, updates } = await launcherProject(false, ({ root, handover }) => {

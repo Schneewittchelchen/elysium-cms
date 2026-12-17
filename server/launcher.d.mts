@@ -52,6 +52,12 @@ export type RunOptions = {
   signal?: AbortSignal;
   stdio?: 'inherit' | 'ignore' | 'pipe';
   log?: (line: string, isError?: boolean) => void;
+  /** Ein älterer Wächter hat übergeben: Beim Start gleich die Übergabe lesen wie nach Code 75 (`--after-restart`) */
+  afterRestart?: boolean;
+  /** Datei des Wächters, deren Austausch eine Übergabe auslöst (Standard: diese Datei) */
+  launcherFile?: string;
+  /** Befehl, der den neuen Wächter startet (Standard: `node <launcherFile> --after-restart`) */
+  handOffCommand?: [string, string[]];
 };
 
 export const RESTART_CODE: 75;

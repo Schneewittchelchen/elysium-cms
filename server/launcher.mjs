@@ -14,6 +14,10 @@
  * Bewusst nur Node-Bordmittel (`node:`): Der Wächter lädt nichts aus node_modules, hält also keine nativen Module
  * offen und läuft weiter, wenn die neue Version oder ihr node_modules kaputt ist.
  *
+ * Hat ein Update den Wächter selbst erneuert (`server/launcher.mjs` auf der Platte ist nicht mehr der geladene), übergibt
+ * er beim nächsten Neustart-Wunsch (Code 75) an den neuen: Er startet ihn als Kindprozess mit `--after-restart`, reicht
+ * Signale weiter und endet mit dessen Code. Der neue liest die Übergabe – so tauscht nie ein veralteter Wächter.
+ *
  * Aufbewahrt wird die alte Version in `data/updates/previous/`: die Dateien in ihrer Ordnerstruktur, `.version`
  * (Versionsnummer) und `.swap.json` (was wohin verschoben wurde – damit lässt sich jeder Stand zurückdrehen, auch ein
  * unterbrochener).
@@ -554,14 +558,18 @@ export async function run(opts = {}) {
   const say = opts.log ?? ((line, isError) => (isError ? console.error : console.log)(`[Wächter] ${line}`));
   const childEnv = { ...env, NODE_ENV: 'production', ELYSIUM_LAUNCHER: '1' };
   const handoverFile = () => path.join(updatesDir(root, env), 'handover.json');
+  // Der Wächter, wie er geladen wurde – hat ein Update die Datei ersetzt, übernimmt beim nächsten Neustart der neue
+  const launcherFile = opts.launcherFile ?? fileURLToPath(import.meta.url);
+  const loadedHash = hashFile(launcherFile);
+  const [handOffCommand, handOffArgs] = opts.handOffCommand ?? [process.execPath, [launcherFile, '--after-restart']];
   const resultFile = () => path.join(updatesDir(root, env), 'result.json');
 
   /** Laufender Prozess als { proc, done, exited } */
   let current = null;
   let stopping = null;
 
-  const launch = (cmd, cmdArgs) => {
-    const proc = spawn(cmd, cmdArgs, { cwd, env: childEnv, stdio });
+  const launch = (cmd, cmdArgs, { cwd: dir = cwd, env: childVars = childEnv } = {}) => {
+    const proc = spawn(cmd, cmdArgs, { cwd: dir, env: childVars, stdio });
     const child = { proc, exited: false, done: null };
     child.done = new Promise((resolve) => {
       proc.once('exit', (code, signal) => resolve({ code, signal }));
@@ -818,6 +826,22 @@ export async function run(opts = {}) {
     return child;
   };
 
+  /** Liegt ein anderer Wächter auf der Platte als der geladene? (unlesbar: nein – dann macht dieser weiter) */
+  const launcherReplaced = () => {
+    const now = hashFile(launcherFile);
+    return Boolean(loadedHash && now && now !== loadedHash);
+  };
+
+  /**
+   * An den neuen Wächter übergeben: als Kindprozess mit `--after-restart` (er liest die Übergabe wie nach Code 75).
+   * Prozess und Kennung bleiben (wichtig für systemd und pm2), Signale reicht `onSignal` weiter.
+   */
+  const handOff = () => {
+    say('Der Wächter wurde mit dem Update erneuert – der neue übernimmt …');
+    current = launch(handOffCommand, handOffArgs, { cwd: process.cwd(), env });
+    return current;
+  };
+
   /** Server hat mit 75 um Neustart gebeten */
   const restart = async () => {
     const { handover, problem, version } = readHandover(handoverFile());
@@ -879,10 +903,18 @@ export async function run(opts = {}) {
   };
 
   try {
-    let child = stopping ? finished() : await resume();
+    let child = stopping ? finished() : opts.afterRestart ? await restart() : await resume();
+    let handedOff = false;
     for (;;) {
       const exit = await child.done;
+      // Nach der Übergabe an den neuen Wächter zählt nur noch sein Ergebnis
+      if (handedOff) return exitCode(exit);
       if (stopping) return exit.code === RESTART_CODE ? 0 : exitCode(exit);
+      if (exit.code === RESTART_CODE && launcherReplaced()) {
+        child = handOff();
+        handedOff = true;
+        continue;
+      }
       if (exit.code !== RESTART_CODE) {
         say(`Elysium CMS wurde beendet (Code ${exitCode(exit)}).`, exitCode(exit) !== 0);
         return exitCode(exit);
@@ -911,7 +943,8 @@ function isMain() {
 }
 
 if (isMain()) {
-  run().then(
+  // `--after-restart`: Ein älterer Wächter hat übergeben, der Server hat schon um den Neustart gebeten
+  run({ afterRestart: process.argv.includes('--after-restart') }).then(
     (code) => process.exit(code),
     (err) => {
       console.error(`[Wächter] ${err?.stack ?? err}`);

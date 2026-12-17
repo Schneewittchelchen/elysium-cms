@@ -49,6 +49,8 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 - restarts it when asked,
 - carries out updates: it swaps the program files after the server has stopped, checks that the new version comes up and switches back to the previous version (files and database) if it does not.
 
+When an update brings a new version of the launcher itself, the running launcher hands over to the new one the next time the server restarts (for example at the next update): it starts the new launcher as its own child process, passes stop signals on and ends with it. The process ID your service manager sees stays the same, so nothing needs restarting by hand. When Elysium CMS is stopped, both end together.
+
 One-click updates in the admin need the launcher. So start Elysium CMS with `npm start`, also in a service manager. See [Updating](updating.md).
 
 ### systemd
