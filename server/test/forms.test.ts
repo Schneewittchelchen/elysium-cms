@@ -7,6 +7,7 @@ import { ADMIN, createTestApp, type TestApp } from './helpers';
 import type { MailTransportFactory } from '../src/core/mail';
 import { UI_LANGUAGES } from '../src/auth/session';
 import forms from '../../extensions/forms/index';
+import webhooks from '../../extensions/webhooks/index';
 import { FORM_MAIL_TEXTS } from '../../extensions/forms/mail-texts';
 
 /**
@@ -889,5 +890,34 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
     expect((await deliver('/kontakt')).elements.find((e) => e.type === 'formular')!.data.fields).toHaveLength(2);
     expect(t.mails).toHaveLength(0);
     expect(s.kontaktEl).toBeGreaterThan(0);
+  });
+});
+
+describe('Einstellungen der Extensions', () => {
+  it('only people with the extension’s own permissions see its settings; notification addresses are secret', async () => {
+    t = await createTestApp({ demo: true, extensions: [forms, webhooks] });
+    for (const name of ['forms', 'webhooks']) expect((await api('POST', `/api/admin/extensions/${name}/enable`)).statusCode).toBe(200);
+    expect((await api('PUT', '/api/admin/extensions/forms/settings', { notifyUrl: 'https://hooks.example.com/geheim-123', notifyEmail: 'team-intern@example.com' })).statusCode).toBe(200);
+    expect((await api('PUT', '/api/admin/extensions/webhooks/settings', { url: 'https://api.example.com/deploy/geheim-456', secret: 's' })).statusCode).toBe(200);
+
+    type Ext = { name: string; settings: Record<string, unknown>; settingsAllowed: boolean };
+    const list = async (cookie = t.token) => (await api('GET', '/api/admin/extensions', undefined, cookie)).json() as Ext[];
+    const admin = await list();
+    const formsExt = admin.find((e) => e.name === 'forms')!;
+    expect(formsExt.settingsAllowed).toBe(true);
+    expect(formsExt.settings).toMatchObject({ notifyUrl: '••••••••', notifyEmail: 'team-intern@example.com' });
+    expect(admin.find((e) => e.name === 'webhooks')!.settings).toMatchObject({ url: '••••••••', secret: '••••••••' });
+    expect(JSON.stringify(admin)).not.toContain('geheim');
+
+    // Saving with the placeholder keeps the stored address
+    expect((await api('PUT', '/api/admin/extensions/forms/settings', { ...formsExt.settings, keepDays: 30 })).statusCode).toBe(200);
+    expect(t.ctx.extensions.getSettings('forms')).toMatchObject({ notifyUrl: 'https://hooks.example.com/geheim-123', keepDays: 30 });
+
+    const manager = await user('ext@example.com', ['extensions.manage']);
+    const theirs = await list(manager);
+    expect(theirs.find((e) => e.name === 'forms')).toMatchObject({ settingsAllowed: false, settings: {} });
+    expect(JSON.stringify(theirs)).not.toContain('team-intern');
+    // Without permissions of its own, an extension's settings stay open to whoever manages extensions
+    expect(theirs.find((e) => e.name === 'webhooks')!.settingsAllowed).toBe(true);
   });
 });

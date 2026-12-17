@@ -124,6 +124,8 @@ export default defineExtension({
       key: 'notifyUrl',
       label: 'Bei jeder Einsendung benachrichtigen (Adresse)',
       type: 'text',
+      // Geheim: Solche Adressen tragen oft den Schlüssel des Dienstes in sich
+      secret: true,
       placeholder: 'https://hooks.example.com/…',
       help: 'Optional: Elysium CMS schickt jede Einsendung als JSON an diese Adresse – z. B. an einen Dienst, der daraus eine E-Mail oder Chat-Nachricht macht.',
     },

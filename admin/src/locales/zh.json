@@ -1899,5 +1899,6 @@
  "Next.js": "Next.js",
  "React": "React",
  "Vue": "Vue",
- "Angular": "Angular"
+ "Angular": "Angular",
+ "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "设置：你还需要此扩展的权限。"
 }

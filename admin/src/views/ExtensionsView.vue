@@ -247,6 +247,10 @@ const EVENT_LABELS: Record<string, string> = {
         >
           Einstellungen stehen unter „KI“
         </RouterLink>
+        <!-- Einstellungen nur mit den eigenen Rechten der Extension (z. B. wohin Einsendungen gehen) -->
+        <p v-else-if="ext.settingsFields.length && !ext.settingsAllowed" class="border-t border-line bg-surface-2 px-5 py-2.5 text-[14px] text-ink-3">
+          Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.
+        </p>
         <template v-else-if="ext.settingsFields.length">
           <button
             class="flex w-full items-center gap-2 border-t border-line bg-surface-2 px-5 py-2.5 text-left text-[14px] font-medium text-ink-2 hover:text-ink"
