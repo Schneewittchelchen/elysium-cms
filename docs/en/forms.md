@@ -1,7 +1,7 @@
 ---
 title: Forms
 description: Build contact and inquiry forms in the admin, place them on pages, and receive submissions in the admin, by email or at a URL.
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 ## What you get
@@ -82,6 +82,8 @@ Content-Type: application/json
 
 With `lang`, the form of the published translation counts – a translation can choose a different form. Without `lang`, with an unknown language or without a published translation, the form of the default language counts.
 
+`lang` also sets the language of the answers: German for `de` (also `de-AT` and the like), English for every other language. Without `lang`, the site's default language decides.
+
 In plain JavaScript:
 
 ```js
@@ -107,10 +109,12 @@ The starters do the same with `submitForm(config, elementId, { values, website, 
 | `422` | `{ "error": "INVALID_FIELDS", "message": "…", "fields": { "1": "…" } }` | A field is invalid. The keys of `fields` are the positions of the fields (0 = first). |
 | `422` | `{ "error": "EMPTY", "message": "…" }` | Nothing was filled in |
 | `400` | `{ "error": "BAD_REQUEST", "message": "…" }` | `elapsedMs` is missing |
+| `401` | `{ "error": "TOKEN_REQUIRED", "message": "…" }` | Delivery is not public and the request has no API token – see [Sites without public delivery](#sites-without-public-delivery) |
 | `404` | `{ "error": "NOT_FOUND", "message": "…" }` | No such form element, or it is not public: hidden, outside its period, on an unpublished page, or its form is not published |
-| `429` | – | More than 6 submissions per minute from the same sender |
+| `429` | `{ "error": "RATE_LIMITED", "message": "…" }` | More than 6 submissions per minute from the same sender |
+| `429` | `{ "error": "TOO_MANY_SUBMISSIONS", "message": "…" }` | The form has had 30 submissions in the last hour, or all forms together 200 |
 
-The messages come from the server and are in German. Show `fields` next to the matching inputs and `message` above the form.
+The messages come from the server, in German or English (see `lang` above), and are written for visitors. Show `fields` next to the matching inputs and `message` above the form. Both `429` answers carry a `Retry-After` header.
 
 ### What the server checks
 
@@ -119,15 +123,20 @@ The messages come from the server and are in German. Show `fields` next to the m
 
 ## Spam protection
 
-No captcha. Three things keep automated submissions out:
+No captcha. These things keep automated submissions out:
 
 - **Hidden field:** if `website` is filled in, Elysium CMS answers as if all went well and stores nothing.
 - **Minimum time:** if `elapsedMs` is below 1.5 seconds, the same happens. If `elapsedMs` is missing completely, the answer is `400`, so a website that forgets it notices.
-- **Rate limit:** at most 6 submissions per minute per sender.
+- **Rate limit per sender:** at most 6 submissions per minute.
+- **Limits per hour:** at most 30 submissions per form and 200 for all forms together. Above that, visitors get a friendly "please try again in an hour". A contact form rarely gets more than a handful per hour, so these limits only bite during a flood from many senders. They need no setting.
+- **At most 5,000 stored submissions:** above that, the oldest are deleted as new ones arrive.
+- **Suspected spam:** a submission with link markup (`<a href…>`, `[url]`) or three or more links is stored but marked *Spamverdacht* (suspected spam). It sends no email, so advertising cannot use up the hourly email limit, and it does not count as new.
 
 ## Submissions in the admin
 
 The submissions tab of **Forms** lists date, form and sender. The sender is the first answer that is an email address; without one, the name. The content of a submission is not shown in the table: click a row to open it with all answers and the page – it then counts as read. In the row or the window you can mark it as new again or delete it. The tab shows the number of new submissions, and the area opens there when there are new ones. A **Form submissions** widget for the overview shows how many are new.
+
+The list shows 50 submissions per page, newest first, with buttons for the previous and next page below it. Below the list, **Alle löschen** (delete all) and – if there are any – **Spamverdacht löschen** (delete suspected spam) remove many submissions at once after a confirmation. People with a page area delete only the submissions from their own pages.
 
 A submission stores only the answers and the page – no IP address.
 
@@ -142,7 +151,7 @@ Elysium CMS can send each submission by email. Email sending must be set up and 
 
 The recipients are deliberately not part of the form itself: people who may edit forms cannot redirect submissions to themselves. Per-form recipients are maintained only by people with the permission "View and delete form submissions" who may work in the whole page tree.
 
-The email has the subject "New submission: <form> – <page>" (in the recipient's language), lists every field as "Label: value" and has a button to the submissions in the admin. It is written in the language of the account with that address, otherwise in the site's default language, otherwise in English; recipients with different languages get one email per language. If the form has an email field, **Reply** goes straight to the person who filled it in. At most 60 emails per hour are sent; above that, or if the mail server fails, no email goes out – the submission is **always stored** in the admin.
+The email has the subject "New submission: <form> – <page>" (in the recipient's language), lists every field as "Label: value" and has a button to the submissions in the admin. It is written in the language of the account with that address, otherwise in the site's default language, otherwise in English; recipients with different languages get one email per language. If the form has an email field, **Reply** goes straight to the person who filled it in. At most 60 emails per hour are sent; above that, or if the mail server fails, no email goes out – the submission is **always stored** in the admin. Submissions marked as suspected spam send no email.
 
 ### By webhook URL
 
@@ -150,10 +159,18 @@ In the extension's settings, **Notify on every submission (address)** takes a UR
 
 ```json
 { "event": "form:submitted", "sentAt": "2026-12-11T09:30:00.000Z",
-  "data": { "id": 17, "form": "Contact", "page": "Contact", "fields": [{ "label": "Name", "value": "Ada Lovelace" }] } }
+  "data": { "id": 17, "form": "Contact", "page": "Contact", "fields": [{ "label": "Name", "value": "Ada Lovelace" }], "spam": false } }
 ```
 
-The request follows the rules for outgoing requests: no redirects and, in production, no internal addresses. If it fails, the error is logged and the submission is still stored.
+`spam` is `true` for submissions marked as suspected spam, so the receiving service can skip them. The request follows the rules for outgoing requests: no redirects and, in production, no internal addresses. If it fails, the error is logged and the submission is still stored.
+
+Such addresses often contain the key of the service. The admin therefore treats the address like a password: once saved, it shows only dots, and the extension list shows the settings only to people who also hold the extension's own permission ("View and delete form submissions").
+
+## Sites without public delivery
+
+If **Publicly available** under **Settings → Delivery** is off, every delivery request needs an API token. Forms follow the same rule: a submission needs an API token too (`Authorization: Bearer …`, a delivery or preview token), for example when your website's server passes the submission on. Without a token the answer is `401 TOKEN_REQUIRED`, and the submissions tab says why nothing arrives.
+
+If visitors send the form straight from the browser – where no token may be – switch on **Einsendungen ohne API-Token annehmen** (accept submissions without an API token) in the extension's settings. All other protections stay.
 
 ## Retention
 

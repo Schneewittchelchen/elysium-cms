@@ -600,7 +600,7 @@
  "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "すでにメールサーバーがある場合は **自前のメールサーバー** を選び、サーバー、ポート、暗号化、ユーザー名、パスワードを入力します。SMTP に対応していれば、どのプロバイダーでも使えます。例：Google Workspace、Microsoft 365、Mailgun、Postmark。Gmail と Google Workspace では、通常のパスワードではなくアプリ パスワードが必要なことがほとんどです。",
  "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "フォームを作成してページに配置、送信内容は管理画面に",
  "Die Angaben": "送信する項目",
- "Sprache der Seite – auf mehrsprachigen Websites empfohlen": "ページの言語 – 多言語サイトでは指定を推奨",
+ "Sprache der Seite – wählt das Formular der Übersetzung; Antworten kommen bei „de“ auf Deutsch, sonst auf Englisch": "ページの言語 – 翻訳のフォームを選びます。返答は「de」ならドイツ語、それ以外は英語です",
  "Angular": "Angular",
  "cp -r starters/nuxt ../meine-website\ncd ../meine-website\ncp env.example .env    # Adresse des CMS eintragen\nnpm install\nnpm run dev": "cp -r starters/nuxt ../my-website\ncd ../my-website\ncp env.example .env    # CMSのアドレスを入力\nnpm install\nnpm run dev",
  "Das erzeugte Frontend-Gerüst eines Inhaltstyps enthält diese Markierungen bereits.": "生成されるコンテンツタイプのコンポーネントのひな形には、これらのマークがすでに入っています。",

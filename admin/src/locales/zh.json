@@ -1900,5 +1900,6 @@
  "React": "React",
  "Vue": "Vue",
  "Angular": "Angular",
+ "Seite {0} von {1}": "第 {0} 页，共 {1} 页",
  "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "设置：你还需要此扩展的权限。"
 }

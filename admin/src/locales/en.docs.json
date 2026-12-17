@@ -600,7 +600,7 @@
  "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "If you already have a mail server, choose **Your own mail server** and enter server, port, encryption, username and password. This works with any provider that offers SMTP, for example Google Workspace, Microsoft 365, Mailgun or Postmark. With Gmail and Google Workspace you usually need an app password instead of your normal password.",
  "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "Create forms, place them on pages, submissions in the admin",
  "Die Angaben": "The fields",
- "Sprache der Seite – auf mehrsprachigen Websites empfohlen": "Language of the page – recommended on multilingual websites",
+ "Sprache der Seite – wählt das Formular der Übersetzung; Antworten kommen bei „de“ auf Deutsch, sonst auf Englisch": "Language of the page – picks the form of the translation; answers come in German for “de”, otherwise in English",
  "Angular": "Angular",
  "cp -r starters/nuxt ../meine-website\ncd ../meine-website\ncp env.example .env    # Adresse des CMS eintragen\nnpm install\nnpm run dev": "cp -r starters/nuxt ../my-website\ncd ../my-website\ncp env.example .env    # enter the address of the CMS\nnpm install\nnpm run dev",
  "Das erzeugte Frontend-Gerüst eines Inhaltstyps enthält diese Markierungen bereits.": "The component scaffold generated for a content type already contains these markers.",

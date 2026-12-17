@@ -268,7 +268,9 @@ export class ExtensionManager {
             const csp = reply.getHeader('content-security-policy');
             if (typeof csp === 'string') reply.header('content-security-policy', csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
           });
-          for (const plugin of ext.routePlugins) await plugin(scope, { guard, pageAllowed: (req, pageId) => this.pageAccess(req, pageId) });
+          for (const plugin of ext.routePlugins) {
+            await plugin(scope, { guard, pageAllowed: (req, pageId) => this.pageAccess(req, pageId), deliveryAccess: (req) => this.deliveryAccess(req) });
+          }
           for (const folder of ext.fileFolders) this.mountFiles(scope, ext, folder);
         },
         { prefix: `/api/ext/${ext.name}` },
@@ -280,6 +282,12 @@ export class ExtensionManager {
   private pageAccess: (req: FastifyRequest, pageId: number) => boolean = () => false;
   setPageAccess(fn: (req: FastifyRequest, pageId: number) => boolean) {
     this.pageAccess = fn;
+  }
+
+  /** Lesezugriff wie bei der Delivery-API – wird vom Kontext gesetzt. Ohne Prüfer: nichts freigeben. */
+  private deliveryAccess: (req: FastifyRequest) => boolean = () => false;
+  setDeliveryAccess(fn: (req: FastifyRequest) => boolean) {
+    this.deliveryAccess = fn;
   }
 
   /** Liefert Dateien aus extensions/<name>/<folder>/ – nur für Angemeldete, nie außerhalb dieses Ordners. */

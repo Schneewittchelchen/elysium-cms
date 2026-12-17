@@ -893,6 +893,166 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
   });
 });
 
+describe('Formulare: Sprache der Antworten', () => {
+  it('answers visitors in English unless the page is German', async () => {
+    const { elementId } = await setup(true, undefined, { success: '' });
+    const bad = { values: ['', 'keine-adresse', 'x'.repeat(6000), false] };
+    const en = await submit(elementId, { ...bad, lang: 'en' }, '198.51.100.1');
+    expect(en.statusCode).toBe(422);
+    expect(en.json()).toEqual({
+      error: 'INVALID_FIELDS',
+      message: 'Please check your entries.',
+      fields: { 0: 'Please fill in this field.', 1: 'This is not a valid email address.', 2: 'At most 5000 characters.', 3: 'Please tick this box.' },
+    });
+    // Eine Sprache, für die es keine Texte gibt: Englisch (wie die Mails); Deutsch auch mit Region
+    expect((await submit(elementId, { ...bad, lang: 'fr' }, '198.51.100.2')).json().message).toBe('Please check your entries.');
+    expect((await submit(elementId, { ...bad, lang: 'de-AT' }, '198.51.100.3')).json().message).toBe('Bitte prüfe deine Angaben.');
+    // Ohne Sprache: die Standardsprache der Website (hier Deutsch)
+    const de = await submit(elementId, bad, '198.51.100.4');
+    expect(de.json()).toEqual({ error: 'INVALID_FIELDS', message: 'Bitte prüfe deine Angaben.', fields: { 0: 'Bitte ausfüllen.', 1: 'Das ist keine gültige E-Mail-Adresse.', 2: 'Höchstens 5000 Zeichen.', 3: 'Bitte ankreuzen.' } });
+
+    expect((await submit(999_999, { ...GOOD, lang: 'en' }, '198.51.100.5')).json()).toEqual({ error: 'NOT_FOUND', message: 'This form is no longer available.' });
+    expect((await submit(999_999, GOOD, '198.51.100.5')).json()).toEqual({ error: 'NOT_FOUND', message: 'Dieses Formular gibt es nicht (mehr).' });
+    const noTime = await t.app.inject({ method: 'POST', url: `/api/ext/forms/submit/${elementId}`, payload: { ...GOOD, lang: 'en' }, remoteAddress: '198.51.100.6' });
+    expect(noTime.statusCode).toBe(400);
+    expect(noTime.json().message).toContain('elapsedMs is missing');
+    // Ohne eigene Meldung des Formulars: der Dank in der Sprache der Seite
+    expect((await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.7')).json()).toEqual({ ok: true, message: 'Thank you! Your message has arrived.' });
+    expect((await submit(elementId, GOOD, '198.51.100.8')).json()).toEqual({ ok: true, message: 'Vielen Dank! Deine Nachricht ist angekommen.' });
+  });
+
+  it('the limit per sender answers kindly in the language of the page', async () => {
+    const { elementId } = await setup();
+    const answers: { statusCode: number; json(): { error?: string; message?: string } }[] = [];
+    for (let i = 0; i < 8; i++) answers.push(await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.20'));
+    const limited = answers.find((a) => a.statusCode === 429)!;
+    expect(limited.json()).toEqual({ error: 'RATE_LIMITED', message: 'That was a lot of messages in a short time. Please wait a minute and try again.' });
+    const de = await submit(elementId, GOOD, '198.51.100.20');
+    expect(de.statusCode).toBe(429);
+    expect(de.json().message).toBe('Das waren viele Nachrichten in kurzer Zeit. Bitte warte eine Minute und versuche es dann noch einmal.');
+    expect((await submit(elementId, GOOD, '198.51.100.21')).statusCode).toBe(200);
+  });
+});
+
+describe('Formulare: Schutz vor einer Flut von Einsendungen', () => {
+  /** Einsendungen direkt in die Tabelle schreiben (`minutesAgo`: wann sie eingegangen sind) */
+  function fill(count: number, opts: { formId: number | null; elementId: number; pageId: number; minutesAgo?: number }) {
+    const insert = t.ctx.db.prepare('INSERT INTO ext_forms_submissions (element_id, page_id, page_title, form_id, form_name, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    const at = new Date(Date.now() - (opts.minutesAgo ?? 5) * 60_000);
+    t.ctx.db.transaction(() => {
+      for (let i = 0; i < count; i++) {
+        insert.run(opts.elementId, opts.pageId, 'Kontakt', opts.formId, 'Kontaktformular', JSON.stringify([{ label: 'E-Mail', value: `p${i}@example.com` }]), new Date(at.getTime() + i).toISOString());
+      }
+    })();
+  }
+  const count = () => (t.ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions').get() as { c: number }).c;
+  const table = (v: View) => v.tabs.find((x) => x.key === 'einsendungen')!.blocks.find((b) => b.type === 'table') as Block & { paging?: unknown };
+
+  it('caps submissions per form and overall per hour – with a friendly message', async () => {
+    const { elementId, formId, page } = await setup();
+    fill(30, { formId, elementId, pageId: page.id });
+    const full = await submit(elementId, GOOD, '198.51.100.30');
+    expect(full.statusCode).toBe(429);
+    expect(full.json()).toEqual({ error: 'TOO_MANY_SUBMISSIONS', message: 'Gerade kommen sehr viele Nachrichten an. Bitte versuche es in einer Stunde noch einmal.' });
+    expect((await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.31')).json().message).toBe('We are receiving a lot of messages right now. Please try again in an hour.');
+    expect(count()).toBe(30);
+    // Was älter als eine Stunde ist, zählt nicht mehr
+    t.ctx.db.prepare('UPDATE ext_forms_submissions SET created_at = ?').run(new Date(Date.now() - 61 * 60_000).toISOString());
+    expect((await submit(elementId, GOOD, '198.51.100.32')).statusCode).toBe(200);
+
+    // Alle Formulare zusammen: höchstens 200 in der Stunde
+    fill(200, { formId: formId + 1000, elementId: elementId + 1000, pageId: page.id });
+    expect((await submit(elementId, GOOD, '198.51.100.33')).statusCode).toBe(429);
+  });
+
+  it('keeps at most 5000 submissions – the oldest go first', async () => {
+    const { elementId, formId, page } = await setup();
+    fill(5000, { formId, elementId, pageId: page.id, minutesAgo: 24 * 60 });
+    const oldest = (t.ctx.db.prepare('SELECT MIN(id) AS id FROM ext_forms_submissions').get() as { id: number }).id;
+    expect((await submit(elementId, GOOD, '198.51.100.40')).statusCode).toBe(200);
+    expect(count()).toBe(5000);
+    expect(t.ctx.db.prepare('SELECT id FROM ext_forms_submissions WHERE id = ?').get(oldest)).toBeUndefined();
+    expect((await rows())[0]).toMatchObject({ sender: 'max@example.com' });
+  });
+
+  it('lists submissions in pages of 50 and deletes all at once after asking', async () => {
+    const { elementId, formId, page } = await setup();
+    fill(120, { formId, elementId, pageId: page.id });
+    const first = table(await view());
+    expect(first.rows).toHaveLength(50);
+    expect(first.paging).toEqual({ page: 1, pages: 3 });
+    expect(await stats()).toContainEqual(expect.objectContaining({ label: 'Gesamt', value: 120 }));
+    const last = table(((await api('GET', `${MODULE}?page=3`)).json() as { view: View }).view);
+    expect(last.rows).toHaveLength(20);
+    expect(last.paging).toEqual({ page: 3, pages: 3 });
+    // Eine Aktion auf Seite 2 bringt die Ansicht von Seite 2 zurück
+    const onTwo = (await api('POST', `${MODULE}/actions/gelesen`, { row: first.rows![0]!.id, page: 2 })).json() as { view: View };
+    expect(table(onTwo.view).paging).toEqual({ page: 2, pages: 3 });
+
+    // Wer nur einen Seitenbereich hat, löscht nur dort
+    const produkte = await pageByPath('/produkte');
+    const area = await user('bereich@example.com', ['pages.view', 'ext.forms.view'], [produkte.id]);
+    expect((await api('POST', `${MODULE}/actions/alle-loeschen`, {}, area)).statusCode).toBe(200);
+    expect(count()).toBe(120);
+
+    const actions = (await tab('einsendungen'))!.filter((b) => b.type === 'actions').flatMap((b) => b.items ?? []) as { action?: string; danger?: boolean; confirm?: string }[];
+    const all = actions.find((a) => a.action === 'alle-loeschen')!;
+    expect(all.danger).toBe(true);
+    expect(all.confirm).toContain('120');
+    expect((await api('POST', `${MODULE}/actions/alle-loeschen`, {})).json().message).toBe('120 Einsendungen gelöscht.');
+    expect(count()).toBe(0);
+    expect((await submissions()).rows).toEqual([]);
+  });
+
+  it('spam-looking submissions are kept but send no mail', async () => {
+    const { elementId } = await setup(true, { notifyEmail: 'info@example.com' });
+    const links = 'Best offer https://a.example https://b.example www.c.example';
+    expect((await submit(elementId, { values: ['Max', 'max@example.com', links, true] }, '198.51.100.50')).statusCode).toBe(200);
+    expect((await submit(elementId, { values: ['Max', 'max@example.com', '<a href="https://a.example">hi</a>', true] }, '198.51.100.51')).statusCode).toBe(200);
+    expect((await submit(elementId, GOOD, '198.51.100.52')).statusCode).toBe(200);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(1));
+    await settle();
+    expect(t.mails).toHaveLength(1);
+    expect(t.mails[0]!.text).toContain('bitte um Rückruf');
+    const list = await rows();
+    expect(list.map((r) => r.state)).toEqual(['neu', 'Spamverdacht', 'Spamverdacht']);
+    // Spamverdacht zählt nicht als neu – und lässt sich auf einmal löschen
+    expect(await stats()).toContainEqual(expect.objectContaining({ label: 'Neu', value: 1 }));
+    expect((await api('POST', `${MODULE}/actions/spam-loeschen`, {})).json().message).toBe('2 Einsendungen mit Spamverdacht gelöscht.');
+    expect((await rows()).map((r) => r.state)).toEqual(['neu']);
+  });
+});
+
+describe('Formulare: Auslieferung nicht öffentlich', () => {
+  const send = (elementId: number, headers: Record<string, string> = {}, lang?: string) =>
+    t.app.inject({ method: 'POST', url: `/api/ext/forms/submit/${elementId}`, payload: { ...GOOD, elapsedMs: 5000, ...(lang ? { lang } : {}) }, remoteAddress: '198.51.100.60', headers });
+
+  it('takes submissions only with an API token – unless the owner allows it', async () => {
+    const { elementId } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, deliveryPublic: false })).statusCode).toBe(200);
+
+    const anonymous = await send(elementId);
+    expect(anonymous.statusCode).toBe(401);
+    expect(anonymous.json()).toEqual({ error: 'TOKEN_REQUIRED', message: 'Dieses Formular nimmt gerade keine Einsendungen an.' });
+    expect((await send(elementId, {}, 'en')).json().message).toBe('This form is not accepting submissions at the moment.');
+    expect((await send(elementId, { authorization: 'Bearer falsch' })).statusCode).toBe(401);
+    expect(t.ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions').get()).toEqual({ c: 0 });
+    // Der Bereich sagt, warum nichts ankommt
+    expect((await tab('einsendungen'))!.some((b) => b.type === 'text' && b.text!.includes('Einsendungen ohne API-Token annehmen'))).toBe(true);
+
+    // Über den Server der Website, mit einem Token für die Auslieferung
+    const created = await api('POST', '/api/admin/tokens', { name: 'Website', scope: 'delivery', currentPassword: ADMIN.password });
+    expect(created.statusCode, created.body).toBe(200);
+    expect((await send(elementId, { authorization: `Bearer ${(created.json() as { token: string }).token}` })).statusCode).toBe(200);
+
+    // Ausdrücklich erlaubt: auch ohne Token
+    expect((await api('PUT', '/api/admin/extensions/forms/settings', { acceptWithoutToken: true })).statusCode).toBe(200);
+    expect((await send(elementId)).statusCode).toBe(200);
+    expect((await tab('einsendungen'))!.some((b) => b.type === 'text' && (b.text ?? '').includes('API-Token'))).toBe(false);
+  });
+});
+
 describe('Einstellungen der Extensions', () => {
   it('only people with the extension’s own permissions see its settings; notification addresses are secret', async () => {
     t = await createTestApp({ demo: true, extensions: [forms, webhooks] });

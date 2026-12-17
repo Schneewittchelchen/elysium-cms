@@ -32,11 +32,13 @@ interface LinkRef {
 }
 /** Zeile einer Tabelle – mit `_details` lässt sie sich öffnen */
 type TableRow = { id: string | number; _details?: { label: string; value: string }[] } & Record<string, unknown>;
-type TableBlock = { type: 'table'; title?: string; columns: { key: string; label: string }[]; rows: TableRow[]; details?: { title: string; openAction?: string }; rowActions?: ActionRef[]; empty?: string };
+/** Lange Listen seitenweise: gezeigte Seite und Zahl der Seiten */
+type Paging = { page: number; pages: number };
+type TableBlock = { type: 'table'; title?: string; columns: { key: string; label: string }[]; rows: TableRow[]; details?: { title: string; openAction?: string }; rowActions?: ActionRef[]; empty?: string; paging?: Paging };
 type Block =
   | { type: 'stats'; items: { label: string; value: string | number; hint?: string }[] }
   | { type: 'text'; text: string; tone?: 'info' | 'success' | 'warning' }
-  | { type: 'table'; title?: string; columns: { key: string; label: string }[]; rows: TableRow[]; details?: { title: string; openAction?: string }; rowActions?: ActionRef[]; empty?: string }
+  | TableBlock
   | { type: 'form'; title?: string; action: string; submitLabel?: string; fields: FieldDef[]; values?: Record<string, unknown> }
   | { type: 'actions'; items: (ActionRef | LinkRef)[] };
 interface Tab {
@@ -59,6 +61,12 @@ const route = useRoute();
 const router = useRouter();
 // kodiert: Ein präparierter Link mit „..%2F“ in der Adresse darf nicht zu einem anderen API-Pfad führen
 const base = computed(() => `/api/admin/modules/${encodeURIComponent(route.params.ext as string)}/${encodeURIComponent(route.params.key as string)}`);
+/** Seite einer langen Liste (?page=…, ohne Angabe die erste) – die Ansicht kommt dann mit dieser Seite */
+const listPage = computed(() => {
+  const n = Number(route.query.page);
+  return Number.isInteger(n) && n > 1 ? n : 1;
+});
+const viewUrl = computed(() => (listPage.value > 1 ? `${base.value}?page=${listPage.value}` : base.value));
 
 const data = ref<ModuleResponse | null>(null);
 const loading = ref(true);
@@ -100,13 +108,13 @@ let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 function scheduleRefresh(seconds?: number) {
   clearTimeout(refreshTimer);
   if (!seconds) return;
-  const url = base.value;
+  const url = viewUrl.value;
   refreshTimer = setTimeout(async () => {
-    if (url !== base.value || !data.value) return;
+    if (url !== viewUrl.value || !data.value) return;
     if (busy.value) return scheduleRefresh(seconds); // eine Aktion läuft – ihr Ergebnis bringt die neue Ansicht mit
     try {
       const res = await http.get<ModuleResponse>(url);
-      if (url === base.value && data.value && !busy.value) apply(res.view);
+      if (url === viewUrl.value && data.value && !busy.value) apply(res.view);
     } catch {
       scheduleRefresh(seconds); // kurzer Aussetzer (z. B. Server startet neu) – später erneut versuchen
     }
@@ -123,7 +131,7 @@ async function load() {
   opened.value = null;
   try {
     await loadTypes(); // Formulare können Felder wie „Datensatz“ oder verschachtelte Elemente enthalten
-    const res = await http.get<ModuleResponse>(base.value);
+    const res = await http.get<ModuleResponse>(viewUrl.value);
     data.value = res;
     apply(res.view);
   } catch (err) {
@@ -133,6 +141,19 @@ async function load() {
   }
 }
 watch(base, load, { immediate: true });
+
+/** Andere Seite der Liste: nur die Ansicht nachladen (beim Wechsel des Bereichs lädt `load` ohnehin alles) */
+watch(listPage, async () => {
+  if (loading.value || !data.value) return;
+  const url = viewUrl.value;
+  try {
+    const res = await http.get<ModuleResponse>(url);
+    if (url === viewUrl.value && data.value) apply(res.view);
+  } catch (err) {
+    toast.error(errorMessage(err));
+  }
+});
+const goToPage = (page: number) => router.replace({ query: { ...route.query, page: page > 1 ? String(page) : undefined } });
 
 function openRow(block: TableBlock, row: TableRow) {
   if (!row._details?.length) return;
@@ -163,6 +184,8 @@ async function run(
     const res = await http.post<{ message: string | null; view: ModuleResponse['view'] }>(`${base.value}/actions/${encodeURIComponent(ref.action)}`, {
       ...(opts.form ? { values: forms[ref.action] ?? {} } : {}),
       ...(opts.row !== undefined ? { row: opts.row } : {}),
+      // Die Ansicht danach zeigt dieselbe Seite der Liste
+      ...(listPage.value > 1 ? { page: listPage.value } : {}),
     });
     if (opts.form) forms[ref.action] = { ...(opts.form.values ?? {}) }; // nach Erfolg leeren
     apply(res.view);
@@ -274,6 +297,14 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <!-- Lange Listen: seitenweise, Knöpfe immer sichtbar (am Anfang bzw. Ende ausgegraut) -->
+            <div v-if="block.paging && block.paging.pages > 1" class="flex items-center justify-between gap-3 border-t border-line px-5 py-2.5 text-[13.5px] text-ink-3">
+              <span class="tabular-nums">{{ `Seite ${block.paging.page} von ${block.paging.pages}` }}</span>
+              <div class="flex gap-1.5">
+                <button type="button" class="btn btn-sm btn-ghost" :disabled="block.paging.page <= 1" @click="goToPage(block.paging.page - 1)">Zurück</button>
+                <button type="button" class="btn btn-sm btn-ghost" :disabled="block.paging.page >= block.paging.pages" @click="goToPage(block.paging.page + 1)">Weiter</button>
+              </div>
             </div>
           </section>
 

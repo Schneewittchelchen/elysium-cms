@@ -600,7 +600,7 @@
  "Hast du schon einen Mail-Server, wähle **Eigener Mail-Server** und trage Server, Port, Verschlüsselung, Benutzername und Passwort ein. Das geht mit jedem Anbieter, der SMTP anbietet, zum Beispiel Google Workspace, Microsoft 365, Mailgun oder Postmark. Bei Gmail und Google Workspace brauchst du meist ein App-Passwort statt deines normalen Passworts.": "如果已经有邮件服务器，请选择 **自己的邮件服务器**，并填写服务器、端口、加密、用户名和密码。任何提供 SMTP 的服务商都可以，例如 Google Workspace、Microsoft 365、Mailgun 或 Postmark。使用 Gmail 和 Google Workspace 时，通常需要应用专用密码，而不是平常的密码。",
  "Formulare anlegen, auf Seiten einbinden, Einsendungen im Backend": "创建表单、放到页面上，提交内容在后台查看",
  "Die Angaben": "提交的内容",
- "Sprache der Seite – auf mehrsprachigen Websites empfohlen": "页面语言 – 多语言网站建议填写",
+ "Sprache der Seite – wählt das Formular der Übersetzung; Antworten kommen bei „de“ auf Deutsch, sonst auf Englisch": "页面语言——选择该译文的表单；“de”时回复为德语，否则为英语",
  "Angular": "Angular",
  "cp -r starters/nuxt ../meine-website\ncd ../meine-website\ncp env.example .env    # Adresse des CMS eintragen\nnpm install\nnpm run dev": "cp -r starters/nuxt ../my-website\ncd ../my-website\ncp env.example .env    # 填写 CMS 的地址\nnpm install\nnpm run dev",
  "Das erzeugte Frontend-Gerüst eines Inhaltstyps enthält diese Markierungen bereits.": "为内容类型生成的组件骨架已经包含这些标记。",

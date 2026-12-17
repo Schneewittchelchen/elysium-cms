@@ -30,7 +30,7 @@ import { VisitService } from '../content/visits';
 import { normalizeData, type ValueContext } from '../content/fields';
 import { HttpError, badRequest, notFound } from '../lib/errors';
 import { slugify } from '../lib/text';
-import { randomToken } from '../lib/crypto';
+import { randomToken, sha256 } from '../lib/crypto';
 
 export interface AppContext {
   db: DB;
@@ -99,6 +99,21 @@ export function createContext(
   const contentTypes = new ContentTypeService(db, extensions);
   const pages = new PageService(db);
   extensions.setPageAccess((req, pageId) => !!req.auth && pages.exists(pageId) && pages.isWithin(pageId, req.auth.user.pageMounts));
+  // Wie die Delivery-API: öffentlich – oder mit einem gültigen Token für die Auslieferung bzw. als Angemeldeter mit „Seiten sehen“
+  extensions.setDeliveryAccess((req) => {
+    if (settings.site().deliveryPublic || req.auth?.can('pages.view')) return true;
+    const header = req.headers.authorization;
+    if (!header?.startsWith('Bearer ')) return false;
+    const row = db.prepare('SELECT scope, expires_at, created_by AS owner FROM api_tokens WHERE token_hash = ?').get(sha256(header.slice(7).trim())) as
+      | { scope: string; expires_at: string | null; owner: number | null }
+      | undefined;
+    if (!row || (row.expires_at && Date.parse(row.expires_at) < Date.now())) return false;
+    if (row.scope === 'delivery') return true;
+    // Preview-Token gelten nur, solange das Konto, das sie angelegt hat, selbst alle Entwürfe sehen darf (wie in der Auslieferung)
+    if (row.scope !== 'preview' || !row.owner) return false;
+    const owner = loadAuthUser(db, row.owner);
+    return !!owner && owner.pageMounts === null && (owner.permissions.includes('*') || owner.permissions.includes('pages.view'));
+  });
   const elements = new ElementService(db);
   const media = new MediaService(db, config.uploadsDir);
   const translations = new TranslationService(db, pages);
