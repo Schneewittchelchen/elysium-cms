@@ -117,7 +117,8 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
           auftrag: input || 'Sprachlich glätten: klarer und flüssiger, ohne Füllwörter. Inhalt und Länge bleiben ungefähr gleich.',
           element: describeElement(el, types),
           nachbarelemente: all.filter((e) => e.id !== el.id).slice(0, 6).map((e) => describeElement(e, types)),
-          ...(media ? { bilder: content.media.list({ kind: 'image', limit: 30 }).map((m) => ({ id: m.id, name: m.originalName, alt: m.alt })) } : {}),
+          // Vorhandene Bilder (Name, Beschreibung) nur für die, die die Medien sehen dürfen
+          ...(media && user.can('media.view') ? { bilder: content.media.list({ kind: 'image', limit: 30 }).map((m) => ({ id: m.id, name: m.originalName, alt: m.alt })) } : {}),
         },
         {
           type: 'object',

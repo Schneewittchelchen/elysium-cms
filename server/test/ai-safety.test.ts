@@ -5,8 +5,9 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
-import aiPages, { setModelRequestForTests } from '../../extensions/ai-pages/index';
-import { findProgram, launchCommand, type ModelRequestInput } from '../../extensions/ai-pages/access';
+import aiPages, { setAccessEnvironmentForTests, setModelRequestForTests } from '../../extensions/ai-pages/index';
+import { GenerateError, apiUrl, chooseAccess, detectContainer, findProgram, launchCommand, openAiRequest, type ModelRequestInput } from '../../extensions/ai-pages/access';
+import { manualExcerpt, setHelpDailyLimitForTests } from '../../extensions/ai-pages/help';
 import { defineExtension } from '../src/extensions/sdk';
 import { guardedFetch, isLoopbackHost } from '../src/lib/net';
 
@@ -19,6 +20,8 @@ let t: TestApp;
 const servers: http.Server[] = [];
 afterEach(async () => {
   setModelRequestForTests(null);
+  setAccessEnvironmentForTests(null);
+  setHelpDailyLimitForTests(null);
   for (const s of servers.splice(0)) s.close();
   await t?.close();
 });
@@ -119,11 +122,11 @@ describe('EXT-2: Anfragen an die Adresse eines Anbieters', () => {
     // Ein lokales Sprachmodell (Adresse ausdrücklich auf diesem Rechner, gespeichert) bleibt erreichbar
     expect((await saved(`${internal.base}/v1`)).json()).toMatchObject({ kind: 'compatible', models: [{ value: 'internes-modell' }] });
     // Weiterleitungen werden nicht verfolgt
-    const redirected = (await saved(`${internal.base}/redir?`)).json() as { models: unknown[]; error: string };
+    const redirected = (await saved(`${internal.base}/redir`)).json() as { models: unknown[]; error: string };
     expect(redirected.models).toEqual([]);
     expect(redirected.error).toContain('weiter');
     // Der Fehlertext des Ziels landet nicht in der Antwort
-    const failed = (await saved(`${internal.base}/secret?`)).json() as { error: string };
+    const failed = (await saved(`${internal.base}/secret`)).json() as { error: string };
     expect(failed.error).toContain('500');
     expect(JSON.stringify(failed)).not.toContain('hunter2');
     // Internes Netz und Metadaten-Dienste: gesperrt, ohne dass eine Verbindung aufgebaut wird
@@ -132,7 +135,7 @@ describe('EXT-2: Anfragen an die Adresse eines Anbieters', () => {
       expect(res.models).toEqual([]);
       expect(res.error).toMatch(/gesperrt|internen Netz/);
     }
-    expect(internal.calls.map((c) => c.url)).toEqual(['/v1/models', '/redir?/models', '/secret?/models']);
+    expect(internal.calls.map((c) => c.url)).toEqual(['/v1/models', '/redir/models', '/secret/models']);
   });
 
   it('auch Aufträge an die KI laufen über die Sperren', async () => {
@@ -530,5 +533,194 @@ describe('Nachbesserungen nach dem Review', () => {
       fs.rmSync(cwdExe, { force: true });
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('0.9: Hilfs-Assistent', () => {
+  const KI = 'ext.ai-pages.generate';
+  const ask = (question: string, cookie = t.token) => api('POST', '/api/ext/ai-pages/help', { question }, cookie);
+  const answering = () => {
+    const calls: ModelRequestInput[] = [];
+    setModelRequestForTests(async (input) => {
+      calls.push(input);
+      return { stopReason: 'end_turn', text: JSON.stringify({ answer: 'So geht das.', chapter: null }) };
+    });
+    return calls;
+  };
+
+  it('fragen darf nur, wer das Recht für die KI-Funktionen hat', async () => {
+    await start();
+    answering();
+    const plain = await user('ohne-ki@example.com', ['pages.view']);
+    expect((await ask('Wie geht das?', plain)).statusCode).toBe(403);
+    // Die Oberfläche erfährt, dass das Recht fehlt – nicht, dass die KI ausgeschaltet wäre
+    const status = (await api('GET', '/api/ext/ai-pages/help', undefined, plain)).json() as { available: boolean; allowed: boolean; reason: string };
+    expect(status).toMatchObject({ available: false, allowed: false });
+    expect(status.reason).toContain('Recht');
+    const allowed = await user('mit-ki@example.com', ['pages.view', KI]);
+    expect((await ask('Wie geht das?', allowed)).statusCode).toBe(200);
+    expect((await api('GET', '/api/ext/ai-pages/help', undefined, allowed)).json()).toMatchObject({ available: true, allowed: true });
+  });
+
+  it('je Person höchstens eine feste Zahl Fragen am Tag – mit einer freundlichen Meldung', async () => {
+    await start();
+    const calls = answering();
+    setHelpDailyLimitForTests(2);
+    const other = await user('zweite@example.com', ['pages.view', KI]);
+    expect((await ask('Eins')).statusCode).toBe(200);
+    expect((await ask('Zwei')).statusCode).toBe(200);
+    const third = await ask('Drei');
+    expect(third.statusCode).toBe(429);
+    expect(third.json()).toMatchObject({ error: 'DAILY_LIMIT' });
+    expect(third.json().message).toContain('Morgen');
+    expect(calls).toHaveLength(2);
+    // Andere fragen weiter
+    expect((await ask('Eins', other)).statusCode).toBe(200);
+  });
+
+  it('schickt einen passenden Auszug der Dokumentation statt der ganzen', async () => {
+    await start();
+    const calls = answering();
+    expect((await ask('Wie richte ich einen Passkey ein?')).statusCode).toBe(200);
+    const manual = fs.readFileSync(path.resolve(import.meta.dirname, '../../docs/referenz.md'), 'utf8');
+    expect(calls[0]!.system.length).toBeLessThan(manual.length / 2);
+    expect(calls[0]!.system).toMatch(/Passkey/);
+
+    const doc = ['# Titel', 'Einleitung', '## Medien', 'Bilder hochladen und Alternativtexte.', '## Webhooks', 'Ereignisse an andere Dienste melden.', '### Signatur', 'Jeder Webhook trägt eine Signatur.'].join('\n');
+    const part = manualExcerpt(doc, 'Wie prüfe ich die Signatur eines Webhooks?', 80);
+    expect(part).toContain('Jeder Webhook trägt eine Signatur.');
+    expect(part).not.toContain('Alternativtexte');
+  });
+});
+
+describe('0.9: Adresse eines anderen Anbieters', () => {
+  it('nur eine Adresse ohne „?“ und „#“ – Pfade werden angehängt, nicht in eine Abfrage geschoben', async () => {
+    expect(apiUrl('http://localhost:11434/v1', 'chat/completions')).toBe('http://localhost:11434/v1/chat/completions');
+    expect(apiUrl('https://api.mistral.ai/v1/', 'models')).toBe('https://api.mistral.ai/v1/models');
+    expect(() => apiUrl('http://localhost:8080/admin/delete?x=', 'models')).toThrow(GenerateError);
+    expect(() => apiUrl('http://localhost:8080/admin#', 'models')).toThrow(GenerateError);
+    expect(() => apiUrl('ftp://host/v1', 'models')).toThrow(GenerateError);
+    const base = { hasKey: false, findBin: () => null, modelName: 'm' };
+    expect((chooseAccess({ ...base, via: 'compatible', baseUrl: 'http://localhost:8080/admin/delete?' }) as { reason: string }).reason).toMatch(/„\?“/);
+    expect((chooseAccess({ ...base, via: 'compatible', baseUrl: 'http://localhost:8080/x#y' }) as { reason: string }).reason).toMatch(/„#“/);
+    const refuse = { send: () => Promise.reject(new Error('darf nicht senden')) };
+    await expect(openAiRequest({ baseUrl: 'http://127.0.0.1:9/x?', model: 'm', label: 'Der Anbieter', net: refuse })({ model: '', system: '', user: '', schema: {} })).rejects.toThrow(GenerateError);
+
+    await start();
+    const local = await serve();
+    expect((await api('PUT', '/api/admin/extensions/ai-pages/settings', { via: 'compatible', baseUrl: `${local.base}/geheim?`, model: 'm' })).statusCode).toBe(200);
+    const res = (await models({ via: 'compatible', baseUrl: `${local.base}/geheim?` })).json() as { kind: unknown; error: string };
+    expect(res.kind).toBeNull();
+    expect(res.error).toMatch(/„\?“/);
+    expect(local.calls).toEqual([]);
+  });
+});
+
+describe('0.9: Medien nur für die, die sie sehen dürfen', () => {
+  it('ohne „Medien ansehen“ bekommt die KI keine Namen und Beschreibungen vorhandener Bilder', async () => {
+    await start();
+    expect((await api('PUT', '/api/admin/extensions/ai-pages/settings', { confirm: false })).statusCode).toBe(200);
+    const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#336699"/></svg>';
+    const kontakt = await pageByPath('/kontakt');
+    const el = (await api('POST', `/api/admin/pages/${kontakt.id}/elements`, { type: 'text-image' })).json() as { id: number };
+    const calls: ModelRequestInput[] = [];
+    let reply: unknown = {};
+    setModelRequestForTests(async (input) => {
+      calls.push(input);
+      return { stopReason: 'end_turn', text: JSON.stringify(reply) };
+    });
+    // Ein vorhandenes Bild mit vertraulicher Beschreibung
+    reply = { images: [{ alt: 'Vertrauliches Motiv', format: 'quer', svg: SVG }], element: { type: 'text-image', data: { headline: 'H', image: 'bild:1', imagePosition: 'right' } } };
+    expect((await api('POST', '/api/admin/editor-actions/ai-pages/fuellen', { pageId: kontakt.id, elementId: el.id, input: 'Bild' })).statusCode).toBe(200);
+    const MOD = '/api/admin/modules/ai-pages/assistent';
+    const idle = async (cookie = t.token) => {
+      for (let i = 0; i < 300 && ((await api('GET', MOD, undefined, cookie)).json() as { view: { refresh?: number } }).view.refresh; i++) await new Promise((r) => setTimeout(r, 10));
+    };
+
+    const blind = await user('ohne-medien@example.com', ['pages.view', 'pages.edit', 'ext.ai-pages.generate']);
+    calls.length = 0;
+    reply = { element: { type: 'text-image', data: { headline: 'Neu', imagePosition: 'right' } } };
+    expect((await api('POST', '/api/admin/editor-actions/ai-pages/fuellen', { pageId: kontakt.id, elementId: el.id, input: 'kürzer' }, blind)).statusCode).toBe(200);
+    expect(calls[0]!.user).not.toContain('Vertrauliches Motiv');
+
+    calls.length = 0;
+    reply = { read: [], createImages: [], createTypes: [], createPages: [], updatePages: [], deletePages: [], done: true, summary: 'Nichts.' };
+    expect((await api('POST', `${MOD}/actions/ausfuehren`, { values: { prompt: 'Schau dich um' } }, blind)).statusCode).toBe(200);
+    await idle(blind);
+    expect(calls[0]!.user).not.toContain('Vertrauliches Motiv');
+
+    // Mit dem Recht sieht die KI das Bild weiterhin
+    calls.length = 0;
+    expect((await api('POST', `${MOD}/actions/ausfuehren`, { values: { prompt: 'Schau dich um' } })).statusCode).toBe(200);
+    await idle();
+    expect(calls[0]!.user).toContain('Vertrauliches Motiv');
+  });
+});
+
+describe('0.9: Zurücknehmen im eigenen Seitenbereich', () => {
+  it('prüft beim Zurücknehmen den heutigen Seitenbereich – nicht den beim Auftrag', async () => {
+    await start();
+    expect((await api('PUT', '/api/admin/extensions/ai-pages/settings', { confirm: false })).statusCode).toBe(200);
+    const produkte = await pageByPath('/produkte');
+    const kontakt = await pageByPath('/kontakt');
+    const perms = ['pages.view', 'pages.create', 'pages.edit', 'pages.delete', 'ext.ai-pages.generate'];
+    const roleId = ((await api('POST', '/api/admin/roles', { name: 'Bereich', permissions: perms, pageMounts: [produkte.id] })).json() as { id: number }).id;
+    expect((await api('POST', '/api/admin/users', { name: 'b', email: 'bereich@example.com', password: 'auch-geheim-456', roleIds: [roleId] })).statusCode).toBe(200);
+    const limited = await t.login('bereich@example.com', 'auch-geheim-456');
+    setModelRequestForTests(async () => ({
+      stopReason: 'end_turn',
+      text: JSON.stringify({ read: [], createImages: [], createTypes: [], updatePages: [], deletePages: [], done: true, summary: '', createPages: [{ title: 'Neu im Bereich', parent: `seite:${produkte.id}`, seoTitle: '', seoDescription: '', elements: [] }] }),
+    }));
+    const MOD = '/api/admin/modules/ai-pages/assistent';
+    expect((await api('POST', `${MOD}/actions/ausfuehren`, { values: { prompt: 'Leg an' } }, limited)).statusCode).toBe(200);
+    for (let i = 0; i < 300 && ((await api('GET', MOD, undefined, limited)).json() as { view: { refresh?: number } }).view.refresh; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(await pageByPath('/produkte/neu-im-bereich')).toBeTruthy();
+
+    // Der Bereich wechselt – die angelegte Seite liegt jetzt außerhalb
+    expect((await api('PATCH', `/api/admin/roles/${roleId}`, { name: 'Bereich', permissions: perms, pageMounts: [kontakt.id] })).statusCode).toBe(200);
+    const res = await api('POST', `${MOD}/actions/zuruecknehmen`, {}, limited);
+    expect(res.statusCode).toBe(422);
+    expect(res.json().message).toContain('Bereich');
+    expect(await pageByPath('/produkte/neu-im-bereich')).toBeTruthy();
+  });
+});
+
+describe('0.9: Claude Code und Codex in Docker', () => {
+  it('erkennt den Container – austauschbar für Tests', () => {
+    const none = { env: {}, exists: () => false, read: () => '' };
+    expect(detectContainer(none)).toBe(false);
+    expect(detectContainer({ ...none, env: { ELYSIUM_DOCKER: '1' } })).toBe(true);
+    expect(detectContainer({ ...none, exists: (f: string) => f === '/.dockerenv' })).toBe(true);
+    expect(detectContainer({ ...none, read: (f: string) => (f === '/proc/1/cgroup' ? '0::/system.slice/docker-abc.scope\n' : '') })).toBe(true);
+    expect(detectContainer({ ...none, read: (f: string) => (f === '/proc/1/cgroup' ? '0::/init.scope\n' : '') })).toBe(false);
+  });
+
+  it('sagt im Container klar, dass es dort nicht geht – ein eigenes Programm (ELYSIUM_CLAUDE_BIN) zählt trotzdem', () => {
+    const none = () => null;
+    const docker = { hasKey: false, findBin: none, findCodex: none, inContainer: true };
+    for (const via of ['claude-code', 'codex']) {
+      const reason = (chooseAccess({ ...docker, via }) as { reason: string }).reason;
+      expect(reason).toContain('in Docker nicht verfügbar');
+      expect(reason).toContain('API-Schlüssel');
+      expect(reason).not.toContain('Installiere');
+    }
+    expect((chooseAccess(docker) as { reason: string }).reason).not.toContain('installiere');
+    expect(chooseAccess({ ...docker, via: 'claude-code', findBin: () => '/opt/claude' })).toEqual({ kind: 'claude-code', bin: '/opt/claude' });
+    // Ohne Container: der bisherige Hinweis
+    expect((chooseAccess({ ...docker, inContainer: false, via: 'claude-code' }) as { reason: string }).reason).toContain('Installiere');
+  });
+
+  it('nennt der Oberfläche, welche Zugänge hier nicht gehen – eine gespeicherte Wahl bleibt lesbar', async () => {
+    await start();
+    setAccessEnvironmentForTests({ inContainer: true, findClaude: () => null, findCodex: () => null });
+    expect((await api('PUT', '/api/admin/extensions/ai-pages/settings', { via: 'claude-code' })).statusCode).toBe(200);
+    const status = (await api('GET', '/api/ext/ai-pages/help')).json() as { available: boolean; reason: string; unavailable: string[] };
+    expect(status.available).toBe(false);
+    expect(status.unavailable).toEqual(['claude-code', 'codex']);
+    expect(status.reason).toContain('in Docker nicht verfügbar');
+    setAccessEnvironmentForTests({ inContainer: true, findClaude: () => '/opt/claude', findCodex: () => null });
+    expect(((await api('GET', '/api/ext/ai-pages/help')).json() as { unavailable: string[] }).unavailable).toEqual(['codex']);
+    setAccessEnvironmentForTests({ inContainer: false, findClaude: () => null, findCodex: () => null });
+    expect(((await api('GET', '/api/ext/ai-pages/help')).json() as { unavailable: string[] }).unavailable).toEqual([]);
   });
 });

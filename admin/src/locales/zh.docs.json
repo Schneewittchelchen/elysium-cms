@@ -99,7 +99,7 @@
  "Buttons und Bilder": "按钮和图片",
  "Buttons und Textlinks zu gelöschten oder unveröffentlichten Seiten": "指向已删除或未发布页面的按钮和文字链接",
  "Claude Code": "Claude Code",
- "Claude Code und Codex werden ohne Werkzeuge und in einem leeren Ordner aufgerufen – sie liefern nur Text. Liegt ein Programm an einem ungewöhnlichen Ort, nennen `ELYSIUM_CLAUDE_BIN` bzw. `ELYSIUM_CODEX_BIN` den Pfad. Schlüssel lassen sich statt in den Einstellungen auch als `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` oder `GEMINI_API_KEY` in der Umgebung des Servers hinterlegen.": "Claude Code 和 Codex 在没有工具、且在空文件夹中被调用，只会返回文字。如果程序放在不常见的位置，可用 `ELYSIUM_CLAUDE_BIN` 或 `ELYSIUM_CODEX_BIN` 指定路径。密钥除了在设置中填写，也可以用 `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 或 `GEMINI_API_KEY` 保存在服务器环境中。",
+ "Claude Code und Codex werden ohne Werkzeuge und in einem leeren Ordner aufgerufen – sie liefern nur Text. Liegt ein Programm an einem ungewöhnlichen Ort, nennen `ELYSIUM_CLAUDE_BIN` bzw. `ELYSIUM_CODEX_BIN` den Pfad. Schlüssel lassen sich statt in den Einstellungen auch als `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` oder `GEMINI_API_KEY` in der Umgebung des Servers hinterlegen. In Docker gehen Claude Code und Codex nicht (ein auf dem Rechner installiertes Programm ist im Container nicht zu sehen) – außer in einem eigenen Image mit dem Programm und `ELYSIUM_CLAUDE_BIN` bzw. `ELYSIUM_CODEX_BIN`; die Einstellungen bieten sie dort nicht an.": "Claude Code 和 Codex 在没有工具、且在空文件夹中被调用，只会返回文字。如果程序放在不常见的位置，可用 `ELYSIUM_CLAUDE_BIN` 或 `ELYSIUM_CODEX_BIN` 指定路径。密钥除了在设置中填写，也可以用 `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 或 `GEMINI_API_KEY` 保存在服务器环境中。Claude Code 和 Codex 在 Docker 中无法使用（安装在主机上的程序在容器内不可见），除非使用包含该程序并设置了 `ELYSIUM_CLAUDE_BIN` / `ELYSIUM_CODEX_BIN` 的自有镜像；在 Docker 中，设置里不会提供这两个选项。",
  "Claude, Cursor & Co. pflegen Inhalte.": "Claude、Cursor 等工具来维护内容。",
  "Codex": "Codex",
  "Cookie nur für den Browser, nicht für Skripte; läuft nach Inaktivität ab": "Cookie 仅供浏览器使用，脚本无法读取；闲置一段时间后失效",
@@ -614,5 +614,6 @@
  "Vue mit Vite": "Vue 搭配 Vite",
  "Unter „Bausteine → Inhaltstypen“ erzeugt Elysium CMS je Typ ein **Frontend-Gerüst** für dein Framework (Nuxt, Next.js, React, Vue oder Angular), das die Felder ausgibt und für den visuellen Editor markiert.": "在“构建模块 → 内容类型”中，Elysium CMS 会为每种类型生成适用于你的框架（Nuxt、Next.js、React、Vue 或 Angular）的**组件骨架**，它会输出字段，并为可视化编辑器加上标记。",
  "Vorlage herauskopieren und starten": "复制模板并启动",
- "Zu jedem Typ erzeugt Elysium CMS TypeScript-Typen und ein Gerüst für dein Framework.": "Elysium CMS 会为每个类型生成 TypeScript 类型和适用于你的框架的组件骨架。"
+ "Zu jedem Typ erzeugt Elysium CMS TypeScript-Typen und ein Gerüst für dein Framework.": "Elysium CMS 会为每个类型生成 TypeScript 类型和适用于你的框架的组件骨架。",
+ "Jede Frage an die KI kostet beim Anbieter. Den Hilfs-Assistenten fragen deshalb nur Personen mit dem Recht „Seiten per KI anlegen und überarbeiten“, jede bis zu 50 Fragen am Tag.": "每次向 AI 提问都会在服务商处产生费用。因此只有拥有“用 AI 创建和修改页面”权限的人才能向帮助助手提问，每人每天最多 50 个问题。"
 }

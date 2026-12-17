@@ -33,10 +33,11 @@ function adopt(settings: Record<string, unknown>) {
 const errors = ref<Record<string, string>>({});
 const saving = ref(false);
 /** Worüber die KI gerade läuft – oder warum nicht (gespeicherter Stand) */
-const status = ref<{ available: boolean; via: string | null; reason: string | null } | null>(null);
+type Status = { available: boolean; via: string | null; reason: string | null; unavailable?: string[] };
+const status = ref<Status | null>(null);
 
 async function loadStatus() {
-  status.value = ext.value?.enabled ? await http.get<{ available: boolean; via: string | null; reason: string | null }>(`/api/ext/${AI_EXTENSION}/help`).catch(() => null) : null;
+  status.value = ext.value?.enabled ? await http.get<Status>(`/api/ext/${AI_EXTENSION}/help`).catch(() => null) : null;
 }
 
 onMounted(async () => {
@@ -118,7 +119,13 @@ watch(
 onBeforeUnmount(() => clearTimeout(typing));
 /** Die Felder in Gruppen; was keiner Gruppe zugeordnet ist, steht unter „Ablauf“ */
 const groups = computed(() => {
-  const fields = (ext.value?.settingsFields ?? []).filter((f) => !HIDDEN[f.key]?.(via.value));
+  // Zugänge, die auf diesem Server nicht gehen (Claude Code und Codex in Docker), stehen nicht zur Wahl –
+  // außer sie sind schon gespeichert: Dann bleibt die Wahl lesbar, und oben steht, was zu tun ist
+  const saved = (JSON.parse(baseline.value) as Record<string, unknown>).via;
+  const off = new Set((status.value?.unavailable ?? []).filter((v) => v !== saved));
+  const fields = (ext.value?.settingsFields ?? [])
+    .filter((f) => !HIDDEN[f.key]?.(via.value))
+    .map((f) => (f.key === 'via' && off.size && f.options ? { ...f, options: f.options.filter((o) => !off.has(o.value)) } : f));
   const known = new Set(GROUPS.flatMap((g) => g.keys));
   return [
     ...GROUPS.map((g) => ({ id: g.id, title: g.title, text: g.text, fields: g.keys.flatMap((k) => fields.filter((f) => f.key === k)) })),

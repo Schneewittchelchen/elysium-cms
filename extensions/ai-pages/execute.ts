@@ -89,7 +89,8 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
       pages,
       elementTypes: usableTypes(types, 'element'),
       recordTypes: caps.records ? usableTypes(types, 'record') : [],
-      images: ctx.content.media.list({ kind: 'image', limit: 40 }).map((m) => ({ id: m.id, name: m.originalName, alt: m.alt })),
+      // Namen und Beschreibungen vorhandener Bilder nur für die, die die Medien sehen dürfen
+      images: caps.mediaView ? ctx.content.media.list({ kind: 'image', limit: 40 }).map((m) => ({ id: m.id, name: m.originalName, alt: m.alt })) : [],
     };
   }
 

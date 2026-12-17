@@ -44,6 +44,8 @@ export function chooseAccess(opts: {
   modelName?: string;
   /** Adresse der Schnittstelle bei „Anderer Anbieter“ */
   baseUrl?: string;
+  /** Läuft Elysium in einem Container (Docker)? Ein auf dem Rechner installiertes Programm ist dort nicht zu sehen. */
+  inContainer?: boolean;
 }): Access {
   const no = (reason: string): Access => ({ kind: null, reason: `${reason} Das geht unter ${SETTINGS_PATH}.` });
   const via = opts.via ?? '';
@@ -56,21 +58,87 @@ export function chooseAccess(opts: {
   }
   if (via === 'compatible') {
     if (!/^https?:\/\/[^\s]+$/i.test(opts.baseUrl?.trim() ?? '')) return no('Für „Anderer Anbieter“ fehlt die Adresse der Schnittstelle (beginnt mit https:// oder http://). Trage sie ein.');
+    const problem = baseUrlProblem(opts.baseUrl ?? '');
+    if (problem) return no(problem);
     if (!opts.modelName?.trim()) return no('Für „Anderer Anbieter“ fehlt noch der Name des Modells. Trage ihn ein.');
     return { kind: 'compatible' };
   }
+  // Im Container hilft „installieren und anmelden“ nicht: Ein Programm auf dem Rechner ist dort nicht zu sehen
+  const inDocker = (name: string) => `${name} ist in Docker nicht verfügbar – bitte einen Anbieter mit API-Schlüssel wählen und den Schlüssel eintragen.`;
   if (via === 'codex') {
     const bin = opts.findCodex?.() ?? null;
-    return bin ? { kind: 'codex', bin } : no('Als Zugang zur KI ist „Codex“ gewählt, aber auf diesem Server wurde es nicht gefunden. Installiere es und melde dich an (im Terminal „codex“ starten) – oder wähle einen anderen Zugang.');
+    if (bin) return { kind: 'codex', bin };
+    return no(opts.inContainer ? inDocker('Codex') : 'Als Zugang zur KI ist „Codex“ gewählt, aber auf diesem Server wurde es nicht gefunden. Installiere es und melde dich an (im Terminal „codex“ starten) – oder wähle einen anderen Zugang.');
   }
   if (via !== 'claude-code' && opts.hasKey) return { kind: 'api' };
   const bin = opts.findBin();
   if (bin) return { kind: 'claude-code', bin };
+  if (via === 'claude-code' && opts.inContainer) return no(inDocker('Claude Code'));
   if (via === 'claude-code') return no('Als Zugang zur KI ist „Claude Code“ gewählt, aber auf diesem Server wurde es nicht gefunden. Installiere es und melde dich an (im Terminal „claude“ starten) – oder wähle einen anderen Zugang.');
   // Ohne Auswahl zählt, was auf dem Server da ist – auch Codex
   const codex = opts.findCodex?.() ?? null;
   if (codex) return { kind: 'codex', bin: codex };
+  if (opts.inContainer) return no('Es ist noch kein Zugang zur KI eingerichtet: Wähle einen Anbieter und trage seinen API-Schlüssel ein (Claude Code und Codex sind in Docker nicht verfügbar).');
   return no('Es ist noch kein Zugang zur KI eingerichtet: Wähle einen Anbieter und trage seinen API-Schlüssel ein – oder installiere auf dem Server Claude Code oder Codex.');
+}
+
+/**
+ * Läuft dieser Prozess in einem Container? Das Image von Elysium setzt ELYSIUM_DOCKER=1; sonst verraten es
+ * /.dockerenv (Docker), /run/.containerenv (Podman) oder die Kontrollgruppen von Prozess 1.
+ * Dateizugriffe und Umgebung sind für Tests austauschbar.
+ */
+export function detectContainer(
+  opts: { env?: Record<string, string | undefined>; exists?: (file: string) => boolean; read?: (file: string) => string } = {},
+): boolean {
+  const env = opts.env ?? process.env;
+  const exists = opts.exists ?? ((file: string) => fs.existsSync(file));
+  const read =
+    opts.read ??
+    ((file: string) => {
+      try {
+        return fs.readFileSync(file, 'utf8');
+      } catch {
+        return '';
+      }
+    });
+  if (env.ELYSIUM_DOCKER === '1') return true;
+  if (exists('/.dockerenv') || exists('/run/.containerenv')) return true;
+  return /docker|containerd|kubepods|libpod/i.test(read('/proc/1/cgroup'));
+}
+let containerCache: boolean | null = null;
+/** Ergebnis von `detectContainer` – ändert sich zur Laufzeit nicht */
+export const inContainer = (): boolean => (containerCache ??= detectContainer());
+
+/**
+ * Was an der Adresse eines Anbieters nicht stimmt – oder null. Erlaubt ist nur Schema, Rechner und Pfad: Mit „?“
+ * oder „#“ würde der angehängte Teil („/chat/completions“) zur Abfrage und die Adresse zeigte auf einen beliebigen
+ * Pfad des Ziels.
+ */
+function baseUrlProblem(raw: string): string | null {
+  const text = raw.trim();
+  if (text.includes('?')) return 'Die Adresse der Schnittstelle darf kein „?“ enthalten – bitte nur die Adresse bis zum Pfad eintragen, z. B. https://api.mistral.ai/v1.';
+  if (text.includes('#')) return 'Die Adresse der Schnittstelle darf kein „#“ enthalten – bitte nur die Adresse bis zum Pfad eintragen, z. B. https://api.mistral.ai/v1.';
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return 'Die Adresse der Schnittstelle ist keine gültige Adresse (beginnt mit https:// oder http://).';
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return 'Die Adresse der Schnittstelle beginnt mit https:// oder http://.';
+  if (url.username || url.password) return 'Die Adresse der Schnittstelle darf keinen Benutzernamen und kein Passwort enthalten – der Schlüssel gehört in das Feld „API-Schlüssel“.';
+  return null;
+}
+
+/**
+ * Vollständige Adresse eines Endpunkts unterhalb der Schnittstelle: `apiUrl('https://host/v1', 'models')` →
+ * https://host/v1/models. Der Pfad wird immer angehängt (nie ersetzt oder in eine Abfrage geschoben).
+ */
+export function apiUrl(base: string, endpoint: string): string {
+  const problem = baseUrlProblem(base);
+  if (problem) throw new GenerateError(`${problem} Das geht unter ${SETTINGS_PATH}.`);
+  const url = new URL(base.trim());
+  if (!url.pathname.endsWith('/')) url.pathname += '/';
+  return new URL(endpoint, url).toString();
 }
 
 /** Fehler mit einer Meldung, die der Redakteur lesen soll */
@@ -396,8 +464,9 @@ function httpError(net: Net, who: string, status: number, data: Json, model: str
  * lokale Modelle über Ollama oder LM Studio … Nicht jeder kennt jedes Antwortformat – abgelehnte werden einfacher wiederholt.
  */
 export function openAiRequest(opts: { apiKey?: string; baseUrl?: string; model: string; label: string; net: Net }): ModelRequest {
-  const url = `${(opts.baseUrl?.trim() || 'https://api.openai.com/v1').replace(/\/+$/, '')}/chat/completions`;
+  const base = opts.baseUrl?.trim() || 'https://api.openai.com/v1';
   return async ({ system, user, schema }) => {
+    const url = apiUrl(base, 'chat/completions');
     const messages = [
       { role: 'system', content: withFormat(system, schema) },
       { role: 'user', content: user },
@@ -421,8 +490,9 @@ export function openAiRequest(opts: { apiKey?: string; baseUrl?: string; model: 
 
 /** Google Gemini über die eigene Schnittstelle (Schlüssel aus Google AI Studio) */
 export function geminiRequest(opts: { apiKey: string; model: string; baseUrl?: string; net: Net }): ModelRequest {
-  const url = `${(opts.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '')}/models/${encodeURIComponent(opts.model)}:generateContent`;
+  const base = opts.baseUrl?.trim() || 'https://generativelanguage.googleapis.com/v1beta';
   return async ({ system, user, schema }) => {
+    const url = apiUrl(base, `models/${encodeURIComponent(opts.model)}:generateContent`);
     const res = await postJson(
       opts.net,
       url,
@@ -556,7 +626,7 @@ function codexModels(): ModelOption[] {
 }
 
 export async function listModels(kind: Exclude<Access['kind'], null>, opts: { apiKey?: string; baseUrl?: string; net?: Net } = {}): Promise<ModelOption[]> {
-  const base = (fallback: string) => (opts.baseUrl?.trim() || fallback).replace(/\/+$/, '');
+  const base = (fallback: string) => opts.baseUrl?.trim() || fallback;
   if (kind === 'claude-code') return MODELS;
   if (kind === 'codex') return codexModels();
   if (kind === 'api') {
@@ -577,14 +647,14 @@ export async function listModels(kind: Exclude<Access['kind'], null>, opts: { ap
   const net = opts.net;
   if (!net) throw new GenerateError('Die Modell-Liste lässt sich gerade nicht abfragen.');
   if (kind === 'gemini') {
-    const data = await getJson(net, `${base('https://generativelanguage.googleapis.com/v1beta')}/models?pageSize=200`, { 'x-goog-api-key': opts.apiKey ?? '' }, 'Google Gemini');
+    const data = await getJson(net, `${apiUrl(base('https://generativelanguage.googleapis.com/v1beta'), 'models')}?pageSize=200`, { 'x-goog-api-key': opts.apiKey ?? '' }, 'Google Gemini');
     return (Array.isArray(data.models) ? (data.models as Json[]) : [])
       .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent') && typeof m.name === 'string')
       .map((m) => ({ value: (m.name as string).replace(/^models\//, ''), label: typeof m.displayName === 'string' && m.displayName ? m.displayName : (m.name as string).replace(/^models\//, '') }))
       .slice(0, 200);
   }
   const who = kind === 'openai' ? 'OpenAI' : 'Der Anbieter';
-  const data = await getJson(net, `${base('https://api.openai.com/v1')}/models`, opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}, who);
+  const data = await getJson(net, apiUrl(base('https://api.openai.com/v1'), 'models'), opts.apiKey ? { authorization: `Bearer ${opts.apiKey}` } : {}, who);
   return (Array.isArray(data.data) ? (data.data as Json[]) : [])
     .filter((m) => typeof m.id === 'string' && !NOT_FOR_TEXT.test(m.id as string))
     .sort((a, b) => (typeof b.created === 'number' ? b.created : 0) - (typeof a.created === 'number' ? a.created : 0) || String(a.id).localeCompare(String(b.id)))

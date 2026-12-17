@@ -46,6 +46,8 @@ Without a choice, Elysium CMS uses what is set up: an entered Anthropic key firs
 
 Claude Code and Codex use the account they are signed in with, so a job counts against that account's quota. They suit local development; on a production server they are usually not signed in. With an API key, the provider bills by usage.
 
+Claude Code and Codex work only when Elysium CMS runs without Docker (or in your own image that contains the program, with `ELYSIUM_CLAUDE_BIN` / `ELYSIUM_CODEX_BIN`): a program installed on the host is not visible inside the container. In Docker the settings do not offer them and say to choose a provider with an API key instead.
+
 Instead of entering keys in the admin you can set them in the server's environment:
 
 | Variable | Purpose |
@@ -57,7 +59,7 @@ Instead of entering keys in the admin you can set them in the server's environme
 
 > **Note:** A saved key is never sent back to the browser, and it is only sent to the provider and address it was entered for. If you switch the provider or the address, enter the key again.
 
-Requests to OpenAI, Gemini and other providers go through the same guard as [webhooks](extensions.md#webhooks): no redirects, and no internal addresses in production. A model on the same machine, such as Ollama, is reachable with an address that literally says `localhost`, for example `http://localhost:11434/v1`. A model elsewhere in your internal network needs `ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true`.
+Requests to OpenAI, Gemini and other providers go through the same guard as [webhooks](extensions.md#webhooks): no redirects, and no internal addresses in production. A model on the same machine, such as Ollama, is reachable with an address that literally says `localhost`, for example `http://localhost:11434/v1`. A model elsewhere in your internal network needs `ELYSIUM_WEBHOOKS_ALLOW_PRIVATE=true`. The address of another provider is the address of its interface up to the path, without `?` or `#`; Elysium CMS appends `/chat/completions` and `/models` to it.
 
 With providers other than Claude, the answer format is not guaranteed; small models more often produce answers the assistant cannot read.
 
@@ -129,17 +131,19 @@ New translations are drafts. The address of a translation that is already publis
 
 ## The AI has your rights
 
-The assistant can do only what the signed-in person may do. Besides the AI permission and "Edit pages & content", each action needs its own permission: "Create pages", "Delete pages", "Upload & delete media", "Manage content types" or "Create, edit & delete records". Page areas apply: the AI only sees and changes pages in the person's area. Every change is checked like an entry in the admin; whatever breaks the rules of its content type is left out.
+The assistant can do only what the signed-in person may do. Besides the AI permission and "Edit pages & content", each action needs its own permission: "Create pages", "Delete pages", "Upload & delete media", "Manage content types" or "Create, edit & delete records". Page areas apply: the AI only sees and changes pages in the person's area. Undoing a job checks the area as it is now: if a page the job touched has since moved outside the person's area, someone who may work there has to undo it. Every change is checked like an entry in the admin; whatever breaks the rules of its content type is left out.
 
 ## What is sent to the provider
 
-The job, the page tree, the content of the pages the AI asked to read, file names and descriptions of images, and the description of your content types. No user data, no records, no files.
+The job, the page tree, the content of the pages the AI asked to read, file names and descriptions of images (only for people with "View media"), and the description of your content types. No user data, no records, no files.
 
 Claude Code and Codex are called only as text generators: without tools, without your personal settings, in an empty folder. They cannot read, write or run anything. The AI itself runs nothing either: it answers with actions in a fixed format, and the extension checks and carries out each one, in up to six steps per job.
 
 ## The help assistant
 
 Under **Info → Help assistant**, people ask in their own words how something works ("How do I publish a page?"). It answers from the project's reference documentation, knows the permissions of the person asking, and points to the matching chapter of the built-in documentation. It sees no content and changes nothing. It uses the same access as the page assistant; when the AI features are off, the page says what to do.
+
+Every question costs the provider's usage, so asking needs the AI permission ("Create and revise pages with AI"), and each person can ask up to 50 questions a day. With each question only the sections of the reference that match it are sent, not the whole reference.
 
 ## For agents outside the admin
 
