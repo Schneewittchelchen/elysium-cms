@@ -1902,5 +1902,10 @@
  "Angular": "Angular",
  "Dafür fehlt dir ein Recht": "Te falta un permiso para esto",
  "Seite {0} von {1}": "Página {0} de {1}",
- "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "Ajustes: también necesitas los permisos de esta extensión."
+ "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "Ajustes: también necesitas los permisos de esta extensión.",
+ "Beim Abmelden gehen deine ungespeicherten Änderungen verloren. Trotzdem abmelden?": "Si cierras sesión, se perderán tus cambios sin guardar. ¿Cerrar sesión de todos modos?",
+ "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "El servidor funciona detrás de un proxy en el que no confía: quien lo administre debe establecer ELYSIUM_TRUST_PROXY.",
+ "Deshalb können das nur Administratoren.": "Por eso solo pueden hacerlo los administradores.",
+ "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "El límite de intentos de acceso se aplica ahora mismo a todos los visitantes en conjunto.",
+ "Mehr dazu": "Más información"
 }

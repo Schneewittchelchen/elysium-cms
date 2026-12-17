@@ -17,7 +17,7 @@
  "**KI-Funktionen:** ein Schalter für alles, was mit KI arbeitet – Seiten-Assistent, Hilfs-Assistent, „Mit KI füllen“ und „Mit KI übersetzen“.": "**AI 功能：**一个总开关，控制所有使用 AI 的功能：页面助手、帮助助手、“用 AI 填充”和“用 AI 翻译”。",
  "**Kennzahlen** für 7, 30 oder 90 Tage oder 12 Monate, jeweils mit dem Vergleich zum Zeitraum davor: Besucher, Aufrufe, Seiten je Besuch, Anteil der Besuche mit nur einer Seite, Dauer je Besuch.": "**关键数据**可选 7 天、30 天、90 天或 12 个月，并分别与之前的同等时间段对比：访客、访问量、每次访问的页面数、只看一个页面的访问占比、每次访问时长。",
  "**Kommentare** zur Seite oder zu einem Element, zum Abhaken.": "针对页面或某个元素的**评论**，可勾选完成。",
- "**Manuell**: Unter „Weiterleitungen“ ergänzt du eigene – auf eine Seite oder eine fremde Adresse.": "**手动**：在“重定向”中添加你自己的重定向，指向某个页面或外部地址。",
+ "**Manuell**: Unter „Weiterleitungen“ ergänzt du eigene – auf eine Seite oder eine fremde Adresse. Wer nur einen Seitenbereich hat, leitet nur auf Seiten darin weiter.": "**手动**：在“重定向”中添加你自己的重定向，指向某个页面或外部地址。只拥有页面范围的人，只能重定向到该范围内的页面。",
  "**Modell:** eine Auswahl aus der Liste, die der Anbieter selbst liefert. Sie lädt neu, sobald du Zugang oder Schlüssel änderst.": "**模型：**从服务提供方自己提供的列表中选择。更改访问方式或密钥后，列表会重新加载。",
  "**Pflegen:** Bausteine → Globale Blöcke. „Vom Block lösen“ am Element macht daraus wieder ein gewöhnliches Element mit demselben Inhalt.": "**维护：**构建模块→全局区块。元素上的“从区块解除”会把它变回内容相同的普通元素。",
  "**Pflichtfeld** – ohne Wert lässt sich nicht speichern.": "**必填字段**：没有值就无法保存。",
@@ -441,7 +441,7 @@
  "`<img>` wird am Dateinamen seinem Bild-Feld zugeordnet": "`<img>` 根据文件名对应到它的图片字段",
  "`GET /page/<pfad>` liefert Seite, Elemente und Navigation in einem Abruf.": "`GET /page/<pfad>` 一次请求即可返回页面、元素和导航。",
  "`ELYSIUM_PUBLIC_URL` auf die öffentliche Adresse setzen.": "将 `ELYSIUM_PUBLIC_URL` 设置为公开地址。",
- "`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen.": "设置 `ELYSIUM_TRUST_PROXY=loopback`，并让代理用访客的真实地址填写 `X-Forwarded-For`。否则登录限速会把所有访客算作一个人。",
+ "`ELYSIUM_TRUST_PROXY=loopback` setzen und den Proxy `X-Forwarded-For` mit der echten Adresse des Besuchers füllen lassen. Sonst zählt die Anmelde-Bremse alle Besucher als einen. Bemerkt der Server einen Proxy, dem er nicht vertraut, zeigt die Übersicht allen, die Einstellungen verwalten, einen Hinweis. Mit Docker kommt der Proxy aus dem Container-Netz – dort `ELYSIUM_TRUST_PROXY=true`.": "设置 `ELYSIUM_TRUST_PROXY=loopback`，并让代理用访客的真实地址填写 `X-Forwarded-For`。否则登录限速会把所有访客算作一个人。如果服务器发现了一个它不信任的代理，概览会向所有管理设置的人显示提示。使用 Docker 时，代理来自容器网络——此时设置 `ELYSIUM_TRUST_PROXY=true`。",
  "`ELYSIUM_TRUST_PROXY` setzen, damit die Adressen der Besucher stimmen.": "设置 `ELYSIUM_TRUST_PROXY`，这样访客地址才会正确。",
  "`elysium.onUpdate` fehlt": "缺少 `elysium.onUpdate`",
  "`p` ist der Pfad der Seite. Freiwillig: `r` (Rechnername, von dem der Besuch kam), `w` (Breite des Fensters – daraus wird die Geräteart) und `c` (Name der Kampagne). Ein Ereignis schickt stattdessen nur `{ \"e\": \"Name\" }`. Die Antwort ist immer `204`, egal ob gezählt wurde.": "`p` 是页面路径。可选项：`r`（访客来源的主机名）、`w`（窗口宽度，据此判断设备类型）和 `c`（营销活动名称）。事件则只发送 `{ \"e\": \"Name\" }`。无论是否被统计，响应始终是 `204`。",
@@ -545,7 +545,7 @@
  "Ist eine neue Version da, zeigt die Seitenleiste einen Punkt an **Einstellungen** und die Übersicht einen Hinweis.": "有新版本时，侧边栏的 **设置** 旁会显示一个圆点，概览页会显示提示。",
  "Nachgesehen wird höchstens einmal am Tag bei GitHub – ohne Daten deiner Installation. `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.": "最多每天在 GitHub 上检查一次——不会发送你的安装信息。`ELYSIUM_UPDATE_CHECK=false` 可关闭此功能。",
  "npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start": "npm run cli -- update --check      # 有新版本吗？\nnpm run cli -- update              # 准备更新（先停止服务器），然后运行 npm start\nnpm run cli -- update --rollback   # 准备退回，然后运行 npm start",
- "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück.": "如果新版本无法启动，会自动恢复之前的版本——连同内容。你也可以通过 **返回 …** 自行恢复之前的版本。",
+ "Startet die neue Version nicht, kommt die bisherige automatisch zurück – samt Inhalten. Mit **Zurück zu …** holst du die vorherige Version auch selbst zurück. Muss dabei die Sicherung von vor dem Update zurück, können das nur Administratoren.": "如果新版本无法启动，会自动恢复之前的版本——连同内容。你也可以通过 **返回 …** 自行恢复之前的版本。如果需要同时恢复更新前的备份，则只有管理员才能操作。",
  "Unter **Einstellungen → Update** mit einem Klick.": "在 **设置 → 更新** 中一键完成。",
  "Unter **Einstellungen → Update** steht, was neu ist. Bringt die Version größere Änderungen mit, bestätigst du, dass du die Hinweise gelesen hast.": "**设置 → 更新** 中会列出新内容。如果该版本包含较大的变更，你需要确认已阅读相关说明。",
  "Zum Schluss startet Elysium CMS neu und ist etwa eine Minute nicht erreichbar. Speichern ist nur für einige Sekunden gesperrt.": "最后 Elysium CMS 会重新启动，大约一分钟内无法访问。只有几秒钟无法保存。",
@@ -615,5 +615,9 @@
  "Unter „Bausteine → Inhaltstypen“ erzeugt Elysium CMS je Typ ein **Frontend-Gerüst** für dein Framework (Nuxt, Next.js, React, Vue oder Angular), das die Felder ausgibt und für den visuellen Editor markiert.": "在“构建模块 → 内容类型”中，Elysium CMS 会为每种类型生成适用于你的框架（Nuxt、Next.js、React、Vue 或 Angular）的**组件骨架**，它会输出字段，并为可视化编辑器加上标记。",
  "Vorlage herauskopieren und starten": "复制模板并启动",
  "Zu jedem Typ erzeugt Elysium CMS TypeScript-Typen und ein Gerüst für dein Framework.": "Elysium CMS 会为每个类型生成 TypeScript 类型和适用于你的框架的组件骨架。",
- "Jede Frage an die KI kostet beim Anbieter. Den Hilfs-Assistenten fragen deshalb nur Personen mit dem Recht „Seiten per KI anlegen und überarbeiten“, jede bis zu 50 Fragen am Tag.": "每次向 AI 提问都会在服务商处产生费用。因此只有拥有“用 AI 创建和修改页面”权限的人才能向帮助助手提问，每人每天最多 50 个问题。"
+ "Jede Frage an die KI kostet beim Anbieter. Den Hilfs-Assistenten fragen deshalb nur Personen mit dem Recht „Seiten per KI anlegen und überarbeiten“, jede bis zu 50 Fragen am Tag.": "每次向 AI 提问都会在服务商处产生费用。因此只有拥有“用 AI 创建和修改页面”权限的人才能向帮助助手提问，每人每天最多 50 个问题。",
+ "Der Port ist dort nur auf dem Rechner selbst erreichbar (`127.0.0.1:4000:4000`) – für einen Proxy auf demselben Rechner. Sollen andere Rechner ohne Proxy darauf zugreifen, etwa im Heimnetz, die Zeile auf `\"4000:4000\"` ändern.": "在这里，端口只能从本机访问（`127.0.0.1:4000:4000`）——适用于同一台机器上的代理。如果其他电脑需要不经代理访问，例如在家庭网络中，请把这一行改为 `\"4000:4000\"`。",
+ "Jedes Update ist signiert. Elysium CMS setzt nur ein, was sich als echtes Update von Elysium CMS bestätigen lässt – sonst bricht es ab, und es wurde nichts verändert.": "每个更新都带有签名。Elysium CMS 只会安装能够确认为 Elysium CMS 真实更新的内容——否则会中止，不会做任何更改。",
+ "Sicherungen wie Passwörter aufbewahren: Die Datenbank darin enthält alles, was im Backend eingetragen ist, im Klartext – das Passwort des Mail-Servers, KI-Schlüssel und die Geheimnisse von Webhooks. Schlüssel aus Umgebungsvariablen stehen nicht darin.": "请像保管密码一样保管备份：其中的数据库以明文包含后台中填写的所有内容——邮件服务器密码、AI 密钥和 Webhook 密钥。来自环境变量的密钥不包含在内。",
+ "Umgebungen sind kein Schutz: Wer den Namen kennt (etwa „Staging“), kann solche Seiten abrufen. Vertrauliches bleibt besser ein Entwurf.": "环境并不是一种保护：知道名称（例如“Staging”）的人就能打开这些页面。机密内容最好保留为草稿。"
 }

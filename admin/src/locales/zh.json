@@ -1902,5 +1902,10 @@
  "Angular": "Angular",
  "Dafür fehlt dir ein Recht": "你缺少相应的权限",
  "Seite {0} von {1}": "第 {0} 页，共 {1} 页",
- "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "设置：你还需要此扩展的权限。"
+ "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "设置：你还需要此扩展的权限。",
+ "Beim Abmelden gehen deine ungespeicherten Änderungen verloren. Trotzdem abmelden?": "退出登录后，未保存的更改将会丢失。仍要退出登录吗？",
+ "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "服务器运行在一个它不信任的代理之后——请由服务器的维护者设置 ELYSIUM_TRUST_PROXY。",
+ "Deshalb können das nur Administratoren.": "因此只有管理员才能执行此操作。",
+ "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "登录限速目前对所有访客合并计算。",
+ "Mehr dazu": "了解更多"
 }

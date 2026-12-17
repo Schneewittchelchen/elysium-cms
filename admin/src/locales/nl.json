@@ -1902,5 +1902,10 @@
  "Angular": "Angular",
  "Dafür fehlt dir ein Recht": "Je mist hiervoor een recht",
  "Seite {0} von {1}": "Pagina {0} van {1}",
- "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "Instellingen: je hebt ook de rechten van deze extensie nodig."
+ "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "Instellingen: je hebt ook de rechten van deze extensie nodig.",
+ "Beim Abmelden gehen deine ungespeicherten Änderungen verloren. Trotzdem abmelden?": "Bij het afmelden gaan je niet-opgeslagen wijzigingen verloren. Toch afmelden?",
+ "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "De server draait achter een proxy die hij niet vertrouwt – wie de server beheert, zet ELYSIUM_TRUST_PROXY.",
+ "Deshalb können das nur Administratoren.": "Daarom kunnen alleen beheerders dit.",
+ "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "De inlogrem geldt op dit moment voor alle bezoekers samen.",
+ "Mehr dazu": "Meer hierover"
 }

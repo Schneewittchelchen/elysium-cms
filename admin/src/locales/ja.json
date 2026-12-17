@@ -1902,5 +1902,10 @@
  "Angular": "Angular",
  "Dafür fehlt dir ein Recht": "この操作に必要な権限がありません",
  "Seite {0} von {1}": "{1} ページ中 {0} ページ目",
- "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "設定：この拡張機能の権限も必要です。"
+ "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "設定：この拡張機能の権限も必要です。",
+ "Beim Abmelden gehen deine ungespeicherten Änderungen verloren. Trotzdem abmelden?": "ログアウトすると、保存されていない変更は失われます。それでもログアウトしますか？",
+ "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "サーバーは信頼していないプロキシの内側で動いています。サーバーの管理者が ELYSIUM_TRUST_PROXY を設定してください。",
+ "Deshalb können das nur Administratoren.": "そのため、これを行えるのは管理者だけです。",
+ "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "ログイン制限は現在、すべての訪問者にまとめて適用されています。",
+ "Mehr dazu": "詳しく見る"
 }

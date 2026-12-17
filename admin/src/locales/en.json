@@ -1902,5 +1902,10 @@
  "Angular": "Angular",
  "Dafür fehlt dir ein Recht": "You lack a permission for this",
  "Seite {0} von {1}": "Page {0} of {1}",
- "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "Settings: you also need the permissions of this extension."
+ "Einstellungen: Dafür brauchst du auch die Rechte dieser Extension.": "Settings: you also need the permissions of this extension.",
+ "Beim Abmelden gehen deine ungespeicherten Änderungen verloren. Trotzdem abmelden?": "If you log out, your unsaved changes will be lost. Log out anyway?",
+ "Der Server läuft hinter einem Proxy, dem er nicht vertraut – wer ihn betreut, setzt ELYSIUM_TRUST_PROXY.": "The server is running behind a proxy it doesn’t trust – whoever maintains the server sets ELYSIUM_TRUST_PROXY.",
+ "Deshalb können das nur Administratoren.": "That’s why only administrators can do this.",
+ "Die Anmelde-Bremse gilt gerade für alle Besucher gemeinsam.": "The login throttle currently applies to all visitors together.",
+ "Mehr dazu": "Learn more"
 }
