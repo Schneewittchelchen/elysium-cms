@@ -89,7 +89,7 @@ The update page shows this instead of the button. Elysium CMS recognises a sourc
 You can put your installation under Git yourself, for example to version your own extensions. That is not a clone of the source: it updates with one click like any other installation. The update changes program files, so commit them afterwards.
 
 - **Coming from 0.8:** version 0.8 still treats every folder with `.git` as a source checkout and shows `git pull` instead of the button – and the check is done by the running version. For this one update, move the `.git` folder out of the installation (`mv .git ../my-site.git`), update with one click, then move it back (`mv ../my-site.git .git`) and commit.
-- **The admin interface is prebuilt** in `admin/dist`, which the shipped `.gitignore` leaves out. Add the line `!admin/dist/` to your `.gitignore` if a fresh clone of your repository should run without `npm run build`. The update never replaces a `.gitignore` you already have.
+- **The admin interface is prebuilt** in `admin/dist`, which the shipped `.gitignore` leaves out. Add the line `!admin/dist/` to your `.gitignore` if a fresh clone of your repository should run without `npm run build`. The update never replaces a `.gitignore` you already have, and going back to the previous version keeps a `.gitignore` you have changed since the update.
 - **On Windows**, switch off line-ending conversion for this repository (`git config core.autocrlf false`). Otherwise Git rewrites the program files and the update page lists all of them as changed by hand.
 
 ## Things to know

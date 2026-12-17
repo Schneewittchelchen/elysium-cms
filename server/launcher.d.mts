@@ -29,6 +29,8 @@ export type SwapRecord = {
   installed: string[];
   modulesOld: string[];
   modulesNew: string[];
+  /** SHA-256 neu angelegter Dateien, die danach dem Nutzer gehören (`.gitignore`) – eine Rückkehr entfernt sie nur unverändert */
+  owned?: Record<string, string | null>;
 };
 
 export type RunOptions = {

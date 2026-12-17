@@ -19,6 +19,7 @@
  * unterbrochener).
  */
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -217,6 +218,16 @@ const inModules = (rel) => rel.split('/').includes('node_modules');
 /** Gehört dem Nutzer, sobald es sie gibt: eigene Regeln (z. B. „secrets/“) bleiben, die mitgelieferte kommt nur, wenn keine da ist */
 const ownedOnceThere = (rel) => rel === '.gitignore';
 
+/** SHA-256 einer Datei – oder null, wenn es keine lesbare Datei ist */
+function hashFile(file) {
+  try {
+    if (!exists(file)?.isFile()) return null;
+    return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  } catch {
+    return null;
+  }
+}
+
 /** Verschieben; über Laufwerksgrenzen kopieren. Unter Windows kurz nachfassen, wenn ein Virenscanner die Datei hält. */
 function move(from, to) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -359,7 +370,11 @@ export function swap(root, handover, env = process.env) {
   const modulesOld = [...candidates].filter((rel) => !guard(rel) && exists(path.join(root, rel))?.isDirectory());
   const modulesNew = tree.modules.filter((rel) => candidates.has(rel) && !guard(rel));
 
-  const record = { version: handover.version, previousVersion: handover.previousVersion ?? null, state: 'swapping', moved, installed, modulesOld, modulesNew };
+  // Neu angelegte Dateien, die danach dem Nutzer gehören (.gitignore): Inhalt merken – eine Rückkehr nimmt sie nur
+  // wieder weg, solange sie unverändert sind
+  const owned = {};
+  for (const rel of installed) if (ownedOnceThere(rel)) owned[rel] = hashFile(path.join(staged, rel));
+  const record = { version: handover.version, previousVersion: handover.previousVersion ?? null, state: 'swapping', moved, installed, modulesOld, modulesNew, owned };
   remove(previous);
   fs.mkdirSync(previous, { recursive: true });
   writeJson(path.join(previous, RECORD), record);
@@ -394,9 +409,12 @@ export function restoreFiles(root, env = process.env) {
   const kept = (rel) => exists(path.join(previous, rel)) !== null;
   const moved = new Set(record.moved);
   const modulesOld = new Set(record.modulesOld);
+  const owned = raw.owned && typeof raw.owned === 'object' ? raw.owned : {};
 
   for (const rel of record.installed) {
     if (moved.has(rel) && !kept(rel)) continue;
+    // Vom Update neu angelegt und seitdem geändert (oder ohne gemerkten Inhalt): gehört jetzt dem Nutzer, bleibt liegen
+    if (ownedOnceThere(rel) && !moved.has(rel) && (typeof owned[rel] !== 'string' || hashFile(path.join(root, rel)) !== owned[rel])) continue;
     remove(path.join(root, rel));
     pruneEmptyDirs(root, rel);
   }

@@ -357,6 +357,22 @@ describe('Wächter: Dateien tauschen', () => {
     expect(read(path.join(none.root, '.gitignore'))).toBe('node_modules\ndata/\n');
   });
 
+  it('Rückkehr: eine vom Update angelegte .gitignore bleibt, wenn sie seitdem geändert wurde – unverändert verschwindet sie', () => {
+    for (const edited of [true, false]) {
+      const { root, files } = oldProject();
+      const staged = stagedProject(root);
+      write(path.join(staged, '.gitignore'), 'node_modules\ndata/\n');
+      const before = hashTree(root, ['data']);
+      swap(root, { mode: 'update', version: '0.6.0', staged, files, previousVersion: '0.5.0' }, {});
+      expect(read(path.join(root, '.gitignore'))).toBe('node_modules\ndata/\n');
+      if (edited) write(path.join(root, '.gitignore'), 'node_modules\ndata/\nsecrets/\n');
+
+      restorePrevious(root, {});
+      if (edited) expect(read(path.join(root, '.gitignore'))).toBe('node_modules\ndata/\nsecrets/\n');
+      else expect(hashTree(root, ['data'])).toEqual(before);
+    }
+  });
+
   it('nimmt PORT/HOST aus Umgebung bzw. .env wie der Server', () => {
     const root = tmp();
     expect(serverUrl(root, {})).toBe('http://127.0.0.1:4000');
