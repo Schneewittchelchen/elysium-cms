@@ -30,33 +30,33 @@ describe('Hilfs-Assistent', () => {
   it('beantwortet eine Frage aus der Dokumentation und nennt das passende Kapitel', async () => {
     await setup();
     const seen = fakeModel({ answer: 'Unter **Seiten** auf „Veröffentlichen“ klicken.', chapter: 'redaktion' });
-    expect((await api('GET', HELP)).json()).toEqual({ available: true, via: 'Test', reason: null });
+    expect((await api('GET', HELP)).json()).toMatchObject({ available: true, allowed: true, via: 'Test', reason: null });
 
     const res = await api('POST', HELP, { question: '  Wie veröffentliche ich eine Seite?  ', history: [{ role: 'user', text: 'Hallo' }, { role: 'assistant', text: 'Hallo! Wobei kann ich helfen?' }] });
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toEqual({ answer: 'Unter **Seiten** auf „Veröffentlichen“ klicken.', chapter: 'redaktion' });
 
-    // Das Modell bekommt die Dokumentation, die Eckdaten der Installation, den Verlauf und die Frage
+    // Das Modell bekommt den passenden Auszug der Dokumentation, die Eckdaten der Installation, den Verlauf und die Frage
     expect(seen).toHaveLength(1);
     expect(seen[0]!.system).toContain('<dokumentation>');
-    expect(seen[0]!.system).toContain('Delivery-API'); // aus der README
+    expect(seen[0]!.system).toContain('Veröffentlichen'); // aus der Referenz, passend zur Frage
     expect(seen[0]!.user).toContain('Rechte: alle');
     expect(seen[0]!.user).toContain('Antwort: Hallo! Wobei kann ich helfen?');
     expect(seen[0]!.user.endsWith('Frage: Wie veröffentliche ich eine Seite?')).toBe(true);
     expect(seen[0]!.schema).toMatchObject({ required: ['answer', 'chapter'], additionalProperties: false });
   });
 
-  it('steht allen Angemeldeten offen – und sagt dem Modell, was die Person darf', async () => {
+  it('steht allen mit dem Recht der KI-Funktionen offen – und sagt dem Modell, was die Person darf', async () => {
     await setup();
     const seen = fakeModel({ answer: 'Dafür fehlt dir das Recht.', chapter: null });
-    const roleId = ((await api('POST', '/api/admin/roles', { name: 'Nur lesen', permissions: ['pages.view'], pageMounts: [] })).json() as { id: number }).id;
+    const roleId = ((await api('POST', '/api/admin/roles', { name: 'Nur lesen', permissions: ['pages.view', 'ext.ai-pages.generate'], pageMounts: [] })).json() as { id: number }).id;
     await api('POST', '/api/admin/users', { name: 'Rita', email: 'rita@example.com', password: 'auch-geheim-456', roleIds: [roleId] });
     const rita = await t.login('rita@example.com', 'auch-geheim-456');
 
     const res = await api('POST', HELP, { question: 'Wie lege ich einen Benutzer an?' }, rita);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toEqual({ answer: 'Dafür fehlt dir das Recht.', chapter: null });
-    expect(seen[0]!.user).toContain('Rollen: Nur lesen; Rechte: pages.view');
+    expect(seen[0]!.user).toMatch(/Rollen: Nur lesen; Rechte: (ext.ai-pages.generate, pages.view|pages.view, ext.ai-pages.generate)/);
     // Geheimes gehört nicht in die Anfrage
     expect(`${seen[0]!.system}${seen[0]!.user}`).not.toMatch(/auch-geheim|rita@example\.com|password_hash/);
 

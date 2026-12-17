@@ -1,5 +1,5 @@
 import { defineExtension, type ModuleBlock } from '@elysium/server/extension';
-import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, listModels, openAiRequest, type ModelRequest, type Net } from './access';
+import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, inContainer, listModels, openAiRequest, type ModelRequest, type Net } from './access';
 import { registerHelp } from './help';
 import { runAgent, type Capabilities } from './agent';
 import { createExecutor } from './execute';
@@ -26,6 +26,14 @@ let requestOverride: ModelRequest | null = null;
 export function setModelRequestForTests(request: ModelRequest | null) {
   requestOverride = request;
 }
+
+/** Für Tests: Container-Erkennung und Programmsuche ersetzen */
+let environmentOverride: { inContainer: boolean; findClaude: () => string | null; findCodex: () => string | null } | null = null;
+export function setAccessEnvironmentForTests(environment: typeof environmentOverride) {
+  environmentOverride = environment;
+}
+/** Wo Claude Code und Codex gesucht werden – und ob Elysium in einem Container läuft */
+const environment = () => environmentOverride ?? { inContainer: inContainer(), findClaude: findClaudeCode, findCodex };
 
 const shorten = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 const STATUS: Record<RunStatus, string> = {
@@ -113,7 +121,8 @@ export default defineExtension({
     const net = makeNet(true);
     const chosen = () => {
       const { via, apiKey, model, baseUrl } = settings();
-      return chooseAccess({ via, hasKey: !!(apiKey?.trim() || envKey(via ?? '')), findBin: findClaudeCode, findCodex, modelName: model, baseUrl });
+      const env = environment();
+      return chooseAccess({ via, hasKey: !!(apiKey?.trim() || envKey(via ?? '')), findBin: env.findClaude, findCodex: env.findCodex, inContainer: env.inContainer, modelName: model, baseUrl });
     };
     const access = (): { label: string; request: ModelRequest } | null => {
       if (requestOverride) return { label: 'Test', request: requestOverride };
@@ -142,6 +151,16 @@ export default defineExtension({
     const noAccess = (): string => {
       const choice = chosen();
       return choice.kind === null ? choice.reason : '';
+    };
+    /**
+     * Zugänge, die auf diesem Server nicht gehen können: Claude Code und Codex in einem Container, wenn das Programm
+     * dort nicht zu finden ist (ein eigenes Image mit ELYSIUM_CLAUDE_BIN / ELYSIUM_CODEX_BIN zählt). Die Einstellungen
+     * bieten sie dann nicht mehr an – eine schon gespeicherte Wahl bleibt mit ihrer Meldung lesbar.
+     */
+    const unavailable = (): string[] => {
+      const env = environment();
+      if (!env.inContainer) return [];
+      return [...(env.findClaude() ? [] : ['claude-code']), ...(env.findCodex() ? [] : ['codex'])];
     };
 
     async function produce(run: Run, job: { userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean; prompt?: string; material?: string; note?: string }) {
@@ -354,6 +373,7 @@ export default defineExtension({
             images: user.can('media.manage'),
             types: user.can('contentTypes.manage'),
             records: user.can('records.edit'),
+            mediaView: user.can('media.view'),
           };
           const confirm = settings().confirm !== false;
           const run = store.create(user.id, user.name, String(values.prompt ?? '').trim());
@@ -383,6 +403,7 @@ export default defineExtension({
             images: user.can('media.manage'),
             types: user.can('contentTypes.manage'),
             records: false,
+            mediaView: user.can('media.view'),
           };
           const confirm = settings().confirm !== false;
           const run = store.create(user.id, user.name, `Website übernehmen: ${shorten(url, 200)} (bis zu ${limit} Seiten)`);
@@ -488,6 +509,10 @@ export default defineExtension({
             };
             const missing = [...new Set(run.journal.map((e) => needed[e.t]).filter((p): p is string => !!p))].filter((p) => !user.can(p));
             if (missing.length) throw ctx.reject('Zum Zurücknehmen fehlen dir Rechte, die dabei gebraucht werden (z. B. Seiten löschen, Medien oder Inhaltstypen verwalten).');
+            // Der Seitenbereich gilt, wie er heute ist: Liegt eine betroffene Seite inzwischen außerhalb, bleibt der Auftrag stehen
+            if (journalPages(run.journal).some((id) => !user.pageAllowed(id))) {
+              throw ctx.reject('Dieser Auftrag hat Seiten geändert, die inzwischen außerhalb deines Bereichs liegen. Zurücknehmen kann ihn jemand, der dort arbeiten darf.');
+            }
             // Titel und SEO-Angaben wirken bei veröffentlichten Seiten sofort – zurücksetzen darf sie dort nur, wer veröffentlichen darf
             const live = run.journal.some((e) => e.t === 'page.update' && ctx.content.pages.get(e.id)?.status === 'published');
             if (live && !user.can('pages.publish')) throw ctx.reject('Dieser Auftrag hat Titel oder SEO-Angaben einer Seite geändert, die inzwischen veröffentlicht ist. Dort wirkt das Zurücknehmen sofort – das darf nur, wer veröffentlichen darf.');
@@ -537,7 +562,8 @@ export default defineExtension({
         const savedTarget = same(via, saved.via) && (via !== 'compatible' || savedAddress);
         const apiKey = typed || (savedTarget ? saved.apiKey?.trim() : '') || envKey(via) || undefined;
         // Ein Modell muss für die Liste noch nicht gewählt sein
-        const choice = chooseAccess({ via, hasKey: !!apiKey, findBin: findClaudeCode, findCodex, modelName: '-', baseUrl });
+        const env = environment();
+        const choice = chooseAccess({ via, hasKey: !!apiKey, findBin: env.findClaude, findCodex: env.findCodex, inContainer: env.inContainer, modelName: '-', baseUrl });
         if (choice.kind === null) return { kind: null, models: [], error: choice.reason };
         try {
           return { kind: choice.kind, models: await listModels(choice.kind, { apiKey, baseUrl: choice.kind === 'compatible' ? baseUrl : undefined, net: makeNet(savedAddress) }), error: null };
@@ -565,9 +591,11 @@ export default defineExtension({
       });
     });
 
-    // Hilfs-Assistent (Menü „Infos“): beantwortet Fragen zum Backend – über denselben Zugang, für alle Angemeldeten
+    // Hilfs-Assistent (Menü „Infos“): beantwortet Fragen zum Backend – über denselben Zugang, mit dem Recht der KI-Funktionen
     registerHelp(ctx, {
+      permission,
       access,
+      unavailable,
       noAccess,
       model: () => settings().model?.trim() ?? '',
     });
@@ -588,6 +616,29 @@ export default defineExtension({
         store.save(run);
       },
     });
+
+    /**
+     * Seiten, die das Zurücknehmen eines Auftrags berührt – soweit es sie noch gibt (bei gelöschten Seiten die Seite,
+     * unter der sie wiederhergestellt würden). `null` steht für die oberste Ebene.
+     */
+    function journalPages(journal: Run['journal']): (number | null)[] {
+      const pageOfElement = (id: number) => (ctx.db.prepare('SELECT page_id FROM content_elements WHERE id = ?').get(id) as { page_id: number } | undefined)?.page_id;
+      const ids: (number | null | undefined)[] = [];
+      for (const e of journal) {
+        if (e.t === 'page.create' || e.t === 'page.update') ids.push(ctx.content.pages.get(e.id) ? e.id : undefined);
+        else if (e.t === 'page.delete') ids.push(trashParent(e.trashId));
+        else if (e.t === 'element.create' || e.t === 'element.update') ids.push(pageOfElement(e.id));
+        else if (e.t === 'element.reset' || e.t === 'element.delete') ids.push(Number(e.snapshot.row.page_id));
+        else if (e.t === 'order') ids.push(ctx.content.pages.get(e.pageId) ? e.pageId : undefined);
+      }
+      return [...new Set(ids.filter((id): id is number | null => id !== undefined && !Number.isNaN(id)))];
+    }
+    /** Wohin eine gelöschte Seite zurückkäme: an ihren alten Platz, gibt es den nicht mehr, auf die oberste Ebene */
+    function trashParent(trashId: number): number | null | undefined {
+      const row = ctx.db.prepare('SELECT parent_id FROM trash WHERE id = ?').get(trashId) as { parent_id: number | null } | undefined;
+      if (!row) return undefined; // schon wiederhergestellt oder endgültig gelöscht
+      return row.parent_id !== null && ctx.content.pages.get(row.parent_id) ? row.parent_id : null;
+    }
 
     /**
      * Aufträge, die diese Person sehen darf: die eigenen – und alle, wenn sie im ganzen Seitenbaum arbeiten darf.

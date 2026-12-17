@@ -99,7 +99,7 @@
  "Buttons und Bilder": "ボタンと画像",
  "Buttons und Textlinks zu gelöschten oder unveröffentlichten Seiten": "削除済みまたは未公開のページへのボタンやテキストリンク",
  "Claude Code": "Claude Code",
- "Claude Code und Codex werden ohne Werkzeuge und in einem leeren Ordner aufgerufen – sie liefern nur Text. Liegt ein Programm an einem ungewöhnlichen Ort, nennen `ELYSIUM_CLAUDE_BIN` bzw. `ELYSIUM_CODEX_BIN` den Pfad. Schlüssel lassen sich statt in den Einstellungen auch als `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` oder `GEMINI_API_KEY` in der Umgebung des Servers hinterlegen.": "Claude CodeとCodexは、ツールなしで空のフォルダの中で呼び出されます。返すのはテキストだけです。プログラムが特殊な場所にある場合は、`ELYSIUM_CLAUDE_BIN` または `ELYSIUM_CODEX_BIN` でパスを指定します。キーは、設定のほか、サーバーの環境に `ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`GEMINI_API_KEY` として設定することもできます。",
+ "Claude Code und Codex werden ohne Werkzeuge und in einem leeren Ordner aufgerufen – sie liefern nur Text. Liegt ein Programm an einem ungewöhnlichen Ort, nennen `ELYSIUM_CLAUDE_BIN` bzw. `ELYSIUM_CODEX_BIN` den Pfad. Schlüssel lassen sich statt in den Einstellungen auch als `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` oder `GEMINI_API_KEY` in der Umgebung des Servers hinterlegen. In Docker gehen Claude Code und Codex nicht (ein auf dem Rechner installiertes Programm ist im Container nicht zu sehen) – außer in einem eigenen Image mit dem Programm und `ELYSIUM_CLAUDE_BIN` bzw. `ELYSIUM_CODEX_BIN`; die Einstellungen bieten sie dort nicht an.": "Claude CodeとCodexは、ツールなしで空のフォルダの中で呼び出されます。返すのはテキストだけです。プログラムが特殊な場所にある場合は、`ELYSIUM_CLAUDE_BIN` または `ELYSIUM_CODEX_BIN` でパスを指定します。キーは、設定のほか、サーバーの環境に `ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`GEMINI_API_KEY` として設定することもできます。Claude Code と Codex は Docker では使えません（ホストにインストールしたプログラムはコンテナー内から見えないため）。プログラムと `ELYSIUM_CLAUDE_BIN` / `ELYSIUM_CODEX_BIN` を含む独自のイメージを使う場合は例外です。Docker では設定画面に表示されません。",
  "Claude, Cursor & Co. pflegen Inhalte.": "Claude、Cursorなどがコンテンツを管理します。",
  "Codex": "Codex",
  "Cookie nur für den Browser, nicht für Skripte; läuft nach Inaktivität ab": "ブラウザ専用のCookieで、スクリプトからは使えません。一定時間操作がないと失効します",
@@ -614,5 +614,6 @@
  "Vue mit Vite": "VueとVite",
  "Unter „Bausteine → Inhaltstypen“ erzeugt Elysium CMS je Typ ein **Frontend-Gerüst** für dein Framework (Nuxt, Next.js, React, Vue oder Angular), das die Felder ausgibt und für den visuellen Editor markiert.": "「構成要素 → コンテンツタイプ」で、Elysium CMSはタイプごとに、使っているフレームワーク（Nuxt、Next.js、React、Vue、Angular）向けの**コンポーネントのひな形**を生成します。フィールドを出力し、ビジュアルエディタ用のマークも付きます。",
  "Vorlage herauskopieren und starten": "テンプレートをコピーして起動する",
- "Zu jedem Typ erzeugt Elysium CMS TypeScript-Typen und ein Gerüst für dein Framework.": "タイプごとに、Elysium CMSはTypeScriptの型と、使っているフレームワーク向けのコンポーネントのひな形を生成します。"
+ "Zu jedem Typ erzeugt Elysium CMS TypeScript-Typen und ein Gerüst für dein Framework.": "タイプごとに、Elysium CMSはTypeScriptの型と、使っているフレームワーク向けのコンポーネントのひな形を生成します。",
+ "Jede Frage an die KI kostet beim Anbieter. Den Hilfs-Assistenten fragen deshalb nur Personen mit dem Recht „Seiten per KI anlegen und überarbeiten“, jede bis zu 50 Fragen am Tag.": "AI への質問はそのたびにプロバイダーで費用がかかります。そのため、ヘルプアシスタントに質問できるのは「AIでページを作成・修正」の権限を持つ人だけで、1人1日50問までです。"
 }

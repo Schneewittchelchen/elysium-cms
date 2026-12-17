@@ -41,6 +41,8 @@ export interface Capabilities {
   images: boolean;
   types: boolean;
   records: boolean;
+  /** Vorhandene Bilder sehen (Recht „Medien ansehen“) – sonst erfährt die KI weder Namen noch Beschreibungen */
+  mediaView: boolean;
 }
 
 /** Aktueller Stand, vor jedem Schritt frisch ermittelt */
