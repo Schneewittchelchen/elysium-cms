@@ -272,14 +272,17 @@ docker compose logs elysium    # shows the link to the setup wizard
 
 Open the link from the logs, create your admin account, done. The link contains a token, so nobody who stumbles upon the address can make themselves admin.
 
-The image `ghcr.io/schneewittchelchen/elysium-cms` is built for amd64 and arm64, so it also runs on a Raspberry Pi and most NAS. It runs Elysium CMS as an unprivileged user with `HOST=0.0.0.0`, `PORT=4000` and `ELYSIUM_DATA_DIR=/data`. The database, uploads and backups live in the volume `elysium-data` (`/data` in the container) and survive updates. A health check against `/api/meta` is built in.
+The image `ghcr.io/schneewittchelchen/elysium-cms` is built for amd64 and arm64, so it also runs on a Raspberry Pi and most NAS. It runs Elysium CMS as an unprivileged user with `HOST=0.0.0.0`, `PORT=4000` and `ELYSIUM_DATA_DIR=/data`. The program files belong to another user and cannot be changed by the server; only `/data` is writable. The database, uploads and backups live in the volume `elysium-data` (`/data` in the container) and survive updates. A health check against `/api/meta` is built in.
+
+`docker-compose.yml` publishes the port only on the machine itself (`127.0.0.1:4000:4000`): open `http://localhost:4000` there, or put a reverse proxy on the same machine in front of it. To reach the CMS from other machines without a proxy, for example on a NAS in your home network, change the line to `"4000:4000"`. The file also starts the container without extra Linux rights (`no-new-privileges`, `cap_drop: ALL`).
 
 Set `ELYSIUM_PUBLIC_URL` in `docker-compose.yml` to the address people use to reach the CMS. The setup link in the logs and the links in emails point there. The file sets `http://localhost:4000`, which is fine for trying it out but not for sending email. The commented lines in the file show the settings for a reverse proxy, AI keys and email; see [Running in production](https://schneewittchelchen.github.io/elysium-cms/docs/production/#docker-in-production).
 
 Without Compose:
 
 ```bash
-docker run -d --name elysium -p 4000:4000 -v elysium-data:/data \
+docker run -d --name elysium -p 127.0.0.1:4000:4000 -v elysium-data:/data \
+  --security-opt no-new-privileges:true --cap-drop ALL \
   -e ELYSIUM_PUBLIC_URL=http://localhost:4000 ghcr.io/schneewittchelchen/elysium-cms:latest
 ```
 
@@ -2565,12 +2568,12 @@ Put Elysium CMS behind a reverse proxy with HTTPS, such as Caddy, nginx or Traef
 ```bash
 HOST=127.0.0.1
 ELYSIUM_PUBLIC_URL=https://cms.example.com
-ELYSIUM_TRUST_PROXY=true
+ELYSIUM_TRUST_PROXY=loopback
 ```
 
 - `HOST=127.0.0.1` is the default. It keeps the port reachable only from the same machine, so all traffic goes through the proxy. Use `HOST=0.0.0.0` only if the proxy runs on another machine.
 - `ELYSIUM_PUBLIC_URL` is the address people use. Media URLs, links in emails and the setup link in the log are built from it. Without it, the server logs a warning on start and derives media URLs from the request.
-- `ELYSIUM_TRUST_PROXY` makes Elysium CMS believe the `X-Forwarded-*` headers of the proxy. Only then are cookies marked secure and client IPs detected correctly.
+- `ELYSIUM_TRUST_PROXY` makes Elysium CMS believe the `X-Forwarded-*` headers of the proxy. Only then are cookies marked secure and client IPs detected correctly. `loopback` trusts only a proxy on the same machine. If the proxy runs elsewhere, use its address; with Docker, see [below](#docker-in-production).
 
 | `ELYSIUM_TRUST_PROXY` | Trusts `X-Forwarded-*` from |
 | --- | --- |
@@ -2580,6 +2583,8 @@ ELYSIUM_TRUST_PROXY=true
 | `203.0.113.10` | Exactly this address; several addresses or networks separated by commas |
 
 Elysium CMS never trusts everybody. Clients from the internet cannot fake their IP or the host name this way.
+
+**Without `ELYSIUM_TRUST_PROXY`, every visitor looks like the proxy.** Then every limit per visitor applies to all of them together: five wrong passwords for an account, typed by anyone, lock that account for everybody for 15 minutes – the admin's account included, and the limits for "Forgot password?", live preview connections and form submissions are shared by the whole site. When requests with `X-Forwarded-For` or `Forwarded` arrive from the same machine or a private network while `ELYSIUM_TRUST_PROXY` is not set, Elysium CMS writes a warning to the log once and shows a notice on the dashboard to everyone who may manage settings. The notice goes away after a restart with the variable set.
 
 Two more things belong to it. Otherwise someone can fake the client IP, and with it get around the brake on sign-in attempts and the limits per address, or lock an account with made-up failed attempts.
 
@@ -2610,6 +2615,10 @@ services:
     init: true
     ports:
       - "127.0.0.1:4000:4000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       ELYSIUM_PUBLIC_URL: https://cms.example.com
       ELYSIUM_TRUST_PROXY: "true"
@@ -2620,7 +2629,8 @@ volumes:
   elysium-data:
 ```
 
-- The image runs Elysium CMS as an unprivileged user and keeps the database, uploads and backups in `/data`.
+- The image runs Elysium CMS as an unprivileged user and keeps the database, uploads and backups in `/data`. The program files belong to another user, so the server cannot change them; only `/data` is writable. This is also why the admin cannot create extension skeletons in the container: build your own extensions into your own image.
+- Inside the container, the proxy connects from the Docker network, not from `127.0.0.1`. That is why `ELYSIUM_TRUST_PROXY` is `"true"` here (proxies in a private network) and not `loopback`. Publishing the port only on `127.0.0.1` keeps everybody else out.
 - Inside the container there is no one-click update, because the program files belong to the image. The admin still tells you when a new version is out. Update with `docker compose pull && docker compose up -d`; see [Updating](https://schneewittchelchen.github.io/elysium-cms/docs/updating/#docker).
 - Email and AI settings can go into `environment` as well; see [Email](https://schneewittchelchen.github.io/elysium-cms/docs/email/#configure-with-environment-variables) and [Environment variables](https://schneewittchelchen.github.io/elysium-cms/docs/environment-variables/).
 
@@ -2996,11 +3006,13 @@ Each backup is a folder named after its time, such as `elysium-20261202-031500`:
 
 | Path | Content |
 | --- | --- |
-| `elysium.sqlite` | The database: pages, records, users, roles, tokens, settings |
+| `elysium.sqlite` | The database: pages, records, users, roles, tokens, settings – including the mail password, AI keys and webhook secrets in plain text |
 | `uploads/` | The uploaded files |
 | `backup.json` | Date, kind, number of pages and files, sizes, and files that were missing |
 
 A backup does not contain the program, your `.env` or your own extensions. Keep those in Git or copy them separately.
+
+Keep backups as safe as passwords: the database in them holds the passwords and keys entered in the admin in plain text. See [Security](https://schneewittchelchen.github.io/elysium-cms/docs/security/#what-you-should-do-yourself).
 
 ### Missing files
 
@@ -3165,7 +3177,7 @@ Elysium CMS comes with a set of protections that need no configuration. A few th
 - **Turn on login protection** – an authenticator app or a passkey – at least for administrators.
 - **Only add frontends you control** under **Settings → General**, section **Websites**; scripts there can see the drafts of the page open in the editor.
 - **Only install extensions you trust.** Extensions run with full rights on the server. Leave `ELYSIUM_ALLOW_SCAFFOLD` off in production and `ELYSIUM_WEBHOOKS_ALLOW_PRIVATE` off unless you need webhooks into your internal network.
-- **Protect the backups.** They contain the database with password hashes and authenticator secrets. Copy them to another machine, but not to a place others can read.
+- **Protect the database and the backups like a password safe.** They contain password hashes and authenticator secrets, and in plain text everything you entered in the admin: the password of your mail server or the key of your sending service, AI keys, webhook secrets and the secret settings of extensions. Whoever gets a copy of `elysium.sqlite` or a backup can use them. Copy backups to another machine, but not to a place others can read. Keys you set as environment variables (for example `ELYSIUM_SMTP_PASSWORD` or `ANTHROPIC_API_KEY`) are not in the database; use them if you want to keep secrets out of backups. If a backup ever gets into the wrong hands, change those passwords and keys.
 - **Stay up to date.** Security fixes go into the latest release only; see [Updating](https://schneewittchelchen.github.io/elysium-cms/docs/updating/).
 
 ## Report a vulnerability
@@ -3643,7 +3655,7 @@ Elysium CMS reads its settings from environment variables. They can also live in
 PORT=4000
 HOST=127.0.0.1
 ELYSIUM_PUBLIC_URL=https://cms.example.com
-ELYSIUM_TRUST_PROXY=true
+ELYSIUM_TRUST_PROXY=loopback
 ```
 
 Restart Elysium CMS after changing a variable.
@@ -3654,7 +3666,7 @@ Restart Elysium CMS after changing a variable.
 | --- | --- | --- |
 | `PORT` | `4000` | Port of the server |
 | `HOST` | `127.0.0.1` | Address the server listens on. The default makes it reachable only from the same machine; `0.0.0.0` listens on all addresses |
-| `NODE_ENV` | – | `npm start` and the Docker image set `production`. In production, webhooks cannot reach internal addresses and, by default, the admin cannot create extension skeletons. `test` or `development` allows `ELYSIUM_UPDATE_FEED` |
+| `NODE_ENV` | – | Elysium CMS runs in production mode unless `NODE_ENV` is exactly `development` or `test` – also when it is empty or set to something else, such as `staging`. `npm run dev` sets `development`. In production, webhooks cannot reach internal addresses and, by default, the admin cannot create extension skeletons. `test` or `development` allows `ELYSIUM_UPDATE_FEED` |
 | `LOG_LEVEL` | `info` | Detail of the server log: `debug`, `info`, `warn`, `error` … |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Folder of the extensions |
 | `ELYSIUM_INSTALL_TOKEN` | random | Fixed token for the setup wizard, e.g. for automated deployments. Without it, a random token is printed in the server log |
@@ -3682,7 +3694,7 @@ Backups always go to `backups/` inside this folder. How many are kept and whethe
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` turns off looking for new versions – no requests to GitHub. One-click updates are then off as well |
-| `ELYSIUM_UPDATE_FEED` | – | **Testing only:** read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (e.g. `NODE_ENV=development npm run dev`). The installer reads it too and then prints a warning |
+| `ELYSIUM_UPDATE_FEED` | – | **Testing only:** read releases from this JSON file instead of GitHub, to try the update assistant. Takes effect only with `NODE_ENV=test` or `NODE_ENV=development` (`npm run dev` sets `development`). The installer reads it too and then prints a warning |
 
 ## Email
 
