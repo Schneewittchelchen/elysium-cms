@@ -163,7 +163,7 @@ data: {"event":"publish","pageId":6,"path":"/contact"}
 - `event` is one of `publish`, `unpublish`, `update`, `move` and `delete`. Changes to drafts are not reported.
 - `pageId` and `path` are `null` when visitors cannot see the page (for example, it is scheduled for later or sits below a draft).
 - The stream exists only while delivery is public; otherwise it answers `403 FORBIDDEN`. It needs no token.
-- Each client may keep 8 connections, the server 500 in total. Beyond that the answer is `429` with `Retry-After: 30`.
+- Each client (IPv4 address or IPv6 /64 network) may keep 8 connections, an IPv6 /48 network 32, the server 500 in total. Beyond that the answer is `429` with `Retry-After: 30`.
 - The server sends a keep-alive comment every 25 seconds and asks clients to reconnect after 5 seconds.
 
 ## Visitor statistics

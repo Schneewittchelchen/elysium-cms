@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers';
+import { parseTrustProxy } from '../src/config';
 
 /** Live-Updates fürs Frontend: ein offener Kanal meldet, sobald sich für Besucher etwas ändert */
 let t: TestApp;
@@ -104,5 +105,15 @@ describe('Live-Updates', () => {
     for (const req of open.splice(0)) req.destroy();
     await new Promise((r) => setTimeout(r, 50));
     expect((await listen()).res.statusCode).toBe(403);
+  });
+
+  it('begrenzt die Verbindungen auch je IPv6-/48-Netz (ein Anschluss hat viele /64-Netze)', async () => {
+    t = await createTestApp({ config: { trustProxy: parseTrustProxy('true') } });
+    const from = (net: string, n: number) => ({ 'x-forwarded-for': `2001:db8:${net}:${n.toString(16)}::1` });
+    // Je /64 höchstens 8, je /48 höchstens 32: vier volle /64-Netze, das fünfte bekommt nichts mehr
+    for (let n = 0; n < 4; n++) for (let i = 0; i < 8; i++) expect((await listen(from('1', n))).res.statusCode).toBe(200);
+    expect((await listen(from('1', 4))).res.statusCode).toBe(429);
+    // Ein anderes /48 ist davon nicht betroffen
+    expect((await listen(from('2', 0))).res.statusCode).toBe(200);
   });
 });

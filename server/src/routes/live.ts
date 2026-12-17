@@ -13,6 +13,8 @@ import { clientNetwork } from '../lib/net';
  */
 const MAX_CLIENTS = 500;
 const MAX_PER_CLIENT = 8;
+/** Je IPv6-/48-Netz: Ein Anschluss bekommt oft viele /64-Netze und hätte sonst je /64 eigene 8 Plätze (wie bei der Anmelde-Bremse) */
+const MAX_PER_NETWORK = 32;
 const HEARTBEAT_MS = 25_000;
 const PUBLIC_EVENTS: Record<string, string> = {
   'page:afterPublish': 'publish',
@@ -23,7 +25,7 @@ const PUBLIC_EVENTS: Record<string, string> = {
 };
 
 export async function liveRoutes(app: FastifyInstance, ctx: AppContext) {
-  const clients = new Set<{ reply: FastifyReply; ip: string }>();
+  const clients = new Set<{ reply: FastifyReply; ip: string; network: string }>();
 
   /** War die Seite (jetzt zurückgezogen oder gelöscht) bis eben öffentlich? Termin erreicht und Elternseite sichtbar */
   const wasPublic = (page: PageRecord) =>
@@ -58,9 +60,11 @@ export async function liveRoutes(app: FastifyInstance, ctx: AppContext) {
       return reply.code(403).send({ error: 'FORBIDDEN', message: 'Live-Updates gibt es nur, wenn die Auslieferung öffentlich ist (Einstellungen).' });
     }
     // Je Anschluss, nicht je Adresse: Ein IPv6-Anschluss hat beliebig viele Adressen (wie bei den übrigen Zählern)
-    const network = clientNetwork(req.ip);
-    const mine = [...clients].filter((c) => c.ip === network).length;
-    if (clients.size >= MAX_CLIENTS || mine >= MAX_PER_CLIENT) {
+    const source = clientNetwork(req.ip);
+    const network = clientNetwork(req.ip, 48);
+    const mine = [...clients].filter((c) => c.ip === source).length;
+    const nearby = [...clients].filter((c) => c.network === network).length;
+    if (clients.size >= MAX_CLIENTS || mine >= MAX_PER_CLIENT || nearby >= MAX_PER_NETWORK) {
       return reply.code(429).header('Retry-After', '30').send({ error: 'RATE_LIMITED', message: 'Zu viele offene Verbindungen.' });
     }
     // Ab hier schreibt die Route selbst – die schon gesetzten Kopfzeilen (CORS, Sicherheit) nimmt sie mit
@@ -74,7 +78,7 @@ export async function liveRoutes(app: FastifyInstance, ctx: AppContext) {
       'X-Accel-Buffering': 'no',
     });
     reply.raw.write('retry: 5000\n: verbunden\n\n');
-    const client = { reply, ip: network };
+    const client = { reply, ip: source, network };
     clients.add(client);
     req.raw.on('close', () => clients.delete(client));
   });
