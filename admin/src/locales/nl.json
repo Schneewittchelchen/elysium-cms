@@ -207,6 +207,7 @@
  "Bitte erst speichern – die Aktion arbeitet mit dem gespeicherten Stand.": "Sla eerst op – de actie werkt met de opgeslagen versie.",
  "Bitte erst speichern – übersetzt wird der gespeicherte Stand.": "Sla eerst op – vertaald wordt de opgeslagen versie.",
  "Bitte gib einen Namen ein": "Geef een naam op",
+ "Bitte starte Elysium CMS bei Gelegenheit einmal ganz neu – also den Dienst auf dem Server, zum Beispiel mit `systemctl restart elysium`. Seit dem letzten Update läuft dort noch das alte Startprogramm. Updates mit einem Klick gehen auch so.": "Start Elysium CMS als het uitkomt een keer volledig opnieuw – dus de dienst op de server, bijvoorbeeld met `systemctl restart elysium`. Sinds de laatste update draait daar nog het oude startprogramma. Updates met één klik werken ook zo.",
  "Bitte warten …": "Even wachten …",
  "Blau": "Blauw",
  "Block bearbeiten": "Blok bewerken",

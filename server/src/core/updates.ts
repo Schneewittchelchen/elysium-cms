@@ -89,6 +89,11 @@ export type UpdateStatus = {
   progress: UpdateProgress | null;
   lastResult: { ok: boolean; version: string; message: string; at: string } | null;
   previous: string | null;
+  /**
+   * Läuft noch der Wächter von vor 0.9 (siehe `AppConfig.launcherOutdated`)? Dann empfiehlt die Update-Seite, den
+   * Dienst einmal neu zu starten. Ein Update mit einem Klick geht trotzdem.
+   */
+  launcherOutdated: boolean;
 };
 
 type Cache = { checkedAt: string; releases: ReleaseInfo[] };
@@ -500,6 +505,7 @@ export class UpdateService {
       progress: this.progress(),
       lastResult,
       previous: this.previous(),
+      launcherOutdated: this.config.launcher && this.config.launcherOutdated,
     };
   }
 

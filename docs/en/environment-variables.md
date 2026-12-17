@@ -96,6 +96,7 @@ You do not set these; they are listed so you know what they are when you see the
 | Variable | Set by | Meaning |
 | --- | --- | --- |
 | `ELYSIUM_LAUNCHER` | `npm start` | `1`: the server runs under the launcher, so one-click updates are possible |
+| `ELYSIUM_LAUNCHER_VERSION` | `npm start` | Version of the launcher (`2` since 0.9). Missing: the launcher is from before 0.9 and the service should be restarted once |
 | `ELYSIUM_DOCKER` | The Docker image | `1`: the server runs in a container; updates go through the image |
 | `ELYSIUM_TRIAL` | The update | `1`: the trial run of a new version, against a copy of the database and without side effects |
 | `ELYSIUM_SKIP_ENV_FILE` | The update, tests | `1`: do not load `.env` |

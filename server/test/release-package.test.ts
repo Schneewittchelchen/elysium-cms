@@ -88,7 +88,7 @@ describe('Release-Paket', () => {
         const { pub, priv } = pair();
         fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ version: '1.0.0', createdAt: 'x', files: {} }));
         fs.writeFileSync(path.join(dir, 'key.pub'), pub);
-        expect(runScript('sign-release.mjs', [dir, '--public', path.join(dir, 'key.pub')], { ELYSIUM_RELEASE_SIGNING_KEY: priv })).toBe(0);
+        expect(runScript('sign-release.mjs', [dir, '--public', path.join(dir, 'key.pub'), '--previous', 'none'], { ELYSIUM_RELEASE_SIGNING_KEY: priv })).toBe(0);
         const sig = fs.readFileSync(path.join(dir, 'manifest.json.sig'), 'utf8');
         expect(() => verifyManifestSignature(fs.readFileSync(path.join(dir, 'manifest.json')), sig, pub)).not.toThrow();
       } finally {
@@ -103,11 +103,147 @@ describe('Release-Paket', () => {
         const other = pair();
         fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
         fs.writeFileSync(path.join(dir, 'key.pub'), pub);
-        const pubArg = ['--public', path.join(dir, 'key.pub')];
+        const pubArg = ['--public', path.join(dir, 'key.pub'), '--previous', 'none'];
         expect(runScript('sign-release.mjs', [dir, ...pubArg])).not.toBe(0);
         expect(runScript('sign-release.mjs', [dir, ...pubArg], { ELYSIUM_RELEASE_SIGNING_KEY: other.priv })).not.toBe(0);
-        expect(runScript('sign-release.mjs', [dir, '--public', path.join(dir, 'fehlt.pub')], { ELYSIUM_RELEASE_SIGNING_KEY: other.priv })).not.toBe(0);
+        expect(runScript('sign-release.mjs', [dir, '--public', path.join(dir, 'fehlt.pub'), '--previous', 'none'], { ELYSIUM_RELEASE_SIGNING_KEY: other.priv })).not.toBe(0);
         expect(fs.existsSync(path.join(dir, 'manifest.json.sig'))).toBe(false);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    /**
+     * Wegwerf-Repository mit Releases: je Eintrag ein Commit mit dieser Version in package.json und – falls angegeben –
+     * diesem öffentlichen Schlüssel (`null`: ohne, wie bis 0.8), getaggt mit `v<Version>`; `tag: false` lässt den Tag
+     * weg (der Stand, der gerade veröffentlicht wird). Gibt den Ordner zurück.
+     */
+    const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'pipe', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', HOME: cwd } }).toString();
+    const releases = (dir: string, list: { version: string; pub: string | null; tag?: boolean }[]) => {
+      const repo = path.join(dir, 'repo');
+      fs.mkdirSync(path.join(repo, 'server'), { recursive: true });
+      git(repo, 'init', '-q');
+      git(repo, 'config', 'user.email', 'test@example.com');
+      git(repo, 'config', 'user.name', 'Test');
+      git(repo, 'config', 'commit.gpgsign', 'false');
+      git(repo, 'config', 'tag.gpgsign', 'false');
+      for (const r of list) {
+        fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'elysium-cms', version: r.version }));
+        const keyFile = path.join(repo, 'server', 'release-signing-key.pub');
+        if (r.pub === null) fs.rmSync(keyFile, { force: true });
+        else fs.writeFileSync(keyFile, r.pub);
+        git(repo, 'add', '-A');
+        git(repo, 'commit', '-q', '--allow-empty', '-m', r.version);
+        if (r.tag !== false) git(repo, 'tag', `v${r.version}`);
+      }
+      fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ version: list.at(-1)!.version, createdAt: 'x', files: {} }));
+      return repo;
+    };
+    const signIn = (dir: string, repo: string, priv: string, extra: string[] = []) => {
+      fs.rmSync(path.join(dir, 'manifest.json.sig'), { force: true });
+      return runScript('sign-release.mjs', [dir, '--repo', repo, ...extra], { ELYSIUM_RELEASE_SIGNING_KEY: priv });
+    };
+    const signedWith = (dir: string, pub: string) => {
+      try {
+        verifyManifestSignature(fs.readFileSync(path.join(dir, 'manifest.json')), fs.readFileSync(path.join(dir, 'manifest.json.sig'), 'utf8'), pub);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    it('sign-release prüft gegen den Schlüssel des vorigen Releases: ein Schlüsselwechsel wird noch mit dem alten signiert', () => {
+      const dir = temp();
+      try {
+        const old = pair();
+        const next = pair();
+        // 1.0.0 kennt den alten Schlüssel, 1.1.0 bringt den neuen mit
+        const repo = releases(dir, [
+          { version: '1.0.0', pub: old.pub },
+          { version: '1.1.0', pub: next.pub, tag: false },
+        ]);
+        // Mit dem alten signiert: Installationen von 1.0.0 nehmen es an
+        expect(signIn(dir, repo, old.priv)).toBe(0);
+        expect(signedWith(dir, old.pub)).toBe(true);
+        // Mit dem neuen signiert: 1.0.0 würde es ablehnen – abgebrochen, keine Signatur
+        expect(signIn(dir, repo, next.priv)).not.toBe(0);
+        expect(fs.existsSync(path.join(dir, 'manifest.json.sig'))).toBe(false);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('sign-release ohne Schlüsselwechsel: passt nur der bisherige Schlüssel', () => {
+      const dir = temp();
+      try {
+        const key = pair();
+        const other = pair();
+        const repo = releases(dir, [
+          { version: '1.0.0', pub: key.pub },
+          { version: '1.0.1', pub: key.pub, tag: false },
+        ]);
+        expect(signIn(dir, repo, key.priv)).toBe(0);
+        expect(signedWith(dir, key.pub)).toBe(true);
+        expect(signIn(dir, repo, other.priv)).not.toBe(0);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('sign-release: Hat das vorige Release noch keinen Schlüssel (bis 0.8), zählt der mitgelieferte', () => {
+      const dir = temp();
+      try {
+        const key = pair();
+        const other = pair();
+        const repo = releases(dir, [
+          { version: '0.8.0-beta', pub: null },
+          { version: '0.9.0-beta', pub: key.pub, tag: false },
+        ]);
+        expect(signIn(dir, repo, key.priv)).toBe(0);
+        expect(signedWith(dir, key.pub)).toBe(true);
+        expect(signIn(dir, repo, other.priv)).not.toBe(0);
+        // Ganz ohne Schlüssel im Release, das veröffentlicht wird: abgebrochen
+        fs.rmSync(path.join(repo, 'server', 'release-signing-key.pub'));
+        expect(signIn(dir, repo, key.priv)).not.toBe(0);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('sign-release nimmt als vorige die höchste kleinere Version (nach SemVer, Betas davor), nicht den letzten Tag', () => {
+      const dir = temp();
+      try {
+        const beta = pair();
+        const stable = pair();
+        const later = pair();
+        const current = pair();
+        // v1.0.0-beta < v1.0.0 < 1.1.0 (wird veröffentlicht) < v2.0.0 (etwa von einem anderen Zweig, zuletzt getaggt)
+        const repo = releases(dir, [
+          { version: '1.0.0', pub: stable.pub },
+          { version: '1.0.0-beta', pub: beta.pub },
+          { version: '2.0.0', pub: later.pub },
+          { version: '1.1.0', pub: current.pub, tag: false },
+        ]);
+        expect(signIn(dir, repo, stable.priv)).toBe(0);
+        for (const k of [beta, later, current]) expect(signIn(dir, repo, k.priv)).not.toBe(0);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('sign-release bricht in einem flachen Klon ab (ohne Tags ließe sich das vorige Release nicht finden)', () => {
+      const dir = temp();
+      try {
+        const key = pair();
+        const repo = releases(dir, [
+          { version: '1.0.0', pub: key.pub },
+          { version: '1.0.1', pub: key.pub, tag: false },
+        ]);
+        const shallow = path.join(dir, 'flach');
+        git(dir, 'clone', '-q', '--depth', '1', pathToFileURL(repo).href, shallow);
+        expect(signIn(dir, shallow, key.priv)).not.toBe(0);
+        // Ausdrücklich ohne vorige Version (etwa nach einem verlorenen Schlüssel) geht es auch dort
+        expect(signIn(dir, shallow, key.priv, ['--previous', 'none'])).toBe(0);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }

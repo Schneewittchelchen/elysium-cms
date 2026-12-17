@@ -242,6 +242,8 @@ const BLOCKER_TEXTS: Record<Blocker, string> = {
   readonly: 'Elysium CMS darf seine Programmdateien nicht ändern. Lass die Schreibrechte für den Projektordner prüfen.',
   'check-disabled': 'Die Suche nach Updates ist auf diesem Server abgeschaltet (`ELYSIUM_UPDATE_CHECK=false`).',
 };
+/** Nach dem Update von 0.8 läuft noch der alte Wächter – bis der Dienst einmal neu gestartet wird */
+const OLD_LAUNCHER = 'Bitte starte Elysium CMS bei Gelegenheit einmal ganz neu – also den Dienst auf dem Server, zum Beispiel mit `systemctl restart elysium`. Seit dem letzten Update läuft dort noch das alte Startprogramm. Updates mit einem Klick gehen auch so.';
 const SYSTEMD = `# /etc/systemd/system/elysium.service
 [Service]
 WorkingDirectory=/srv/elysium
@@ -317,6 +319,9 @@ Notes.props = ['blocks'];
             <PhWarning :size="17" class="mt-px shrink-0 text-draft" /> Die Suche nach Updates hat gerade nicht geklappt – versuche es später noch einmal.
           </p>
           <p v-if="checkDisabled && !latest" class="mt-3 text-[14px] text-ink-3"><Inline :text="BLOCKER_TEXTS['check-disabled']" /></p>
+          <p v-if="status.launcherOutdated && !waiting && !active" class="mt-3 flex gap-2 text-[14px] text-ink-3">
+            <PhInfo :size="17" class="mt-px shrink-0" /> <span><Inline :text="OLD_LAUNCHER" /></span>
+          </p>
         </div>
         <button v-if="!checkDisabled" class="btn" :disabled="checking || active || !!waiting" @click="check()">
           <span v-if="checking" class="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />

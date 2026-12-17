@@ -43,6 +43,12 @@ export const HEALTH_TIMEOUT_MS = 60_000;
 export const PROBATION_MS = 20_000;
 /** So lange darf das Zurückspielen einer Sicherung dauern, dann wird es abgebrochen (und von Hand nachgeholt) */
 export const RESTORE_TIMEOUT_MS = 10 * 60_000;
+/**
+ * Stand dieses Wächters – geht als `ELYSIUM_LAUNCHER_VERSION` an den Server (siehe `LAUNCHER_VERSION` in
+ * server/src/config.ts). Daran erkennt der Server einen Wächter von vor 0.9, der nach dem Update weiterläuft.
+ * `ELYSIUM_LAUNCHER` bleibt `1`: Eine nach einem Rückfall wieder laufende ältere Version erkennt nur diesen Wert.
+ */
+export const LAUNCHER_VERSION = 2;
 /** So lange bekommt der Server nach SIGTERM, bevor er hart beendet wird */
 const STOP_GRACE_MS = 10_000;
 
@@ -556,7 +562,7 @@ export async function run(opts = {}) {
   const restoreTimeoutMs = opts.restoreTimeoutMs ?? RESTORE_TIMEOUT_MS;
   const stdio = opts.stdio ?? 'inherit';
   const say = opts.log ?? ((line, isError) => (isError ? console.error : console.log)(`[Wächter] ${line}`));
-  const childEnv = { ...env, NODE_ENV: 'production', ELYSIUM_LAUNCHER: '1' };
+  const childEnv = { ...env, NODE_ENV: 'production', ELYSIUM_LAUNCHER: '1', ELYSIUM_LAUNCHER_VERSION: String(LAUNCHER_VERSION) };
   const handoverFile = () => path.join(updatesDir(root, env), 'handover.json');
   // Der Wächter, wie er geladen wurde – hat ein Update die Datei ersetzt, übernimmt beim nächsten Neustart der neue
   const launcherFile = opts.launcherFile ?? fileURLToPath(import.meta.url);

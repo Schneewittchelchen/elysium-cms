@@ -403,6 +403,42 @@ describe('Gründe gegen ein Ein-Klick-Update', () => {
     }
   });
 
+  it('Wächter vor 0.9 (ohne ELYSIUM_LAUNCHER_VERSION) wird erkannt', () => {
+    const saved = { ELYSIUM_LAUNCHER: process.env.ELYSIUM_LAUNCHER, ELYSIUM_LAUNCHER_VERSION: process.env.ELYSIUM_LAUNCHER_VERSION };
+    const at = (launcher: string | undefined, version: string | undefined) => {
+      for (const [key, value] of Object.entries({ ELYSIUM_LAUNCHER: launcher, ELYSIUM_LAUNCHER_VERSION: version })) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      const c = loadConfig();
+      return { launcher: c.launcher, outdated: c.launcherOutdated };
+    };
+    try {
+      // So startet der Wächter von 0.8 den Server: nur ELYSIUM_LAUNCHER=1
+      expect(at('1', undefined)).toEqual({ launcher: true, outdated: true });
+      expect(at('1', '2')).toEqual({ launcher: true, outdated: false });
+      expect(at('1', '3')).toEqual({ launcher: true, outdated: false });
+      expect(at('1', 'kaputt')).toEqual({ launcher: true, outdated: true });
+      // Ohne Wächter gibt es auch keinen veralteten
+      expect(at(undefined, undefined)).toEqual({ launcher: false, outdated: false });
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it('Wächter vor 0.9: Update mit einem Klick bleibt möglich, der Stand empfiehlt einen Neustart', async () => {
+    t = await createTestApp({ config: { projectDir: tmpDir(), launcher: true, launcherOutdated: true }, fetchReleases: async () => [] });
+    const status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;
+    expect(status.blockers).toEqual([]);
+    expect(status.launcherOutdated).toBe(true);
+    await t.close();
+    t = await createTestApp({ config: { projectDir: tmpDir(), launcher: true }, fetchReleases: async () => [] });
+    expect(((await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus).launcherOutdated).toBe(false);
+  });
+
   it('mit Wächter und ohne .git: keiner dieser beiden Gründe', async () => {
     t = await createTestApp({ config: { projectDir: tmpDir(), launcher: true }, fetchReleases: async () => [] });
     const status = (await t.req({ method: 'GET', url: '/api/admin/update', cookie: t.token })).json() as UpdateStatus;

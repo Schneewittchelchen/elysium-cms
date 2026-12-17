@@ -207,6 +207,7 @@
  "Bitte erst speichern – die Aktion arbeitet mit dem gespeicherten Stand.": "Please save first – the action works with the saved version.",
  "Bitte erst speichern – übersetzt wird der gespeicherte Stand.": "Please save first – the saved version is what gets translated.",
  "Bitte gib einen Namen ein": "Please enter a name",
+ "Bitte starte Elysium CMS bei Gelegenheit einmal ganz neu – also den Dienst auf dem Server, zum Beispiel mit `systemctl restart elysium`. Seit dem letzten Update läuft dort noch das alte Startprogramm. Updates mit einem Klick gehen auch so.": "Please restart Elysium CMS completely when convenient – that is, the service on the server, for example with `systemctl restart elysium`. Since the last update, the old start program is still running there. One-click updates work in the meantime too.",
  "Bitte warten …": "Please wait …",
  "Blau": "Blue",
  "Block bearbeiten": "Edit block",

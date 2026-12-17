@@ -42,6 +42,8 @@ export interface UpdateStatus {
   previous: string | null;
   /** Zurück zur vorherigen Version: Sicherung, die dabei zurückgespielt wird (null: keine nötig; false: fehlt) */
   rollbackBackup: string | null | false;
+  /** Läuft noch der Wächter von vor 0.9? Dann einmal den Dienst neu starten (ein Update mit einem Klick geht trotzdem) */
+  launcherOutdated?: boolean;
 }
 
 // ---------------------------------------------------------------- Hinweis für Seitenleiste und Übersicht

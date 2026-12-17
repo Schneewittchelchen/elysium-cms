@@ -1059,7 +1059,7 @@ export class UpdateRunner {
       ELYSIUM_UPDATE_CHECK: 'false',
     };
     for (const key of Object.keys(env)) {
-      if (/^(ELYSIUM|MEDIEND)_(LAUNCHER|UPDATE_FEED)$/.test(key) || /^MEDIEND_(DATA_DIR|EXTENSIONS_DIR|TRIAL|SKIP_ENV_FILE|UPDATE_CHECK)$/.test(key)) delete env[key];
+      if (/^(ELYSIUM|MEDIEND)_(LAUNCHER|LAUNCHER_VERSION|UPDATE_FEED)$/.test(key) || /^MEDIEND_(DATA_DIR|EXTENSIONS_DIR|TRIAL|SKIP_ENV_FILE|UPDATE_CHECK)$/.test(key)) delete env[key];
     }
     return env;
   }

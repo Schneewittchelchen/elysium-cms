@@ -5,6 +5,11 @@ import type { MailSecurity, SmtpConfig } from './core/mail';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(here, '..', '..');
+/**
+ * Stand des Wächters (`server/launcher.mjs`), den er dem Server als `ELYSIUM_LAUNCHER_VERSION` mitgibt – muss zu
+ * `LAUNCHER_VERSION` dort passen. 2: ab 0.9 (Übergabe an einen erneuerten Wächter); Wächter davor geben nichts mit.
+ */
+export const LAUNCHER_VERSION = 2;
 
 /** Elysium CMS hieß früher „Mediend“: alte Variablen (MEDIEND_…) gelten weiter, solange keine neue gesetzt ist */
 function adoptLegacyEnv() {
@@ -51,6 +56,12 @@ export interface AppConfig {
   allowScaffold: boolean;
   /** Läuft der Server unter dem Wächter (`npm start`)? Nur dann ist ein Update mit einem Klick möglich. */
   launcher: boolean;
+  /**
+   * Läuft der Server unter einem Wächter von vor 0.9 (ohne `ELYSIUM_LAUNCHER_VERSION`)? Der läuft nach dem Update auf
+   * 0.9 weiter, bis der Dienst einmal neu gestartet wird – er kennt die Übergabe an einen neuen Wächter nicht und tauscht
+   * das nächste Update noch selbst (ohne die Prüfungen von 0.9). Kein Grund gegen ein Update, nur ein Hinweis.
+   */
+  launcherOutdated: boolean;
   /** Projektordner der Installation (hier liegen Programmdateien, `.git`, `.elysium/manifest.json`) */
   projectDir: string;
   /** Nach neuen Versionen sehen (ELYSIUM_UPDATE_CHECK=false schaltet jede Anfrage nach außen ab) */
@@ -143,6 +154,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     allowScaffold: env.ELYSIUM_ALLOW_SCAFFOLD ? env.ELYSIUM_ALLOW_SCAFFOLD === 'true' : development,
     publicUrl: env.ELYSIUM_PUBLIC_URL ? env.ELYSIUM_PUBLIC_URL.replace(/\/+$/, '') : undefined,
     launcher: env.ELYSIUM_LAUNCHER === '1',
+    launcherOutdated: env.ELYSIUM_LAUNCHER === '1' && !(Number(env.ELYSIUM_LAUNCHER_VERSION) >= LAUNCHER_VERSION),
     projectDir: ROOT_DIR,
     updateCheck: env.ELYSIUM_UPDATE_CHECK !== 'false',
     updateTesting,

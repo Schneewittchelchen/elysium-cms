@@ -207,6 +207,7 @@
  "Bitte erst speichern – die Aktion arbeitet mit dem gespeicherten Stand.": "Veuillez d’abord enregistrer – l’action travaille avec la version enregistrée.",
  "Bitte erst speichern – übersetzt wird der gespeicherte Stand.": "Veuillez d’abord enregistrer : c’est la version enregistrée qui est traduite.",
  "Bitte gib einen Namen ein": "Veuillez saisir un nom",
+ "Bitte starte Elysium CMS bei Gelegenheit einmal ganz neu – also den Dienst auf dem Server, zum Beispiel mit `systemctl restart elysium`. Seit dem letzten Update läuft dort noch das alte Startprogramm. Updates mit einem Klick gehen auch so.": "Quand vous le pouvez, redémarrez complètement Elysium CMS, c’est-à-dire le service sur le serveur, par exemple avec `systemctl restart elysium`. Depuis la dernière mise à jour, l’ancien programme de démarrage y tourne encore. Les mises à jour en un clic fonctionnent quand même.",
  "Bitte warten …": "Veuillez patienter …",
  "Blau": "Bleu",
  "Block bearbeiten": "Modifier le bloc",

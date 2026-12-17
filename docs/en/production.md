@@ -51,6 +51,10 @@ Settings can live in a `.env` file in the project folder; it is loaded on start.
 
 When an update brings a new version of the launcher itself, the running launcher hands over to the new one the next time the server restarts (for example at the next update): it starts the new launcher as its own child process, passes stop signals on and ends with it. The process ID your service manager sees stays the same, so nothing needs restarting by hand. When Elysium CMS is stopped, both end together.
 
+The old launcher stays in memory as a waiting parent process – a small idle Node process. Each further update that brings a new launcher adds one more. That does no harm; a full restart of the service (for example `systemctl restart elysium`) cleans this up.
+
+**After the update from 0.8:** launchers before 0.9 cannot hand over yet. The 0.8 launcher keeps running after the update to 0.9 and would also carry out the next update itself, without the newer checks. One-click updates keep working, but restart the service once when it suits you (for example `systemctl restart elysium` or `pm2 restart elysium`). Until then, **Settings → Update** shows a note, and the server log has a warning at each start.
+
 One-click updates in the admin need the launcher. So start Elysium CMS with `npm start`, also in a service manager. See [Updating](updating.md).
 
 ### systemd
