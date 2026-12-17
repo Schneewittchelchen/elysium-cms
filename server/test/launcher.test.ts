@@ -259,11 +259,67 @@ describe('Wächter: Dateien tauschen', () => {
     expect(kept.sort()).toEqual([...files, '.swap.json', '.version'].sort());
   });
 
+  it('Nebenordner nicht in data/updates/<version>/ → kein Tausch, nichts verändert', () => {
+    const cases: ((root: string) => string)[] = [
+      // irgendwo außerhalb des Projekts, mit passendem Aufbau
+      () => path.join(tmp('elysium-launcher-fremd-'), '0.6.0', 'elysium-cms-0.6.0'),
+      // im Projekt, aber nicht unter data/updates/
+      (root) => path.join(root, 'server', '0.6.0', 'elysium-cms-0.6.0'),
+      // unter data/updates/, aber im Ordner einer anderen Version
+      (root) => path.join(root, 'data/updates/0.7.0/elysium-cms-0.6.0'),
+      // direkt in data/updates/ bzw. in previous/
+      (root) => path.join(root, 'data/updates/elysium-cms-0.6.0'),
+      (root) => path.join(root, 'data/updates/previous/elysium-cms-0.6.0'),
+    ];
+    if (process.platform !== 'win32') {
+      // data/updates/0.6.0 ist eine Verknüpfung nach draußen
+      cases.push((root) => {
+        const outside = path.join(tmp('elysium-launcher-fremd-'), 'elysium-cms-0.6.0');
+        fs.mkdirSync(path.join(root, 'data/updates'), { recursive: true });
+        fs.symlinkSync(path.dirname(outside), path.join(root, 'data/updates/0.6.0'));
+        return path.join(root, 'data/updates/0.6.0/elysium-cms-0.6.0');
+      });
+    }
+    for (const where of cases) {
+      const { root, files } = oldProject();
+      const staged = where(root);
+      write(path.join(staged, 'server/src/index.ts'), '// fremd\n');
+      write(path.join(staged, 'server/src/new-only.ts'), 'export const fremd = 1;\n');
+      const before = hashTree(root, ['data']);
+      expect(() => swap(root, { mode: 'update', version: '0.6.0', staged, files, previousVersion: '0.5.0' }, {}), staged).toThrow();
+      expect(hashTree(root, ['data'])).toEqual(before);
+      expect(fs.existsSync(path.join(root, 'data/updates/previous/.swap.json'))).toBe(false);
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')('Verknüpfungen auf .git, .env oder den Projektordner selbst: nichts darunter wird verschoben oder angelegt', () => {
+    const { root, files } = oldProject();
+    write(path.join(root, '.git/config'), '[core]');
+    fs.symlinkSync(path.join(root, '.git'), path.join(root, 'gitlink'));
+    fs.symlinkSync(root, path.join(root, 'rootlink'));
+    const staged = stagedProject(root);
+    write(path.join(staged, 'gitlink/hooks/pre-commit'), '#!/bin/sh\necho eingeschleust\n');
+    write(path.join(staged, 'rootlink/.git/hooks/post-checkout'), '#!/bin/sh\necho eingeschleust\n');
+    write(path.join(staged, 'rootlink/.env'), 'GEHEIM=fremd\n');
+    const hostile = ['gitlink/config', 'rootlink/.env', 'rootlink/.git/config', 'ROOTLINK/.ENV'];
+    swap(root, { mode: 'update', version: '0.6.0', staged, files: [...files, ...hostile], previousVersion: '0.5.0' }, {});
+
+    expect(read(path.join(root, '.git/config'))).toBe('[core]');
+    expect(read(path.join(root, '.env'))).toBe('LOG_LEVEL=warn\n');
+    expect(fs.existsSync(path.join(root, '.git/hooks'))).toBe(false);
+    const record = JSON.parse(read(path.join(root, 'data/updates/previous/.swap.json')));
+    expect([...record.moved, ...record.installed].filter((rel: string) => /^(gitlink|rootlink)\//i.test(rel))).toEqual([]);
+  });
+
   it('ein Programm-Ordner, der den Datenordner enthält, wird nicht verschoben', () => {
     const { root, files } = oldProject();
     write(path.join(root, 'server/data/elysium.sqlite'), 'datenbank woanders');
     const env = { ELYSIUM_DATA_DIR: 'data' }; // relativ zu <root>/server → <root>/server/data
-    swap(root, { mode: 'update', version: '0.6.0', staged: stagedProject(root), files: [...files, 'server', 'server/data/elysium.sqlite', 'SERVER/Data/elysium.sqlite'], previousVersion: '0.5.0' }, env);
+    // Der Nebenordner liegt immer im eingestellten Datenordner
+    const staged = path.join(root, 'server/data/updates/0.6.0/elysium-cms-0.6.0');
+    fs.mkdirSync(path.dirname(staged), { recursive: true });
+    fs.renameSync(stagedProject(root), staged);
+    swap(root, { mode: 'update', version: '0.6.0', staged, files: [...files, 'server', 'server/data/elysium.sqlite', 'SERVER/Data/elysium.sqlite'], previousVersion: '0.5.0' }, env);
     expect(read(path.join(root, 'server/data/elysium.sqlite'))).toBe('datenbank woanders');
     expect(fs.existsSync(path.join(root, 'server/data/updates/previous/server/src/index.ts'))).toBe(true);
   });
@@ -796,6 +852,22 @@ describe('Wächter: vorbereitete Übergabe aus der CLI (prepared)', () => {
     await waitFor(() => fs.existsSync(path.join(updates, 'result.json')));
     expect(fs.existsSync(path.join(updates, '0.6.0'))).toBe(false);
     expect(read(path.join(root, 'data/elysium.sqlite'))).toBe('datenbank');
+  });
+
+  it('Neustart mit Übergabe, deren Nebenordner außerhalb von data/updates/ liegt → kein Tausch, alte Version läuft', async () => {
+    const elsewhere = path.join(tmp('elysium-launcher-elsewhere-'), '0.6.0', 'elysium-cms-0.6.0');
+    const { root, url, handover, updates } = await launcherProject(false);
+    fs.cpSync(handover.staged, elsewhere, { recursive: true });
+    await waitFor(() => getJson(`${url}/api/meta`));
+    write(path.join(updates, 'handover.json'), JSON.stringify({ ...handover, staged: elsewhere }));
+    await getJson(`${url}/restart`);
+
+    const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
+    expect(result).toMatchObject({ ok: false, version: '0.6.0' });
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(fs.existsSync(path.join(root, 'server/src/new-only.ts'))).toBe(false);
+    expect(fs.existsSync(path.join(elsewhere, 'server/src/new-only.ts'))).toBe(true);
+    expect(restoreCalls(root).calls).toBe(0);
   });
 
   it('verworfene Übergabe mit Nebenordner außerhalb von data/updates/ → dort wird nichts gelöscht', async () => {

@@ -4,7 +4,7 @@
 export type Handover = {
   mode: 'update' | 'rollback';
   version: string;
-  /** Absoluter Pfad zur vorbereiteten neuen Version (vollständiger Baum inkl. node_modules) */
+  /** Absoluter Pfad zur vorbereiteten neuen Version (vollständiger Baum inkl. node_modules) – nur gültig als `data/updates/<version>/<Wurzel>` */
   staged: string;
   /** Name der Sicherung von vor dem Update */
   backup?: string;

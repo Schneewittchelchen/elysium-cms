@@ -167,22 +167,46 @@ function realPath(abs) {
 
 /**
  * Was der Wächter nie anfasst: Daten, `.env`, Git – egal, was in Übergabe oder Nebenordner steht. Auch keine Ordner,
- * die so etwas enthalten, und nichts, was über eine Verknüpfung im Datenordner landet. Groß-/Kleinschreibung zählt
- * hier bewusst nie (lieber eine Datei zu wenig tauschen als die Datenbank verschieben).
+ * die so etwas enthalten, und nichts, was über eine Verknüpfung dort landet (im Datenordner, in `.git`, auf einer
+ * `.env` – auch über eine Verknüpfung auf den Projektordner selbst). Groß-/Kleinschreibung zählt hier bewusst nie
+ * (lieber eine Datei zu wenig tauschen als die Datenbank verschieben).
  */
 function guardFor(root, env) {
   const data = dataDir(root, env);
   const realData = realPath(data);
+  const realRoot = realPath(root);
   const blocked = ['data', '.git'];
   const relData = path.relative(root, data).split(path.sep).join('/');
   if (relData && !relData.startsWith('..') && !path.isAbsolute(relData)) blocked.push(relData.toLowerCase());
-  return (rel) => {
+  /** Gesperrt nach dem Namen (relativer POSIX-Pfad im Projekt) */
+  const byName = (rel) => {
     const lower = rel.toLowerCase();
     if (/^\.env(\..*)?$/.test(lower.split('/')[0])) return true;
-    if (blocked.some((b) => lower === b || lower.startsWith(`${b}/`) || b.startsWith(`${lower}/`))) return true;
-    const real = realPath(path.join(root, rel));
-    return within(real, realData) || within(realData, real);
+    return blocked.some((b) => lower === b || lower.startsWith(`${b}/`) || b.startsWith(`${lower}/`));
   };
+  return (rel) => {
+    if (byName(rel)) return true;
+    const real = realPath(path.join(root, rel));
+    if (within(real, realData) || within(realData, real)) return true;
+    // Über Verknüpfungen aufgelöst noch einmal nach dem Namen prüfen – der Projektordner selbst ist nie eine Programmdatei
+    if (!within(real, realRoot)) return false;
+    const realRel = path.relative(realRoot, real).split(path.sep).join('/');
+    return !realRel || realRel.startsWith('..') || byName(realRel);
+  };
+}
+
+/**
+ * Der Nebenordner einer Update-Übergabe muss `data/updates/<version>/<Wurzel>` sein – auch nach dem Auflösen von
+ * Verknüpfungen. Sonst null: Dann wird nichts getauscht (eine untergeschobene Übergabe holt keine fremden Dateien herein).
+ */
+function stagedDirOf(root, env, handover) {
+  const work = workDirOf(root, env, handover);
+  if (!work || path.basename(work) !== handover.version) return null;
+  const staged = path.resolve(handover.staged);
+  const realUpdates = realPath(path.resolve(updatesDir(root, env)));
+  const realStaged = realPath(staged);
+  if (fold(path.dirname(path.dirname(realStaged))) !== fold(realUpdates) || path.basename(path.dirname(realStaged)) !== handover.version) return null;
+  return staged;
 }
 
 /** Datei oder Verknüpfung – Ordner werden nie als Ganzes verschoben (außer node_modules) */
@@ -294,7 +318,8 @@ function checkOwnExtensions(root, stagedFiles, oldFiles, staged, guard) {
  */
 export function swap(root, handover, env = process.env) {
   root = path.resolve(root);
-  const staged = path.resolve(handover.staged);
+  const staged = stagedDirOf(root, env, handover);
+  if (!staged) throw new Error(`Nebenordner liegt nicht in ${path.join(updatesDir(root, env), String(handover.version))}: ${handover.staged}`);
   if (!fs.statSync(staged).isDirectory()) throw new Error(`Nebenordner fehlt: ${staged}`);
   const guard = guardFor(root, env);
   const previous = previousDir(root, env);
@@ -823,7 +848,7 @@ export async function run(opts = {}) {
     }
     // Von der CLI vorbereitet und noch nicht getauscht (der eigene Tausch fehlt; eine ältere aufbewahrte Version
     // zählt nicht): jetzt einsetzen wie nach dem Neustart-Code – mit Prüfung und Rückfall
-    const work = workDirOf(root, env, handover);
+    const work = stagedDirOf(root, env, handover);
     if (handover.mode === 'update' && handover.prepared === true && work && fs.statSync(handover.staged, { throwIfNoEntry: false })?.isDirectory()) {
       say(`Setze die vorbereitete Version ${handover.version} ein …`);
       return update(handover);
