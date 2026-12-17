@@ -28,14 +28,14 @@ import { buildDocs } from '../lib/docs';
 const chapters = buildDocs('');
 const titleOf = (id: string) => chapters.find((c) => c.id === id)?.title ?? null;
 
-/** null = wird geprüft; 'off' = Extension aus; 'no-access' = kein Schlüssel und kein Claude Code; 'not-allowed' = Recht fehlt */
-const state = ref<null | 'ready' | 'off' | 'no-access' | 'not-allowed'>(null);
+/** null = wird geprüft; 'off' = Extension aus; 'no-access' = kein Schlüssel und kein Claude Code */
+const state = ref<null | 'ready' | 'off' | 'no-access'>(null);
 const via = ref<string | null>(null);
 const reason = ref<string | null>(null);
 onMounted(async () => {
   try {
-    const res = await http.get<{ available: boolean; allowed?: boolean; via: string | null; reason: string | null }>('/api/ext/ai-pages/help');
-    state.value = res.allowed === false ? 'not-allowed' : res.available ? 'ready' : 'no-access';
+    const res = await http.get<{ available: boolean; via: string | null; reason: string | null }>('/api/ext/ai-pages/help');
+    state.value = res.available ? 'ready' : 'no-access';
     via.value = res.via;
     reason.value = res.reason;
   } catch {
@@ -133,16 +133,16 @@ Answer.props = ['text'];
 
     <!-- Nicht eingerichtet: sagen, was fehlt -->
     <section v-else-if="state !== 'ready'" class="card px-6 py-6">
-      <h2 class="text-[17px]">{{ state === 'off' ? 'Der Hilfs-Assistent ist ausgeschaltet' : state === 'not-allowed' ? 'Dafür fehlt dir ein Recht' : 'Es fehlt ein Zugang zur KI' }}</h2>
+      <h2 class="text-[17px]">{{ state === 'off' ? 'Der Hilfs-Assistent ist ausgeschaltet' : 'Es fehlt ein Zugang zur KI' }}</h2>
       <p class="mt-1.5 max-w-[62ch] text-[15px] leading-relaxed text-ink-2">
         <template v-if="state === 'off'">Der Hilfs-Assistent gehört zu den KI-Funktionen. Sobald sie unter „Einstellungen → KI“ eingeschaltet sind, kannst du hier Fragen stellen.</template>
         <template v-else>{{ reason ?? 'Trag unter „Einstellungen → KI“ einen API-Schlüssel ein – oder installiere auf dem Server Claude Code.' }}</template>
       </p>
       <div class="mt-4 flex flex-wrap gap-2">
-        <RouterLink v-if="can('extensions.manage') && state !== 'not-allowed'" to="/ki" class="btn btn-primary hover:no-underline">Zu den KI-Einstellungen</RouterLink>
+        <RouterLink v-if="can('extensions.manage')" to="/ki" class="btn btn-primary hover:no-underline">Zu den KI-Einstellungen</RouterLink>
         <RouterLink to="/docs" class="btn hover:no-underline">Zur Dokumentation</RouterLink>
       </div>
-      <p v-if="!can('extensions.manage') && state !== 'not-allowed'" class="mt-3 text-[14px] text-ink-3">Das kann jemand mit Verwaltungsrechten einrichten.</p>
+      <p v-if="!can('extensions.manage')" class="mt-3 text-[14px] text-ink-3">Das kann jemand mit Verwaltungsrechten einrichten.</p>
     </section>
 
     <template v-else>

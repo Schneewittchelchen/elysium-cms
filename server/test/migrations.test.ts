@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../src/db/connection';
 import { migrate } from '../src/db/migrations';
 import { parseTours } from '../src/auth/session';
+import { DEFAULT_ROLES } from '../src/core/seed';
 
 /** Bestehende Installationen: eine Datenbank auf älterem Stand wird beim Start auf den neuesten gebracht */
 let dir = '';
@@ -15,6 +16,13 @@ afterEach(() => {
 });
 
 describe('Migrationen', () => {
+  it('die mitgelieferten Rollen enthalten nur Rechte, die 0.8.0-beta kennt', () => {
+    // Die Rollen-Verwaltung von 0.8 weist Rollen mit unbekannten Rechten beim Speichern ab – nach einer Rückkehr zu 0.8
+    // ließen sich solche Rollen nicht mehr bearbeiten. (Liste aus server/src/auth/permissions.ts von v0.8.0-beta)
+    const known = new Set(['*', 'pages.view', 'pages.create', 'pages.edit', 'pages.publish', 'pages.delete', 'records.edit', 'records.publish', 'contentTypes.manage', 'redirects.manage', 'stats.view', 'media.view', 'media.manage', 'users.manage', 'roles.manage', 'tokens.manage', 'extensions.manage', 'settings.manage', 'audit.view']);
+    for (const role of DEFAULT_ROLES) expect(role.permissions.filter((p) => !known.has(p)), role.name).toEqual([]);
+  });
+
   it('0.9 bringt keine neue Schema-Version: Stand 26 wie 0.8.0-beta', () => {
     // Der Update-Ablauf sieht eine höhere Schema-Version als „Datenbank umgebaut“: Zurück zur vorigen Version ginge dann
     // nur noch mit der Sicherung von vor dem Update – alles seitdem Geänderte wäre weg. Eine neue Migration also nur

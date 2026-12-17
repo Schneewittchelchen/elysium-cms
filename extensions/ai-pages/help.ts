@@ -11,9 +11,9 @@ import { GenerateError, ask, type Json, type ModelRequest } from './access';
  * dieser Installation – mehr nicht. Mit jeder Frage geht nur ein passender Auszug der Referenz mit, nicht die ganze.
  * Er kann nichts im Backend lesen oder ändern: Er bekommt nur die Frage und antwortet mit Text.
  *
- * Jede Frage kostet Rechenzeit bzw. Geld beim Anbieter: Fragen darf nur, wer das Recht für den Hilfs-Assistenten hat
- * (`ext.ai-pages.help` – die mitgelieferten und alle vor 0.9 angelegten Rollen haben es, siehe grantHelpOnce), und jede Person höchstens
- * HELP_DAILY_LIMIT Fragen am Tag.
+ * Fragen darf jede angemeldete Person, wie bis 0.8 – bewusst ohne eigenes Recht: Ein neues Recht in den Rollen
+ * kennte 0.8 nicht, und nach einer Rückkehr zu 0.8 ließen sich solche Rollen nicht mehr speichern. Weil jede Frage
+ * Rechenzeit bzw. Geld beim Anbieter kostet, stellt jede Person höchstens HELP_DAILY_LIMIT Fragen am Tag.
  */
 export const HELP_CHAPTERS = ['start', 'redaktion', 'medien', 'datensaetze', 'seo', 'frontend', 'editor', 'typen', 'api', 'mcp', 'extensions', 'benutzer', 'betrieb', 'sicherheit'] as const;
 
@@ -145,47 +145,12 @@ ${doc}
 </dokumentation>`;
 
 export interface HelpDeps {
-  /** Recht für den Hilfs-Assistenten – ohne es keine Fragen (jede kostet beim Anbieter) */
-  permission: string;
   access(): { label: string; request: ModelRequest } | null;
   /** Zugänge, die auf diesem Server nicht gehen können (z. B. Claude Code in Docker) – für die Einstellungen */
   unavailable(): string[];
   /** Warum kein Zugang da ist (mit dem, was zu tun ist); leer, wenn es einen gibt */
   noAccess(): string;
   model(): string;
-}
-
-/**
- * Einmal beim ersten Start mit 0.9: Bis 0.8 durfte jede angemeldete Person den Hilfs-Assistenten fragen, jetzt hängt er
- * am eigenen Recht. Damit nach dem Update niemand etwas verliert, bekommt es jede bestehende Rolle (außer denen mit
- * allen Rechten und denen, die es schon haben). Vermerkt in der eigenen Tabelle der Extension – wer das Recht danach
- * einer Rolle wegnimmt, bekommt es nicht zurück. Bei einer neuen Installation gibt es beim ersten Start noch keine
- * Rollen (die mitgelieferten haben das Recht schon); dann wird nur vermerkt.
- *
- * Bewusst keine Migration der Datenbank: Eine neue Schema-Version ließe den Update-Ablauf die Rückkehr zur vorigen
- * Version nur mit der Sicherung von vor dem Update zu. Und bewusst unabhängig davon, ob die Extension eingeschaltet ist:
- * Das Recht ist auch dann registriert und in den Rollen abwählbar, ohne die Extension aber wirkungslos (ihre Routen
- * antworten nicht). Wird sie später eingeschaltet, haben die Rollen es also schon – wie es bis 0.8 für alle galt.
- */
-export function grantHelpOnce(db: ExtensionContext['db'], permission: string) {
-  db.exec('CREATE TABLE IF NOT EXISTS ext_ai_pages_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
-  const MARKER = 'help-permission-granted';
-  db.transaction(() => {
-    if (db.prepare('SELECT 1 FROM ext_ai_pages_state WHERE key = ?').get(MARKER)) return;
-    const roles = db.prepare('SELECT id, permissions FROM roles').all() as { id: number; permissions: string }[];
-    const update = db.prepare('UPDATE roles SET permissions = ? WHERE id = ?');
-    for (const role of roles) {
-      let list: unknown;
-      try {
-        list = JSON.parse(role.permissions);
-      } catch {
-        continue;
-      }
-      if (!Array.isArray(list) || list.includes('*') || list.includes(permission)) continue;
-      update.run(JSON.stringify([...list, permission]), role.id);
-    }
-    db.prepare('INSERT INTO ext_ai_pages_state (key, value) VALUES (?, ?)').run(MARKER, new Date().toISOString());
-  })();
 }
 
 export function registerHelp(ctx: ExtensionContext, deps: HelpDeps) {
@@ -197,24 +162,14 @@ export function registerHelp(ctx: ExtensionContext, deps: HelpDeps) {
   };
 
   ctx.routes((app, { guard }) => {
-    /** Gibt es einen Zugang zur KI – und darf diese Person fragen? (Die Oberfläche zeigt sonst, was zu tun ist) */
-    app.get('/help', { preHandler: guard() }, async (req) => {
-      const unavailable = deps.unavailable();
-      if (!req.auth!.can(deps.permission)) {
-        return {
-          available: false,
-          allowed: false,
-          via: null,
-          reason: 'Dir fehlt das Recht, den Hilfs-Assistenten zu fragen. Jemand mit Verwaltungsrechten kann es dir unter „Benutzer → Rollen“ geben.',
-          unavailable,
-        };
-      }
+    /** Gibt es einen Zugang zur KI? (Die Oberfläche zeigt sonst, was zu tun ist) */
+    app.get('/help', { preHandler: guard() }, async () => {
       const via = deps.access();
-      return { available: !!via, allowed: true, via: via?.label ?? null, reason: via ? null : deps.noAccess() || null, unavailable };
+      return { available: !!via, via: via?.label ?? null, reason: via ? null : deps.noAccess() || null, unavailable: deps.unavailable() };
     });
 
-    // Jede Frage kostet Rechenzeit bzw. Geld – deshalb eng begrenzt: Recht, Länge, Verlauf, Anfragen je Absender und je Tag
-    app.post('/help', { preHandler: guard(deps.permission), bodyLimit: 64 * 1024, config: { rateLimit: { max: 15, timeWindow: '5 minutes' } } }, async (req, reply) => {
+    // Jede Frage kostet Rechenzeit bzw. Geld – deshalb eng begrenzt: Länge, Verlauf, Anfragen je Absender und je Person am Tag
+    app.post('/help', { preHandler: guard(), bodyLimit: 64 * 1024, config: { rateLimit: { max: 15, timeWindow: '5 minutes' } } }, async (req, reply) => {
       const body = (req.body ?? {}) as { question?: unknown; history?: unknown };
       const question = typeof body.question === 'string' ? body.question.trim() : '';
       if (!question) return reply.code(400).send({ error: 'BAD_REQUEST', message: 'Stell eine Frage.' });
