@@ -41,7 +41,7 @@ Elysium CMS comes with a set of protections that need no configuration. A few th
 
 - **CSRF protection:** admin requests that change something need the header `X-Requested-With: elysium`, which other websites cannot set without a CORS permission.
 - **Admin API only for signed-in users:** requests without a session are rejected before their body is even read.
-- **HTTP headers** through Helmet (Content Security Policy, `frame-ancestors 'none'` and more). CORS applies only to the delivery API, never to the admin API.
+- **HTTP headers** through Helmet (Content Security Policy, `frame-ancestors 'none'` and more), plus a `Permissions-Policy` that turns off camera, microphone, location, payment and USB. Error responses for malformed addresses carry the same headers. CORS applies only to the delivery API, never to the admin API.
 - **Caching:** responses that use a token or session are sent as `private, no-store` with `Vary: Authorization, Cookie`, so nothing protected ends up in a CDN.
 - **Slow requests:** requests whose body does not arrive completely within five minutes are ended.
 - **Outgoing requests** (webhooks, notifications from extensions through `ctx.post`) cannot reach internal addresses in production. The check applies to the address the connection is actually made to, including IPv6 notations with an embedded IPv4 address, and redirects are not followed. Extensions should use `ctx.post` instead of `fetch` for addresses that can be set in the admin.

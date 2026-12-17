@@ -152,3 +152,23 @@ describe('Import', () => {
     expect((t.ctx.db.prepare('SELECT COUNT(*) AS n FROM media').get() as { n: number }).n).toBe(0);
   });
 });
+
+describe('Sicherheits-Kopfzeilen', () => {
+  it('schickt Permissions-Policy mit jeder Antwort – auch mit der 400 für eine kaputte Adresse', async () => {
+    t = await createTestApp();
+    for (const url of ['/api/meta', '/admin/', '/page']) {
+      const res = await t.app.inject({ method: 'GET', url });
+      expect(res.headers['permissions-policy'], url).toMatch(/camera=\(\)/);
+    }
+    const bad = await t.app.inject({ method: 'GET', url: '/%' });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.headers['permissions-policy']).toMatch(/camera=\(\)/);
+    expect(bad.headers['x-content-type-options']).toBe('nosniff');
+    expect(bad.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(bad.headers['x-frame-options']).toBeDefined();
+    expect(bad.headers['referrer-policy']).toBeDefined();
+    expect(bad.json()).toMatchObject({ error: 'BAD_REQUEST' });
+    // Den angefragten Pfad wiederholt die Antwort nicht
+    expect(bad.body).not.toContain('%');
+  });
+});

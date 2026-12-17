@@ -90,6 +90,28 @@ const logRequest = (req: { method?: string; url?: string; host?: string; ip?: st
   remotePort: req.socket?.remotePort,
 });
 
+/** Browser-Funktionen, die weder das Backend noch die Auslieferung braucht – auch kein eingebettetes Fremd-Frame */
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
+/**
+ * Sicherheits-Kopfzeilen für Antworten, die Fastify gibt, bevor Hooks laufen (z. B. 400 für eine Adresse wie „/%“).
+ * Entspricht den Vorgaben von helmet unten, nur strenger beim Inhalt: Die Antwort ist eine kurze JSON-Meldung.
+ */
+const BARE_SECURITY_HEADERS: Record<string, string> = {
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'cross-origin',
+  'Origin-Agent-Cluster': '?1',
+  'Referrer-Policy': 'no-referrer',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'X-DNS-Prefetch-Control': 'off',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'X-Permitted-Cross-Domain-Policies': 'none',
+  'X-XSS-Protection': '0',
+  'Permissions-Policy': PERMISSIONS_POLICY,
+  'Cache-Control': 'no-store',
+};
+
 const isAdminArea = (url: string) => {
   const path = pathOf(url);
   return isAdminApi(path) || path.startsWith('/admin');
@@ -103,6 +125,15 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     // Fastify schaltet das Zeitlimit von Node sonst ab: Eine Anfrage, deren Inhalt nie zu Ende kommt, bliebe für immer
     // offen und hielte das bisher Gesendete im Speicher. Fünf Minuten reichen auch für große Uploads und Importe.
     requestTimeout: 5 * 60_000,
+    // Fehler, bevor eine Route gefunden ist (kaputte Prozent-Kodierung, zu lange Parameter): ohne Hooks, also auch ohne
+    // helmet – die Kopfzeilen kommen deshalb hier dazu. Den angefragten Pfad wiederholt die Meldung nicht.
+    frameworkErrors: (error, _req, reply) => {
+      const internal = error.code === 'FST_ERR_ASYNC_CONSTRAINT';
+      void reply
+        .headers(BARE_SECURITY_HEADERS)
+        .code(internal ? 500 : 400)
+        .send(internal ? { error: 'INTERNAL', message: 'Interner Serverfehler.' } : { error: 'BAD_REQUEST', message: 'Die Adresse ist ungültig.' });
+    },
   };
   const app: FastifyInstance = Fastify(serverOptions);
 
@@ -176,6 +207,11 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     },
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     crossOriginEmbedderPolicy: false,
+  });
+
+  // helmet kennt Permissions-Policy nicht – für alle Antworten (Routen mit eigenem Schreiben übernehmen die Kopfzeilen)
+  app.addHook('onRequest', async (_req, reply) => {
+    reply.header('Permissions-Policy', PERMISSIONS_POLICY);
   });
 
   // CORS nur für die öffentliche Delivery-API & Uploads – nie für das Admin-API.
