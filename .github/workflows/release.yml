@@ -1,9 +1,12 @@
 # Baut bei jedem Tag `v*` das Release-Paket und hängt es an das GitHub-Release.
 #
-# Zwei Jobs, damit kein npm-Paket je ein Schreibrecht sieht:
+# Drei Jobs, damit kein npm-Paket je ein Schreibrecht oder den Signaturschlüssel sieht:
 # - build: installiert, testet und baut nur mit Leserecht; der Token wird nicht in .git/config
 #   gespeichert. Das fertige Paket geht als Workflow-Artefakt weiter.
-# - publish: lädt nur das Artefakt herunter und ruft gh auf (kein Checkout, kein npm).
+# - sign: signiert manifest.json mit dem privaten Ed25519-Schlüssel aus dem Secret
+#   ELYSIUM_RELEASE_SIGNING_KEY (nur Node-Bordmittel, kein npm) und prüft die Signatur gegen
+#   server/release-signing-key.pub. Fehlt das Secret oder passt es nicht, wird nichts veröffentlicht.
+# - publish: lädt nur das signierte Artefakt herunter und ruft gh auf (kein Checkout, kein npm).
 # Die Actions sind an feste Commits gebunden (Kommentar: zugehörige Version).
 name: Release
 
@@ -52,8 +55,39 @@ jobs:
           # Erneutes Ausführen aller Jobs ersetzt das Artefakt des vorigen Versuchs
           overwrite: true
 
-  publish:
+  sign:
     needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Paket holen
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: out
+      # Installationen ab 0.9 setzen nur Updates ein, deren Manifest zu ihrem öffentlichen Schlüssel passt
+      - name: Manifest signieren
+        env:
+          ELYSIUM_RELEASE_SIGNING_KEY: ${{ secrets.ELYSIUM_RELEASE_SIGNING_KEY }}
+        run: node scripts/sign-release.mjs out
+      - name: Signiertes Paket weitergeben
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-signed
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  publish:
+    needs: sign
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -61,7 +95,7 @@ jobs:
       - name: Paket holen
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: release
+          name: release-signed
           path: out
       - name: Release veröffentlichen
         env:

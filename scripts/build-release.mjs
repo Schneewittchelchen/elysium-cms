@@ -2,7 +2,9 @@
  * Baut das Release-Paket: `node scripts/build-release.mjs <outDir>`
  *
  * Schreibt nach <outDir>: elysium-cms-<version>.tar.gz (Wurzelordner elysium-cms-<version>/),
- * manifest.json (Version, Zeitpunkt, SHA-256 jeder Datei im Archiv) und elysium-cms-<version>.tar.gz.sha256.
+ * manifest.json (Version, Zeitpunkt, SHA-256 jeder Datei im Archiv und des Archivs selbst) und
+ * elysium-cms-<version>.tar.gz.sha256. Signiert wird das Manifest danach mit `scripts/sign-release.mjs` (im
+ * Release-Workflow in einem eigenen Job, der den privaten Schlüssel sieht).
  * Das Archiv enthält die gebaute Oberfläche (admin/dist), aber kein node_modules.
  * Mit ELYSIUM_SKIP_ADMIN_BUILD=1 wird nicht gebaut (für Tests).
  */
@@ -74,11 +76,14 @@ try {
   const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify({ version, createdAt: new Date().toISOString(), files: sorted }, null, 2)}\n`);
   const tarball = path.join(outDir, tarName);
   // COPYFILE_DISABLE: macOS-tar legt sonst ._-Dateien ins Archiv
   execFileSync('tar', ['-czf', tarball, '-C', work, rootName], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
-  fs.writeFileSync(`${tarball}.sha256`, `${sha256(tarball)}  ${tarName}\n`);
+  const archiveHash = sha256(tarball);
+  fs.writeFileSync(`${tarball}.sha256`, `${archiveHash}  ${tarName}\n`);
+  // Mit der Prüfsumme des Archivs: Ist das Manifest signiert, lässt sich das Archiv vor dem Entpacken prüfen
+  const manifest = { version, createdAt: new Date().toISOString(), archive: { name: tarName, sha256: archiveHash }, files: sorted };
+  fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`Release-Paket: ${tarball} (${Object.keys(sorted).length} Dateien)`);
 } finally {
   fs.rmSync(work, { recursive: true, force: true });

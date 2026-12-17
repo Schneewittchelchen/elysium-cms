@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { changedCoreFiles, extractArchive, type Manifest, readManifest, sha256File, UpdateError, verifyArchive, verifyTree } from '../src/core/update-files';
+import { changedCoreFiles, extractArchive, type Manifest, readManifest, readPublicKey, sha256File, UpdateError, verifyArchive, verifyManifestSignature, verifyTree } from '../src/core/update-files';
 
 /** Update-Dateien: Prüfsummen, sicheres Entpacken, geänderte Kerndateien. */
 const sha256 = (data: string | Buffer) => crypto.createHash('sha256').update(data).digest('hex');
@@ -65,6 +65,64 @@ describe('Update-Dateien', () => {
     expect(readManifest(path.join(dir, 'kaputt.json'))).toBeNull();
     expect(readManifest(path.join(dir, 'falsch.json'))).toBeNull();
     expect(readManifest(path.join(dir, 'fehlt.json'))).toBeNull();
+  });
+
+  it('readManifest liest auch die Prüfsumme des Archivs (archive) – eine unlesbare zählt als fehlend', () => {
+    const dir = tmp();
+    const base = { version: '1.0.0', createdAt: '2026-12-04T10:00:00.000Z', files: { 'a.txt': sha256('a') } };
+    write(path.join(dir, 'mit.json'), JSON.stringify({ ...base, archive: { name: 'elysium-cms-1.0.0.tar.gz', sha256: sha256('x') } }));
+    write(path.join(dir, 'kaputt.json'), JSON.stringify({ ...base, archive: { name: 'x', sha256: 'nein' } }));
+    expect(readManifest(path.join(dir, 'mit.json'))?.archive).toEqual({ name: 'elysium-cms-1.0.0.tar.gz', sha256: sha256('x') });
+    expect(readManifest(path.join(dir, 'kaputt.json'))?.archive).toBeUndefined();
+  });
+
+  describe('Signatur des Manifests (Ed25519)', () => {
+    // Wegwerf-Schlüssel nur für diesen Test
+    const pair = () => {
+      const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+      return { pub: publicKey.export({ type: 'spki', format: 'pem' }).toString(), priv: privateKey };
+    };
+    const sign = (data: Buffer, key: crypto.KeyObject) => `${crypto.sign(null, data, key).toString('base64')}\n`;
+    const manifest = Buffer.from(JSON.stringify({ version: '1.0.0', createdAt: 'x', files: {} }));
+
+    it('passende Signatur wird angenommen', () => {
+      const { pub, priv } = pair();
+      expect(() => verifyManifestSignature(manifest, sign(manifest, priv), pub)).not.toThrow();
+    });
+
+    it('verändertes Manifest, fremder Schlüssel, Unsinn oder kein Schlüssel → abgelehnt (signature)', () => {
+      const { pub, priv } = pair();
+      const other = pair();
+      const tampered = Buffer.from(manifest.toString().replace('1.0.0', '6.6.6'));
+      const rsa = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' }).toString();
+      const cases: [Buffer, string, string | null][] = [
+        [tampered, sign(manifest, priv), pub],
+        [manifest, sign(manifest, other.priv), pub],
+        [manifest, 'kein base64 ###', pub],
+        [manifest, '', pub],
+        [manifest, sign(manifest, priv), null],
+        [manifest, sign(manifest, priv), 'kein Schlüssel'],
+        [manifest, sign(manifest, priv), rsa],
+      ];
+      for (const [data, sig, key] of cases) {
+        let error: unknown;
+        try {
+          verifyManifestSignature(data, sig, key);
+        } catch (err) {
+          error = err;
+        }
+        expect(error).toBeInstanceOf(UpdateError);
+        expect((error as UpdateError).code).toBe('signature');
+      }
+    });
+
+    it('readPublicKey: fehlende Datei → null', () => {
+      const dir = tmp();
+      const { pub } = pair();
+      write(path.join(dir, 'key.pub'), pub);
+      expect(readPublicKey(path.join(dir, 'key.pub'))).toBe(pub);
+      expect(readPublicKey(path.join(dir, 'fehlt.pub'))).toBeNull();
+    });
   });
 
   it('changedCoreFiles meldet geänderte Dateien, nicht den Projektnamen in der package.json und nie die Lock-Datei', async () => {

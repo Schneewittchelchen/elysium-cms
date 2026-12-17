@@ -24,10 +24,10 @@ const tmpDir = () => {
 };
 
 /** Release so, wie es die GitHub-API liefert – mit den drei Dateien des Release-Pakets */
-function release(tag: string, opts: { draft?: boolean; prerelease?: boolean; body?: string; assets?: boolean } = {}) {
+function release(tag: string, opts: { draft?: boolean; prerelease?: boolean; body?: string; assets?: boolean; unsigned?: boolean } = {}) {
   const v = tag.replace(/^v/, '');
   const base = `https://github.com/Schneewittchelchen/elysium-cms/releases/download/${tag}`;
-  const files = [`elysium-cms-${v}.tar.gz`, `elysium-cms-${v}.tar.gz.sha256`, 'manifest.json'];
+  const files = [`elysium-cms-${v}.tar.gz`, `elysium-cms-${v}.tar.gz.sha256`, 'manifest.json', ...(opts.unsigned ? [] : ['manifest.json.sig'])];
   return {
     tag_name: tag,
     name: `Elysium CMS ${v}`,
@@ -60,10 +60,19 @@ describe('Updates erkennen', () => {
       tarball: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz',
       sha256: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/elysium-cms-0.6.0-beta.tar.gz.sha256',
       manifest: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/manifest.json',
+      signature: 'https://github.com/Schneewittchelchen/elysium-cms/releases/download/v0.6.0-beta/manifest.json.sig',
     });
     expect(status.newer).toHaveLength(1);
     expect(status.checkedAt).not.toBeNull();
     expect(status).toMatchObject({ progress: null, lastResult: null, previous: null, changedFiles: [] });
+  });
+
+  it('ein Release ohne Signatur zählt weiter (die Ablehnung kommt beim Update, mit Begründung) – signature: null', async () => {
+    const { updates } = await service('0.5.0', [release('v0.6.0', { unsigned: true })]);
+    await updates.check(true);
+    const status = await updates.status();
+    expect(status.latest?.version).toBe('0.6.0');
+    expect(status.latest?.assets?.signature).toBeNull();
   });
 
   it('ab 1.0 zählen Pre-Releases nur, wenn auch die installierte Version eins ist', async () => {

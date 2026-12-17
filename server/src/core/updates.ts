@@ -45,7 +45,11 @@ export type ReleaseInfo = {
   breaking: boolean;
   publishedAt: string;
   prerelease: boolean;
-  assets: { tarball: string; sha256: string; manifest: string } | null;
+  /**
+   * `signature`: Adresse von `manifest.json.sig` (Ed25519) – null, wenn das Release keine hat (dann lehnt der
+   * Update-Ablauf es ab). Fehlt das Feld (Angaben aus einer Prüfung vor 0.9), liegt sie neben dem Manifest.
+   */
+  assets: { tarball: string; sha256: string; manifest: string; signature?: string | null } | null;
 };
 
 /** Was gegen ein Update mit einem Klick spricht */
@@ -212,6 +216,7 @@ export function toReleaseInfo(raw: unknown): ReleaseInfo | null {
   const sha256 = urls.get(`elysium-cms-${version}.tar.gz.sha256`);
   const manifest = urls.get('manifest.json');
   if (!tarball || !sha256 || !manifest) return null;
+  const signature = urls.get('manifest.json.sig') ?? null;
   const notes = text(r.body).slice(0, MAX_NOTES);
   return {
     version,
@@ -221,7 +226,7 @@ export function toReleaseInfo(raw: unknown): ReleaseInfo | null {
     breaking: hasBreakingChanges(notes),
     publishedAt: text(r.published_at),
     prerelease: r.prerelease === true || isPrerelease(version),
-    assets: { tarball, sha256, manifest },
+    assets: { tarball, sha256, manifest, signature },
   };
 }
 

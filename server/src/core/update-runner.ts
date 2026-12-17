@@ -6,20 +6,33 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AppConfig } from '../config';
+import { ROOT_DIR, type AppConfig } from '../config';
 import type { DB } from '../db/connection';
 import { HttpError, notFound } from '../lib/errors';
 import type { ExtensionManager } from '../extensions/manager';
 import { RESTART_CODE, waitHealthy, type Handover } from '../../launcher.mjs';
 import type { BackupService } from './backups';
-import { UpdateError, extractArchive, readManifest, sha256File, verifyArchive, verifyTree, type Manifest, type UpdateErrorCode } from './update-files';
+import {
+  UpdateError,
+  extractArchive,
+  readManifest,
+  readPublicKey,
+  sha256File,
+  verifyArchive,
+  verifyManifestSignature,
+  verifyTree,
+  type Manifest,
+  type UpdateErrorCode,
+} from './update-files';
 import { readLastRun, updatesDirOf, type LastRun, type ReleaseInfo, type UpdateProgress, type UpdateService, type UpdateStep } from './updates';
 
 /**
  * Update ausführen – vom Klick bis zur Übergabe an den Wächter (`server/launcher.mjs`):
  *
  *  1. Vorprüfen: genug freier Platz (Daumenregel 3× Projektgröße ohne Datenordner).
- *  2. Herunterladen nach `data/updates/<version>/`, Prüfsumme und Manifest prüfen.
+ *  2. Herunterladen nach `data/updates/<version>/`: erst Manifest und Signatur – die Signatur muss zum öffentlichen
+ *     Schlüssel dieser Version passen (`server/release-signing-key.pub`, fehlt er: kein Update) –, dann das Archiv,
+ *     das zur Prüfsumme im signierten Manifest passen muss. Erst danach wird irgendetwas entpackt.
  *  3. Vorbereiten im Nebenordner (`data/updates/<version>/elysium-cms-<version>/`): entpacken, jede Datei prüfen,
  *     Node-Version gegen `engines.node`, eigene Extensions und `.env` hineinkopieren, `npm ci --omit=dev`.
  *  4. Probelauf: die neue Version startet an einer frischen Kopie der Datenbank (`data/updates/trial/`) auf einem
@@ -43,6 +56,11 @@ const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 const INSTALL_TIMEOUT_MS = 15 * 60_000;
 /** Läuft gerade eine andere Sicherung, so lange auf sie warten */
 const BACKUP_WAIT_MS = 2 * 60_000;
+/**
+ * Öffentlicher Schlüssel (Ed25519), mit dem jedes Update signiert sein muss. Liegt im Programm, nicht im Projekt- oder
+ * Datenordner, und kommt mit jeder Version neu – so prüft jede Version das nächste Update mit ihrem eigenen Schlüssel.
+ */
+export const RELEASE_PUBLIC_KEY_FILE = path.join(ROOT_DIR, 'server', 'release-signing-key.pub');
 /** Was in `data/updates/` liegen bleiben darf, wenn kein Update läuft */
 const KEEP_IN_UPDATES = new Set(['previous', 'handover.json', 'result.json', 'last-run.json']);
 
@@ -56,6 +74,7 @@ export const MESSAGES = {
   noPrevious: 'Es ist keine vorherige Version aufbewahrt.',
   noBackup: 'Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.',
   checksum: 'Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.',
+  signature: 'Das Update ließ sich nicht als echtes Update von Elysium CMS bestätigen und wird deshalb nicht eingesetzt. Es wurde nichts verändert.',
   download: 'Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.',
   space: 'Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.',
   spaceNumbers: 'Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.',
@@ -70,6 +89,7 @@ export const MESSAGES = {
 
 const FRIENDLY: Record<UpdateErrorCode, string> = {
   checksum: MESSAGES.checksum,
+  signature: MESSAGES.signature,
   download: MESSAGES.download,
   space: MESSAGES.space,
   node: MESSAGES.install,
@@ -139,6 +159,8 @@ export interface UpdateRunnerOptions {
    * ohne Tausch als abgebrochen.
    */
   markPrepared: boolean;
+  /** Öffentlicher Schlüssel (PEM) zum Prüfen der Signatur; null: keiner da – dann wird kein Update eingesetzt */
+  publicKey: string | null;
 }
 
 export interface UpdateRunnerDeps {
@@ -506,6 +528,7 @@ export class UpdateRunner {
       exitDelayMs: options.exitDelayMs ?? 300,
       onStep: options.onStep ?? (() => {}),
       markPrepared: options.markPrepared ?? false,
+      publicKey: options.publicKey !== undefined ? options.publicKey : readPublicKey(RELEASE_PUBLIC_KEY_FILE),
     };
   }
 
@@ -691,26 +714,44 @@ export class UpdateRunner {
       for (const link of links.splice(0)) unlinkQuietly(link, this.deps.log);
     };
     try {
-      // 1. Vorprüfen
+      // 1. Vorprüfen – ohne öffentlichen Schlüssel lässt sich kein Update als echt bestätigen (kein Download)
+      if (!this.opts.publicKey) throw new UpdateError('signature', `Öffentlicher Schlüssel für Updates fehlt: ${RELEASE_PUBLIC_KEY_FILE}`);
+      const assets = release.assets!;
+      // Angaben aus einer Prüfung vor 0.9 kennen die Signatur noch nicht: Sie liegt beim Manifest desselben Releases
+      const signatureUrl = assets.signature === undefined ? `${assets.manifest}.sig` : assets.signature;
+      if (!signatureUrl) throw new UpdateError('signature', 'Das Release hat keine Signatur (manifest.json.sig)');
       await this.removeLeftovers();
       await this.checkSpace();
 
-      // 2. Herunterladen und prüfen
+      // 2. Herunterladen und prüfen: erst Manifest und Signatur, dann das Archiv – entpackt wird nur, was signiert ist
       this.step('download');
       fs.mkdirSync(workDir, { recursive: true });
       const files = {
         sha256: path.join(workDir, `elysium-cms-${version}.tar.gz.sha256`),
         manifest: path.join(workDir, 'manifest.json'),
+        signature: path.join(workDir, 'manifest.json.sig'),
         tarball: path.join(workDir, `elysium-cms-${version}.tar.gz`),
       };
-      const assets = release.assets!;
-      for (const key of ['sha256', 'manifest', 'tarball'] as const) {
-        await this.opts.download(assets[key], files[key], this.abort.signal);
-        if (!fs.statSync(files[key], { throwIfNoEntry: false })?.isFile()) throw new UpdateError('download', `${key} fehlt`);
-      }
-      await verifyArchive(files.tarball, fs.readFileSync(files.sha256, 'utf8'));
+      const urls = { sha256: assets.sha256, manifest: assets.manifest, signature: signatureUrl, tarball: assets.tarball };
+      const fetchFile = async (key: keyof typeof files) => {
+        try {
+          await this.opts.download(urls[key], files[key], this.abort.signal);
+        } catch (err) {
+          // Lässt sich die Signatur nicht laden, ist das Release nicht signiert (oder nicht erreichbar) – nie ohne einsetzen
+          if (key === 'signature' && err instanceof UpdateError && err.code === 'download') throw new UpdateError('signature', err.detail);
+          throw err;
+        }
+        if (!fs.statSync(files[key], { throwIfNoEntry: false })?.isFile()) throw new UpdateError(key === 'signature' ? 'signature' : 'download', `${key} fehlt`);
+      };
+      for (const key of ['sha256', 'manifest', 'signature'] as const) await fetchFile(key);
+      verifyManifestSignature(fs.readFileSync(files.manifest), fs.readFileSync(files.signature, 'utf8'), this.opts.publicKey);
       const manifest = readManifest(files.manifest);
       if (!manifest || manifest.version !== version) throw new UpdateError('checksum', 'Manifest fehlt oder gehört zu einer anderen Version');
+      if (!manifest.archive) throw new UpdateError('signature', 'Das signierte Manifest nennt keine Prüfsumme des Archivs');
+      await fetchFile('tarball');
+      await verifyArchive(files.tarball, fs.readFileSync(files.sha256, 'utf8'));
+      // Das Archiv muss genau das sein, dessen Prüfsumme im signierten Manifest steht
+      if ((await sha256File(files.tarball)) !== manifest.archive.sha256) throw new UpdateError('signature', 'Archiv passt nicht zum signierten Manifest');
       await this.checkOwnExtensions(manifest, version);
 
       // 3. Vorbereiten im Nebenordner

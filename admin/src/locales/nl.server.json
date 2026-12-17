@@ -110,6 +110,7 @@
  "Es ist keine vorherige Version aufbewahrt.": "Er is geen vorige versie bewaard.",
  "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "De back-up van vóór de update bestaat niet meer. Zonder die back-up kan de vorige versie niet veilig worden teruggehaald.",
  "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "De gedownloade update is onvolledig of beschadigd. Er is niets veranderd – probeer het later opnieuw.",
+ "Das Update ließ sich nicht als echtes Update von Elysium CMS bestätigen und wird deshalb nicht eingesetzt. Es wurde nichts verändert.": "De update kon niet worden bevestigd als een echte update van Elysium CMS en wordt daarom niet geïnstalleerd. Er is niets veranderd.",
  "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "De update kon niet worden gedownload. Er is niets veranderd – probeer het later opnieuw.",
  "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "Er is niet genoeg vrije opslagruimte op de server. Er is niets veranderd.",
  "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "Er is niet genoeg vrije opslagruimte op de server: de update heeft ongeveer {0} nodig, vrij is {1}. Er is niets veranderd.",

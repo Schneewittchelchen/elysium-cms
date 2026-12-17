@@ -10,7 +10,9 @@ import { promisify } from 'node:util';
  *
  * Das Release-Paket (siehe `scripts/build-release.mjs`) ist ein Tarball mit genau einem Wurzelordner
  * `elysium-cms-<version>/`, dazu eine `.sha256`-Datei (`<hex>  <dateiname>`) und eine `manifest.json` mit dem
- * SHA-256 jeder Datei (Pfade relativ zum Wurzelordner, mit `/`).
+ * SHA-256 jeder Datei (Pfade relativ zum Wurzelordner, mit `/`) und des Archivs selbst (`archive`). Die Manifest-Datei
+ * ist mit Ed25519 signiert (`manifest.json.sig`, Base64); den öffentlichen Schlüssel bringt jede Version mit
+ * (`server/release-signing-key.pub`). Erst wenn die Signatur passt, zählen die Prüfsummen darin.
  *
  * Entpackt wird mit dem `tar` des Systems (macOS, Linux, Windows 10+), ohne Shell. Vorher wird das Archiv
  * gelesen und abgelehnt, sobald ein Eintrag aus dem Zielordner hinausführen könnte:
@@ -21,9 +23,9 @@ import { promisify } from 'node:util';
  * Nach dem Entpacken wird der Ordner noch einmal durchgesehen (zweites Netz, falls `tar` etwas anders liest).
  */
 
-export type Manifest = { version: string; createdAt: string; files: Record<string, string> };
+export type Manifest = { version: string; createdAt: string; files: Record<string, string>; archive?: { name: string; sha256: string } };
 
-export type UpdateErrorCode = 'checksum' | 'download' | 'space' | 'node' | 'install' | 'trial' | 'backup' | 'busy' | 'not-allowed' | 'extension';
+export type UpdateErrorCode = 'checksum' | 'signature' | 'download' | 'space' | 'node' | 'install' | 'trial' | 'backup' | 'busy' | 'not-allowed' | 'extension';
 
 /** Fehler eines Updates; `code` entscheidet über die Meldung in der Oberfläche, `detail` nennt z. B. die Datei. */
 export class UpdateError extends Error {
@@ -53,10 +55,48 @@ export function readManifest(file: string): Manifest | null {
     if (typeof version !== 'string' || typeof createdAt !== 'string') return null;
     if (!files || typeof files !== 'object' || Array.isArray(files)) return null;
     if (!Object.values(files).every((hash) => typeof hash === 'string' && HEX.test(hash))) return null;
-    return { version, createdAt, files: files as Record<string, string> };
+    const manifest: Manifest = { version, createdAt, files: files as Record<string, string> };
+    const archive = (data as Record<string, unknown>).archive as Record<string, unknown> | undefined;
+    if (archive && typeof archive.name === 'string' && typeof archive.sha256 === 'string' && HEX.test(archive.sha256)) {
+      manifest.archive = { name: archive.name, sha256: archive.sha256.toLowerCase() };
+    }
+    return manifest;
   } catch {
     return null;
   }
+}
+
+/** Öffentlicher Schlüssel (PEM) aus einer Datei – oder null, wenn sie fehlt bzw. unlesbar ist */
+export function readPublicKey(file: string): string | null {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Prüft die Ed25519-Signatur (`manifest.json.sig`, Base64) über die Bytes der Manifest-Datei. Fehlt der Schlüssel,
+ * ist er kein Ed25519-Schlüssel oder passt die Signatur nicht, wirft sie – lieber kein Update als ein fremdes.
+ */
+export function verifyManifestSignature(manifest: Buffer, signatureText: string, publicKeyPem: string | null): void {
+  if (!publicKeyPem) throw new UpdateError('signature', 'Öffentlicher Schlüssel für Updates fehlt');
+  let key: crypto.KeyObject;
+  try {
+    key = crypto.createPublicKey(publicKeyPem);
+  } catch {
+    throw new UpdateError('signature', 'Öffentlicher Schlüssel für Updates unlesbar');
+  }
+  if (key.asymmetricKeyType !== 'ed25519') throw new UpdateError('signature', 'Öffentlicher Schlüssel ist kein Ed25519-Schlüssel');
+  const text = signatureText.trim();
+  const signature = /^[A-Za-z0-9+/]+={0,2}$/.test(text) ? Buffer.from(text, 'base64') : Buffer.alloc(0);
+  let ok = false;
+  try {
+    ok = signature.length === 64 && crypto.verify(null, manifest, key, signature);
+  } catch {
+    ok = false;
+  }
+  if (!ok) throw new UpdateError('signature', 'Signatur des Manifests passt nicht');
 }
 
 export async function sha256File(file: string): Promise<string> {

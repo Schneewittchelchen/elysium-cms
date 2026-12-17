@@ -15,7 +15,7 @@ When a new version is out, **Settings** gets a dot in the sidebar.
 You can keep working while the update runs. Elysium CMS then:
 
 1. **Checks** that there is enough free disk space (about three times the size of the project without the data folder).
-2. **Downloads** the release from GitHub and checks it against its checksum and its list of files.
+2. **Downloads** the release from GitHub and checks that it is genuine: the list of files (`manifest.json`) must carry a valid signature, and the archive must match the checksum in that signed list. Nothing is unpacked before that. See [Signed updates](#signed-updates).
 3. **Prepares** the new version in a folder next to the running one: unpacks it, checks every file, checks that your Node.js version meets the new version's requirement, copies in your own extensions and `.env`, and installs the dependencies.
 4. **Starts the new version on trial** against a fresh copy of your database, on a free port and without side effects (no emails, webhooks, backups or scheduled tasks). It must answer healthily within 60 seconds.
 5. **Makes a backup.** Saving is blocked for a few seconds from here on.
@@ -24,6 +24,14 @@ You can keep working while the update runs. Elysium CMS then:
 Until step 5, your site runs as usual. If anything fails before the restart, everything prepared is deleted and nothing on the running system has changed. The page tells you what went wrong in plain words; the details are in the server log.
 
 After the restart, Elysium CMS is unreachable for about a minute. The new version must answer within 60 seconds and then keep running for 20 seconds. If it does not, the launcher brings back the previous version – files and database – and starts it again. The result appears under **Settings → Update** and in **Activity**.
+
+### Signed updates
+
+From 0.9 on, every release is signed. The release workflow signs `manifest.json` with an Ed25519 key that only the maintainers hold (`manifest.json.sig`); each version ships the matching public key in `server/release-signing-key.pub`. Before anything is unpacked, Elysium CMS checks the signature with the key of the version that is running, and then checks the archive against the checksum in the signed list. If the signature is missing or does not match, the update stops with *"The update could not be confirmed as a genuine Elysium CMS update"* and nothing changes.
+
+- If `server/release-signing-key.pub` is missing, Elysium CMS installs no updates at all (it fails closed). Put the file back from the release package of your version.
+- The update from 0.8 to 0.9 is not checked yet: 0.8 does not know signatures. Every update after 0.9 is.
+- `npm run cli -- update` checks the same way.
 
 ### Going back
 

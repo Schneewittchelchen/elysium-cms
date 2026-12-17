@@ -811,6 +811,7 @@ export function buildDocs(origin: string): DocChapter[] {
                 code: `npm run cli -- update --check      # Gibt es eine neue Version?\nnpm run cli -- update              # Update vorbereiten (Server vorher beenden), danach npm start\nnpm run cli -- update --rollback   # Rückkehr vorbereiten, danach npm start`,
               },
               { p: 'Nachgesehen wird höchstens einmal am Tag bei GitHub – ohne Daten deiner Installation. `ELYSIUM_UPDATE_CHECK=false` schaltet das ab.' },
+              { p: 'Jedes Update ist signiert. Elysium CMS setzt nur ein, was sich als echtes Update von Elysium CMS bestätigen lässt – sonst bricht es ab, und es wurde nichts verändert.' },
             ],
           },
         },

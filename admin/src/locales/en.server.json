@@ -110,6 +110,7 @@
  "Es ist keine vorherige Version aufbewahrt.": "No previous version has been kept.",
  "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "The backup from before the update no longer exists. Without it, the previous version can’t be brought back safely.",
  "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "The downloaded update is incomplete or damaged. Nothing was changed – please try again later.",
+ "Das Update ließ sich nicht als echtes Update von Elysium CMS bestätigen und wird deshalb nicht eingesetzt. Es wurde nichts verändert.": "The update could not be confirmed as a genuine Elysium CMS update, so it will not be installed. Nothing was changed.",
  "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "The update couldn’t be downloaded. Nothing was changed – please try again later.",
  "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "There isn’t enough free storage space on the server. Nothing was changed.",
  "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "There isn’t enough free storage space on the server: the update needs about {0}, {1} is free. Nothing was changed.",

@@ -110,6 +110,7 @@
  "Es ist keine vorherige Version aufbewahrt.": "以前のバージョンは保存されていません。",
  "Die Sicherung von vor dem Update gibt es nicht mehr. Ohne sie lässt sich die vorherige Version nicht sicher zurückholen.": "アップデート前のバックアップがもうありません。バックアップがないと、以前のバージョンを安全に戻せません。",
  "Das heruntergeladene Update ist unvollständig oder beschädigt. Es wurde nichts verändert – bitte versuche es später noch einmal.": "ダウンロードしたアップデートが不完全か破損しています。何も変更されていません。後でもう一度お試しください。",
+ "Das Update ließ sich nicht als echtes Update von Elysium CMS bestätigen und wird deshalb nicht eingesetzt. Es wurde nichts verändert.": "このアップデートが Elysium CMS の正規のアップデートであることを確認できなかったため、インストールしません。何も変更されていません。",
  "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert – bitte versuche es später noch einmal.": "アップデートをダウンロードできませんでした。何も変更されていません。後でもう一度お試しください。",
  "Auf dem Server ist nicht genug Speicherplatz frei. Es wurde nichts verändert.": "サーバーの空き容量が足りません。何も変更されていません。",
  "Auf dem Server ist nicht genug Speicherplatz frei: Für das Update werden etwa {0} gebraucht, frei sind {1}. Es wurde nichts verändert.": "サーバーの空き容量が足りません。アップデートには約 {0} 必要ですが、空きは {1} です。何も変更されていません。",
