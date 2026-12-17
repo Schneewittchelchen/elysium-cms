@@ -315,6 +315,14 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
         (input.meta !== undefined && !sameMeta(input.meta, before.meta));
       if (changed) throw forbidden('Titel, Adresse und SEO-Angaben einer veröffentlichten Seite ändert nur, wer veröffentlichen darf.');
     }
+    // Ordner sind nie „veröffentlicht“, ihre Adresse steckt aber in den Adressen aller Seiten darunter – ebenso die eines
+    // Entwurfs mit veröffentlichten Unterseiten. Sie zu ändern verschiebt öffentliche Adressen (wie beim Verschieben).
+    if (input.slug !== undefined && input.slug !== before.slug && before.status !== 'published' && !auth.can('pages.publish')) {
+      const subtree = pages.subtreeIds(id).map((x) => pages.get(x)!);
+      if (subtree.some((p) => p.status === 'published' || p.kind === 'folder')) {
+        throw forbidden('Die Adresse eines Ordners oder einer Seite mit veröffentlichten Unterseiten ändert nur, wer veröffentlichen darf.');
+      }
+    }
     if (input.isHome !== undefined && input.isHome !== before.isHome && !auth.can('pages.publish')) {
       throw forbidden('Nur Personen mit Veröffentlichungsrecht können die Startseite festlegen.');
     }

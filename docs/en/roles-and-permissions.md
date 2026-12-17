@@ -31,7 +31,7 @@ Custom roles are built from single permissions. When you edit a role, the dialog
 | View pages | `pages.view` | See pages, records, templates, publications, quality check and trash |
 | Create pages | `pages.create` | Create pages |
 | Edit pages & content | `pages.edit` | Change content, properties and translations |
-| Publish pages | `pages.publish` | Put pages live, unpublish them, edit global blocks, change environments |
+| Publish pages | `pages.publish` | Put pages live, unpublish them, edit global blocks, change environments, change the address of folders and of pages with published subpages |
 | Delete pages | `pages.delete` | Move pages to the trash |
 | Create, edit & delete records | `records.edit` | Work on records |
 | Publish records | `records.publish` | Put records live; delete or unpublish published records |
