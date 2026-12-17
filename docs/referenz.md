@@ -942,7 +942,7 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_SMTP_PASSWORD` | – | Passwort beim Mail-Server |
 | `ELYSIUM_MAIL_FROM` | – | Absender: `cms@example.com` oder `Elysium <cms@example.com>` – nötig, sonst gilt der Mail-Versand als nicht eingerichtet |
 | `ELYSIUM_UPDATE_CHECK` | `true` | `false` schaltet das Nachsehen nach neuen Versionen ab (keine Anfragen an GitHub) |
-| `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub – zum Ausprobieren des Update-Assistenten. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (`npm run dev` setzt `development`); der Installer weist dann darauf hin |
+| `ELYSIUM_UPDATE_FEED` | – | Nur zum Testen: Releases aus dieser JSON-Datei statt von GitHub. Wirkt nur mit `NODE_ENV=test` oder `NODE_ENV=development` (`npm run dev` setzt `development`) – damit lassen sich die Update-Seite und die Liste der Versionen prüfen. Ein Update mit einem Klick läuft dort nicht: Dafür braucht es den Wächter (`npm start`), und der läuft immer im Produktivbetrieb und liest Versionen nur von GitHub. Der Installer weist darauf hin |
 | `LOG_LEVEL` | `info` | `debug`, `warn`, … |
 
 ### Backup
