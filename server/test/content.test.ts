@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTestApp, type TestApp } from './helpers';
+import { ADMIN, createTestApp, type TestApp } from './helpers';
 import { defineExtension } from '../src/extensions/sdk';
 import { SESSION_COOKIE } from '../src/auth/session';
 
@@ -340,7 +340,8 @@ describe('Einstellungen', () => {
     const page = await t.req({ method: 'GET', url: '/page/produkte' });
     const body = page.json();
     // Eine Staging-Adresse gehört nicht in jede öffentliche Antwort – das Admin bekommt sie über /api/admin/site
-    expect(body.site.frontends).toBeUndefined();
+    // Das Feld bleibt (für Frontends, die es lesen) – immer leer und als veraltet markiert
+    expect(body.site.frontends).toEqual([]);
     expect(page.body).not.toContain('staging.example.com');
     expect(body.site).toMatchObject({ name: expect.any(String), defaultLanguage: expect.any(String) });
     expect((await api('GET', '/api/admin/site')).json().frontends.map((f: { name: string }) => f.name)).toEqual(['Live', 'Staging']);
@@ -504,11 +505,40 @@ describe('Seiten nur in bestimmten Umgebungen', () => {
     expect(await paths('/api/delivery/routes')).not.toContain('/produkte');
     expect(await paths('/api/delivery/routes?env=Staging')).toContain('/produkte');
     expect((await get('/sitemap.xml')).body).not.toContain('/produkte');
-    expect((await get('/sitemap.xml?frontend=Staging')).body).toContain('https://staging.example.com/produkte');
+    const token = (await api('POST', '/api/admin/tokens', { name: 'Staging', scope: 'delivery', currentPassword: ADMIN.password })).json() as { token: string };
+    expect((await get('/sitemap.xml?frontend=Staging', { authorization: `Bearer ${token.token}` })).body).toContain('https://staging.example.com/produkte');
 
     // Wieder überall
     await api('PATCH', `/api/admin/pages/${produkte.id}`, { environments: [] });
     expect((await get('/page/produkte')).statusCode).toBe(200);
+  });
+
+  it('nennt die Adresse einer anderen Website in Sitemap und robots.txt nur mit Token oder Anmeldung', async () => {
+    await setup();
+    const robots = await get('/robots.txt?frontend=Staging');
+    // Ohne Token: die Standard-Website – die Staging-Adresse bleibt geheim
+    expect(robots.body).toContain('https://www.example.com/sitemap.xml');
+    expect(robots.body).not.toContain('staging.example.com');
+    expect((await get('/sitemap.xml?frontend=Staging')).body).not.toContain('staging.example.com');
+    expect((await get('/sitemap.xml?frontend=staging')).body).toContain('https://www.example.com/');
+    // Die Standard-Website darf jeder ausdrücklich wählen
+    expect((await get('/robots.txt?frontend=Live')).body).toContain('https://www.example.com/sitemap.xml');
+    expect((await get('/sitemap.xml?frontend=Live')).body).toContain('https://www.example.com/');
+    // Ein falscher Token ändert nichts (robots.txt bleibt öffentlich), die Sitemap lehnt ihn ab wie die übrige Auslieferung
+    expect((await get('/robots.txt?frontend=Staging', { authorization: 'Bearer falsch' })).body).not.toContain('staging.example.com');
+    expect((await get('/sitemap.xml?frontend=Staging', { authorization: 'Bearer falsch' })).statusCode).toBe(401);
+
+    for (const scope of ['delivery', 'preview']) {
+      const created = (await api('POST', '/api/admin/tokens', { name: scope, scope, currentPassword: ADMIN.password })).json() as { token: string };
+      const bearer = { authorization: `Bearer ${created.token}` };
+      const withToken = await get('/robots.txt?frontend=Staging', bearer);
+      expect(withToken.body).toContain('https://staging.example.com/sitemap.xml');
+      // Diese Antwort darf kein geteilter Cache festhalten – sonst bekäme sie jeder unter derselben Adresse
+      expect(withToken.headers['cache-control']).toContain('no-store');
+      expect((await get('/sitemap.xml?frontend=Staging', bearer)).body).toContain('https://staging.example.com/');
+    }
+    // Angemeldet (das Backend kennt die Adressen ohnehin)
+    expect((await t.req({ method: 'GET', url: '/robots.txt?frontend=Staging', cookie: t.token })).body).toContain('https://staging.example.com/sitemap.xml');
   });
 
   it('prüft Umgebungsnamen und verlangt das Veröffentlichungsrecht', async () => {

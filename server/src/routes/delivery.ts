@@ -1,9 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
-import { now } from '../db/connection';
 import { sha256 } from '../lib/crypto';
-import { loadAuthUser } from '../auth/session';
+import { checkApiToken } from '../auth/api-tokens';
 import { HttpError, notFound } from '../lib/errors';
 import { normalizePath, type DeliveryOptions } from '../content/delivery';
 import { generateTypes } from '../content/typegen';
@@ -41,42 +40,21 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     return payload;
   });
 
-  // „Zuletzt verwendet“ höchstens einmal pro Minute schreiben – nicht bei jeder einzelnen Anfrage
-  const touchToken = ctx.db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)');
+  /** Meldungen, wenn ein mitgeschickter Token nicht gilt (Regeln: checkApiToken – dieselben wie für Extensions) */
+  const refused = {
+    invalid: 'Ungültiger oder abgelaufener API-Token.',
+    'preview-owner': 'Dieser Preview-Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert, gelöscht oder darf keine Entwürfe mehr sehen. Bitte einen neuen anlegen.',
+    'agent-owner': 'Dieser Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert oder gelöscht.',
+  } as const;
 
   /**
    * Prüft Zugriff und setzt passende Cache-Header: Antworten, die von Token oder Session
-   * abhängen, dürfen nie in geteilten Caches (CDN, Proxy) landen.
+   * abhängen, dürfen nie in geteilten Caches (CDN, Proxy) landen. `scope`: Art des mitgeschickten (gültigen) Tokens.
    */
-  function access(req: FastifyRequest, reply: FastifyReply): DeliveryOptions & { mounts: number[] | null } {
-    const header = req.headers.authorization;
-    let scope: string | null = null;
-    if (header?.startsWith('Bearer ')) {
-      const token = header.slice(7).trim();
-      const row = ctx.db
-        .prepare(
-          'SELECT t.id, t.scope, t.expires_at, t.created_by AS owner FROM api_tokens t WHERE t.token_hash = ?',
-        )
-        .get(sha256(token)) as { id: number; scope: string; expires_at: string | null; owner: number | null } | undefined;
-      if (!row || (row.expires_at && Date.parse(row.expires_at) < Date.now())) {
-        throw new HttpError(401, 'INVALID_TOKEN', 'Ungültiger oder abgelaufener API-Token.');
-      }
-      // Preview-Token zeigen alle Entwürfe. Sie gelten nur, solange das Konto, das sie angelegt hat, das selbst noch darf:
-      // aktiv, mit dem Recht Seiten zu sehen und ohne Beschränkung auf Seitenbereiche.
-      if (row.scope === 'preview') {
-        const owner = row.owner ? loadAuthUser(ctx.db, row.owner) : null;
-        const maySee = !!owner && owner.pageMounts === null && (owner.permissions.includes('*') || owner.permissions.includes('pages.view'));
-        if (!maySee) {
-          throw new HttpError(401, 'INVALID_TOKEN', 'Dieser Preview-Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert, gelöscht oder darf keine Entwürfe mehr sehen. Bitte einen neuen anlegen.');
-        }
-      }
-      // Agenten-Tokens handeln als die Person, die sie angelegt hat – ohne aktives Konto gelten sie auch hier nicht
-      if (row.scope.startsWith('mcp') && !(row.owner && loadAuthUser(ctx.db, row.owner))) {
-        throw new HttpError(401, 'INVALID_TOKEN', 'Dieser Token gilt nicht mehr: Das Konto, das ihn angelegt hat, ist deaktiviert oder gelöscht.');
-      }
-      scope = row.scope;
-      touchToken.run(now(), row.id, new Date(Date.now() - 60_000).toISOString());
-    }
+  function access(req: FastifyRequest, reply: FastifyReply): DeliveryOptions & { mounts: number[] | null; scope: string | null } {
+    const token = checkApiToken(ctx.db, req.headers.authorization);
+    if (token && !token.ok) throw new HttpError(401, 'INVALID_TOKEN', refused[token.reason]);
+    const scope = token?.scope ?? null;
     const sessionPreview = !!req.auth?.can('pages.view');
     if (!scope && !sessionPreview && !ctx.settings.site().deliveryPublic) {
       throw new HttpError(401, 'TOKEN_REQUIRED', 'Für die Delivery-API wird ein API-Token benötigt.');
@@ -106,7 +84,7 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
     // Vorschau über die Anmeldung (ohne Preview-Token): Wer auf Seitenbereiche beschränkt ist, sieht nur dort Entwürfe.
     // (gilt für Seiteninhalte ebenso wie für Navigation, Routen und Verweise – siehe DeliveryOptions.mounts)
     const mounts = wantsPreview && scope !== 'preview' ? (req.auth?.user.pageMounts ?? null) : null;
-    return { preview: wantsPreview, env, lang, baseUrl: ctx.config.publicUrl ?? `${req.protocol}://${req.host}`, mounts };
+    return { preview: wantsPreview, env, lang, baseUrl: ctx.config.publicUrl ?? `${req.protocol}://${req.host}`, mounts, scope };
   }
 
   const assertPreviewAllowed = (pageId: number, opts: { preview: boolean; mounts: number[] | null }) => {
@@ -118,8 +96,13 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   /**
    * Basis-URL eines Frontends (für Sitemap/robots). Ohne Frontends: das Backend selbst. Ohne ausdrückliche Wahl nie
    * eine Website auf dem eigenen Rechner (der Installer trägt „Dev http://localhost:…“ ein) – die gehört in keine Sitemap.
+   *
+   * Eine andere als die Standard-Website gilt nur für `trusted` (gültiger Token für Auslieferung/Vorschau oder
+   * angemeldet): Sonst verriete `?frontend=Staging` jedem die Adresse der Staging-Website. Websites auf dem eigenen
+   * Rechner verraten nichts und bleiben frei wählbar. Ohne Berechtigung gilt die Standard-Website. `chosenOther`: Eine
+   * andere Website wurde wegen der Berechtigung gewählt – die Antwort darf dann in keinen geteilten Cache.
    */
-  function frontend(req: FastifyRequest, name?: string) {
+  function frontend(req: FastifyRequest, name: string | undefined, trusted: boolean) {
     const fronts = ctx.settings.site().frontends;
     const onThisMachine = (url: string) => {
       try {
@@ -128,12 +111,14 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
         return true;
       }
     };
-    const chosen =
-      (name && fronts.find((f) => f.name.toLowerCase() === name.toLowerCase())) ||
-      fronts.find((f) => f.name.toLowerCase() === 'live') ||
-      fronts.find((f) => !onThisMachine(f.url));
-    return { name: chosen?.name, base: (chosen?.url ?? ctx.config.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/+$/, '') };
+    const standard = fronts.find((f) => f.name.toLowerCase() === 'live') || fronts.find((f) => !onThisMachine(f.url));
+    const named = name ? fronts.find((f) => f.name.toLowerCase() === name.toLowerCase()) : undefined;
+    const open = !!named && (named === standard || onThisMachine(named.url));
+    const chosen = named && (open || trusted) ? named : standard;
+    return { name: chosen?.name, base: (chosen?.url ?? ctx.config.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/+$/, ''), chosenOther: !!named && !open && chosen === named };
   }
+  /** Darf diese Anfrage eine andere als die Standard-Website wählen? Mit Token für Auslieferung/Vorschau oder angemeldet. */
+  const mayChooseFrontend = (req: FastifyRequest, scope: string | null) => scope === 'delivery' || scope === 'preview' || !!req.auth;
 
   app.get('/api/delivery/navigation', async (req, reply) => ctx.delivery.navigation(access(req, reply)));
   app.get('/api/delivery/routes', async (req, reply) => ctx.delivery.routes(access(req, reply)));
@@ -231,23 +216,30 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/page', byPath);
   app.get('/page/*', byPath);
 
-  // Sitemap & robots.txt – das Frontend kann sie 1:1 durchreichen (?frontend=Staging für andere Umgebungen)
+  // Sitemap & robots.txt – das Frontend kann sie 1:1 durchreichen (?frontend=Staging für andere Umgebungen – außer
+  // der Standard-Website und Websites auf dem eigenen Rechner nur mit Token oder angemeldet, siehe frontend())
   const sitemap = async (req: FastifyRequest, reply: FastifyReply) => {
-    access(req, reply);
+    const { scope } = access(req, reply);
     const q = (req.query ?? {}) as Record<string, unknown>;
     reply.type('application/xml; charset=utf-8');
     // Die Sitemap gilt für genau ein Frontend → nur Seiten, die es in dieser Umgebung gibt
-    const target = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined);
-    // Adresse aus dem Host-Header der Anfrage (kein Frontend, keine öffentliche URL): nicht zwischenspeichern
+    const target = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined, mayChooseFrontend(req, scope));
+    // Adresse aus dem Host-Header der Anfrage (kein Frontend, keine öffentliche URL): nicht zwischenspeichern.
+    // (Mit Token oder Anmeldung setzt access() ohnehin „private, no-store“.)
     if (!target.name && !ctx.config.publicUrl) reply.header('Cache-Control', 'no-store');
     return ctx.delivery.sitemap(target.base, target.name);
   };
   const robots = async (req: FastifyRequest, reply: FastifyReply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
-    const { base, name } = frontend(req, typeof q.frontend === 'string' ? q.frontend : undefined);
-    // Ohne Frontend und ohne öffentliche URL stammt die Adresse aus dem Host-Header der Anfrage – das darf kein Cache festhalten
+    const wanted = typeof q.frontend === 'string' ? q.frontend : undefined;
+    // robots.txt ist immer öffentlich: Ein ungültiger Token führt nicht zur Ablehnung, er berechtigt nur zu nichts
+    const token = wanted ? checkApiToken(ctx.db, req.headers.authorization) : null;
+    const { base, name, chosenOther } = frontend(req, wanted, mayChooseFrontend(req, token?.ok ? token.scope : null));
+    // Ohne Frontend und ohne öffentliche URL stammt die Adresse aus dem Host-Header der Anfrage – das darf kein Cache
+    // festhalten. Ebenso wenig die Antwort für eine andere Website, die nur mit Token/Anmeldung herauskommt.
     const fromRequest = !name && !ctx.config.publicUrl;
-    reply.type('text/plain; charset=utf-8').header('Cache-Control', fromRequest ? 'no-store' : 'public, max-age=3600');
+    if (wanted) reply.header('Vary', 'Authorization, Cookie');
+    reply.type('text/plain; charset=utf-8').header('Cache-Control', chosenOther ? 'private, no-store' : fromRequest ? 'no-store' : 'public, max-age=3600');
     return ctx.settings.site().robotsTxt.replaceAll('{sitemap}', `${base}/sitemap.xml`);
   };
   app.get('/sitemap.xml', sitemap);
