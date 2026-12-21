@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
@@ -18,7 +18,11 @@ import {
   PhTextUnderline,
   PhCheck,
   PhLinkBreak,
+  PhFileText,
+  PhGlobeSimple,
 } from '@phosphor-icons/vue';
+import PageSelect from '../PageSelect.vue';
+import { loadPages, pageStore } from '../../lib/stores';
 
 const props = defineProps<{ modelValue: unknown; invalid?: boolean; placeholder?: string }>();
 const emit = defineEmits<{ 'update:modelValue': [value: unknown] }>();
@@ -30,7 +34,8 @@ const editor = useEditor({
   extensions: [
     StarterKit.configure({
       heading: { levels: [2, 3, 4] },
-      link: { openOnClick: false, autolink: true, protocols: ['mailto', 'tel'] },
+      // Neuer Tab nur, wenn so gewählt (TipTap öffnet Links sonst immer in einem neuen Tab)
+      link: { openOnClick: false, autolink: true, protocols: ['mailto', 'tel'], HTMLAttributes: { target: null } },
     }),
     Placeholder.configure({ placeholder: props.placeholder || 'Text eingeben …' }),
   ],
@@ -73,21 +78,50 @@ onMounted(() => {
 });
 onBeforeUnmount(() => headerObserver?.disconnect());
 
-// Link-Eingabe inline statt Browser-Prompt
+// Link-Eingabe inline statt Browser-Prompt: eine Seite aus dem Seitenbaum oder eine Adresse – wie beim Feld „Link“
 const linkOpen = ref(false);
+const linkMode = ref<'page' | 'url'>('page');
 const linkUrl = ref('');
-function openLink() {
-  linkUrl.value = (editor.value?.getAttributes('link').href as string) ?? '';
+const linkPageId = ref<number | null>(null);
+const linkNewTab = ref(false);
+/** Seite zu einer Adresse wie „/kitten“ – Links auf Seiten stehen im Text mit ihrem Pfad */
+const pageOfPath = (href: string) => (href.startsWith('/') ? (pageStore.pages.find((p) => p.kind !== 'folder' && p.path === href.replace(/[?#].*$/, '')) ?? null) : null);
+async function openLink() {
+  if (!pageStore.loaded) await loadPages().catch(() => undefined);
+  const attrs = editor.value?.getAttributes('link') ?? {};
+  const href = typeof attrs.href === 'string' ? attrs.href : '';
+  const page = pageOfPath(href);
+  linkMode.value = !href || page ? 'page' : 'url';
+  linkPageId.value = page?.id ?? null;
+  linkUrl.value = page ? '' : href;
+  linkNewTab.value = attrs.target === '_blank';
   linkOpen.value = true;
 }
-function applyLink() {
+const linkTarget = computed(() => {
+  if (linkMode.value === 'page') return pageStore.pages.find((p) => p.id === linkPageId.value)?.path ?? '';
   const url = linkUrl.value.trim();
+  if (!url) return '';
+  return /^(https?:\/\/|mailto:|tel:|\/|#)/i.test(url) ? url : `https://${url}`;
+});
+function applyLink() {
+  const href = linkTarget.value;
   const chain = editor.value!.chain().focus().extendMarkRange('link');
-  if (!url) chain.unsetLink().run();
-  else if (/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(url)) chain.setLink({ href: url }).run();
-  else chain.setLink({ href: `https://${url}` }).run();
+  if (!href) chain.unsetLink().run();
+  else chain.setLink({ href, target: linkNewTab.value ? '_blank' : null }).run();
   linkOpen.value = false;
 }
+function removeLink() {
+  editor.value!.chain().focus().extendMarkRange('link').unsetLink().run();
+  linkOpen.value = false;
+}
+function selectPage(id: number | null) {
+  linkPageId.value = id;
+  if (id !== null) applyLink();
+}
+const linkModes = [
+  { value: 'page' as const, label: 'Seite', icon: PhFileText },
+  { value: 'url' as const, label: 'URL', icon: PhGlobeSimple },
+];
 
 type Btn = { icon: object; label: string; run: () => void; active?: () => boolean };
 const groups: Btn[][] = [
@@ -138,17 +172,28 @@ const groups: Btn[][] = [
           </button>
         </template>
       </div>
-      <div v-if="linkOpen" class="flex items-center gap-1.5 border-b border-line bg-brand-softer px-2 py-1.5">
+      <div v-if="linkOpen" class="flex flex-wrap items-center gap-2 border-b border-line bg-brand-softer px-2 py-1.5">
+        <div class="seg">
+          <button v-for="m in linkModes" :key="m.value" type="button" class="seg-item" :aria-pressed="linkMode === m.value" @click="linkMode = m.value">
+            <component :is="m.icon" :size="14" /> {{ m.label }}
+          </button>
+        </div>
+        <PageSelect v-if="linkMode === 'page'" class="min-w-[220px] flex-1" :model-value="linkPageId" title="Seite verlinken" @update:model-value="selectPage" />
         <input
+          v-else
           v-model="linkUrl"
-          class="input input-mono min-h-8 py-1"
-          placeholder="https://… oder /pfad"
+          class="input input-mono min-h-8 min-w-[220px] flex-1 py-1"
+          placeholder="https://example.com"
           autofocus
           @keydown.enter.prevent="applyLink"
           @keydown.esc="linkOpen = false"
         />
+        <label class="inline-flex items-center gap-2 text-[13px] text-ink-2">
+          <input v-model="linkNewTab" type="checkbox" class="size-[15px] accent-brand" />
+          In neuem Tab
+        </label>
         <button type="button" class="icon-btn" title="Übernehmen" @click="applyLink"><PhCheck :size="16" /></button>
-        <button type="button" class="icon-btn" title="Link entfernen" @click="(linkUrl = ''), applyLink()"><PhLinkBreak :size="16" /></button>
+        <button type="button" class="icon-btn" title="Link entfernen" @click="removeLink"><PhLinkBreak :size="16" /></button>
       </div>
     </div>
     <EditorContent :editor="editor" />
