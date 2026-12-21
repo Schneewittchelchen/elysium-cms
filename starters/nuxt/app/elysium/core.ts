@@ -353,6 +353,9 @@ function richNode(node: ElysiumRichTextNode | null | undefined, path: string, fi
     const level = Number(node.attrs?.level);
     return { tag: `h${Math.min(6, Math.max(2, Number.isFinite(level) ? level : 2))}`, children };
   }
+  // Nummerierte Liste, die nicht bei 1 beginnt
+  const start = Number(node.attrs?.start);
+  if (node.type === 'orderedList' && Number.isInteger(start) && start > 1) return { tag: 'ol', attrs: { start: String(start) }, children };
   // nur eigene Einträge der Liste – „constructor“ & Co. sind keine erlaubten Typen
   return Object.hasOwn(RICH_BLOCK, node.type) ? { tag: RICH_BLOCK[node.type]!, children } : null;
 }

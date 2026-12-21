@@ -531,6 +531,19 @@ describe('Kern der Vorlagen', () => {
     expect(richText(null)).toEqual([]);
   });
 
+  it('übernimmt die Startnummer einer nummerierten Liste', () => {
+    const list = (attrs?: Record<string, unknown>) => ({
+      type: 'doc',
+      content: [{ type: 'orderedList', ...(attrs ? { attrs } : {}), content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Vier' }] }] }] }],
+    });
+    const item = { tag: 'li', children: [{ tag: 'p', children: ['Vier'] }] };
+    expect(richText(list({ start: 4 }))).toEqual([{ tag: 'ol', attrs: { start: '4' }, children: [item] }]);
+    // Ohne, bei 1 oder mit Unsinn: eine gewöhnliche Liste ab 1
+    for (const attrs of [undefined, { start: 1 }, { start: 0 }, { start: -3 }, { start: 2.5 }, { start: '7"><script>' }]) {
+      expect(richText(list(attrs))).toEqual([{ tag: 'ol', children: [item] }]);
+    }
+  });
+
   it('bereitet Bilder, Pfade und Elemente auf', () => {
     const media: ElysiumMedia = { id: 1, url: 'http://cms.test/uploads/a.jpg', alt: 'Ein Haus', mime: 'image/jpeg', width: 2000, height: 1000, focus: { x: 0.25, y: 0.75 }, name: 'a.jpg' };
     expect(imageAttrs(media, { width: 800, ratio: 2 })).toEqual({
