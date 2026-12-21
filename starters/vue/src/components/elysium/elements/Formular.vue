@@ -50,7 +50,8 @@ async function submit() {
   <section class="container form-block">
     <div class="form-intro">
       <h2 v-if="data.headline" :data-elysium-field="`${fp ?? ''}headline`">{{ data.headline }}</h2>
-      <p v-if="data.intro" :data-elysium-field="`${fp ?? ''}intro`">{{ data.intro }}</p>
+      <ElysiumRichText v-if="data.text" :doc="data.text" :field="`${fp ?? ''}text`" />
+      <p v-else-if="data.intro">{{ data.intro }}</p>
     </div>
 
     <p v-if="state === 'done'" class="form-done" role="status">{{ message }}</p>

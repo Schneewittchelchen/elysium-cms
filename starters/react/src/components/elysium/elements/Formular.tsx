@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { submitForm, type FormularElementData } from '@/elysium/core';
 import { elysiumConfig } from '@/elysium/config';
 import type { ElysiumElementProps } from '@/components/elysium/Elements';
+import { ElysiumRichText } from '@/components/elysium/RichText';
 
 /**
  * Element „Formular“ (Extension „Formulare“). Die Felder stellt die Redaktion im Backend zusammen; abgeschickt wird
@@ -55,7 +56,7 @@ export default function Formular({ data, fp = '', attrs, elementId, lang }: Elys
     <section {...attrs} className="container form-block">
       <div className="form-intro">
         {data.headline && <h2 data-elysium-field={`${fp}headline`}>{data.headline}</h2>}
-        {data.intro && <p data-elysium-field={`${fp}intro`}>{data.intro}</p>}
+        {data.text ? <ElysiumRichText doc={data.text} field={`${fp}text`} /> : data.intro && <p>{data.intro}</p>}
       </div>
 
       {state === 'done' ? (

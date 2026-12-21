@@ -475,7 +475,10 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     ctx.versions.restore(versionId, uid(req));
     ctx.library.resync(pageId);
     ctx.audit(req, 'page.restore', 'page', pageId, `Version von „${page.title}“ wiederhergestellt`);
-    return { ...pages.get(pageId)!, path: pages.pathOf(pageId) };
+    // Extensions erfahren davon wie von jeder Änderung – eine ältere Fassung kann Daten in altem Stand zurückbringen
+    const restored = pages.get(pageId)!;
+    await ctx.extensions.emit('page:afterUpdate', { page: restored, userId: uid(req) });
+    return { ...restored, path: pages.pathOf(pageId) };
   });
 
   app.post('/api/admin/pages/:id/move', { preHandler: guard('pages.edit') }, async (req) => {

@@ -2,6 +2,7 @@ import { defineExtension, type FieldDef, type MailLang, type ModuleBlock, type M
 import { formMailText } from './mail-texts';
 import { visitorLang, visitorText } from './visitor-texts';
 import { ELEMENT_TYPE, FORM_TYPE, convertBundle, convertForms, isLegacy } from './convert';
+import { convertIntroBundle, convertIntroData, convertIntros, introPlain } from './intro';
 
 /**
  * Formulare: Formulare (Kontakt, Anfrage, Rückruf …) entstehen im Backend unter „Formulare“ – mit Feldern, Text des
@@ -228,7 +229,8 @@ export default defineExtension({
       group: 'Marketing',
       fields: [
         { key: 'headline', label: 'Überschrift', type: 'text', maxLength: 120 },
-        { key: 'intro', label: 'Einleitung', type: 'textarea', maxLength: 600 },
+        // bis 0.9: „intro“ als einfacher Text – wird umgestellt und für ältere Websites weiter als Text ausgeliefert
+        { key: 'text', label: 'Einleitung', type: 'richtext' },
         { key: 'form', label: 'Formular', type: 'record', recordType: FORM_TYPE, required: true, help: 'Formulare legst du unter „Formulare“ an. Ein Formular kann auf mehreren Seiten stehen.' },
       ],
     });
@@ -238,9 +240,19 @@ export default defineExtension({
      * erst später eingeschaltet wird, beim ersten Gebrauch. Fehler halten nichts auf: alte Elemente nehmen weiter an.
      */
     let converted = false;
+    /** Einleitungen aus 0.9 (einfacher Text) in Richtext umstellen – `pageId`: nur auf dieser Seite */
+    function introsConverted(pageId?: number) {
+      try {
+        const count = convertIntros(ctx, pageId === undefined ? {} : { pageId });
+        if (count && pageId === undefined) ctx.log.info({ count }, 'Formulare: Einleitungen in Richtext umgestellt');
+      } catch (err) {
+        ctx.log.warn({ err, pageId }, 'Formulare: Einleitungen ließen sich nicht umstellen – sie werden weiter ausgeliefert');
+      }
+    }
     function ensureConverted() {
       if (converted) return;
       converted = true;
+      introsConverted();
       try {
         const { converted: count, failed } = convertForms(ctx);
         if (count) ctx.log.info({ count }, 'Formulare: bestehende Formulare in den Bereich „Formulare“ übernommen');
@@ -257,6 +269,7 @@ export default defineExtension({
     }
     // Eine ältere Fassung einer Seite (Versionen, Papierkorb, Import) kann alte Formulare zurückbringen
     ctx.on('page:afterPublish', ({ page }) => {
+      introsConverted(page.id);
       try {
         convertForms(ctx, { pageId: page.id });
       } catch (err) {
@@ -266,14 +279,22 @@ export default defineExtension({
 
     // Seiten, die zurückkommen (Papierkorb, auch mit Unterseiten), können noch alte Formulare enthalten
     ctx.on('page:afterCreate', () => {
+      introsConverted();
       try {
         convertForms(ctx);
       } catch (err) {
         ctx.log.warn({ err }, 'Formulare: Umstellung nach dem Anlegen einer Seite fehlgeschlagen');
       }
     });
+    // Eine wiederhergestellte Version kann Einleitungen aus 0.9 zurückbringen
+    ctx.on('page:afterUpdate', ({ page }) => introsConverted(page.id));
     // Exportdateien aus Version 1.x: Formulare werden beim Import zu Einträgen im Bereich „Formulare“
     ctx.transform('import:bundle', (bundle) => {
+      try {
+        bundle = convertIntroBundle(bundle);
+      } catch (err) {
+        ctx.log.warn({ err }, 'Formulare: Einleitungen aus der Exportdatei ließen sich nicht umstellen');
+      }
       try {
         return convertBundle(ctx, bundle);
       } catch (err) {
@@ -336,6 +357,13 @@ export default defineExtension({
         el.data.fields = legacy ? cleanFields(legacy.fields, true) : Array.isArray(source?.fields) ? source.fields : [];
         el.data.submitLabel = typeof source?.submitLabel === 'string' ? source.submitLabel : null;
         el.data.success = typeof source?.success === 'string' ? source.success : null;
+        // Einleitung: Veröffentlicht vor 0.9.1 steht sie noch als einfacher Text da – und Websites aus 0.9 lesen „intro“
+        if (el.data.text === null || el.data.text === undefined) {
+          const raw = (stored ?? storedElement(page.id, el.id, { preview, lang: page.lang }))?.data;
+          const old = convertIntroData(raw);
+          if (old) el.data.text = old.text;
+        }
+        el.data.intro = introPlain(el.data.text);
       }
       return page;
     });

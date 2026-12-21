@@ -533,7 +533,7 @@ describe('Kern der Vorlagen', () => {
 
   it('übernimmt die Startnummer einer nummerierten Liste', () => {
     const list = (attrs?: Record<string, unknown>) => ({
-      type: 'doc',
+      type: 'doc' as const,
       content: [{ type: 'orderedList', ...(attrs ? { attrs } : {}), content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Vier' }] }] }] }],
     });
     const item = { tag: 'li', children: [{ tag: 'p', children: ['Vier'] }] };

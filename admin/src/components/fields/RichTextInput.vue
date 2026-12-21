@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
@@ -56,6 +56,23 @@ watch(
 
 onBeforeUnmount(() => editor.value?.destroy());
 
+/*
+ * Die Werkzeugleiste bleibt beim Scrollen oben stehen – unter der festen Kopfzeile des Editors (Seite, Eintrag),
+ * falls es eine gibt. Deren Höhe ändert sich mit der Fensterbreite, deshalb wird sie beobachtet.
+ */
+const root = ref<HTMLElement>();
+const stickyTop = ref(0);
+let headerObserver: ResizeObserver | null = null;
+onMounted(() => {
+  let scroller = root.value?.parentElement ?? null;
+  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+  const header = scroller?.querySelector<HTMLElement>(':scope > header.sticky');
+  if (!header) return;
+  headerObserver = new ResizeObserver(() => (stickyTop.value = header.offsetHeight));
+  headerObserver.observe(header);
+});
+onBeforeUnmount(() => headerObserver?.disconnect());
+
 // Link-Eingabe inline statt Browser-Prompt
 const linkOpen = ref(false);
 const linkUrl = ref('');
@@ -97,39 +114,42 @@ const groups: Btn[][] = [
 
 <template>
   <div
-    class="overflow-hidden rounded-sm border bg-surface transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/25"
+    ref="root"
+    class="rounded-sm border bg-surface transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/25"
     :class="invalid ? 'border-danger' : 'border-line-strong hover:border-ink-3'"
   >
-    <div class="flex flex-wrap items-center gap-0.5 border-b border-line bg-surface-2 px-1.5 py-1">
-      <template v-for="(group, gi) in groups" :key="gi">
-        <span v-if="gi > 0" class="mx-1 h-4 w-px bg-line" />
-        <button
-          v-for="b in group"
-          :key="b.label"
-          type="button"
-          class="grid size-7 place-items-center rounded-xs transition-colors"
-          :class="b.active?.() ? 'bg-brand-soft text-brand' : 'text-ink-2 hover:bg-sunk hover:text-ink'"
-          :title="b.label"
-          :aria-label="b.label"
-          :aria-pressed="b.active?.() ?? undefined"
-          @mousedown.prevent
-          @click="b.run"
-        >
-          <component :is="b.icon" :size="16" :weight="b.active?.() ? 'bold' : 'regular'" />
-        </button>
-      </template>
-    </div>
-    <div v-if="linkOpen" class="flex items-center gap-1.5 border-b border-line bg-brand-softer px-2 py-1.5">
-      <input
-        v-model="linkUrl"
-        class="input input-mono min-h-8 py-1"
-        placeholder="https://… oder /pfad"
-        autofocus
-        @keydown.enter.prevent="applyLink"
-        @keydown.esc="linkOpen = false"
-      />
-      <button type="button" class="icon-btn" title="Übernehmen" @click="applyLink"><PhCheck :size="16" /></button>
-      <button type="button" class="icon-btn" title="Link entfernen" @click="(linkUrl = ''), applyLink()"><PhLinkBreak :size="16" /></button>
+    <div class="sticky z-10 rounded-t-[inherit]" :style="{ top: `${stickyTop}px` }">
+      <div class="flex flex-wrap items-center gap-0.5 rounded-t-[inherit] border-b border-line bg-surface-2 px-1.5 py-1">
+        <template v-for="(group, gi) in groups" :key="gi">
+          <span v-if="gi > 0" class="mx-1 h-4 w-px bg-line" />
+          <button
+            v-for="b in group"
+            :key="b.label"
+            type="button"
+            class="grid size-7 place-items-center rounded-xs transition-colors"
+            :class="b.active?.() ? 'bg-brand-soft text-brand' : 'text-ink-2 hover:bg-sunk hover:text-ink'"
+            :title="b.label"
+            :aria-label="b.label"
+            :aria-pressed="b.active?.() ?? undefined"
+            @mousedown.prevent
+            @click="b.run"
+          >
+            <component :is="b.icon" :size="16" :weight="b.active?.() ? 'bold' : 'regular'" />
+          </button>
+        </template>
+      </div>
+      <div v-if="linkOpen" class="flex items-center gap-1.5 border-b border-line bg-brand-softer px-2 py-1.5">
+        <input
+          v-model="linkUrl"
+          class="input input-mono min-h-8 py-1"
+          placeholder="https://… oder /pfad"
+          autofocus
+          @keydown.enter.prevent="applyLink"
+          @keydown.esc="linkOpen = false"
+        />
+        <button type="button" class="icon-btn" title="Übernehmen" @click="applyLink"><PhCheck :size="16" /></button>
+        <button type="button" class="icon-btn" title="Link entfernen" @click="(linkUrl = ''), applyLink()"><PhLinkBreak :size="16" /></button>
+      </div>
     </div>
     <EditorContent :editor="editor" />
   </div>

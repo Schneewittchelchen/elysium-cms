@@ -538,6 +538,9 @@ export interface FormField {
  */
 export interface FormularElementData {
   headline?: string | null;
+  /** Einleitung (Richtext) */
+  text?: ElysiumRichText | null;
+  /** Einleitung als einfacher Text – so liefern sie CMS bis 0.9 (ohne `text`) */
   intro?: string | null;
   /** Felder, Knopf und Meldung des gewählten Formulars – das CMS liefert sie oben in den Daten des Elements mit */
   fields?: FormField[];

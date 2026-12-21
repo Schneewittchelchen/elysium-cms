@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal, type OnInit } from '@angular/core';
 import { submitForm, type FormularElementData } from '../../../elysium/core';
 import { ElysiumPageService } from '../page.service';
+import { ElysiumRichText } from '../rich-text.component';
 
 let nextId = 0;
 
@@ -12,14 +13,17 @@ let nextId = 0;
  */
 @Component({
   selector: 'section[elysium-formular]',
+  imports: [ElysiumRichText],
   host: { class: 'container form-block' },
   template: `
     <div class="form-intro">
       @if (data().headline) {
         <h2 [attr.data-elysium-field]="fp() + 'headline'">{{ data().headline }}</h2>
       }
-      @if (data().intro) {
-        <p [attr.data-elysium-field]="fp() + 'intro'">{{ data().intro }}</p>
+      @if (data().text) {
+        <elysium-rich-text [doc]="data().text" [field]="fp() + 'text'" />
+      } @else if (data().intro) {
+        <p>{{ data().intro }}</p>
       }
     </div>
 

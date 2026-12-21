@@ -893,6 +893,144 @@ describe('Umstellung bestehender Formulare (bis Version 1.x: Felder im Element)'
   });
 });
 
+describe('Einleitung als Richtext (bis 0.9: einfacher Text)', () => {
+  const copies: string[] = [];
+  afterEach(() => {
+    for (const f of copies.splice(0)) fs.rmSync(f, { force: true });
+  });
+  async function restart() {
+    const file = path.join(os.tmpdir(), `elysium-forms-intro-${process.pid}-${Date.now()}-${copies.length}.sqlite`);
+    copies.push(file);
+    t.ctx.db.exec(`VACUUM INTO '${file}'`);
+    await t.close();
+    t = await createTestApp({ install: false, extensions: [forms], config: { dbFile: file } });
+    t.token = await t.login(ADMIN.email, ADMIN.password);
+  }
+  const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
+  const p = (...content: unknown[]) => ({ type: 'paragraph', content });
+  const txt = (text: string, marks?: unknown[]) => ({ type: 'text', text, ...(marks ? { marks } : {}) });
+  const OLD = 'Schreib uns gern.\nWir antworten schnell.\n\nAuch am Wochenende.';
+  const CONVERTED = { type: 'doc', content: [p(txt('Schreib uns gern.'), { type: 'hardBreak' }, txt('Wir antworten schnell.')), p(txt('Auch am Wochenende.'))] };
+  const admin = async (pageId: number, elementId: number) =>
+    ((await api('GET', `/api/admin/pages/${pageId}`)).json() as { elements: { id: number; data: Record<string, unknown> }[] }).elements.find((e) => e.id === elementId)!.data;
+  const formular = async (path: string) => (await deliver(path)).elements.find((e) => e.type === 'formular')!.data;
+
+  it('liefert die Einleitung als Richtext – und für Websites aus 0.9 weiter als Text', async () => {
+    const { page, elementId, formId } = await setup();
+    const doc = { type: 'doc', content: [p(txt('Wir freuen uns '), txt('sehr', [{ type: 'bold' }]), txt('.')), p(txt('Zweiter Absatz.'))] };
+    expect((await api('PATCH', `/api/admin/elements/${elementId}`, { data: { headline: 'Schreib uns', text: doc, form: formId } })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
+    const data = await formular('/kontakt');
+    expect(data.text).toEqual(doc);
+    expect(data.intro).toBe('Wir freuen uns sehr.\n\nZweiter Absatz.');
+    // Ohne Einleitung: nichts
+    expect((await api('PATCH', `/api/admin/elements/${elementId}`, { data: { headline: 'Schreib uns', text: null, form: formId } })).statusCode).toBe(200);
+    expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
+    expect(await formular('/kontakt')).toMatchObject({ text: null, intro: null });
+  });
+
+  it('übernimmt Einleitungen aus 0.9 – Arbeitsstand, Übersetzung, Block, Vorlage und veröffentlichte Fassung', async () => {
+    const { page, elementId, formId } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    const tpl = await api('POST', '/api/admin/templates', { name: 'Kontakt', pageId: page.id });
+    expect(tpl.statusCode, tpl.body).toBe(200);
+    const block = await api('POST', '/api/admin/blocks', { name: 'Kontaktblock', elementId });
+    expect(block.statusCode, block.body).toBe(200);
+    const blockId = (block.json() as { id: number }).id;
+
+    // Stand wie unter 0.9: „intro“ als einfacher Text – überall, wo Daten des Elements liegen
+    const old = { headline: 'Schreib uns', intro: OLD, form: formId };
+    const oldJson = JSON.stringify(old);
+    t.ctx.db.prepare('UPDATE content_elements SET data = ? WHERE id = ?').run(oldJson, elementId);
+    const en = JSON.stringify({ headline: 'Write to us', intro: 'Hello!', form: formId });
+    t.ctx.db.prepare('INSERT INTO element_translations (element_id, lang, data, source_hash, updated_by, updated_at) VALUES (?, ?, ?, ?, NULL, ?)').run(elementId, 'en', en, sha1(oldJson), new Date().toISOString());
+    const v = t.ctx.db.prepare('SELECT v.id, v.snapshot FROM pages p JOIN page_versions v ON v.id = p.live_version_id WHERE p.id = ?').get(page.id) as { id: number; snapshot: string };
+    const snap = JSON.parse(v.snapshot) as { elements: { id: number; data: unknown }[] };
+    snap.elements.find((e) => e.id === elementId)!.data = old;
+    t.ctx.db.prepare('UPDATE page_versions SET snapshot = ? WHERE id = ?').run(JSON.stringify(snap), v.id);
+    t.ctx.db.prepare('UPDATE blocks SET data = ?, translations = ? WHERE id = ?').run(oldJson, JSON.stringify({ en: JSON.parse(en) }), blockId);
+    const tplRow = t.ctx.db.prepare('SELECT id, elements FROM templates').get() as { id: number; elements: string };
+    const tplElements = JSON.parse(tplRow.elements) as { type: string; data: unknown }[];
+    for (const e of tplElements) if (e.type === 'formular') e.data = old;
+    t.ctx.db.prepare('UPDATE templates SET elements = ? WHERE id = ?').run(JSON.stringify(tplElements), tplRow.id);
+
+    const changedBefore = (t.ctx.db.prepare('SELECT content_changed AS c FROM pages WHERE id = ?').get(page.id) as { c: number }).c;
+    await restart();
+    // Arbeitsstand: im Backend steht die Einleitung als Richtext – Zeilenumbrüche und Absätze bleiben
+    const work = await admin(page.id, elementId);
+    expect(work.text).toEqual(CONVERTED);
+    expect(work.intro).toBeUndefined();
+    // Übersetzung umgestellt – und passt weiter zum Original (sonst hieße sie „Original geändert“)
+    const tr = t.ctx.db.prepare("SELECT data, source_hash FROM element_translations WHERE element_id = ? AND lang = 'en'").get(elementId) as { data: string; source_hash: string };
+    expect(JSON.parse(tr.data).text).toEqual({ type: 'doc', content: [p(txt('Hello!'))] });
+    const workJson = (t.ctx.db.prepare('SELECT data FROM content_elements WHERE id = ?').get(elementId) as { data: string }).data;
+    expect(tr.source_hash).toBe(sha1(workJson));
+    // Block und Vorlage
+    const b = t.ctx.db.prepare('SELECT data, translations FROM blocks WHERE id = ?').get(blockId) as { data: string; translations: string };
+    expect(JSON.parse(b.data).text).toEqual(CONVERTED);
+    expect(JSON.parse(b.translations).en.text).toEqual({ type: 'doc', content: [p(txt('Hello!'))] });
+    const tplAfter = JSON.parse((t.ctx.db.prepare('SELECT elements FROM templates WHERE id = ?').get(tplRow.id) as { elements: string }).elements) as { type: string; data: Record<string, unknown> }[];
+    expect(tplAfter.find((e) => e.type === 'formular')!.data.text).toEqual(CONVERTED);
+    // Inhaltlich hat sich nichts geändert: Offene Änderungen der Seite bleiben, wie sie waren
+    expect((t.ctx.db.prepare('SELECT content_changed AS c FROM pages WHERE id = ?').get(page.id) as { c: number }).c).toBe(changedBefore);
+
+    // Veröffentlichte Fassung (noch im alten Stand gespeichert): wird genauso ausgeliefert
+    const data = await formular('/kontakt');
+    expect(data.text).toEqual(CONVERTED);
+    expect(data.intro).toBe(OLD);
+  });
+
+  it('eine wiederhergestellte Version aus 0.9 bringt ihre Einleitung mit', async () => {
+    const { page, elementId, formId } = await setup();
+    const v = t.ctx.db.prepare('SELECT v.id, v.snapshot FROM pages p JOIN page_versions v ON v.id = p.live_version_id WHERE p.id = ?').get(page.id) as { id: number; snapshot: string };
+    const snap = JSON.parse(v.snapshot) as { elements: { id: number; data: unknown }[] };
+    snap.elements.find((e) => e.id === elementId)!.data = { headline: 'Schreib uns', intro: OLD, form: formId };
+    t.ctx.db.prepare('UPDATE page_versions SET snapshot = ? WHERE id = ?').run(JSON.stringify(snap), v.id);
+    expect((await api('POST', `/api/admin/versions/${v.id}/restore`, {})).statusCode).toBe(200);
+    await vi.waitFor(async () => expect((await admin(page.id, elementId)).text).toEqual(CONVERTED));
+  });
+
+  it('übernimmt Einleitungen aus einer Exportdatei von 0.9', async () => {
+    const { formId } = await setup();
+    const bundle = {
+      format: 'elysium-export',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      contentTypes: [],
+      media: [],
+      redirects: [],
+      pages: [
+        {
+          id: 1,
+          parentId: null,
+          sorting: 0,
+          title: 'Anfrage',
+          slug: 'anfrage',
+          kind: 'page',
+          status: 'draft',
+          hiddenInNav: false,
+          isHome: false,
+          meta: {},
+          elements: [{ id: 1, type: 'formular', sorting: 0, data: { headline: 'Anfrage', intro: OLD, form: formId }, translations: [{ lang: 'en', data: { headline: 'Request', intro: 'Hello!', form: formId } }] }],
+        },
+      ],
+    };
+    const boundary = '----elysium';
+    const payload = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="mode"\r\n\r\nmerge\r\n`),
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="x.json"\r\nContent-Type: application/json\r\n\r\n`),
+      Buffer.from(JSON.stringify(bundle)),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const res = await t.req({ method: 'POST', url: '/api/admin/import', cookie: t.token, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` }, payload });
+    expect(res.statusCode, res.body).toBe(200);
+    const imported = await pageByPath('/anfrage');
+    const el = ((await api('GET', `/api/admin/pages/${imported.id}`)).json() as { elements: { data: Record<string, unknown> }[] }).elements[0]!;
+    expect(el.data.text).toEqual(CONVERTED);
+  });
+});
+
 describe('Formulare: Sprache der Antworten', () => {
   it('answers visitors in English unless the page is German', async () => {
     const { elementId } = await setup(true, undefined, { success: '' });

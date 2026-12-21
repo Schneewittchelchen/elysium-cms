@@ -120,7 +120,7 @@ export interface FormularData {
   /** Überschrift */
   headline: string | null;
   /** Einleitung */
-  intro: string | null;
+  text: ElysiumRichText | null;
   /** Formular – Formulare legst du unter „Formulare“ an. Ein Formular kann auf mehreren Seiten stehen. */
   form: ElysiumRecord<"formular-vorlage"> | null;
 }
