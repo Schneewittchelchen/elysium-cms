@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { previewPayload, thumbFrontend, thumbs } from '../../lib/elementThumbs';
+import { liveThumbs, newThumbId, previewPayload, thumbFrontend, thumbs, wantThumb } from '../../lib/elementThumbs';
 
 /**
  * Miniatur eines Elements: das echte Frontend, auf dieses eine Element zugeschnitten und verkleinert.
@@ -14,7 +14,11 @@ const PAD = 28; // etwas Luft über und unter dem Element (in Pixeln des Fronten
 
 const box = ref<HTMLElement | null>(null);
 const frame = ref<HTMLIFrameElement | null>(null);
-const near = ref(false);
+const id = newThumbId();
+/** Läuft das Frontend dieser Miniatur gerade? Nur für sichtbare – siehe wantThumb */
+const live = computed(() => liveThumbs.has(id));
+/** Das Element ist ausgeschnitten und zu sehen (bis dahin zeigt die Zeile einen Platzhalter) */
+const shown = ref(false);
 const boxWidth = ref(0);
 const rect = ref<{ top: number; height: number } | null>(null);
 const pageColor = ref('#ffffff');
@@ -64,6 +68,7 @@ function onMessage(e: MessageEvent) {
       rect.value = { top, height: Math.min(e.data.height, 6000) + (e.data.top - top) + pad };
       // Hintergrund der Seite (nur eine schlichte Farbangabe wird übernommen)
       if (typeof e.data.bg === 'string' && /^rgba?\([\d\s.,%/]+\)$/.test(e.data.bg)) pageColor.value = e.data.bg;
+      shown.value = true;
     } else rect.value = null;
   }
 }
@@ -73,8 +78,14 @@ watch(() => props.revision, push);
 let observer: IntersectionObserver | undefined;
 let resize: ResizeObserver | undefined;
 let giveUp: ReturnType<typeof setTimeout> | undefined;
-watch(near, (now) => {
-  if (!now) return;
+watch(live, (now) => {
+  clearTimeout(giveUp);
+  // Platz abgegeben: Das Frontend ist weg, die Zeile behält ihre Höhe und zeigt den Platzhalter
+  if (!now) {
+    connected = false;
+    shown.value = false;
+    return;
+  }
   // Meldet sich das Frontend nicht (keine Bridge eingebunden, nicht erreichbar), gibt es keine Miniaturen
   giveUp = setTimeout(() => {
     if (!connected) thumbs.unavailable = true;
@@ -83,12 +94,13 @@ watch(near, (now) => {
 onMounted(() => {
   window.addEventListener('message', onMessage);
   if (!box.value) return;
-  observer = new IntersectionObserver((entries) => entries.some((en) => en.isIntersecting) && (near.value = true), { rootMargin: '300px' });
+  observer = new IntersectionObserver((entries) => wantThumb(id, entries.some((en) => en.isIntersecting)), { rootMargin: '150px' });
   observer.observe(box.value);
   resize = new ResizeObserver(([entry]) => entry && (boxWidth.value = entry.contentRect.width));
   resize.observe(box.value);
 });
 onBeforeUnmount(() => {
+  wantThumb(id, false);
   window.removeEventListener('message', onMessage);
   observer?.disconnect();
   resize?.disconnect();
@@ -98,16 +110,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="box" class="pointer-events-none relative overflow-hidden transition-[height] duration-200" :style="{ height: `${fit.height}px`, backgroundColor: pageColor }" aria-hidden="true">
-    <div v-if="!rect" class="absolute inset-0 animate-pulse bg-sunk" />
+    <div v-if="!shown" class="absolute inset-0 animate-pulse bg-sunk" />
     <!-- Das Frontend in echter Breite; verschoben, sodass genau das Element im Ausschnitt liegt -->
     <iframe
-      v-if="near"
+      v-if="live"
       ref="frame"
       :src="src"
       tabindex="-1"
       title=""
       class="absolute top-0 left-0 origin-top-left border-0"
-      :class="!rect && 'opacity-0'"
+      :class="!shown && 'opacity-0'"
       :style="{ width: `${WIDTH}px`, height: `${(rect?.top ?? 0) + (rect?.height ?? 600)}px`, transform: `translateX(${fit.x}px) scale(${fit.scale}) translateY(-${rect?.top ?? 0}px)` }"
       sandbox="allow-scripts allow-same-origin"
     />

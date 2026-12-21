@@ -40,3 +40,29 @@ export function previewPayload(pageId: number, lang: string | null, revision: nu
   }
   return payloads.get(key)!;
 }
+
+/**
+ * Nur wenige Miniaturen laufen gleichzeitig: die, die gerade zu sehen sind. Jede ist ein ganzes Frontend – und
+ * Entwicklungs-Server (z. B. Nuxt) halten je Seite eine Verbindung dauerhaft offen. Der Browser erlaubt nur sechs
+ * Verbindungen je Server; mit mehr Miniaturen bliebe alles hängen. Wer aus dem Blick scrollt, gibt seinen Platz frei.
+ */
+const MAX_LIVE = 3;
+let order = 0;
+const wanted = new Map<number, number>();
+export const liveThumbs = reactive(new Set<number>());
+function rebalance() {
+  for (const id of [...liveThumbs]) if (!wanted.has(id)) liveThumbs.delete(id);
+  for (const [id] of [...wanted].sort((a, b) => a[1] - b[1])) {
+    if (liveThumbs.size >= MAX_LIVE) break;
+    liveThumbs.add(id);
+  }
+}
+/** Miniatur `id` ist zu sehen (`true`) oder nicht mehr (`false`) */
+export function wantThumb(id: number, visible: boolean) {
+  if (visible === wanted.has(id)) return;
+  if (visible) wanted.set(id, order++);
+  else wanted.delete(id);
+  rebalance();
+}
+let nextThumbId = 1;
+export const newThumbId = () => nextThumbId++;
