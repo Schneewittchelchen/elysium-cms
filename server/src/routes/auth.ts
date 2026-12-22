@@ -37,10 +37,16 @@ export function startSession(ctx: AppContext, req: FastifyRequest, reply: Fastif
 export function currentPasswordCheck(ctx: AppContext) {
   return async function assertCurrentPassword(userId: number, given: string) {
     const row = ctx.db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as { password_hash: string };
-    if (ctx.loginGuard.blocked(userId, LoginGuard.CURRENT_PASSWORD, row.password_hash)) {
-      throw new HttpError(429, 'RATE_LIMITED', 'Zu viele Fehlversuche. Bitte in 15 Minuten noch einmal versuchen.');
-    }
-    if (!(await verifyPassword(given, row.password_hash))) {
+    const assertNotBlocked = () => {
+      if (ctx.loginGuard.blocked(userId, LoginGuard.CURRENT_PASSWORD, row.password_hash)) {
+        throw new HttpError(429, 'RATE_LIMITED', 'Zu viele Fehlversuche. Bitte in 15 Minuten noch einmal versuchen.');
+      }
+    };
+    assertNotBlocked();
+    const ok = await verifyPassword(given, row.password_hash);
+    // Noch einmal: Von vielen gleichzeitigen Versuchen zählen nur die ersten – auch ein richtiger verrät danach nichts
+    assertNotBlocked();
+    if (!ok) {
       ctx.loginGuard.fail(userId, LoginGuard.CURRENT_PASSWORD, row.password_hash, false);
       throw badRequest('Das aktuelle Passwort ist falsch.');
     }
@@ -92,13 +98,17 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!user.is_active) throw invalid();
     // Parallele Versuche: Wurde das Konto gesperrt, während hier gerechnet wurde, zählt auch ein Treffer nicht mehr –
     // sonst ließe sich die Begrenzung der Versuche mit einem Schwung gleichzeitiger Anfragen umgehen.
-    const fresh = ctx.db.prepare('SELECT locked_until FROM users WHERE id = ?').get(user.id) as { locked_until: string | null };
+    // Ebenso können Passwort, Konto und zweiter Faktor inzwischen geändert sein: Es gilt der Stand von jetzt
+    const fresh = ctx.db.prepare('SELECT password_hash, is_active, locked_until, totp_enabled_at FROM users WHERE id = ?').get(user.id) as
+      | { password_hash: string; is_active: number; locked_until: string | null; totp_enabled_at: string | null }
+      | undefined;
+    if (!fresh || fresh.password_hash !== user.password_hash || fresh.is_active !== user.is_active) throw invalid();
     if ((fresh.locked_until && Date.parse(fresh.locked_until) > Date.now()) || paused()) throw invalid();
 
     // Zweiter Faktor (freiwillig, je Konto): Erst mit dem Code gibt es eine Sitzung. Falsche Codes zählen wie falsche
     // Passwörter – sechs Ziffern lassen sich sonst durchprobieren.
     let recoveryCodesLeft: number | undefined;
-    if (user.totp_enabled_at) {
+    if (fresh.totp_enabled_at) {
       if (!code) return { ok: false, twoFactor: true };
       const used = useSecondFactor(ctx.db, user.id, code);
       if (!used) {

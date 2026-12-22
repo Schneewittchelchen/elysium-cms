@@ -95,9 +95,9 @@ export class RedirectService {
   /**
    * Vergleicht Pfade vor/nach einer Änderung (pro Sprache) und legt für jeden
    * geänderten Pfad eine 301 auf die Seite an. Weiterleitungen, deren Quelle
-   * jetzt wieder eine echte Seite ist, werden entfernt.
+   * jetzt wieder eine öffentliche Seite ist, werden entfernt (`visible`) – ein Entwurf nimmt Besuchern nichts weg.
    */
-  recordChanges(before: Map<string, Map<number, string>>, after: Map<string, Map<number, string>>) {
+  recordChanges(before: Map<string, Map<number, string>>, after: Map<string, Map<number, string>>, visible: Map<string, Map<number, string>>) {
     let created = 0;
     this.db.transaction(() => {
       for (const [lang, oldPaths] of before) {
@@ -111,7 +111,7 @@ export class RedirectService {
         }
       }
       const current = new Set<string>();
-      for (const paths of after.values()) for (const p of paths.values()) current.add(p);
+      for (const paths of visible.values()) for (const p of paths.values()) current.add(p);
       // Nur automatische aufräumen: Von Hand angelegte bleiben (sie greifen ohnehin nur, solange dort keine sichtbare Seite liegt)
       const del = this.db.prepare('DELETE FROM redirects WHERE from_path = ? AND auto = 1');
       for (const p of current) del.run(p);

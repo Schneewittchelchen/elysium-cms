@@ -206,6 +206,39 @@ export class LibraryService {
     return out;
   }
 
+  /**
+   * Seiten im Papierkorb, die auf Blöcke zeigen: Block → Seiten, jeweils mit ihren Vorfahren im Papierkorb (`ids`, die Seite
+   * selbst zuerst) und der Seite, unter der sie hingen. Ihr Inhalt ist nicht frei, nur weil die Seite gelöscht ist.
+   */
+  trashedUsage(): Map<number, { ids: number[]; parentId: number | null }[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT t.id AS trash_id, json_extract(json_extract(e.value, '$.settings'), '$.blockId') AS block, json_extract(e.value, '$.page_id') AS page_id
+           FROM trash t, json_each(t.payload, '$.tables.content_elements') e
+          WHERE t.kind = 'page' AND json_extract(json_extract(e.value, '$.settings'), '$.blockId') IS NOT NULL`,
+      )
+      .all() as { trash_id: number; block: number; page_id: number }[];
+    const out = new Map<number, { ids: number[]; parentId: number | null }[]>();
+    const parents = new Map<number, Map<number, number | null>>();
+    for (const r of rows) {
+      let tree = parents.get(r.trash_id);
+      if (!tree) {
+        const pages = this.db
+          .prepare(`SELECT json_extract(p.value, '$.id') AS id, json_extract(p.value, '$.parent_id') AS parent FROM trash t, json_each(t.payload, '$.tables.pages') p WHERE t.id = ?`)
+          .all(r.trash_id) as { id: number; parent: number | null }[];
+        parents.set(r.trash_id, (tree = new Map(pages.map((p) => [p.id, p.parent]))));
+      }
+      const ids: number[] = [];
+      let cursor: number | null = r.page_id;
+      while (cursor !== null && tree.has(cursor) && !ids.includes(cursor)) {
+        ids.push(cursor);
+        cursor = tree.get(cursor) ?? null;
+      }
+      out.set(r.block, [...(out.get(r.block) ?? []), { ids, parentId: cursor }]);
+    }
+    return out;
+  }
+
   createBlock(name: string, type: string, data: Record<string, unknown>, translations: Record<string, Record<string, unknown>>, userId: number | null): BlockRecord {
     const ts = now();
     const res = this.db
@@ -235,6 +268,11 @@ export class LibraryService {
       this.db.prepare('DELETE FROM blocks WHERE id = ?').run(id);
       return b;
     })();
+  }
+
+  /** Elemente einer Seite von einem Block lösen – ihr Inhalt bleibt, wie er ist */
+  unlink(pageId: number, blockId: number) {
+    this.db.prepare("UPDATE content_elements SET settings = json_remove(settings, '$.blockId') WHERE page_id = ? AND json_extract(settings, '$.blockId') = ?").run(pageId, blockId);
   }
 
   /** Nach dem Wiederherstellen einer Version: verknüpfte Elemente der Seite wieder auf den Stand ihrer Blöcke bringen */

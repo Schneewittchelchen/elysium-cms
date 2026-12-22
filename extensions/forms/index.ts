@@ -2,7 +2,7 @@ import { defineExtension, type FieldDef, type MailLang, type ModuleBlock, type M
 import { formMailText } from './mail-texts';
 import { visitorLang, visitorText } from './visitor-texts';
 import { ELEMENT_TYPE, FORM_TYPE, convertBundle, convertForms, isLegacy } from './convert';
-import { convertIntroBundle, convertIntroData, convertIntros, introPlain } from './intro';
+import { convertIntroBundle, convertIntroData, convertIntros, introDoc, introPlain } from './intro';
 
 /**
  * Formulare: Formulare (Kontakt, Anfrage, Rückruf …) entstehen im Backend unter „Formulare“ – mit Feldern, Text des
@@ -20,7 +20,8 @@ import { convertIntroBundle, convertIntroData, convertIntros, introPlain } from 
  * Komfort. Gegen Spam: ein unsichtbares Feld, das Menschen leer lassen („website“), eine Mindestzeit zum Ausfüllen und
  * Limits je Absender (je Minute und je Stunde). Gegen eine Flut (auch von vielen Absendern): Limits je Formular und
  * insgesamt je Stunde und höchstens 5000 gespeicherte Einsendungen. Was nach Werbung aussieht (viele Links), wird
- * gespeichert, aber nicht gemailt – und zählt nicht für die Limits je Formular und insgesamt.
+ * gespeichert, aber nicht gemailt – und zählt nicht für die Limits je Formular und insgesamt. Dafür hat es einen eigenen,
+ * kleinen Vorrat (500): Werbung verdrängt nie echte Einsendungen.
  * Antworten an Besucher: Deutsch, wenn `lang` Deutsch ist (ohne `lang`: die Standardsprache), sonst Englisch.
  *
  * Ausgeliefert wird das Element wie bis Version 1.x: `fields`, `submitLabel` und `success` stehen oben in den Daten des
@@ -55,7 +56,7 @@ const MAX_RECIPIENT_FIELDS = 100;
  * viele Besucher hinter einer Adresse (Büro, WLAN einer Veranstaltung), aber weit unter dem Limit je Formular, damit
  * ein einzelner Absender kein Formular für alle anderen sperren kann.
  */
-const LIMITS = { perFormHour: 100, allHour: 500, keep: 5000, perVisitorMinute: 6, perVisitorHour: 20 } as const;
+const LIMITS = { perFormHour: 100, allHour: 500, keep: 5000, keepSpam: 500, perVisitorMinute: 6, perVisitorHour: 20 } as const;
 /** So viele Einsendungen zeigt eine Seite der Liste */
 const PAGE_SIZE = 50;
 /** Sieht nach Werbung aus: Links als HTML oder BBCode – oder drei und mehr Links in einer Einsendung */
@@ -288,6 +289,11 @@ export default defineExtension({
     });
     // Eine wiederhergestellte Version kann Einleitungen aus 0.9 zurückbringen
     ctx.on('page:afterUpdate', ({ page }) => introsConverted(page.id));
+    // Wer noch „intro“ speichert (während des Updates offener Tab, eigene Programme), verliert den Text nicht
+    ctx.before('element:beforeSave', ({ type, data, input }) => {
+      if (type !== ELEMENT_TYPE || !isObject(input) || 'text' in input || typeof input.intro !== 'string') return;
+      return { ...data, text: introDoc(input.intro) };
+    });
     // Exportdateien aus Version 1.x: Formulare werden beim Import zu Einträgen im Bereich „Formulare“
     ctx.transform('import:bundle', (bundle) => {
       try {
@@ -331,7 +337,8 @@ export default defineExtension({
         data = isObject(live.data) ? live.data : {};
         settings = isObject(live.settings) ? live.settings : {};
         hidden = live.hidden === true;
-        if (lang && isObject(live.translations)) translated = live.translations[lang];
+        // Wie in der Auslieferung: Übersetzte Texte gibt es erst mit veröffentlichter Übersetzung der Seite
+        if (lang && isObject(live.translations) && ctx.content.translations.page(pageId, lang)?.status === 'published') translated = live.translations[lang];
       }
       // Globaler Block: Inhalt (und Übersetzungen) kommen vom Block – wie in der Auslieferung
       const blockId = Number(settings.blockId);
@@ -507,8 +514,13 @@ export default defineExtension({
       const text = entries.map((e) => e.value).join('\n');
       return LINK_MARKUP.test(text) || (text.match(LINK)?.length ?? 0) >= 3;
     };
-    /** Höchstens LIMITS.keep Einsendungen: die ältesten fallen weg */
-    const trim = () => ctx.db.prepare('DELETE FROM ext_forms_submissions WHERE id IN (SELECT id FROM ext_forms_submissions ORDER BY id DESC LIMIT -1 OFFSET ?)').run(LIMITS.keep).changes;
+    /** Höchstens LIMITS.keep Einsendungen (und getrennt davon LIMITS.keepSpam mit Spamverdacht): die ältesten fallen weg */
+    const trimOne = (spam: 0 | 1, keep: number) =>
+      ctx.db.prepare('DELETE FROM ext_forms_submissions WHERE id IN (SELECT id FROM ext_forms_submissions WHERE spam = ? ORDER BY id DESC LIMIT -1 OFFSET ?)').run(spam, keep).changes;
+    const trim = () => trimOne(0, LIMITS.keep) + trimOne(1, LIMITS.keepSpam);
+    /** Meldungen an die eingestellte Adresse auch bei Spamverdacht – aber höchstens LIMITS.perFormHour in der Stunde */
+    const spamFlood = () =>
+      (ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ? AND spam = 1').get(new Date(Date.now() - 3_600_000).toISOString()) as { c: number }).c > LIMITS.perFormHour;
     /** Ist für dieses Formular (oder für alle zusammen) die Grenze dieser Stunde erreicht? Spamverdacht zählt nicht mit. */
     function flooded(elementId: number, form: Form): boolean {
       const since = new Date(Date.now() - 3_600_000).toISOString();
@@ -604,7 +616,7 @@ export default defineExtension({
           trim();
           return Number(res.lastInsertRowid);
         })();
-        void notify({ id, form: form.name, page: found.pageTitle, fields: entries, spam });
+        if (!spam || !spamFlood()) void notify({ id, form: form.name, page: found.pageTitle, fields: entries, spam });
         // Spamverdacht: keine Mail – sonst verbrauchte Werbung das Limit von 60 Mails in der Stunde
         if (!spam) void mailOut(form, found.pageTitle, fields);
         return success;

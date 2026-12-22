@@ -84,8 +84,11 @@ const linkMode = ref<'page' | 'url'>('page');
 const linkUrl = ref('');
 const linkPageId = ref<number | null>(null);
 const linkNewTab = ref(false);
-/** Seite zu einer Adresse wie „/kitten“ – Links auf Seiten stehen im Text mit ihrem Pfad */
-const pageOfPath = (href: string) => (href.startsWith('/') ? (pageStore.pages.find((p) => p.kind !== 'folder' && p.path === href.replace(/[?#].*$/, '')) ?? null) : null);
+/**
+ * Seite zu einer Adresse wie „/kitten“ – Links auf Seiten stehen im Text mit ihrem Pfad. Mit Sprungmarke oder Parametern
+ * („/kontakt#anfahrt“) bleibt es eine Adresse: Die Auswahl einer Seite könnte sie nicht zeigen und verlöre sie.
+ */
+const pageOfPath = (href: string) => (href.startsWith('/') ? (pageStore.pages.find((p) => p.kind !== 'folder' && p.path === href) ?? null) : null);
 async function openLink() {
   if (!pageStore.loaded) await loadPages().catch(() => undefined);
   const attrs = editor.value?.getAttributes('link') ?? {};

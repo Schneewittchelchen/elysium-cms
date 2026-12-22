@@ -18,7 +18,7 @@ import type { BackendModule, EditorAction, ModuleBlock, ModuleView } from '../ex
  */
 const text = (max: number) => z.string().max(max);
 const cell = z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]).optional();
-const actionRef = z.object({ action: text(60), label: text(80), primary: z.boolean().optional(), danger: z.boolean().optional(), confirm: text(300).optional() });
+const actionRef = z.object({ action: text(60), label: text(80), primary: z.boolean().optional(), danger: z.boolean().optional(), confirm: text(300).optional(), row: text(200).optional() });
 /** Pfad im Backend (z. B. „/records/news/new“) – nie eine fremde Adresse („//…“ oder mit Protokoll) */
 const backendPath = z.string().max(200).regex(/^\/(?![/\\])[^\s]*$/, 'Pfad im Backend, z. B. /records/…');
 /** Knopf, der in einen anderen Bereich des Backends führt */

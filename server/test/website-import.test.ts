@@ -95,6 +95,9 @@ describe('Website-Import: bösartige Seiten', () => {
     ['<b ohne „>“', fill('<b ', '<main>', '</main>')],
     ['nur „<“', fill('<', '<main>', '</main>')],
     ['viele <a vor einem einzigen „>“', fill('<a ', '<main>', '>x</a></main>')],
+    ['ein Link voller Schrägstriche', `<main><a href="/a${'/'.repeat(MB - 100)}x">x</a></main>`],
+    ['Button-Klasse ohne Ende', `<main><a class="${fill('btn').slice(0, MB - 100)}>x</a></main>`],
+    ['viele <a vor einer Button-Klasse, ohne Ende', fill('<a ', '<main>', 'class="btn">x</main>')],
     ['zehntausende verschiedene Links', Array.from({ length: MB / 16 }, (_, i) => `<a href="/${i}">`).join('')],
   ];
   it.each(HOSTILE)('%s: bleibt unter 1,5 Sekunden', (_, html) => {

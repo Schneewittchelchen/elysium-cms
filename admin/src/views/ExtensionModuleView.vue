@@ -23,6 +23,8 @@ interface ActionRef {
   primary?: boolean;
   danger?: boolean;
   confirm?: string;
+  /** Kennung, die der Knopf mitschickt */
+  row?: string;
 }
 /** Knopf, der in einen anderen Bereich des Backends führt */
 interface LinkRef {
@@ -329,8 +331,8 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
                 type="button"
                 class="btn"
                 :class="[a.primary && 'btn-primary', a.danger && 'btn-danger']"
-                :disabled="busy === `${a.action}:`"
-                @click="run(a)"
+                :disabled="busy === `${a.action}:${a.row ?? ''}`"
+                @click="run(a, { row: a.row })"
               >
                 {{ a.label }}
               </button>

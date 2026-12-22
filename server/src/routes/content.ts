@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { blockLocks } from './library';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
 import { forbidden, badRequest, conflict } from '../lib/errors';
@@ -88,7 +89,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     // Vorher: nur, was Besucher kannten – ein Entwurf hinterlässt keine Weiterleitung von seiner alten Adresse
     const before = ctx.delivery.pathIndex({ onlyPublic: true });
     const result = fn();
-    ctx.redirects.recordChanges(before, ctx.delivery.pathIndex());
+    ctx.redirects.recordChanges(before, ctx.delivery.pathIndex(), ctx.delivery.pathIndex({ onlyPublic: true }));
     return result;
   };
 
@@ -452,7 +453,10 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     ctx.versions.discard(id, uid(req));
     ctx.library.resync(id);
     ctx.audit(req, 'page.discard', 'page', id, `Änderungen an „${page.title}“ verworfen`);
-    return { ...pages.get(id)!, path: pages.pathOf(id) };
+    // Wie beim Wiederherstellen einer Version: Die Live-Fassung kann Daten in altem Stand zurückbringen
+    const discarded = pages.get(id)!;
+    await ctx.extensions.emit('page:afterUpdate', { page: discarded, userId: uid(req) });
+    return { ...discarded, path: pages.pathOf(id) };
   });
 
   app.get('/api/admin/pages/:id/versions', { preHandler: guard('pages.view') }, async (req) => {
@@ -470,10 +474,17 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
   /** Version in die Arbeitskopie laden – live geht sie erst mit „Veröffentlichen“ */
   app.post('/api/admin/versions/:id/restore', { preHandler: guard('pages.edit') }, async (req) => {
     const versionId = parseId(req);
-    const { pageId } = ctx.versions.snapshot(versionId);
+    const { pageId, snapshot } = ctx.versions.snapshot(versionId);
     const page = assertEditable(req, pageId);
-    ctx.versions.restore(versionId, uid(req));
-    ctx.library.resync(pageId);
+    // Vorher prüfen: Danach stünde der Block auf der eigenen Seite. Verborgene Blöcke kommen nicht über eine alte Version
+    // herein – ihr Element bleibt mit dem Inhalt der Version stehen
+    const locks = blockLocks(ctx, authOf(req).user.pageMounts);
+    const hidden = [...new Set(snapshot.elements.map((e) => e.settings?.blockId).filter((b): b is number => !!b))].filter((b) => locks.blockLocked(b));
+    ctx.db.transaction(() => {
+      ctx.versions.restore(versionId, uid(req));
+      for (const b of hidden) ctx.library.unlink(pageId, b);
+      ctx.library.resync(pageId);
+    })();
     ctx.audit(req, 'page.restore', 'page', pageId, `Version von „${page.title}“ wiederhergestellt`);
     // Extensions erfahren davon wie von jeder Änderung – eine ältere Fassung kann Daten in altem Stand zurückbringen
     const restored = pages.get(pageId)!;
@@ -555,7 +566,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const checked =
       input.data !== undefined ? normalizeData(fields, input.data, ctx.values) : input.placeholders ? normalizeDataLoose(fields, placeholderData(fields), ctx.values) : emptyData(fields);
     // Extensions dürfen vor dem Speichern prüfen/ablehnen/verändern – Verändertes wird erneut geprüft
-    const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId, type: input.type, data: checked, element: null, userId: uid(req) });
+    const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId, type: input.type, data: checked, input: input.data, element: null, userId: uid(req) });
     const data = guarded.data === checked ? checked : input.data === undefined ? normalizeDataLoose(fields, guarded.data, ctx.values) : normalizeData(fields, guarded.data, ctx.values);
     const element = elements.create(pageId, input.type, data, input.index, uid(req));
     void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
@@ -621,7 +632,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const stillLinked = !!linkedTo && (input.settings ? !!input.settings.blockId : true);
     let data = input.data === undefined || stillLinked ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
     if (data !== undefined) {
-      const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId: current.pageId, type: current.type, data, element: current, userId: uid(req) });
+      const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId: current.pageId, type: current.type, data, input: input.data, element: current, userId: uid(req) });
       if (guarded.data !== data) data = normalizeData(fieldsOf(current.type), guarded.data, ctx.values);
     }
     if (input.settings?.environments?.length) {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { defineExtension, type ModuleBlock } from '@elysium/server/extension';
 import { GenerateError, MODELS, anthropicRequest, chooseAccess, claudeCodeRequest, codexRequest, findClaudeCode, findCodex, geminiRequest, inContainer, listModels, openAiRequest, type ModelRequest, type Net } from './access';
 import { registerHelp } from './help';
@@ -101,7 +102,7 @@ export default defineExtension({
     const settings = () => ctx.settings<{ via?: string | null; apiKey?: string; baseUrl?: string; model?: string; confirm?: boolean | null }>();
     const store = createStore(ctx.db);
     /** Der Auftrag, der gerade auf „Ausführen“ wartet (nur im Arbeitsspeicher – ein Neustart beendet ihn) */
-    let pending: { runId: number; plan: string[]; answer: (ok: boolean) => void } | null = null;
+    let pending: { id: string; runId: number; plan: string[]; answer: (ok: boolean) => void } | null = null;
 
     /** Worüber gefragt wird: die Einstellung „Zugang zur KI“ – ohne Auswahl wählt ein eingetragener Schlüssel die Anthropic-API, sonst das lokale Claude Code */
     const envKey = (via: string) =>
@@ -197,7 +198,7 @@ export default defineExtension({
                       keep('running', '');
                       resolve(ok);
                     };
-                    pending = { runId: run.id, plan, answer };
+                    pending = { id: randomUUID(), runId: run.id, plan, answer };
                     keep('waiting', '');
                   })
               : undefined,
@@ -258,7 +259,7 @@ export default defineExtension({
         } else if (latest && waiting) {
           blocks.push({ type: 'text', tone: 'info', text: `Zu „${shorten(latest.prompt, 200)}“ schlägt die KI Folgendes vor. Ausgeführt wird erst, wenn du bestätigst – und auch dann landet alles nur im Arbeitsstand.` });
           blocks.push({ type: 'table', title: 'Geplant', columns: [{ key: 'step', label: 'Schritt' }], rows: waiting.plan.map((step, i) => ({ id: i, step })) });
-          blocks.push({ type: 'actions', items: [{ action: 'bestaetigen', label: 'Ausführen', primary: true }, { action: 'verwerfen', label: 'Verwerfen' }] });
+          blocks.push({ type: 'actions', items: [{ action: 'bestaetigen', label: 'Ausführen', primary: true, row: waiting.id }, { action: 'verwerfen', label: 'Verwerfen' }] });
         } else if (latest) {
           // Ergebnis des letzten Auftrags: ausgeschrieben, damit nichts abgeschnitten wird
           blocks.push({
@@ -488,7 +489,7 @@ export default defineExtension({
           return { message: `Gestartet – ${batch.length} ${batch.length === 1 ? 'Übersetzung' : 'Übersetzungen'}. Den Stand zeigt der Seiten-Assistent.` };
         },
 
-        bestaetigen: ({ user }) => answer(user, true),
+        bestaetigen: ({ user, row }) => answer(user, true, row),
         verwerfen: ({ user }) => answer(user, false),
 
         zuruecknehmen: ({ row, user }) => {
@@ -516,6 +517,10 @@ export default defineExtension({
             // Titel und SEO-Angaben wirken bei veröffentlichten Seiten sofort – zurücksetzen darf sie dort nur, wer veröffentlichen darf
             const live = run.journal.some((e) => e.t === 'page.update' && ctx.content.pages.get(e.id)?.status === 'published');
             if (live && !user.can('pages.publish')) throw ctx.reject('Dieser Auftrag hat Titel oder SEO-Angaben einer Seite geändert, die inzwischen veröffentlicht ist. Dort wirkt das Zurücknehmen sofort – das darf nur, wer veröffentlichen darf.');
+          }
+          // Ein inzwischen veröffentlichter Datensatz ginge offline – wie beim Löschen von Hand nur mit dem Recht dazu
+          if (!user.can('records.publish') && run.journal.some((e) => e.t === 'record.create' && ctx.content.records.get(e.id)?.status === 'published')) {
+            throw ctx.reject('Dieser Auftrag hat einen Datensatz angelegt, der inzwischen veröffentlicht ist. Zurücknehmen nähme ihn offline – das darf nur, wer Datensätze veröffentlichen darf.');
           }
           const { undone, kept } = undoRun(ctx, run.journal, user.id);
           run.status = 'undone';
@@ -628,7 +633,9 @@ export default defineExtension({
         if (e.t === 'page.create' || e.t === 'page.update') ids.push(ctx.content.pages.get(e.id) ? e.id : undefined);
         else if (e.t === 'page.delete') ids.push(trashParent(e.trashId));
         else if (e.t === 'element.create' || e.t === 'element.update') ids.push(pageOfElement(e.id));
-        else if (e.t === 'element.reset' || e.t === 'element.delete') ids.push(Number(e.snapshot.row.page_id));
+        // Zurückgesetzt wird das Element dort, wo es heute steht – und es kommt an seinen alten Platz
+        else if (e.t === 'element.reset') ids.push(Number(e.snapshot.row.page_id), pageOfElement(Number(e.snapshot.row.id)));
+        else if (e.t === 'element.delete') ids.push(Number(e.snapshot.row.page_id));
         else if (e.t === 'order') ids.push(ctx.content.pages.get(e.pageId) ? e.pageId : undefined);
       }
       return [...new Set(ids.filter((id): id is number | null => id !== undefined && !Number.isNaN(id)))];
@@ -653,13 +660,15 @@ export default defineExtension({
     function own(run: Run, user: { id: number; pageAllowed(pageId: number | null): boolean }) {
       if (run.userId !== user.id && !user.pageAllowed(null)) throw ctx.reject('Diesen Auftrag hat jemand anderes gestartet.');
     }
-    function answer(user: { id: number; can(p: string): boolean; pageAllowed(pageId: number | null): boolean }, ok: boolean) {
+    function answer(user: { id: number; can(p: string): boolean; pageAllowed(pageId: number | null): boolean }, ok: boolean, shown: string | null = null) {
       if (!user.can('pages.edit')) throw ctx.reject('Dafür brauchst du das Recht, Seiten zu bearbeiten.');
       const run = pending ? store.get(pending.runId) : null;
       if (!pending || !run) throw ctx.reject('Es wartet kein Auftrag auf eine Bestätigung.');
       own(run, user);
       // Ausgeführt wird mit den Rechten dessen, der den Auftrag gestartet hat – bestätigen kann ihn deshalb nur er selbst.
       if (ok && run.userId !== user.id) throw ctx.reject('Bestätigen kann nur, wer den Auftrag gestartet hat. Du kannst ihn verwerfen.');
+      // Bestätigt wird genau der Vorschlag, der zu sehen war – nicht ein neuerer, den ein alter Tab noch nicht zeigt
+      if (ok && shown !== pending.id) throw ctx.reject('Der Vorschlag hat sich inzwischen geändert. Bitte sieh ihn dir noch einmal an.');
       pending.answer(ok);
       return { message: ok ? 'Wird ausgeführt …' : 'Verworfen.' };
     }

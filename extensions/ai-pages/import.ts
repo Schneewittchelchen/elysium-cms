@@ -121,8 +121,11 @@ const dropComments = (html: string) => {
   return cut(html, ranges, ' ');
 };
 
+/** Längere Adressen gibt es auf echten Websites nicht – sie kosteten nur Rechenzeit */
+const MAX_URL = 2000;
 /** Adresse vereinheitlichen: ohne Anker und Abfrage, ohne Schrägstrich am Ende */
 export function normalizeUrl(raw: string, base?: string): URL | null {
+  if (raw.length > MAX_URL) return null;
   try {
     const u = new URL(raw, base);
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
@@ -176,7 +179,11 @@ export function extractPage(raw: string, url: string): ImportedPage & { links: s
   };
   // Absätze, Überschriften, Listen …, Bilder, Buttons und Links mit Button-Klasse – in der Reihenfolge der Seite
   const BLOCK = /<(h[1-6]|p|li|blockquote|figcaption|td|th|dt|dd|summary|img|a|button)\b/gi;
-  const BUTTON_CLASS = /class\s*=\s*["'][^"']*(?:btn|button|cta)[^"']*["']/i;
+  // Erst den Wert von class (bis zum nächsten Anführungszeichen), dann darin suchen – beides in einem Durchgang
+  const hasButtonClass = (tag: string) => {
+    for (const [, value] of tag.matchAll(/class\s*=\s*["']([^"']*)["']/gi)) if (/btn|button|cta/i.test(value!)) return true;
+    return false;
+  };
   const gt = nextGt(body);
   // Namen, zu denen kein Ende mehr folgt – spätere Anfänge brauchen nicht erneut bis ans Ende zu suchen
   const unclosed = new Set<string>();
@@ -200,7 +207,7 @@ export function extractPage(raw: string, url: string): ImportedPage & { links: s
       continue;
     }
     // Ein Link ohne Button-Klasse zählt nicht – ebenso spätere Anfänge vor demselben „>“
-    if (tag === 'a' && end !== plainLink && !BUTTON_CLASS.test(body.slice(m.index + 2, end))) plainLink = end;
+    if (tag === 'a' && end !== plainLink && !unclosed.has('a') && !hasButtonClass(body.slice(m.index + 2, end))) plainLink = end;
     const close = tag === 'a' && end === plainLink ? null : closing(tag, end + 1);
     if (!close) {
       BLOCK.lastIndex = m.index + 1;

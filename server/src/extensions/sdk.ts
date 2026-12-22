@@ -57,7 +57,8 @@ export interface ExtensionTransforms {
  *  - Verändern: bei „…:beforeSave“ die (geänderten) Daten zurückgeben; sie werden danach erneut geprüft.
  */
 export interface ExtensionGuards {
-  'element:beforeSave': { payload: { pageId: number; type: string; data: Record<string, unknown>; element: ElementRecord | null; userId: number | null }; result: Record<string, unknown> | void };
+  /** `data`: geprüfte Daten. `input`: was gesendet wurde, ungeprüft (auch Felder, die es nicht mehr gibt) */
+  'element:beforeSave': { payload: { pageId: number; type: string; data: Record<string, unknown>; input?: unknown; element: ElementRecord | null; userId: number | null }; result: Record<string, unknown> | void };
   'record:beforeSave': { payload: { type: string; data: Record<string, unknown>; record: RecordItem | null; userId: number | null }; result: Record<string, unknown> | void };
   'page:beforePublish': { payload: { page: PageRecord; userId: number | null }; result: void };
   'page:beforeDelete': { payload: { page: PageRecord; userId: number | null }; result: void };
@@ -117,8 +118,9 @@ export type ModuleBlock =
       /**
        * Knöpfe: `action` löst `actions[action]` aus. Mit `to` statt `action` führt der Knopf in einen anderen Bereich
        * des Backends (Pfad wie „/records/news/new“) – z. B. „Neu anlegen“ für einen eigenen Datensatz-Typ.
+       * `row` kommt bei der Aktion als `row` an – z. B. eine Kennung, damit ein Knopf nur für das gilt, was zu sehen war.
        */
-      items: ({ action: string; label: string; primary?: boolean; danger?: boolean; confirm?: string } | { to: string; label: string; primary?: boolean })[];
+      items: ({ action: string; label: string; primary?: boolean; danger?: boolean; confirm?: string; row?: string } | { to: string; label: string; primary?: boolean })[];
     };
 
 /** Ein Reiter einer Modul-Ansicht */
@@ -158,7 +160,7 @@ export interface ModuleViewContext extends ModuleContext {
 export interface ModuleActionContext extends ModuleContext {
   /** Formularwerte – bereits gegen die Felder des Formulars geprüft */
   values: Record<string, unknown>;
-  /** `id` der Tabellenzeile, wenn der Knopf in einer Zeile gedrückt wurde */
+  /** `id` der Tabellenzeile, wenn der Knopf in einer Zeile gedrückt wurde – oder `row` des Knopfs */
   row: string | null;
 }
 

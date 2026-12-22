@@ -10,6 +10,38 @@ import { parseId } from './helpers';
 
 const nameSchema = z.string().trim().min(1, 'Name fehlt').max(120);
 
+/**
+ * Welche globalen Blöcke sind für einen Benutzer mit diesem Seitenbereich verborgen? Für eine Anfrage gedacht: Die
+ * Live-Versionen und den Papierkorb zu durchsuchen kostet auf großen Websites Zeit – beides geschieht höchstens einmal.
+ */
+export function blockLocks(ctx: AppContext, mounts: number[] | null) {
+  const { pages, library } = ctx;
+  let resolve: ReturnType<typeof ctx.delivery.pathResolver> | null = null;
+  let trashed: ReturnType<typeof library.trashedUsage> | null = null;
+  const isPublic = (pageId: number) => pages.get(pageId)?.status === 'published' && (resolve ??= ctx.delivery.pathResolver())(pageId) !== null;
+
+  /**
+   * Inhalt verborgen? Wenn der Block nur auf Seiten außerhalb des Bereichs steht (auch im Papierkorb) und dort noch nicht
+   * öffentlich ist – sonst lägen Entwürfe aus fremden Bereichen offen. Nie benutzte Blöcke sieht jeder.
+   */
+  const lockedFor = (blockId: number, pageIds: number[], livePageIds: number[]) => {
+    if (mounts === null) return false;
+    if (pageIds.some((id) => pages.isWithin(id, mounts))) return false;
+    // Steht er live auf einer öffentlichen Seite, ist sein Inhalt ohnehin für jeden zu sehen
+    if (livePageIds.some(isPublic)) return false;
+    if (pageIds.length > 0) return true;
+    const gone = (trashed ??= library.trashedUsage()).get(blockId) ?? [];
+    const own = gone.some((p) => p.ids.some((id) => mounts.includes(id)) || (p.parentId !== null && pages.isWithin(p.parentId, mounts)));
+    return gone.length > 0 && !own;
+  };
+  const blockLocked = (blockId: number) => {
+    if (mounts === null) return false;
+    const live = library.liveUsage(blockId).get(blockId) ?? [];
+    return lockedFor(blockId, [...new Set([...library.usage(blockId).map((u) => u.pageId), ...live])], live);
+  };
+  return { lockedFor, blockLocked };
+}
+
 /** Vorlagen (gespeicherte Elemente oder Seiten) und globale Blöcke (einmal gepflegt, auf vielen Seiten) */
 export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
   const { pages, elements, contentTypes, library } = ctx;
@@ -139,41 +171,17 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ---------------------------------------------------------------- Globale Blöcke
 
-  /**
-   * Seiten, auf denen ein Block steht: im Arbeitsstand und in Live-Versionen (die Auslieferung nimmt ihn auch dort).
-   * Die Live-Versionen zu durchsuchen kostet auf großen Websites Zeit – das geschieht höchstens einmal je Anfrage.
-   */
+  const locksOf = (req: FastifyRequest) => blockLocks(ctx, authOf(req).user.pageMounts);
+  const blockLocked = (req: FastifyRequest, blockId: number) => locksOf(req).blockLocked(blockId);
   const livePagesOf = (blockId: number) => library.liveUsage(blockId).get(blockId) ?? [];
   const blockPages = (blockId: number, live: number[]) => [...new Set([...library.usage(blockId).map((u) => u.pageId), ...live])];
-  const restricted = (req: FastifyRequest) => authOf(req).user.pageMounts !== null;
-
-  /**
-   * Inhalt eines Blocks verborgen? Für Benutzer mit Seitenbereich, wenn er nur auf Seiten außerhalb davon steht und dort
-   * noch nicht öffentlich ist – sonst lägen Entwürfe aus fremden Bereichen offen. Unbenutzte Blöcke sieht jeder.
-   */
-  const lockedFor = (req: FastifyRequest, pageIds: number[], livePageIds: number[], isPublic: (pageId: number) => boolean) => {
-    const mounts = authOf(req).user.pageMounts;
-    if (mounts === null || pageIds.length === 0) return false;
-    if (pageIds.some((id) => pages.isWithin(id, mounts))) return false;
-    // Steht er live auf einer öffentlichen Seite, ist sein Inhalt ohnehin für jeden zu sehen
-    return !livePageIds.some((id) => pages.get(id)?.status === 'published' && isPublic(id));
-  };
-  const publicCheck = () => {
-    const resolve = ctx.delivery.pathResolver();
-    return (pageId: number) => resolve(pageId) !== null;
-  };
-  const blockLocked = (req: FastifyRequest, blockId: number) => {
-    if (!restricted(req)) return false;
-    const live = livePagesOf(blockId);
-    return lockedFor(req, blockPages(blockId, live), live, publicCheck());
-  };
 
   /** Seiten, auf denen ein Block steht – nur die, die man selbst sehen darf, aber die Anzahl aller */
-  const describe = (req: FastifyRequest, block: BlockRecord, pageIds: number[], livePageIds: number[] = [], isPublic = publicCheck()) => {
+  const describe = (req: FastifyRequest, block: BlockRecord, pageIds: number[], livePageIds: number[] = [], locks = locksOf(req)) => {
     const mounts = authOf(req).user.pageMounts;
     const all = [...new Set([...pageIds, ...livePageIds])];
     const visible = all.filter((id) => pages.isWithin(id, mounts));
-    const locked = lockedFor(req, all, livePageIds, isPublic);
+    const locked = locks.lockedFor(block.id, all, livePageIds);
     return {
       ...block,
       ...(locked ? { data: {}, translations: {}, locked: true } : {}),
@@ -192,6 +200,7 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
     if (blockPages(blockId, live ?? livePagesOf(blockId)).some((id) => !pages.isWithin(id, mounts))) {
       throw forbidden('Dieser Block steht auch auf Seiten außerhalb deines Bereichs – ändern kann ihn nur, wer auf alle Seiten zugreifen darf.');
     }
+    if (blockLocked(req, blockId)) throw forbidden('Dieser Block stand zuletzt nur auf Seiten außerhalb deines Bereichs – ändern kann ihn nur, wer auf alle Seiten zugreifen darf.');
   };
 
   /** Besuchern melden, dass sich Seiten geändert haben (Live-Updates, Webhooks) */
@@ -206,8 +215,8 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
     const counts = library.usageCounts();
     // Ein Durchgang durch alle Live-Versionen je Anfrage: Rechte (Seitenbereich) und Verwendung (z. B. vor dem Löschen)
     const live = library.liveUsage();
-    const isPublic = publicCheck();
-    return library.blocks().map((b) => describe(req, b, counts.get(b.id) ?? [], live.get(b.id) ?? [], isPublic));
+    const locks = locksOf(req);
+    return library.blocks().map((b) => describe(req, b, counts.get(b.id) ?? [], live.get(b.id) ?? [], locks));
   });
 
   /** Neuer Block – leer (`type`) oder aus einem Element, das danach auf den Block zeigt (`elementId`) */

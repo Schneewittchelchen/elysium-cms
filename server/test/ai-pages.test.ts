@@ -54,6 +54,11 @@ async function start(confirm = false) {
   if (!confirm) expect((await api('PUT', '/api/admin/extensions/ai-pages/settings', { confirm: false })).statusCode).toBe(200);
 }
 const act = (name: string, row?: number, cookie = t.token) => api('POST', `${MODULE}/actions/${name}`, row === undefined ? {} : { row }, cookie);
+/** Den Vorschlag bestätigen, der gerade zu sehen ist */
+const confirm = async () => {
+  const items = (await view()).blocks.find((b) => b.type === 'actions')?.items as { action: string; row?: string }[] | undefined;
+  return api('POST', `${MODULE}/actions/bestaetigen`, { row: items?.find((i) => i.action === 'bestaetigen')?.row });
+};
 
 /** Wartet, bis der Lauf im Hintergrund fertig ist, und gibt die Ergebnis-Meldung zurück */
 async function finished(cookie = t.token) {
@@ -729,7 +734,7 @@ describe('Seiten-Assistent: Auftrag ausführen', () => {
     // Bestätigen: jetzt wird ausgeführt
     await run('Bau Referenzen auf');
     await finished();
-    expect((await act('bestaetigen')).statusCode).toBe(200);
+    expect((await confirm()).statusCode).toBe(200);
     const done = await finished();
     expect(done.tone, done.text).toBe('success');
     expect(done.text).toContain('Neu als Entwurf: /produkte/referenzen.');

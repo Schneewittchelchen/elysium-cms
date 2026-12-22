@@ -991,6 +991,48 @@ describe('Einleitung als Richtext (bis 0.9: einfacher Text)', () => {
     await vi.waitFor(async () => expect((await admin(page.id, elementId)).text).toEqual(CONVERTED));
   });
 
+  /** Live-Fassung in den Stand von 0.9 bringen: `data` ersetzt die Daten des Elements, `en` seine Übersetzung */
+  function oldLive(pageId: number, elementId: number, data: unknown, en?: unknown) {
+    const v = t.ctx.db.prepare('SELECT v.id, v.snapshot FROM pages p JOIN page_versions v ON v.id = p.live_version_id WHERE p.id = ?').get(pageId) as { id: number; snapshot: string };
+    const snap = JSON.parse(v.snapshot) as { elements: { id: number; data: unknown; translations: Record<string, unknown> }[] };
+    const el = snap.elements.find((e) => e.id === elementId)!;
+    el.data = data;
+    if (en) el.translations = { en };
+    t.ctx.db.prepare('UPDATE page_versions SET snapshot = ? WHERE id = ?').run(JSON.stringify(snap), v.id);
+  }
+
+  it('„Änderungen verwerfen“ bringt die Einleitung einer Fassung aus 0.9 als Richtext zurück', async () => {
+    const { page, elementId, formId } = await setup();
+    oldLive(page.id, elementId, { headline: 'Schreib uns', intro: OLD, form: formId });
+    expect((await api('POST', `/api/admin/pages/${page.id}/discard`, {})).statusCode).toBe(200);
+    expect((await admin(page.id, elementId)).text).toEqual(CONVERTED);
+  });
+
+  it('wer noch „intro“ speichert (offener Tab, API), verliert die Einleitung nicht', async () => {
+    const { page, elementId, formId } = await setup();
+    expect((await api('PATCH', `/api/admin/elements/${elementId}`, { data: { headline: 'Neu', intro: OLD, form: formId } })).statusCode).toBe(200);
+    expect((await admin(page.id, elementId)).text).toEqual(CONVERTED);
+    // Mit „text“ gilt nur „text“
+    expect((await api('PATCH', `/api/admin/elements/${elementId}`, { data: { headline: 'Neu', intro: OLD, text: null, form: formId } })).statusCode).toBe(200);
+    expect((await admin(page.id, elementId)).text).toBeNull();
+  });
+
+  it('eine unveröffentlichte Übersetzung bleibt verborgen – Einleitung und gewähltes Formular', async () => {
+    const { page, elementId, formId } = await setup();
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+    const other = await createForm({ name: 'Anderes', fields: [FIELDS[0], { label: 'Alter', type: 'email', required: true }, { label: 'Pflicht', type: 'email', required: true }], success: '' });
+    const tr = (status: string) => api('PUT', `/api/admin/pages/${page.id}/translations/en`, { title: 'Contact', slug: 'kontakt', status });
+    expect((await tr('draft')).statusCode).toBe(200);
+    oldLive(page.id, elementId, { headline: 'Schreib uns', intro: OLD, form: formId }, { headline: 'Write', intro: 'GEHEIM', form: other });
+    expect((await formular('/en/kontakt')).intro).toBe(OLD);
+    expect((await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.90')).statusCode).toBe(200);
+    // Veröffentlicht: jetzt gilt die Übersetzung
+    expect((await tr('published')).statusCode).toBe(200);
+    expect((await formular('/en/kontakt')).intro).toBe('GEHEIM');
+    expect((await submit(elementId, { ...GOOD, lang: 'en' }, '198.51.100.91')).statusCode).toBe(422);
+  });
+
   it('übernimmt Einleitungen aus einer Exportdatei von 0.9', async () => {
     const { formId } = await setup();
     const bundle = {
@@ -1150,6 +1192,18 @@ describe('Formulare: Schutz vor einer Flut von Einsendungen', () => {
     expect(count()).toBe(5000);
     expect(t.ctx.db.prepare('SELECT id FROM ext_forms_submissions WHERE id = ?').get(oldest)).toBeUndefined();
     expect((await rows())[0]).toMatchObject({ sender: 'max@example.com' });
+  });
+
+  it('Spamverdacht verdrängt keine echten Einsendungen und behält nur einen kleinen eigenen Vorrat', async () => {
+    const { elementId, formId, page } = await setup();
+    fill(5000, { formId, elementId, pageId: page.id, minutesAgo: 24 * 60 });
+    fill(500, { formId, elementId: elementId + 1000, pageId: page.id, minutesAgo: 24 * 60 });
+    t.ctx.db.prepare('UPDATE ext_forms_submissions SET spam = 1 WHERE element_id = ?').run(elementId + 1000);
+    const spam = { values: ['Max', 'max@example.com', 'https://a.example https://b.example https://c.example', true] };
+    expect((await submit(elementId, spam, '198.51.100.41')).statusCode).toBe(200);
+    const by = (n: number) => (t.ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE spam = ?').get(n) as { c: number }).c;
+    expect(by(0)).toBe(5000);
+    expect(by(1)).toBe(500);
   });
 
   it('lists submissions in pages of 50 and deletes all at once after asking', async () => {
