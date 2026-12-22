@@ -57,6 +57,38 @@ export function convertIntroData(data: unknown): Data | null {
 }
 
 /**
+ * Daten eines beliebigen Elements umstellen: das Formular selbst und Formulare, die in Feldern anderer Elemente liegen
+ * (z. B. in Spalten – dort als `{ type, data }`). `null`: nichts zu tun.
+ */
+export function convertElementData(type: unknown, data: unknown): Data | null {
+  const own = type === ELEMENT_TYPE ? convertIntroData(data) : null;
+  const inner = convertNested(own ?? data);
+  return inner === (own ?? data) ? own : (inner as Data);
+}
+/** Gibt denselben Wert zurück, wenn nichts umzustellen war */
+function convertNested(value: unknown, depth = 0): unknown {
+  if (depth > 20 || !value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    const next = value.map((v) => convertNested(v, depth + 1));
+    return next.some((v, i) => v !== value[i]) ? next : value;
+  }
+  const own = (value as Data).type === ELEMENT_TYPE ? convertIntroData((value as Data).data) : null;
+  const source: Data = own ? { ...(value as Data), data: own } : (value as Data);
+  let next = source;
+  for (const [key, v] of Object.entries(source)) {
+    const converted = convertNested(v, depth + 1);
+    if (converted !== v) next = { ...next, [key]: converted };
+  }
+  return next;
+}
+/** Formulare, die in den Feldern eines Elements liegen */
+export function nestedForms(value: unknown, depth = 0): Data[] {
+  if (depth > 20 || !value || typeof value !== 'object') return [];
+  const inner = Object.values(value).flatMap((v) => nestedForms(v, depth + 1));
+  return isObject(value) && value.type === ELEMENT_TYPE && isObject(value.data) ? [value, ...inner] : inner;
+}
+
+/**
  * Gespeicherte Einleitungen umstellen: Arbeitsstand und Übersetzungen der Elemente (`pageId`: nur dieser Seite),
  * ohne Seite zusätzlich globale Blöcke und Vorlagen. „Zuletzt bearbeitet“ und offene Änderungen bleiben, wie sie
  * sind: Inhaltlich hat sich nichts geändert.
@@ -66,20 +98,21 @@ export function convertIntros(ctx: ExtensionContext, opts: { pageId?: number } =
   let count = 0;
   const filter = opts.pageId === undefined ? '' : ' AND page_id = ?';
   const args = opts.pageId === undefined ? [] : [opts.pageId];
-  const rows = db.prepare(`SELECT id, data FROM content_elements WHERE type_key = ? AND data LIKE '%"intro"%'${filter}`).all(ELEMENT_TYPE, ...args) as { id: number; data: string }[];
+  const ofForms = (type: string, data: string) => `(${type} = ? OR ${data} LIKE '%"${ELEMENT_TYPE}"%')`; // das Formular selbst oder eines in seinen Feldern
+  const rows = db.prepare(`SELECT id, type_key, data FROM content_elements WHERE ${ofForms('type_key', 'data')} AND data LIKE '%"intro"%'${filter}`).all(ELEMENT_TYPE, ...args) as { id: number; type_key: string; data: string }[];
   const trRows = db
     .prepare(
-      `SELECT t.element_id, t.lang, t.data, t.source_hash FROM element_translations t JOIN content_elements e ON e.id = t.element_id
-        WHERE e.type_key = ? AND (t.data LIKE '%"intro"%' OR e.data LIKE '%"intro"%')${filter.replace('page_id', 'e.page_id')}`,
+      `SELECT t.element_id, e.type_key, t.lang, t.data, t.source_hash FROM element_translations t JOIN content_elements e ON e.id = t.element_id
+        WHERE ${ofForms('e.type_key', 'e.data')} AND (t.data LIKE '%"intro"%' OR e.data LIKE '%"intro"%')${filter.replace('page_id', 'e.page_id')}`,
     )
-    .all(ELEMENT_TYPE, ...args) as { element_id: number; lang: string; data: string; source_hash: string | null }[];
+    .all(ELEMENT_TYPE, ...args) as { element_id: number; type_key: string; lang: string; data: string; source_hash: string | null }[];
   const updateEl = db.prepare('UPDATE content_elements SET data = ? WHERE id = ?');
   const updateTr = db.prepare('UPDATE element_translations SET data = ?, source_hash = ? WHERE element_id = ? AND lang = ?');
 
   db.transaction(() => {
     const changed = new Map<number, { before: string; after: string }>();
     for (const row of rows) {
-      const next = convertIntroData(parse(row.data));
+      const next = convertElementData(row.type_key, parse(row.data));
       if (!next) continue;
       const after = JSON.stringify(next);
       updateEl.run(after, row.id);
@@ -87,7 +120,7 @@ export function convertIntros(ctx: ExtensionContext, opts: { pageId?: number } =
       count++;
     }
     for (const tr of trRows) {
-      const next = convertIntroData(parse(tr.data));
+      const next = convertElementData(tr.type_key, parse(tr.data));
       const source = changed.get(tr.element_id);
       // Übersetzungen, die zum Original passten, passen auch zum umgestellten Original (sonst hießen sie „Original geändert“)
       const hash = source && tr.source_hash && tr.source_hash === sha1(source.before) ? sha1(source.after) : tr.source_hash;
@@ -97,18 +130,19 @@ export function convertIntros(ctx: ExtensionContext, opts: { pageId?: number } =
     }
 
     if (opts.pageId !== undefined) return;
-    const blocks = db.prepare(`SELECT id, data, translations FROM blocks WHERE type_key = ? AND (data LIKE '%"intro"%' OR translations LIKE '%"intro"%')`).all(ELEMENT_TYPE) as {
+    const blocks = db.prepare(`SELECT id, type_key, data, translations FROM blocks WHERE ${ofForms('type_key', 'data')} AND (data LIKE '%"intro"%' OR translations LIKE '%"intro"%')`).all(ELEMENT_TYPE) as {
       id: number;
+      type_key: string;
       data: string;
       translations: string;
     }[];
     for (const b of blocks) {
-      const data = convertIntroData(parse(b.data));
+      const data = convertElementData(b.type_key, parse(b.data));
       const translations = parse(b.translations);
       let trChanged = false;
       if (isObject(translations)) {
         for (const [lang, t] of Object.entries(translations)) {
-          const next = convertIntroData(t);
+          const next = convertElementData(b.type_key, t);
           if (next) {
             translations[lang] = next;
             trChanged = true;
@@ -138,15 +172,15 @@ export function convertIntros(ctx: ExtensionContext, opts: { pageId?: number } =
 function convertElementList(elements: unknown[]): boolean {
   let changed = false;
   for (const e of elements) {
-    if (!isObject(e) || e.type !== ELEMENT_TYPE) continue;
-    const data = convertIntroData(e.data);
+    if (!isObject(e)) continue;
+    const data = convertElementData(e.type, e.data);
     if (data) {
       e.data = data;
       changed = true;
     }
     if (Array.isArray(e.translations)) {
       for (const t of e.translations) {
-        const next = isObject(t) ? convertIntroData(t.data) : null;
+        const next = isObject(t) ? convertElementData(e.type, t.data) : null;
         if (next) {
           (t as Data).data = next;
           changed = true;
@@ -154,7 +188,7 @@ function convertElementList(elements: unknown[]): boolean {
       }
     } else if (isObject(e.translations)) {
       for (const [lang, t] of Object.entries(e.translations)) {
-        const next = convertIntroData(t);
+        const next = convertElementData(e.type, t);
         if (next) {
           e.translations[lang] = next;
           changed = true;

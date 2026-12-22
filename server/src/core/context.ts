@@ -253,9 +253,9 @@ export function createContext(
         if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
         changeable('page', el.pageId, opts?.userId);
         const userId = opts?.userId ?? null;
-        let checked = normalizeData(type.fields, data, values);
+        let checked = normalizeData(type.fields, extensions.elementInput(el.type, data, caller), values);
         // Wie im Backend: Extensions prüfen vorher (ablehnen oder verändern – Verändertes wird erneut geprüft)
-        const guarded = before(caller, 'element:beforeSave', { pageId: el.pageId, type: el.type, data: checked, input: data, element: el, userId });
+        const guarded = before(caller, 'element:beforeSave', { pageId: el.pageId, type: el.type, data: checked, element: el, userId });
         if (guarded.data !== checked) checked = normalizeData(type.fields, guarded.data, values);
         const element = elements.update(id, { data: checked }, userId);
         after(caller, 'element:afterSave', { element, userId });
@@ -276,8 +276,8 @@ export function createContext(
         if (!type || type.kind !== 'element') throw notFound(`Inhaltstyp „${typeKey}“ gibt es nicht.`);
         changeable('page', pageId, opts?.userId);
         const userId = opts?.userId ?? null;
-        let checked = normalizeData(type.fields, data, values);
-        const guarded = before(caller, 'element:beforeSave', { pageId, type: type.key, data: checked, input: data, element: null, userId });
+        let checked = normalizeData(type.fields, extensions.elementInput(type.key, data, caller), values);
+        const guarded = before(caller, 'element:beforeSave', { pageId, type: type.key, data: checked, element: null, userId });
         if (guarded.data !== checked) checked = normalizeData(type.fields, guarded.data, values);
         const element = elements.create(pageId, type.key, checked, opts?.index, userId);
         after(caller, 'element:afterSave', { element, userId });
@@ -400,7 +400,7 @@ export function createContext(
           const type = contentTypes.get(el.type);
           if (!type) throw notFound(`Inhaltstyp „${el.type}“ gibt es nicht (mehr).`);
           changeable('page', el.pageId, opts?.userId);
-          const normalized = normalizeData(type.fields, data, values);
+          const normalized = normalizeData(type.fields, extensions.elementInput(el.type, data, caller), values);
           translations.upsertElement(elementId, lang(code), normalized, opts?.userId ?? null);
           return normalized;
         },

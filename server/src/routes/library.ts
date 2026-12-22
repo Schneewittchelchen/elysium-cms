@@ -260,7 +260,7 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
       })
       .parse(req.body);
     const fields = contentTypes.require(block.type).fields;
-    const data = input.data === undefined ? undefined : normalizeData(fields, input.data, ctx.values);
+    const data = input.data === undefined ? undefined : normalizeData(fields, ctx.extensions.elementInput(block.type, input.data), ctx.values);
     let translations: Record<string, Record<string, unknown>> | undefined;
     if (input.translations) {
       const known = otherLanguages();
@@ -268,7 +268,7 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
       for (const [lang, value] of Object.entries(input.translations)) {
         if (!known.includes(lang)) throw badRequest(`Sprache „${lang}“ ist nicht eingerichtet.`);
         if (value === null) delete translations[lang];
-        else translations[lang] = normalizeData(fields, value, ctx.values);
+        else translations[lang] = normalizeData(fields, ctx.extensions.elementInput(block.type, value), ctx.values);
       }
     }
     const updated = library.updateBlock(id, { name: input.name, data, translations }, uid(req));

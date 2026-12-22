@@ -1017,6 +1017,45 @@ describe('Einleitung als Richtext (bis 0.9: einfacher Text)', () => {
     expect((await admin(page.id, elementId)).text).toBeNull();
   });
 
+  const twoLanguages = async () => {
+    const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
+    expect((await api('PUT', '/api/admin/settings', { ...site, languages: [{ code: 'de', name: 'Deutsch' }, { code: 'en', name: 'English' }] })).statusCode).toBe(200);
+  };
+
+  it('auch Übersetzungen und globale Blöcke aus einem alten Tab behalten die Einleitung', async () => {
+    const { elementId, formId } = await setup();
+    await twoLanguages();
+    const old = { headline: 'Write', intro: OLD, form: formId };
+    const tr = await api('PUT', `/api/admin/elements/${elementId}/translations/en`, { data: old });
+    expect(tr.statusCode, tr.body).toBe(200);
+    expect((tr.json() as { data: { text: unknown } }).data.text).toEqual(CONVERTED);
+    const block = (await api('POST', '/api/admin/blocks', { name: 'Kontakt', type: 'formular' })).json() as { id: number };
+    const saved = await api('PATCH', `/api/admin/blocks/${block.id}`, { data: old, translations: { en: old } });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json()).toMatchObject({ data: { text: CONVERTED }, translations: { en: { text: CONVERTED } } });
+  });
+
+  it('Formulare in anderen Elementen (z. B. Spalten) behalten ihre Einleitung ebenso', async () => {
+    const { page, formId } = await setup();
+    await twoLanguages();
+    expect((await api('POST', '/api/admin/content-types', { key: 'raster', name: 'Raster', kind: 'element', fields: [{ key: 'left', label: 'Links', type: 'blocks' }] })).statusCode).toBe(200);
+    const nested = (data: object) => ({ left: [{ _uid: 'a1', type: 'formular', data: { headline: 'Innen', form: formId, ...data } }] });
+    type Stored = { left: { data: { text: unknown; intro?: string } }[] };
+    // Aus einem alten Tab gespeichert
+    const el = (await api('POST', `/api/admin/pages/${page.id}/elements`, { type: 'raster', data: nested({ intro: OLD }) })).json() as { id: number; data: Stored };
+    expect(el.data.left[0]!.data.text).toEqual(CONVERTED);
+    expect((await api('POST', `/api/admin/pages/${page.id}/publish`, {})).statusCode).toBe(200);
+
+    // Veröffentlicht mit 0.9: die Website bekommt beides – Richtext und den bisherigen Text
+    oldLive(page.id, el.id, nested({ intro: OLD }));
+    const live = (await deliver('/kontakt')) as unknown as { elements: { id: number; data: Stored }[] };
+    expect(live.elements.find((e) => e.id === el.id)!.data.left[0]!.data).toMatchObject({ text: CONVERTED, intro: OLD });
+
+    // „Änderungen verwerfen“ holt die alte Fassung zurück – umgestellt
+    expect((await api('POST', `/api/admin/pages/${page.id}/discard`, {})).statusCode).toBe(200);
+    expect((await admin(page.id, el.id) as unknown as Stored).left[0]!.data.text).toEqual(CONVERTED);
+  });
+
   it('eine unveröffentlichte Übersetzung bleibt verborgen – Einleitung und gewähltes Formular', async () => {
     const { page, elementId, formId } = await setup();
     const site = (await api('GET', '/api/admin/settings')).json() as Record<string, unknown>;
@@ -1192,6 +1231,27 @@ describe('Formulare: Schutz vor einer Flut von Einsendungen', () => {
     expect(count()).toBe(5000);
     expect(t.ctx.db.prepare('SELECT id FROM ext_forms_submissions WHERE id = ?').get(oldest)).toBeUndefined();
     expect((await rows())[0]).toMatchObject({ sender: 'max@example.com' });
+  });
+
+  it('eine Flut verdrängt sich selbst, nicht die Einsendungen der Tage davor', async () => {
+    const { elementId, formId, page } = await setup();
+    for (let day = 40; day > 20; day--) fill(100, { formId, elementId, pageId: page.id, minutesAgo: day * 24 * 60 });
+    const oldest = (t.ctx.db.prepare('SELECT MIN(id) AS id FROM ext_forms_submissions').get() as { id: number }).id;
+    fill(3000, { formId, elementId, pageId: page.id, minutesAgo: 2 * 24 * 60 });
+    expect((await submit(elementId, GOOD, '198.51.100.42')).statusCode).toBe(200);
+    expect(count()).toBe(5000);
+    expect(t.ctx.db.prepare('SELECT 1 FROM ext_forms_submissions WHERE id = ?').get(oldest)).toBeTruthy();
+    expect((t.ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at < ?').get(new Date(Date.now() - 10 * 86_400_000).toISOString()) as { c: number }).c).toBe(2000);
+    expect((await rows())[0]).toMatchObject({ sender: 'max@example.com' });
+  });
+
+  it('ohne auffällig vollen Tag fallen die ältesten weg', async () => {
+    const { elementId, formId, page } = await setup();
+    for (let day = 27; day > 2; day--) fill(200, { formId, elementId, pageId: page.id, minutesAgo: day * 24 * 60 });
+    const oldest = (t.ctx.db.prepare('SELECT MIN(id) AS id FROM ext_forms_submissions').get() as { id: number }).id;
+    expect((await submit(elementId, GOOD, '198.51.100.43')).statusCode).toBe(200);
+    expect(count()).toBe(5000);
+    expect(t.ctx.db.prepare('SELECT 1 FROM ext_forms_submissions WHERE id = ?').get(oldest)).toBeUndefined();
   });
 
   it('Spamverdacht verdrängt keine echten Einsendungen und behält nur einen kleinen eigenen Vorrat', async () => {

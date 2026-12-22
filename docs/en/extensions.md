@@ -193,7 +193,7 @@ Notes on the example:
 
 After-events (`ctx.on`): `page:afterCreate`, `page:afterUpdate`, `page:afterPublish`, `page:afterUnpublish`, `page:afterMove`, `page:afterDelete`, `element:afterSave`, `element:afterDelete`, `media:afterUpload`.
 
-Guards (`ctx.before`): `element:beforeSave` and `record:beforeSave` may return changed data (`element:beforeSave` also gets `input`, the data as it was sent, before checking); `page:beforePublish`, `page:beforeDelete`, `record:beforeDelete` and `record:beforeUnpublish` may refuse.
+Guards (`ctx.before`): `element:beforeSave` and `record:beforeSave` may return changed data; `element:input` receives the data of an element as it was sent, before checking – also for translations and global blocks – and may carry values of removed fields over into today's fields; `page:beforePublish`, `page:beforeDelete`, `record:beforeDelete` and `record:beforeUnpublish` may refuse.
 
 ```ts
 ctx.before('element:beforeSave', ({ type, data }) => {

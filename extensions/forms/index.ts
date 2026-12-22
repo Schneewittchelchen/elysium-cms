@@ -2,7 +2,7 @@ import { defineExtension, type FieldDef, type MailLang, type ModuleBlock, type M
 import { formMailText } from './mail-texts';
 import { visitorLang, visitorText } from './visitor-texts';
 import { ELEMENT_TYPE, FORM_TYPE, convertBundle, convertForms, isLegacy } from './convert';
-import { convertIntroBundle, convertIntroData, convertIntros, introDoc, introPlain } from './intro';
+import { convertElementData, convertIntroBundle, convertIntroData, convertIntros, introPlain, nestedForms } from './intro';
 
 /**
  * Formulare: Formulare (Kontakt, Anfrage, Rückruf …) entstehen im Backend unter „Formulare“ – mit Feldern, Text des
@@ -50,13 +50,14 @@ const MAX_RECIPIENT_FIELDS = 100;
  * Schutz vor einer Flut, ohne dass jemand etwas einstellen muss. 100 je Formular und Stunde lassen auch einen echten
  * Ansturm durch (Anmeldungen zu einer Veranstaltung, ein Newsletter), 500 für alle Formulare zusammen begrenzen das
  * Wachstum. Einsendungen mit Spamverdacht zählen dafür nicht – Werbung soll echte Nachrichten nicht aussperren.
- * Gespeichert bleiben höchstens 5000 Einsendungen – darüber fallen die ältesten weg (sie sind längst gemailt bzw.
+ * Gespeichert bleiben höchstens 5000 Einsendungen. Darüber gibt zuerst ein Tag mit auffällig vielen (über 200) welche ab –
+ * so verdrängt eine Flut sich selbst. Gibt es keinen solchen Tag, fallen die ältesten weg (sie sind längst gemailt bzw.
  * gelesen; die neuen sind die, auf die jemand wartet).
  * Je Absender: 6 Versuche in der Minute (auch fehlerhafte) und 20 angenommene Einsendungen in der Stunde – genug für
  * viele Besucher hinter einer Adresse (Büro, WLAN einer Veranstaltung), aber weit unter dem Limit je Formular, damit
  * ein einzelner Absender kein Formular für alle anderen sperren kann.
  */
-const LIMITS = { perFormHour: 100, allHour: 500, keep: 5000, keepSpam: 500, perVisitorMinute: 6, perVisitorHour: 20 } as const;
+const LIMITS = { perFormHour: 100, allHour: 500, keep: 5000, floodDay: 200, keepSpam: 500, perVisitorMinute: 6, perVisitorHour: 20 } as const;
 /** So viele Einsendungen zeigt eine Seite der Liste */
 const PAGE_SIZE = 50;
 /** Sieht nach Werbung aus: Links als HTML oder BBCode – oder drei und mehr Links in einer Einsendung */
@@ -290,10 +291,7 @@ export default defineExtension({
     // Eine wiederhergestellte Version kann Einleitungen aus 0.9 zurückbringen
     ctx.on('page:afterUpdate', ({ page }) => introsConverted(page.id));
     // Wer noch „intro“ speichert (während des Updates offener Tab, eigene Programme), verliert den Text nicht
-    ctx.before('element:beforeSave', ({ type, data, input }) => {
-      if (type !== ELEMENT_TYPE || !isObject(input) || 'text' in input || typeof input.intro !== 'string') return;
-      return { ...data, text: introDoc(input.intro) };
-    });
+    ctx.before('element:input', ({ type, data }) => convertElementData(type, data) ?? undefined);
     // Exportdateien aus Version 1.x: Formulare werden beim Import zu Einträgen im Bereich „Formulare“
     ctx.transform('import:bundle', (bundle) => {
       try {
@@ -354,6 +352,18 @@ export default defineExtension({
     ctx.transform('delivery:page', (page, { preview }) => {
       ensureConverted();
       for (const el of page.elements) {
+        // Formulare in den Feldern anderer Elemente (z. B. in Spalten): nur die Einleitung, wie unten
+        const nested = nestedForms(el.data);
+        if (nested.length) {
+          const isOpen = (f: Record<string, unknown>) => isObject(f.data) && (f.data.text === null || f.data.text === undefined);
+          const raw = nested.some(isOpen) ? nestedForms(storedElement(page.id, el.id, { preview, lang: page.lang })?.data) : [];
+          for (const f of nested) {
+            const data = f.data as Record<string, unknown>;
+            const old = isOpen(f) && typeof f.id === 'string' ? convertIntroData(raw.find((r) => r._uid === f.id)?.data) : null;
+            if (old) data.text = old.text;
+            data.intro = introPlain(data.text);
+          }
+        }
         if (el.type !== ELEMENT_TYPE) continue;
         const form = isObject(el.data.form) && isObject(el.data.form.data) ? el.data.form.data : null;
         // Ohne gewähltes Formular: Steht das Element noch in der Form von 1.x da (Umstellung gescheitert oder noch nicht
@@ -514,10 +524,31 @@ export default defineExtension({
       const text = entries.map((e) => e.value).join('\n');
       return LINK_MARKUP.test(text) || (text.match(LINK)?.length ?? 0) >= 3;
     };
-    /** Höchstens LIMITS.keep Einsendungen (und getrennt davon LIMITS.keepSpam mit Spamverdacht): die ältesten fallen weg */
+    /**
+     * Höchstens LIMITS.keep Einsendungen: Zuerst gibt der vollste Tag seine ältesten ab, solange er über LIMITS.floodDay
+     * liegt – eine Flut verdrängt so nicht die Tage davor. Sonst fallen die ältesten weg.
+     */
+    const trimFlood = () => {
+      const { c } = ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE spam = 0').get() as { c: number };
+      let over = c - LIMITS.keep;
+      let removed = 0;
+      while (over > 0) {
+        const day = ctx.db
+          .prepare('SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS c FROM ext_forms_submissions WHERE spam = 0 GROUP BY day HAVING c > ? ORDER BY c DESC, day LIMIT 1')
+          .get(LIMITS.floodDay) as { day: string; c: number } | undefined;
+        if (!day) break;
+        const n = ctx.db
+          .prepare('DELETE FROM ext_forms_submissions WHERE id IN (SELECT id FROM ext_forms_submissions WHERE spam = 0 AND substr(created_at, 1, 10) = ? ORDER BY id LIMIT ?)')
+          .run(day.day, Math.min(over, day.c - LIMITS.floodDay)).changes;
+        over -= n;
+        removed += n;
+      }
+      return removed;
+    };
+    /** Die ältesten über `keep` hinaus löschen – Spamverdacht zählt getrennt (LIMITS.keepSpam) */
     const trimOne = (spam: 0 | 1, keep: number) =>
       ctx.db.prepare('DELETE FROM ext_forms_submissions WHERE id IN (SELECT id FROM ext_forms_submissions WHERE spam = ? ORDER BY id DESC LIMIT -1 OFFSET ?)').run(spam, keep).changes;
-    const trim = () => trimOne(0, LIMITS.keep) + trimOne(1, LIMITS.keepSpam);
+    const trim = () => trimFlood() + trimOne(0, LIMITS.keep) + trimOne(1, LIMITS.keepSpam);
     /** Meldungen an die eingestellte Adresse auch bei Spamverdacht – aber höchstens LIMITS.perFormHour in der Stunde */
     const spamFlood = () =>
       (ctx.db.prepare('SELECT COUNT(*) AS c FROM ext_forms_submissions WHERE created_at >= ? AND spam = 1').get(new Date(Date.now() - 3_600_000).toISOString()) as { c: number }).c > LIMITS.perFormHour;

@@ -481,6 +481,11 @@ export class ExtensionManager {
     }
     return current;
   }
+  /** Gesendete Daten eines Elements vor der Prüfung an Extensions geben (Felder aus älteren Versionen übernehmen) */
+  elementInput(type: string, data: unknown, skip?: string | null): unknown {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return data;
+    return this.runBeforeSync('element:input', { type, data: data as Record<string, unknown> }, skip).data;
+  }
   hasGuards(event: keyof ExtensionGuards): boolean {
     return [...this.items.values()].some((e) => this.isEnabled(e.name) && (e.guards.get(event)?.length ?? 0) > 0);
   }

@@ -57,8 +57,12 @@ export interface ExtensionTransforms {
  *  - Verändern: bei „…:beforeSave“ die (geänderten) Daten zurückgeben; sie werden danach erneut geprüft.
  */
 export interface ExtensionGuards {
-  /** `data`: geprüfte Daten. `input`: was gesendet wurde, ungeprüft (auch Felder, die es nicht mehr gibt) */
-  'element:beforeSave': { payload: { pageId: number; type: string; data: Record<string, unknown>; input?: unknown; element: ElementRecord | null; userId: number | null }; result: Record<string, unknown> | void };
+  /**
+   * Gesendete Daten eines Elements, noch ungeprüft – auch die seiner Übersetzungen und die globaler Blöcke. Hier lassen
+   * sich Felder, die es nicht mehr gibt, in die heutigen übernehmen; die Prüfung danach ließe sie fallen.
+   */
+  'element:input': { payload: { type: string; data: Record<string, unknown> }; result: Record<string, unknown> | void };
+  'element:beforeSave': { payload: { pageId: number; type: string; data: Record<string, unknown>; element: ElementRecord | null; userId: number | null }; result: Record<string, unknown> | void };
   'record:beforeSave': { payload: { type: string; data: Record<string, unknown>; record: RecordItem | null; userId: number | null }; result: Record<string, unknown> | void };
   'page:beforePublish': { payload: { page: PageRecord; userId: number | null }; result: void };
   'page:beforeDelete': { payload: { page: PageRecord; userId: number | null }; result: void };

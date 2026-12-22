@@ -198,7 +198,7 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const lang = langParam(req);
     if (el.settings.blockId && ctx.library.block(el.settings.blockId)) throw badRequest('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Vorlagen → Globale Blöcke).');
     const { data } = z.object({ data: z.unknown() }).parse(req.body);
-    const normalized = normalizeData(fieldsOf(el.type), data, ctx.values);
+    const normalized = normalizeData(fieldsOf(el.type), ctx.extensions.elementInput(el.type, data), ctx.values);
     ctx.translations.upsertElement(el.id, lang, normalized, uid(req));
     return { data: normalized };
   });
@@ -501,11 +501,15 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     // Auch beim reinen Umsortieren: Das Ziel muss im eigenen Bereich liegen (sonst ließe sich der Einstiegspunkt
     // zwischen fremden Seiten verschieben und deren Reihenfolge ändern). Ohne Seitenbereich ist das immer erlaubt.
     assertParent(req, input.parentId);
-    if (current.parentId !== input.parentId && !authOf(req).can('pages.publish')) {
-      // Verschieben in einen anderen Zweig ändert, was öffentlich sichtbar ist.
+    if (!authOf(req).can('pages.publish')) {
+      // Verschieben in einen anderen Zweig ändert Adressen, Umsortieren das Menü – beides ist sofort öffentlich.
       const subtree = pages.subtreeIds(id).map((x) => pages.get(x)!);
       if (subtree.some((p) => p.status === 'published' || p.kind === 'folder')) {
-        throw forbidden('Veröffentlichte Seiten in einen anderen Bereich verschieben darf nur, wer veröffentlichen darf.');
+        throw forbidden(
+          current.parentId === input.parentId
+            ? 'Die Reihenfolge veröffentlichter Seiten ändert nur, wer veröffentlichen darf.'
+            : 'Veröffentlichte Seiten in einen anderen Bereich verschieben darf nur, wer veröffentlichen darf.',
+        );
       }
     }
     if (input.parentId !== null && pages.get(input.parentId)?.kind === 'link') {
@@ -564,9 +568,9 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     const fields = fieldsOf(input.type);
     // Neue Elemente dürfen leer starten – Pflichtfelder werden erst beim Speichern erzwungen.
     const checked =
-      input.data !== undefined ? normalizeData(fields, input.data, ctx.values) : input.placeholders ? normalizeDataLoose(fields, placeholderData(fields), ctx.values) : emptyData(fields);
+      input.data !== undefined ? normalizeData(fields, ctx.extensions.elementInput(input.type, input.data), ctx.values) : input.placeholders ? normalizeDataLoose(fields, placeholderData(fields), ctx.values) : emptyData(fields);
     // Extensions dürfen vor dem Speichern prüfen/ablehnen/verändern – Verändertes wird erneut geprüft
-    const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId, type: input.type, data: checked, input: input.data, element: null, userId: uid(req) });
+    const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId, type: input.type, data: checked, element: null, userId: uid(req) });
     const data = guarded.data === checked ? checked : input.data === undefined ? normalizeDataLoose(fields, guarded.data, ctx.values) : normalizeData(fields, guarded.data, ctx.values);
     const element = elements.create(pageId, input.type, data, input.index, uid(req));
     void ctx.extensions.emit('element:afterSave', { element, userId: uid(req) });
@@ -630,9 +634,9 @@ export async function contentRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     // Solange es auf einen Block zeigt, wird sein Inhalt dort gepflegt – nicht hier
     const stillLinked = !!linkedTo && (input.settings ? !!input.settings.blockId : true);
-    let data = input.data === undefined || stillLinked ? undefined : normalizeData(fieldsOf(current.type), input.data, ctx.values);
+    let data = input.data === undefined || stillLinked ? undefined : normalizeData(fieldsOf(current.type), ctx.extensions.elementInput(current.type, input.data), ctx.values);
     if (data !== undefined) {
-      const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId: current.pageId, type: current.type, data, input: input.data, element: current, userId: uid(req) });
+      const guarded = await ctx.extensions.runBefore('element:beforeSave', { pageId: current.pageId, type: current.type, data, element: current, userId: uid(req) });
       if (guarded.data !== data) data = normalizeData(fieldsOf(current.type), guarded.data, ctx.values);
     }
     if (input.settings?.environments?.length) {

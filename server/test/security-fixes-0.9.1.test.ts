@@ -86,6 +86,30 @@ describe('Weiterleitungen', () => {
   });
 });
 
+describe('Reihenfolge veröffentlichter Seiten', () => {
+  it('ändert nur, wer veröffentlichen darf – Entwürfe sortiert jeder Bearbeiter', async () => {
+    t = await createTestApp();
+    const page = async (title: string, publish: boolean) => {
+      const p = (await api('POST', '/api/admin/pages', { title, parentId: null })).json() as { id: number };
+      if (publish) expect((await api('POST', `/api/admin/pages/${p.id}/publish`, {})).statusCode).toBe(200);
+      return p.id;
+    };
+    await page('Alpha', true);
+    const beta = await page('Beta', true);
+    const draft = await page('Entwurf', false);
+    const editor = await user('autor@example.com', ['pages.view', 'pages.edit']);
+    const publisher = await user('chef@example.com', ['pages.view', 'pages.edit', 'pages.publish']);
+    const nav = async () => (await t.app.inject({ method: 'GET', url: '/api/delivery/navigation' })).body;
+    const before = await nav();
+    const move = (id: number, cookie: string) => api('POST', `/api/admin/pages/${id}/move`, { parentId: null, index: 0 }, cookie);
+    expect((await move(beta, editor)).statusCode).toBe(403);
+    expect((await move(draft, editor)).statusCode).toBe(200);
+    expect(await nav()).toBe(before);
+    expect((await move(beta, publisher)).statusCode).toBe(200);
+    expect(await nav()).not.toBe(before);
+  });
+});
+
 describe('Globale Blöcke aus fremden Seitenbereichen', () => {
   async function blocks() {
     t = await createTestApp();
