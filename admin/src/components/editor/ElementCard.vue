@@ -419,7 +419,7 @@ defineExpose({
     <header class="flex min-h-[60px] cursor-pointer items-center gap-2.5 py-2 pr-2.5 pl-2" @click="open = !open">
       <span
         v-if="editable"
-        class="grid h-8 w-6 shrink-0 cursor-grab place-items-center rounded-[6px] text-ink-3 hover:bg-sunk hover:text-ink active:cursor-grabbing"
+        class="grid h-8 w-6 shrink-0 cursor-grab pointer-coarse:hidden place-items-center rounded-[6px] text-ink-3 hover:bg-sunk hover:text-ink active:cursor-grabbing"
         draggable="true"
         title="Ziehen zum Sortieren"
         @click.stop
@@ -522,7 +522,7 @@ defineExpose({
         Der Inhaltstyp „{{ element.type }}“ existiert nicht mehr oder seine Extension ist deaktiviert. Das Element wird nicht ausgeliefert.
       </div>
       <template v-else>
-        <nav v-if="!translating" class="flex gap-1 border-b border-line px-5" role="tablist">
+        <nav v-if="!translating" class="flex gap-1 border-b border-line px-1.5 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:px-5" role="tablist">
           <button class="tab h-11" role="tab" :aria-selected="tab === 'content'" @click="tab = 'content'"><PhStack :size="16" /> Inhalt</button>
           <button class="tab h-11" role="tab" :aria-selected="tab === 'settings'" @click="tab = 'settings'">
             <PhSliders :size="16" /> Einstellungen
@@ -531,7 +531,7 @@ defineExpose({
           <!-- Aktionen von Extensions für dieses Element (z. B. „Mit KI füllen“) – beschriftet, direkt neben den Reitern -->
           <EditorActions v-if="editable && !linked" target="element" labeled :page-id="element.pageId" :element-id="element.id" :unsaved="dirty" />
         </nav>
-        <div v-if="translating" class="flex items-center gap-2 border-b border-line bg-brand-softer px-7 py-2.5 text-[13.5px] text-ink-2">
+        <div v-if="translating" class="flex items-center gap-2 border-b border-line bg-brand-softer px-4 py-2.5 sm:px-7 text-[13.5px] text-ink-2">
           <PhTranslate :size="15" class="text-brand" />
           {{ translation ? `Übersetzung ${langName ?? lang}` : `Neue Übersetzung ${langName ?? lang} – vorausgefüllt mit dem Original` }}
           <span class="flex-1" />
@@ -540,21 +540,21 @@ defineExpose({
           </button>
         </div>
         <!-- Das Original wurde nach dem Übersetzen geändert: prüfen und bestätigen – oder oben neu übersetzen lassen -->
-        <div v-if="translating && outdated && translation" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-draft-soft px-7 py-3 text-[14px] text-ink-2">
+        <div v-if="translating && outdated && translation" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-draft-soft px-4 py-3 sm:px-7 text-[14px] text-ink-2">
           <PhWarning :size="17" class="shrink-0 text-draft" />
-          <span class="min-w-0 flex-1">Das Original wurde nach dieser Übersetzung geändert. Prüfe, ob sie noch passt.</span>
+          <span class="min-w-[min(100%,200px)] flex-1">Das Original wurde nach dieser Übersetzung geändert. Prüfe, ob sie noch passt.</span>
           <button type="button" class="btn btn-sm" :disabled="saving" @click="save()">Passt noch</button>
         </div>
-        <div v-if="conflict" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-draft-soft px-7 py-3.5 text-[14px]">
+        <div v-if="conflict" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-draft-soft px-4 py-3.5 sm:px-7 text-[14px]">
           <PhWarning :size="18" class="shrink-0 text-draft" />
-          <span class="min-w-0 flex-1">
+          <span class="min-w-[min(100%,200px)] flex-1">
             <template v-if="conflict.self">Du hast dieses Element an anderer Stelle gespeichert (z. B. in einem anderen Tab), während es hier offen war.</template>
             <template v-else><strong>{{ conflict.editor ?? 'Jemand anderes' }}</strong> hat dieses Element gespeichert, während du es bearbeitet hast.</template>
           </span>
           <button type="button" class="btn btn-sm" @click="takeTheirs">{{ conflict.self ? 'Gespeicherte Fassung laden' : 'Deren Fassung laden' }}</button>
           <button type="button" class="btn btn-sm btn-danger" :disabled="saving" @click="save(false, true)">Meine trotzdem speichern</button>
         </div>
-        <div v-if="linked && (tab === 'content' || translating)" class="px-7 py-6 text-[14.5px] leading-relaxed text-ink-2">
+        <div v-if="linked && (tab === 'content' || translating)" class="px-4 py-5 sm:px-7 sm:py-6 text-[14.5px] leading-relaxed text-ink-2">
           <p>
             <strong class="text-ink">Globaler Block<template v-if="block"> „{{ block.name }}“</template>.</strong>
             Sein Inhalt wird an einer Stelle gepflegt und erscheint auf jeder Seite, die ihn zeigt – Änderungen sind sofort überall sichtbar.
@@ -564,7 +564,7 @@ defineExpose({
             <button v-if="editable && !translating" type="button" class="btn btn-ghost btn-sm" title="Das Element behält den Inhalt und wird wieder auf dieser Seite gepflegt" @click="detach">Vom Block lösen</button>
           </div>
         </div>
-        <fieldset v-else-if="tab === 'content' || translating" class="px-7 py-7" :disabled="!editable">
+        <fieldset v-else-if="tab === 'content' || translating" class="px-4 py-5 sm:px-7 sm:py-7" :disabled="!editable">
           <FieldForm v-model="draft" :fields="type.fields" :errors="errors" />
         </fieldset>
         <ElementSettingsPanel
@@ -575,7 +575,7 @@ defineExpose({
           :disabled="!editable"
           @toggle-hidden="toggleHidden"
         />
-        <footer v-if="editable" class="flex items-center gap-2 rounded-b-[16px] border-t border-line bg-surface-2 px-7 py-3.5">
+        <footer v-if="editable" class="flex items-center gap-2 rounded-b-[16px] border-t border-line bg-surface-2 px-4 py-3.5 sm:px-7">
           <span class="font-mono text-[12px] text-ink-3">#{{ element.id }} · {{ type.key }}</span>
           <span class="flex-1" />
           <button class="btn btn-ghost btn-sm" :disabled="!dirty || saving" @click="discard">Verwerfen</button>

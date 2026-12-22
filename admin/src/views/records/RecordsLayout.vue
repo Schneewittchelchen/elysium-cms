@@ -36,12 +36,13 @@ watch(() => route.fullPath, load);
 </script>
 
 <template>
-  <div class="flex h-full">
-    <aside v-if="!standalone" class="flex w-[260px] shrink-0 flex-col border-r border-line bg-surface-2/70">
-      <header class="flex items-center gap-2 px-5 pt-7 pb-4">
+  <div class="flex h-full max-lg:flex-col">
+    <!-- Schmal: die Sammlungen als Zeile über der Liste, im Eintrag selbst ausgeblendet -->
+    <aside v-if="!standalone" class="flex shrink-0 flex-col border-line bg-surface-2/70 max-lg:border-b lg:w-[260px] lg:border-r" :class="route.name !== 'records' && current && 'max-lg:hidden'">
+      <header class="flex items-center gap-2 px-4 pt-5 pb-3 lg:px-5 lg:pt-7 lg:pb-4">
         <h2 class="text-[22px] font-semibold tracking-[-0.03em]">Datensätze</h2>
       </header>
-      <nav class="flex-1 overflow-y-auto px-3 pb-6" data-tour="records-types">
+      <nav class="px-3 max-lg:flex max-lg:gap-1 max-lg:overflow-x-auto max-lg:pb-3 lg:flex-1 lg:overflow-y-auto lg:pb-6" data-tour="records-types">
         <div v-if="loading" class="flex flex-col gap-1.5 px-1">
           <div v-for="i in 3" :key="i" class="h-9 animate-pulse rounded-[10px] bg-sunk" />
         </div>
@@ -49,7 +50,7 @@ watch(() => route.fullPath, load);
           v-for="t in types"
           :key="t.key"
           :to="`/records/${t.key}`"
-          class="mb-1 flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-[14.5px] text-ink no-underline transition-colors hover:no-underline"
+          class="flex h-10 max-lg:shrink-0 lg:mb-1 items-center gap-2.5 rounded-[10px] px-3 text-[14.5px] text-ink no-underline transition-colors hover:no-underline"
           :class="current === t.key ? 'bg-ink/[0.07] font-medium' : 'hover:bg-ink/[0.045]'"
         >
           <component :is="typeIcon(t.icon)" :size="17" :class="current === t.key ? 'text-brand' : 'text-ink-3'" />
@@ -61,13 +62,13 @@ watch(() => route.fullPath, load);
           v-if="can('contentTypes.manage')"
           to="/content-types/new?kind=record"
           data-tour="records-add-type"
-          class="mt-2 flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-ink-3 no-underline transition-colors hover:bg-ink/[0.045] hover:text-ink hover:no-underline"
+          class="flex h-10 max-lg:shrink-0 max-lg:whitespace-nowrap lg:mt-2 items-center gap-2.5 rounded-[10px] px-3 text-[14px] text-ink-3 no-underline transition-colors hover:bg-ink/[0.045] hover:text-ink hover:no-underline"
         >
           <PhPlus :size="15" /> Sammlung anlegen
         </RouterLink>
       </nav>
     </aside>
-    <section class="min-w-0 flex-1">
+    <section class="min-h-0 min-w-0 flex-1">
       <RouterView v-if="current" :key="route.fullPath" />
       <div v-else-if="!loading" class="grid h-full place-items-center px-8">
         <div class="max-w-[440px] text-center">

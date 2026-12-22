@@ -127,7 +127,7 @@ const fieldErrorsAt = (i: number) => Object.entries(props.errors).filter(([k]) =
       </div>
 
       <fieldset v-if="openIndex === i" class="flex flex-col gap-4 border-t border-line px-4 py-4" :disabled="readOnly">
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 grid-cols-1 sm:grid-cols-2">
           <FieldWrap label="Bezeichnung" required :error="errors[`${prefix}${i}.label`]">
             <input class="input" :value="f.label" @input="setLabel(i, ($event.target as HTMLInputElement).value)" />
           </FieldWrap>
@@ -140,7 +140,7 @@ const fieldErrorsAt = (i: number) => Object.entries(props.errors).filter(([k]) =
           </FieldWrap>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 grid-cols-1 sm:grid-cols-2">
           <FieldWrap label="Feldtyp">
             <select class="select" :value="f.type" @change="changeType(i, ($event.target as HTMLSelectElement).value as FieldType)">
               <option v-for="t in types" :key="t" :value="t">{{ FIELD_TYPE_META[t].label }} – {{ FIELD_TYPE_META[t].description }}</option>
@@ -151,7 +151,7 @@ const fieldErrorsAt = (i: number) => Object.entries(props.errors).filter(([k]) =
           </div>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 grid-cols-1 sm:grid-cols-2">
           <FieldWrap label="Hilfetext" hint="Wird unter dem Feld angezeigt.">
             <input class="input" :value="f.help ?? ''" maxlength="300" @input="set(i, { help: ($event.target as HTMLInputElement).value || undefined })" />
           </FieldWrap>

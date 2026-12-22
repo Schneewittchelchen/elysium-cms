@@ -229,7 +229,7 @@ const filters = [
             {{ f.label }}
           </button>
         </div>
-        <label class="relative ml-auto w-full max-w-[300px]">
+        <label class="relative w-full sm:ml-auto sm:max-w-[300px]">
           <PhMagnifyingGlass :size="15" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
           <input v-model="q" class="input pl-9" placeholder="Name oder Alt-Text …" />
         </label>
@@ -254,7 +254,7 @@ const filters = [
     </div>
 
     <Modal :open="!!current" :title="current?.originalName ?? ''" :width="760" @close="current = null">
-      <div v-if="current" class="grid gap-6 md:grid-cols-[minmax(0,1fr)_260px]">
+      <div v-if="current" class="grid gap-6 grid-cols-1 md:grid-cols-[minmax(0,1fr)_260px]">
         <div class="flex flex-col gap-3">
           <div class="grid min-h-[260px] place-items-center overflow-hidden rounded-md bg-sunk">
             <div v-if="current.mime.startsWith('image/')" class="relative cursor-crosshair" title="Klicken, um den Fokuspunkt zu setzen" @click="setFocus">

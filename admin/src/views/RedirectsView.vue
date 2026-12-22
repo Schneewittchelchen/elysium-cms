@@ -118,7 +118,7 @@ const visible = () => list.value.filter((r) => filter.value === 'all' || (filter
         title="Keine Weiterleitungen"
         text="Verschiebe oder benenne eine veröffentlichte Seite um – die alte URL leitet dann automatisch weiter."
       />
-      <table v-else class="table">
+      <table v-else class="table table-stack">
         <thead>
           <tr>
             <th>Von</th>
@@ -145,7 +145,7 @@ const visible = () => list.value.filter((r) => filter.value === 'all' || (filter
               <span v-if="r.auto" class="badge ml-1" title="Automatisch beim Verschieben/Umbenennen angelegt"><PhRobot :size="12" /> auto</span>
             </td>
             <td class="text-[13.5px] text-ink-2">
-              {{ r.hits }}<span v-if="r.lastHitAt" class="text-ink-3"> · {{ relativeTime(r.lastHitAt) }}</span>
+              <span class="cell-label">Aufrufe</span>{{ r.hits }}<span v-if="r.lastHitAt" class="text-ink-3"> · {{ relativeTime(r.lastHitAt) }}</span>
             </td>
             <td class="text-right"><button class="icon-btn icon-btn-danger" title="Löschen" @click="remove(r)"><PhTrash :size="16" /></button></td>
           </tr>

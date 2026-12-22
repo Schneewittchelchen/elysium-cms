@@ -24,17 +24,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[100] grid animate-fade place-items-center bg-[rgb(10_22_16/0.42)] p-6 backdrop-blur-[2px]"
+      class="fixed inset-0 z-[100] grid animate-fade place-items-center bg-[rgb(10_22_16/0.42)] p-6 backdrop-blur-[2px] max-sm:p-3"
       @mousedown.self="emit('close')"
     >
       <div
-        class="flex max-h-[calc(100vh-48px)] w-full animate-rise flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-pop"
+        class="flex max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-48px)] w-full animate-rise flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-pop"
         :style="{ maxWidth: `${width}px` }"
         role="dialog"
         aria-modal="true"
         :aria-label="title"
       >
-        <header class="flex items-start gap-3 px-[22px] pt-[18px] pb-3.5">
+        <header class="flex items-start gap-3 px-4 pt-[18px] sm:px-[22px] pb-3.5">
           <div class="min-w-0 flex-1">
             <h2 class="text-[18px] font-semibold tracking-[-0.02em]">{{ title }}</h2>
             <p v-if="subtitle" class="mt-0.5 text-[14px] text-ink-3">{{ subtitle }}</p>
@@ -43,10 +43,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             <PhX :size="18" />
           </button>
         </header>
-        <div class="overflow-y-auto px-[22px] pt-1 pb-[22px]">
+        <div class="overflow-y-auto px-4 pt-1 sm:px-[22px] pb-[22px]">
           <slot />
         </div>
-        <footer v-if="$slots.footer" class="flex items-center justify-end gap-2 border-t border-line bg-surface-2 px-[22px] py-3.5">
+        <footer v-if="$slots.footer" class="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2 px-4 py-3.5 sm:px-[22px]">
           <slot name="footer" />
         </footer>
       </div>

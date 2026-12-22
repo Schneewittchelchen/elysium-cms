@@ -443,7 +443,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
 <template>
   <ViewFrame>
     <header class="mb-8 flex flex-wrap items-end gap-4">
-      <div class="min-w-0 flex-1">
+      <div class="min-w-[min(100%,300px)] flex-1">
         <p class="text-[14.5px] text-ink-3 first-letter:uppercase">{{ today }}</p>
         <h1 class="mt-1">{{ greeting }}</h1>
       </div>
@@ -452,7 +452,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
     </header>
 
     <!-- Neu hier: persönliche Begrüßung mit dem Angebot, alles kurz zu zeigen – bis es angenommen oder abgelehnt ist -->
-    <section v-if="showTour" class="card mb-5 flex flex-wrap items-center gap-x-5 gap-y-4 p-6" aria-labelledby="welcome-title">
+    <section v-if="showTour" class="card mb-5 flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:p-6" aria-labelledby="welcome-title">
       <span class="grid size-12 shrink-0 place-items-center rounded-md bg-brand-soft text-brand"><PhHandWaving :size="24" weight="duotone" /></span>
       <div class="min-w-[260px] flex-1">
         <h2 id="welcome-title" class="text-[18px] font-semibold tracking-[-0.01em]">Schön, dass du da bist.</h2>
@@ -467,7 +467,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
     <!-- Neue Version: schmale Leiste über den Widgets, wegklickbar je Version -->
     <div v-if="showUpdate" class="mb-5 flex items-center gap-3 rounded-sm border border-line bg-surface py-1.5 pr-1.5 pl-4 text-[14.5px] shadow-card">
       <span class="size-2 shrink-0 rounded-full bg-brand" />
-      <p class="min-w-0 flex-1 truncate">
+      <p class="min-w-0 flex-1 sm:truncate">
         <span class="font-medium">{{ `Version ${update.version.value} ist da.` }}</span>
         <RouterLink to="/settings/update#neu" class="ml-2">Was ist neu?</RouterLink>
         <span class="mx-1.5 text-ink-3">·</span>
@@ -495,7 +495,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
     </Transition>
 
     <!-- Lädt -->
-    <div v-if="!dash" class="grid gap-5 lg:grid-cols-3">
+    <div v-if="!dash" class="grid gap-5 grid-cols-1 lg:grid-cols-3">
       <div class="h-44 animate-pulse rounded-md bg-sunk lg:col-span-2" />
       <div class="h-44 animate-pulse rounded-md bg-sunk" />
       <div class="h-44 animate-pulse rounded-md bg-sunk lg:col-span-3" />
@@ -833,7 +833,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
       <p v-if="!addable.length" class="rounded-md border border-dashed border-line-strong px-5 py-6 text-center text-[14.5px] text-ink-3">
         Alle verfügbaren Widgets stehen schon auf deiner Übersicht. Extensions können weitere mitbringen.
       </p>
-      <ul v-else class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <ul v-else class="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
         <li v-for="w in addable" :key="w.key" class="flex items-center gap-4 rounded-md border border-dashed border-line-strong px-5 py-3.5">
           <div class="min-w-0 flex-1">
             <p class="flex items-center gap-2 text-[15px] font-medium">

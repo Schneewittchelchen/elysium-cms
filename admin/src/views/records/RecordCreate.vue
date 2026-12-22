@@ -24,7 +24,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-[860px] px-12 pt-12">
+  <div class="mx-auto max-w-[860px] px-4 pt-6 sm:px-12 sm:pt-12">
     <div class="h-9 w-80 animate-pulse rounded-sm bg-sunk" />
     <div class="mt-8 h-60 animate-pulse rounded-md bg-sunk" />
   </div>

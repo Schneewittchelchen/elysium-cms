@@ -49,7 +49,7 @@ function never() {
     <!-- In „Visuell bearbeiten“ höher: Unten liegt dort die Leiste zum Speichern -->
     <section
       v-if="offer"
-      class="fixed right-6 z-[60] w-[340px] max-w-[calc(100vw-32px)] animate-pop rounded-[16px] border border-line bg-paper p-5 shadow-pop"
+      class="fixed right-4 z-[60] sm:right-6 w-[340px] max-w-[calc(100vw-32px)] animate-pop rounded-[16px] border border-line bg-paper p-5 shadow-pop"
       :class="route.path.startsWith('/visual/') ? 'bottom-24' : 'bottom-6'"
       aria-labelledby="tour-offer-title"
     >

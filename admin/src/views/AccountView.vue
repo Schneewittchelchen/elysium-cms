@@ -65,7 +65,7 @@ async function changePassword() {
     <div class="flex flex-col gap-6">
       <form class="card" @submit.prevent="saveProfile">
         <header class="border-b border-line px-6 py-4"><h2 class="text-[15px]">Profil</h2></header>
-        <div class="grid gap-5 p-6 sm:grid-cols-2">
+        <div class="grid gap-5 p-6 grid-cols-1 sm:grid-cols-2">
           <FieldWrap label="Name" :error="profile.errors.name"><input v-model="profile.name" class="input" autocomplete="name" /></FieldWrap>
           <FieldWrap label="E-Mail" :error="profile.errors.email"><input v-model="profile.email" class="input" type="email" autocomplete="email" /></FieldWrap>
           <FieldWrap label="Sprache der Oberfläche" hint="Gilt nur für dich – andere Benutzer wählen ihre eigene." for="ui-language">
@@ -86,7 +86,7 @@ async function changePassword() {
           <FieldWrap label="Aktuelles Passwort" :error="pw.errors.current">
             <input v-model="pw.current" class="input max-w-[320px]" type="password" autocomplete="current-password" />
           </FieldWrap>
-          <div class="grid gap-5 sm:grid-cols-2">
+          <div class="grid gap-5 grid-cols-1 sm:grid-cols-2">
             <FieldWrap label="Neues Passwort" hint="Mindestens 10 Zeichen." :error="pw.errors.next">
               <input v-model="pw.next" class="input" type="password" autocomplete="new-password" />
             </FieldWrap>

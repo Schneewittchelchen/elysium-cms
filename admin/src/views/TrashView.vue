@@ -94,7 +94,7 @@ async function empty() {
 
     <div class="card overflow-hidden">
       <EmptyState v-if="!loading && entries.length === 0" :icon="PhTrash" title="Der Papierkorb ist leer" text="Was du löschst, landet zuerst hier." />
-      <table v-else class="table">
+      <table v-else class="table table-stack">
         <thead>
           <tr>
             <th>Titel</th>

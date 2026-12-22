@@ -193,7 +193,7 @@ async function finish() {
       <FieldWrap label="E-Mail" for="adminEmail" required :error="errors['admin.email']">
         <input id="adminEmail" v-model="form.admin.email" class="input" type="email" autocomplete="username" />
       </FieldWrap>
-      <div class="grid gap-4 sm:grid-cols-2">
+      <div class="grid gap-4 grid-cols-1 sm:grid-cols-2">
         <FieldWrap label="Passwort" for="adminPw" required :error="errors['admin.password']">
           <input id="adminPw" v-model="form.admin.password" class="input" type="password" autocomplete="new-password" />
         </FieldWrap>

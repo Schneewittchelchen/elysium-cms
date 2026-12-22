@@ -136,9 +136,9 @@ async function remove(role: Role) {
       <button class="btn btn-primary" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Rolle anlegen</button>
     </PageHeader>
 
-    <div v-if="loading" class="grid gap-4 md:grid-cols-2"><div v-for="i in 3" :key="i" class="h-40 animate-pulse rounded-md bg-sunk" /></div>
+    <div v-if="loading" class="grid gap-4 grid-cols-1 md:grid-cols-2"><div v-for="i in 3" :key="i" class="h-40 animate-pulse rounded-md bg-sunk" /></div>
 
-    <ul v-else class="grid gap-4 md:grid-cols-2">
+    <ul v-else class="grid gap-4 grid-cols-1 md:grid-cols-2">
       <li v-for="r in roles" :key="r.id">
         <button class="card flex h-full w-full flex-col p-5 text-left transition hover:border-line-strong hover:shadow-float" @click="openEditor(r)">
           <div class="flex items-center gap-3">
@@ -167,7 +167,7 @@ async function remove(role: Role) {
 
     <Modal :open="editor.open" :title="editor.role ? editor.role.name : 'Neue Rolle'" :width="620" @close="editor.open = false">
       <form id="role-form" class="flex flex-col gap-5" @submit.prevent="save">
-        <div class="grid gap-4 sm:grid-cols-[1fr_1.4fr]">
+        <div class="grid gap-4 grid-cols-1 sm:grid-cols-[1fr_1.4fr]">
           <FieldWrap label="Name" required :error="editor.errors.name">
             <input v-model="editor.name" class="input" />
           </FieldWrap>
@@ -197,7 +197,7 @@ async function remove(role: Role) {
                   {{ perms.every((p) => editor.permissions.has(p.key)) ? 'Keine' : 'Alle' }}
                 </button>
               </div>
-              <div v-if="openGroups.has(group)" class="grid gap-x-6 pr-4 pb-3 pl-[39px] sm:grid-cols-2">
+              <div v-if="openGroups.has(group)" class="grid gap-x-6 pr-4 pb-3 pl-[39px] grid-cols-1 sm:grid-cols-2">
                 <label v-for="p in perms" :key="p.key" class="flex cursor-pointer items-center gap-2.5 py-1.5 text-[14.5px]">
                   <input type="checkbox" class="size-[15px] accent-brand" :checked="editor.permissions.has(p.key)" @change="toggle(p.key)" />
                   {{ p.label }}

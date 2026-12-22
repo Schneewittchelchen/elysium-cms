@@ -129,7 +129,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
 <template>
   <section class="mt-12">
     <div class="mb-4 flex flex-wrap items-end gap-4">
-      <div class="min-w-0 flex-1">
+      <div class="min-w-[min(100%,200px)] flex-1">
         <h2 class="text-[20px] font-semibold tracking-[-0.02em]">Webhooks</h2>
         <p class="mt-1 max-w-[640px] text-[14.5px] leading-relaxed text-ink-3">
           Elysium CMS meldet sich bei einer Adresse, sobald etwas passiert – zum Beispiel, um nach dem Veröffentlichen den Build des Frontends anzustoßen.
@@ -141,7 +141,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
     <div class="card overflow-hidden">
       <div v-if="loading" class="h-32 animate-pulse bg-sunk" />
       <EmptyState v-else-if="hooks.length === 0" :icon="PhWebhooksLogo" title="Noch keine Webhooks" text="Trage z. B. den Build-Hook deines Hosters ein und wähle „Seite veröffentlicht“." />
-      <table v-else class="table">
+      <table v-else class="table table-stack">
         <thead>
           <tr>
             <th>Name</th>
@@ -188,7 +188,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
           <input v-model="form.url" class="input input-mono" placeholder="https://api.example.com/build-hook" />
         </FieldWrap>
         <FieldWrap label="Bei diesen Ereignissen" required>
-          <div class="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+          <div class="grid gap-x-4 gap-y-1 grid-cols-1 sm:grid-cols-2">
             <label v-for="e in events" :key="e.key" class="flex cursor-pointer items-start gap-2.5 py-1 text-[14.5px]">
               <input type="checkbox" class="mt-[3px] size-[15px] shrink-0 accent-brand" :checked="form.events.includes(e.key)" @change="toggleEvent(e.key)" />
               {{ e.label }}

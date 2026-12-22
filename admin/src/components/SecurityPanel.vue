@@ -169,7 +169,7 @@ async function removePasskey(p: Security['passkeys'][number]) {
     <template v-else>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-5">
         <PhDeviceMobile :size="22" class="shrink-0 text-ink-3" />
-        <div class="min-w-0 flex-1 basis-[240px]">
+        <div class="min-w-[min(100%,200px)] flex-1 basis-[240px]">
           <p class="flex flex-wrap items-center gap-2 font-medium">
             Authenticator-App
             <span v-if="security.totp.enabled" class="badge badge-brand">Eingeschaltet</span>
@@ -189,7 +189,7 @@ async function removePasskey(p: Security['passkeys'][number]) {
       <div class="border-t border-line px-6 py-5">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
           <PhFingerprint :size="22" class="shrink-0 text-ink-3" />
-          <div class="min-w-0 flex-1 basis-[240px]">
+          <div class="min-w-[min(100%,200px)] flex-1 basis-[240px]">
             <p class="font-medium">Passkeys</p>
             <p class="text-[13.5px] text-ink-3">
               Anmelden ohne Passwort – mit Fingerabdruck, Gesicht oder Geräte-PIN.

@@ -6,7 +6,7 @@ withDefaults(defineProps<{ width?: 'narrow' | 'medium' | 'normal' | 'wide' }>(),
 <template>
   <div class="relative h-full overflow-y-auto [scrollbar-gutter:stable]">
     <div
-      class="mx-auto px-8 pt-12 pb-20 lg:px-14"
+      class="mx-auto px-4 pt-6 pb-16 sm:px-8 sm:pt-12 sm:pb-20 lg:px-14"
       :class="{ 'max-w-[860px]': width === 'narrow', 'max-w-[1080px]': width === 'medium', 'max-w-[1240px]': width === 'normal', 'max-w-[1520px]': width === 'wide' }"
     >
       <slot />

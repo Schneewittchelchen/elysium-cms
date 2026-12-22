@@ -154,18 +154,18 @@ const status = computed(() => (!live.value ? 'draft' : record.value?.contentChan
 
 <template>
   <div class="relative h-full overflow-y-auto [scrollbar-gutter:stable]">
-    <div v-if="loading" class="mx-auto max-w-[860px] px-12 pt-12">
+    <div v-if="loading" class="mx-auto max-w-[860px] px-4 pt-6 sm:px-12 sm:pt-12">
       <div class="h-9 w-80 animate-pulse rounded-sm bg-sunk" />
       <div class="mt-8 h-60 animate-pulse rounded-md bg-sunk" />
     </div>
 
     <template v-else-if="record && type">
-      <header class="sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur-xl">
-        <div class="mx-auto flex max-w-[860px] flex-wrap items-center gap-3 px-12 pt-8 pb-5">
+      <header class="sticky top-0 z-20 max-lg:static border-b border-line bg-paper/85 backdrop-blur-xl">
+        <div class="mx-auto flex max-w-[860px] flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-12 sm:pt-8 sm:pb-5">
           <RouterLink :to="back" class="icon-btn" :title="type.menu === false ? 'Zurück' : `Zurück zu ${type.name}`"><PhArrowLeft :size="17" /></RouterLink>
-          <div class="min-w-0 flex-1">
+          <div class="min-w-[min(calc(100%-48px),220px)] flex-1">
             <p class="text-[13px] text-ink-3">{{ type.name }}</p>
-            <h1 class="truncate text-[26px]" :class="!titleField && 'text-ink-3'">{{ displayTitle }}</h1>
+            <h1 class="truncate text-[22px] sm:text-[26px]" :class="!titleField && 'text-ink-3'">{{ displayTitle }}</h1>
           </div>
 
           <!-- Status: ein Chip mit Menü + die Aktion, die gerade dran ist -->
@@ -215,16 +215,16 @@ const status = computed(() => (!live.value ? 'draft' : record.value?.contentChan
         </div>
       </header>
 
-      <div class="mx-auto max-w-[860px] px-12 pt-8 pb-24">
+      <div class="mx-auto max-w-[860px] px-4 pt-5 pb-24 sm:px-12 sm:pt-8">
         <ScheduledLock v-if="canEdit" kind="record" :id="record.id" class="mb-6" />
         <div v-if="conflict" class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[12px] bg-draft-soft px-5 py-3.5 text-[14px]">
           <PhWarning :size="18" class="shrink-0 text-draft" />
-          <span v-if="conflict.self" class="min-w-0 flex-1">Du hast diesen Eintrag an anderer Stelle gespeichert (z. B. in einem anderen Tab), während er hier offen war.</span>
-          <span v-else class="min-w-0 flex-1"><strong>{{ conflict.editor ?? 'Jemand anderes' }}</strong> hat diesen Eintrag gespeichert, während du ihn bearbeitet hast.</span>
+          <span v-if="conflict.self" class="min-w-[min(100%,200px)] flex-1">Du hast diesen Eintrag an anderer Stelle gespeichert (z. B. in einem anderen Tab), während er hier offen war.</span>
+          <span v-else class="min-w-[min(100%,200px)] flex-1"><strong>{{ conflict.editor ?? 'Jemand anderes' }}</strong> hat diesen Eintrag gespeichert, während du ihn bearbeitet hast.</span>
           <button type="button" class="btn btn-sm" @click="takeTheirs">{{ conflict.self ? 'Gespeicherte Fassung laden' : 'Deren Fassung laden' }}</button>
           <button type="button" class="btn btn-sm btn-danger" :disabled="busy" @click="save(true)">Meine trotzdem speichern</button>
         </div>
-        <fieldset :disabled="!canEdit" class="rounded-[16px] border border-line bg-surface px-7 py-7 shadow-card">
+        <fieldset :disabled="!canEdit" class="rounded-[16px] border border-line bg-surface px-4 py-5 sm:px-7 sm:py-7 shadow-card">
           <FieldForm v-model="draft" :fields="type.fields" :errors="errors" />
         </fieldset>
         <p class="mt-4 font-mono text-[12px] text-ink-3">

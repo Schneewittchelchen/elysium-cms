@@ -40,7 +40,7 @@ onMounted(async () => {
       </RouterLink>
     </PageHeader>
 
-    <div v-if="loading" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div v-if="loading" class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
       <div v-for="i in 6" :key="i" class="h-[150px] animate-pulse rounded-md bg-sunk" />
     </div>
 
@@ -51,7 +51,7 @@ onMounted(async () => {
       <h2 class="text-[17px]">{{ g.name }}</h2>
       <span class="text-[13px] text-ink-3">{{ g.types.length }}</span>
     </div>
-    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
       <li v-for="t in g.types" :key="t.key">
         <RouterLink
           :to="`/content-types/${t.key}`"

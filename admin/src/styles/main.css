@@ -115,7 +115,7 @@
   }
 
   h1 {
-    @apply text-[36px] leading-[1.1] font-semibold tracking-[-0.035em];
+    @apply text-[28px] leading-[1.15] sm:text-[36px] sm:leading-[1.1] font-semibold tracking-[-0.035em];
   }
 
   h2 {
@@ -226,13 +226,13 @@
 
   /* Umschalter aus Segmenten – so hoch wie Knöpfe und Eingabefelder, damit in einer Zeile alles fluchtet */
   .seg {
-    @apply inline-flex h-10 w-fit shrink-0 items-center gap-0.5 rounded-sm border border-line bg-sunk p-[3px];
+    @apply inline-flex h-10 w-fit max-w-full shrink-0 items-center overflow-x-auto [scrollbar-width:none] gap-0.5 rounded-sm border border-line bg-sunk p-[3px];
   }
   .seg-sm {
     @apply h-9;
   }
   .seg-item {
-    @apply inline-flex h-full items-center justify-center gap-1.5 rounded-[7px] px-3 text-[14px] font-medium whitespace-nowrap text-ink-2 transition-colors hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card;
+    @apply inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-[7px] px-3 text-[14px] font-medium whitespace-nowrap text-ink-2 transition-colors hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card;
   }
 
   /* Status mit Menü (Entwurf / Änderungen offen / Live) – gleiche Maße wie ein Knopf, nur eingefärbt */
@@ -286,15 +286,18 @@
     @apply text-danger hover:bg-danger-soft [&>svg]:text-danger;
   }
 
-  /* Tabelle */
+  /* Tabelle – ist sie breiter als ihre Karte, scrollt sie darin seitlich, statt abgeschnitten zu werden */
+  :has(> .table) {
+    overflow-x: auto !important;
+  }
   .table {
     @apply w-full border-collapse text-[14.5px];
   }
   .table th {
-    @apply border-b border-line px-5 py-3 text-left text-[13px] font-medium whitespace-nowrap text-ink-3;
+    @apply border-b border-line px-4 py-3 text-left sm:px-5 text-[13px] font-medium whitespace-nowrap text-ink-3;
   }
   .table td {
-    @apply border-b border-line px-5 py-4 align-middle;
+    @apply border-b border-line px-4 py-3.5 align-middle sm:px-5 sm:py-4;
   }
   .table tr:last-child td {
     @apply border-b-0;
@@ -303,9 +306,38 @@
     @apply transition-colors hover:bg-surface-2;
   }
 
+  /* Auf dem Handy steht jede Zeile als kleiner Block da: das Erste über die ganze Breite, der Rest darunter, Knöpfe rechts */
+  .cell-label {
+    @apply mr-1.5 text-ink-3 sm:hidden;
+  }
+  @media (width < 40rem) {
+    .table-stack,
+    .table-stack tbody {
+      display: block;
+    }
+    .table-stack thead {
+      @apply sr-only;
+    }
+    .table-stack tbody tr {
+      @apply flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3.5 last:border-b-0;
+    }
+    .table-stack tbody td {
+      @apply max-w-full min-w-0 border-b-0 p-0;
+    }
+    .table-stack tbody td:first-child {
+      @apply w-full;
+    }
+    .table-stack tbody td:last-child:not(:first-child) {
+      @apply ml-auto;
+    }
+    .table-stack tbody td:empty {
+      display: none;
+    }
+  }
+
   /* Tabs */
   .tab {
-    @apply relative inline-flex h-12 items-center gap-2 px-3.5 text-[15px] font-medium text-ink-3 hover:text-ink aria-selected:text-ink aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:-bottom-px aria-selected:after:h-0.5 aria-selected:after:rounded-t-sm aria-selected:after:bg-brand;
+    @apply relative inline-flex h-12 shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-[15px] font-medium text-ink-3 hover:text-ink aria-selected:text-ink aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:-bottom-px aria-selected:after:h-0.5 aria-selected:after:rounded-t-sm aria-selected:after:bg-brand;
   }
 
 
@@ -495,5 +527,15 @@ svg.ai-icon {
 @media (prefers-reduced-motion: reduce) {
   .ai-working::before {
     animation: none;
+  }
+}
+
+/* Touch: Unter 16px Schriftgröße zoomt iOS beim Antippen eines Feldes in die Seite hinein */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio']),
+  select,
+  textarea,
+  .prose-editor {
+    font-size: 16px !important;
   }
 }

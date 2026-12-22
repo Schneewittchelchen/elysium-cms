@@ -287,7 +287,7 @@ async function sendTest() {
       <p v-if="!admin" class="mb-8 text-[14px] text-ink-3">Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.</p>
 
       <form id="mail-form" ref="formEl" class="divide-y divide-line border-y border-line" @submit.prevent="save">
-        <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+        <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
           <div>
             <h2>Versand</h2>
           </div>
@@ -301,7 +301,7 @@ async function sendTest() {
 
         <!-- Mail-Server und Adresse für Links: nur für Administratoren änderbar -->
         <fieldset :disabled="!admin" class="min-w-0 divide-y divide-line">
-        <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+        <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
           <div>
             <h2>Versand über</h2>
             <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">
@@ -355,7 +355,7 @@ async function sendTest() {
               <FieldWrap label="Server für ausgehende Mails (SMTP)" for="mail-host" :required="!fromEnv" :error="errors.host">
                 <input id="mail-host" v-model="draft.host" class="input input-mono" maxlength="200" autocomplete="off" spellcheck="false" placeholder="smtp.example.com" :disabled="fromEnv" :required="!fromEnv" />
               </FieldWrap>
-              <div class="grid gap-5 sm:grid-cols-[140px_1fr]">
+              <div class="grid gap-5 grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)]">
                 <FieldWrap label="Port" for="mail-port" :required="!fromEnv" :error="errors.port">
                   <input id="mail-port" v-model.number="draft.port" class="input input-mono" type="number" min="1" max="65535" :disabled="fromEnv" :required="!fromEnv" />
                 </FieldWrap>
@@ -367,7 +367,7 @@ async function sendTest() {
                   </select>
                 </FieldWrap>
               </div>
-              <div class="grid gap-5 sm:grid-cols-2">
+              <div class="grid gap-5 grid-cols-1 sm:grid-cols-2">
                 <FieldWrap label="Benutzername" for="mail-user" :error="errors.user">
                   <input id="mail-user" v-model="draft.user" class="input" maxlength="200" autocomplete="off" spellcheck="false" :disabled="fromEnv" />
                 </FieldWrap>
@@ -395,12 +395,12 @@ async function sendTest() {
           </div>
         </section>
 
-        <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+        <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
           <div>
             <h2>Absender</h2>
             <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">So erscheinen die Mails im Postfach.</p>
           </div>
-          <div class="grid gap-5 sm:grid-cols-2">
+          <div class="grid gap-5 grid-cols-1 sm:grid-cols-2">
             <FieldWrap
               label="Absender-Adresse"
               for="mail-from"
@@ -416,7 +416,7 @@ async function sendTest() {
           </div>
         </section>
 
-        <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+        <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
           <div>
             <h2>Links in Mails</h2>
             <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Wohin die Links zum Zurücksetzen und in Einladungen führen.</p>

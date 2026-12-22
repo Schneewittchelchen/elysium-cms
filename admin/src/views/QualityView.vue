@@ -120,7 +120,7 @@ const word = { error: 'Fehler', warn: 'Sollte behoben werden', info: 'Zur Kenntn
 
       <section v-for="g in groups" :key="g.page.id" class="card mt-4 overflow-hidden">
         <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-3">
-          <div class="min-w-0 flex-1">
+          <div class="min-w-[min(100%,200px)] flex-1">
             <p class="truncate text-[15.5px] font-semibold">{{ g.page.title }}</p>
             <p class="truncate font-mono text-[12.5px] text-ink-3">{{ g.page.path }} · {{ g.page.status === 'published' ? 'veröffentlicht' : 'Entwurf' }}</p>
           </div>

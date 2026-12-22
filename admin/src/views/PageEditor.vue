@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import {
+  PhArrowLeft,
   PhBracketsCurly,
   PhCalendarBlank,
   PhCaretDown,
@@ -253,7 +254,7 @@ const kindIcon = computed(() =>
 <template>
   <div class="flex h-full">
     <div class="relative h-full min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-      <div v-if="loading" class="mx-auto w-full max-w-[1500px] px-12 pt-12">
+      <div v-if="loading" class="mx-auto w-full max-w-[1500px] px-4 pt-6 sm:px-12 sm:pt-12">
         <div class="h-4 w-40 animate-pulse rounded-xs bg-sunk" />
         <div class="mt-3 h-9 w-80 animate-pulse rounded-sm bg-sunk" />
         <div class="mt-10 flex flex-col gap-3">
@@ -262,9 +263,10 @@ const kindIcon = computed(() =>
       </div>
 
       <template v-else-if="page">
-        <header class="sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur-xl">
+        <header class="sticky top-0 z-20 max-lg:static border-b border-line bg-paper/85 backdrop-blur-xl">
           <div class="mx-auto w-full max-w-[1500px] p-4">
-            <div class="flex items-center gap-1.5 font-mono text-[13px] text-ink-3">
+            <div class="flex min-w-0 items-center gap-1.5 font-mono text-[13px] text-ink-3 max-lg:overflow-hidden max-lg:whitespace-nowrap">
+              <RouterLink to="/pages" class="icon-btn -my-1.5 -ml-1.5 lg:hidden" title="Zurück" aria-label="Zurück"><PhArrowLeft :size="18" /></RouterLink>
               <component :is="kindIcon" :size="14" />
               <span>/</span>
               <template v-for="(s, i) in segments" :key="i">
@@ -332,7 +334,7 @@ const kindIcon = computed(() =>
               <LanguageMenu v-if="multilingual && page.kind !== 'folder'" :current="lang" :state="langState" :outdated="langOutdated" :disabled="aiTranslating" @select="switchLang" />
             </div>
 
-            <nav class="-mb-px mt-5 flex gap-2" role="tablist" data-tour="page-tabs">
+            <nav class="-mb-px mt-5 flex gap-2 overflow-x-auto overflow-y-hidden pb-px [scrollbar-width:none] max-sm:-mx-4 max-sm:mt-3 max-sm:gap-0 max-sm:px-2" role="tablist" data-tour="page-tabs">
               <button v-if="page.kind === 'page'" class="tab" role="tab" :aria-selected="tab === 'content'" @click="tab = 'content'">
                 <PhStack :size="16" /> Inhalte <span class="rounded-full bg-sunk px-1.5 font-mono text-[12px] font-medium text-ink-3">{{ elements.length }}</span>
               </button>

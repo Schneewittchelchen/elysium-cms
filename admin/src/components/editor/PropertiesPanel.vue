@@ -197,7 +197,7 @@ async function save() {
         </template>
       </FieldWrap>
 
-      <div class="grid gap-5 sm:grid-cols-2">
+      <div class="grid gap-5 grid-cols-1 sm:grid-cols-2">
         <FieldWrap label="Typ" for="p-kind">
           <select id="p-kind" v-model="form.kind" class="select" :disabled="form.isHome">
             <option value="page">Seite</option>
@@ -223,7 +223,7 @@ async function save() {
         <h3>Zeitplan</h3>
         <p class="mt-1 text-[13.5px] text-ink-3">Die Seite ist nur in diesem Zeitraum live – zusätzlich zum Status „veröffentlicht“. Leer = unbegrenzt.</p>
       </div>
-      <div class="grid gap-4 sm:grid-cols-2">
+      <div class="grid gap-4 grid-cols-1 sm:grid-cols-2">
         <FieldWrap label="Online ab" :error="errors.publishAt">
           <input v-model="form.publishAt" type="datetime-local" class="input" :disabled="!can('pages.publish')" />
         </FieldWrap>

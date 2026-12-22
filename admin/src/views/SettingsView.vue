@@ -165,7 +165,7 @@ async function save() {
 
     <form v-else class="divide-y divide-line border-y border-line" @submit.prevent="save">
       <!-- Website -->
-      <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+      <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <h2>Website</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Name im Backend und in der JSON-Ausgabe.</p>
@@ -176,13 +176,13 @@ async function save() {
       </section>
 
       <!-- Erscheinungsbild -->
-      <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+      <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <h2>Primärfarbe</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Für Buttons, Auswahl und Akzente – gilt für alle Benutzer. Der Status „live“ bleibt grün.</p>
         </div>
         <div>
-          <div class="grid grid-cols-8 gap-x-2 gap-y-3 sm:max-w-[480px]">
+          <div class="grid grid-cols-4 gap-x-2 sm:grid-cols-8 gap-y-3 sm:max-w-[480px]">
             <button
               v-for="c in BRAND_COLORS"
               :key="c.key"
@@ -216,7 +216,7 @@ async function save() {
       </section>
 
       <!-- Logo & Favicon -->
-      <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+      <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <h2>Logo & Favicon</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">
@@ -234,7 +234,7 @@ async function save() {
       </section>
 
       <!-- Frontends -->
-      <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+      <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <h2>Frontends</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">
@@ -243,8 +243,8 @@ async function save() {
           </p>
         </div>
         <div class="flex flex-col gap-2.5">
-          <div v-for="(f, i) in form.frontends" :key="i" class="flex items-start gap-2">
-            <div class="w-[150px] shrink-0">
+          <div v-for="(f, i) in form.frontends" :key="i" class="flex flex-wrap items-start gap-2 max-sm:mb-2">
+            <div class="w-full sm:w-[150px] sm:shrink-0">
               <input v-model="f.name" class="input" list="frontend-presets" placeholder="Name" maxlength="40" :aria-invalid="!!errors[`frontends.${i}.name`]" />
             </div>
             <div class="min-w-0 flex-1">
@@ -288,7 +288,7 @@ async function save() {
       </section>
 
       <!-- Sprachen -->
-      <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+      <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <h2>Sprachen</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">
@@ -297,8 +297,8 @@ async function save() {
         </div>
         <div class="flex flex-col gap-2.5">
           <div v-for="(l, i) in form.languages" :key="i" class="flex items-center gap-2">
-            <input v-model="l.code" class="input input-mono w-[110px]" placeholder="en" maxlength="5" :aria-invalid="!!errors[`languages.${i}.code`]" />
-            <input v-model="l.name" class="input flex-1" placeholder="English" maxlength="40" />
+            <input v-model="l.code" class="input input-mono w-[64px] shrink-0 sm:w-[110px]" placeholder="en" maxlength="5" :aria-invalid="!!errors[`languages.${i}.code`]" />
+            <input v-model="l.name" class="input min-w-0 flex-1" placeholder="English" maxlength="40" />
             <span v-if="i === 0" class="badge badge-brand h-8 shrink-0 px-3"><PhStar :size="12" weight="fill" /> Standard</span>
             <button v-else type="button" class="btn btn-sm shrink-0" title="Zur Standardsprache machen" @click="makeDefault(i)"><PhArrowUp :size="13" /> Standard</button>
             <button type="button" class="icon-btn icon-btn-danger" :disabled="form.languages.length === 1" title="Entfernen" @click="form.languages.splice(i, 1)"><PhX :size="17" /></button>
@@ -323,7 +323,7 @@ async function save() {
       </section>
 
       <!-- SEO -->
-      <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+      <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <h2>Sitemap & robots.txt</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Werden automatisch erzeugt – dein Frontend reicht sie einfach durch.</p>
@@ -340,7 +340,7 @@ async function save() {
       </section>
 
       <!-- Auslieferung -->
-      <section class="grid gap-6 py-10 md:grid-cols-[220px_1fr]">
+      <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <h2>Auslieferung</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Wer die Delivery-API lesen darf.</p>
@@ -382,7 +382,7 @@ async function save() {
     </form>
 
     <!-- Export & Import (eigenständig, nicht Teil des Formulars) -->
-    <section v-if="form" class="grid gap-6 border-b border-line py-10 md:grid-cols-[220px_1fr]">
+    <section v-if="form" class="grid gap-6 border-b border-line py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
       <div>
         <h2>Export & Import</h2>
         <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Alle Seiten, Inhalte, Übersetzungen und Inhaltstypen als eine Datei – z. B. für Sicherungen oder Staging → Live.</p>

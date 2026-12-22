@@ -150,7 +150,7 @@ const EVENT_LABELS: Record<string, string> = {
       description="Erweiterungen liegen als TypeScript-Module im Ordner extensions/ und werden beim Serverstart gefunden. Ein- und Ausschalten wirkt sofort."
     />
 
-    <nav class="-mt-6 mb-8 flex gap-2 border-b border-line" role="tablist">
+    <nav class="-mt-6 mb-8 flex gap-2 overflow-x-auto overflow-y-hidden border-b [scrollbar-width:none] border-line" role="tablist">
       <button class="tab" role="tab" :aria-selected="tab === 'installed'" @click="show('installed')">
         <PhPlugs :size="17" /> Installiert
         <span v-if="!loading" class="rounded-full bg-ink/[0.06] px-1.5 text-[12px] leading-[18px] font-medium text-ink-3 tabular-nums">{{ extensions.length }}</span>

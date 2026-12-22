@@ -101,7 +101,7 @@ const example = computed(() => {
       <button class="btn btn-primary" @click="openForm"><PhPlus :size="15" weight="bold" /> Token erstellen</button>
     </PageHeader>
 
-    <div class="mb-6 grid gap-3 md:grid-cols-3">
+    <div class="mb-6 grid gap-3 grid-cols-1 md:grid-cols-3">
       <div class="card p-4">
         <p class="text-[13.5px] text-ink-3">Seite als JSON</p>
         <code class="mt-1 block truncate text-[14px]">GET /page/produkte</code>
@@ -121,7 +121,7 @@ const example = computed(() => {
     <div class="card overflow-hidden">
       <div v-if="loading" class="h-40 animate-pulse bg-sunk" />
       <EmptyState v-else-if="tokens.length === 0" :icon="PhKey" title="Noch keine Tokens" text="Ein Delivery-Token ist nötig, wenn die Auslieferung nicht öffentlich ist. Ein Preview-Token zeigt zusätzlich Entwürfe." />
-      <table v-else class="table">
+      <table v-else class="table table-stack">
         <thead>
           <tr>
             <th>Name</th>
@@ -142,8 +142,8 @@ const example = computed(() => {
               <span class="badge" :class="{ 'badge-draft': t.scope === 'preview', 'badge-brand': t.scope === 'mcp' || t.scope === 'mcp-read' }">{{ scopeLabel(t.scope) }}</span>
             </td>
             <td><code class="text-ink-3">{{ t.prefix }}…</code></td>
-            <td class="text-[14px] text-ink-2">{{ relativeTime(t.lastUsedAt) }}</td>
-            <td class="text-[14px] text-ink-2">{{ t.expiresAt ? formatDate(t.expiresAt) : 'nie' }}</td>
+            <td class="text-[14px] text-ink-2"><span class="cell-label">Zuletzt genutzt</span>{{ relativeTime(t.lastUsedAt) }}</td>
+            <td class="text-[14px] text-ink-2"><span class="cell-label">Läuft ab</span>{{ t.expiresAt ? formatDate(t.expiresAt) : 'nie' }}</td>
             <td class="text-right">
               <button class="icon-btn icon-btn-danger" title="Widerrufen" @click="revoke(t)"><PhTrash :size="16" /></button>
             </td>
@@ -177,7 +177,7 @@ const example = computed(() => {
           <input v-model="form.name" class="input" autofocus />
         </FieldWrap>
         <FieldWrap label="Typ">
-          <div class="grid gap-2 sm:grid-cols-2">
+          <div class="grid gap-2 grid-cols-1 sm:grid-cols-2">
             <button
               v-for="s in SCOPES"
               :key="s.v"

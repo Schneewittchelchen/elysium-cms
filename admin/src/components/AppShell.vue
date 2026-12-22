@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   PhCaretUpDown,
@@ -13,6 +13,7 @@ import {
   PhScales,
   PhGearSix,
   PhImages,
+  PhList,
   PhMagnifyingGlass,
   PhMoon,
   PhPuzzlePiece,
@@ -27,6 +28,7 @@ import {
   PhTreeStructure,
   PhUserCircle,
   PhUsers,
+  PhX,
 } from '@phosphor-icons/vue';
 import BrandMark from './BrandMark.vue';
 import PopMenu from './PopMenu.vue';
@@ -40,6 +42,7 @@ import { confirmDialog, initials, storage } from '../lib/ui';
 import { allowLeave, hasUnsaved } from '../lib/unsaved';
 import { TYPE_ICONS } from '../lib/icons';
 import { useUpdateBadge } from '../lib/update';
+import { compact, navOpen } from '../lib/viewport';
 
 const router = useRouter();
 const route = useRoute();
@@ -134,15 +137,36 @@ function toggleTheme() {
 
 // Hauptnavigation einklappen (nur Icons) – mehr Platz z. B. für die Vorschau; wird gemerkt
 const navStore = storage<boolean>('nav-collapsed', false);
-const collapsed = ref(navStore.get());
+const pinned = ref(navStore.get());
+// Schmal liegt sie als Leiste über der Ansicht – dort immer mit Beschriftung
+const collapsed = computed(() => pinned.value && !compact.value);
 const logoShape = ref<'default' | 'square' | 'wide'>('default');
-watch(collapsed, (v) => navStore.set(v));
+watch(pinned, (v) => navStore.set(v));
+
+const navButton = ref<HTMLButtonElement | null>(null);
+const navToggle = ref<HTMLButtonElement | null>(null);
+function toggleNav() {
+  if (compact.value) navOpen.value = !navOpen.value;
+  else pinned.value = !pinned.value;
+}
+watch(() => route.fullPath, () => (navOpen.value = false));
+// Der Fokus geht mit: in die Leiste und beim Schließen zurück zum Menüknopf
+watch(navOpen, async (open) => {
+  await nextTick();
+  // Unsichtbares nimmt keinen Fokus an: erst wenn die Leiste zu sehen ist
+  if (open) await new Promise((r) => setTimeout(r, 60));
+  if (compact.value) (open ? navToggle : navButton).value?.focus({ preventScroll: true });
+});
+function search() {
+  navOpen.value = false;
+  openPalette();
+}
 function onKey(e: KeyboardEvent) {
   // ⌘. / Strg+. klappt die Navigation ein/aus
   if ((e.metaKey || e.ctrlKey) && e.key === '.') {
     e.preventDefault();
-    collapsed.value = !collapsed.value;
-  }
+    toggleNav();
+  } else if (e.key === 'Escape' && navOpen.value) navOpen.value = false;
 }
 onMounted(() => window.addEventListener('keydown', onKey));
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
@@ -159,12 +183,28 @@ async function signOut() {
 </script>
 
 <template>
-  <div class="flex h-full bg-frame p-2">
+  <div class="flex h-dvh bg-frame max-lg:flex-col lg:p-2">
+    <!-- Schmal: Kopfzeile mit Menüknopf, die Navigation liegt als Leiste darüber -->
+    <header class="flex h-14 shrink-0 items-center gap-1 px-2 lg:hidden" :inert="navOpen">
+      <button ref="navButton" class="icon-btn size-10" title="Navigation ausklappen" aria-label="Navigation ausklappen" :aria-expanded="navOpen" @click="navOpen = true"><PhList :size="21" /></button>
+      <RouterLink to="/" class="flex min-w-0 flex-1 items-center gap-2.5 text-ink hover:no-underline">
+        <BrandMark :size="26" compact />
+        <span class="truncate text-[15.5px] font-semibold tracking-[-0.02em]">{{ session.siteName || 'Elysium CMS' }}</span>
+      </RouterLink>
+      <button class="icon-btn size-10" title="Suchen" aria-label="Suchen" @click="openPalette()"><PhMagnifyingGlass :size="19" /></button>
+    </header>
+    <div v-if="compact && navOpen" class="fixed inset-0 z-[89] animate-fade bg-[rgb(10_22_16/0.42)]" @click="navOpen = false" />
+
     <!-- Seitenleiste liegt direkt auf dem Rahmen. Rechts 8px mehr Innenabstand als links: Links kommt der Rahmen
          (p-2) dazu – so ist der Abstand zum Fensterrand genau so groß wie der zur Arbeitsfläche. Oben wie unten gleich. -->
     <nav
-      class="flex shrink-0 flex-col pt-3 pb-3 transition-[width] duration-200 ease-snap"
-      :class="collapsed ? 'w-[68px] pr-4 pl-2' : 'w-[268px] pr-5 pl-3'"
+      class="flex shrink-0 flex-col pt-3 pb-3 duration-200 ease-snap"
+      :class="[
+        compact
+          ? ['fixed inset-y-0 left-0 z-[90] w-[300px] max-w-[calc(100vw-48px)] bg-frame px-3 transition-[translate,visibility]', navOpen ? 'shadow-pop' : 'invisible -translate-x-full']
+          : ['transition-[width]', collapsed ? 'w-[68px] pr-4 pl-2' : 'w-[268px] pr-5 pl-3'],
+      ]"
+      :inert="compact && !navOpen"
       aria-label="Hauptnavigation"
     >
       <div class="mb-5 flex items-center" :class="collapsed ? 'flex-col gap-3' : 'gap-1'">
@@ -180,12 +220,14 @@ async function signOut() {
           </span>
         </RouterLink>
         <button
+          ref="navToggle"
           class="icon-btn shrink-0"
-          :title="collapsed ? `Navigation ausklappen (${isMac ? '⌘' : 'Strg+'}.)` : `Navigation einklappen (${isMac ? '⌘' : 'Strg+'}.)`"
+          :title="compact ? 'Schließen' : collapsed ? `Navigation ausklappen (${isMac ? '⌘' : 'Strg+'}.)` : `Navigation einklappen (${isMac ? '⌘' : 'Strg+'}.)`"
           :aria-label="collapsed ? 'Navigation ausklappen' : 'Navigation einklappen'"
-          @click="collapsed = !collapsed"
+          @click="toggleNav"
         >
-          <PhSidebarSimple :size="18" />
+          <PhX v-if="compact" :size="18" />
+          <PhSidebarSimple v-else :size="18" />
         </button>
       </div>
 
@@ -202,11 +244,11 @@ async function signOut() {
         v-else
         data-tour="nav-search"
         class="mb-6 flex h-10 items-center gap-3 rounded-sm border border-line-strong bg-surface px-3 text-[14.5px] text-ink-3 transition-colors hover:border-ink-3/60 hover:text-ink-2"
-        @click="openPalette()"
+        @click="search"
       >
         <PhMagnifyingGlass :size="17" class="text-ink-2" />
         <span class="flex-1 text-left">Suchen …</span>
-        <span class="font-mono text-[12px] tracking-wide text-ink-3">{{ isMac ? '⌘K' : 'Strg K' }}</span>
+        <span class="font-mono text-[12px] tracking-wide text-ink-3 max-lg:hidden">{{ isMac ? '⌘K' : 'Strg K' }}</span>
       </button>
 
       <div class="-mx-1 flex-1 overflow-y-auto px-1">
@@ -232,7 +274,7 @@ async function signOut() {
                   : 'border-transparent text-ink-2 hover:bg-ink/[0.05] hover:text-ink',
                 collapsed ? 'mx-auto w-10 justify-center' : 'px-3',
               ]"
-              @click="navigate"
+              @click="(navigate($event), (navOpen = false))"
             >
               <component
                 :is="item.icon"
@@ -294,7 +336,7 @@ async function signOut() {
 
     <!-- Arbeitsfläche -->
     <!-- tabindex: Nach einer Führung kehrt der Fokus hierher zurück, wenn es seine alte Stelle nicht mehr gibt -->
-    <main tabindex="-1" class="min-w-0 flex-1 overflow-hidden rounded-[18px] bg-paper shadow-[0_0_0_1px_var(--line)] focus:outline-none">
+    <main tabindex="-1" :inert="compact && navOpen" class="min-h-0 min-w-0 flex-1 overflow-hidden lg:rounded-[18px] bg-paper shadow-[0_0_0_1px_var(--line)] focus:outline-none">
       <RouterView />
     </main>
 

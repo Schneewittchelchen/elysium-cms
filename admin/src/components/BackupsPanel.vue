@@ -49,7 +49,7 @@ async function remove(b: Backup) {
 </script>
 
 <template>
-  <section v-if="view" class="grid gap-6 border-b border-line py-10 md:grid-cols-[220px_1fr]">
+  <section v-if="view" class="grid gap-6 border-b border-line py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
     <div>
       <h2>Sicherungen</h2>
       <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Die ganze Installation – Datenbank und hochgeladene Dateien. Jede Sicherung wird nach dem Anlegen geprüft.</p>
@@ -80,9 +80,9 @@ async function remove(b: Backup) {
             <PhShieldCheck v-else :size="18" class="shrink-0 text-published" title="Geprüft: Datenbank vollständig, alle Dateien vorhanden" />
             <div class="min-w-0 flex-1">
               <p class="text-[14.5px] font-medium">{{ formatDate(b.createdAt) }} <span class="font-normal text-ink-3">· {{ relativeTime(b.createdAt) }}</span></p>
-              <p class="truncate text-[13px] text-ink-3">
+              <p class="text-[13px] text-ink-3 sm:truncate">
                 {{ b.kind === 'auto' ? 'automatisch' : b.kind === 'update' ? 'vor einem Update' : 'von Hand' }} · {{ b.pages }} Seiten · {{ b.files }} {{ b.files === 1 ? 'Datei' : 'Dateien' }} · {{ formatBytes(b.dbBytes + b.fileBytes) }} ·
-                <code class="text-[12px]">{{ b.name }}</code>
+                <code class="text-[12px] break-all">{{ b.name }}</code>
               </p>
               <p v-if="b.missing?.length" class="text-[13px] text-ink-2" :title="b.missing.map((m) => m.name).join(', ')">
                 {{ b.missing.length === 1 ? 'Eine Datei fehlte schon vorher auf dem Server und ist nicht in der Sicherung:' : `${b.missing.length} Dateien fehlten schon vorher auf dem Server und sind nicht in der Sicherung:` }}

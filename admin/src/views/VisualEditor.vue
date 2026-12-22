@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import { PhCursorText, PhEyeSlash, PhNotePencil, PhPlus, PhRocketLaunch, PhSidebarSimple, PhSliders, PhSparkle, PhWarning, PhX } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhCursorText, PhEyeSlash, PhNotePencil, PhPlus, PhRocketLaunch, PhSidebarSimple, PhSliders, PhSparkle, PhWarning, PhX } from '@phosphor-icons/vue';
 import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsPanel.vue';
 import PreviewPane, { type Anchor, type Hit, type StructureAction } from '../components/editor/PreviewPane.vue';
 import PublishControls from '../components/editor/PublishControls.vue';
@@ -11,6 +11,7 @@ import ElementSettingsPanel from '../components/editor/ElementSettingsPanel.vue'
 import LanguageMenu, { type LanguageState } from '../components/LanguageMenu.vue';
 import { autoTranslate, canAutoTranslate, rememberLanguage, rememberedLanguage } from '../lib/translate';
 import { visualTreeHidden } from '../lib/visual';
+import { compact } from '../lib/viewport';
 import { errorMessage, http } from '../lib/api';
 import { EDITOR_RELOAD, editorActionBusy, editorActions, loadEditorActions, loadPages, loadTypes, markPageChanged, patchPageInStore, syncPageWithTree } from '../lib/stores';
 import { can, session } from '../lib/session';
@@ -247,6 +248,7 @@ const quick = reactive({
 function spot(where: Anchor | null, width: number): Record<string, string> {
   const W = window.innerWidth;
   const H = window.innerHeight;
+  width = Math.min(width, W - 24);
   const gap = 14;
   const edge = 12;
   const x = where ? where.left : W / 2 - width / 2 - gap;
@@ -432,9 +434,11 @@ onBeforeUnmount(() => {
 
   <div v-else-if="page" class="flex h-full flex-col">
     <!-- Kopf -->
-    <header class="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-paper px-5">
+    <header class="@container flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-2 border-b border-line bg-paper px-3 py-2 lg:px-5">
+      <RouterLink v-if="compact" to="/visual" class="icon-btn" title="Zurück" aria-label="Zurück"><PhArrowLeft :size="18" /></RouterLink>
       <!-- Seitenbaum aus- und einblenden: ohne Baum bekommt die Website die ganze Breite -->
       <button
+        v-else
         type="button"
         data-tour="visual-tree-toggle"
         class="icon-btn -ml-2"
@@ -444,12 +448,12 @@ onBeforeUnmount(() => {
       >
         <PhSidebarSimple :size="18" />
       </button>
-      <div class="min-w-0">
+      <div class="min-w-0 max-sm:min-w-[80px] max-sm:flex-1">
         <p class="truncate text-[16px] leading-tight font-semibold tracking-[-0.02em]">{{ displayTitle }}</p>
         <p class="truncate font-mono text-[12px] text-ink-3">{{ displayPath }}</p>
       </div>
 
-      <span class="flex-1" />
+      <span class="flex-1 max-sm:hidden" />
 
       <button
         v-if="translating && aiFor(lang)"
@@ -465,8 +469,8 @@ onBeforeUnmount(() => {
       <LanguageMenu v-if="session.languages.length > 1" :current="lang" :state="langState" :outdated="langOutdated" :disabled="aiTranslating" button-class="btn" @select="switchLang" />
 
       <CollabBar :page-id="page.id" :elements="elements" @focus="showElement" />
-      <RouterLink :to="`/pages/${page.id}`" data-tour="visual-page" class="btn hover:no-underline" title="Eigenschaften, SEO und Formular-Ansicht">
-        <PhNotePencil :size="16" /> Seite
+      <RouterLink :to="`/pages/${page.id}`" data-tour="visual-page" class="btn @max-2xl:px-3 hover:no-underline" title="Eigenschaften, SEO und Formular-Ansicht">
+        <PhNotePencil :size="16" /> <span class="@max-2xl:sr-only">Seite</span>
       </RouterLink>
 
       <PublishControls :page="page" :unsaved="dirtyCount" :translating="translating" @updated="onPublished" @discarded="onDiscarded" />
@@ -627,10 +631,10 @@ onBeforeUnmount(() => {
       >
         <div
           v-if="dirtyCount"
-          class="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-[14px] border border-line bg-paper py-1.5 pr-1.5 pl-4 whitespace-nowrap shadow-pop"
+          class="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 max-sm:bottom-3 max-sm:w-[calc(100%-24px)] max-sm:flex-wrap max-sm:justify-end max-sm:p-2.5 rounded-[14px] border border-line bg-paper py-1.5 pr-1.5 pl-4 whitespace-nowrap shadow-pop"
         >
           <span class="size-2 rounded-full bg-draft" />
-          <span class="mr-2 text-[14px] font-medium">{{ dirtyCount === 1 ? '1 ungespeicherte Änderung' : `${dirtyCount} ungespeicherte Änderungen` }}</span>
+          <span class="mr-2 max-sm:flex-1 text-[14px] font-medium">{{ dirtyCount === 1 ? '1 ungespeicherte Änderung' : `${dirtyCount} ungespeicherte Änderungen` }}</span>
           <button class="btn btn-ghost" :disabled="busy" @click="discardAll">Verwerfen</button>
           <button
             class="btn"
@@ -649,10 +653,10 @@ onBeforeUnmount(() => {
 
       <p
         v-if="!quick.open && !dirtyCount && !hintSeen"
-        class="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#18181b]/90 py-1.5 pr-1.5 pl-4 text-[13px] whitespace-nowrap text-white shadow-pop ring-1 ring-white/10"
+        class="absolute bottom-6 left-1/2 flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 rounded-[18px] bg-[#18181b]/90 py-1.5 pr-1.5 pl-4 text-[13px] text-white shadow-pop ring-1 ring-white/10"
       >
-        <PhCursorText :size="15" /> Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein
-        <button type="button" class="grid size-6 place-items-center rounded-full hover:bg-white/15" aria-label="Hinweis ausblenden" @click="dismissHint">
+        <PhCursorText :size="15" class="shrink-0" /> Texte anklicken und tippen · Klick auf einen Button öffnet sein Link-Ziel, Klick auf ein Bild das Bild · die gestrichelte Leiste zwischen den Elementen fügt neue ein
+        <button type="button" class="grid size-6 shrink-0 place-items-center rounded-full hover:bg-white/15" aria-label="Hinweis ausblenden" @click="dismissHint">
           <PhX :size="13" />
         </button>
       </p>

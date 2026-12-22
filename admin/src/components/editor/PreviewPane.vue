@@ -4,6 +4,7 @@ import { PhArrowClockwise, PhDesktop, PhDeviceMobile, PhDeviceTablet, PhX } from
 import { deliveryOrigin, http } from '../../lib/api';
 import { session } from '../../lib/session';
 import { storage, toast } from '../../lib/ui';
+import { compact } from '../../lib/viewport';
 import { bridgeAllows, createRefusedSaveNotice, type BridgeMessage } from '../../lib/bridge-gate';
 import type { ElementDraft } from './ElementsPanel.vue';
 
@@ -44,7 +45,7 @@ const current = computed(() => frontends.value.find((f) => f.name === frontend.v
  * Das Frontend wird in echter Gerätebreite gerendert und dann ins Panel herunterskaliert –
  * sonst zeigt ein schmales Panel immer die Mobil-Version.
  */
-const device = ref<'desktop' | 'tablet' | 'mobile'>('desktop');
+const device = ref<'desktop' | 'tablet' | 'mobile'>(window.innerWidth < 700 ? 'mobile' : compact.value ? 'tablet' : 'desktop');
 const DEVICE_WIDTH = { desktop: 1280, tablet: 820, mobile: 390 } as const;
 const stage = ref<HTMLElement | null>(null);
 const stageSize = ref({ w: 0, h: 0 });
@@ -215,7 +216,7 @@ watch(src, () => (connected.value = false));
 <template>
   <div class="flex h-full flex-col bg-sunk/60 [--preview-bg:color-mix(in_srgb,var(--color-sunk)_60%,var(--color-paper))]">
     <header class="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-paper px-3">
-      <select v-model="frontend" class="select h-9 min-h-9 w-auto py-1 text-[14px]">
+      <select v-model="frontend" class="select h-9 min-h-9 w-auto min-w-0 py-1 text-[14px]">
         <option v-for="f in frontends" :key="f.name" :value="f.name">{{ f.name }}</option>
       </select>
       <!-- Nur melden, wenn etwas fehlt – „verbunden“ ist der Normalfall -->
@@ -247,7 +248,7 @@ watch(src, () => (connected.value = false));
       <button v-if="closable" class="icon-btn" title="Vorschau schließen" @click="emit('close')"><PhX :size="17" /></button>
     </header>
     <!-- Rundum derselbe Abstand (1rem); die Website nimmt die ganze übrige Breite -->
-    <div class="min-h-0 flex-1 p-4">
+    <div class="min-h-0 flex-1 p-2 lg:p-4">
       <div ref="stage" class="relative flex h-full w-full justify-center overflow-hidden">
         <!-- Rahmen in skalierter Größe, darin das iframe in echter Gerätebreite -->
         <div class="relative shrink-0" :style="{ width: `${deviceWidth * scale}px`, height: `${frameHeight * scale}px` }">

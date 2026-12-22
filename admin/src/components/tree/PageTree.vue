@@ -86,7 +86,9 @@ const drag = reactive<DragState>({ id: null, x: 0, y: 0, overId: null, zone: nul
 const flashId = ref<number | null>(null);
 const indicatorTop = ref(0);
 
-let pending: { page: Page; x: number; y: number; pointerId: number } | null = null;
+let pending: { page: Page; x: number; y: number; pointerId: number; touch: boolean } | null = null;
+/** Mit dem Finger: kurz halten, dann ziehen – sonst ließe sich der Baum nicht scrollen */
+let holdTimer: ReturnType<typeof setTimeout> | undefined;
 let expandTimer: ReturnType<typeof setTimeout> | null = null;
 let scrollFrame = 0;
 let scrollSpeed = 0;
@@ -97,20 +99,39 @@ const draggedCount = computed(() => (drag.id === null ? 0 : props.pages.filter((
 function startDrag(e: PointerEvent, page: Page) {
   if (e.button !== 0 || !can('pages.edit')) return;
   if ((e.target as HTMLElement).closest('[data-no-drag]')) return;
-  pending = { page, x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+  pending = { page, x: e.clientX, y: e.clientY, pointerId: e.pointerId, touch: e.pointerType === 'touch' };
+  if (pending.touch) {
+    holdTimer = setTimeout(beginDrag, 400);
+    window.addEventListener('touchmove', holdScroll, { passive: false });
+    window.addEventListener('contextmenu', swallowClick, { capture: true });
+  }
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', cancelDrag);
 }
 
+function beginDrag() {
+  if (!pending) return;
+  drag.id = pending.page.id;
+  drag.x = pending.x;
+  drag.y = pending.y;
+  document.body.style.userSelect = 'none';
+  document.body.style.cursor = 'grabbing';
+  window.addEventListener('keydown', onKeyDuringDrag);
+}
+
+/** Während des Ziehens scrollt der Finger nicht */
+function holdScroll(e: TouchEvent) {
+  if (drag.id !== null && e.cancelable) e.preventDefault();
+}
+
 function onPointerMove(e: PointerEvent) {
   if (!pending) return;
   if (drag.id === null) {
-    if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < 5) return;
-    drag.id = pending.page.id;
-    document.body.style.userSelect = 'none';
-    document.body.style.cursor = 'grabbing';
-    window.addEventListener('keydown', onKeyDuringDrag);
+    if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < (pending.touch ? 10 : 5)) return;
+    // Finger bewegt, bevor lange genug gehalten: Das ist Scrollen
+    if (pending.touch) return cancelDrag();
+    beginDrag();
   }
   drag.x = e.clientX;
   drag.y = e.clientY;
@@ -189,9 +210,9 @@ function autoScroll(y: number) {
 
 function onPointerUp() {
   const wasDragging = drag.id !== null;
-  if (wasDragging && drag.overId !== null && drag.zone) {
-    const target = byId.value.get(drag.overId);
-    if (target) commitDrop(drag.id!, target, drag.zone);
+  if (wasDragging) {
+    const target = drag.overId !== null && drag.zone ? byId.value.get(drag.overId) : undefined;
+    if (target) commitDrop(drag.id!, target, drag.zone!);
     // Der nachfolgende Klick würde sonst den Link der gezogenen Seite öffnen
     window.addEventListener('click', swallowClick, { capture: true, once: true });
     setTimeout(() => window.removeEventListener('click', swallowClick, { capture: true }), 50);
@@ -214,6 +235,9 @@ function clearExpandTimer() {
 }
 
 function cancelDrag() {
+  clearTimeout(holdTimer);
+  window.removeEventListener('touchmove', holdScroll);
+  window.removeEventListener('contextmenu', swallowClick, { capture: true });
   pending = null;
   drag.id = drag.overId = drag.zone = null;
   scrollSpeed = 0;
@@ -311,7 +335,7 @@ const ghostIcon = computed(() => {
 
 <template>
   <div class="flex h-full flex-col">
-    <header data-tree-head class="flex items-center gap-2 px-5 pt-7 pb-4">
+    <header data-tree-head class="flex items-center gap-2 px-5 pt-5 pb-4 lg:pt-7">
       <h2 class="text-[22px] font-semibold tracking-[-0.03em]">Seiten</h2>
       <span class="mt-1 text-[13px] text-ink-3 tabular-nums">{{ pages.length }}</span>
       <span class="flex-1" />

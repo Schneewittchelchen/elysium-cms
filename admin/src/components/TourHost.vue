@@ -5,6 +5,7 @@ import { PhX } from '@phosphor-icons/vue';
 import { endTour, tourState } from '../lib/tours';
 import { hasUnsaved } from '../lib/unsaved';
 import { confirmState, reloginState, toast } from '../lib/ui';
+import { compact, navOpen } from '../lib/viewport';
 
 /**
  * Zeigt die laufende Führung: Die Oberfläche wird abgedunkelt, das Element des Schritts bleibt hell, daneben steht
@@ -122,6 +123,9 @@ async function prepare(index: number, my: number): Promise<boolean> {
     if (my !== seq || pathOf(to) !== route.path) return false;
     moved = true;
   }
+  // Schmal liegt die Navigation in einer Leiste: für ihre Schritte ausklappen, danach wieder zu
+  const inNav = !!s.target?.startsWith('nav');
+  if (compact.value) navOpen.value = inNav;
   if (!s.target) {
     target = null;
     return true;
@@ -133,7 +137,8 @@ async function prepare(index: number, my: number): Promise<boolean> {
   const r = el.getBoundingClientRect();
   const hidden = r.bottom <= 0 || r.top >= innerHeight;
   const cut = r.top < 0 || r.bottom > innerHeight;
-  if (hidden || (cut && r.height <= innerHeight)) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+  if (compact.value && inNav) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  else if (hidden || (cut && r.height <= innerHeight)) el.scrollIntoView({ block: 'center', inline: 'nearest' });
   target = el;
   return true;
 }
@@ -261,6 +266,7 @@ watch(
 );
 
 function stop() {
+  if (compact.value) navOpen.value = false;
   seq++;
   cancelAnimationFrame(frame);
   window.removeEventListener('keydown', onKey, true);

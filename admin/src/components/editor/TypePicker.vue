@@ -75,7 +75,7 @@ const hasLibrary = computed(() => !!props.library && (lib.templates.length > 0 |
       <section v-for="s in sections" :key="s.name" class="mb-5 last:mb-0">
         <p v-if="s.name" class="mb-2 text-[12.5px] font-medium text-ink-3">{{ s.name }}</p>
         <!-- auto-rows-fr: alle Kacheln gleich hoch, gleichmäßige Abstände -->
-        <ul class="grid auto-rows-fr gap-2.5 sm:grid-cols-2">
+        <ul class="grid auto-rows-fr gap-2.5 grid-cols-1 sm:grid-cols-2">
           <li v-for="t in s.types" :key="t.key" class="min-h-0">
             <button
               type="button"

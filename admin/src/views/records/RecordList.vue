@@ -53,7 +53,7 @@ const statusOf = (r: Summary) => (r.status !== 'published' ? 'draft' : r.content
 
 <template>
   <div class="relative h-full overflow-y-auto">
-    <div class="mx-auto max-w-[1000px] px-12 pt-10 pb-24">
+    <div class="mx-auto max-w-[1000px] px-4 pt-6 pb-24 sm:px-12 sm:pt-10">
       <div class="flex items-center gap-3">
         <h1 class="min-w-0 flex-1 truncate">{{ type?.name ?? typeKey }}</h1>
         <button v-if="can('records.edit')" data-tour="records-new" class="btn btn-primary" :disabled="creating" @click="create">
@@ -71,7 +71,7 @@ const statusOf = (r: Summary) => (r.status !== 'published' ? 'draft' : r.content
         <div v-for="i in 4" :key="i" class="h-14 animate-pulse rounded-[12px] bg-sunk" />
       </div>
 
-      <div v-else-if="!items.length" class="mt-10 rounded-[16px] border border-dashed border-line-strong px-8 py-14 text-center">
+      <div v-else-if="!items.length" class="mt-10 rounded-[16px] border border-dashed border-line-strong px-5 py-10 sm:px-8 sm:py-14 text-center">
         <p class="text-[16px] font-semibold">Noch keine Einträge</p>
         <p class="mt-1 text-[14px] text-ink-3">Lege den ersten Eintrag an – veröffentlicht erscheint er in der Delivery-API und überall, wo darauf verwiesen wird.</p>
         <button v-if="can('records.edit')" class="btn btn-primary mt-5" :disabled="creating" @click="create"><PhPlus :size="15" weight="bold" /> Eintrag anlegen</button>
@@ -81,7 +81,7 @@ const statusOf = (r: Summary) => (r.status !== 'published' ? 'draft' : r.content
         <li v-for="r in filtered" :key="r.id">
           <RouterLink
             :to="`/records/${typeKey}/${r.id}`"
-            class="flex h-14 items-center gap-4 rounded-[12px] border border-line bg-surface px-5 text-ink no-underline shadow-card transition-colors hover:border-line-strong hover:no-underline"
+            class="flex h-14 items-center gap-3 rounded-[12px] border border-line bg-surface px-4 sm:gap-4 sm:px-5 text-ink no-underline shadow-card transition-colors hover:border-line-strong hover:no-underline"
           >
             <span
               class="size-2 shrink-0 rounded-full"
@@ -93,7 +93,7 @@ const statusOf = (r: Summary) => (r.status !== 'published' ? 'draft' : r.content
               :title="{ live: 'Live', draft: 'Entwurf', changed: 'Live – mit unveröffentlichten Änderungen' }[statusOf(r)]"
             />
             <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{{ r.title }}</span>
-            <span class="shrink-0 text-[13px] text-ink-3">{{ relativeTime(r.updatedAt) }}<template v-if="r.updatedBy"> · {{ r.updatedBy.name }}</template></span>
+            <span class="shrink-0 text-[13px] text-ink-3">{{ relativeTime(r.updatedAt) }}<span v-if="r.updatedBy" class="max-sm:hidden"> · {{ r.updatedBy.name }}</span></span>
           </RouterLink>
         </li>
         <li v-if="!filtered.length" class="px-1 text-[14px] text-ink-3">Nichts gefunden.</li>

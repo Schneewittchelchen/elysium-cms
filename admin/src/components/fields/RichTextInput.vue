@@ -73,7 +73,7 @@ onMounted(() => {
   while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
   const header = scroller?.querySelector<HTMLElement>(':scope > header.sticky');
   if (!header) return;
-  headerObserver = new ResizeObserver(() => (stickyTop.value = header.offsetHeight));
+  headerObserver = new ResizeObserver(() => (stickyTop.value = getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0));
   headerObserver.observe(header);
 });
 onBeforeUnmount(() => headerObserver?.disconnect());
@@ -163,7 +163,7 @@ const groups: Btn[][] = [
             v-for="b in group"
             :key="b.label"
             type="button"
-            class="grid size-7 place-items-center rounded-xs transition-colors"
+            class="grid size-7 place-items-center pointer-coarse:size-9 rounded-xs transition-colors"
             :class="b.active?.() ? 'bg-brand-soft text-brand' : 'text-ink-2 hover:bg-sunk hover:text-ink'"
             :title="b.label"
             :aria-label="b.label"
@@ -181,11 +181,11 @@ const groups: Btn[][] = [
             <component :is="m.icon" :size="14" /> {{ m.label }}
           </button>
         </div>
-        <PageSelect v-if="linkMode === 'page'" class="min-w-[220px] flex-1" :model-value="linkPageId" title="Seite verlinken" @update:model-value="selectPage" />
+        <PageSelect v-if="linkMode === 'page'" class="min-w-[min(100%,220px)] flex-1" :model-value="linkPageId" title="Seite verlinken" @update:model-value="selectPage" />
         <input
           v-else
           v-model="linkUrl"
-          class="input input-mono min-h-8 min-w-[220px] flex-1 py-1"
+          class="input input-mono min-h-8 min-w-[min(100%,220px)] flex-1 py-1"
           placeholder="https://example.com"
           autofocus
           @keydown.enter.prevent="applyLink"

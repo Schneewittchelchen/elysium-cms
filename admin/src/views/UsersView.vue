@@ -182,7 +182,7 @@ function toggleRole(id: number) {
       <div v-if="loading" class="h-48 animate-pulse bg-sunk" />
       <EmptyState v-else-if="users.length === 0" :icon="PhUsers" title="Keine Benutzer" />
       <div v-else class="overflow-x-auto">
-        <table class="table">
+        <table class="table table-stack">
           <thead>
             <tr>
               <th>Name</th>
@@ -221,7 +221,7 @@ function toggleRole(id: number) {
                 <span v-else class="inline-flex items-center gap-1.5 text-[14px]"><span class="size-1.5 rounded-full bg-published" /> Aktiv</span>
                 <PhShieldCheck v-if="u.twoFactor || u.passkeys" :size="16" class="ml-2 inline-block align-[-3px] text-ink-3" :title="`Zusätzlich geschützt: ${protection(u)}`" />
               </td>
-              <td class="text-[14px] text-ink-2">{{ relativeTime(u.lastLoginAt) }}</td>
+              <td class="text-[14px] text-ink-2"><span class="cell-label">Letzte Anmeldung</span>{{ relativeTime(u.lastLoginAt) }}</td>
               <td class="text-right">
                 <PopMenu :width="250">
                   <template #trigger>
@@ -250,7 +250,7 @@ function toggleRole(id: number) {
 
     <Modal :open="editor.open" :title="editor.id ? 'Benutzer bearbeiten' : 'Neuer Benutzer'" @close="editor.open = false">
       <form id="user-form" class="flex flex-col gap-4" @submit.prevent="save">
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 grid-cols-1 sm:grid-cols-2">
           <FieldWrap label="Name" required :error="editor.errors.name">
             <input v-model="editor.name" class="input" autocomplete="off" />
           </FieldWrap>

@@ -48,7 +48,7 @@ const scheduleText = computed(() => {
 <template>
   <fieldset class="flex flex-col divide-y divide-line" :disabled="disabled">
     <!-- Sichtbarkeit -->
-    <section class="grid gap-4 px-7 py-6 md:grid-cols-[200px_1fr]">
+    <section class="grid gap-4 px-4 py-5 sm:px-7 sm:py-6 grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)]">
       <div>
         <h3>Sichtbarkeit</h3>
         <p class="mt-1 text-[13.5px] text-ink-3">Versteckte Elemente bleiben gespeichert, werden aber nicht ausgeliefert.</p>
@@ -59,13 +59,13 @@ const scheduleText = computed(() => {
     </section>
 
     <!-- Zeitraum -->
-    <section class="grid gap-4 px-7 py-6 md:grid-cols-[200px_1fr]">
+    <section class="grid gap-4 px-4 py-5 sm:px-7 sm:py-6 grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)]">
       <div>
         <h3 class="flex items-center gap-1.5"><PhCalendarCheck :size="16" class="text-ink-3" /> Zeitraum</h3>
         <p class="mt-1 text-[13.5px] text-ink-3">Automatisch ein- und ausblenden – z. B. für Aktionen.</p>
       </div>
       <div class="flex flex-col gap-3">
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 grid-cols-1 sm:grid-cols-2">
           <FieldWrap label="Sichtbar ab" :error="errors['settings.visibleFrom']">
             <div class="flex gap-1.5">
               <input
@@ -94,7 +94,7 @@ const scheduleText = computed(() => {
     </section>
 
     <!-- Sprachen -->
-    <section v-if="session.languages.length > 1" class="grid gap-4 px-7 py-6 md:grid-cols-[200px_1fr]">
+    <section v-if="session.languages.length > 1" class="grid gap-4 px-4 py-5 sm:px-7 sm:py-6 grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)]">
       <div>
         <h3 class="flex items-center gap-1.5"><PhTranslate :size="16" class="text-ink-3" /> Sprachen</h3>
         <p class="mt-1 text-[13.5px] text-ink-3">Nur in bestimmten Sprachen zeigen – z. B. wenn etwas in einem Land nicht erscheinen darf.</p>
@@ -130,7 +130,7 @@ const scheduleText = computed(() => {
     </section>
 
     <!-- Umgebungen -->
-    <section class="grid gap-4 px-7 py-6 md:grid-cols-[200px_1fr]">
+    <section class="grid gap-4 px-4 py-5 sm:px-7 sm:py-6 grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)]">
       <div>
         <h3 class="flex items-center gap-1.5"><PhGlobeHemisphereWest :size="16" class="text-ink-3" /> Umgebungen</h3>
         <p class="mt-1 text-[13.5px] text-ink-3">Nur in bestimmten Frontends zeigen – z. B. erst auf Staging testen.</p>
@@ -171,7 +171,7 @@ const scheduleText = computed(() => {
     </section>
 
     <!-- Sprungmarke -->
-    <section class="grid gap-4 px-7 py-6 md:grid-cols-[200px_1fr]">
+    <section class="grid gap-4 px-4 py-5 sm:px-7 sm:py-6 grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)]">
       <div>
         <h3 class="flex items-center gap-1.5"><PhHash :size="16" class="text-ink-3" /> Sprungmarke</h3>
         <p class="mt-1 text-[13.5px] text-ink-3">Für Links wie <code>/seite#kontakt</code>. Kommt im JSON als <code>anchor</code>.</p>

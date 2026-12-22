@@ -145,8 +145,8 @@ const resolvedList = computed(() => panel.list.filter((c) => c.resolvedAt));
       <span class="sr-only">{{ who }}</span>
     </div>
 
-    <button class="btn" title="Kommentare zu dieser Seite" @click="open()">
-      <PhChatCircle :size="16" /> Kommentare <span v-if="openCount" class="text-ink-3">{{ openCount }}</span>
+    <button class="btn @max-2xl:px-3" title="Kommentare zu dieser Seite" @click="open()">
+      <PhChatCircle :size="16" /> <span class="@max-2xl:sr-only">Kommentare</span> <span v-if="openCount" class="text-ink-3">{{ openCount }}</span>
     </button>
 
     <Modal :open="panel.open" title="Kommentare" :width="560" @close="panel.open = false">

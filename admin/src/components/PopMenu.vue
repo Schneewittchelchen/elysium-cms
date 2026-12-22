@@ -35,7 +35,7 @@ async function toggle() {
   const rect = trigger.value!.getBoundingClientRect();
   const box = props.anchor ? trigger.value!.closest(props.anchor)?.getBoundingClientRect() : undefined;
   const width = box ? box.width - 2 * props.anchorInset : props.matchWidth && props.placement !== 'right' ? rect.width : props.width;
-  menuWidth.value = width;
+  menuWidth.value = Math.min(width, window.innerWidth - 16);
   const gap = (fallback: number) => props.offset ?? fallback;
   const left = box ? box.left + props.anchorInset : props.placement === 'right' ? rect.right + gap(8) : props.matchWidth ? rect.left : props.align === 'right' ? rect.right - width : rect.left;
   pos.value = { top: rect.bottom + gap(4), left: Math.max(8, Math.min(left, window.innerWidth - width - 8)) };
@@ -78,7 +78,7 @@ defineExpose({ close });
       v-if="open"
       ref="menu"
       role="menu"
-      class="fixed z-[120] animate-rise rounded-md border border-line bg-surface p-[5px] shadow-float"
+      class="fixed z-[120] max-h-[calc(100dvh-16px)] animate-rise overflow-y-auto rounded-md border border-line bg-surface p-[5px] shadow-float"
       :style="{ top: `${pos.top}px`, left: `${pos.left}px`, width: `${menuWidth}px` }"
       @click="close"
     >

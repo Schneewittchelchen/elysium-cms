@@ -187,7 +187,7 @@ async function saveSchedule(publishAt: string | null) {
 
         <div v-if="release.publishAt" class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] border border-line bg-brand-softer px-4 py-3 text-[14.5px]">
           <PhCalendarBlank :size="17" class="text-brand" />
-          <span class="min-w-0 flex-1">Geht automatisch live am <strong>{{ when(release.publishAt) }}</strong><template v-if="release.scheduledBy"> · geplant von {{ release.scheduledBy.name }}</template></span>
+          <span class="min-w-[min(100%,200px)] flex-1">Geht automatisch live am <strong>{{ when(release.publishAt) }}</strong><template v-if="release.scheduledBy"> · geplant von {{ release.scheduledBy.name }}</template></span>
           <button v-if="mayPublish" class="font-medium text-ink-2 hover:text-ink hover:underline" :disabled="busy" @click="saveSchedule(null)">Termin entfernen</button>
         </div>
         <div v-if="release.error" class="mb-4 flex gap-2.5 rounded-[12px] bg-draft-soft px-4 py-3 text-[14.5px] text-ink-2">
@@ -207,7 +207,7 @@ async function saveSchedule(publishAt: string | null) {
             title="Noch leer"
             text="Füge unten Seiten und Datensätze hinzu – oder direkt im Editor über den Status einer Seite („Gemeinsam veröffentlichen“)."
           />
-          <table v-else class="table">
+          <table v-else class="table table-stack">
             <thead>
               <tr>
                 <th>Eintrag</th>
@@ -276,7 +276,7 @@ async function saveSchedule(publishAt: string | null) {
           title="Noch keine Veröffentlichung"
           text="Eine Veröffentlichung bündelt, was zusammen online gehen soll – etwa alle Seiten einer Kampagne. Bis dahin arbeitest du wie gewohnt an den Entwürfen."
         />
-        <table v-else class="table">
+        <table v-else class="table table-stack">
           <thead>
             <tr>
               <th>Name</th>

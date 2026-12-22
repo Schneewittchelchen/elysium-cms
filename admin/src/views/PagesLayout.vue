@@ -7,6 +7,7 @@ import NameModal from '../components/NameModal.vue';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
 import { loadPages, pageStore } from '../lib/stores';
 import { visualTreeHidden } from '../lib/visual';
+import { compact } from '../lib/viewport';
 import { confirmDialog, storage, toast } from '../lib/ui';
 import type { TreeAction } from '../components/tree/treeContext';
 import type { Page } from '../lib/types';
@@ -194,7 +195,8 @@ async function onCreated(page: Page) {
 
 <template>
   <div class="flex h-full">
-    <aside v-show="!(isVisual && visualTreeHidden)" data-tour="page-tree" class="relative shrink-0 border-r border-line bg-surface-2/70" :style="{ width: `${treeWidth}px` }">
+    <!-- Schmal: erst der Baum, dann die Seite – jeweils über die ganze Breite -->
+    <aside v-show="compact ? !selectedId : !(isVisual && visualTreeHidden)" data-tour="page-tree" class="relative shrink-0 bg-surface-2/70 lg:border-r lg:border-line" :style="{ width: compact ? '100%' : `${treeWidth}px` }">
       <PageTree
         :pages="pageStore.pages"
         :selected-id="selectedId"
@@ -206,6 +208,7 @@ async function onCreated(page: Page) {
       />
       <!-- Trenner: ziehen ändert die Breite, Doppelklick setzt zurück -->
       <div
+        v-if="!compact"
         role="separator"
         aria-orientation="vertical"
         aria-label="Breite des Seitenbaums"
@@ -225,7 +228,7 @@ async function onCreated(page: Page) {
         />
       </div>
     </aside>
-    <section class="min-w-0 flex-1">
+    <section v-show="!compact || selectedId" class="min-w-0 flex-1">
       <RouterView :key="String(route.params.id ?? 'index')" />
     </section>
     <NewPageModal

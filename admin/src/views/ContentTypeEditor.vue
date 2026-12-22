@@ -143,7 +143,7 @@ async function remove() {
         <span class="grid size-12 place-items-center rounded-md bg-brand-soft text-brand">
           <component :is="typeIcon(form.icon)" :size="24" weight="duotone" />
         </span>
-        <div class="min-w-0 flex-1">
+        <div class="min-w-[min(100%,200px)] flex-1">
           <p class="eyebrow">{{ isNew ? 'Neuer Inhaltstyp' : `Inhaltstyp · ${form.key}` }}</p>
           <h1 class="truncate">{{ form.name || 'Ohne Namen' }}</h1>
         </div>
@@ -169,12 +169,12 @@ async function remove() {
         Dieser Typ kommt aus der Extension „{{ meta.source }}“ und ist im Code definiert – hier nur lesbar.
       </div>
 
-      <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+      <div class="grid items-start gap-6 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div class="flex flex-col gap-6">
           <section class="card flex flex-col gap-5 p-6">
             <!-- Art: Baustein für Seiten oder eigenständige Sammlung -->
             <FieldWrap label="Art" :hint="!isNew && meta.usage ? 'Lässt sich nur ändern, solange der Typ nirgends verwendet wird.' : undefined">
-              <div class="grid gap-2 sm:grid-cols-2" data-tour="ct-kind">
+              <div class="grid gap-2 grid-cols-1 sm:grid-cols-2" data-tour="ct-kind">
                 <button
                   v-for="k in (['element', 'record'] as const)"
                   :key="k"
@@ -189,7 +189,7 @@ async function remove() {
                 </button>
               </div>
             </FieldWrap>
-            <div class="grid gap-5 sm:grid-cols-2" data-tour="ct-name">
+            <div class="grid gap-5 grid-cols-1 sm:grid-cols-2" data-tour="ct-name">
               <FieldWrap label="Name" required :error="errors.name">
                 <input class="input" :value="form.name" :disabled="readOnly" maxlength="80" @input="onName(($event.target as HTMLInputElement).value)" />
               </FieldWrap>

@@ -46,7 +46,7 @@ const AREA: Record<string, string> = {
 
     <div class="card overflow-hidden">
       <EmptyState v-if="!loading && entries.length === 0" :icon="PhClockCounterClockwise" title="Noch keine Einträge" />
-      <table v-else class="table">
+      <table v-else class="table table-stack">
         <thead>
           <tr>
             <th class="w-[170px]">Zeitpunkt</th>

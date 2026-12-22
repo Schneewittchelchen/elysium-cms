@@ -192,7 +192,7 @@ watch(
         </section>
 
         <!-- Weiterblättern -->
-        <nav class="mt-7 grid gap-3 sm:grid-cols-2" aria-label="Weitere Kapitel">
+        <nav class="mt-7 grid gap-3 grid-cols-1 sm:grid-cols-2" aria-label="Weitere Kapitel">
           <button v-if="chapters[index - 1]" type="button" class="card flex items-center gap-3 px-4 py-3 text-left hover:border-line-strong" @click="open(chapters[index - 1]!)">
             <PhArrowLeft :size="16" class="shrink-0 text-ink-3" />
             <span class="min-w-0"><span class="block text-[12.5px] text-ink-3">Davor</span><span class="block truncate text-[15px] font-medium">{{ chapters[index - 1]!.title }}</span></span>

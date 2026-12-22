@@ -234,9 +234,9 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
     <template v-else>
       <!-- Kennzahlen des Zeitraums -->
       <dl class="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <div v-for="f in figures" :key="f.key" class="card px-5 py-4" :title="f.hint">
+        <div v-for="f in figures" :key="f.key" class="card px-4 py-4 sm:px-5" :title="f.hint">
           <dt class="text-[14px] text-ink-2">{{ f.label }}</dt>
-          <dd class="mt-1 text-[28px] leading-tight font-semibold tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums">{{ f.value }}</dd>
+          <dd class="mt-1 text-[22px] leading-tight sm:text-[28px] font-semibold tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums">{{ f.value }}</dd>
           <dd class="mt-1 flex items-center gap-1.5 text-[13.5px] text-ink-3"><component :is="f.change.icon" :size="14" /> {{ f.change.text }}</dd>
         </div>
       </dl>
@@ -308,7 +308,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
 
       <!-- Vier Ranglisten in zwei Spalten, die unabhängig voneinander wachsen (keine Lücke neben einer langen Liste).
            Schmal: eine Spalte in der Reihenfolge Seiten, Herkunft, Geräte, Ereignisse. -->
-      <div class="mt-3 grid items-start gap-3 lg:grid-cols-2">
+      <div class="mt-3 grid items-start gap-3 grid-cols-1 lg:grid-cols-2">
         <div class="contents lg:flex lg:flex-col lg:gap-3">
           <section class="card overflow-hidden">
             <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">

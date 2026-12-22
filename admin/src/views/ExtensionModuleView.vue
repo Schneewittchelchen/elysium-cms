@@ -233,7 +233,7 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
       <div class="flex flex-col gap-6">
         <template v-for="(block, i) in blocks" :key="`${activeTab?.key ?? ''}:${i}`">
           <!-- Kennzahlen -->
-          <dl v-if="block.type === 'stats'" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <dl v-if="block.type === 'stats'" class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             <div v-for="s in block.items" :key="s.label" class="card px-5 py-4">
               <dt class="text-[13.5px] text-ink-3">{{ s.label }}</dt>
               <dd class="mt-1 text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums wrap-anywhere">{{ s.value }}</dd>

@@ -62,7 +62,7 @@ const descendantCount = computed(() => {
   <li role="treeitem" :aria-expanded="hasChildren ? open : undefined" :aria-selected="selected">
     <div
       :data-tree-id="page.id"
-      class="relative flex h-9 touch-none items-center select-none"
+      class="relative flex h-9 touch-pan-y items-center select-none [-webkit-touch-callout:none] pointer-coarse:h-11"
       :style="{ paddingLeft: `${indentFor(node.depth)}px` }"
       @pointerdown="tree.startDrag($event, page)"
     >
@@ -114,10 +114,10 @@ const descendantCount = computed(() => {
         </RouterLink>
 
         <!-- Aktionen belegen nur beim Hovern/Fokus Platz – sonst bekommt der Titel die volle Breite -->
-        <span class="hidden shrink-0 items-center group-focus-within:flex group-hover:flex" data-no-drag>
+        <span class="hidden shrink-0 items-center group-focus-within:flex group-hover:flex pointer-coarse:flex" data-no-drag>
           <button
             v-if="can('pages.create')"
-            class="icon-btn icon-btn-sm"
+            class="icon-btn icon-btn-sm pointer-coarse:hidden"
             aria-label="Unterseite anlegen"
             title="Unterseite anlegen"
             @click="tree.action('add-child', page)"
@@ -126,7 +126,7 @@ const descendantCount = computed(() => {
           </button>
           <PopMenu :width="240">
             <template #trigger>
-              <button class="icon-btn icon-btn-sm" aria-label="Weitere Aktionen"><PhDotsThree :size="17" weight="bold" /></button>
+              <button class="icon-btn icon-btn-sm pointer-coarse:size-9" aria-label="Weitere Aktionen"><PhDotsThree :size="17" weight="bold" /></button>
             </template>
             <template v-if="can('pages.create')">
               <button class="menu-item" @click="tree.action('add-child', page)"><PhArrowBendDownRight :size="17" /> Unterseite anlegen</button>

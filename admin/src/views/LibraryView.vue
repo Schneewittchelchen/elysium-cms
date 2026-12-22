@@ -200,7 +200,7 @@ async function createBlock(name: string) {
           title="Noch keine Vorlagen"
           text="Im Menü (···) eines Elements oder einer Seite findest du „Als Vorlage speichern“. Eingefügt wird eine Vorlage dort, wo du auch neue Elemente hinzufügst."
         />
-        <table v-else class="table">
+        <table v-else class="table table-stack">
           <thead>
             <tr>
               <th>Name</th>
@@ -215,7 +215,7 @@ async function createBlock(name: string) {
               <td class="text-[13.5px] text-ink-2">
                 <span class="badge mr-1.5">{{ t.kind === 'page' ? 'Ganze Seite' : t.types.length === 1 ? 'Element' : `${t.types.length} Elemente` }}</span>{{ typeNames(t.types) }}
               </td>
-              <td class="text-[13.5px] text-ink-3">{{ relativeTime(t.createdAt) }}<template v-if="t.createdBy"> · {{ t.createdBy }}</template></td>
+              <td class="text-[13.5px] text-ink-3"><span class="cell-label">Angelegt</span>{{ relativeTime(t.createdAt) }}<template v-if="t.createdBy"> · {{ t.createdBy }}</template></td>
               <td class="text-right whitespace-nowrap">
                 <template v-if="mayEdit">
                   <button class="icon-btn" title="Umbenennen" @click="renaming = t"><PhPencilSimple :size="16" /></button>
@@ -234,7 +234,7 @@ async function createBlock(name: string) {
           title="Noch keine globalen Blöcke"
           text="Ein globaler Block ist ein Inhalt für viele Seiten – etwa ein Kontakt-Band. Lege hier einen an oder mache im Menü (···) eines Elements daraus einen."
         />
-        <table v-else class="table">
+        <table v-else class="table table-stack">
           <thead>
             <tr>
               <th>Name</th>
@@ -249,13 +249,13 @@ async function createBlock(name: string) {
               <td class="font-medium">{{ b.name }}</td>
               <td class="text-[13.5px] text-ink-2">{{ typeByKey(b.type)?.name ?? b.type }}</td>
               <td class="text-[13.5px] text-ink-2">
-                <span v-if="b.usage === 0" class="text-ink-3">noch keiner Seite</span>
+                <span class="cell-label">Steht auf</span><span v-if="b.usage === 0" class="text-ink-3">noch keiner Seite</span>
                 <template v-else>
                   <template v-for="(p, i) in b.pages.slice(0, 3)" :key="p.id"><template v-if="i">, </template><RouterLink :to="`/pages/${p.id}`">{{ p.title }}</RouterLink></template>
                   <span v-if="b.usage > Math.min(3, b.pages.length)" class="text-ink-3"> und {{ b.usage - Math.min(3, b.pages.length) }} weiteren</span>
                 </template>
               </td>
-              <td class="text-[13.5px] text-ink-3">{{ relativeTime(b.updatedAt) }}</td>
+              <td class="text-[13.5px] text-ink-3"><span class="cell-label">Geändert</span>{{ relativeTime(b.updatedAt) }}</td>
               <td class="text-right whitespace-nowrap">
                 <template v-if="mayPublish">
                   <button class="icon-btn" title="Bearbeiten" @click="openBlock(b)"><PhPencilSimple :size="16" /></button>

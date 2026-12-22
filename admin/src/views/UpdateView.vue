@@ -307,7 +307,7 @@ Notes.props = ['blocks'];
     <div v-else class="card divide-y divide-line">
       <!-- Installierte Version, Suche nach Updates -->
       <section class="flex flex-wrap items-start gap-x-6 gap-y-3 p-6">
-        <div class="min-w-0 flex-1">
+        <div class="min-w-[min(100%,200px)] flex-1">
           <p class="text-[16px]">Installiert: <strong class="font-semibold tabular-nums">{{ status.installed }}</strong></p>
           <p class="mt-1 text-[14px] text-ink-3">
             {{ status.checkedAt ? `Zuletzt gesucht: ${relativeTime(status.checkedAt)}` : 'Noch nicht nach Updates gesucht' }}
@@ -480,7 +480,7 @@ Notes.props = ['blocks'];
 
       <!-- Zurück zur vorherigen Version -->
       <section v-if="status.previous && !waiting && !active" class="flex flex-wrap items-start gap-x-6 gap-y-3 p-6">
-        <div class="min-w-0 flex-1">
+        <div class="min-w-[min(100%,200px)] flex-1">
           <h2 class="text-[16px]">Vorherige Version</h2>
           <p class="mt-1 text-[14.5px] text-ink-2">
             {{ `Passt mit der neuen Version etwas nicht? Version ${status.previous} ist noch aufbewahrt und lässt sich zurückholen.` }}

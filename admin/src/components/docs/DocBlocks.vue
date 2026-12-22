@@ -57,7 +57,7 @@ function copy(text: string) {
       </div>
     </div>
 
-    <div v-else-if="'cards' in b" class="mt-3 grid gap-3 sm:grid-cols-2">
+    <div v-else-if="'cards' in b" class="mt-3 grid gap-3 grid-cols-1 sm:grid-cols-2">
       <div v-for="c in b.cards" :key="c.title" class="rounded-md border border-line bg-sunk/40 px-4 py-3.5">
         <p class="text-[15px] font-semibold">{{ c.title }}</p>
         <p class="mt-1 text-[14.5px] leading-relaxed text-ink-2"><Rich :text="c.text" /></p>
