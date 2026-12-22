@@ -40,7 +40,7 @@ The installer asks its questions in German. In this order:
 
 It shows a summary and starts after you confirm. Then it:
 
-1. Downloads the latest released version, checks it against its checksum and unpacks it into the project folder. The release package comes with the admin interface already built and with a list of its files (`.elysium/manifest.json`), which the [update assistant](updating.md) uses later.
+1. Downloads the latest released version, checks its [signature](updating.md#signed-updates) and checksum and unpacks it into the project folder. The release package comes with the admin interface already built and with a list of its files (`.elysium/manifest.json`), which the [update assistant](updating.md) uses later.
 2. Writes `.env` and `.gitignore` (see [What you have afterwards](#what-you-have-afterwards)).
 3. If you picked a starter: copies it into a folder next to your project (`my-site-frontend`), points it at your CMS and gives it a fixed development port (from 3000, Angular from 4200).
 4. Installs the dependencies, also those of the website.

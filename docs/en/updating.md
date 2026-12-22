@@ -56,7 +56,7 @@ npm run cli -- update
 npm start
 ```
 
-`npm run cli -- update` runs the same steps as the admin – download, verification, trial run, backup – and prepares the update. The next `npm start` swaps the files, checks the new version and switches back if it does not come up.
+`npm run cli -- update` runs the same steps as the admin – download, verification, trial run, backup – and prepares the update. The next `npm start` takes a fresh backup, swaps the files, checks the new version and switches back if it does not come up. If the backup fails, nothing is changed.
 
 - The command refuses while the server is running. Stop it, or update in the admin.
 - If the new version brings breaking changes, it shows the notes and asks. In scripts without a terminal, confirm with `--yes`.

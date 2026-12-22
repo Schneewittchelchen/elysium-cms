@@ -167,7 +167,7 @@ npm run cli -- update             # prepare it, with the server stopped
 npm start                         # swaps the files and checks the new version
 ```
 
-`update` runs the same steps as **Update now** in the admin – download, verification, trial run, backup – and leaves the update ready. The next `npm start` swaps the files, checks that the new version comes up, and brings the previous one back if it does not.
+`update` runs the same steps as **Update now** in the admin – download, verification, trial run, backup – and leaves the update ready. The next `npm start` takes a fresh backup, swaps the files, checks that the new version comes up, and brings the previous one back if it does not.
 
 | Option | Meaning |
 | --- | --- |

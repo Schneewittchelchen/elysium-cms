@@ -181,7 +181,7 @@ Notes on the example:
 | `{ type: 'text', text, tone }` | A note; `tone` is `info`, `success` or `warning` |
 | `{ type: 'table', columns, rows, rowActions, details, empty, paging }` | A table. Each row needs an `id`. `_to` on a row links the first column to an admin path; `_details` (up to 40 label/value pairs) makes the row open a window with the details. For long lists, `paging: { page, pages }` shows previous/next buttons below the table; `view({ user, listPage })` then gets the page that is open (1 = first), also after an action. |
 | `{ type: 'form', action, fields, values, submitLabel }` | A form with the same field types as content types. Values arrive checked against the fields. |
-| `{ type: 'actions', items }` | Buttons. An item with `action` calls `actions[action]`; an item with `to` (for example `{ to: '/records/notiz/new', label: 'New note' }`) leads to another place in the admin. Only admin paths are allowed. |
+| `{ type: 'actions', items }` | Buttons. An item with `action` calls `actions[action]`; an item with `to` (for example `{ to: '/records/notiz/new', label: 'New note' }`) leads to another place in the admin. Only admin paths are allowed. An optional `row` is passed to the action as `row`, so a button can apply only to what was on screen. |
 
 - **Tabs:** return `tabs: [{ key, label, blocks, badge }]` instead of, or in addition to, `blocks`. The open tab is part of the address (`?tab=<key>`). Leave out tabs a person should not see; with one tab, no tab bar is shown.
 - **Actions:** `actions: { name: ({ values, row, user }) => … }`. Return `{ message }` to show a message, or `throw ctx.reject('…')`. `row` comes from the browser – check that it belongs to your extension.
@@ -193,7 +193,7 @@ Notes on the example:
 
 After-events (`ctx.on`): `page:afterCreate`, `page:afterUpdate`, `page:afterPublish`, `page:afterUnpublish`, `page:afterMove`, `page:afterDelete`, `element:afterSave`, `element:afterDelete`, `media:afterUpload`.
 
-Guards (`ctx.before`): `element:beforeSave` and `record:beforeSave` may return changed data; `page:beforePublish`, `page:beforeDelete`, `record:beforeDelete` and `record:beforeUnpublish` may refuse.
+Guards (`ctx.before`): `element:beforeSave` and `record:beforeSave` may return changed data (`element:beforeSave` also gets `input`, the data as it was sent, before checking); `page:beforePublish`, `page:beforeDelete`, `record:beforeDelete` and `record:beforeUnpublish` may refuse.
 
 ```ts
 ctx.before('element:beforeSave', ({ type, data }) => {

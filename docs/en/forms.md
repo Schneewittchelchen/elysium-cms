@@ -129,7 +129,7 @@ No captcha. These things keep automated submissions out:
 - **Minimum time:** if `elapsedMs` is below 1.5 seconds, the same happens. If `elapsedMs` is missing completely, the answer is `400`, so a website that forgets it notices.
 - **Rate limits per sender:** at most 6 attempts per minute (failed ones included) and 20 accepted submissions per hour – enough for many visitors behind one address (an office, the Wi-Fi at an event), while a single sender cannot use up the limit of a form for everybody else.
 - **Limits per hour:** at most 100 submissions per form and 500 for all forms together, so that real rushes such as event sign-ups still get through. Submissions marked as suspected spam do not count. Above that, visitors get a friendly "please try again in an hour". These limits only bite during a flood from many senders. They need no setting.
-- **At most 5,000 stored submissions:** above that, the oldest are deleted as new ones arrive.
+- **At most 5,000 stored submissions:** above that, the oldest are deleted as new ones arrive. Suspected spam is counted separately (at most 500), so it never pushes out genuine submissions.
 - **Suspected spam:** a submission with link markup (`<a href…>`, `[url]`) or three or more links is stored but marked *Spamverdacht* (suspected spam). It sends no email, so advertising cannot use up the hourly email limit, and it does not count as new.
 
 ## Submissions in the admin
