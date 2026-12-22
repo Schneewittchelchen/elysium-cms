@@ -101,7 +101,7 @@ const example = computed(() => {
       <button class="btn btn-primary" @click="openForm"><PhPlus :size="15" weight="bold" /> Token erstellen</button>
     </PageHeader>
 
-    <div class="mb-6 grid gap-3 grid-cols-1 md:grid-cols-3">
+    <div class="mb-6 grid gap-3 grid-cols-1 @3xl:grid-cols-3">
       <div class="card p-4">
         <p class="text-[13.5px] text-ink-3">Seite als JSON</p>
         <code class="mt-1 block truncate text-[14px]">GET /page/produkte</code>

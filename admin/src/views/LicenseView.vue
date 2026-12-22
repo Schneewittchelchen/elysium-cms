@@ -36,7 +36,7 @@ const thirdParty: { name: string; use: string; license: string }[] = [
     <PageHeader title="Lizenz" :description="`Elysium CMS${session.version ? ` ${session.version}` : ''} ist freie Software unter der MIT-Lizenz.`" />
 
     <div class="flex flex-col gap-6">
-      <section class="card px-6 py-5">
+      <section class="card px-4 py-5 sm:px-6">
         <h2 class="text-[17px]">In einem Satz</h2>
         <p class="mt-1 text-[15px] leading-relaxed text-ink-2">Du darfst mit Elysium CMS praktisch alles tun – solange der Lizenztext dabei bleibt.</p>
         <div class="mt-4 grid gap-5 grid-cols-1 sm:grid-cols-2">
@@ -56,9 +56,9 @@ const thirdParty: { name: string; use: string; license: string }[] = [
         <p class="mt-4 text-[13.5px] text-ink-3">Diese Zusammenfassung ersetzt den Lizenztext nicht – verbindlich ist der Wortlaut unten.</p>
       </section>
 
-      <section class="card px-6 py-5">
+      <section class="card px-4 py-5 sm:px-6">
         <h2 class="text-[17px]">Wortlaut</h2>
-        <pre class="mt-3 rounded-md bg-sunk px-4 py-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2">{{ licenseText }}</pre>
+        <pre class="mt-3 rounded-md bg-sunk px-4 py-4 font-mono text-[13px] leading-relaxed break-words whitespace-pre-wrap text-ink-2">{{ licenseText }}</pre>
       </section>
 
       <section class="card overflow-hidden">
@@ -66,7 +66,7 @@ const thirdParty: { name: string; use: string; license: string }[] = [
           <h2 class="text-[17px]">Mitgelieferte Software</h2>
           <p class="mt-1 text-[15px] text-ink-3">Elysium CMS baut auf freier Software auf. Ihre Lizenzen gelten für den jeweiligen Teil weiter.</p>
         </header>
-        <table class="table">
+        <table class="table table-stack">
           <thead>
             <tr><th>Software</th><th>Wofür</th><th>Lizenz</th></tr>
           </thead>

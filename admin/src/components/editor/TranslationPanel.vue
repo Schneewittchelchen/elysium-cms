@@ -154,7 +154,7 @@ async function remove() {
       />
     </section>
 
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <button v-if="!isNew && can('pages.publish')" type="button" class="btn btn-danger" @click="remove"><PhTrash :size="15" /> Übersetzung entfernen</button>
       <span class="flex-1" />
       <button class="btn btn-primary" :disabled="saving || !can('pages.edit')">{{ isNew ? 'Übersetzung anlegen' : 'Speichern' }}</button>

@@ -49,7 +49,7 @@ async function remove(b: Backup) {
 </script>
 
 <template>
-  <section v-if="view" class="grid gap-6 border-b border-line py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
+  <section v-if="view" class="grid gap-6 border-b border-line py-10 grid-cols-1 @2xl:grid-cols-[220px_minmax(0,1fr)]">
     <div>
       <h2>Sicherungen</h2>
       <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Die ganze Installation – Datenbank und hochgeladene Dateien. Jede Sicherung wird nach dem Anlegen geprüft.</p>
@@ -94,7 +94,7 @@ async function remove(b: Backup) {
         </ul>
       </div>
 
-      <p class="text-[13.5px] leading-relaxed text-ink-3">
+      <p class="text-[13.5px] leading-relaxed break-words text-ink-3">
         Die Sicherungen liegen auf dem Server unter <code class="text-[12.5px]">{{ view.dir }}</code>. Zurückgespielt wird bei gestopptem Server im Terminal:
         <code class="text-[12.5px]">npm run cli -- restore &lt;name&gt;</code>. Für den Ernstfall gehört der Ordner zusätzlich auf einen anderen Rechner.
       </p>

@@ -233,10 +233,10 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
     </div>
     <template v-else>
       <!-- Kennzahlen des Zeitraums -->
-      <dl class="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <div v-for="f in figures" :key="f.key" class="card px-4 py-4 sm:px-5" :title="f.hint">
+      <dl class="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @4xl:grid-cols-5">
+        <div v-for="f in figures" :key="f.key" class="card min-w-0 px-3.5 py-4 sm:px-4 @5xl:px-5" :title="f.hint">
           <dt class="text-[14px] text-ink-2">{{ f.label }}</dt>
-          <dd class="mt-1 text-[22px] leading-tight sm:text-[28px] font-semibold tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums">{{ f.value }}</dd>
+          <dd class="mt-1 text-[20px] leading-tight sm:text-[22px] @5xl:text-[28px] font-semibold tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums">{{ f.value }}</dd>
           <dd class="mt-1 flex items-center gap-1.5 text-[13.5px] text-ink-3"><component :is="f.change.icon" :size="14" /> {{ f.change.text }}</dd>
         </div>
       </dl>
@@ -245,7 +245,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
       <!-- Verlauf -->
       <div class="card mt-3 px-5 pt-4 pb-4">
         <div class="mb-4 flex flex-wrap items-center gap-3">
-          <h2 class="flex-1 text-[15.5px]">{{ measureLabel }} je {{ data.unit === 'month' ? 'Monat' : 'Tag' }}</h2>
+          <h2 class="flex-1 text-[15.5px] whitespace-nowrap">{{ measureLabel }} je {{ data.unit === 'month' ? 'Monat' : 'Tag' }}</h2>
           <div class="seg seg-sm" role="group" aria-label="Was das Diagramm zeigt">
             <button v-for="m in MEASURES" :key="m.key" type="button" class="seg-item" :aria-pressed="measure === m.key" @click="measure = m.key">{{ m.label }}</button>
           </div>
@@ -265,7 +265,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
             </thead>
             <tbody>
               <tr v-for="p in [...series].reverse()" :key="p.date">
-                <td>{{ label(p, true) }}</td>
+                <td><span class="max-sm:hidden">{{ label(p, true) }}</span><span class="sm:hidden">{{ label(p) }}</span></td>
                 <td class="text-right tabular-nums">{{ number.format(p.visitors) }}</td>
                 <td class="text-right tabular-nums">{{ number.format(p.views) }}</td>
               </tr>
@@ -290,7 +290,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
               <!-- Der Hinweis hängt über der Spalte und bleibt im Diagramm -->
               <div
                 v-if="hovered && hover !== null"
-                class="pointer-events-none absolute top-1 z-10 w-max rounded-[10px] border border-line bg-surface px-3 py-2 text-[13px] shadow-md"
+                class="pointer-events-none absolute top-1 z-10 w-max max-sm:right-0! max-sm:left-0! max-sm:w-auto! max-sm:transform-none! rounded-[10px] border border-line bg-surface px-3 py-2 text-[13px] shadow-md"
                 :style="{ left: `${((hover + 0.5) / series.length) * 100}%`, transform: `translateX(${hover < series.length / 2 ? '12px' : 'calc(-100% - 12px)'})` }"
               >
                 <p class="font-medium text-ink">{{ label(hovered, true) }}</p>
@@ -308,11 +308,11 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
 
       <!-- Vier Ranglisten in zwei Spalten, die unabhängig voneinander wachsen (keine Lücke neben einer langen Liste).
            Schmal: eine Spalte in der Reihenfolge Seiten, Herkunft, Geräte, Ereignisse. -->
-      <div class="mt-3 grid items-start gap-3 grid-cols-1 lg:grid-cols-2">
-        <div class="contents lg:flex lg:flex-col lg:gap-3">
+      <div class="mt-3 grid items-start gap-3 grid-cols-1 @3xl:grid-cols-2">
+        <div class="contents @3xl:flex @3xl:flex-col @3xl:gap-3">
           <section class="card overflow-hidden">
             <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
-              <h2 class="flex-1 text-[15.5px]">Seiten</h2>
+              <h2 class="flex-1 text-[15.5px] whitespace-nowrap">Seiten</h2>
               <div class="seg seg-sm" role="group" aria-label="Welche Seiten">
                 <button type="button" class="seg-item" :aria-pressed="pagesTab === 'pages'" @click="pagesTab = 'pages'">Meistbesucht</button>
                 <button type="button" class="seg-item" title="Mit welcher Seite Besuche begonnen haben" :aria-pressed="pagesTab === 'entries'" @click="pagesTab = 'entries'">Einstieg</button>
@@ -321,9 +321,9 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
             <StatList :rows="pagesList" unit="Besucher" empty="In diesem Zeitraum wurde nichts aufgerufen." />
           </section>
 
-          <section class="card order-last overflow-hidden lg:order-none">
+          <section class="card order-last overflow-hidden @3xl:order-none">
             <div class="flex items-center gap-3 px-5 pt-4 pb-3">
-              <h2 class="flex-1 text-[15.5px]">Ereignisse</h2>
+              <h2 class="flex-1 text-[15.5px] whitespace-nowrap">Ereignisse</h2>
               <!-- hält die Überschrift auf der Höhe der Nachbarn mit Umschalter -->
               <span class="h-9" aria-hidden="true" />
             </div>
@@ -331,10 +331,10 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
           </section>
 
         </div>
-        <div class="contents lg:flex lg:flex-col lg:gap-3">
+        <div class="contents @3xl:flex @3xl:flex-col @3xl:gap-3">
           <section class="card overflow-hidden">
             <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
-              <h2 class="flex-1 text-[15.5px]">Herkunft</h2>
+              <h2 class="flex-1 text-[15.5px] whitespace-nowrap">Herkunft</h2>
               <div class="seg seg-sm" role="group" aria-label="Welche Herkunft">
                 <button type="button" class="seg-item" :aria-pressed="sourcesTab === 'sites'" @click="sourcesTab = 'sites'">Websites</button>
                 <button type="button" class="seg-item" title="Links mit einem Kampagnen-Namen, z. B. aus dem Newsletter (utm_campaign)" :aria-pressed="sourcesTab === 'campaigns'" @click="sourcesTab = 'campaigns'">Kampagnen</button>
@@ -349,7 +349,7 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
 
           <section class="card overflow-hidden">
             <div class="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
-              <h2 class="flex-1 text-[15.5px]">Geräte</h2>
+              <h2 class="flex-1 text-[15.5px] whitespace-nowrap">Geräte</h2>
               <div class="seg seg-sm" role="group" aria-label="Welche Angabe">
                 <button type="button" class="seg-item" :aria-pressed="devicesTab === 'devices'" @click="devicesTab = 'devices'">Gerät</button>
                 <button type="button" class="seg-item" :aria-pressed="devicesTab === 'browsers'" @click="devicesTab = 'browsers'">Browser</button>
@@ -366,8 +366,8 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
     </template>
 
     <Modal :open="setupOpen" title="Statistiken einbinden" subtitle="Diese Zeile gehört in den Kopf der Website. Danach meldet sie jeden Seitenaufruf – auch Seitenwechsel ohne Neuladen." :width="640" @close="setupOpen = false">
-      <div class="flex items-start gap-2">
-        <pre class="min-w-0 flex-1 rounded-[10px] bg-sunk px-3.5 py-3 font-mono text-[13px] break-all whitespace-pre-wrap text-ink">{{ snippet }}</pre>
+      <div class="flex items-start gap-2 max-sm:flex-col">
+        <pre class="min-w-0 flex-1 max-sm:w-full rounded-[10px] bg-sunk px-3.5 py-3 font-mono text-[13px] break-all whitespace-pre-wrap text-ink">{{ snippet }}</pre>
         <button class="btn" @click="copy(snippet)"><PhCopy :size="15" /> Kopieren</button>
       </div>
       <ul class="mt-4 flex list-disc flex-col gap-1.5 pl-5 text-[14px] text-ink-2">
@@ -377,8 +377,8 @@ const copy = (text: string) => navigator.clipboard.writeText(text).then(() => to
       </ul>
       <h3 class="mt-5 text-[14.5px]">Eigene Ereignisse zählen</h3>
       <p class="mt-1 text-[14px] text-ink-2">Ein Knopf oder Link bekommt einen Namen – jeder Klick darauf erscheint unter „Ereignisse“:</p>
-      <div class="mt-2 flex items-start gap-2">
-        <pre class="min-w-0 flex-1 rounded-[10px] bg-sunk px-3.5 py-3 font-mono text-[13px] break-all whitespace-pre-wrap text-ink">{{ eventSnippet }}</pre>
+      <div class="mt-2 flex items-start gap-2 max-sm:flex-col">
+        <pre class="min-w-0 flex-1 max-sm:w-full rounded-[10px] bg-sunk px-3.5 py-3 font-mono text-[13px] break-all whitespace-pre-wrap text-ink">{{ eventSnippet }}</pre>
         <button class="btn" @click="copy(eventSnippet)"><PhCopy :size="15" /> Kopieren</button>
       </div>
       <template #footer>

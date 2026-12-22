@@ -242,16 +242,16 @@ async function saveSchedule(publishAt: string | null) {
 
           <!-- Hinzufügen: eine Zeile, zwei Wege -->
           <div v-if="release.status === 'open' && mayEdit" class="flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-line bg-surface-2 px-5 py-4">
-            <FieldWrap label="Seite hinzufügen" class="w-[300px]">
+            <FieldWrap label="Seite hinzufügen" class="w-full sm:w-[300px]">
               <PageSelect v-model="add.pageId" placeholder="Seite wählen …" title="Seite zur Veröffentlichung hinzufügen" :disabled="busy" />
             </FieldWrap>
-            <FieldWrap v-if="recordTypes().length && can('records.edit')" label="Datensatz hinzufügen">
-              <div class="flex gap-2">
-                <select v-model="add.type" class="select w-[170px]">
+            <FieldWrap v-if="recordTypes().length && can('records.edit')" label="Datensatz hinzufügen" class="max-w-full max-sm:w-full">
+              <div class="flex flex-wrap gap-2">
+                <select v-model="add.type" class="select sm:w-[170px]">
                   <option value="">Art wählen …</option>
                   <option v-for="t in recordTypes()" :key="t.key" :value="t.key">{{ t.name }}</option>
                 </select>
-                <select v-model="add.recordId" class="select w-[230px]" :disabled="!add.type">
+                <select v-model="add.recordId" class="select sm:w-[230px]" :disabled="!add.type">
                   <option :value="0">{{ add.type ? (add.records.length ? 'Datensatz wählen …' : 'Keine Datensätze') : '–' }}</option>
                   <option v-for="r in add.records" :key="r.id" :value="r.id">{{ r.title }}</option>
                 </select>

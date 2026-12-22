@@ -558,7 +558,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
                     <span class="block truncate text-[15px] font-medium">{{ p.title }}</span>
                     <span v-if="item.size === 'l'" class="block truncate font-mono text-[12.5px] text-ink-3">{{ p.path }}</span>
                   </span>
-                  <span class="shrink-0 text-[13px] text-ink-3">{{ relativeTime(p.updatedAt) }}</span>
+                  <span class="shrink-0 text-[13px] text-ink-3" :class="item.size !== 's' && 'lg:max-xl:hidden'">{{ relativeTime(p.updatedAt) }}</span>
                 </RouterLink>
               </li>
             </ul>
@@ -833,7 +833,7 @@ const cell = (v: unknown) => (v == null ? '' : String(v));
       <p v-if="!addable.length" class="rounded-md border border-dashed border-line-strong px-5 py-6 text-center text-[14.5px] text-ink-3">
         Alle verfügbaren Widgets stehen schon auf deiner Übersicht. Extensions können weitere mitbringen.
       </p>
-      <ul v-else class="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+      <ul v-else class="grid gap-3 grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3">
         <li v-for="w in addable" :key="w.key" class="flex items-center gap-4 rounded-md border border-dashed border-line-strong px-5 py-3.5">
           <div class="min-w-0 flex-1">
             <p class="flex items-center gap-2 text-[15px] font-medium">

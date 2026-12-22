@@ -136,9 +136,9 @@ async function remove(role: Role) {
       <button class="btn btn-primary" @click="openEditor()"><PhPlus :size="15" weight="bold" /> Rolle anlegen</button>
     </PageHeader>
 
-    <div v-if="loading" class="grid gap-4 grid-cols-1 md:grid-cols-2"><div v-for="i in 3" :key="i" class="h-40 animate-pulse rounded-md bg-sunk" /></div>
+    <div v-if="loading" class="grid gap-4 grid-cols-1 @2xl:grid-cols-2"><div v-for="i in 3" :key="i" class="h-40 animate-pulse rounded-md bg-sunk" /></div>
 
-    <ul v-else class="grid gap-4 grid-cols-1 md:grid-cols-2">
+    <ul v-else class="grid gap-4 grid-cols-1 @2xl:grid-cols-2">
       <li v-for="r in roles" :key="r.id">
         <button class="card flex h-full w-full flex-col p-5 text-left transition hover:border-line-strong hover:shadow-float" @click="openEditor(r)">
           <div class="flex items-center gap-3">
@@ -146,7 +146,7 @@ async function remove(role: Role) {
               <PhShieldCheck :size="18" :weight="r.isSystem ? 'fill' : 'regular'" />
             </span>
             <div class="min-w-0 flex-1">
-              <p class="flex items-center gap-1.5 font-semibold">{{ r.name }} <PhLockSimple v-if="r.isSystem" :size="13" class="text-ink-3" /></p>
+              <p class="flex items-center gap-1.5 font-semibold"><span class="min-w-0 break-words">{{ r.name }}</span> <PhLockSimple v-if="r.isSystem" :size="13" class="text-ink-3" /></p>
               <p class="text-[13.5px] text-ink-3">{{ r.userCount }} {{ r.userCount === 1 ? 'Benutzer' : 'Benutzer' }}</p>
             </div>
           </div>
@@ -154,12 +154,12 @@ async function remove(role: Role) {
           <div class="mt-4 flex flex-wrap gap-1">
             <span v-if="r.permissions.includes('*')" class="badge badge-brand">Alle Rechte</span>
             <template v-else>
-              <span v-for="p in r.permissions.slice(0, 5)" :key="p" class="badge">{{ label(p) }}</span>
+              <span v-for="p in r.permissions.slice(0, 5)" :key="p" class="badge h-auto min-h-6 max-w-full py-0.5 whitespace-normal">{{ label(p) }}</span>
               <span v-if="r.permissions.length > 5" class="badge">+{{ r.permissions.length - 5 }}</span>
             </template>
           </div>
           <p v-if="r.pageMounts.length" class="mt-3 flex items-center gap-1.5 text-[13px] text-ink-2">
-            <PhTreeStructure :size="14" class="text-ink-3" /> Nur: {{ r.pageMounts.map(pageTitle).join(', ') }}
+            <PhTreeStructure :size="14" class="shrink-0 text-ink-3" /> <span class="min-w-0 break-words">Nur: {{ r.pageMounts.map(pageTitle).join(', ') }}</span>
           </p>
         </button>
       </li>
@@ -200,7 +200,7 @@ async function remove(role: Role) {
               <div v-if="openGroups.has(group)" class="grid gap-x-6 pr-4 pb-3 pl-[39px] grid-cols-1 sm:grid-cols-2">
                 <label v-for="p in perms" :key="p.key" class="flex cursor-pointer items-center gap-2.5 py-1.5 text-[14.5px]">
                   <input type="checkbox" class="size-[15px] accent-brand" :checked="editor.permissions.has(p.key)" @change="toggle(p.key)" />
-                  {{ p.label }}
+                  <span class="min-w-0 break-words hyphens-auto">{{ p.label }}</span>
                 </label>
               </div>
             </section>

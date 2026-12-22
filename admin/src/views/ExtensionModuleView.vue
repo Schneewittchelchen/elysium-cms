@@ -233,7 +233,7 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
       <div class="flex flex-col gap-6">
         <template v-for="(block, i) in blocks" :key="`${activeTab?.key ?? ''}:${i}`">
           <!-- Kennzahlen -->
-          <dl v-if="block.type === 'stats'" class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          <dl v-if="block.type === 'stats'" class="grid gap-3 grid-cols-1 @md:grid-cols-2 @4xl:grid-cols-4">
             <div v-for="s in block.items" :key="s.label" class="card px-5 py-4">
               <dt class="text-[13.5px] text-ink-3">{{ s.label }}</dt>
               <dd class="mt-1 text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums wrap-anywhere">{{ s.value }}</dd>
@@ -259,7 +259,7 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
             <h2 v-if="block.title" class="border-b border-line px-5 py-3.5 text-[16px]">{{ block.title }}</h2>
             <p v-if="block.rows.length === 0" class="px-5 py-8 text-center text-[14.5px] text-ink-3">{{ block.empty || 'Noch nichts vorhanden.' }}</p>
             <div v-else class="overflow-x-auto">
-              <table class="w-full text-left text-[14.5px]">
+              <table class="table-stack w-full text-left text-[14.5px]">
                 <thead>
                   <tr class="border-b border-line bg-surface-2 text-[13px] text-ink-3">
                     <th v-for="c in block.columns" :key="c.key" class="px-5 py-2.5 font-medium whitespace-nowrap">{{ c.label }}</th>
@@ -275,13 +275,13 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
                     :class="{ 'cursor-pointer transition-colors hover:bg-surface-2': !!row._details?.length }"
                     @click="openRow(block, row)"
                   >
-                    <td v-for="(c, ci) in block.columns" :key="c.key" class="max-w-[420px] truncate px-5 py-3" :title="cell(row[c.key])">
+                    <td v-for="(c, ci) in block.columns" :key="c.key" class="sm:max-w-[260px] sm:truncate sm:px-5 sm:py-3 @5xl:max-w-[420px]" :title="cell(row[c.key])">
                       <!-- „_to“ macht die erste Spalte zum Link in einen anderen Bereich des Backends -->
                       <RouterLink v-if="ci === 0 && typeof row._to === 'string' && row._to.startsWith('/')" :to="row._to" class="font-medium" @click.stop>{{ cell(row[c.key]) }}</RouterLink>
                       <button v-else-if="ci === 0 && row._details?.length" type="button" class="cursor-pointer font-medium text-brand hover:underline hover:underline-offset-3" @click.stop="openRow(block, row)">{{ cell(row[c.key]) }}</button>
-                      <template v-else>{{ cell(row[c.key]) }}</template>
+                      <template v-else><span v-if="cell(row[c.key])" class="cell-label">{{ c.label }}</span>{{ cell(row[c.key]) }}</template>
                     </td>
-                    <td v-if="block.rowActions?.length" class="px-3 py-2 whitespace-nowrap" @click.stop>
+                    <td v-if="block.rowActions?.length" class="whitespace-nowrap sm:sticky sm:right-0 sm:bg-surface sm:px-3 sm:py-2" @click.stop>
                       <div class="flex justify-end gap-1.5">
                         <button
                           v-for="a in block.rowActions"
@@ -311,7 +311,7 @@ const cell = (v: unknown) => (v === null || v === undefined || v === '' ? '–' 
           </section>
 
           <!-- Formular -->
-          <form v-else-if="block.type === 'form'" class="card flex max-w-[720px] flex-col gap-5 p-6" :class="data.ai && 'ai-form'" @submit.prevent="run({ action: block.action, label: block.submitLabel || 'Speichern' }, { form: block })">
+          <form v-else-if="block.type === 'form'" class="card flex max-w-[720px] flex-col gap-5 p-4 sm:p-6" :class="data.ai && 'ai-form'" @submit.prevent="run({ action: block.action, label: block.submitLabel || 'Speichern' }, { form: block })">
             <h2 v-if="block.title" class="text-[16px]">{{ block.title }}</h2>
             <FieldForm v-model="forms[block.action]!" :fields="block.fields" :errors="formErrors[block.action] ?? {}" />
             <div class="flex justify-end">

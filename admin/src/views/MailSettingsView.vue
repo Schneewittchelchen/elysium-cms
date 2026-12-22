@@ -287,7 +287,7 @@ async function sendTest() {
       <p v-if="!admin" class="mb-8 text-[14px] text-ink-3">Den Mail-Server und die Adresse für Links kann nur ein Administrator ändern.</p>
 
       <form id="mail-form" ref="formEl" class="divide-y divide-line border-y border-line" @submit.prevent="save">
-        <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
+        <section class="grid gap-6 py-10 grid-cols-1 @2xl:grid-cols-[220px_minmax(0,1fr)]">
           <div>
             <h2>Versand</h2>
           </div>
@@ -301,7 +301,7 @@ async function sendTest() {
 
         <!-- Mail-Server und Adresse für Links: nur für Administratoren änderbar -->
         <fieldset :disabled="!admin" class="min-w-0 divide-y divide-line">
-        <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
+        <section class="grid gap-6 py-10 grid-cols-1 @2xl:grid-cols-[220px_minmax(0,1fr)]">
           <div>
             <h2>Versand über</h2>
             <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">
@@ -395,7 +395,7 @@ async function sendTest() {
           </div>
         </section>
 
-        <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
+        <section class="grid gap-6 py-10 grid-cols-1 @2xl:grid-cols-[220px_minmax(0,1fr)]">
           <div>
             <h2>Absender</h2>
             <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">So erscheinen die Mails im Postfach.</p>
@@ -416,7 +416,7 @@ async function sendTest() {
           </div>
         </section>
 
-        <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
+        <section class="grid gap-6 py-10 grid-cols-1 @2xl:grid-cols-[220px_minmax(0,1fr)]">
           <div>
             <h2>Links in Mails</h2>
             <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Wohin die Links zum Zurücksetzen und in Einladungen führen.</p>

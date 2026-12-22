@@ -81,7 +81,7 @@ async function save() {
       <ToggleSwitch v-model="form.noIndex" label="Nicht indexieren" description="Gibt noIndex: true aus – dein Frontend setzt dann robots=noindex." />
     </section>
 
-    <div class="flex justify-end gap-2">
+    <div class="flex flex-wrap justify-end gap-2">
       <button type="button" class="btn btn-ghost" :disabled="!dirty || saving" @click="reset">Verwerfen</button>
       <button class="btn btn-primary" :disabled="!dirty || saving || !can('pages.edit')">Speichern</button>
     </div>

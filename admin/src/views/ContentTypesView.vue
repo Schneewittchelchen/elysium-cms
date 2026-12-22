@@ -40,7 +40,7 @@ onMounted(async () => {
       </RouterLink>
     </PageHeader>
 
-    <div v-if="loading" class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+    <div v-if="loading" class="grid gap-4 grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3">
       <div v-for="i in 6" :key="i" class="h-[150px] animate-pulse rounded-md bg-sunk" />
     </div>
 
@@ -51,7 +51,7 @@ onMounted(async () => {
       <h2 class="text-[17px]">{{ g.name }}</h2>
       <span class="text-[13px] text-ink-3">{{ g.types.length }}</span>
     </div>
-    <ul class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+    <ul class="grid gap-4 grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3">
       <li v-for="t in g.types" :key="t.key">
         <RouterLink
           :to="`/content-types/${t.key}`"
@@ -62,14 +62,14 @@ onMounted(async () => {
               <component :is="typeIcon(t.icon)" :size="22" weight="duotone" />
             </span>
             <div class="min-w-0 flex-1">
-              <p class="truncate text-[16px] font-semibold">{{ t.name }}</p>
-              <code class="text-[12.5px] text-ink-3">{{ t.key }}</code>
+              <p class="line-clamp-2 text-[16px] leading-snug break-words font-semibold">{{ t.name }}</p>
+              <code class="block truncate text-[12.5px] text-ink-3">{{ t.key }}</code>
+              <span v-if="t.kind === 'record'" class="badge badge-brand mt-2" title="Eigenständige Einträge unter „Datensätze“">Sammlung</span>
+              <span v-if="t.readOnly" class="badge mt-2 max-w-full" :title="`Aus Extension ${t.source}`"><PhPuzzlePiece :size="12" class="shrink-0" /> <span class="truncate">{{ t.source }}</span></span>
             </div>
-            <span v-if="t.kind === 'record'" class="badge badge-brand" title="Eigenständige Einträge unter „Datensätze“">Sammlung</span>
-            <span v-if="t.readOnly" class="badge" :title="`Aus Extension ${t.source}`"><PhPuzzlePiece :size="12" /> {{ t.source }}</span>
           </div>
-          <p class="mt-3 line-clamp-2 min-h-[2.6em] text-[14px] text-ink-3">{{ t.description || 'Keine Beschreibung' }}</p>
-          <div class="mt-4 flex items-center gap-1 border-t border-line pt-3">
+          <p class="mt-3 line-clamp-2 min-h-[2.6em] text-[14px] leading-[1.45] text-ink-3">{{ t.description || 'Keine Beschreibung' }}</p>
+          <div class="mt-4 flex flex-wrap items-center gap-1 border-t border-line pt-3">
             <span
               v-for="f in t.fields.slice(0, 6)"
               :key="f.key"
@@ -80,7 +80,7 @@ onMounted(async () => {
             </span>
             <span v-if="t.fields.length > 6" class="font-mono text-[12px] text-ink-3">+{{ t.fields.length - 6 }}</span>
             <span class="flex-1" />
-            <span class="font-mono text-[12px] text-ink-3">{{ t.usage ?? 0 }}× verwendet</span>
+            <span class="font-mono text-[12px] whitespace-nowrap text-ink-3">{{ t.usage ?? 0 }}× verwendet</span>
           </div>
         </RouterLink>
       </li>

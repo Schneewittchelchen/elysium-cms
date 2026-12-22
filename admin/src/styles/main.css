@@ -316,13 +316,13 @@
       display: block;
     }
     .table-stack thead {
-      @apply sr-only;
+      display: none;
     }
     .table-stack tbody tr {
       @apply flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3.5 last:border-b-0;
     }
     .table-stack tbody td {
-      @apply max-w-full min-w-0 border-b-0 p-0;
+      @apply max-w-full min-w-0 border-b-0 p-0 [overflow-wrap:anywhere];
     }
     .table-stack tbody td:first-child {
       @apply w-full;

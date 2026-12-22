@@ -173,8 +173,8 @@ const EVENT_LABELS: Record<string, string> = {
 
     <ul v-else class="flex flex-col gap-3">
       <li v-for="ext in extensions" :key="ext.name" class="card overflow-hidden">
-        <div class="flex items-start gap-4 p-5">
-          <span class="grid size-10 shrink-0 place-items-center rounded-sm" :class="ext.enabled ? 'bg-brand-soft text-brand' : 'bg-sunk text-ink-3'">
+        <div class="flex items-start gap-4 p-4 sm:p-5">
+          <span class="grid size-10 shrink-0 max-sm:hidden place-items-center rounded-sm" :class="ext.enabled ? 'bg-brand-soft text-brand' : 'bg-sunk text-ink-3'">
             <PhPlugs :size="20" :weight="ext.enabled ? 'fill' : 'regular'" />
           </span>
           <div class="min-w-0 flex-1">
@@ -189,7 +189,7 @@ const EVENT_LABELS: Record<string, string> = {
               <PhWarningCircle :size="17" class="shrink-0" /> {{ ext.error }}
             </div>
 
-            <div class="mt-3 flex flex-wrap gap-1.5">
+            <div class="mt-3 flex flex-wrap gap-1.5 max-sm:[&>.badge]:h-auto max-sm:[&>.badge]:min-h-6 max-sm:[&>.badge]:max-w-full max-sm:[&>.badge]:py-0.5 max-sm:[&>.badge]:break-all max-sm:[&>.badge]:whitespace-normal">
               <RouterLink
                 v-for="m in ext.enabled ? ext.modules : []"
                 :key="m.key"

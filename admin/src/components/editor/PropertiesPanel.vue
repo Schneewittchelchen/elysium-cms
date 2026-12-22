@@ -295,11 +295,10 @@ async function save() {
       </ToggleSwitch>
     </section>
 
-    <div class="flex items-center gap-2">
-      <p class="flex items-center gap-1.5 text-[13.5px] text-ink-3">
-        <PhInfo :size="14" /> Angelegt {{ formatDate(page.createdAt) }} · Geändert {{ formatDate(page.updatedAt) }}
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      <p class="flex min-w-[min(100%,240px)] flex-1 items-center gap-1.5 text-[13.5px] text-ink-3">
+        <PhInfo :size="14" class="shrink-0" /> Angelegt {{ formatDate(page.createdAt) }} · Geändert {{ formatDate(page.updatedAt) }}
       </p>
-      <span class="flex-1" />
       <button type="button" class="btn btn-ghost" :disabled="!dirty || saving" @click="reset">Verwerfen</button>
       <button class="btn btn-primary" :disabled="!dirty || saving || !can('pages.edit')">Speichern</button>
     </div>

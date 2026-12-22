@@ -136,7 +136,7 @@ function pickFirst() {
             >
               <component :is="iconOf(node.page)" :size="16" class="shrink-0" :class="colorOf(node.page)" />
               <span class="truncate text-[14.5px]" :class="node.page.id === selectedId && 'font-medium'">{{ node.page.title }}</span>
-              <span class="truncate font-mono text-[12px] text-ink-3">{{ node.page.path }}</span>
+              <span class="min-w-[72px] truncate font-mono text-[12px] text-ink-3 max-sm:hidden">{{ node.page.path }}</span>
               <span v-if="node.page.kind !== 'folder' && node.page.status !== 'published'" class="ml-auto shrink-0 text-[12px] text-ink-3">Entwurf</span>
               <span v-else-if="node.page.contentChanged" class="ml-auto shrink-0 text-[12px] text-ink-3">Änderungen offen</span>
             </button>

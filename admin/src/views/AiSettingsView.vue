@@ -182,7 +182,7 @@ async function toggle(enabled: boolean) {
     />
 
     <form v-else class="divide-y divide-line border-y border-line" @submit.prevent="save">
-      <section class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
+      <section class="grid gap-6 py-10 grid-cols-1 @2xl:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <h2>KI-Funktionen</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">Ein Schalter für alles, was mit KI arbeitet.</p>
@@ -198,7 +198,7 @@ async function toggle(enabled: boolean) {
         </div>
       </section>
 
-      <section v-for="g in groups" :key="g.id" class="grid gap-6 py-10 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
+      <section v-for="g in groups" :key="g.id" class="grid gap-6 py-10 grid-cols-1 @2xl:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <h2>{{ g.title }}</h2>
           <p class="mt-1.5 text-[14px] leading-relaxed text-ink-3">{{ g.text }}</p>

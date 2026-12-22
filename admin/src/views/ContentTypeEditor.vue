@@ -169,7 +169,7 @@ async function remove() {
         Dieser Typ kommt aus der Extension „{{ meta.source }}“ und ist im Code definiert – hier nur lesbar.
       </div>
 
-      <div class="grid items-start gap-6 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px]">
+      <div class="grid items-start gap-6 grid-cols-1 @5xl:grid-cols-[minmax(0,1fr)_420px]">
         <div class="flex flex-col gap-6">
           <section class="card flex flex-col gap-5 p-6">
             <!-- Art: Baustein für Seiten oder eigenständige Sammlung -->

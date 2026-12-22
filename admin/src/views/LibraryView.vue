@@ -212,7 +212,7 @@ async function createBlock(name: string) {
           <tbody>
             <tr v-for="t in library.templates" :key="t.id">
               <td class="font-medium">{{ t.name }}</td>
-              <td class="text-[13.5px] text-ink-2">
+              <td class="min-w-[180px] text-[13.5px] text-ink-2">
                 <span class="badge mr-1.5">{{ t.kind === 'page' ? 'Ganze Seite' : t.types.length === 1 ? 'Element' : `${t.types.length} Elemente` }}</span>{{ typeNames(t.types) }}
               </td>
               <td class="text-[13.5px] text-ink-3"><span class="cell-label">Angelegt</span>{{ relativeTime(t.createdAt) }}<template v-if="t.createdBy"> · {{ t.createdBy }}</template></td>
@@ -248,8 +248,8 @@ async function createBlock(name: string) {
             <tr v-for="b in library.blocks" :key="b.id">
               <td class="font-medium">{{ b.name }}</td>
               <td class="text-[13.5px] text-ink-2">{{ typeByKey(b.type)?.name ?? b.type }}</td>
-              <td class="text-[13.5px] text-ink-2">
-                <span class="cell-label">Steht auf</span><span v-if="b.usage === 0" class="text-ink-3">noch keiner Seite</span>
+              <td class="min-w-[180px] text-[13.5px] text-ink-2">
+                <span class="cell-label">Steht auf</span><span v-if="b.usage === 0" class="whitespace-nowrap text-ink-3">noch keiner Seite</span>
                 <template v-else>
                   <template v-for="(p, i) in b.pages.slice(0, 3)" :key="p.id"><template v-if="i">, </template><RouterLink :to="`/pages/${p.id}`">{{ p.title }}</RouterLink></template>
                   <span v-if="b.usage > Math.min(3, b.pages.length)" class="text-ink-3"> und {{ b.usage - Math.min(3, b.pages.length) }} weiteren</span>

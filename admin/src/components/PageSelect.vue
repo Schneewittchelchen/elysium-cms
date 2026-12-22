@@ -52,7 +52,7 @@ function select(id: number | null) {
       <template v-if="page">
         <component :is="icon" :size="16" class="shrink-0 text-ink-3" />
         <span class="truncate">{{ page.title }}</span>
-        <span class="truncate font-mono text-[12.5px] text-ink-3">{{ page.path }}</span>
+        <span class="truncate font-mono text-[12.5px] text-ink-3 max-sm:hidden">{{ page.path }}</span>
       </template>
       <template v-else-if="modelValue === null && rootLabel">
         <PhTreeStructure :size="16" class="shrink-0 text-ink-3" />

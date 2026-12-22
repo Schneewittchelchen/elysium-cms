@@ -24,6 +24,7 @@ import {
 import ViewFrame from '../components/ViewFrame.vue';
 import PageHeader from '../components/PageHeader.vue';
 import DocBlocks from '../components/docs/DocBlocks.vue';
+import { RichText } from '../components/docs/RichText';
 import DocFigure from '../components/docs/DocFigure.vue';
 import { deliveryOrigin } from '../lib/api';
 import { buildDocs, type DocChapter } from '../lib/docs';
@@ -97,9 +98,9 @@ watch(
     <span id="doc-top" />
     <PageHeader title="Dokumentation" description="Kurz erklärt, zum Nachschlagen." />
 
-    <div class="flex flex-col gap-8 lg:flex-row lg:items-start">
+    <div class="flex flex-col gap-8 @3xl:flex-row @3xl:items-start">
       <!-- Immer da: Suche und alle Kapitel – ein Klick wechselt -->
-      <nav class="shrink-0 lg:sticky lg:top-6 lg:w-[232px]" aria-label="Kapitel">
+      <nav class="shrink-0 @3xl:sticky @3xl:top-6 @3xl:w-[232px]" aria-label="Kapitel">
         <div class="relative">
           <PhMagnifyingGlass :size="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" />
           <input v-model="q" class="input pl-9" type="search" placeholder="Suchen …" aria-label="Dokumentation durchsuchen" />
@@ -172,13 +173,10 @@ watch(
           <button v-for="(s, i) in current.sections" :key="s.title" type="button" class="badge hover:border-line-strong hover:text-ink" @click="jump(i)">{{ s.title }}</button>
         </p>
 
-        <section v-for="(s, i) in current.sections" :id="`doc-section-${i}`" :key="s.title" class="card mt-5 scroll-mt-6 px-6 py-5">
+        <section v-for="(s, i) in current.sections" :id="`doc-section-${i}`" :key="s.title" class="card mt-5 scroll-mt-6 px-4 py-5 sm:px-6">
           <h3 class="text-[17px]">{{ s.title }}</h3>
           <p v-if="s.lead" class="mt-1 text-[15px] text-ink-3">
-            <template v-for="(t, k) in s.lead.split(/(`[^`]+`)/).filter(Boolean)" :key="k">
-              <code v-if="t.startsWith('`')" class="rounded-[5px] bg-sunk px-1.5 py-0.5 font-mono text-[0.9em] text-ink-2">{{ t.slice(1, -1) }}</code>
-              <template v-else>{{ t }}</template>
-            </template>
+            <RichText :text="s.lead" />
           </p>
           <DocFigure v-if="s.figure" :name="s.figure" />
           <DocBlocks :blocks="s.blocks" />

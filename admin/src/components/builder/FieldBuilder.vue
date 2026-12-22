@@ -116,8 +116,8 @@ const fieldErrorsAt = (i: number) => Object.entries(props.errors).filter(([k]) =
           </span>
           <span class="truncate text-[14.5px] font-semibold">{{ f.label || 'Ohne Bezeichnung' }}</span>
           <span v-if="f.required" class="font-bold text-brand">*</span>
-          <code class="truncate text-[12.5px] text-ink-3">{{ f.key }}</code>
-          <span class="badge ml-auto h-5 shrink-0 text-[11.5px]">{{ FIELD_TYPE_META[f.type].label }}</span>
+          <code class="truncate text-[12.5px] text-ink-3 max-sm:hidden">{{ f.key }}</code>
+          <span class="badge ml-auto h-5 shrink-0 text-[11.5px] max-sm:hidden">{{ FIELD_TYPE_META[f.type].label }}</span>
         </button>
         <template v-if="!readOnly">
           <button type="button" class="icon-btn icon-btn-sm" :disabled="i === 0" title="Nach oben" @click="move(i, -1)"><PhArrowUp :size="13" /></button>

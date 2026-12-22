@@ -75,24 +75,26 @@ async function restore(v: Version) {
     <p class="mt-1 mb-4 text-[14px] text-ink-3">Jede Veröffentlichung wird festgehalten. Beim Verwerfen oder Wiederherstellen sichert Elysium CMS deinen Arbeitsstand – es geht nichts verloren.</p>
     <ol class="flex flex-col gap-2">
       <li v-for="v in versions" :key="v.id" class="overflow-hidden rounded-[14px] border bg-surface" :class="v.live ? 'border-brand/40' : 'border-line'">
-        <div class="flex items-center gap-4 px-5 py-3">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
           <span class="grid size-9 shrink-0 place-items-center rounded-[10px]" :class="v.kind === 'backup' ? 'bg-sunk text-ink-3' : 'bg-brand-soft text-brand'">
             <PhLifebuoy v-if="v.kind === 'backup'" :size="17" />
             <PhRocketLaunch v-else :size="17" weight="fill" />
           </span>
-          <div class="min-w-0 flex-1">
+          <div class="min-w-[min(calc(100%-52px),200px)] flex-1">
             <p class="flex items-center gap-2 text-[14.5px] font-medium">
               {{ v.kind === 'backup' ? 'Sicherung' : `Version ${v.number}` }}
               <span v-if="v.live" class="badge badge-live h-[22px]"><span class="size-1.5 rounded-full bg-published" /> Live</span>
             </p>
-            <p class="truncate text-[13px] text-ink-3" :title="formatDate(v.createdAt)">{{ relativeTime(v.createdAt) }} · {{ v.createdBy?.name ?? 'System' }}</p>
+            <p class="text-[13px] break-words text-ink-3" :title="formatDate(v.createdAt)">{{ relativeTime(v.createdAt) }} · {{ v.createdBy?.name ?? 'System' }}</p>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" @click="toggle(v)">
-            Ansehen <PhCaretDown :size="12" class="transition-transform" :class="open === v.id && 'rotate-180'" />
-          </button>
-          <button v-if="can('records.edit') && !v.live" type="button" class="btn btn-sm" :disabled="busy" @click="restore(v)">
-            <PhArrowCounterClockwise :size="14" /> Wiederherstellen
-          </button>
+          <div class="ml-auto flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn btn-ghost btn-sm" @click="toggle(v)">
+              Ansehen <PhCaretDown :size="12" class="transition-transform" :class="open === v.id && 'rotate-180'" />
+            </button>
+            <button v-if="can('records.edit') && !v.live" type="button" class="btn btn-sm" :disabled="busy" @click="restore(v)">
+              <PhArrowCounterClockwise :size="14" /> Wiederherstellen
+            </button>
+          </div>
         </div>
         <div v-if="open === v.id" class="border-t border-line bg-surface-2 px-5 py-4">
           <p v-if="!contents[v.id]" class="text-[13.5px] text-ink-3">Lädt …</p>

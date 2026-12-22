@@ -76,19 +76,21 @@ async function create() {
         <input id="np-title" v-model="title" class="input min-h-11 text-[16px]" autofocus required maxlength="200" />
       </FieldWrap>
 
-      <div class="grid grid-cols-3 gap-2">
+      <div class="grid gap-2 sm:grid-cols-3">
         <button
           v-for="k in kinds"
           :key="k.value"
           type="button"
-          class="flex flex-col items-start gap-1.5 rounded-md border p-3 text-left transition-colors"
+          class="flex items-start gap-x-3 gap-y-1.5 rounded-md sm:flex-col border p-3 text-left transition-colors"
           :class="kind === k.value ? 'border-brand bg-brand-softer ring-1 ring-brand' : 'border-line hover:border-line-strong'"
           :aria-pressed="kind === k.value"
           @click="kind = k.value"
         >
-          <component :is="k.icon" :size="20" :weight="kind === k.value ? 'fill' : 'regular'" :class="kind === k.value ? 'text-brand' : 'text-ink-2'" />
-          <span class="text-[14.5px] font-semibold">{{ k.label }}</span>
-          <span class="text-[12.5px] leading-snug text-ink-3">{{ k.text }}</span>
+          <component :is="k.icon" :size="20" :weight="kind === k.value ? 'fill' : 'regular'"  class="shrink-0" :class="kind === k.value ? 'text-brand' : 'text-ink-2'" />
+          <span class="min-w-0">
+            <span class="block text-[14.5px] font-semibold">{{ k.label }}</span>
+            <span class="mt-0.5 block text-[12.5px] leading-snug text-ink-3">{{ k.text }}</span>
+          </span>
         </button>
       </div>
 
