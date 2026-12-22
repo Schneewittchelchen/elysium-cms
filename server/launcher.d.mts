@@ -42,6 +42,8 @@ export type RunOptions = {
   cwd?: string;
   /** Befehl zum Zurückspielen einer Sicherung; Name und `--yes` werden angehängt (Standard: `node --import tsx src/cli.ts restore`) */
   restoreCommand?: [string, string[]];
+  /** Sicherung vor einem vorbereiteten Update (Standard: `cli backup --update`) */
+  backupCommand?: [string, string[]];
   env?: NodeJS.ProcessEnv;
   healthTimeoutMs?: number;
   /** Probezeit nach der ersten gesunden Antwort (Standard: `PROBATION_MS`) */

@@ -471,6 +471,16 @@ if (mode === 'slow') {
 }
 `,
   );
+  // Attrappe für `npm run cli -- backup --update`: legt eine Sicherung an; `data/backup-mode` = `fail` → Exit 1
+  const backupScript = path.join(tools, 'backup.mjs');
+  write(
+    backupScript,
+    `import fs from 'node:fs';
+if (fs.existsSync('../data/backup-mode')) process.exit(1);
+fs.mkdirSync('../data/backups/elysium-20270101-120000', { recursive: true });
+fs.writeFileSync('../data/backups/elysium-20270101-120000/backup.json', '{}');
+`,
+  );
   const port = await freePort();
   const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port), HOST: '127.0.0.1', ELYSIUM_SKIP_ENV_FILE: '1' };
   delete env.ELYSIUM_DATA_DIR;
@@ -480,11 +490,12 @@ if (mode === 'slow') {
     root,
     command: [process.execPath, ['--import', TSX, 'src/index.ts']] as [string, string[]],
     restoreCommand: [process.execPath, [restoreScript]] as [string, string[]],
+    backupCommand: [process.execPath, [backupScript]] as [string, string[]],
     env,
     healthTimeoutMs: 15_000,
     // Kurze Probezeit, damit die Tests nicht je 20 Sekunden warten
     probationMs: 500,
-  } as { root: string; command: [string, string[]]; restoreCommand: [string, string[]]; env: NodeJS.ProcessEnv; healthTimeoutMs: number; probationMs: number; restoreTimeoutMs?: number };
+  } as { root: string; command: [string, string[]]; restoreCommand: [string, string[]]; backupCommand: [string, string[]]; env: NodeJS.ProcessEnv; healthTimeoutMs: number; probationMs: number; restoreTimeoutMs?: number };
   return { root, env, handover, tools, options, url: `http://127.0.0.1:${port}`, updates: path.join(root, 'data/updates') };
 }
 type Project = Awaited<ReturnType<typeof makeProject>>;
@@ -917,12 +928,26 @@ describe('Wächter: vorbereitete Übergabe aus der CLI (prepared)', () => {
   it('neue Version kaputt → automatischer Rückfall auf die alte Version samt Datenbank, result.ok === false', async () => {
     const { root, url, updates } = await launcherProject(true, ({ root, handover }) => {
       write(path.join(root, 'data/updates/handover.json'), JSON.stringify({ ...handover, prepared: true }));
+      write(path.join(root, 'data/updates/last-run.json'), JSON.stringify({ mode: 'update', version: '0.6.0', backup: 'vor-update-0.6.0' }));
     });
     const result = await waitFor(() => JSON.parse(read(path.join(updates, 'result.json'))));
     expect(result).toMatchObject({ ok: false, version: '0.6.0' });
     expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
     expect(fs.existsSync(path.join(root, 'server/src/new-only.ts'))).toBe(false);
-    expect(restoreCalls(root)).toMatchObject({ calls: 1, args: ['vor-update-0.6.0', '--yes'] });
+    // Zurück geht es auf den Stand unmittelbar vor dem Tausch – nicht auf den beim Vorbereiten (dazwischen kann gearbeitet worden sein)
+    expect(restoreCalls(root)).toMatchObject({ calls: 1, args: ['elysium-20270101-120000', '--yes'] });
+    expect(JSON.parse(read(path.join(updates, 'last-run.json')))).toMatchObject({ backup: 'elysium-20270101-120000' });
+  });
+
+  it('gelingt die frische Sicherung nicht, wird nichts eingesetzt – die alte Version läuft weiter', async () => {
+    const { root, url, updates } = await launcherProject(false, ({ root, handover }) => {
+      write(path.join(root, 'data/updates/handover.json'), JSON.stringify({ ...handover, prepared: true }));
+      write(path.join(root, 'data/backup-mode'), 'fail');
+    });
+    expect((await waitFor(() => getJson(`${url}/api/meta`))).body.version).toBe('0.5.0');
+    expect(JSON.parse(read(path.join(updates, 'result.json')))).toMatchObject({ ok: false, version: '0.6.0' });
+    expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'server/src/new-only.ts'))).toBe(false);
   });
 
   it('vorbereitet, aber Nebenordner fehlt → verworfen, alte Version läuft', async () => {

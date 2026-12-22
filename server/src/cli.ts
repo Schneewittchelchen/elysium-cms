@@ -233,7 +233,8 @@ const size = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).
 
 async function backupCmd() {
   const ctx = context();
-  const b = await ctx.backups.create('manual');
+  // `--update`: ruft der Wächter auf, bevor er ein vorbereitetes Update einsetzt
+  const b = await ctx.backups.create(process.argv.includes('--update') ? 'update' : 'manual');
   console.log(`Sicherung ${b.name} angelegt und geprüft: ${b.pages} Seiten, ${b.files} Dateien, Datenbank ${size(b.dbBytes)}.\nOrdner: ${ctx.backups.dir}`);
   ctx.db.close();
 }

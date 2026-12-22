@@ -153,16 +153,37 @@ export function restoreBackup(p: Paths, name: string): { pages: number; filesRes
       fs.chmodSync(`${previous}-wal`, 0o600);
     }
   }
-  // Reste des laufenden Betriebs gehören zur alten Datenbank
-  for (const suffix of ['-wal', '-shm']) fs.rmSync(p.dbFile + suffix, { force: true });
+  // Erst daneben fertigstellen, dann in einem Schritt austauschen: Bricht es vorher ab (Datenträger voll, Strom weg),
+  // bleibt die bisherige Datenbank, wie sie ist
   fs.mkdirSync(path.dirname(p.dbFile), { recursive: true });
-  fs.copyFileSync(source, p.dbFile);
-  // Wer seit der Sicherung abgemeldet oder hinausgeworfen wurde, darf nicht wieder angemeldet sein
-  const restored = new Database(p.dbFile, { fileMustExist: true });
+  const next = `${p.dbFile}.neu`;
+  const dropNext = () => {
+    for (const suffix of ['', '-wal', '-shm', '-journal']) fs.rmSync(next + suffix, { force: true });
+  };
+  dropNext();
   try {
-    restored.prepare('DELETE FROM sessions').run();
-  } finally {
-    restored.close();
+    fs.copyFileSync(source, next);
+    fs.chmodSync(next, 0o600);
+    // Wer seit der Sicherung abgemeldet oder hinausgeworfen wurde, darf nicht wieder angemeldet sein
+    const restored = new Database(next, { fileMustExist: true });
+    try {
+      restored.prepare('DELETE FROM sessions').run();
+      restored.pragma('wal_checkpoint(TRUNCATE)');
+    } finally {
+      restored.close();
+    }
+    const fd = fs.openSync(next, 'r+');
+    try {
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    // Reste des laufenden Betriebs gehören zur alten Datenbank
+    for (const suffix of ['-wal', '-shm']) fs.rmSync(p.dbFile + suffix, { force: true });
+    fs.renameSync(next, p.dbFile);
+  } catch (err) {
+    dropNext();
+    throw err;
   }
 
   fs.mkdirSync(p.uploadsDir, { recursive: true });

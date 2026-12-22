@@ -608,7 +608,14 @@ function backupBefore(db: Database.Database, version: number) {
   if (!hasData) return;
   const target = db.name.replace(/\.sqlite$/, '') + `.vor-v${version}.bak.sqlite`;
   if (fs.existsSync(target)) return;
-  db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+  // Passwort-Hashes und Schlüssel stehen auch in der Kopie: von Anfang an nur für den eigenen Benutzer lesbar
+  fs.writeFileSync(target, '', { mode: 0o600, flag: 'wx' });
+  try {
+    db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+  } catch (err) {
+    fs.rmSync(target, { force: true });
+    throw err;
+  }
 }
 
 /** Bringt die Datenbank auf den neuesten Stand – mit `upTo` nur bis zu dieser Version (für Tests, die eine ältere nachbauen) */

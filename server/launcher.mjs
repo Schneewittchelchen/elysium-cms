@@ -556,6 +556,7 @@ export async function run(opts = {}) {
   const cwd = opts.cwd ?? path.join(root, 'server');
   const [command, args] = opts.command ?? [process.execPath, ['--import', 'tsx', 'src/index.ts']];
   const [restoreCommand, restoreArgs] = opts.restoreCommand ?? [process.execPath, ['--import', 'tsx', 'src/cli.ts', 'restore']];
+  const [backupCommand, backupArgs] = opts.backupCommand ?? [process.execPath, ['--import', 'tsx', 'src/cli.ts', 'backup', '--update']];
   const env = opts.env ?? process.env;
   const healthTimeoutMs = opts.healthTimeoutMs ?? HEALTH_TIMEOUT_MS;
   const probationMs = opts.probationMs ?? PROBATION_MS;
@@ -665,6 +666,21 @@ export async function run(opts = {}) {
     if (code === 0) return 'ok';
     say(`Sicherung ${backup} ließ sich nicht zurückspielen (${exitCode({ code, signal })}).`, true);
     return 'failed';
+  };
+  /**
+   * Frische Sicherung für ein vorbereitetes Update. Zwischen dem Vorbereiten und diesem Start kann (ohne Wächter)
+   * weitergearbeitet worden sein – ein Rückfall auf die ältere Sicherung verlöre das. Gibt ihren Namen zurück oder null.
+   */
+  const freshBackup = async () => {
+    const dir = path.join(path.dirname(updatesDir(root, env)), 'backups');
+    const names = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => fs.existsSync(path.join(dir, n, 'backup.json'))) : []);
+    const before = new Set(names());
+    say('Lege eine frische Sicherung an …');
+    const child = launch(backupCommand, backupArgs);
+    current = child;
+    const { code } = await child.done;
+    if (code !== 0) return null;
+    return names().filter((n) => !before.has(n)).sort().at(-1) ?? null;
   };
   /** Zusatz zur Meldung, wenn das Zurückspielen abgebrochen wurde */
   const TOO_SLOW = 'Das Zurückspielen der Sicherung hat zu lange gedauert und wurde abgebrochen.';
@@ -899,6 +915,21 @@ export async function run(opts = {}) {
     const work = stagedDirOf(root, env, handover);
     if (handover.mode === 'update' && handover.prepared === true && work && fs.statSync(handover.staged, { throwIfNoEntry: false })?.isDirectory()) {
       say(`Setze die vorbereitete Version ${handover.version} ein …`);
+      const backup = await freshBackup();
+      if (stopping) return finished(); // Übergabe bleibt: Der nächste Start setzt neu an
+      if (!backup) {
+        say('Die Sicherung vor dem Update ist fehlgeschlagen – das Update wird nicht eingesetzt.', true);
+        writeResult({ ok: false, version: handover.version, message: 'Die Sicherung vor dem Update ist fehlgeschlagen. Es wurde nichts verändert.' });
+        dropStaged(handover);
+        dropHandover();
+        return start();
+      }
+      handover.backup = backup;
+      saveHandover(handover);
+      // Auch „Zurück zur vorherigen Version“ im Backend nimmt diese Sicherung
+      const lastRun = path.join(updatesDir(root, env), 'last-run.json');
+      const run = readJson(lastRun);
+      if (run && run.version === handover.version) writeJson(lastRun, { ...run, backup });
       return update(handover);
     }
     say('Alte Übergabe-Datei gefunden – wird verworfen.');

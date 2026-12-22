@@ -20,6 +20,8 @@ import { run as runLauncher, type Handover } from '../launcher.mjs';
  * „aktuell“); der Ablauf direkt über das Modul – mit einem im Test gebauten Release-Paket. Die CLI bereitet nur vor
  * (Übergabe in `data/updates/handover.json`); einsetzen, prüfen und notfalls zurückstellen tut der Wächter (`npm start`).
  */
+/** Sicherung, die der Wächter unmittelbar vor dem Einsetzen anlegt (Attrappe) */
+const FRESH = 'elysium-20990101-120000';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TSX = pathToFileURL(path.join(REPO, 'node_modules', 'tsx', 'dist', 'loader.mjs')).href;
 const RUNNING = 'Elysium CMS läuft gerade. Starte das Update im Backend unter Einstellungen → Update, oder beende den Server und versuche es dann erneut.';
@@ -272,6 +274,8 @@ function setup(opts: { body?: string; brokenNext?: boolean; runner?: Partial<Upd
   // Attrappe für `npm run cli -- restore <name> --yes`, die der Wächter beim Zurückstellen aufruft
   const restoreScript = path.join(tmp('elysium-update-cli-tools-'), 'restore.mjs');
   write(restoreScript, `import fs from 'node:fs';\nfs.writeFileSync('../data/restore.json', JSON.stringify({ args: process.argv.slice(2) }));\n`);
+  const backupScript = path.join(path.dirname(restoreScript), 'backup.mjs');
+  write(backupScript, `import fs from 'node:fs';\nfs.mkdirSync('../data/backups/${FRESH}', { recursive: true });\nfs.writeFileSync('../data/backups/${FRESH}/backup.json', '{}');\n`);
   /**
    * `npm start`: der echte Wächter (`run()` aus launcher.mjs) auf diesem Projekt – er findet beim Start die Übergabe
    * der CLI vor. Wartet auf `result.json` und gibt Ergebnis und Adresse zurück; `stop()` beendet Wächter und Server.
@@ -284,6 +288,7 @@ function setup(opts: { body?: string; brokenNext?: boolean; runner?: Partial<Upd
       root: project,
       command: [process.execPath, ['--import', TSX, 'src/index.ts']],
       restoreCommand: [process.execPath, [restoreScript]],
+      backupCommand: [process.execPath, [backupScript]],
       env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', ELYSIUM_SKIP_ENV_FILE: '1', ELYSIUM_DATA_DIR: dataDir },
       healthTimeoutMs: 15_000,
       probationMs: 500,
@@ -553,7 +558,8 @@ describe('update, dann npm start (echter Wächter)', () => {
   it('vorbereitete Version startet nicht → automatisch zurück zur bisherigen samt Sicherung, result.ok === false', async () => {
     const s = setup({ brokenNext: true });
     expect((await s.run([])).code).toBe(0);
-    const backup = (readJson(path.join(s.updates, 'handover.json')) as Handover).backup!;
+    // Der Wächter sichert vor dem Einsetzen noch einmal – zurück geht es auf diesen Stand
+    const backup = FRESH;
     const started = await s.npmStart();
     expect(started.result).toMatchObject({ ok: false, version: NEXT });
     expect(await waitFor(() => metaVersion(started.url))).toBe(INSTALLED);

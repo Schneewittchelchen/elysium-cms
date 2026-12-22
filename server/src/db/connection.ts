@@ -11,7 +11,11 @@ export function openDatabase(file: string): DB {
   // In der Datenbank stehen Passwort-Hashes, Webhook-Schlüssel und Entwürfe: nur der eigene Benutzer darf sie lesen
   // (sonst könnte das auf einem geteilten Server jedes andere Konto). SQLite legt -wal/-shm mit denselben Rechten an.
   if (file !== ':memory:') {
-    for (const f of [file, `${file}-wal`, `${file}-shm`]) {
+    // Kopien daneben (vor einem Umbau, vor dem Zurückspielen) enthalten dasselbe – ältere Versionen legten sie offen ab
+    const dir = path.dirname(file);
+    const base = path.basename(file).replace(/\.sqlite$/, '');
+    const copies = fs.readdirSync(dir).filter((f) => /\.bak\.sqlite(-wal|-shm)?$/.test(f) && [`${base}.vor-`, 'mediend.vor-'].some((start) => f.startsWith(start)));
+    for (const f of [file, `${file}-wal`, `${file}-shm`, ...copies.map((c) => path.join(dir, c))]) {
       try {
         if (fs.existsSync(f)) fs.chmodSync(f, 0o600);
       } catch {
