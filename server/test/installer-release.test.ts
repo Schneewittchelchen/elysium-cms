@@ -27,7 +27,8 @@ type ReleaseModule = {
   extractRelease: (tarball: string, intoDir: string, expectedRoot: string) => Promise<string>;
   verifyChecksum: (tarball: string, line: string) => Promise<void>;
   feedFile: (env: Record<string, string | undefined>) => string | null;
-  installRelease: (target: string, opts: { feed: string | null }) => Promise<{ version: string }>;
+  releaseKey: (feed: string | null, env: Record<string, string | undefined>) => string | null;
+  installRelease: (target: string, opts: { feed: string | null; publicKey?: string }) => Promise<{ version: string }>;
 };
 const loadModule = async () => (await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'create-elysium-cms', 'release.mjs')).href)) as ReleaseModule;
 
@@ -38,6 +39,12 @@ beforeAll(() => {
 afterAll(() => {
   fs.rmSync(work, { recursive: true, force: true });
 });
+
+const keyFile = () => {
+  const file = path.join(work, 'schluessel.pub');
+  fs.writeFileSync(file, PUBLIC_KEY);
+  return file;
+};
 
 let counter = 0;
 const fresh = (name: string) => fs.mkdtempSync(path.join(work, `${name}-${++counter}-`));
@@ -60,12 +67,18 @@ function install(extraArgs: string[], env: Record<string, string> = {}, config: 
   delete base.ELYSIUM_UPDATE_FEED;
   const res = spawnSync('node', [INSTALLER, target, '--config', writeConfig(dir, config), '--no-start', ...extraArgs], {
     cwd: dir,
-    env: { ...base, NODE_ENV: 'test', ELYSIUM_INSTALLER_SKIP_NPM: '1', ...env },
+    env: { ...base, NODE_ENV: 'test', ELYSIUM_INSTALLER_SKIP_NPM: '1', ELYSIUM_UPDATE_PUBLIC_KEY: keyFile(), ...env },
     encoding: 'utf8',
     timeout: 120_000,
   });
   return { status: res.status, output: `${res.stdout}\n${res.stderr}`, target };
 }
+
+/** Schlüssel nur für diese Tests – der echte private Schlüssel liegt nie im Repo */
+const keys = crypto.generateKeyPairSync('ed25519');
+const PUBLIC_KEY = keys.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+const sign = (dir: string, key = keys.privateKey) =>
+  fs.writeFileSync(path.join(dir, 'manifest.json.sig'), `${crypto.sign(null, fs.readFileSync(path.join(dir, 'manifest.json')), key).toString('base64')}\n`);
 
 type FakeFile = Record<string, string>;
 /**
@@ -84,7 +97,9 @@ function fakePackage(version: string, files: FakeFile, { tamper = false } = {}) 
   }
   const tarball = path.join(out, `${root}.tar.gz`);
   execFileSync('tar', ['-czf', tarball, '-C', stage, root], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
-  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, createdAt: new Date().toISOString(), files: manifest }));
+  const archive = { name: `${root}.tar.gz`, sha256: sha256(fs.readFileSync(tarball)) };
+  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, createdAt: new Date().toISOString(), archive, files: manifest }));
+  sign(out);
   const hash = tamper ? '0'.repeat(64) : sha256(fs.readFileSync(tarball));
   fs.writeFileSync(`${tarball}.sha256`, `${hash}  ${root}.tar.gz\n`);
   return out;
@@ -100,7 +115,7 @@ function release(version: string, dir: string | null, extra: Record<string, unkn
     draft: false,
     prerelease: version.includes('-'),
     body: '',
-    assets: [asset(`elysium-cms-${version}.tar.gz`), asset(`elysium-cms-${version}.tar.gz.sha256`), asset('manifest.json')],
+    assets: [asset(`elysium-cms-${version}.tar.gz`), asset(`elysium-cms-${version}.tar.gz.sha256`), asset('manifest.json'), asset('manifest.json.sig')],
     ...extra,
   };
 }
@@ -155,6 +170,7 @@ describe('Installer: Release-Paket', { timeout: 120_000 }, () => {
   it('installiert das Release-Paket aus der Liste und legt sein Manifest bei', () => {
     const out = fresh('release');
     execFileSync('node', [path.join(ROOT_DIR, 'scripts', 'build-release.mjs'), out], { cwd: ROOT_DIR, env: { ...process.env, ELYSIUM_SKIP_ADMIN_BUILD: '1' }, stdio: 'pipe' });
+    sign(out);
     const { status, output, target } = install([], { ELYSIUM_UPDATE_FEED: writeFeed([release(APP_VERSION, out)]) });
     expect(status, output).toBe(0);
     const manifest = readManifest(path.join(target, '.elysium', 'manifest.json'));
@@ -305,8 +321,50 @@ describe('Installer: Bausteine', () => {
     const none = await installRelease(path.join(fresh('t'), 'site'), { feed: writeFeed([]) }).catch((e: unknown) => e);
     expect(none).toMatchObject({ name: 'ReleaseError', noRelease: true });
     const bad = fakePackage('0.6.0', { 'package.json': pkgJson('0.6.0') }, { tamper: true });
-    const broken = await installRelease(path.join(fresh('t'), 'site'), { feed: writeFeed([release('0.6.0', bad)]) }).catch((e: unknown) => e);
+    const broken = await installRelease(path.join(fresh('t'), 'site'), { feed: writeFeed([release('0.6.0', bad)]), publicKey: PUBLIC_KEY }).catch((e: unknown) => e);
     expect(broken).toMatchObject({ name: 'ReleaseError', noRelease: false });
+  });
+
+  it('installRelease: ohne gültige Signatur wird nichts installiert', async () => {
+    const { installRelease } = await loadModule();
+    const files = { 'package.json': pkgJson('9.9.9') };
+    const attempt = async (dir: string, extra: Record<string, unknown> = {}) => {
+      const target = path.join(fresh('t'), 'site');
+      const err = await installRelease(target, { feed: writeFeed([release('9.9.9', dir, extra)]), publicKey: PUBLIC_KEY }).catch((e: unknown) => e);
+      return { err, files: fs.existsSync(target) ? fs.readdirSync(target) : [] };
+    };
+    const good = fakePackage('9.9.9', files);
+    expect((await attempt(good)).err).toMatchObject({ version: '9.9.9' });
+    // Signatur fehlt im Release
+    const assets = release('9.9.9', good).assets.filter((a) => a.name !== 'manifest.json.sig');
+    expect(await attempt(good, { assets })).toMatchObject({ err: { untrusted: true }, files: [] });
+    // Mit fremdem Schlüssel signiert
+    const foreign = fakePackage('9.9.9', files);
+    sign(foreign, crypto.generateKeyPairSync('ed25519').privateKey);
+    expect(await attempt(foreign)).toMatchObject({ err: { untrusted: true }, files: [] });
+    // Archiv und .sha256 zusammen ausgetauscht, Manifest noch das echte
+    const swapped = fakePackage('9.9.9', files);
+    const evil = fakePackage('9.9.9', { 'package.json': `${pkgJson('9.9.9')} ` });
+    for (const f of ['elysium-cms-9.9.9.tar.gz', 'elysium-cms-9.9.9.tar.gz.sha256']) fs.copyFileSync(path.join(evil, f), path.join(swapped, f));
+    const res = await attempt(swapped);
+    expect(res.err).toBeInstanceOf(Error);
+    expect(res.files).toEqual([]);
+  });
+
+  it('der Installer hört bei falscher Signatur auf – ohne Rückfall auf den mitgelieferten Stand', () => {
+    const dir = fakePackage('9.9.9', { 'package.json': pkgJson('9.9.9') });
+    sign(dir, crypto.generateKeyPairSync('ed25519').privateKey);
+    const { status, output, target } = install([], { ELYSIUM_UPDATE_FEED: writeFeed([release('9.9.9', dir)]) });
+    expect(status).toBe(1);
+    expect(output).toContain('Signatur');
+    expect(fs.existsSync(target)).toBe(false);
+  });
+
+  it('releaseKey: ein anderer Schlüssel gilt nur zusammen mit einer Liste aus einer Datei', async () => {
+    const { releaseKey } = await loadModule();
+    const shipped = fs.readFileSync(path.join(ROOT_DIR, 'server', 'release-signing-key.pub'), 'utf8');
+    expect(releaseKey(null, { ELYSIUM_UPDATE_PUBLIC_KEY: keyFile() })).toBe(shipped);
+    expect(releaseKey('/feed.json', { ELYSIUM_UPDATE_PUBLIC_KEY: keyFile() })).toBe(PUBLIC_KEY);
   });
 
   it('pickRelease: stabil vor Pre-Release, ohne Entwürfe und unvollständige Pakete', async () => {

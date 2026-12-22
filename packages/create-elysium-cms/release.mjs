@@ -6,7 +6,8 @@
  * - Gezählt werden nur veröffentlichte Releases (keine Entwürfe) mit vollständigem Paket: `elysium-cms-<v>.tar.gz`,
  *   `elysium-cms-<v>.tar.gz.sha256` und `manifest.json`. Pre-Releases zählen, solange es kein stabiles Release gibt.
  * - Geladen wird nur per https von den Releases auf GitHub, Weiterleitungen höchstens 5-mal und nur auf https.
- * - Prüfung: SHA-256 des Archivs gegen die `.sha256`-Datei, dann jede Datei gegen das Manifest.
+ * - Prüfung: Signatur des Manifests (`manifest.json.sig`, Ed25519) mit dem Schlüssel, den der Installer mitbringt – erst dann
+ *   wird das Archiv geladen; dessen SHA-256 gegen das signierte Manifest und die `.sha256`-Datei, dann jede Datei gegen das Manifest.
  * - Entpackt wird erst, wenn die Liste des Archivs sauber ist: keine `..`, keine absoluten Pfade, keine
  *   Laufwerksbuchstaben oder Backslashes, keine Verweise oder Geräte, genau ein Wurzelordner mit dem erwarteten Namen.
  *
@@ -40,13 +41,15 @@ const HEX = /^[0-9a-f]{64}$/i;
  * Ein Fehler mit verständlichem Grund (`message`, deutsch, ohne Technik) und den Einzelheiten für Neugierige.
  * `noRelease`: Es gibt schlicht noch keine veröffentlichte Version mit Paket – kein Fehler im eigentlichen Sinn
  * (so ist es, bis das erste Release erscheint); der Installer nimmt dann ohne Rückfrage den mitgelieferten Stand.
+ * `untrusted`: Die Signatur fehlt oder passt nicht – das Paket stammt womöglich nicht von uns; der Installer hört auf.
  */
 export class ReleaseError extends Error {
-  constructor(message, detail, { noRelease = false } = {}) {
+  constructor(message, detail, { noRelease = false, untrusted = false } = {}) {
     super(message);
     this.name = 'ReleaseError';
     this.detail = detail;
     this.noRelease = noRelease;
+    this.untrusted = untrusted;
   }
 }
 
@@ -57,6 +60,7 @@ const REASONS = {
   github: 'GitHub hat die Liste der Versionen nicht geliefert.',
   download: 'Das Paket ließ sich nicht herunterladen.',
   broken: 'Das heruntergeladene Paket ist unvollständig oder beschädigt.',
+  signature: 'Die Herkunft des Pakets ließ sich nicht bestätigen (Signatur fehlt oder passt nicht).',
   space: 'Auf dem Rechner ist nicht genug Speicherplatz frei.',
 };
 
@@ -122,7 +126,9 @@ export function toRelease(raw, { feed = false } = {}) {
   const sha256 = urls.get(`elysium-cms-${version}.tar.gz.sha256`);
   const manifest = urls.get('manifest.json');
   if (!tarball || !sha256 || !manifest) return null;
-  return { version, prerelease: raw.prerelease === true || parseVersion(version).pre.length > 0, assets: { tarball, sha256, manifest } };
+  // Fehlt die Signatur, zählt das Release trotzdem: Es soll auffallen, statt dass still ein älteres genommen wird
+  const signature = urls.get('manifest.json.sig') ?? null;
+  return { version, prerelease: raw.prerelease === true || parseVersion(version).pre.length > 0, assets: { tarball, sha256, manifest, signature } };
 }
 
 /** Das neueste in Frage kommende Release – stabile zuerst; Pre-Releases nur, solange es kein stabiles gibt. */
@@ -246,6 +252,35 @@ export async function download(url, file, { feedDir = null, maxBytes = MAX_TARBA
 }
 
 // ---------------------------------------------------------------- Prüfen
+
+/**
+ * Öffentlicher Schlüssel für Releases, wie ihn der Installer mitbringt (im Paket unter `template/`, im Repo unter
+ * `server/`). Nur zusammen mit einer Liste aus einer Datei (Tests, Entwicklung) gilt ein anderer: ELYSIUM_UPDATE_PUBLIC_KEY.
+ */
+export function releaseKey(feed = null, env = process.env) {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const files = [path.join(here, 'template', 'server', KEY_FILE), path.join(here, '..', '..', 'server', KEY_FILE)];
+  if (feed && env.ELYSIUM_UPDATE_PUBLIC_KEY) files.unshift(path.resolve(env.ELYSIUM_UPDATE_PUBLIC_KEY));
+  const file = files.find((f) => fs.existsSync(f));
+  return file ? fs.readFileSync(file, 'utf8') : null;
+}
+const KEY_FILE = 'release-signing-key.pub';
+
+/** Signatur (Base64) über die Bytes des Manifests prüfen – wie `verifyManifestSignature` im Server */
+export function verifySignature(manifest, signatureText, publicKeyPem) {
+  const fail = (detail) => new ReleaseError(REASONS.signature, detail, { untrusted: true });
+  if (!publicKeyPem) throw fail('Öffentlicher Schlüssel fehlt');
+  let ok = false;
+  try {
+    const key = crypto.createPublicKey(publicKeyPem);
+    const text = String(signatureText).trim();
+    const signature = /^[A-Za-z0-9+/]+={0,2}$/.test(text) ? Buffer.from(text, 'base64') : Buffer.alloc(0);
+    ok = key.asymmetricKeyType === 'ed25519' && signature.length === 64 && crypto.verify(null, manifest, key, signature);
+  } catch {
+    ok = false;
+  }
+  if (!ok) throw fail('Signatur des Manifests passt nicht');
+}
 
 async function sha256File(file) {
   const hash = crypto.createHash('sha256');
@@ -373,7 +408,7 @@ export async function extractRelease(tarball, intoDir, expectedRoot) {
  * Gibt `{ version, manifest }` zurück. Wirft `ReleaseError`; dann ist `target` wieder so leer wie vorher.
  * Geladen wird in einen eigenen Ordner unter os.tmpdir(), entpackt nur innerhalb von `target`.
  */
-export async function installRelease(target, { feed = feedFile(), onStatus = () => {} } = {}) {
+export async function installRelease(target, { feed = feedFile(), publicKey = releaseKey(feed), onStatus = () => {} } = {}) {
   // Nur in einen leeren Ordner: Bei einem Fehler wird alles darin wieder entfernt
   if (fs.existsSync(target) && fs.readdirSync(target).length) throw new Error(`${target} ist nicht leer`);
   fs.mkdirSync(target, { recursive: true });
@@ -392,10 +427,18 @@ export async function installRelease(target, { feed = feedFile(), onStatus = () 
     const manifestFile = path.join(tmp, 'manifest.json');
     await download(release.assets.sha256, sumFile, { feedDir, maxBytes: MAX_SMALL_BYTES });
     await download(release.assets.manifest, manifestFile, { feedDir, maxBytes: MAX_SMALL_BYTES });
+    // Erst die Herkunft: Ohne gültige Signatur wird das Archiv gar nicht geladen
+    if (!release.assets.signature) throw new ReleaseError(REASONS.signature, `Version ${release.version} hat keine Signatur (manifest.json.sig)`, { untrusted: true });
+    const signatureFile = path.join(tmp, 'manifest.json.sig');
+    await download(release.assets.signature, signatureFile, { feedDir, maxBytes: MAX_SMALL_BYTES });
+    const manifestBytes = fs.readFileSync(manifestFile);
+    verifySignature(manifestBytes, fs.readFileSync(signatureFile, 'utf8'), publicKey);
+    const manifestText = manifestBytes.toString('utf8');
+    const manifest = parseManifest(manifestText, release.version);
     await download(release.assets.tarball, tarball, { feedDir });
     await verifyChecksum(tarball, fs.readFileSync(sumFile, 'utf8'));
-    const manifestText = fs.readFileSync(manifestFile, 'utf8');
-    const manifest = parseManifest(manifestText, release.version);
+    // Die .sha256-Datei ist nicht signiert – die Prüfsumme im Manifest schon
+    await verifyChecksum(tarball, manifest.archive?.sha256 ?? '');
 
     const rootDir = await extractRelease(tarball, staging, root);
     await verifyTree(rootDir, manifest);

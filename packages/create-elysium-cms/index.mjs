@@ -381,6 +381,15 @@ if (!fromSource) {
     s.stop(`Version ${release.version} heruntergeladen und geprüft`);
   } catch (err) {
     if (!(err instanceof ReleaseError)) throw err;
+    if (err.untrusted) {
+      // Kein Rückfall: Hier stimmt etwas mit dem Release nicht – das soll niemand übersehen
+      s.stop('Installation abgebrochen', 1);
+      p.log.error(err.message);
+      if (err.detail) p.log.message(`Einzelheiten: ${err.detail}`);
+      if (!targetExisted) fs.rmSync(target, { recursive: true, force: true });
+      p.cancel('Es wurde nichts installiert. Bitte melde das: https://github.com/Schneewittchelchen/elysium-cms/issues');
+      process.exit(1);
+    }
     if (!template) {
       s.stop(err.noRelease ? 'Noch keine veröffentlichte Version' : 'Die neueste Version ließ sich nicht herunterladen', 1);
       if (!err.noRelease) p.log.warn(err.message);
