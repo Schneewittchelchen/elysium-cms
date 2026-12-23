@@ -39,6 +39,8 @@ Details: [Content model](content-model.md)
 Details: [Content model](content-model.md)
 
 - **Page editor:** elements as collapsed rows that open in place; sort, hide, copy, duplicate and delete them.
+- **Links in rich text** to a page from the page tree or to any address, optionally in a new tab.
+- **Works on phones and tablets:** the whole admin fits from 320 px width and can be used by touch.
 - **Preview from your website:** an optional thumbnail of each element, rendered by your own frontend.
 - **Copy and paste elements** between pages and browser tabs, with settings, translations and nested elements. Signing out empties this list.
 - **Element settings:** visibility, period, environments, anchor and languages.

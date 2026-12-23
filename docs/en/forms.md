@@ -26,7 +26,7 @@ The forms list shows each form with its number of fields, the pages it is used o
 
 ## Place it on a page
 
-In the page editor, add the element **Formular** (in the group "Marketing"). It has a headline, an introduction and the choice of the form. One form can stand on several pages; changes to it apply everywhere once they are published.
+In the page editor, add the element **Formular** (in the group "Marketing"). It has a headline, an introduction (rich text) and the choice of the form. One form can stand on several pages; changes to it apply everywhere once they are published.
 
 - A page whose form is not published yet cannot be published. The message names the form.
 - A form that is still used on a page – in the working copy or live – cannot be deleted or unpublished. The message names the pages.
@@ -34,7 +34,7 @@ In the page editor, add the element **Formular** (in the group "Marketing"). It 
 
 ## What the page delivers
 
-The element type is `formular`. Besides `headline`, `intro` and `form` (the chosen form as a resolved record), the element carries the fields of the published form at the top of its data, so your website can render it directly (shortened):
+The element type is `formular`. Besides `headline`, `text` (the introduction) and `form` (the chosen form as a resolved record), the element carries the fields of the published form at the top of its data, so your website can render it directly (shortened):
 
 ```json
 {
@@ -42,7 +42,8 @@ The element type is `formular`. Besides `headline`, `intro` and `form` (the chos
   "type": "formular",
   "data": {
     "headline": "Write to us",
-    "intro": null,
+    "text": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "We reply within two days." }] }] },
+    "intro": "We reply within two days.",
     "form": { "id": 3, "type": "formular-vorlage", "title": "Contact", "data": { "…": "…" } },
     "fields": [
       { "label": "Name", "type": "text", "required": true },
@@ -56,6 +57,7 @@ The element type is `formular`. Besides `headline`, `intro` and `form` (the chos
 }
 ```
 
+- `text` is the introduction as [rich text](content-model.md), or `null`. `intro` is the same introduction as plain text, for websites built for 0.9 or earlier. Both are always delivered, also for pages published before 0.9.1.
 - `type` of a field is `text`, `email`, `tel`, `textarea` or `checkbox`.
 - If no form is chosen, or the chosen one is not published, `fields` is empty and submitting answers `404`. In the preview, the draft of the form counts.
 - Forms are only delivered through pages: there is no list at `/api/delivery/records/formular-vorlage`, no single fetch and no search result.
