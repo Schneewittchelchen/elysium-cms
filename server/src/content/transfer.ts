@@ -6,7 +6,7 @@ import { HttpError, badRequest } from '../lib/errors';
 import { SLUG_PATTERN, isPlainObject, isSafeUrl, slugify } from '../lib/text';
 import { normalizeDataLoose, type FieldDef } from './fields';
 import { contentTypeInputSchema, contentTypeKeySchema } from './content-types';
-import { elementSettingsSchema } from '../routes/content';
+import { elementSettingsSchema } from './element-settings';
 import type { PageMeta } from '../core/types';
 import { MAX_UPLOAD_BYTES } from './media';
 

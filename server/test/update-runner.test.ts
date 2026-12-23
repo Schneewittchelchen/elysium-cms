@@ -12,7 +12,8 @@ import { APP_VERSION } from '../src/lib/version';
 import { BackupService } from '../src/core/backups';
 import { ExtensionManager } from '../src/extensions/manager';
 import { UpdateService } from '../src/core/updates';
-import { MESSAGES, RELEASE_PUBLIC_KEY_FILE, allowedDownloadUrl, defaultDownload, nodeSatisfies, runTrialServer, type UpdateRunnerOptions } from '../src/core/update-runner';
+import { MESSAGES, RELEASE_PUBLIC_KEY_FILE, type UpdateRunnerOptions } from '../src/core/update-runner';
+import { allowedDownloadUrl, defaultDownload, nodeSatisfies, runTrialServer } from '../src/core/update-tools';
 import { UpdateError, changedCoreFiles, readManifest } from '../src/core/update-files';
 import { defineExtension, type ExtensionDefinition } from '../src/extensions/sdk';
 
