@@ -172,20 +172,43 @@ export class LibraryService {
     return b;
   }
 
+  /**
+   * Elemente der Arbeitskopie, die auf einen Block zeigen. Gelesen wird das JSON hier und nicht in der Datenbank:
+   * Deren JSON-Funktionen heißen in SQLite und MySQL verschieden. Das LIKE sortiert nur vor.
+   */
+  private linked(where = '', ...params: number[]): { id: number; pageId: number; block: number; settings: Record<string, unknown> }[] {
+    const rows = this.db
+      .prepare(`SELECT id, page_id, settings FROM content_elements WHERE settings LIKE '%"blockId"%' ${where} ORDER BY page_id, sorting`)
+      .all(...params) as { id: number; page_id: number; settings: string }[];
+    return rows.flatMap((r) => {
+      const settings = parseJson<Record<string, unknown>>(r.settings, {});
+      return typeof settings.blockId === 'number' ? [{ id: r.id, pageId: r.page_id, block: settings.blockId, settings }] : [];
+    });
+  }
+
+  /** Verknüpfung lösen – der Inhalt des Elements bleibt, wie er ist */
+  private detach(elements: { id: number; settings: Record<string, unknown> }[]) {
+    const update = this.db.prepare('UPDATE content_elements SET settings = ? WHERE id = ?');
+    for (const e of elements) {
+      const { blockId: _, ...rest } = e.settings;
+      update.run(JSON.stringify(rest), e.id);
+    }
+  }
+
   /** Elemente der Arbeitskopie, die auf diesen Block zeigen */
   usage(id: number): { elementId: number; pageId: number }[] {
-    return this.db
-      .prepare("SELECT id AS elementId, page_id AS pageId FROM content_elements WHERE json_extract(settings, '$.blockId') = ? ORDER BY page_id, sorting")
-      .all(id) as { elementId: number; pageId: number }[];
+    return this.linked()
+      .filter((e) => e.block === id)
+      .map((e) => ({ elementId: e.id, pageId: e.pageId }));
   }
 
   /** Wie oft jeder Block verwendet wird (Seiten, nicht Elemente) */
   usageCounts(): Map<number, number[]> {
-    const rows = this.db
-      .prepare("SELECT DISTINCT json_extract(settings, '$.blockId') AS block, page_id FROM content_elements WHERE json_extract(settings, '$.blockId') IS NOT NULL")
-      .all() as { block: number; page_id: number }[];
     const out = new Map<number, number[]>();
-    for (const r of rows) out.set(r.block, [...(out.get(r.block) ?? []), r.page_id]);
+    for (const e of this.linked()) {
+      const pages = out.get(e.block) ?? [];
+      if (!pages.includes(e.pageId)) out.set(e.block, [...pages, e.pageId]);
+    }
     return out;
   }
 
@@ -195,14 +218,16 @@ export class LibraryService {
    */
   liveUsage(blockId?: number): Map<number, number[]> {
     const rows = this.db
-      .prepare(
-        `SELECT DISTINCT json_extract(e.value, '$.settings.blockId') AS block, p.id AS page_id
-           FROM pages p JOIN page_versions v ON v.id = p.live_version_id, json_each(v.snapshot, '$.elements') e
-          WHERE json_extract(e.value, '$.settings.blockId') IS NOT NULL ${blockId === undefined ? '' : "AND json_extract(e.value, '$.settings.blockId') = ?"}`,
-      )
-      .all(...(blockId === undefined ? [] : [blockId])) as { block: number; page_id: number }[];
+      .prepare(`SELECT p.id AS page_id, v.snapshot FROM pages p JOIN page_versions v ON v.id = p.live_version_id WHERE v.snapshot LIKE '%"blockId"%' ORDER BY p.id`)
+      .all() as { page_id: number; snapshot: string }[];
     const out = new Map<number, number[]>();
-    for (const r of rows) out.set(r.block, [...(out.get(r.block) ?? []), r.page_id]);
+    for (const r of rows) {
+      const { elements } = parseJson<{ elements?: { settings?: { blockId?: unknown } }[] }>(r.snapshot, {});
+      for (const block of new Set((elements ?? []).map((e) => e?.settings?.blockId))) {
+        if (typeof block !== 'number' || (blockId !== undefined && block !== blockId)) continue;
+        out.set(block, [...(out.get(block) ?? []), r.page_id]);
+      }
+    }
     return out;
   }
 
@@ -211,30 +236,24 @@ export class LibraryService {
    * selbst zuerst) und der Seite, unter der sie hingen. Ihr Inhalt ist nicht frei, nur weil die Seite gelöscht ist.
    */
   trashedUsage(): Map<number, { ids: number[]; parentId: number | null }[]> {
-    const rows = this.db
-      .prepare(
-        `SELECT DISTINCT t.id AS trash_id, json_extract(json_extract(e.value, '$.settings'), '$.blockId') AS block, json_extract(e.value, '$.page_id') AS page_id
-           FROM trash t, json_each(t.payload, '$.tables.content_elements') e
-          WHERE t.kind = 'page' AND json_extract(json_extract(e.value, '$.settings'), '$.blockId') IS NOT NULL`,
-      )
-      .all() as { trash_id: number; block: number; page_id: number }[];
     const out = new Map<number, { ids: number[]; parentId: number | null }[]>();
-    const parents = new Map<number, Map<number, number | null>>();
-    for (const r of rows) {
-      let tree = parents.get(r.trash_id);
-      if (!tree) {
-        const pages = this.db
-          .prepare(`SELECT json_extract(p.value, '$.id') AS id, json_extract(p.value, '$.parent_id') AS parent FROM trash t, json_each(t.payload, '$.tables.pages') p WHERE t.id = ?`)
-          .all(r.trash_id) as { id: number; parent: number | null }[];
-        parents.set(r.trash_id, (tree = new Map(pages.map((p) => [p.id, p.parent]))));
+    const rows = this.db.prepare("SELECT payload FROM trash WHERE kind = 'page' AND payload LIKE '%blockId%' ORDER BY id").all() as { payload: string }[];
+    for (const row of rows) {
+      const { tables } = parseJson<{ tables?: { pages?: { id: number; parent_id: number | null }[]; content_elements?: { page_id: number; settings?: string }[] } }>(row.payload, {});
+      const tree = new Map((tables?.pages ?? []).map((p) => [p.id, p.parent_id ?? null]));
+      const seen = new Set<string>();
+      for (const e of tables?.content_elements ?? []) {
+        const block = parseJson<{ blockId?: unknown }>(e.settings, {})?.blockId;
+        if (typeof block !== 'number' || seen.has(`${block}|${e.page_id}`)) continue;
+        seen.add(`${block}|${e.page_id}`);
+        const ids: number[] = [];
+        let cursor: number | null = e.page_id;
+        while (cursor !== null && tree.has(cursor) && !ids.includes(cursor)) {
+          ids.push(cursor);
+          cursor = tree.get(cursor) ?? null;
+        }
+        out.set(block, [...(out.get(block) ?? []), { ids, parentId: cursor }]);
       }
-      const ids: number[] = [];
-      let cursor: number | null = r.page_id;
-      while (cursor !== null && tree.has(cursor) && !ids.includes(cursor)) {
-        ids.push(cursor);
-        cursor = tree.get(cursor) ?? null;
-      }
-      out.set(r.block, [...(out.get(r.block) ?? []), { ids, parentId: cursor }]);
     }
     return out;
   }
@@ -264,7 +283,7 @@ export class LibraryService {
     return this.db.transaction(() => {
       const b = this.requireBlock(id);
       for (const u of this.usage(id)) this.write(u.elementId, b);
-      this.db.prepare("UPDATE content_elements SET settings = json_remove(settings, '$.blockId') WHERE json_extract(settings, '$.blockId') = ?").run(id);
+      this.detach(this.linked().filter((e) => e.block === id));
       this.db.prepare('DELETE FROM blocks WHERE id = ?').run(id);
       return b;
     })();
@@ -272,15 +291,12 @@ export class LibraryService {
 
   /** Elemente einer Seite von einem Block lösen – ihr Inhalt bleibt, wie er ist */
   unlink(pageId: number, blockId: number) {
-    this.db.prepare("UPDATE content_elements SET settings = json_remove(settings, '$.blockId') WHERE page_id = ? AND json_extract(settings, '$.blockId') = ?").run(pageId, blockId);
+    this.detach(this.linked('AND page_id = ?', pageId).filter((e) => e.block === blockId));
   }
 
   /** Nach dem Wiederherstellen einer Version: verknüpfte Elemente der Seite wieder auf den Stand ihrer Blöcke bringen */
   resync(pageId: number) {
-    const rows = this.db
-      .prepare("SELECT id, json_extract(settings, '$.blockId') AS block FROM content_elements WHERE page_id = ? AND json_extract(settings, '$.blockId') IS NOT NULL")
-      .all(pageId) as { id: number; block: number }[];
-    for (const r of rows) {
+    for (const r of this.linked('AND page_id = ?', pageId)) {
       const b = this.block(r.block);
       if (b) this.write(r.id, b);
     }

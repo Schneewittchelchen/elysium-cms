@@ -168,6 +168,19 @@ export default defineExtension({
     },
   ],
   setup(ctx) {
+    const readObject = (json: string | null | undefined): Record<string, unknown> => {
+      try {
+        const value: unknown = JSON.parse(json ?? '');
+        return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+      } catch {
+        return {};
+      }
+    };
+    /** Ist die Auslieferung nicht öffentlich? */
+    const deliveryPrivate = () => {
+      const row = ctx.db.prepare("SELECT value FROM settings WHERE key = 'site'").get() as { value: string } | undefined;
+      return readObject(row?.value).deliveryPublic === false;
+    };
     // Gab es die Tabelle schon (Update einer bestehenden Installation) – oder entsteht sie gerade neu?
     const existed = !!ctx.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ext_forms_submissions'").get();
     ctx.db.exec(`
@@ -193,11 +206,12 @@ export default defineExtension({
         // auf solchen Websites keine Nachrichten mehr an. Die strengere Einstellung schaltet der Betreiber selbst ein
         // (Hinweis im Bereich „Formulare“). Neue Installationen bekommen gleich die strenge Voreinstellung.
         if (existed) {
-          const site = ctx.db.prepare("SELECT json_extract(value, '$.deliveryPublic') AS open FROM settings WHERE key = 'site'").get() as { open: number | null } | undefined;
-          if (site?.open === 0) {
-            ctx.db
-              .prepare("UPDATE extensions SET settings = json_set(CASE WHEN json_valid(settings) THEN settings ELSE '{}' END, '$.acceptWithoutToken', json('true')) WHERE name = ? AND json_extract(CASE WHEN json_valid(settings) THEN settings ELSE '{}' END, '$.acceptWithoutToken') IS NULL")
-              .run(ctx.name);
+          if (deliveryPrivate()) {
+            const row = ctx.db.prepare('SELECT settings FROM extensions WHERE name = ?').get(ctx.name) as { settings: string } | undefined;
+            const current = readObject(row?.settings);
+            if (row && current.acceptWithoutToken == null) {
+              ctx.db.prepare('UPDATE extensions SET settings = ? WHERE name = ?').run(JSON.stringify({ ...current, acceptWithoutToken: true }), ctx.name);
+            }
             ctx.log.info('Formulare: Die Auslieferung ist nicht öffentlich – Einsendungen ohne API-Token werden wie bisher angenommen (Einstellungen der Extension).');
           }
         }
@@ -467,12 +481,14 @@ export default defineExtension({
     /** Eigene Empfänger der Formulare (Formular-ID → gespeicherte Adressen) – ohne die gelöschter Formulare */
     function ownRecipients(): Map<number, string> {
       // Weg, wenn das Formular weder existiert noch im Papierkorb liegt (aus dem es zurückkommen kann)
-      ctx.db
-        .prepare(
-          `DELETE FROM ext_forms_recipients WHERE form_id NOT IN (SELECT id FROM records WHERE type_key = ?)
-             AND form_id NOT IN (SELECT json_extract(payload, '$.row.id') FROM trash WHERE kind = 'record')`,
-        )
-        .run(FORM_TYPE);
+      const gone = ctx.db.prepare('SELECT form_id FROM ext_forms_recipients WHERE form_id NOT IN (SELECT id FROM records WHERE type_key = ?)').all(FORM_TYPE) as { form_id: number }[];
+      if (gone.length) {
+        const trashed = new Set(
+          (ctx.db.prepare("SELECT payload FROM trash WHERE kind = 'record'").all() as { payload: string }[]).map((t) => (readObject(t.payload).row as { id?: unknown } | undefined)?.id),
+        );
+        const remove = ctx.db.prepare('DELETE FROM ext_forms_recipients WHERE form_id = ?');
+        for (const { form_id } of gone) if (!trashed.has(form_id)) remove.run(form_id);
+      }
       return new Map((ctx.db.prepare('SELECT form_id, emails FROM ext_forms_recipients').all() as { form_id: number; emails: string }[]).map((r) => [r.form_id, r.emails]));
     }
     /** Empfänger: die eigenen Adressen des Formulars, wenn es gültige hat – sonst die aus den Einstellungen */
@@ -683,11 +699,6 @@ export default defineExtension({
         .prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(is_read = 0 AND spam = 0), 0) AS unread, COALESCE(SUM(spam = 1), 0) AS spam FROM ext_forms_submissions WHERE ${scope.where}`)
         .get(...scope.params) as { total: number; unread: number; spam: number };
     const stateOf = (r: Row) => (r.is_read ? 'gelesen' : r.spam ? 'Spamverdacht' : 'neu');
-    /** Ist die Auslieferung nicht öffentlich? */
-    const deliveryPrivate = () => {
-      const row = ctx.db.prepare("SELECT json_extract(value, '$.deliveryPublic') AS open FROM settings WHERE key = 'site'").get() as { open: number | null } | undefined;
-      return row?.open === 0;
-    };
     /** Ist die Auslieferung nicht öffentlich und ohne Token nichts erlaubt? Dann kommen Einsendungen aus dem Browser nicht an */
     const tokenOnly = () => deliveryPrivate() && settings().acceptWithoutToken !== true;
     /** Nicht öffentlich, aber Einsendungen ohne Token erlaubt (etwa nach dem Update von 0.8): Es ginge strenger */

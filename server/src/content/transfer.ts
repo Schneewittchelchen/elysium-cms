@@ -302,6 +302,8 @@ export function importContent(
     }
 
     if (opts.mode === 'replace') {
+      // Erst den Baum auflösen: MySQL löscht höchstens 15 Ebenen in einem Zug
+      ctx.db.prepare('UPDATE pages SET parent_id = NULL').run();
       ctx.db.prepare('DELETE FROM pages').run();
       ctx.db.prepare('DELETE FROM redirects').run();
       ctx.db.prepare('DELETE FROM records').run();

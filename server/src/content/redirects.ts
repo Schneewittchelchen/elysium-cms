@@ -75,13 +75,13 @@ export class RedirectService {
       if (input.toUrl.trim().startsWith('/') && normalizePath(input.toUrl) === from) throw badRequest('Eine Weiterleitung kann nicht auf sich selbst zeigen.');
     }
     if (!auto && this.find(from)) throw conflict(`Für „${from}“ gibt es schon eine Weiterleitung.`);
+    // Automatische Weiterleitungen (durch Umbenennen/Verschieben) überschreiben nie eine von Hand angelegte
+    if (auto && this.db.prepare('SELECT 1 FROM redirects WHERE from_path = ? AND auto = 0').get(from)) return this.find(from)!;
     this.db
       .prepare(
         `INSERT INTO redirects (from_path, to_page_id, to_lang, to_url, status_code, auto, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(from_path) DO UPDATE SET to_page_id = excluded.to_page_id, to_lang = excluded.to_lang, to_url = excluded.to_url,
-           status_code = excluded.status_code, auto = excluded.auto
-           -- automatische Weiterleitungen (durch Umbenennen/Verschieben) überschreiben nie eine von Hand angelegte
-           WHERE redirects.auto = 1 OR excluded.auto = 0`,
+           status_code = excluded.status_code, auto = excluded.auto`,
       )
       .run(from, input.toPageId ?? null, input.toLang ?? '', input.toUrl ?? null, input.statusCode === 302 ? 302 : 301, auto ? 1 : 0, now());
     return this.find(from)!;

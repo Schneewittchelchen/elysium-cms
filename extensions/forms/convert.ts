@@ -246,11 +246,13 @@ export function convertForms(ctx: ExtensionContext, opts: { pageId?: number } = 
         const used = (
           db
             .prepare(
-              `SELECT DISTINCT p.id AS page_id FROM pages p JOIN page_versions v ON v.id = p.live_version_id, json_each(v.snapshot, '$.elements') e
-                WHERE json_extract(e.value, '$.settings.blockId') = ? AND COALESCE(json_extract(e.value, '$.hidden'), 0) = 0`,
+              `SELECT p.id AS page_id, v.snapshot FROM pages p JOIN page_versions v ON v.id = p.live_version_id WHERE v.snapshot LIKE '%"blockId"%'`,
             )
-            .all(b.id) as { page_id: number }[]
-        ).some((r) => reachable(r.page_id));
+            .all() as { page_id: number; snapshot: string }[]
+        ).some((r) => {
+          const { elements } = JSON.parse(r.snapshot) as { elements?: { hidden?: unknown; settings?: { blockId?: unknown } }[] };
+          return (elements ?? []).some((e) => e.settings?.blockId === b.id && !e.hidden) && reachable(r.page_id);
+        });
         const name = nameFor(str(data.headline).trim() || `Formular – ${b.name}`, b.name);
         const forms = assign(name, used, { data: used ? data : null, translations: used ? translations : {} }, { data, translations });
         const nextTr: Record<string, Data> = {};

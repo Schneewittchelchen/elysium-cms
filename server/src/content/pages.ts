@@ -354,7 +354,9 @@ export class PageService {
       const page = this.require(id);
       const ids = this.subtreeIds(id);
       const removed = ids.map((x) => this.get(x)!).filter(Boolean);
-      this.db.prepare('DELETE FROM pages WHERE id = ?').run(id);
+      // Von unten nach oben: MySQL löst höchstens 15 Ebenen auf einmal auf
+      const remove = this.db.prepare('DELETE FROM pages WHERE id = ?');
+      for (const x of [...ids].reverse()) remove.run(x);
       this.resequence(this.siblingIds(page.parentId));
       return removed;
     })();
