@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { PhFileText, PhGlobeSimple, PhProhibit } from '@phosphor-icons/vue';
+import { PhEnvelopeSimple, PhFileText, PhGlobeSimple, PhPhone, PhProhibit } from '@phosphor-icons/vue';
+import { addressInput, kindOf, shownAddress, toAddress, type AddressKind } from '../../lib/links';
 import PageSelect from '../PageSelect.vue';
 
 type LinkValue = { type: 'page'; pageId: number | null; newTab?: boolean } | { type: 'url'; url: string; newTab?: boolean } | null;
@@ -9,12 +10,15 @@ const props = defineProps<{ modelValue: unknown }>();
 const emit = defineEmits<{ 'update:modelValue': [value: LinkValue] }>();
 
 const link = computed(() => (props.modelValue && typeof props.modelValue === 'object' ? (props.modelValue as LinkValue) : null));
-const mode = computed(() => link.value?.type ?? 'none');
+const address = computed(() => (link.value?.type === 'url' ? kindOf(link.value.url) : 'url'));
+const mode = computed(() => (link.value?.type === 'url' ? address.value : (link.value?.type ?? 'none')));
 
-function setMode(next: 'page' | 'url' | 'none') {
+function setMode(next: 'page' | AddressKind | 'none') {
+  if (next === mode.value) return;
   if (next === 'none') emit('update:modelValue', null);
   else if (next === 'page') emit('update:modelValue', { type: 'page', pageId: null, newTab: link.value?.newTab ?? false });
-  else emit('update:modelValue', { type: 'url', url: '', newTab: link.value?.newTab ?? false });
+  // Ein neuer Tab ergibt nur bei Webadressen einen Sinn
+  else emit('update:modelValue', { type: 'url', url: toAddress(next, ''), newTab: next === 'url' && (link.value?.newTab ?? false) });
 }
 
 function patch(p: Record<string, unknown>) {
@@ -25,17 +29,19 @@ const modes = [
   { value: 'none' as const, label: 'Kein Link', icon: PhProhibit },
   { value: 'page' as const, label: 'Seite', icon: PhFileText },
   { value: 'url' as const, label: 'URL', icon: PhGlobeSimple },
+  { value: 'email' as const, label: 'E-Mail', icon: PhEnvelopeSimple },
+  { value: 'phone' as const, label: 'Telefon', icon: PhPhone },
 ];
 </script>
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="seg">
+    <div class="seg h-auto flex-wrap">
       <button
         v-for="m in modes"
         :key="m.value"
         type="button"
-        class="seg-item"
+        class="seg-item h-8"
         :aria-pressed="mode === m.value"
         @click="setMode(m.value)"
       >
@@ -48,11 +54,13 @@ const modes = [
       <input
         v-else
         class="input input-mono max-w-[420px] flex-1"
-        placeholder="https://example.com"
-        :value="link.url"
-        @input="patch({ url: ($event.target as HTMLInputElement).value })"
+        :type="addressInput[address].type"
+        :placeholder="addressInput[address].placeholder"
+        :value="shownAddress(link.url)"
+        @change="patch({ url: toAddress(address, ($event.target as HTMLInputElement).value) })"
+        @input="patch({ url: (address === 'url' ? '' : address === 'email' ? 'mailto:' : 'tel:') + ($event.target as HTMLInputElement).value })"
       />
-      <label class="inline-flex items-center gap-2 text-[14px] text-ink-2">
+      <label v-if="link.type === 'page' || address === 'url'" class="inline-flex items-center gap-2 text-[14px] text-ink-2">
         <input type="checkbox" class="size-[15px] accent-brand" :checked="link.newTab" @change="patch({ newTab: ($event.target as HTMLInputElement).checked })" />
         In neuem Tab
       </label>

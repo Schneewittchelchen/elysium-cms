@@ -164,5 +164,9 @@
  "Passwort fehlt": "Falta la contraseña",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Esta persona ya tiene contraseña: envíale un enlace para restablecerla.",
  "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Esta persona aún no ha aceptado la invitación: vuelve a enviársela.",
- "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "El servidor de correo no ofrece cifrado STARTTLS: revisa el cifrado y el puerto (TLS suele ir en el puerto 465, STARTTLS en el 587)."
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "El servidor de correo no ofrece cifrado STARTTLS: revisa el cifrado y el puerto (TLS suele ir en el puerto 465, STARTTLS en el 587).",
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Número de teléfono: solo cifras, +, espacios, paréntesis, / y -",
+ "E-Mail-Adresse ohne Leerzeichen angeben": "Escribe la dirección de correo sin espacios",
+ "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "Un valor es demasiado largo para la base de datos, por ejemplo la dirección de una página muy anidada. No se ha cambiado nada.",
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "La base de datos no está disponible en este momento. Inténtalo de nuevo en un momento."
 }

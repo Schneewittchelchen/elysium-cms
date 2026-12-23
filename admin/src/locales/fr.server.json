@@ -164,5 +164,9 @@
  "Passwort fehlt": "Mot de passe manquant",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Cette personne a déjà un mot de passe – envoyez-lui plutôt un lien de réinitialisation.",
  "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Cette personne n’a pas encore accepté l’invitation – renvoyez-lui plutôt l’invitation.",
- "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "Le serveur de messagerie ne propose pas le chiffrement STARTTLS – vérifiez le chiffrement et le port (TLS généralement port 465, STARTTLS généralement 587)."
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "Le serveur de messagerie ne propose pas le chiffrement STARTTLS – vérifiez le chiffrement et le port (TLS généralement port 465, STARTTLS généralement 587).",
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Numéro de téléphone : uniquement chiffres, +, espaces, parenthèses, / et -",
+ "E-Mail-Adresse ohne Leerzeichen angeben": "Saisissez l’adresse e-mail sans espaces",
+ "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "Une valeur est trop longue pour la base de données, par exemple l’adresse d’une page très imbriquée. Rien n’a été modifié.",
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "La base de données est actuellement inaccessible. Veuillez réessayer dans un instant."
 }

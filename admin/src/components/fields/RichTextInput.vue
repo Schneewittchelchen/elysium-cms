@@ -19,8 +19,9 @@ import {
   PhCheck,
   PhLinkBreak,
   PhFileText,
-  PhGlobeSimple,
+  PhGlobeSimple, PhEnvelopeSimple, PhPhone,
 } from '@phosphor-icons/vue';
+import { addressInput, kindOf, shownAddress, toAddress, type AddressKind } from '../../lib/links';
 import PageSelect from '../PageSelect.vue';
 import { loadPages, pageStore } from '../../lib/stores';
 
@@ -80,7 +81,7 @@ onBeforeUnmount(() => headerObserver?.disconnect());
 
 // Link-Eingabe inline statt Browser-Prompt: eine Seite aus dem Seitenbaum oder eine Adresse – wie beim Feld „Link“
 const linkOpen = ref(false);
-const linkMode = ref<'page' | 'url'>('page');
+const linkMode = ref<'page' | AddressKind>('page');
 const linkUrl = ref('');
 const linkPageId = ref<number | null>(null);
 const linkNewTab = ref(false);
@@ -94,9 +95,9 @@ async function openLink() {
   const attrs = editor.value?.getAttributes('link') ?? {};
   const href = typeof attrs.href === 'string' ? attrs.href : '';
   const page = pageOfPath(href);
-  linkMode.value = !href || page ? 'page' : 'url';
+  linkMode.value = !href || page ? 'page' : kindOf(href);
   linkPageId.value = page?.id ?? null;
-  linkUrl.value = page ? '' : href;
+  linkUrl.value = page ? '' : shownAddress(href);
   linkNewTab.value = attrs.target === '_blank';
   linkOpen.value = true;
 }
@@ -104,13 +105,14 @@ const linkTarget = computed(() => {
   if (linkMode.value === 'page') return pageStore.pages.find((p) => p.id === linkPageId.value)?.path ?? '';
   const url = linkUrl.value.trim();
   if (!url) return '';
+  if (linkMode.value !== 'url') return toAddress(linkMode.value, url);
   return /^(https?:\/\/|mailto:|tel:|\/|#)/i.test(url) ? url : `https://${url}`;
 });
 function applyLink() {
   const href = linkTarget.value;
   const chain = editor.value!.chain().focus().extendMarkRange('link');
   if (!href) chain.unsetLink().run();
-  else chain.setLink({ href, target: linkNewTab.value ? '_blank' : null }).run();
+  else chain.setLink({ href, target: linkNewTab.value && (linkMode.value === 'page' || linkMode.value === 'url') ? '_blank' : null }).run();
   linkOpen.value = false;
 }
 function removeLink() {
@@ -124,6 +126,8 @@ function selectPage(id: number | null) {
 const linkModes = [
   { value: 'page' as const, label: 'Seite', icon: PhFileText },
   { value: 'url' as const, label: 'URL', icon: PhGlobeSimple },
+  { value: 'email' as const, label: 'E-Mail', icon: PhEnvelopeSimple },
+  { value: 'phone' as const, label: 'Telefon', icon: PhPhone },
 ];
 
 type Btn = { icon: object; label: string; run: () => void; active?: () => boolean };
@@ -176,8 +180,8 @@ const groups: Btn[][] = [
         </template>
       </div>
       <div v-if="linkOpen" class="flex flex-wrap items-center gap-2 border-b border-line bg-brand-softer px-2 py-1.5">
-        <div class="seg">
-          <button v-for="m in linkModes" :key="m.value" type="button" class="seg-item" :aria-pressed="linkMode === m.value" @click="linkMode = m.value">
+        <div class="seg h-auto flex-wrap">
+          <button v-for="m in linkModes" :key="m.value" type="button" class="seg-item h-8" :aria-pressed="linkMode === m.value" @click="linkMode = m.value">
             <component :is="m.icon" :size="14" /> {{ m.label }}
           </button>
         </div>
@@ -186,12 +190,13 @@ const groups: Btn[][] = [
           v-else
           v-model="linkUrl"
           class="input input-mono min-h-8 min-w-[min(100%,220px)] flex-1 py-1"
-          placeholder="https://example.com"
+          :type="addressInput[linkMode].type"
+          :placeholder="addressInput[linkMode].placeholder"
           autofocus
           @keydown.enter.prevent="applyLink"
           @keydown.esc="linkOpen = false"
         />
-        <label class="inline-flex items-center gap-2 text-[13px] text-ink-2">
+        <label v-if="linkMode === 'page' || linkMode === 'url'" class="inline-flex items-center gap-2 text-[13px] text-ink-2">
           <input v-model="linkNewTab" type="checkbox" class="size-[15px] accent-brand" />
           In neuem Tab
         </label>

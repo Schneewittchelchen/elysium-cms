@@ -164,5 +164,9 @@
  "Passwort fehlt": "Manca la password",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Questa persona ha già una password – inviale invece un link per reimpostarla.",
  "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Questa persona non ha ancora accettato l’invito – invialo di nuovo.",
- "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "Il server di posta non offre la crittografia STARTTLS – controlla crittografia e porta (TLS di solito porta 465, STARTTLS di solito 587)."
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "Il server di posta non offre la crittografia STARTTLS – controlla crittografia e porta (TLS di solito porta 465, STARTTLS di solito 587).",
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Numero di telefono: solo cifre, +, spazi, parentesi, / e -",
+ "E-Mail-Adresse ohne Leerzeichen angeben": "Inserisci l’indirizzo e-mail senza spazi",
+ "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "Un valore è troppo lungo per il database, ad esempio l’indirizzo di una pagina molto annidata. Non è stato modificato nulla.",
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "Il database non è raggiungibile in questo momento. Riprova tra poco."
 }

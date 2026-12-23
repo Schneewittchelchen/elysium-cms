@@ -164,5 +164,9 @@
  "Passwort fehlt": "Wachtwoord ontbreekt",
  "Diese Person hat schon ein Passwort – sende ihr stattdessen einen Link zum Zurücksetzen.": "Deze persoon heeft al een wachtwoord – stuur in plaats daarvan een link om het opnieuw in te stellen.",
  "Diese Person hat die Einladung noch nicht angenommen – sende ihr stattdessen die Einladung erneut.": "Deze persoon heeft de uitnodiging nog niet geaccepteerd – stuur de uitnodiging in plaats daarvan opnieuw.",
- "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "De mailserver biedt geen STARTTLS-versleuteling aan – controleer versleuteling en poort (TLS meestal poort 465, STARTTLS meestal 587)."
+ "Der Mail-Server bietet keine Verschlüsselung per STARTTLS an – Verschlüsselung und Port prüfen (TLS meist Port 465, STARTTLS meist 587).": "De mailserver biedt geen STARTTLS-versleuteling aan – controleer versleuteling en poort (TLS meestal poort 465, STARTTLS meestal 587).",
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Telefoonnummer: alleen cijfers, +, spaties, haakjes, / en -",
+ "E-Mail-Adresse ohne Leerzeichen angeben": "Vul het e-mailadres in zonder spaties",
+ "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "Een waarde is te lang voor de database, bijvoorbeeld het adres van een zeer diep geneste pagina. Er is niets gewijzigd.",
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "De database is op dit moment niet bereikbaar. Probeer het zo meteen opnieuw."
 }

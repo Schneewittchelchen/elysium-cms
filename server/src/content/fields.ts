@@ -265,8 +265,8 @@ function normalizeValue(
         return { type: 'page', pageId: id, newTab } satisfies LinkValue;
       }
       if (v.type === 'url') {
-        if (typeof v.url !== 'string' || v.url.trim() === '') return f.required ? fail(REQUIRED, null) : null;
-        if (!isSafeUrl(v.url)) return fail('URL muss mit http(s)://, mailto:, tel: oder / beginnen', null);
+        if (typeof v.url !== 'string' || /^(mailto:|tel:)?$/i.test(v.url.trim())) return f.required ? fail(REQUIRED, null) : null;
+        if (!isSafeUrl(v.url)) return fail(/^tel:/i.test(v.url) ? 'Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -' : /^mailto:/i.test(v.url) ? 'E-Mail-Adresse ohne Leerzeichen angeben' : 'URL muss mit http(s)://, mailto:, tel: oder / beginnen', null);
         return { type: 'url', url: v.url.trim(), newTab } satisfies LinkValue;
       }
       return fail('Ungültiger Link', null);

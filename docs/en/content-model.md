@@ -109,7 +109,7 @@ Options per field:
 | `allowedTypes`, `maxItems` | `blocks` | Which content types may be nested (empty = all) and how many |
 | `recordType`, `multiple`, `maxItems` | `record` | Which record type is referenced, one or several (at most 100 by default) |
 
-Link fields accept addresses that start with `http://`, `https://`, `mailto:`, `tel:` or `/`. Unknown keys in submitted data are dropped.
+In the admin, a link leads to a page, a web address, an **email address** or a **phone number**; the last two are stored as `mailto:` and `tel:` addresses, so every frontend handles them. Link fields accept addresses that start with `http://`, `https://`, `mailto:`, `tel:` or `/`. Unknown keys in submitted data are dropped.
 
 ### Nested elements
 
