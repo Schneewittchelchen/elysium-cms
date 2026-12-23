@@ -38,6 +38,8 @@ const MAX_IMAGES = 3;
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
+export type EditorActions = ReturnType<typeof registerEditorActions>;
+
 export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
   const { content } = ctx;
 
