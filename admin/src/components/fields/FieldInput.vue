@@ -122,7 +122,7 @@ function toggleOption(v: string) {
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value || null)"
     />
 
-    <LinkInput v-else-if="field.type === 'link'" v-model="value" />
+    <LinkInput v-else-if="field.type === 'link'" v-model="value" :required="field.required" />
 
     <MediaInput v-else-if="field.type === 'media'" v-model="value" :invalid="!!error" />
 

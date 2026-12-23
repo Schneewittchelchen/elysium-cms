@@ -1,22 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { PhEnvelopeSimple, PhFileText, PhGlobeSimple, PhPhone, PhProhibit } from '@phosphor-icons/vue';
+import { PhEnvelopeSimple, PhFileText, PhGlobeSimple, PhLinkBreak, PhPhone } from '@phosphor-icons/vue';
 import { addressInput, kindOf, shownAddress, toAddress, type AddressKind } from '../../lib/links';
 import PageSelect from '../PageSelect.vue';
 
 type LinkValue = { type: 'page'; pageId: number | null; newTab?: boolean } | { type: 'url'; url: string; newTab?: boolean } | null;
 
-const props = defineProps<{ modelValue: unknown }>();
+const props = defineProps<{ modelValue: unknown; required?: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [value: LinkValue] }>();
 
 const link = computed(() => (props.modelValue && typeof props.modelValue === 'object' ? (props.modelValue as LinkValue) : null));
 const address = computed(() => (link.value?.type === 'url' ? kindOf(link.value.url) : 'url'));
 const mode = computed(() => (link.value?.type === 'url' ? address.value : (link.value?.type ?? 'none')));
 
-function setMode(next: 'page' | AddressKind | 'none') {
+function setMode(next: 'page' | AddressKind) {
   if (next === mode.value) return;
-  if (next === 'none') emit('update:modelValue', null);
-  else if (next === 'page') emit('update:modelValue', { type: 'page', pageId: null, newTab: link.value?.newTab ?? false });
+  if (next === 'page') emit('update:modelValue', { type: 'page', pageId: null, newTab: link.value?.newTab ?? false });
   // Ein neuer Tab ergibt nur bei Webadressen einen Sinn
   else emit('update:modelValue', { type: 'url', url: toAddress(next, ''), newTab: next === 'url' && (link.value?.newTab ?? false) });
 }
@@ -36,7 +35,6 @@ function tidy() {
 }
 
 const modes = [
-  { value: 'none' as const, label: 'Kein Link', icon: PhProhibit },
   { value: 'page' as const, label: 'Seite', icon: PhFileText },
   { value: 'url' as const, label: 'URL', icon: PhGlobeSimple },
   { value: 'email' as const, label: 'E-Mail', icon: PhEnvelopeSimple },
@@ -74,6 +72,7 @@ const modes = [
         <input type="checkbox" class="size-[15px] accent-brand" :checked="link.newTab" @change="patch({ newTab: ($event.target as HTMLInputElement).checked })" />
         In neuem Tab
       </label>
+      <button v-if="!required" type="button" class="icon-btn" title="Link entfernen" @click="emit('update:modelValue', null)"><PhLinkBreak :size="16" /></button>
     </div>
   </div>
 </template>
