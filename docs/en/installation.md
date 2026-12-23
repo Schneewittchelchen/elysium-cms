@@ -8,7 +8,7 @@ updated: 2026-12-17
 
 - **Node.js 22** or newer – or **Docker** instead.
 - macOS, Linux or Windows.
-- No database server. Elysium CMS stores everything in SQLite, a single file in the `data/` folder.
+- No database server. Elysium CMS stores everything in SQLite, a single file in the `data/` folder. [MySQL or MariaDB](database.md) is optional.
 - For the installer: npm (it comes with Node.js) and an internet connection.
 
 There are three ways to install:

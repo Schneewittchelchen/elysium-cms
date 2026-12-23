@@ -187,7 +187,7 @@ Details: [Extensions](extensions.md) and [Forms](forms.md)
 
 Details: [Running in production](production.md), [Updating](updating.md), [Backups](backups.md) and [Security](security.md)
 
-- **One Node.js process** with SQLite – no database server, no cloud service.
+- **One Node.js process** with SQLite – no database server, no cloud service. If you prefer, [MySQL or MariaDB](database.md).
 - **Installation** with `npx`, as a Docker image (amd64 and arm64) or from the repository; also unattended with a config file.
 - **One-click updates:** each release is verified, tried on a copy of your data and backed up first; if it does not come up, the previous version returns.
 - **Update notice:** **Settings** shows a dot when a new version is out; Elysium CMS looks on GitHub at most once a day, and `ELYSIUM_UPDATE_CHECK=false` turns that off.
@@ -230,6 +230,6 @@ Details: [Email](email.md)
 - **Multilingual records:** records have one language for now.
 - **Approval workflow:** there is no review step between editing and publishing; the permission to publish decides.
 - **Several sites per installation:** one installation serves one website (with any number of environments and languages).
-- **Other databases:** Elysium CMS runs on SQLite only.
+- **Other databases:** besides SQLite, Elysium CMS runs on [MySQL and MariaDB](database.md) – not on PostgreSQL or others.
 - **Serverless hosting:** the CMS needs a process that keeps running and a persistent disk; your website itself can be hosted anywhere.
 - **SVG uploads:** blocked on purpose; use PNG or WebP.

@@ -308,7 +308,7 @@ describe('Vorlagen und globale Blöcke über Seitenbereiche hinweg (AUTH-3, CONT
     await api('POST', '/api/admin/blocks', { name: 'Block B', elementId: el.id });
     // Admin speichert eine Vorlage aus A, deren Element auf den Block zeigt (Inhalt der Vorlage: harmlos)
     const own = await textEl(a.id, 'harmlos');
-    t.ctx.db.prepare("UPDATE content_elements SET settings = json_set(settings, '$.blockId', 1) WHERE id = ?").run(own.id);
+    t.ctx.db.prepare("UPDATE content_elements SET settings = '{\"blockId\":1}' WHERE id = ?").run(own.id);
     const tpl = (await api('POST', '/api/admin/templates', { name: 'Mit Block', pageId: a.id, elementIds: [own.id] })).json() as { id: number };
     await api('DELETE', `/api/admin/elements/${own.id}`);
     const ins = await api('POST', `/api/admin/pages/${a.id}/elements/from-template`, { templateId: tpl.id }, editor.token);

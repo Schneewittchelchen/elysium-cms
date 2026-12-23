@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { connectMysql, type DatabaseSettings } from '../db/mysql/open';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DB } from '../db/connection';
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors';
@@ -51,6 +52,8 @@ interface Paths {
   dataDir: string;
   dbFile: string;
   uploadsDir: string;
+  /** MySQL/MariaDB statt SQLite */
+  database?: DatabaseSettings;
 }
 
 const backupsDir = (p: Paths) => path.join(p.dataDir, 'backups');
@@ -108,27 +111,8 @@ function freeName(base: string): string {
   return file;
 }
 
-/**
- * Sicherung zurückspielen – nur bei gestopptem Server (CLI, prüft das vorher). Der bisherige Stand der Datenbank
- * bleibt als Datei daneben erhalten; fehlende Dateien kommen zurück, neuere bleiben liegen.
- *
- * Danach sind alle abgemeldet (Sitzungen aus der Zeit der Sicherung gelten nicht wieder), und die zwischengespeicherten
- * Bildgrößen werden neu berechnet (Fokuspunkte können sich geändert haben).
- */
-export function restoreBackup(p: Paths, name: string): { pages: number; filesRestored: number; previous: string | null } {
-  if (!NAME.test(name)) throw new Error('Unbekannte Sicherung. `npm run cli -- backups` zeigt, welche es gibt.');
-  const dir = path.join(backupsDir(p), name);
-  const source = path.join(dir, 'elysium.sqlite');
-  if (!fs.existsSync(source)) throw new Error(`Die Sicherung ${name} gibt es nicht.`);
-  // Dateien, die schon beim Anlegen fehlten, stehen in backup.json – nur ihr Fehlen ist in Ordnung
-  let known: string[] = [];
-  try {
-    known = ((JSON.parse(fs.readFileSync(path.join(dir, 'backup.json'), 'utf8')) as BackupInfo).missing ?? []).map((m) => m.filename);
-  } catch {
-    /* ältere oder unvollständige Angaben: alles muss da sein */
-  }
-  const { pages } = verify(source, path.join(dir, 'uploads'), (f) => known.includes(f));
-
+/** Datenbankdatei austauschen. Gibt zurück, wo der bisherige Stand liegt. */
+function restoreSqlite(p: Paths, name: string, source: string): string | null {
   let previous: string | null = null;
   if (fs.existsSync(p.dbFile)) {
     // Was nach einem unsauberen Ende (Absturz, Stromausfall) nur im Protokoll (-wal) steht, gehört zum bisherigen
@@ -185,6 +169,62 @@ export function restoreBackup(p: Paths, name: string): { pages: number; filesRes
     dropNext();
     throw err;
   }
+  return previous;
+}
+
+/** Inhalt der MySQL-Datenbank austauschen – der bisherige Stand bleibt als SQLite-Datei im Datenordner */
+function restoreMysql(p: Paths, database: DatabaseSettings, name: string, source: string): string | null {
+  fs.mkdirSync(path.dirname(p.dbFile), { recursive: true });
+  const next = `${p.dbFile}.neu`;
+  const drop = () => ['', '-wal', '-shm', '-journal'].forEach((s) => fs.rmSync(next + s, { force: true }));
+  const db = connectMysql({ database, dbFile: p.dbFile }, 'tool');
+  try {
+    drop();
+    let previous: string | null = null;
+    if (!db.empty) {
+      db.finishInterrupted();
+      previous = freeName(`${p.dbFile.replace(/\.sqlite$/, '')}.vor-${name}`);
+      db.exportSync(previous);
+    }
+    fs.copyFileSync(source, next);
+    fs.chmodSync(next, 0o600);
+    const restored = new Database(next, { fileMustExist: true });
+    try {
+      // Wer seit der Sicherung abgemeldet oder hinausgeworfen wurde, darf nicht wieder angemeldet sein
+      restored.prepare('DELETE FROM sessions').run();
+      db.replaceWith(restored);
+    } finally {
+      restored.close();
+    }
+    return previous;
+  } finally {
+    drop();
+    db.close();
+  }
+}
+
+/**
+ * Sicherung zurückspielen – nur bei gestopptem Server (CLI, prüft das vorher). Der bisherige Stand der Datenbank
+ * bleibt als Datei daneben erhalten; fehlende Dateien kommen zurück, neuere bleiben liegen.
+ *
+ * Danach sind alle abgemeldet (Sitzungen aus der Zeit der Sicherung gelten nicht wieder), und die zwischengespeicherten
+ * Bildgrößen werden neu berechnet (Fokuspunkte können sich geändert haben).
+ */
+export function restoreBackup(p: Paths, name: string): { pages: number; filesRestored: number; previous: string | null } {
+  if (!NAME.test(name)) throw new Error('Unbekannte Sicherung. `npm run cli -- backups` zeigt, welche es gibt.');
+  const dir = path.join(backupsDir(p), name);
+  const source = path.join(dir, 'elysium.sqlite');
+  if (!fs.existsSync(source)) throw new Error(`Die Sicherung ${name} gibt es nicht.`);
+  // Dateien, die schon beim Anlegen fehlten, stehen in backup.json – nur ihr Fehlen ist in Ordnung
+  let known: string[] = [];
+  try {
+    known = ((JSON.parse(fs.readFileSync(path.join(dir, 'backup.json'), 'utf8')) as BackupInfo).missing ?? []).map((m) => m.filename);
+  } catch {
+    /* ältere oder unvollständige Angaben: alles muss da sein */
+  }
+  const { pages } = verify(source, path.join(dir, 'uploads'), (f) => known.includes(f));
+
+  const previous = p.database ? restoreMysql(p, p.database, name, source) : restoreSqlite(p, name, source);
 
   fs.mkdirSync(p.uploadsDir, { recursive: true });
   let filesRestored = 0;

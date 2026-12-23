@@ -71,10 +71,9 @@ export function createLink(db: DB, userId: number, kind: LinkKind, createdBy: nu
  * zwei gleichzeitige Anfragen machen so nicht gegenseitig ihre Links ungültig, der neueste bleibt.
  */
 export function voidOlderLinks(db: DB, token: string): void {
-  db.prepare(
-    `UPDATE auth_links SET used_at = ? WHERE used_at IS NULL
-        AND EXISTS (SELECT 1 FROM auth_links n WHERE n.token_hash = ? AND n.user_id = auth_links.user_id AND n.kind = auth_links.kind AND n.id > auth_links.id)`,
-  ).run(now(), sha256(token));
+  const link = db.prepare('SELECT id, user_id, kind FROM auth_links WHERE token_hash = ?').get(sha256(token)) as { id: number; user_id: number; kind: string } | undefined;
+  if (!link) return;
+  db.prepare('UPDATE auth_links SET used_at = ? WHERE used_at IS NULL AND user_id = ? AND kind = ? AND id < ?').run(now(), link.user_id, link.kind, link.id);
 }
 
 /** Die Mail mit diesem Link ging nicht hinaus: Er verschwindet wieder, ältere Links gelten weiter */

@@ -169,7 +169,7 @@ Notes on the example:
 | `ctx.content` | Read and write content with the same checks as the admin |
 | `ctx.mail` | Send email through the email setup |
 | `ctx.post(url, body)`, `ctx.get(url)`, `ctx.request(url, options)` | Outgoing requests to addresses set in the admin |
-| `ctx.db`, `ctx.log` | The SQLite database (better-sqlite3) and the logger |
+| `ctx.db`, `ctx.log` | The database (interface of better-sqlite3, also with [MySQL and MariaDB](database.md#for-extensions)) and the logger |
 
 ### Backend areas
 

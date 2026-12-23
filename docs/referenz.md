@@ -630,7 +630,7 @@ Von Hand abgelegte Extensions sind nach dem Serverstart **deaktiviert** und werd
 | `ctx.schedule({ key, label, everyMinutes, run })` | **Regelmäßige Aufgabe** – letzter Lauf und „Jetzt ausführen“ stehen unter „Installiert“ |
 | `settings: [...]` + `ctx.settings()` | Einstellungsformular im Backend |
 | `ctx.registerPermission(key, label)` | Eigenes Recht für Rollen |
-| `ctx.db`, `ctx.log` | Datenbank (better-sqlite3) und Protokoll |
+| `ctx.db`, `ctx.log` | Datenbank (Schnittstelle von better-sqlite3, auch mit MySQL/MariaDB) und Protokoll |
 
 **Mails senden** (`ctx.mail`):
 
@@ -931,6 +931,9 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `PORT` | `4000` | Port des Servers |
 | `HOST` | `127.0.0.1` | Bind-Adresse (bewusst nur lokal – auch hinter einem Reverse Proxy auf demselben Rechner; `0.0.0.0` nur, wenn der Proxy auf einem anderen Rechner läuft) |
 | `ELYSIUM_DATA_DIR` | `./data` | SQLite-Datei + Uploads |
+| `ELYSIUM_DATABASE_URL` | – | MySQL (ab 8.0.23) oder MariaDB (ab 10.11) statt SQLite: `mysql://benutzer:passwort@rechner:3306/datenbank`. Umzug: `npm run cli -- database to-mysql` bzw. `to-sqlite`. Einzelheiten: [database.md](en/database.md) |
+| `ELYSIUM_DATABASE_SSL` | `on`, außer zu `localhost` | `off` schaltet die Verschlüsselung zum Datenbankserver ab – nur in einem abgeschotteten Netz |
+| `ELYSIUM_DATABASE_CA` | – | Zertifikat der eigenen Zertifizierungsstelle des Datenbankanbieters (Datei) |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Extension-Ordner |
 | `ELYSIUM_TRUST_PROXY` | `false` | Hinter einem Reverse Proxy auf demselben Rechner `loopback`; sonst die Adresse(n) des Proxys oder `true` (lokale/private Proxys, z. B. im Docker-Netz) |
 | `ELYSIUM_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
@@ -1135,7 +1138,7 @@ server/
     auth/               Sessions, Rechte, Guards
     extensions/         Extension-Manager + öffentliches SDK
     routes/             HTTP-Endpunkte
-    db/                 SQLite-Verbindung + Migrationen
+    db/                 Datenbank + Migrationen (mysql/: dieselbe Schnittstelle mit MySQL/MariaDB)
   test/                 API-Tests
 admin/
   src/

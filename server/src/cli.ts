@@ -15,7 +15,7 @@ import { exportContent } from './content/transfer';
 import { exportTarget, importFromCli, importOptions, inDocker, setPasswordFromCli, stripLocationsFromCli, writableDir } from './core/cli-actions';
 import Fastify from 'fastify';
 import * as p from '@clack/prompts';
-import { openDatabase } from './db/connection';
+import { openConfigured } from './db/connection';
 import { createContext, type AppContext } from './core/context';
 import { installInputSchema, performInstall, type InstallInput } from './core/install';
 import { emailSchema, passwordSchema } from './routes/helpers';
@@ -24,13 +24,14 @@ import { destroyUserSessions, revokeUserTokens } from './auth/session';
 import { now } from './db/connection';
 import { listBackups } from './core/backups';
 import { restoreCommand } from './core/restore-cli';
+import { databaseCommand } from './core/database-cli';
 import { updateCommand } from './core/update-cli';
 
 const [command = 'help', ...args] = process.argv.slice(2);
 const config = loadConfig();
 
 function context(): AppContext {
-  const db = openDatabase(config.dbFile);
+  const db = openConfigured(config);
   return createContext(db, config, Fastify({ logger: { level: 'warn' } }).log);
 }
 
@@ -256,6 +257,14 @@ async function restoreCmd() {
   });
 }
 
+/** database [to-mysql | to-sqlite] [--yes] – siehe core/database-cli.ts */
+async function databaseCmd() {
+  process.exitCode = await databaseCommand(args, {
+    config,
+    confirm: process.stdin.isTTY ? async (message) => bail(await p.confirm({ message, initialValue: false })) : null,
+  });
+}
+
 /** update [--check | --rollback] [--yes] – siehe core/update-cli.ts */
 async function updateCmd() {
   process.exitCode = await updateCommand(args, {
@@ -285,6 +294,9 @@ function help() {
   npm run cli -- restore <name> [--yes]   Sicherung zurückspielen (nur bei gestopptem Server;
                                     --force: auch wenn unter der Adresse etwas antwortet)
   npm run cli -- status             Zustand anzeigen
+  npm run cli -- database           Zeigt, welche Datenbank benutzt wird (SQLite, MySQL oder MariaDB)
+  npm run cli -- database to-mysql [--yes]    Inhalte von SQLite nach MySQL/MariaDB übertragen (Server vorher beenden)
+  npm run cli -- database to-sqlite [--yes]   … und zurück; die Quelle bleibt jeweils unverändert
   npm run cli -- update --check     Nachsehen, ob es eine neue Version gibt
   npm run cli -- update             Neue Version vorbereiten und prüfen (Server vorher beenden),
                                     danach npm start: setzt sie ein, prüft sie, holt sonst die bisherige zurück
@@ -304,6 +316,7 @@ const commands: Record<string, () => unknown> = {
   'strip-locations': stripLocationsCmd,
   backups: backupsCmd,
   restore: restoreCmd,
+  database: databaseCmd,
   status,
   update: updateCmd,
   help,

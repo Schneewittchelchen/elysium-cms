@@ -9,7 +9,8 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { ZodError } from 'zod';
 import type { AppConfig } from './config';
-import { openDatabase } from './db/connection';
+import { openConfigured } from './db/connection';
+import { DatabaseUnavailable } from './db/mysql/bridge';
 import { createContext, type AppContext } from './core/context';
 import { HttpError, frameworkMessage, unauthorized } from './lib/errors';
 import { resolveSession } from './auth/session';
@@ -142,7 +143,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   };
   const app: FastifyInstance = Fastify(serverOptions);
 
-  const db = openDatabase(config.dbFile);
+  const db = openConfigured(config, 'server');
   /** Für das Update: sauber herunterfahren und mit dem Neustart-Code enden (hängt etwas, nach 5 s trotzdem) */
   const exitForUpdate = (code: number) => {
     setTimeout(() => process.exit(code), 5_000).unref();
@@ -322,6 +323,10 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
     if (e.statusCode && e.statusCode < 500) {
       const message = e.statusCode === 429 ? 'Zu viele Anfragen. Bitte warte einen Moment.' : frameworkMessage(e);
       return reply.code(e.statusCode).send({ error: e.code ?? 'ERROR', message });
+    }
+    if (err instanceof DatabaseUnavailable) {
+      req.log.error({ reason: err.message }, 'Datenbank nicht erreichbar');
+      return reply.code(503).header('retry-after', '5').send({ error: 'DATABASE_UNAVAILABLE', message: 'Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.' });
     }
     req.log.error(err);
     return reply.code(500).send({ error: 'INTERNAL', message: 'Interner Serverfehler.' });

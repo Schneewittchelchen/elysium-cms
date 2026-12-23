@@ -308,7 +308,9 @@ export class MediaService {
       const ids = this.folderSubtree(id);
       const marks = ids.map(() => '?').join(',');
       const moved = this.db.prepare(`UPDATE media SET folder_id = ? WHERE folder_id IN (${marks})`).run(folder.parentId, ...ids).changes;
-      this.db.prepare(`DELETE FROM media_folders WHERE id IN (${marks})`).run(...ids);
+      // Von unten nach oben: MySQL löst höchstens 15 Ebenen auf einmal auf
+      const remove = this.db.prepare('DELETE FROM media_folders WHERE id = ?');
+      for (const x of [...ids].reverse()) remove.run(x);
       return { folder, moved };
     })();
   }

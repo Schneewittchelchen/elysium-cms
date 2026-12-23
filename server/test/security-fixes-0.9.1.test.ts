@@ -7,7 +7,7 @@ import aiPages, { setModelRequestForTests } from '../../extensions/ai-pages/inde
 import { restoreBackup } from '../src/core/backups';
 import { openDatabase } from '../src/db/connection';
 import { migrate } from '../src/db/migrations';
-import { ADMIN, createTestApp, type TestApp } from './helpers';
+import { ADMIN, createTestApp, onMysql, type TestApp } from './helpers';
 
 /** Prüfrunde vor 0.9.1 */
 let t: TestApp;
@@ -252,7 +252,7 @@ describe('Datenbank-Kopien und Zurückspielen', () => {
     for (const f of copies) expect((fs.statSync(path.join(dir, f)).mode & 0o777).toString(8), f).toBe('600');
   });
 
-  it('bricht das Zurückspielen ab, bleibt die laufende Datenbank unversehrt', async () => {
+  it.skipIf(onMysql)('bricht das Zurückspielen ab, bleibt die laufende Datenbank unversehrt', async () => {
     const dir = tmp();
     t = await createTestApp({ config: { dataDir: dir, dbFile: path.join(dir, 'elysium.sqlite'), uploadsDir: path.join(dir, 'uploads') } });
     const backup = await t.ctx.backups.create('manual');

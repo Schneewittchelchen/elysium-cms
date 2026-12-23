@@ -784,7 +784,9 @@ describe('Probelauf mit echtem Server', () => {
     };
     const trial = vi.fn(runTrialServer);
     const { exit, updates } = await setup({ runner: { install, trial } });
-    const before = fs.statSync(t!.ctx.config.dbFile).mtimeMs;
+    // Der Probelauf darf nie an die echte MySQL-Datenbank – hier zeigt sie ins Leere, der Probelauf liefe damit nicht an
+    vi.stubEnv('ELYSIUM_DATABASE_URL', 'mysql://niemand:nichts@127.0.0.1:1/echt');
+    cleanups.push(() => void vi.unstubAllEnvs());
     expect((await start()).statusCode).toBe(202);
     const p = await settle(exit);
     expect(p.error).toBeNull();
@@ -798,8 +800,7 @@ describe('Probelauf mit echtem Server', () => {
     // Verknüpfung zum node_modules der eigenen Extension ist nach dem Probelauf wieder weg
     const staged = readJson(path.join(updates, 'handover.json')).staged as string;
     expect(fs.lstatSync(path.join(staged, 'extensions/own/node_modules'), { throwIfNoEntry: false })).toBeUndefined();
-    // Die echte Datenbank hat der Probelauf nicht angefasst (nur die Sicherung liest sie)
-    expect(fs.statSync(t!.ctx.config.dbFile).mtimeMs).toBeGreaterThanOrEqual(before);
+    expect(opts.env.ELYSIUM_DATABASE_URL).toBeUndefined();
     expect(fs.readdirSync(path.join(t!.ctx.config.dataDir)).filter((f) => f.endsWith('.bak.sqlite'))).toEqual([]);
   }, 120_000);
 });

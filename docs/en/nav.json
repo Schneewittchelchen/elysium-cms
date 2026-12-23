@@ -43,6 +43,7 @@
     "title": "Run it",
     "pages": [
       "production",
+      "database",
       "email",
       "updating",
       "backups",

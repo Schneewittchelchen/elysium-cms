@@ -601,6 +601,9 @@ const migrations: Migration[] = [
   },
 ];
 
+/** Neueste Version, die dieser Stand kennt */
+export const latestVersion = () => Math.max(...migrations.map((m) => m.version));
+
 /** Vor einem Tabellenumbau eine vollständige Kopie der Datenbank ablegen (nur wenn schon Daten da sind). */
 function backupBefore(db: Database.Database, version: number) {
   if (!db.name || db.name === ':memory:' || db.memory) return;

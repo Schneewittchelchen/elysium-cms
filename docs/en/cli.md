@@ -1,7 +1,7 @@
 ---
 title: CLI reference
 description: Every command of the Elysium CMS command line – installation, users, passwords, backups, restore, export, import and updates.
-updated: 2026-12-11
+updated: 2026-12-23
 ---
 
 Elysium CMS comes with a command line tool for everything you may need without a browser: setting up, getting back into a locked account, backups and updates. Run it in the project folder:
@@ -27,6 +27,8 @@ The `--` separates the options of the command from those of npm. The tool reads 
 | `backups` | List the backups |
 | `restore <name> [--yes] [--force]` | Restore a backup (only with the server stopped) |
 | `strip-locations` | Remove GPS location data from images uploaded before version 0.6.1 |
+| `database` | Show which database is in use: SQLite, MySQL or MariaDB |
+| `database to-mysql [--yes]`, `database to-sqlite [--yes]` | Move all content to the other [database](database.md#move-your-content) (server stopped) |
 | `status` | Show the state of the installation |
 | `update --check` | Check whether there is a new version |
 | `update [--yes]` | Prepare an update (server stopped); `npm start` then completes it |

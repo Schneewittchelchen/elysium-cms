@@ -32,3 +32,34 @@ jobs:
         run: npm test
       - name: Typen prüfen
         run: npm run typecheck
+
+  # Dieselben Tests mit den anderen Datenbanken – je die älteste unterstützte und eine aktuelle Version
+  database:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['mysql:8.0', 'mysql:8.4', 'mariadb:10.11', 'mariadb:11.8']
+    services:
+      database:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MARIADB_ROOT_PASSWORD: test
+        ports: ['3306:3306']
+        options: --tmpfs /var/lib/mysql
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Abhängigkeiten installieren
+        run: npm ci
+      - name: Auf die Datenbank warten
+        run: for i in $(seq 60); do mysqladmin ping -h127.0.0.1 -uroot -ptest --silent && exit 0; sleep 2; done; exit 1
+      - name: Tests
+        run: npm test
+        env:
+          ELYSIUM_TEST_DATABASE_URL: mysql://root:test@127.0.0.1:3306

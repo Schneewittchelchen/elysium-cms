@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Fastify from 'fastify';
 import type { AppConfig } from '../config';
-import { openDatabase } from '../db/connection';
+import { openConfigured } from '../db/connection';
 import { HttpError } from '../lib/errors';
 import { serverUrl } from '../../launcher.mjs';
 import { createContext, type AppContext } from './context';
@@ -117,7 +117,7 @@ const logFileOf = (config: AppConfig) => path.join(config.dataDir, 'update-cli.l
 function defaultOpen(config: AppConfig, runner: Partial<UpdateRunnerOptions>): AppContext {
   fs.mkdirSync(config.dataDir, { recursive: true });
   const log = Fastify({ logger: { level: 'info', file: logFileOf(config) } }).log;
-  return createContext(openDatabase(config.dbFile), config, log, { updateRunner: runner });
+  return createContext(openConfigured(config), config, log, { updateRunner: runner });
 }
 
 export async function updateCommand(args: string[], opts: UpdateCliOptions): Promise<number> {

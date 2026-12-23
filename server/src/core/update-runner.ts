@@ -1045,7 +1045,7 @@ export class UpdateRunner {
 
   /**
    * Umgebung des Probelaufs: wie die des laufenden Servers (der die .env schon geladen hat), aber mit eigenem
-   * Datenordner, ohne .env (die würde sonst den echten Datenordner nennen), ohne Wächter und ohne Update-Prüfung.
+   * Datenordner, nie mit der echten MySQL-Datenbank (die Kopie ist immer SQLite), ohne .env (die würde sonst den echten Datenordner nennen), ohne Wächter und ohne Update-Prüfung.
    */
   private trialEnv(dataDir: string, extensionsDir: string): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = {
@@ -1059,7 +1059,7 @@ export class UpdateRunner {
       ELYSIUM_UPDATE_CHECK: 'false',
     };
     for (const key of Object.keys(env)) {
-      if (/^(ELYSIUM|MEDIEND)_(LAUNCHER|LAUNCHER_VERSION|UPDATE_FEED)$/.test(key) || /^MEDIEND_(DATA_DIR|EXTENSIONS_DIR|TRIAL|SKIP_ENV_FILE|UPDATE_CHECK)$/.test(key)) delete env[key];
+      if (/^(ELYSIUM|MEDIEND)_(LAUNCHER|LAUNCHER_VERSION|UPDATE_FEED|DATABASE_URL|DATABASE_SSL|DATABASE_CA)$/.test(key) || /^MEDIEND_(DATA_DIR|EXTENSIONS_DIR|TRIAL|SKIP_ENV_FILE|UPDATE_CHECK)$/.test(key)) delete env[key];
     }
     return env;
   }

@@ -1,7 +1,7 @@
 ---
 title: Environment variables
 description: Every environment variable Elysium CMS, its launcher, the installer and the Docker image read – with default and meaning.
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 Elysium CMS reads its settings from environment variables. They can also live in a `.env` file in the project folder; it is loaded on every start, by the server, the launcher and the command line tool. Variables already set in the environment win over `.env`.
@@ -42,6 +42,9 @@ Restart Elysium CMS after changing a variable.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ELYSIUM_DATA_DIR` | `./data` | Folder for the database (`elysium.sqlite`), uploads, backups and update files. A relative path is resolved from the `server` folder |
+| `ELYSIUM_DATABASE_URL` | – | Use MySQL or MariaDB instead of SQLite: `mysql://user:password@host:3306/database`. See [Database](database.md) |
+| `ELYSIUM_DATABASE_SSL` | `on`, except to `localhost` | `off` turns off encryption to the database server – only in a closed network |
+| `ELYSIUM_DATABASE_CA` | – | File with the certificate of your database provider's own certificate authority |
 
 Backups always go to `backups/` inside this folder. How many are kept and whether the daily backup runs is set in the admin; see [Backups](backups.md).
 

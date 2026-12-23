@@ -3,7 +3,8 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTestApp, type TestApp } from './helpers';
+import { createTestApp, onMysql, type TestApp } from './helpers';
+import { openConfigured } from '../src/db/connection';
 import { restoreBackup, type BackupInfo } from '../src/core/backups';
 import { HttpError } from '../src/lib/errors';
 import { RESTORE_MESSAGES, restoreCommand } from '../src/core/restore-cli';
@@ -146,7 +147,7 @@ describe('Zurückspielen', () => {
   it('meldet alle ab, verwirft zwischengespeicherte Bildgrößen und überschreibt keine frühere Kopie', async () => {
     const { config, name } = await stoppedWithBackup();
     const sessionsIn = (file: string) => {
-      const db = new Database(file, { readonly: true });
+      const db = onMysql && file === config.dbFile ? openConfigured(config) : new Database(file, { readonly: true });
       try {
         return (db.prepare('SELECT COUNT(*) AS c FROM sessions').get() as { c: number }).c;
       } finally {

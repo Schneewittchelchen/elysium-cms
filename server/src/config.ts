@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { MailSecurity, SmtpConfig } from './core/mail';
+import { databaseFromEnv, type DatabaseSettings } from './db/mysql/open';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(here, '..', '..');
@@ -35,6 +36,8 @@ function databaseFile(dataDir: string): string {
 export interface AppConfig {
   dataDir: string;
   dbFile: string;
+  /** MySQL/MariaDB statt SQLite (ELYSIUM_DATABASE_URL). `dbFile` benennt dann nur noch Kopien im Datenordner. */
+  database?: DatabaseSettings;
   uploadsDir: string;
   extensionsDir: string;
   adminDistDir: string;
@@ -140,6 +143,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     dataDir,
     // Bestehende Installationen von „Mediend“ behalten ihre Datenbank
     dbFile: databaseFile(dataDir),
+    database: databaseFromEnv(env),
     uploadsDir: path.join(dataDir, 'uploads'),
     extensionsDir: path.resolve(env.ELYSIUM_EXTENSIONS_DIR ?? path.join(ROOT_DIR, 'extensions')),
     adminDistDir: path.join(ROOT_DIR, 'admin', 'dist'),

@@ -1,3 +1,4 @@
+import { databaseInfo } from '../db/connection';
 import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -38,10 +39,10 @@ export async function installRoutes(app: FastifyInstance, ctx: AppContext) {
     const { token } = tokenSchema.parse(req.body);
     assertToken(token);
     const major = Number(process.versions.node.split('.')[0]);
-    const sqliteVersion = (ctx.db.prepare('SELECT sqlite_version() AS v').get() as { v: string }).v;
+    const database = databaseInfo(ctx.db);
     const checks = [
       { key: 'node', label: 'Node.js ≥ 22', ok: major >= 22, detail: `v${process.versions.node}` },
-      { key: 'sqlite', label: 'SQLite', ok: true, detail: `v${sqliteVersion}` },
+      { key: 'sqlite', label: database.name, ok: true, detail: `v${database.version}` },
       { key: 'data', label: 'Datenverzeichnis beschreibbar', ok: writable(ctx.config.dataDir), detail: ctx.config.dataDir },
       { key: 'uploads', label: 'Upload-Verzeichnis beschreibbar', ok: writable(ctx.config.uploadsDir), detail: ctx.config.uploadsDir },
       {
