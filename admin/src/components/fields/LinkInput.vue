@@ -25,6 +25,16 @@ function patch(p: Record<string, unknown>) {
   emit('update:modelValue', { ...(link.value as object), ...p } as LinkValue);
 }
 
+/**
+ * Beim Verlassen des Felds aufräumen (Leerzeichen, „(0)“). Maßgeblich ist der jetzige Wert, nicht das Eingabefeld: Es meldet
+ * sich auch dann noch, wenn die Änderung gerade verworfen wurde und hier längst wieder eine Seite steht.
+ */
+function tidy() {
+  if (link.value?.type !== 'url') return;
+  const url = toAddress(address.value, shownAddress(link.value.url));
+  if (url !== link.value.url) patch({ url });
+}
+
 const modes = [
   { value: 'none' as const, label: 'Kein Link', icon: PhProhibit },
   { value: 'page' as const, label: 'Seite', icon: PhFileText },
@@ -57,7 +67,7 @@ const modes = [
         :type="addressInput[address].type"
         :placeholder="addressInput[address].placeholder"
         :value="shownAddress(link.url)"
-        @change="patch({ url: toAddress(address, ($event.target as HTMLInputElement).value) })"
+        @change="tidy"
         @input="patch({ url: (address === 'url' ? '' : address === 'email' ? 'mailto:' : 'tel:') + ($event.target as HTMLInputElement).value })"
       />
       <label v-if="link.type === 'page' || address === 'url'" class="inline-flex items-center gap-2 text-[14px] text-ink-2">
