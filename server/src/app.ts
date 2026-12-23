@@ -328,6 +328,10 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
       req.log.error({ reason: err.message }, 'Datenbank nicht erreichbar');
       return reply.code(503).header('retry-after', '5').send({ error: 'DATABASE_UNAVAILABLE', message: 'Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.' });
     }
+    if (e.code === 'SQLITE_TOOBIG') {
+      req.log.warn(err);
+      return reply.code(400).send({ error: 'TOO_LONG', message: 'Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.' });
+    }
     req.log.error(err);
     return reply.code(500).send({ error: 'INTERNAL', message: 'Interner Serverfehler.' });
   });

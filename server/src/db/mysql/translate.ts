@@ -19,6 +19,8 @@ export interface Translated {
   upsert: boolean;
   /** Namen der Parameter (:name, @name, $name) in ihrer Reihenfolge – null bei `?` */
   names: string[] | null;
+  /** ON CONFLICT(target) auf dieser Tabelle, eingefügt werden `columns` – ob MySQL dasselbe täte, prüft `database.ts` */
+  conflict?: { table: string; target: string[]; columns: string[] };
 }
 
 export class UnsupportedSql extends Error {
@@ -107,7 +109,7 @@ const KEYWORDS = new Set(
 );
 
 /** Funktionen, die in beiden dasselbe tun */
-const SAME = new Set(['COUNT', 'SUM', 'AVG', 'COALESCE', 'IFNULL', 'NULLIF', 'ABS', 'ROUND', 'REPLACE', 'INSTR', 'HEX']);
+const SAME = new Set(['COUNT', 'SUM', 'COALESCE', 'IFNULL', 'NULLIF', 'ABS', 'ROUND', 'REPLACE', 'INSTR', 'HEX']);
 
 export function translate(sql: string, columns: Columns): Translated {
   const no = (what: string): never => {
@@ -199,12 +201,17 @@ export function translate(sql: string, columns: Columns): Translated {
       case 'MAX':
       case 'MIN':
         return commas(items).length === 1 ? `${up}(${render(items)})` : `${up === 'MAX' ? 'GREATEST' : 'LEAST'}(${args().join(', ')})`;
+      case 'AVG':
+        // Sonst rundet MySQL auf vier Stellen
+        return `AVG((${one()}) + 0e0)`;
       case 'LOWER':
         return fold(one());
       case 'LENGTH':
         return `CHAR_LENGTH(${one()})`;
       case 'SUBSTR':
       case 'SUBSTRING':
+        // Ab Stelle 0 zählen beide verschieden
+        if (args()[1]?.trim() === '0') return no('substr() ab Stelle 0');
         return `SUBSTRING(${args().join(', ')})`;
       case 'TRIM':
         return `TRIM(${one()})`;
@@ -413,6 +420,7 @@ export function translate(sql: string, columns: Columns): Translated {
   // ---- Anweisung
   let items = parse(false);
   let target: string | null = null;
+  let onConflict: Translated['conflict'];
   let upsertAt = -1;
   let inValues = false;
   let tail = '';
@@ -438,7 +446,11 @@ export function translate(sql: string, columns: Columns): Translated {
     const conflict = items.findIndex((n, i) => kw(n, 'ON') && kw(items[i + 1], 'CONFLICT'));
     if (conflict >= 0) {
       const rest = items.slice(conflict + 2);
-      if (rest[0]?.k === 'group') rest.shift();
+      if (rest[0]?.k === 'group') {
+        const words = (list: Node | undefined) => (list?.k === 'group' ? commas(list.items).map((c) => (c.length === 1 && c[0]!.k === 'word' ? c[0]!.v.toLowerCase() : no('ON CONFLICT mit Ausdruck'))) : no('INSERT ohne Spaltenliste'));
+        onConflict = { table: items[2]?.k === 'word' ? items[2].v.toLowerCase() : no('ON CONFLICT'), target: words(rest[0]), columns: words(items[3]) };
+        rest.shift();
+      } else if (kw(rest[0], 'DO') && kw(rest[1], 'UPDATE')) no('ON CONFLICT DO UPDATE ohne Angabe der Spalte');
       if (kw(rest[0], 'WHERE')) no('ON CONFLICT … WHERE');
       if (!kw(rest[0], 'DO')) no('ON CONFLICT');
       items = items.slice(0, conflict);
@@ -454,14 +466,14 @@ export function translate(sql: string, columns: Columns): Translated {
         upsertAt = 0;
         inValues = false;
         tail = ` ON DUPLICATE KEY UPDATE ${render(set)}`;
-        return { sql: head + tail, ignoreDuplicate, upsert, names: names.length ? names : null };
+        return { sql: head + tail, ignoreDuplicate, upsert, names: names.length ? names : null, ...(onConflict ? { conflict: onConflict } : {}) };
       }
     }
     if (ignoreDuplicate && !(inValues && items.filter((n) => n.k === 'group').length <= 2)) no('INSERT OR IGNORE nur mit einer einzelnen Zeile');
   } else if (!kw(first, 'SELECT', 'WITH')) no('Art der Anweisung');
 
   if (names.length && positional) no('benannte und unbenannte Parameter gemischt');
-  return { sql: render(items), ignoreDuplicate, upsert, names: names.length ? names : null };
+  return { sql: render(items), ignoreDuplicate, upsert, names: names.length ? names : null, ...(onConflict ? { conflict: onConflict } : {}) };
 }
 
 /** Übersetzt einen einzelnen Ausdruck (CHECK-Bedingung) */

@@ -1,3 +1,4 @@
+import { DatabaseUnavailable } from '../db/mysql/bridge';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
@@ -93,6 +94,8 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
           if (!user) throw new Error('Das Konto, das den Termin gesetzt hat, gibt es nicht mehr oder es ist deaktiviert.');
           await publish(release, user, null);
         } catch (err) {
+          // Datenbank gerade weg: Der Termin bleibt stehen und wird gleich noch einmal versucht
+          if (err instanceof DatabaseUnavailable) throw err;
           const message = err instanceof Error ? err.message : 'Unbekannter Fehler';
           releases.markFailed(release.id, message);
           ctx.audit(null, 'release.failed', 'release', release.id, `Geplante Veröffentlichung „${release.name}“ nicht online gegangen: ${message}`);

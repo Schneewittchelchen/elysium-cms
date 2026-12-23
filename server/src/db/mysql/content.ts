@@ -16,6 +16,8 @@ export interface Sql {
   query(sql: string, params?: unknown[]): Record<string, unknown>[];
   /** Anweisung ohne Parameter und ohne Zeitlimit (Tabellen anlegen, umbenennen …) */
   text(sql: string): Record<string, unknown>[];
+  /** Alles darin läuft auf ein und derselben Verbindung – bricht sie ab, schlägt es fehl, statt auf einer neuen weiterzulaufen */
+  hold?<T>(fn: () => T): T;
 }
 
 /** Interne Tabelle: Schema (als SQLite-SQL) und der Stand eines begonnenen Austauschs */
@@ -121,27 +123,99 @@ interface Journal {
   schema: string[];
 }
 
+/** Ein begonnener Austausch ließ sich weder abschließen noch zurücknehmen – bis das gelingt, darf nichts gelesen oder geändert werden */
+export class UnfinishedReplace extends Error {}
+
+const hold = <T>(db: Sql, fn: () => T): T => (db.hold ? db.hold(fn) : fn());
+
+function withoutForeignKeys<T>(db: Sql, fn: () => T): T {
+  db.text('SET SESSION foreign_key_checks = 0');
+  try {
+    return fn();
+  } finally {
+    db.text('SET SESSION foreign_key_checks = 1');
+  }
+}
+
+/** Die Tabellen, die Elysium CMS und seine Extensions angelegt haben. Andere in derselben Datenbank gehen uns nichts an. */
+function ownTables(db: Sql): string[] {
+  const twin = new Database(':memory:');
+  try {
+    for (const sql of JSON.parse(readMeta(db, 'schema') ?? '[]') as string[]) twin.exec(sql);
+    return [...readSchema(twin).keys()];
+  } finally {
+    twin.close();
+  }
+}
+
 /** Ersetzt den gesamten Inhalt durch den einer SQLite-Datenbank */
 export function replaceContent(db: Sql, source: Database.Database) {
   const broken = source.pragma('foreign_key_check') as unknown[];
   if (broken.length) throw new Error(`In der Ausgangsdatenbank sind Verweise zwischen Tabellen verletzt (${JSON.stringify(broken.slice(0, 3))}) – nichts geändert.`);
   const schema = readSchema(source);
+  checkNames(schema.keys(), db.info);
   const columns = columnsOf(schema);
   const tag = newTag();
-  const old = tablesOf(db).filter((t) => t !== META && !SIDE.test(t));
+  const have = new Set(tablesOf(db));
+  const old = ownTables(db).filter((t) => have.has(t));
+  const foreign = [...schema.keys()].find((t) => have.has(t) && !old.includes(t));
+  if (foreign) throw new Error(`Die Tabelle „${foreign}“ in der Datenbank gehört nicht zu Elysium CMS, wird aber gebraucht – nichts geändert.`);
   const side = (t: string) => `n${tag}_${t}`;
   try {
-    db.text('SET SESSION foreign_key_checks = 0');
-    let n = 0;
-    for (const t of schema.values()) db.text(createTableSql(t, db.info, columns, `${tag}_${n++}`, `n${tag}_`, nextId(source, t)));
-    for (const t of schema.values()) copyTable(db, source, t, side(t.name));
-    const journal: Journal = { tag, tables: [...schema.keys()], old, schema: schemaSql(source) };
-    writeMeta(db, 'journal', JSON.stringify(journal));
+    hold(db, () => {
+      withoutForeignKeys(db, () => {
+        let n = 0;
+        for (const t of schema.values()) db.text(createTableSql(t, db.info, columns, `${tag}_${n++}`, `n${tag}_`, nextId(source, t)));
+        for (const t of schema.values()) copyTable(db, source, t, side(t.name));
+        const journal: Journal = { tag, tables: [...schema.keys()], old, schema: schemaSql(source) };
+        writeMeta(db, 'journal', JSON.stringify(journal));
+      });
+      finishReplace(db);
+    });
   } catch (err) {
-    dropSideTables(db);
-    throw err;
+    // Auch wenn nur die Antwort verloren ging: Nachsehen, was wirklich gilt, statt es anzunehmen
+    let done: boolean;
+    try {
+      done = settleReplace(db, tag);
+    } catch {
+      throw new UnfinishedReplace((err as Error).message, { cause: err });
+    }
+    if (!done) throw err;
   }
-  finishReplace(db);
+}
+
+/** Nach einem Fehler: Ist schon umbenannt, wird abgeschlossen (true) – sonst gilt weiter der bisherige Stand (false) */
+export function settleReplace(db: Sql, tag?: string): boolean {
+  return hold(db, () => {
+    const j = readJournal(db);
+    if (!j) {
+      // Kein Eintrag: nie so weit gekommen – oder schon fertig, dann fehlte höchstens das Aufräumen
+      dropSideTables(db);
+      return tag !== undefined && readMeta(db, 'replaced') === tag;
+    }
+    if (renamed(db, j)) {
+      finishReplace(db);
+      return true;
+    }
+    // Erst den Eintrag löschen: Bliebe er ohne die neuen Tabellen stehen, hielte der nächste Start sie für übernommen
+    db.query(`DELETE FROM ${META} WHERE k = 'journal'`);
+    dropSideTables(db);
+    return false;
+  });
+}
+
+const readJournal = (db: Sql): Journal | null => JSON.parse(readMeta(db, 'journal') ?? 'null') as Journal | null;
+
+/** Hat das Umbenennen begonnen? */
+function renamed(db: Sql, j: Journal): boolean {
+  const have = new Set(tablesOf(db));
+  return j.old.some((t) => have.has(`o${j.tag}_${t}`)) || (j.old.length === 0 && j.tables.some((t) => have.has(t)));
+}
+
+/** Manche Server speichern Tabellennamen klein – dann fänden wir „Ext_Foo“ nicht wieder */
+export function checkNames(names: Iterable<string>, info: ServerInfo) {
+  if (!info.lowercase) return;
+  for (const n of names) if (n !== n.toLowerCase()) throw new Error(`Dieser Datenbankserver speichert Tabellennamen nur in Kleinbuchstaben (lower_case_table_names = 1) – die Tabelle „${n}“ geht hier nicht.`);
 }
 
 function copyTable(db: Sql, source: Database.Database, t: Table, to: string) {
@@ -195,27 +269,42 @@ function nextId(source: Database.Database, t: Table): number {
 
 /** Bringt einen begonnenen Austausch zu Ende – beliebig oft wiederholbar, auch nach einem Absturz mittendrin */
 export function finishReplace(db: Sql) {
-  const raw = readMeta(db, 'journal');
-  if (raw) {
-    const j = JSON.parse(raw) as Journal;
-    db.text('SET SESSION foreign_key_checks = 0');
-    const have = new Set(tablesOf(db));
-    const renames: string[] = [];
-    for (const t of j.old) if (have.has(t) && !have.has(`o${j.tag}_${t}`) && (!j.tables.includes(t) || have.has(`n${j.tag}_${t}`))) renames.push(`${quote(t)} TO ${quote(`o${j.tag}_${t}`)}`);
-    for (const t of j.tables) if (have.has(`n${j.tag}_${t}`)) renames.push(`${quote(`n${j.tag}_${t}`)} TO ${quote(t)}`);
-    if (renames.length) db.text(`RENAME TABLE ${renames.join(', ')}`);
-    db.text('START TRANSACTION');
-    writeMeta(db, 'schema', JSON.stringify(j.schema));
-    db.query(`DELETE FROM ${META} WHERE k = 'journal'`);
-    db.text('COMMIT');
-  }
-  dropSideTables(db);
+  hold(db, () => {
+    const j = readJournal(db);
+    if (j) {
+      const have = new Set(tablesOf(db));
+      const [next, prev] = [(t: string) => `n${j.tag}_${t}`, (t: string) => `o${j.tag}_${t}`];
+      // Jede neue Tabelle muss noch bereitstehen oder schon an ihrem Platz sein
+      const missing = j.tables.filter((t) => !have.has(next(t)) && !(have.has(t) && (!j.old.includes(t) || have.has(prev(t)))));
+      if (missing.length) {
+        if (renamed(db, j)) throw new Error(`Ein unterbrochener Umbau der Datenbank lässt sich nicht abschließen – es fehlen Tabellen (${missing.slice(0, 5).join(', ')}). Bitte eine Sicherung zurückspielen.`);
+        // Noch nichts umbenannt: Der bisherige Stand ist vollständig
+        settleReplace(db);
+        return;
+      }
+      const renames: string[] = [];
+      for (const t of j.old) if (have.has(t) && !have.has(prev(t)) && (!j.tables.includes(t) || have.has(next(t)))) renames.push(`${quote(t)} TO ${quote(prev(t))}`);
+      for (const t of j.tables) if (have.has(next(t))) renames.push(`${quote(next(t))} TO ${quote(t)}`);
+      if (renames.length) withoutForeignKeys(db, () => db.text(`RENAME TABLE ${renames.join(', ')}`));
+      db.text('START TRANSACTION');
+      writeMeta(db, 'schema', JSON.stringify(j.schema));
+      writeMeta(db, 'replaced', j.tag);
+      db.query(`DELETE FROM ${META} WHERE k = 'journal'`);
+      db.text('COMMIT');
+    }
+    dropSideTables(db);
+  });
 }
 
 /** Reste wegräumen: die bisherigen Tabellen nach dem Austausch oder halb aufgebaute nach einem Abbruch */
 function dropSideTables(db: Sql) {
-  db.text('SET SESSION foreign_key_checks = 0');
   const rest = tablesOf(db).filter((t) => SIDE.test(t));
-  if (rest.length) db.text(`DROP TABLE ${rest.map(quote).join(', ')}`);
-  db.text('SET SESSION foreign_key_checks = 1');
+  if (rest.length) withoutForeignKeys(db, () => db.text(`DROP TABLE ${rest.map(quote).join(', ')}`));
 }
+
+/** Aufbau einer Tabelle als Text ('' = gibt es nicht) – zeigt, ob eine Änderung angekommen ist */
+export const fingerprint = (db: Sql, table: string): string => {
+  const cols = db.query('SELECT COLUMN_NAME AS n, COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION', [table]);
+  const keys = db.query('SELECT INDEX_NAME AS i, COLUMN_NAME AS n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX', [table]);
+  return cols.length ? crypto.createHash('sha256').update(JSON.stringify([cols.map(Object.values), keys.map(Object.values)])).digest('hex') : '';
+};

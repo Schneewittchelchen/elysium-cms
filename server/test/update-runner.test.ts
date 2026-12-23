@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createTestApp, type TestApp } from './helpers';
+import { createTestApp, type TestApp, onMysql } from './helpers';
 import { ROOT_DIR } from '../src/config';
 import { APP_VERSION } from '../src/lib/version';
 import { BackupService } from '../src/core/backups';
@@ -22,6 +22,8 @@ import { defineExtension, type ExtensionDefinition } from '../src/extensions/sdk
  */
 const V = APP_VERSION;
 const INSTALLED = '0.0.1';
+// Bis 0.9 gibt es mit MySQL kein Zurück (siehe Updates.previous)
+const OLD = onMysql ? '0.10.1' : '0.0.1';
 
 const temps: string[] = [];
 const tmp = (prefix = 'elysium-runner-') => {
@@ -636,7 +638,7 @@ describe('Sperre während des Updates', () => {
 });
 
 describe('Zurück zur vorherigen Version', () => {
-  const keepPrevious = (updates: string, version = '0.0.1') => {
+  const keepPrevious = (updates: string, version = OLD) => {
     write(path.join(updates, 'previous/.version'), version);
     write(path.join(updates, 'previous/.swap.json'), JSON.stringify({ version: V, previousVersion: version, state: 'swapped', moved: [], installed: [], modulesOld: [], modulesNew: [] }));
   };
@@ -656,28 +658,28 @@ describe('Zurück zur vorherigen Version', () => {
     write(path.join(updates, 'last-run.json'), JSON.stringify({ mode: 'update', version: INSTALLED, previousVersion: '0.0.0', backup: backup.name, schema: 0, userId: 1, at: '2026-12-01T10:00:00Z' }));
     expect(t!.ctx.updates.installed).toBe(INSTALLED);
     const status = (await t!.req({ method: 'GET', url: '/api/admin/update', cookie: t!.token })).json();
-    expect(status.previous).toBe('0.0.1');
+    expect(status.previous).toBe(OLD);
 
     // Ohne (oder mit veralteter) Bestätigung passiert nichts – die Datenbank käme zurück
     expect((await rollback(undefined)).statusCode).toBe(400);
-    expect((await rollback({ version: '0.0.1', backup: null })).statusCode).toBe(400);
+    expect((await rollback({ version: OLD, backup: null })).statusCode).toBe(400);
     expect((await rollback({ version: '0.0.2', backup: backup.name })).statusCode).toBe(400);
     expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
     // Einstellungen ändern reicht dafür nicht: Wer die Datenbank zurückspielt, muss alle Rechte haben
     const roleId = ((await t!.req({ method: 'POST', url: '/api/admin/roles', cookie: t!.token, payload: { name: 'Technik', permissions: ['settings.manage'], pageMounts: [] } })).json() as { id: number }).id;
     await t!.req({ method: 'POST', url: '/api/admin/users', cookie: t!.token, payload: { name: 'Tina', email: 'tina@example.com', password: 'auch-geheim-456', roleIds: [roleId] } });
     const tina = await t!.login('tina@example.com', 'auch-geheim-456');
-    expect((await rollback({ version: '0.0.1', backup: backup.name }, tina)).statusCode).toBe(403);
+    expect((await rollback({ version: OLD, backup: backup.name }, tina)).statusCode).toBe(403);
     expect(fs.existsSync(path.join(updates, 'handover.json'))).toBe(false);
 
-    const res = await rollback({ version: '0.0.1', backup: backup.name });
+    const res = await rollback({ version: OLD, backup: backup.name });
     expect(res.statusCode).toBe(202);
     await settle(exit);
     expect(exit).toHaveBeenCalledWith(75);
     const handover = readJson(path.join(updates, 'handover.json'));
-    expect(handover).toMatchObject({ mode: 'rollback', version: '0.0.1', files: [], backup: backup.name, previousVersion: INSTALLED });
+    expect(handover).toMatchObject({ mode: 'rollback', version: OLD, files: [], backup: backup.name, previousVersion: INSTALLED });
     expect(t!.ctx.updateRunner.locked).toBe(true);
-    expect(readJson(path.join(updates, 'last-run.json'))).toMatchObject({ mode: 'rollback', version: '0.0.1', userId: 1 });
+    expect(readJson(path.join(updates, 'last-run.json'))).toMatchObject({ mode: 'rollback', version: OLD, userId: 1 });
   }, 60_000);
 
   it('müsste die Datenbank zurück, aber die Sicherung fehlt → 409, nichts angestoßen', async () => {
@@ -698,7 +700,7 @@ describe('Zurück zur vorherigen Version', () => {
     write(path.join(updates, 'last-run.json'), JSON.stringify({ mode: 'update', version: INSTALLED, previousVersion: '0.0.0', backup: 'elysium-20261201-100000', schema, userId: 1, at: '2026-12-01T10:00:00Z' }));
     // Auch hier nur mit Bestätigung der Zielversion; dafür reicht „Einstellungen ändern“
     expect((await rollback(undefined)).statusCode).toBe(400);
-    expect((await rollback({ version: '0.0.1', backup: null })).statusCode).toBe(202);
+    expect((await rollback({ version: OLD, backup: null })).statusCode).toBe(202);
     await settle(exit);
     expect(readJson(path.join(updates, 'handover.json')).backup).toBeUndefined();
   }, 60_000);

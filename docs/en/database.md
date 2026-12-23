@@ -40,11 +40,11 @@ Keep the database server close: on the same machine or in the same data centre. 
 
 3. **New installation:** start Elysium CMS and continue with the setup. **Existing installation:** move your content first, see below. Elysium CMS refuses to start with an empty MySQL database while your content is still in SQLite, so you never end up with a site that looks empty.
 
-The database must belong to Elysium CMS alone. If it already contains other tables, Elysium CMS does not touch it and says so.
+Give Elysium CMS a database of its own. If it already contains other tables, Elysium CMS refuses to set itself up there. Tables that another program adds later are left alone.
 
 ### Encryption
 
-The connection is encrypted and the server's certificate is checked – except to `localhost`. If your provider uses its own certificate authority, download its certificate and name the file:
+The connection is encrypted, and the server must present a valid certificate for the host name in the address – except on `localhost`. That is why the address needs the server's name, not its IP address. If your provider uses its own certificate authority, download its certificate and name the file:
 
 ```bash
 ELYSIUM_DATABASE_CA=/etc/elysium/database-ca.pem
@@ -70,13 +70,15 @@ Everything moves: pages, versions, users, passwords, settings, statistics and th
 
 [Backups](backups.md) work as always. A backup contains the database as an SQLite file, whichever database you use, so a backup from MySQL can be restored into SQLite and the other way round. Your database server's own backups do not contain the uploaded files.
 
-[Updates](updating.md) work as always, too: the trial run uses an SQLite copy and never touches your MySQL database. If a new version changes the tables, Elysium CMS builds the new ones next to the old ones, compares them and then switches in one step. The state from before stays in the data folder as `elysium.vor-v<number>-mysql.bak.sqlite`. This needs free space in the database for a second copy of the content.
+[Updates](updating.md) work as always, too: the trial run uses an SQLite copy and never touches your MySQL database. If a new version changes the tables, Elysium CMS builds the new ones next to the old ones, compares them and then switches in one step. The state from before stays in the data folder as `elysium.vor-v<number>-mysql.bak.sqlite`; if there is one already, the new copy gets a number. This needs free space in the database for a second copy of the content.
 
 ## If the database is unreachable
 
 Elysium CMS reconnects on its own. Until then, it answers with status 503. On start, it waits up to 30 seconds for the database.
 
-Only one Elysium CMS can use a database at a time; a second server refuses to start.
+Only one Elysium CMS can use a database at a time; a second server refuses to start. If the network fails and Elysium CMS restarts at the same moment, the database may take up to 90 seconds to notice that the old connection is gone. Start Elysium CMS again after that.
+
+Versions before 0.10 only know SQLite. Once you use MySQL or MariaDB, **Back to the previous version** is therefore not offered if that version is 0.9 or older. To go back anyway, run `database to-sqlite` first.
 
 ## For extensions
 
@@ -86,8 +88,12 @@ Only one Elysium CMS can use a database at a time; a second server refuses to st
 - Division with `/`, `REPLACE INTO`, `UPDATE … FROM`, `RETURNING`, `GLOB`, triggers and views.
 - `ON CONFLICT … DO UPDATE` with a `WHERE`.
 
-Three more differences:
+More differences:
 
 - MySQL and MariaDB cannot undo changes to tables. If you create or change a table inside a transaction, everything before it is saved.
 - Text in a primary key or a unique index can have up to 768 characters.
+- `ON CONFLICT(x) DO UPDATE` is refused if another unique column could conflict as well: MySQL would then change a different row.
+- Pass values in the type of the column. MySQL and MariaDB round `1.5` in an `INTEGER` column to `2`, and find the ID `1` when compared with the text `'1abc'`.
+- `LIKE` ignores case for all letters, not only A–Z: `%ärger%` also finds `ÄRGER`.
+- Use lower-case table names. Some servers store them only that way; Elysium CMS then refuses others.
 - Deleting a row deletes dependent rows at most 15 levels deep.

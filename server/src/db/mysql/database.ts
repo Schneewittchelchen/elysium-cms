@@ -4,8 +4,8 @@ import Database from 'better-sqlite3';
 import type { ConnectionOptions } from 'mysql2';
 import { migrate, latestVersion } from '../migrations';
 import { Bridge, DatabaseUnavailable, type Reply, type ServerInfo } from './bridge';
-import { exportContent, finishReplace, META, newTag, readMeta, replaceContent, tablesOf, writeMeta, type Sql } from './content';
-import { changeSql, columnsOf, readSchema, schemaSql } from './schema';
+import { checkNames, exportContent, fingerprint, finishReplace, META, newTag, readMeta, replaceContent, settleReplace, tablesOf, UnfinishedReplace, writeMeta, type Sql } from './content';
+import { changeSql, columnsOf, readSchema, schemaSql, type Schema } from './schema';
 import { splitStatements, tokenize, translate, UnsupportedSql, type Columns, type Translated } from './translate';
 
 /** Für lange Schritte (Tabellen umbauen, große Tabellen kopieren) */
@@ -52,6 +52,7 @@ export class MysqlDatabase implements Sql {
   /** Leere SQLite-Datenbank mit demselben Schema: prüft SQL und beantwortet Fragen nach Tabellen und Spalten */
   private twin = new Database(':memory:');
   private columns: Columns = new Map();
+  private schema: Schema = new Map();
   private cache = new Map<string, { reader: boolean; translated: Translated | null }>();
   private readonly bridge: Bridge;
   private depth = 0;
@@ -59,6 +60,12 @@ export class MysqlDatabase implements Sql {
   private session: number | undefined;
   private broken: Error | null = null;
   private locked = false;
+  /** Verbindung, auf der zusammengehörige Schritte laufen (siehe `hold`) */
+  private held: number | undefined;
+  /** Ein Austausch oder eine Änderung an Tabellen ist in der Schwebe: Vor allem anderen klären, was gilt */
+  private unsettled: 'replace' | 'change' | null = null;
+  /** Laufende Sicherungen: Sie halten Tabellen fest, die sonst niemand ändern könnte */
+  private readonly backups = new Set<{ interrupted: boolean; bridge: Bridge }>();
 
   constructor(private readonly opts: MysqlOptions) {
     this.name = opts.label;
@@ -103,7 +110,7 @@ export class MysqlDatabase implements Sql {
     return true;
   }
 
-  private needLock(what: string) {
+  needLock(what: string) {
     if (!this.locked) this.locked = this.lock(0);
     if (!this.locked) throw new Error(`${what} geht nur, wenn kein Elysium CMS mit dieser Datenbank läuft. Bitte zuerst den Server beenden.`);
   }
@@ -121,6 +128,10 @@ export class MysqlDatabase implements Sql {
       return;
     }
     this.finishInterrupted();
+    if (readMeta(this, 'change') !== null) {
+      this.needLock('Eine unterbrochene Änderung an Tabellen abschließen');
+      this.settleChange();
+    }
     this.loadSchema();
     const version = Number(this.query('SELECT MAX(version) AS v FROM schema_migrations')[0]?.v ?? 0);
     if (version >= latestVersion()) return;
@@ -138,14 +149,19 @@ export class MysqlDatabase implements Sql {
   /** Inhalt als SQLite-Datei holen, ändern und zurückschreiben. `keep`: Hier bleibt der Stand davor liegen. */
   private rebuild(change: (copy: Database.Database) => void, keep?: string) {
     const file = `${this.opts.dbFile}.umbau`;
+    let kept = keep;
+    // Jeder Umbau behält seinen eigenen Stand davor – auch wenn eine Kopie von früher daliegt
+    for (let i = 2; kept && fs.existsSync(kept); i++) kept = keep!.replace(/\.bak\.sqlite$/, `-${i}.bak.sqlite`);
     // Auch Kopien, die eine Migration neben der Arbeitsdatei anlegt
     const dir = path.dirname(file);
     const clean = () => fs.existsSync(dir) && fs.readdirSync(dir).filter((f) => f.startsWith(path.basename(file))).forEach((f) => fs.rmSync(path.join(dir, f), { force: true }));
     clean();
     try {
       this.exportSync(file);
-      if (keep && !fs.existsSync(keep)) fs.copyFileSync(file, keep, fs.constants.COPYFILE_EXCL);
-      if (keep) fs.chmodSync(keep, 0o600);
+      if (kept) {
+        fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
+        fs.chmodSync(kept, 0o600);
+      }
       const copy = new Database(file);
       try {
         copy.pragma('foreign_keys = ON');
@@ -164,17 +180,32 @@ export class MysqlDatabase implements Sql {
     if (this.depth) throw new Error('Der Inhalt lässt sich nicht innerhalb einer Transaktion ersetzen.');
     this.needLock('Den Inhalt der Datenbank ersetzen');
     this.text(`CREATE TABLE IF NOT EXISTS ${META} (k VARCHAR(64) PRIMARY KEY, v LONGTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE ${this.info.binary}`);
-    replaceContent(this, source);
+    this.stopBackups();
+    try {
+      replaceContent(this, source);
+    } catch (err) {
+      if (err instanceof UnfinishedReplace) this.unsettled = 'replace';
+      throw err;
+    }
     this.loadSchema();
   }
 
   exportSync(file: string) {
+    if (this.depth) throw new Error('Eine Kopie der Datenbank lässt sich nicht innerhalb einer Transaktion anlegen.');
     this.createPrivate(file);
-    this.text('START TRANSACTION WITH CONSISTENT SNAPSHOT');
     try {
-      for (const _ of exportContent(this, file));
-    } finally {
-      this.text('ROLLBACK');
+      this.hold(() => {
+        this.text('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+        try {
+          for (const _ of exportContent(this, file));
+        } finally {
+          this.text('ROLLBACK');
+        }
+      });
+    } catch (err) {
+      // Eine halbe Kopie sähe aus wie eine ganze
+      for (const s of ['', '-wal', '-shm', '-journal']) fs.rmSync(file + s, { force: true });
+      throw err;
     }
   }
 
@@ -192,7 +223,8 @@ export class MysqlDatabase implements Sql {
     this.schemaChanged();
   }
   private schemaChanged() {
-    this.columns = columnsOf(readSchema(this.twin));
+    this.schema = readSchema(this.twin);
+    this.columns = columnsOf(this.schema);
     this.cache.clear();
   }
 
@@ -201,7 +233,9 @@ export class MysqlDatabase implements Sql {
   private send(message: Record<string, unknown>, timeout?: number): Reply {
     if (!this.open) throw new TypeError('The database connection is not open');
     if (this.broken) throw this.broken;
-    const r = this.bridge.call({ ...message, ...(this.depth ? { tx: this.session } : {}) }, timeout);
+    if (this.unsettled === 'replace') this.settleReplace();
+    const tx = this.depth ? this.session : this.held;
+    const r = this.bridge.call({ ...message, ...(tx !== undefined ? { tx } : {}) }, timeout);
     if (!r.error) return r;
     const { error } = r;
     let err: Error;
@@ -214,7 +248,7 @@ export class MysqlDatabase implements Sql {
   }
 
   query(sql: string, params: unknown[] = []) {
-    return this.send({ op: 'query', sql, params, retry: !this.depth && /^\s*SELECT\b/i.test(sql) }, LONG).rows ?? [];
+    return this.send({ op: 'query', sql, params, retry: !this.depth && this.held === undefined && /^\s*SELECT\b/i.test(sql) }, this.held === undefined ? undefined : LONG).rows ?? [];
   }
   text(sql: string) {
     return this.send({ op: 'text', sql }, LONG).rows ?? [];
@@ -229,8 +263,26 @@ export class MysqlDatabase implements Sql {
       entry = { reader: checked.reader, translated: null };
       this.cache.set(sql, entry);
     }
-    entry.translated ??= translate(sql, this.columns);
+    entry.translated ??= this.checkConflict(sql, translate(sql, this.columns));
     return { reader: entry.reader, translated: entry.translated };
+  }
+
+  /** MySQL kennt kein Ziel bei ON CONFLICT(x): Es griffe bei jedem eindeutigen Schlüssel und änderte still eine fremde Zeile */
+  private checkConflict(sql: string, t: Translated): Translated {
+    if (!t.conflict) return t;
+    const { table, target, columns } = t.conflict;
+    const found = [...this.schema.values()].find((x) => x.name.toLowerCase() === table);
+    if (!found) return t;
+    const same = (key: string[]) => key.length === target.length && key.every((c) => target.includes(c.toLowerCase()));
+    const reachable = (key: string[]) =>
+      key.every((name) => {
+        const c = found.columns.find((x) => x.name === name)!;
+        return columns.includes(name.toLowerCase()) || (!c.auto && c.default !== null && !/^null$/i.test(c.default));
+      });
+    const keys = [found.primaryKey, ...found.indexes.filter((i) => i.unique).map((i) => i.columns.map((c) => c.name))].filter((k) => k.length);
+    const other = keys.find((k) => !same(k) && reachable(k));
+    if (other) throw new UnsupportedSql(`ON CONFLICT(${target.join(', ')}), obwohl auch ${other.join(', ')} eindeutig ist`, sql);
+    return t;
   }
 
   /** @internal für `Statement` */
@@ -239,7 +291,7 @@ export class MysqlDatabase implements Sql {
     const params = bindParams(args, translated.names);
     try {
       const text = translated.sql.replaceAll('__EL_CI__', this.info.insensitive);
-      const r = this.send({ op: 'query', sql: text, params, retry: reader && !this.depth });
+      const r = this.send({ op: 'query', sql: text, params, retry: reader && !this.depth && this.held === undefined });
       return { ...r, reader, changes: translated.upsert ? Math.min(r.changes ?? 0, 1) : r.changes };
     } catch (err) {
       if (translated.ignoreDuplicate && (err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') return { id: 0, reader, changes: 0, insertId: 0 };
@@ -272,21 +324,81 @@ export class MysqlDatabase implements Sql {
     return this.twin.pragma(source, options);
   }
 
+  /** Alles darin auf derselben Verbindung: Ein fester Stand oder eine Einstellung der Sitzung gilt sonst plötzlich nicht mehr */
+  hold<T>(fn: () => T): T {
+    if (this.depth || this.held !== undefined) return fn();
+    this.held = this.send({ op: 'text', sql: 'SELECT 1' }).session;
+    try {
+      return fn();
+    } finally {
+      this.held = undefined;
+    }
+  }
+
+  private settleReplace() {
+    this.unsettled = null;
+    try {
+      settleReplace(this);
+      this.loadSchema();
+    } catch (err) {
+      this.unsettled = 'replace';
+      throw err instanceof DatabaseUnavailable ? err : new DatabaseUnavailable(`Ein Umbau ist nicht abgeschlossen (${(err as Error).message})`);
+    }
+  }
+
+  /** Eine Änderung an einer Tabelle ist in MySQL angekommen oder nicht – danach richtet sich das gespeicherte Schema */
+  private settleChange(): boolean {
+    const raw = readMeta(this, 'change');
+    if (raw === null) return false;
+    const c = JSON.parse(raw) as { tables: Record<string, string>; schema: string[] };
+    const done = Object.entries(c.tables).some(([t, before]) => fingerprint(this, t) !== before);
+    this.hold(() => {
+      this.text('START TRANSACTION');
+      if (done) writeMeta(this, 'schema', JSON.stringify(c.schema));
+      this.query(`DELETE FROM ${META} WHERE k = 'change'`);
+      this.text('COMMIT');
+    });
+    return done;
+  }
+
+  private stopBackups() {
+    for (const b of this.backups) {
+      b.interrupted = true;
+      b.bridge.close();
+    }
+  }
+
   /** Tabellen anlegen und ändern: erst im Zwilling, dann mit dem Unterschied in MySQL */
   private change(sql: string) {
     if (/\bAS\s+(SELECT|WITH)\b/i.test(sql)) throw new UnsupportedSql('CREATE TABLE … AS SELECT', sql);
+    if (this.unsettled === 'change') {
+      this.settleChange();
+      this.loadSchema();
+      this.unsettled = null;
+    }
     const before = readSchema(this.twin);
     const renames = /^\s*ALTER\s+TABLE\b[\s\S]*\bRENAME\b/i.test(sql);
     this.twin.exec('SAVEPOINT el_change');
     let steps: string[] | null = null;
+    let started = false;
     try {
       this.twin.exec(sql);
-      if (!renames) steps = changeSql(before, readSchema(this.twin), this.info, newTag);
+      const after = readSchema(this.twin);
+      checkNames(after.keys(), this.info);
+      if (!renames) steps = changeSql(before, after, this.info, newTag);
       if (steps?.length) {
+        this.stopBackups();
         // MySQL schließt bei Änderungen an Tabellen die laufende Transaktion ab – das lässt sich nicht verhindern
         if (this.depth) this.text('COMMIT');
+        const touched = [...new Set([...before.keys(), ...after.keys()])].filter((t) => JSON.stringify(before.get(t)) !== JSON.stringify(after.get(t)));
+        const next = schemaSql(this.twin);
+        // Vorher notieren: Nach einem Abbruch lässt sich so feststellen, ob die Änderung angekommen ist
+        started = true;
+        writeMeta(this, 'change', JSON.stringify({ tables: Object.fromEntries(touched.map((t) => [t, fingerprint(this, t)])), schema: next }));
         for (const s of steps) this.text(s);
-        writeMeta(this, 'schema', JSON.stringify(schemaSql(this.twin)));
+        writeMeta(this, 'schema', JSON.stringify(next));
+        this.query(`DELETE FROM ${META} WHERE k = 'change'`);
+        started = false;
         if (this.depth) {
           this.text('START TRANSACTION');
           for (let d = 2; d <= this.depth; d++) this.text(`SAVEPOINT el_${d}`);
@@ -295,6 +407,20 @@ export class MysqlDatabase implements Sql {
     } catch (err) {
       this.twin.exec('ROLLBACK TO el_change');
       this.twin.exec('RELEASE el_change');
+      if (started) {
+        this.unsettled = 'change';
+        if (!this.depth) {
+          let done = false;
+          try {
+            done = this.settleChange();
+            this.loadSchema();
+            this.unsettled = null;
+          } catch {
+            /* Datenbank weg: vor der nächsten Änderung oder beim nächsten Start */
+          }
+          if (done) return;
+        }
+      }
       throw err;
     }
     if (steps === null) {
@@ -354,35 +480,45 @@ export class MysqlDatabase implements Sql {
 
   /** Wie bei better-sqlite3: schreibt den jetzigen Stand in eine SQLite-Datei, während der Server weiterläuft */
   async backup(file: string) {
-    // Eigene Verbindung mit einem festen Stand – Änderungen währenddessen kommen nicht halb hinein
-    const bridge = new Bridge(this.opts.connection);
+    for (let attempt = 1; ; attempt++) {
+      // Eigene Verbindung mit einem festen Stand – Änderungen währenddessen kommen nicht halb hinein
+      const run = { interrupted: false, bridge: new Bridge(this.opts.connection) };
+      this.backups.add(run);
+      try {
+        await this.backupOnce(run.bridge, file);
+        return { totalPages: 0, remainingPages: 0 };
+      } catch (err) {
+        fs.rmSync(file, { force: true });
+        // Eine Tabelle wurde geändert: Das ging vor, die Sicherung beginnt von vorn
+        if (!run.interrupted || attempt >= 5 || !this.open) throw err;
+      } finally {
+        this.backups.delete(run);
+        run.bridge.close();
+      }
+    }
+  }
+
+  private async backupOnce(bridge: Bridge, file: string) {
     const call = (message: Record<string, unknown>) => {
       const r = bridge.call(message, 60_000);
       if (r.error) throw r.error.lost ? new DatabaseUnavailable(r.error.message, r.error.code) : new Error(r.error.message);
       return r;
     };
     fs.rmSync(file, { force: true });
-    try {
-      const { info } = call({ op: 'connect' });
-      const { session } = call({ op: 'text', sql: 'START TRANSACTION WITH CONSISTENT SNAPSHOT' });
-      const sql: Sql = {
-        info: info!,
-        query: (s, params = []) => call({ op: 'query', sql: s, params, tx: session }).rows ?? [],
-        text: (s) => call({ op: 'text', sql: s, tx: session }).rows ?? [],
-      };
-      this.createPrivate(file);
-      for (const _ of exportContent(sql, file)) await new Promise((r) => setImmediate(r));
-      return { totalPages: 0, remainingPages: 0 };
-    } catch (err) {
-      fs.rmSync(file, { force: true });
-      throw err;
-    } finally {
-      bridge.close();
-    }
+    const { info } = call({ op: 'connect' });
+    const { session } = call({ op: 'text', sql: 'START TRANSACTION WITH CONSISTENT SNAPSHOT' });
+    const sql: Sql = {
+      info: info!,
+      query: (s, params = []) => call({ op: 'query', sql: s, params, tx: session }).rows ?? [],
+      text: (s) => call({ op: 'text', sql: s, tx: session }).rows ?? [],
+    };
+    this.createPrivate(file);
+    for (const _ of exportContent(sql, file)) await new Promise((r) => setImmediate(r));
   }
 
   close() {
     if (!this.open) return this;
+    this.stopBackups();
     this.open = false;
     this.bridge.close();
     this.twin.close();
@@ -401,6 +537,7 @@ function bindParams(args: unknown[], names: string[] | null): unknown[] {
     });
   } else values = args.flat();
   return values.map((v) => {
+    if (v === undefined) return null;
     if (v === null || typeof v === 'string' || typeof v === 'bigint' || ArrayBuffer.isView(v)) return v;
     if (typeof v === 'number') return Number.isNaN(v) ? null : v;
     throw new TypeError('SQLite3 can only bind numbers, strings, bigints, buffers, and null');
@@ -417,7 +554,12 @@ class Statement {
   ) {
     this.reader = /^\s*(SELECT|WITH)\b/i.test(source);
   }
-  private shape = (row: Record<string, unknown>) => (this.mode === 'object' ? row : this.mode === 'pluck' ? Object.values(row)[0] : Object.values(row));
+  private shape = (source: Record<string, unknown>) => {
+    const row = source;
+    // Zwischen den Threads wird aus Buffer ein Uint8Array
+    for (const k in row) if (row[k] instanceof Uint8Array && !Buffer.isBuffer(row[k])) row[k] = Buffer.from((row[k] as Uint8Array).buffer, (row[k] as Uint8Array).byteOffset, (row[k] as Uint8Array).byteLength);
+    return this.mode === 'object' ? row : this.mode === 'pluck' ? Object.values(row)[0] : Object.values(row);
+  };
   run(...args: unknown[]) {
     const r = this.database.execute(this.source, [...this.bound, ...args]);
     if (r.reader) throw new TypeError('This statement returns data. Use get(), all(), or iterate() instead');

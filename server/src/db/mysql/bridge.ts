@@ -9,6 +9,8 @@ export interface ServerInfo {
   /** Sortierung ohne Groß-/Kleinschreibung (für LIKE) */
   insensitive: string;
   maxPacket: number;
+  /** Der Server speichert Tabellennamen klein (lower_case_table_names = 1) */
+  lowercase: boolean;
 }
 
 export interface Reply {
@@ -41,12 +43,13 @@ const QUERY_TIMEOUT = 30_000;
 export class Bridge {
   private readonly worker: Worker;
   private readonly port: MessagePort;
+  /** [0] zählt die Antworten, [1] ist die Nummer der Nachricht, auf die gerade gewartet wird */
   private readonly flag: Int32Array;
   private next = 1;
   private ended = false;
 
   constructor(connection: ConnectionOptions) {
-    const signal = new SharedArrayBuffer(4);
+    const signal = new SharedArrayBuffer(8);
     this.flag = new Int32Array(signal);
     const { port1, port2 } = new MessageChannel();
     this.port = port1;
@@ -65,7 +68,8 @@ export class Bridge {
   call(message: Record<string, unknown>, timeout = QUERY_TIMEOUT): Reply {
     if (this.ended) throw new DatabaseUnavailable('Die Verbindung ist geschlossen.');
     const id = this.next++;
-    const until = Date.now() + timeout;
+    const until = performance.now() + timeout;
+    Atomics.store(this.flag, 1, id);
     this.port.postMessage({ ...message, id });
     for (;;) {
       const seen = Atomics.load(this.flag, 0);
@@ -75,8 +79,9 @@ export class Bridge {
         if (got.message.id !== id) continue;
         return got.message;
       }
-      const left = until - Date.now();
+      const left = until - performance.now();
       if (left <= 0) {
+        Atomics.store(this.flag, 1, 0);
         this.port.postMessage({ op: 'abort' });
         return { id, error: { message: `keine Antwort in ${Math.round(timeout / 1000)} Sekunden`, lost: true } };
       }

@@ -22,7 +22,9 @@ describe('Adresse der Datenbank', () => {
     expect(ssl('mysql://u:p@db.example.com/cms')).toBe(true);
     expect(ssl('mysql://u:p@db/cms')).toBe(true);
     expect(ssl('mysql://u:p@db/cms', { ssl: 'off' })).toBe(false);
-    expect(parseDatabase({ url: 'mysql://u:p@db.example.com/cms' }).connection.ssl).toMatchObject({ rejectUnauthorized: true });
+    expect(parseDatabase({ url: 'mysql://u:p@db.example.com/cms' }).connection.ssl).toMatchObject({ rejectUnauthorized: true, verifyIdentity: true });
+    expect(() => parseDatabase({ url: 'mysql://u:p@10.0.0.5/cms' })).toThrow('Namen des Datenbankservers');
+    expect(ssl('mysql://u:p@10.0.0.5/cms', { ssl: 'off' })).toBe(false);
   });
   it('nennt in Namen und Meldungen nie Zugangsdaten', () => {
     expect(parseDatabase({ url: 'mysql://nutzer:geheim%40@db/cms' })).toMatchObject({ label: 'mysql://db:3306/cms', connection: { password: 'geheim@' } });
@@ -141,6 +143,32 @@ describe.skipIf(!server)('MySQL/MariaDB', () => {
     expect(count(db)).toBe(2);
   });
 
+  it('eine Abfrage, die mitten im Warten abbricht, hält nichts an', () => {
+    const db = open();
+    const id = addPage(db, 'Vorher');
+    const other = keep(new Bridge(parseDatabase(target().database).connection));
+    other.call({ op: 'text', sql: 'START TRANSACTION' });
+    other.call({ op: 'text', sql: `UPDATE pages SET title = 'x' WHERE id = ${id}` });
+    // Aus einem zweiten Thread beenden – dieser hier wartet gleich auf die Zeile
+    const later = keep(new Bridge(parseDatabase(target().database).connection)) as unknown as { port: { postMessage(m: unknown): void } };
+    later.port.postMessage({ id: 0, op: 'text', sql: 'DO SLEEP(1)' });
+    later.port.postMessage({ id: 0, op: 'text', sql: `KILL ${raw(db).query('SELECT CONNECTION_ID() AS id')[0]!.id}` });
+    const start = Date.now();
+    expect(() => db.prepare("UPDATE pages SET title = 'y' WHERE id = ?").run(id)).toThrow(/nicht erreichbar/);
+    expect(count(db)).toBe(1);
+    expect(Date.now() - start).toBeLessThan(10_000);
+  });
+
+  it('führt nichts mehr aus, worauf niemand mehr wartet', async () => {
+    const db = open();
+    const bridge = keep(new Bridge(parseDatabase(target().database).connection));
+    bridge.call({ op: 'connect' });
+    expect(bridge.call({ op: 'text', sql: "INSERT INTO pages (title, slug, created_at, updated_at) VALUES ('Zu spät', 'x', '', '')" }, 0).error).toMatchObject({ lost: true });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(count(db)).toBe(0);
+    expect(bridge.call({ op: 'text', sql: 'SELECT 1 AS n' }).rows).toEqual([{ n: 1 }]);
+  });
+
   it('nur ein Server je Datenbank – auch nach neuer Verbindung; Befehle im Terminal dürfen daneben lesen', () => {
     const db = open();
     expect(() => keep(connectMysql(target(), 'server', 0, 1))).toThrow('schon von einem anderen');
@@ -208,6 +236,107 @@ describe.skipIf(!server)('MySQL/MariaDB', () => {
     });
   });
 
+  /** Die Anweisung schlägt einmal fehl – vor (`after: false`) oder nach dem Ausführen (nur die Antwort ging verloren) */
+  const failOnce = (db: DB, method: 'text' | 'query', match: RegExp, after: boolean) => {
+    const target = raw(db) as unknown as Record<string, (sql: string, params?: unknown[]) => unknown>;
+    const original = target[method]!.bind(raw(db));
+    target[method] = (sql, params) => {
+      if (!match.test(sql) || (method === 'query' && !/journal/.test(String(params?.[0])))) return original(sql, params);
+      delete target[method];
+      if (after) original(sql, params);
+      throw new Error('Antwort verloren');
+    };
+  };
+  const titles = (db: DB) => (db.prepare('SELECT title FROM pages ORDER BY id').all() as { title: string }[]).map((r) => r.title);
+
+  it.each([
+    ['Eintrag geschrieben, Antwort verloren', 'query', /^INSERT INTO elysium_meta/, true, false],
+    ['Umbenennen scheitert', 'text', /^RENAME/, false, false],
+    ['umbenannt, Antwort verloren', 'text', /^RENAME/, true, true],
+    ['Aufräumen scheitert', 'text', /^DROP TABLE/, false, true],
+  ] as const)('Austausch im laufenden Betrieb – %s: Es gilt sofort ein Stand, und der nächste Start ändert nichts daran', (_, method, match, after, replaced) => {
+    const db = open();
+    addPage(db, 'Alt');
+    const source = keep(openDatabase(path.join(dir, 'neu.sqlite')));
+    addPage(source, 'Neu');
+    source.exec('CREATE TABLE ext_neu (id INTEGER PRIMARY KEY)');
+    failOnce(db, method, match, after);
+    if (replaced) raw(db).replaceWith(source as never);
+    else expect(() => raw(db).replaceWith(source as never)).toThrow('Antwort verloren');
+    addPage(db, 'Danach');
+    const expected = [replaced ? 'Neu' : 'Alt', 'Danach'];
+    expect(titles(db)).toEqual(expected);
+    db.close();
+    const again = open();
+    expect(titles(again)).toEqual(expected);
+    expect(tablesOf(raw(again)).includes('ext_neu')).toBe(replaced);
+  });
+
+  it('lässt später dazugekommene fremde Tabellen in Ruhe', () => {
+    const db = open();
+    admin(`CREATE TABLE ${name}.shop_orders (id INT PRIMARY KEY)`);
+    const source = keep(openDatabase(path.join(dir, 'neu.sqlite')));
+    raw(db).replaceWith(source as never);
+    expect(tablesOf(raw(db))).toContain('shop_orders');
+    source.exec('CREATE TABLE shop_orders (id INTEGER PRIMARY KEY)');
+    expect(() => raw(db).replaceWith(source as never)).toThrow('gehört nicht zu Elysium CMS');
+  });
+
+  it.each([true, false])('unterbrochene Änderung an einer Tabelle (ausgeführt: %s) wird geklärt – sofort und nach einem Absturz', (after) => {
+    const db = open();
+    failOnce(db, 'text', /^CREATE TABLE "ext_y"/, after);
+    const create = 'CREATE TABLE IF NOT EXISTS ext_y (id INTEGER PRIMARY KEY, a TEXT)';
+    if (after) db.exec(create);
+    else expect(() => db.exec(create)).toThrow('Antwort verloren');
+    db.exec(create);
+    // Absturz: Auch danach antwortet nichts mehr
+    const dead = raw(db) as unknown as Record<string, unknown>;
+    const text = raw(db).text.bind(raw(db));
+    dead.text = (sql: string) => {
+      if (after) text(sql);
+      dead.query = dead.text = () => {
+        throw new Error('Absturz');
+      };
+      throw new Error('Absturz');
+    };
+    expect(() => db.exec('ALTER TABLE ext_y ADD COLUMN b TEXT')).toThrow('Absturz');
+    delete dead.text;
+    delete dead.query;
+    db.close();
+    const again = open();
+    expect((again.prepare("SELECT name FROM pragma_table_info('ext_y')").all() as unknown[]).length).toBe(after ? 3 : 2);
+    if (!after) again.exec('ALTER TABLE ext_y ADD COLUMN b TEXT');
+    again.prepare('INSERT INTO ext_y (a, b) VALUES (?, ?)').run('1', undefined);
+    expect(again.prepare('SELECT a, b FROM ext_y').get()).toEqual({ a: '1', b: null });
+    expect(readMeta(raw(again), 'change')).toBeNull();
+  });
+
+  it('Tabellen lassen sich auch während einer Sicherung ändern – sie beginnt dann von vorn', async () => {
+    const db = open();
+    const file = path.join(dir, 'kopie.sqlite');
+    const running = raw(db).backup(file);
+    const start = Date.now();
+    db.exec("ALTER TABLE settings ADD COLUMN extra TEXT DEFAULT 'x'");
+    expect(Date.now() - start).toBeLessThan(5000);
+    await running;
+    const copy = keep(new Database(file));
+    expect((copy.pragma('table_info(settings)') as { name: string }[]).map((c) => c.name)).toContain('extra');
+  });
+
+  it('rechnet und speichert wie SQLite – oder sagt, dass es nicht geht', () => {
+    const db = open();
+    db.exec('CREATE TABLE ext_u (id INTEGER PRIMARY KEY, a INTEGER UNIQUE, b INTEGER UNIQUE, c BLOB)');
+    const add = db.prepare('INSERT INTO ext_u (a, b, c) VALUES (?, ?, ?)');
+    for (const [a, b] of [[1, 1], [2, 2], [3, 2.0 + 1]]) add.run(a, b, Buffer.from('hi'));
+    expect(() => db.prepare('INSERT INTO ext_u (a, b) VALUES (?, ?) ON CONFLICT(a) DO UPDATE SET b = 9').run(5, 1)).toThrow('auch b eindeutig');
+    db.prepare('INSERT INTO ext_u (a) VALUES (?) ON CONFLICT(a) DO UPDATE SET c = NULL').run(3);
+    expect(db.prepare('SELECT c FROM ext_u WHERE a = 1').get()).toEqual({ c: Buffer.from('hi') });
+    expect((db.prepare('SELECT c FROM ext_u WHERE a = 1').get() as { c: Buffer }).c.toString('hex')).toBe('6869');
+    expect(db.prepare('SELECT AVG(id) AS n FROM (SELECT 1 AS id UNION ALL SELECT 2 UNION ALL SELECT 2) t').get()).toEqual({ n: 5 / 3 });
+    expect(db.prepare('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) SELECT COUNT(*) AS c FROM n').get()).toEqual({ c: 5000 });
+    expect(() => db.prepare("SELECT substr('hallo', 0, 3)").get()).toThrow('substr');
+  });
+
   it('Extensions ändern Tabellen wie gewohnt, auch mit Umbau', () => {
     const db = open();
     db.exec('CREATE TABLE IF NOT EXISTS ext_x (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)');
@@ -259,6 +388,12 @@ describe.skipIf(!server)('MySQL/MariaDB', () => {
   it('Umzug nur bei gestopptem Server', async () => {
     const lines: string[] = [];
     const config = loadConfig({ dataDir: dir, ...target() });
+    // Läuft er auf einem anderen Rechner, zeigt es die Sperre in der Datenbank
+    const db = open();
+    expect(await databaseCommand(['to-sqlite', '--yes'], { config, say: (l) => lines.push(l), serverRunning: async () => false })).toBe(1);
+    expect(lines.pop()).toContain('zuerst den Server beenden');
+    db.close();
+    lines.length = 0;
     expect(await databaseCommand(['to-mysql', '--yes'], { config, say: (l) => lines.push(l), serverRunning: async () => true })).toBe(1);
     expect(lines[0]).toContain('zuerst den Server beenden');
   });

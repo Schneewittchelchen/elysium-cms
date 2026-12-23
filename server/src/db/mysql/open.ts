@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import net from 'node:net';
 import Database from 'better-sqlite3';
 import type { ConnectionOptions } from 'mysql2';
 import type { DB } from '../connection';
@@ -40,6 +41,9 @@ export function parseDatabase(settings: DatabaseSettings): { connection: Connect
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const port = Number(url.port || 3306);
   const secure = settings.ssl ? settings.ssl === 'on' : !LOCAL.test(host);
+  if (secure && net.isIP(host)) {
+    throw new Error('ELYSIUM_DATABASE_URL: Bitte den Namen des Datenbankservers statt der IP-Adresse eintragen – nur so lässt sich prüfen, ob das Zertifikat zu ihm gehört. In einem abgeschotteten Netz: ELYSIUM_DATABASE_SSL=off.');
+  }
   return {
     label: `mysql://${host}:${port}/${database}`,
     connection: {
@@ -48,7 +52,7 @@ export function parseDatabase(settings: DatabaseSettings): { connection: Connect
       database,
       user: decodeURIComponent(url.username),
       password: decodeURIComponent(url.password),
-      ...(secure ? { ssl: { rejectUnauthorized: true, minVersion: 'TLSv1.2', ...(settings.ca ? { ca: fs.readFileSync(settings.ca, 'utf8') } : {}) } } : {}),
+      ...(secure ? { ssl: { rejectUnauthorized: true, verifyIdentity: true, minVersion: 'TLSv1.2', ...(settings.ca ? { ca: fs.readFileSync(settings.ca, 'utf8') } : {}) } } : {}),
     },
   };
 }

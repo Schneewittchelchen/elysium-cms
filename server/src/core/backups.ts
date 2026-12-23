@@ -393,11 +393,17 @@ export class BackupService {
 
   /** Stündlich nachsehen: Ist die neueste Sicherung älter als einen Tag, wird eine neue angelegt */
   start() {
+    const failed = (err: unknown) => this.log.error({ err }, 'Automatische Sicherung fehlgeschlagen');
     const check = () => {
-      if (!this.db.open || !this.store.isInstalled() || !this.settings().auto || this.running) return;
-      const newest = this.list()[0];
-      if (newest && Date.now() - Date.parse(newest.createdAt) < 24 * HOUR) return;
-      this.create('auto').catch((err) => this.log.error({ err }, 'Automatische Sicherung fehlgeschlagen'));
+      // Ein Fehler im Zeitgeber (Datenbank gerade weg) beendete sonst den ganzen Server
+      try {
+        if (!this.db.open || !this.store.isInstalled() || !this.settings().auto || this.running) return;
+        const newest = this.list()[0];
+        if (newest && Date.now() - Date.parse(newest.createdAt) < 24 * HOUR) return;
+        this.create('auto').catch(failed);
+      } catch (err) {
+        failed(err);
+      }
     };
     this.first = setTimeout(check, 2 * 60_000);
     this.first.unref();

@@ -485,6 +485,22 @@ describe('Update-API', () => {
   });
 });
 
+describe('Rückkehr mit MySQL/MariaDB', () => {
+  it('bietet Versionen bis 0.9 nicht an – sie kennen nur SQLite und zeigten alte Inhalte', async () => {
+    t = await createTestApp();
+    const kept = path.join(t.ctx.config.dataDir, 'updates', 'previous');
+    fs.mkdirSync(kept, { recursive: true });
+    const offered = (version: string, database: object | undefined) => {
+      fs.writeFileSync(path.join(kept, '.version'), version);
+      t!.ctx.config.database = database as never;
+      return t!.ctx.updates.previous();
+    };
+    expect(offered('0.9.1-beta', undefined)).toBe('0.9.1-beta');
+    expect(offered('0.9.1-beta', { url: 'mysql://x' })).toBeNull();
+    expect(offered('0.10.0-beta', { url: 'mysql://x' })).toBe('0.10.0-beta');
+  });
+});
+
 describe('Ergebnis des Wächters ins Protokoll', () => {
   /** Dienst mit Protokoll-Attrappe; `result.json` legt der Wächter in `<Datenordner>/updates/` ab */
   async function withAudit() {

@@ -418,7 +418,10 @@ export class UpdateService {
   previous(): string | null {
     try {
       const version = fs.readFileSync(path.join(updatesDirOf(this.config), 'previous', '.version'), 'utf8').trim();
-      return version && parseTag(version) ? version : null;
+      if (!version || !parseTag(version)) return null;
+      // Bis 0.9 kannte Elysium CMS nur SQLite: Nach der Rückkehr stünden dort die Inhalte von vor dem Umzug
+      if (this.config.database && compareVersions(version, '0.9.999') < 0) return null;
+      return version;
     } catch {
       return null;
     }
@@ -516,8 +519,13 @@ export class UpdateService {
   start(): void {
     if (!this.config.updateCheck || this.closed || this.timer) return;
     const tick = () => {
-      this.report();
-      void this.check(false);
+      // Ein Fehler im Zeitgeber (Datenbank gerade weg) beendete sonst den ganzen Server
+      try {
+        this.report();
+        this.check(false).catch((err) => this.log.error({ err }, 'Prüfung auf Updates fehlgeschlagen'));
+      } catch (err) {
+        this.log.error({ err }, 'Prüfung auf Updates fehlgeschlagen');
+      }
     };
     this.first = setTimeout(tick, 2 * 60_000);
     this.first.unref();

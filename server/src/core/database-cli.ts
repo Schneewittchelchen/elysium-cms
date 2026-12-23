@@ -86,6 +86,7 @@ export async function databaseCommand(args: string[], opts: DatabaseCliOptions):
           say('Die MySQL-Datenbank enthält keine Inhalte.');
           return 1;
         }
+        db.needLock('Die Inhalte übertragen');
         db.prepareContent();
         if (!(await ask(`Inhalte aus ${db.name} nach ${config.dbFile} übertragen?`))) return 1;
         const next = `${config.dbFile}.neu`;
