@@ -1,3 +1,4 @@
+import { moduleUser } from './module-user';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
@@ -299,19 +300,7 @@ export async function dashboardRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   ];
 
-  const moduleUser = (req: FastifyRequest) => {
-    const auth = authOf(req);
-    const mounts = auth.user.pageMounts;
-    return {
-      user: {
-        id: auth.user.id,
-        name: auth.user.name,
-        email: auth.user.email,
-        can: (p: string) => auth.can(p),
-        pageAllowed: (pageId: number | null) => (pageId === null ? mounts === null : ctx.pages.exists(pageId) && ctx.pages.isWithin(pageId, mounts)),
-      },
-    };
-  };
+  const moduleContext = (req: FastifyRequest) => ({ user: moduleUser(ctx, authOf(req)) });
 
   /** Alle Widgets, die dieser Benutzer verwenden darf – eingebaute und die eingeschalteter Extensions */
   const widgetsFor = (req: FastifyRequest): WidgetDef[] => {
@@ -326,7 +315,7 @@ export async function dashboardRoutes(app: FastifyInstance, ctx: AppContext) {
       allowed: (a) => !widget.permission || a.can(widget.permission),
       data: async () => {
         try {
-          return widgetViewSchema.parse(await widget.view(moduleUser(req)));
+          return widgetViewSchema.parse(await widget.view(moduleContext(req)));
         } catch (err) {
           req.log.error({ err, extension, widget: widget.key }, 'Dashboard-Widget der Extension fehlgeschlagen');
           return { blocks: [{ type: 'text', text: 'Dieses Widget lässt sich gerade nicht anzeigen. Details stehen im Server-Protokoll.', tone: 'warning' }] };

@@ -1,3 +1,4 @@
+import { moduleUser } from './module-user';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
@@ -104,20 +105,7 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ext, module };
   };
 
-  const moduleContext = (req: FastifyRequest) => {
-    const auth = authOf(req);
-    const mounts = auth.user.pageMounts;
-    return {
-      user: {
-        id: auth.user.id,
-        name: auth.user.name,
-        email: auth.user.email,
-        can: (p: string) => auth.can(p),
-        // Oberste Ebene: nur ohne Seitenbereich (wie beim Anlegen im Seitenbaum)
-        pageAllowed: (pageId: number | null) => (pageId === null ? mounts === null : ctx.pages.exists(pageId) && ctx.pages.isWithin(pageId, mounts)),
-      },
-    };
-  };
+  const moduleContext = (req: FastifyRequest) => ({ user: moduleUser(ctx, authOf(req)) });
 
   /** Seite einer langen Liste (`?page=` bzw. `page` bei Aktionen) – ohne oder ungültig: die erste */
   const listPage = (raw: unknown) => {

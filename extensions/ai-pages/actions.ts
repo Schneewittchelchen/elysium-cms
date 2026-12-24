@@ -4,7 +4,7 @@ import { IMPORT_LIMITS, crawlSite, importPrompt } from './import';
 import type { ExtensionContext, ModuleActionContext } from '@elysium/server/extension';
 import type { EditorActions } from './editor';
 import type { Provider } from './provider';
-import { shorten, undoable, type Runs } from './runs';
+import { RIGHTS_CHANGED, shorten, undoable, type Runs } from './runs';
 
 /** Was sich im Bereich „Seiten-Assistent“ auslösen lässt */
 
@@ -43,7 +43,7 @@ export function moduleActions(ctx: ExtensionContext, { settings, access, noAcces
       const confirm = settings().confirm !== false;
       const run = store.create(user.id, user.name, String(values.prompt ?? '').trim());
       // Im Hintergrund: Die Antwort braucht länger, als eine Anfrage ans Backend offen bleiben sollte
-      void produce(run, { userId: user.id, caps, allowedIds, request: via.request, confirm });
+      void produce(run, { user, userId: user.id, caps, allowedIds, request: via.request, confirm });
       return { message: confirm ? 'Gestartet – gleich siehst du hier, was geplant ist.' : 'Gestartet – das Ergebnis erscheint gleich hier.' };
     },
 
@@ -85,7 +85,7 @@ export function moduleActions(ctx: ExtensionContext, { settings, access, noAcces
           store.save(run);
           return;
         }
-        await produce(run, { userId: user.id, caps, allowedIds, request: via.request, confirm, prompt, material, note });
+        await produce(run, { user, userId: user.id, caps, allowedIds, request: via.request, confirm, prompt, material, note });
       })();
       return { message: 'Gestartet – die Website wird gelesen, gleich siehst du hier, was geplant ist.' };
     },
@@ -120,6 +120,12 @@ export function moduleActions(ctx: ExtensionContext, { settings, access, noAcces
         const failed: string[] = [];
         let reason = '';
         for (const [i, job] of batch.entries()) {
+          // Rechte können sich ändern, während der Auftrag läuft
+          if (!user.can('pages.edit') || (!user.pageAllowed(job.pageId) && ctx.content.pages.get(job.pageId))) {
+            reason = RIGHTS_CHANGED;
+            failed.push(...batch.slice(i).map((j) => `${j.title} (${j.lang.name})`));
+            break;
+          }
           run.result = `${i} von ${batch.length} Übersetzungen fertig.`;
           store.save(run);
           try {

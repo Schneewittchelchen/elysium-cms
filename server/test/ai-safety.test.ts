@@ -724,3 +724,43 @@ describe('0.9: Claude Code und Codex in Docker', () => {
     expect(((await api('GET', '/api/ext/ai-pages/help')).json() as { unavailable: string[] }).unavailable).toEqual([]);
   });
 });
+
+describe('0.10: Rechte während eines laufenden Auftrags', () => {
+  it.each([
+    ['Bereich geändert', async (role: number, _user: number, perms: string[], other: number) => api('PATCH', `/api/admin/roles/${role}`, { name: 'Bereich', permissions: perms, pageMounts: [other] })],
+    ['Recht entzogen', async (role: number, _user: number, _perms: string[], _other: number, own: number) => api('PATCH', `/api/admin/roles/${role}`, { name: 'Bereich', permissions: ['pages.view', 'ext.ai-pages.generate'], pageMounts: [own] })],
+    ['Konto gesperrt', async (_role: number, user: number) => api('PATCH', `/api/admin/users/${user}`, { isActive: false })],
+  ])('%s: der Auftrag hält vor dem nächsten Schritt an', async (_name, change) => {
+    await start();
+    expect((await api('PUT', '/api/admin/extensions/ai-pages/settings', { confirm: false })).statusCode).toBe(200);
+    const produkte = await pageByPath('/produkte');
+    const kontakt = await pageByPath('/kontakt');
+    const perms = ['pages.view', 'pages.create', 'pages.edit', 'ext.ai-pages.generate'];
+    const role = ((await api('POST', '/api/admin/roles', { name: 'Bereich', permissions: perms, pageMounts: [produkte.id] })).json() as { id: number }).id;
+    expect((await api('POST', '/api/admin/users', { name: 'b', email: 'bereich@example.com', password: 'auch-geheim-456', roleIds: [role] })).statusCode).toBe(200);
+    const id = (t.ctx.db.prepare('SELECT id FROM users WHERE email = ?').get('bereich@example.com') as { id: number }).id;
+    const limited = await t.login('bereich@example.com', 'auch-geheim-456');
+    let calls = 0;
+    const page = (title: string, done: boolean) => ({ read: [], createImages: [], createTypes: [], updatePages: [], deletePages: [], done, summary: '', createPages: [{ title, parent: `seite:${produkte.id}`, seoTitle: '', seoDescription: '', elements: [] }] });
+    setModelRequestForTests(async () => {
+      if (++calls === 1) return { stopReason: 'end_turn', text: JSON.stringify(page('Davor', false)) };
+      // Während die KI am zweiten Schritt schreibt
+      expect((await change(role, id, perms, kontakt.id, produkte.id)).statusCode).toBe(200);
+      await new Promise((r) => setTimeout(r, 1100));
+      return { stopReason: 'end_turn', text: JSON.stringify(page('Danach', true)) };
+    });
+    const MOD = '/api/admin/modules/ai-pages/assistent';
+    expect((await api('POST', `${MOD}/actions/ausfuehren`, { values: { prompt: 'Leg an' } }, limited)).statusCode).toBe(200);
+    let view = '';
+    for (let i = 0; i < 300; i++) {
+      const res = (await api('GET', MOD)).json() as { view: { refresh?: number } };
+      view = JSON.stringify(res);
+      if (!res.view.refresh) break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(calls).toBe(2);
+    expect(await pageByPath('/produkte/davor')).toBeTruthy();
+    expect(await pageByPath('/produkte/danach')).toBeFalsy();
+    expect(view).toContain('Deine Rechte haben sich geändert');
+  });
+});

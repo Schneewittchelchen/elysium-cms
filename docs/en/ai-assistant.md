@@ -132,7 +132,7 @@ New translations are drafts. The address of a translation that is already publis
 
 ## The AI has your rights
 
-The assistant can do only what the signed-in person may do. Besides the AI permission and "Edit pages & content", each action needs its own permission: "Create pages", "Delete pages", "Upload & delete media", "Manage content types" or "Create, edit & delete records". Page areas apply: the AI only sees and changes pages in the person's area. Undoing a job checks the area as it is now: if a page the job touched has since moved outside the person's area, someone who may work there has to undo it. Every change is checked like an entry in the admin; whatever breaks the rules of its content type is left out.
+The assistant can do only what the signed-in person may do. Besides the AI permission and "Edit pages & content", each action needs its own permission: "Create pages", "Delete pages", "Upload & delete media", "Manage content types" or "Create, edit & delete records". Page areas apply: the AI only sees and changes pages in the person's area. If the person loses a permission or their account is deactivated while a job runs, the job stops before its next step. Undoing a job checks the area as it is now: if a page the job touched has since moved outside the person's area, someone who may work there has to undo it. Every change is checked like an entry in the admin; whatever breaks the rules of its content type is left out.
 
 ## What is sent to the provider
 

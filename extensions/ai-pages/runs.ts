@@ -27,6 +27,8 @@ export const undoable = (run: Run) => (run.status === 'done' || run.status === '
 /** Der Teil des Benutzers, den die Prüfungen hier brauchen */
 export type RunUser = { id: number; can(p: string): boolean; pageAllowed(pageId: number | null): boolean };
 
+export const RIGHTS_CHANGED = 'Angehalten: Deine Rechte haben sich geändert, seit der Auftrag begonnen hat.';
+
 export type Runs = ReturnType<typeof createRuns>;
 
 export function createRuns(ctx: ExtensionContext, model: () => string) {
@@ -34,7 +36,22 @@ export function createRuns(ctx: ExtensionContext, model: () => string) {
   /** Der Auftrag, der gerade auf „Ausführen“ wartet (nur im Arbeitsspeicher – ein Neustart beendet ihn) */
   let pending: { id: string; runId: number; plan: string[]; answer: (ok: boolean) => void } | null = null;
 
-  async function produce(run: Run, job: { userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean; prompt?: string; material?: string; note?: string }) {
+  /** Hat die Person noch alles, womit der Auftrag begonnen hat? Sonst hält er an, statt mit alten Rechten weiterzuarbeiten. */
+  function assertRights(user: RunUser, caps: Capabilities, pageIds: Iterable<number>) {
+    const needed: [boolean, string][] = [
+      [true, 'pages.edit'],
+      [caps.createPages, 'pages.create'],
+      [caps.deletePages, 'pages.delete'],
+      [caps.images, 'media.manage'],
+      [caps.types, 'contentTypes.manage'],
+      [caps.records, 'records.edit'],
+      [caps.mediaView, 'media.view'],
+    ];
+    const lost = needed.some(([used, permission]) => used && !user.can(permission)) || (caps.rootAllowed && !user.pageAllowed(null)) || [...pageIds].some((id) => !user.pageAllowed(id) && ctx.content.pages.get(id));
+    if (lost) throw new GenerateError(RIGHTS_CHANGED);
+  }
+
+  async function produce(run: Run, job: { user: RunUser; userId: number; caps: Capabilities; allowedIds: Set<number>; request: ModelRequest; confirm: boolean; prompt?: string; material?: string; note?: string }) {
     const executor = createExecutor(ctx, job);
     /** Hält fest, was bisher geschehen ist – auch wenn der Auftrag später scheitert, bleibt er so zurücknehmbar */
     const keep = (status: RunStatus, result: string) => {
@@ -55,7 +72,10 @@ export function createRuns(ctx: ExtensionContext, model: () => string) {
           caps: job.caps,
           state: executor.state,
           loadElements: executor.loadElements,
-          execute: executor.execute,
+          execute: (step, state) => {
+            assertRights(job.user, job.caps, job.allowedIds);
+            return executor.execute(step, state);
+          },
           confirm: job.confirm
             ? (plan) =>
                 new Promise<boolean>((resolve) => {
