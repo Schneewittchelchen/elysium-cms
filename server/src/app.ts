@@ -39,6 +39,7 @@ import { systemRoutes } from './routes/system';
 import { dashboardRoutes } from './routes/dashboard';
 import { tokenRoutes } from './routes/tokens';
 import { extensionRoutes } from './routes/extensions';
+import { extensionDraftRoutes } from './routes/extension-drafts';
 import { transferRoutes } from './routes/transfer';
 import { redirectRoutes } from './routes/redirects';
 import { backupRoutes } from './routes/backups';
@@ -365,6 +366,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   await dashboardRoutes(app, ctx);
   await tokenRoutes(app, ctx);
   await extensionRoutes(app, ctx);
+  await extensionDraftRoutes(app, ctx);
   await transferRoutes(app, ctx);
   await redirectRoutes(app, ctx);
   await backupRoutes(app, ctx);

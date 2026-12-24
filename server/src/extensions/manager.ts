@@ -15,6 +15,7 @@ import { extensionMail, mailLangOf } from '../mail/messages';
 import { emailSchema } from '../routes/helpers';
 import type {
   BackendModule,
+  AiModel,
   DashboardWidget,
   EditorAction,
   ContentApi,
@@ -28,6 +29,7 @@ import type {
   ExtensionTransforms,
   ScheduledTask,
 } from './sdk';
+import { checkedApp, checkedContext, isChecked, plainResults } from './checked';
 
 /** Stand einer regelmäßigen Aufgabe (für die Anzeige unter „Installiert“) */
 export interface TaskState {
@@ -79,6 +81,9 @@ interface LoadedExtension {
   widgets: DashboardWidget[];
   tasks: (ScheduledTask & { state: TaskState })[];
   fileFolders: string[];
+  aiModel: AiModel | null;
+  /** Von der KI geschrieben: bekommt nur reine Daten und gibt nur reine Daten (siehe checked.ts) */
+  checked: boolean;
 }
 
 const NAME_PATTERN = /^[a-z][a-z0-9-]{1,40}$/;
@@ -87,6 +92,23 @@ const TYPE_KEY_PATTERN = /^[a-z][a-z0-9-]{1,49}$/;
 const MAIL_LIMIT = 60;
 const MAIL_WINDOW_MS = 60 * 60_000;
 const MAIL_MAX_RECIPIENTS = 10;
+
+/** So lange darf eine Extension beim Start brauchen – danach startet der Server ohne sie */
+const START_LIMIT_MS = 30_000;
+/** Unter der eigenen Grenze von Fastify (10 s) – sonst bräche die zuerst den ganzen Start ab */
+const ROUTES_LIMIT_MS = 8000;
+function within<T>(work: Promise<T>, what: string, most = Infinity): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} der Extension wird nicht fertig.`)), Math.min(startLimit, most));
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
+let startLimit = START_LIMIT_MS;
+/** Für Tests: kürzer warten */
+export function setStartLimitForTests(ms: number | null) {
+  startLimit = ms ?? START_LIMIT_MS;
+}
 
 export class ExtensionManager {
   private readonly items = new Map<string, LoadedExtension>();
@@ -115,9 +137,9 @@ export class ExtensionManager {
       const file = ['index.ts', 'index.mjs', 'index.js'].map((f) => path.join(extDir, f)).find((f) => fs.existsSync(f));
       if (!file) continue;
       try {
-        const mod = (await import(pathToFileURL(file).href)) as { default?: ExtensionDefinition };
+        const mod = (await within(import(pathToFileURL(file).href), 'Laden')) as { default?: ExtensionDefinition };
         if (!mod.default) throw new Error('Kein default export (defineExtension({...})) gefunden.');
-        await this.register(mod.default, extDir);
+        await this.register(mod.default, extDir, isChecked(fs.readFileSync(file, 'utf8')));
       } catch (err) {
         this.log.error({ err, extension: entry.name }, 'Extension konnte nicht geladen werden');
         this.items.set(entry.name, this.blank(entry.name, extDir, (err as Error).message));
@@ -126,7 +148,7 @@ export class ExtensionManager {
   }
 
   /** Registriert eine Extension-Definition (auch direkt nutzbar, z. B. in Tests). */
-  async register(def: ExtensionDefinition, dir = '(inline)') {
+  async register(def: ExtensionDefinition, dir = '(inline)', checked = false) {
     if (!def || typeof def.setup !== 'function') throw new Error('Extension braucht eine setup()-Funktion.');
     if (!NAME_PATTERN.test(def.name ?? '')) throw new Error(`Ungültiger Extension-Name „${def.name}“.`);
     if (this.items.has(def.name)) throw new Error(`Extension „${def.name}“ ist doppelt vorhanden.`);
@@ -145,7 +167,9 @@ export class ExtensionManager {
       description: def.description ?? '',
       author: def.author ?? '',
       settingsFields,
+      checked,
     };
+    const data = checked ? plainResults : <T,>(definition: T): T => definition;
     this.items.set(def.name, ext);
     this.db
       .prepare("INSERT OR IGNORE INTO extensions (name, enabled, settings, updated_at) VALUES (?, 0, '{}', ?)")
@@ -159,8 +183,8 @@ export class ExtensionManager {
       db: this.db,
       log,
       on: (event, handler) => push(ext.events, event, handler),
-      transform: (event, handler) => push(ext.transforms, event, handler),
-      before: (event, handler) => push(ext.guards, event, handler),
+      transform: (event, handler) => push(ext.transforms, event, data(handler)),
+      before: (event, handler) => push(ext.guards, event, data(handler)),
       reject: (message) => new HttpError(422, 'REJECTED', String(message).slice(0, 500)),
       post: (url, body, options) =>
         !this.sideEffects
@@ -199,14 +223,14 @@ export class ExtensionManager {
         if (ext.modules.some((m) => m.key === module.key)) throw new Error(`Modul „${module.key}“ ist doppelt registriert.`);
         if (!module.view && !module.page) throw new Error(`Modul „${module.key}“ braucht eine Ansicht (view) oder eine eigene Seite (page).`);
         if (module.page && !/^\/[A-Za-z0-9._\/-]{1,200}$/.test(module.page)) throw new Error(`Modul „${module.key}“: page muss ein Pfad wie „/ui/index.html“ sein.`);
-        ext.modules.push(module);
+        ext.modules.push(data(module));
       },
       registerDashboardWidget: (widget) => {
         if (!widget || !MODULE_KEY.test(widget.key ?? '')) throw new Error(`Ungültiger Widget-Schlüssel „${widget?.key}“ (Kleinbuchstaben, Ziffern, Bindestriche).`);
         if (typeof widget.title !== 'string' || !widget.title.trim()) throw new Error(`Widget „${widget.key}“ braucht einen Titel.`);
         if (typeof widget.view !== 'function') throw new Error(`Widget „${widget.key}“ braucht eine view()-Funktion.`);
         if (ext.widgets.some((w) => w.key === widget.key)) throw new Error(`Widget „${widget.key}“ ist doppelt registriert.`);
-        ext.widgets.push(widget);
+        ext.widgets.push(data(widget));
       },
       registerEditorAction: (action) => {
         if (!action || !MODULE_KEY.test(action.key ?? '')) throw new Error(`Ungültiger Aktions-Schlüssel „${action?.key}“ (Kleinbuchstaben, Ziffern, Bindestriche).`);
@@ -214,7 +238,7 @@ export class ExtensionManager {
         if (typeof action.label !== 'string' || !action.label.trim()) throw new Error(`Aktion „${action.key}“ braucht eine Bezeichnung.`);
         if (typeof action.run !== 'function') throw new Error(`Aktion „${action.key}“ braucht eine run()-Funktion.`);
         if (ext.editorActions.some((a) => a.key === action.key)) throw new Error(`Aktion „${action.key}“ ist doppelt registriert.`);
-        ext.editorActions.push(action);
+        ext.editorActions.push(data(action));
       },
       schedule: (task) => {
         if (!task || !MODULE_KEY.test(task.key ?? '')) throw new Error(`Ungültiger Aufgaben-Schlüssel „${task?.key}“.`);
@@ -235,6 +259,10 @@ export class ExtensionManager {
         return manager.contentApi(def.name);
       },
       mail: this.mailApi(def.name),
+      provideModel: (model) => {
+        if (typeof model?.ask !== 'function' || typeof model.access !== 'function' || typeof model.unavailable !== 'function') throw new Error('provideModel: access(), unavailable() und ask() fehlen.');
+        ext.aiModel = model;
+      },
       registerPermission: (key, label) => {
         const full = `ext.${def.name}.${key}`;
         this.permissions.register({ key: full, label, group: `Extension: ${ext.title}` });
@@ -248,7 +276,7 @@ export class ExtensionManager {
     };
 
     try {
-      await def.setup(ctx);
+      await within(Promise.resolve(def.setup(checked ? checkedContext(ctx) : ctx)), 'setup()');
     } catch (err) {
       ext.error = (err as Error).message;
       log.error({ err }, 'setup() der Extension fehlgeschlagen');
@@ -268,8 +296,16 @@ export class ExtensionManager {
             const csp = reply.getHeader('content-security-policy');
             if (typeof csp === 'string') reply.header('content-security-policy', csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));
           });
-          for (const plugin of ext.routePlugins) {
-            await plugin(scope, { guard, pageAllowed: (req, pageId) => this.pageAccess(req, pageId), deliveryAccess: (req) => this.deliveryAccess(req) });
+          // Ein Fehler in den Routen einer Extension (z. B. zweimal dieselbe Adresse) legt nur sie still, nicht den Server
+          try {
+            for (const plugin of ext.routePlugins) {
+              const helpers: ExtensionRouteHelpers = { guard, pageAllowed: (req, pageId) => this.pageAccess(req, pageId), deliveryAccess: (req) => this.deliveryAccess(req) };
+              const args = ext.checked ? checkedApp(scope, helpers) : ([scope, helpers] as const);
+              await within(Promise.resolve(plugin(...args)), 'routes()', ROUTES_LIMIT_MS);
+            }
+          } catch (err) {
+            ext.error = (err as Error).message;
+            this.log.error({ err, extension: ext.name }, 'Routen der Extension konnten nicht angelegt werden');
           }
           for (const folder of ext.fileFolders) this.mountFiles(scope, ext, folder);
         },
@@ -508,6 +544,11 @@ export class ExtensionManager {
     return this.modules().find((m) => m.extension === extension && m.module.key === key)?.module ?? null;
   }
 
+  /** Zugang zur KI, den eine eingeschaltete Extension anbietet */
+  aiModel(): AiModel | null {
+    return [...this.items.values()].find((e) => e.aiModel && this.isEnabled(e.name))?.aiModel ?? null;
+  }
+
   // ---------------------------------------------------------------- Regelmäßige Aufgaben
   private timers: NodeJS.Timeout[] = [];
   /** Startet die Zeitgeber (einmal, nach dem Laden aller Extensions). Aufgaben ausgeschalteter Extensions werden übersprungen. */
@@ -703,6 +744,8 @@ export class ExtensionManager {
       widgets: [],
       tasks: [],
       fileFolders: [],
+      aiModel: null,
+      checked: false,
     };
   }
 }

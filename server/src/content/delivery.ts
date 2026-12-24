@@ -431,18 +431,20 @@ export class DeliveryService {
   /**
    * Verweise zwischen Datensätzen können sich vervielfachen (jeder verweist auf jeden → n³). Pro Antwort werden
    * deshalb höchstens RECORD_BUDGET verknüpfte Datensätze vollständig aufgelöst; darüber hinaus gibt es nur noch
-   * die Kurzform (id, Typ, Titel) mit `partial: true`. Inhaltstypen werden pro Antwort nur einmal nachgeschlagen.
+   * die Kurzform (id, Typ, Titel) mit `partial: true`. Inhaltstypen und Datensätze werden pro Antwort nur einmal
+   * nachgeschlagen – mit einer Datenbank auf einem anderen Rechner kostet sonst jeder einzelne Verweis einen Umlauf.
    */
-  private readonly resolveState = new WeakMap<object, { left: number; types: Map<string, ContentTypeDef | null> }>();
+  private readonly resolveState = new WeakMap<object, { left: number; types: Map<string, ContentTypeDef | null>; records: Map<number, ReturnType<RecordService['deliverable']>> }>();
   private stateFor(opts: DeliveryOptions) {
     let state = this.resolveState.get(opts);
-    if (!state) this.resolveState.set(opts, (state = { left: RECORD_BUDGET, types: new Map() }));
+    if (!state) this.resolveState.set(opts, (state = { left: RECORD_BUDGET, types: new Map(), records: new Map() }));
     return state;
   }
 
   private resolveRecord(id: number, snap: Snapshot, opts: DeliveryOptions, cache: Map<number, MediaRecord | null>, depth: number) {
     const state = this.stateFor(opts);
-    const rec = this.records.deliverable(id, opts.preview);
+    if (!state.records.has(id)) state.records.set(id, this.records.deliverable(id, opts.preview));
+    const rec = state.records.get(id);
     if (!rec) return null;
     if (!state.types.has(rec.type)) state.types.set(rec.type, this.contentTypes.get(rec.type));
     const type = state.types.get(rec.type);

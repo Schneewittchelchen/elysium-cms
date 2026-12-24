@@ -22,7 +22,7 @@ npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site
 ## Why Elysium CMS
 
 - **Editors see the website, not a form.** Texts are changed where they are read, images swapped where they are seen, new sections added where they belong. The layout stays yours: editors can only use the content elements you defined.
-- **One process, one folder.** Node.js and SQLite. No database server, no cloud service, no price per editor. MIT licensed.
+- **One process, one folder.** Node.js and SQLite. No database server needed ([MySQL or MariaDB](docs/en/database.md) if you prefer), no cloud service, no price per editor. MIT licensed.
 - **A small API.** `GET /page/<path>` returns a page with its elements and the navigation. Images come with sizes, links with current paths, rich text as structured JSON – never HTML. TypeScript types are generated from your content types.
 - **Start from a working website.** Starters for Nuxt, Next.js, React, Vue and Angular show every page and element of a fresh installation and work with visual editing out of the box. For each new content type, the admin generates a component in your framework.
 - **It looks after itself.** One-click updates try the new version on a copy of your data and switch back if anything goes wrong. Backups run daily and are verified.

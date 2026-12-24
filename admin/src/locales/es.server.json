@@ -168,5 +168,15 @@
  "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Número de teléfono: solo cifras, +, espacios, paréntesis, / y -",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Escribe la dirección de correo sin espacios",
  "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "Un valor es demasiado largo para la base de datos, por ejemplo la dirección de una página muy anidada. No se ha cambiado nada.",
- "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "La base de datos no está disponible en este momento. Inténtalo de nuevo en un momento."
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "La base de datos no está disponible en este momento. Inténtalo de nuevo en un momento.",
+ "In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.": "Desactivado en producción (ELYSIUM_ALLOW_SCAFFOLD=true lo activa). Descarga el archivo e inclúyelo en tu despliegue.",
+ "Extensions von der KI schreiben lassen dürfen nur Administratoren.": "Solo los administradores pueden pedir a la IA que escriba extensiones.",
+ "Diesen Entwurf gibt es nicht mehr. Beschreib noch einmal, was du brauchst.": "Este borrador ya no existe. Describe de nuevo lo que necesitas.",
+ "Die KI schreibt gerade noch an deinem letzten Entwurf. Einen Moment bitte.": "La IA todavía está escribiendo tu último borrador. Un momento, por favor.",
+ "Die KI hat keinen Code geschrieben, der die Prüfung besteht. Beschreib den Wunsch einfacher oder in kleineren Schritten.": "La IA no ha escrito código que supere la comprobación. Describe tu petición de forma más sencilla o en pasos más pequeños.",
+ "Das hat nicht geklappt. Bitte noch einmal versuchen.": "No ha funcionado. Inténtalo de nuevo.",
+ "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "La IA no está activada: consulta «Ajustes → IA».",
+ "Zum Installieren bitte das aktuelle Passwort eingeben.": "Introduce tu contraseña actual para instalar.",
+ "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "El borrador ha cambiado desde que lo leíste. Vuelve a revisarlo.",
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Describe en una o dos frases qué debe hacer la extensión."
 }

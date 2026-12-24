@@ -1,7 +1,7 @@
 ---
 title: Running in production
 description: Run Elysium CMS on a server with npm start, systemd or Docker, behind a reverse proxy with HTTPS.
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 ## Where it can run
@@ -9,7 +9,7 @@ updated: 2026-12-17
 Elysium CMS and your website are two separate things, and they have different needs.
 
 - **Your website** (Nuxt, Next.js, Astro, …) can live anywhere, including Vercel, Netlify or Cloudflare Pages. It only fetches JSON from Elysium CMS.
-- **Elysium CMS itself** needs a process that keeps running and a disk that keeps its files: the SQLite database and the uploads. That rules out serverless platforms such as Vercel or Netlify Functions, but leaves plenty:
+- **Elysium CMS itself** needs a process that keeps running and a disk that keeps its files: the SQLite database (unless you use [MySQL or MariaDB](database.md)) and the uploads. That rules out serverless platforms such as Vercel or Netlify Functions, but leaves plenty:
   - a small VPS (for example Hetzner or DigitalOcean) or your own server, with the [installer](installation.md#installer) or Docker,
   - a NAS (Synology, Unraid, QNAP) or a home server, with Docker,
   - platforms that run containers with a persistent volume: Railway, Fly.io, Render (with a disk), Coolify, Dokku.

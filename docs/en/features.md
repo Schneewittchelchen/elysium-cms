@@ -1,7 +1,7 @@
 ---
 title: Features
 description: The complete list of what Elysium CMS can do – content, editing, visual editing, languages, media, publishing, AI, API, extensions and operations.
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 This page lists every capability of Elysium CMS in one place, one line each. The heading of each group links to the page that explains it. What is not part of Elysium CMS yet is listed at the end.

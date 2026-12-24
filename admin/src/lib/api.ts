@@ -22,6 +22,8 @@ const SERVER_TEXTS: { url: RegExp; keys: Set<string>; only?: string }[] = [
   { url: /^\/api\/admin\/modules$/, keys: new Set(['label', 'extensionTitle']) },
   { url: /^\/api\/admin\/editor-actions$/, keys: new Set(['label', 'hint', 'placeholder']) },
   { url: /^\/api\/admin\/extensions$/, keys: new Set(['title', 'description', 'label', 'help']) },
+  { url: /^\/api\/admin\/extensions\/(ai|scaffold)$/, keys: new Set(['via', 'reason']) },
+  { url: /^\/api\/admin\/extensions\/ai\/drafts\/[^/]+$/, keys: new Set(['error']) },
   // Übersicht: nur die Namen der Kästen – in `data` stehen Seitentitel, also Inhalte
   { url: /^\/api\/admin\/dashboard$/, keys: new Set(['title', 'description', 'source']), only: 'available' },
 ];

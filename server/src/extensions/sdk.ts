@@ -458,6 +458,19 @@ export interface ExtensionMail {
   send(m: { to: string | string[]; subject: string; text: string; replyTo?: string; lang?: MailLang; link?: { url: string; label: string } }): Promise<void>;
 }
 
+/**
+ * Zugang zur KI, den eine Extension dem Kern anbietet (`provideModel`) – damit schreibt er z. B. Extensions nach
+ * Beschreibung. Was mit der Antwort geschieht, entscheidet und prüft allein der Kern.
+ */
+export interface AiModel {
+  /** Über welchen Zugang gefragt wird; `null`, wenn keiner eingerichtet ist */
+  access(): { label: string } | null;
+  /** Warum gerade kein Zugang da ist – mit dem, was zu tun ist */
+  unavailable(): string;
+  /** Fragt die KI; die Antwort folgt dem JSON-Schema. Fehler mit `forPeople: true` tragen eine Meldung für Menschen. */
+  ask(input: { system: string; user: string; schema: Record<string, unknown> }): Promise<Record<string, unknown>>;
+}
+
 export interface ExtensionContext {
   readonly name: string;
   readonly db: DB;
@@ -530,6 +543,8 @@ export interface ExtensionContext {
   serveFiles(folder: string): void;
   /** Inhalte lesen und schreiben (Seiten, Elemente, Datensätze, Medien). */
   readonly content: ContentApi;
+  /** Dem Kern einen Zugang zur KI anbieten (genutzt wird der erste einer eingeschalteten Extension). */
+  provideModel(model: AiModel): void;
   /** Eigene Berechtigung; der Schlüssel wird zu `ext.<name>.<key>`. Gibt den vollen Schlüssel zurück. */
   registerPermission(key: string, label: string): string;
   /** Routen unter `/api/ext/<name>/…` registrieren. */

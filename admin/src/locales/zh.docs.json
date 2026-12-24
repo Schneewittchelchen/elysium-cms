@@ -619,5 +619,6 @@
  "Der Port ist dort nur auf dem Rechner selbst erreichbar (`127.0.0.1:4000:4000`) – für einen Proxy auf demselben Rechner. Sollen andere Rechner ohne Proxy darauf zugreifen, etwa im Heimnetz, die Zeile auf `\"4000:4000\"` ändern.": "在这里，端口只能从本机访问（`127.0.0.1:4000:4000`）——适用于同一台机器上的代理。如果其他电脑需要不经代理访问，例如在家庭网络中，请把这一行改为 `\"4000:4000\"`。",
  "Jedes Update ist signiert. Elysium CMS setzt nur ein, was sich als echtes Update von Elysium CMS bestätigen lässt – sonst bricht es ab, und es wurde nichts verändert.": "每个更新都带有签名。Elysium CMS 只会安装能够确认为 Elysium CMS 真实更新的内容——否则会中止，不会做任何更改。",
  "Sicherungen wie Passwörter aufbewahren: Die Datenbank darin enthält alles, was im Backend eingetragen ist, im Klartext – das Passwort des Mail-Servers, KI-Schlüssel und die Geheimnisse von Webhooks. Schlüssel aus Umgebungsvariablen stehen nicht darin.": "请像保管密码一样保管备份：其中的数据库以明文包含后台中填写的所有内容——邮件服务器密码、AI 密钥和 Webhook 密钥。来自环境变量的密钥不包含在内。",
- "Umgebungen sind kein Schutz: Wer den Namen kennt (etwa „Staging“), kann solche Seiten abrufen. Vertrauliches bleibt besser ein Entwurf.": "环境并不是一种保护：知道名称（例如“Staging”）的人就能打开这些页面。机密内容最好保留为草稿。"
+ "Umgebungen sind kein Schutz: Wer den Namen kennt (etwa „Staging“), kann solche Seiten abrufen. Vertrauliches bleibt besser ein Entwurf.": "环境并不是一种保护：知道名称（例如“Staging”）的人就能打开这些页面。机密内容最好保留为草稿。",
+ "Ohne Programmieren: Unter **Von der KI schreiben lassen** beschreibst du, was fehlt. Du siehst danach, was die Extension kann, und gibst sie mit deinem Passwort frei. Vorher läuft nichts.": "无需编程：在 **让 AI 编写** 中描述缺少什么。之后你会看到该扩展能做什么，并用密码批准。在此之前不会运行任何内容。"
 }

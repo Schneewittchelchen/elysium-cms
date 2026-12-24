@@ -12,6 +12,13 @@ import { EXTENSION_EVENTS, generateExtension, validateDraft, type ExtensionDraft
 
 export const SECRET_PLACEHOLDER = '••••••••';
 
+/** Darf das Backend Dateien im Extension-Ordner anlegen und entfernen? */
+export function scaffoldState(ctx: AppContext) {
+  return ctx.config.allowScaffold
+    ? { allowed: true as const }
+    : { allowed: false as const, reason: 'In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.' };
+}
+
 /** Extensions: Liste, Grundgerüst anlegen, ein- und ausschalten, Einstellungen, deinstallieren */
 export async function extensionRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db } = ctx;
@@ -33,13 +40,8 @@ export async function extensionRoutes(app: FastifyInstance, ctx: AppContext) {
   // sondern nur die Angaben aus dem Baukasten: Sie werden streng geprüft, und der Server erzeugt die Datei selbst
   // aus der festen Vorlage (Benutzertexte landen dort nur als maskierte Zeichenketten). Vorhandenes wird nie
   // überschrieben, geschrieben wird ausschließlich extensions/<name>/index.ts.
-  const scaffoldState = () =>
-    ctx.config.allowScaffold
-      ? { allowed: true as const }
-      : { allowed: false as const, reason: 'In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.' };
-
   app.get('/api/admin/extensions/scaffold', { preHandler: guard('extensions.manage') }, async (req) => ({
-    ...scaffoldState(),
+    ...scaffoldState(ctx),
     admin: authOf(req).can(ALL),
   }));
 
@@ -68,7 +70,7 @@ export async function extensionRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post('/api/admin/extensions/scaffold', { preHandler: guard('extensions.manage') }, async (req) => {
     if (!authOf(req).can(ALL)) throw forbidden('Code-Dateien auf dem Server anlegen dürfen nur Administratoren.');
-    const state = scaffoldState();
+    const state = scaffoldState(ctx);
     if (!state.allowed) throw forbidden(state.reason);
 
     const input = scaffoldInput.parse(req.body);
@@ -115,7 +117,7 @@ export async function extensionRoutes(app: FastifyInstance, ctx: AppContext) {
   // Wie beim Anlegen: nur Administratoren, nur wenn Dateiänderungen erlaubt sind, nie außerhalb des Extension-Ordners.
   app.delete('/api/admin/extensions/:name', { preHandler: guard('extensions.manage') }, async (req) => {
     if (!authOf(req).can(ALL)) throw forbidden('Extensions deinstallieren dürfen nur Administratoren.');
-    const state = scaffoldState();
+    const state = scaffoldState(ctx);
     if (!state.allowed) throw forbidden('In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Entferne den Ordner über das Deployment.');
     const { name } = z.object({ name: z.string().regex(/^[a-z][a-z0-9-]{1,40}$/) }).parse(req.params);
     const ext = ctx.extensions.list().find((e) => e.name === name);

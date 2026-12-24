@@ -1,7 +1,7 @@
 ---
 title: AI assistant
 description: Let AI draft pages, fill and revise elements, translate the site and take over an old website – always as a proposal you confirm and can undo.
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 ## What it does
@@ -17,6 +17,7 @@ The AI features of Elysium CMS come from the bundled extension `ai-pages`, the *
 | **AI** on an element in **Visual editing** | **Revise element with AI**: say what should change, for example "shorter" |
 | **Assistant** menu of a page | **Add SEO details**: fill in a missing SEO title and description; translate the page |
 | In a translation | **Translate with AI**: title, address, SEO details and all elements, or a single element |
+| **Settings → Extensions → Create your own** | Have an [extension written](extensions.md#have-the-ai-write-one) that you check and approve (administrators only) |
 | **Info → Help assistant** | Ask how something works in the admin |
 
 Everything else in Elysium CMS works the same without AI. As long as the AI features are off, no request goes to an AI provider.
@@ -135,9 +136,9 @@ The assistant can do only what the signed-in person may do. Besides the AI permi
 
 ## What is sent to the provider
 
-The job, the page tree, the content of the pages the AI asked to read, file names and descriptions of images (only for people with "View media"), and the description of your content types. No user data, no records, no files.
+The job, the page tree, the content of the pages the AI asked to read, file names and descriptions of images (only for people with "View media"), and the description of your content types. No user data, no records, no files. When the AI writes an extension, it gets your description and the names of your content types and extensions.
 
-Claude Code and Codex are called only as text generators: without tools, without your personal settings, in an empty folder. They cannot read, write or run anything. The AI itself runs nothing either: it answers with actions in a fixed format, and the extension checks and carries out each one, in up to six steps per job.
+Claude Code and Codex are called only as text generators: without tools, without your personal settings, in an empty folder. They cannot read, write or run anything. The AI itself runs nothing either: it answers with actions in a fixed format, and the extension checks and carries out each one, in up to six steps per job. The one exception is an extension the AI wrote for you: its code runs, but only after an administrator has approved it.
 
 ## The help assistant
 

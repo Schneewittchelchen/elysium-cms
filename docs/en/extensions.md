@@ -1,7 +1,7 @@
 ---
 title: Extensions
 description: Add content types, routes, backend areas, permissions, scheduled tasks and event hooks to Elysium CMS with a TypeScript extension.
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 ## What an extension is
@@ -45,9 +45,29 @@ Extensions are managed under **Settings → Extensions**, with the permission "M
 | `webhooks` | Sends a signed POST to one URL when pages change. See [Webhooks](#webhooks). |
 | `reading-time` | A small example: adds `readingTime` to every delivered page, brings the content type "Zitat" (quote) and the route `GET /api/ext/reading-time/stats`. |
 
+## Have the AI write one
+
+Under **Settings → Extensions → Create your own**, administrators can describe in their own words what is missing, for example "A list of events that I manage in the admin and can show on the website". The AI writes the extension; nothing runs until you approve it.
+
+1. Describe what the extension should do and click **Write draft**. This usually takes a few minutes; you can leave the page.
+2. Read what it can do. The server reads this list from the code itself, not from the AI's description: for example whether it sends email, contacts other servers, deletes content or can be reached from the internet without signing in. Points marked with a warning sign deserve a close look. **View code** shows the whole file.
+3. If something should be different, say so under **Should something be different?** and get a new version.
+4. Click **Approve …** and enter your current password. The extension is written to `extensions/<name>/index.mjs`, installed and switched on. A list shows what is left to do, such as adding a form to your website.
+
+What protects you:
+
+- The server checks the code before you see it. Code that reaches for files, the database, programs, environment variables or other packages is rejected, and so is code the check cannot follow.
+- You approve exactly the version you read. If the draft has changed since, the server asks you to look again.
+- While it runs, an approved extension gets only the data of a request and can answer only with data (JSON). This depends on the first line of the file, `// elysium:checked`; leave it in place.
+- Only administrators can use this, and every installation is recorded in the activity log.
+
+The check does not replace your own judgement: an approved extension still runs on your server and can do everything in its list. If you are unsure, ask someone who programs to look over the code.
+
+The AI features must be turned on ([AI assistant](ai-assistant.md#turn-it-on)). Your description and the names of your content types and extensions are sent to the provider. Drafts are kept for 24 hours and are lost when the server restarts. In production, installing from the admin is off, as described below: download the file and add it to your deployment.
+
 ## Create one in the admin
 
-Under **Settings → Extensions → Create your own** you get a starting point in three steps:
+Under **Settings → Extensions → Create your own**, the section **Scaffold to write it yourself** gives you a starting point in three steps:
 
 1. Enter a title. The folder name follows the title until you change it.
 2. Choose with switches what it starts with: **Your own area in the backend with its own records**, **Custom content element**, **React to events**, **Settings in the backend**.
@@ -55,7 +75,7 @@ Under **Settings → Extensions → Create your own** you get a starting point i
 
 Elysium CMS writes `extensions/<name>/index.ts` itself from the checked inputs and installs and switches on the extension. During development (`npm run dev`) the server restarts and the new area appears in the menu. At the end of the generated file is a cheat sheet of everything else the API offers.
 
-Because extensions run with full rights, this is tightly limited: only administrators can use it, the server never accepts code from the browser, and existing files are never overwritten. In production it is off until you set `ELYSIUM_ALLOW_SCAFFOLD=true`; there, **Instead of creating: download index.ts** gives you the file for your deployment. In the Docker image creating does not work even with `ELYSIUM_ALLOW_SCAFFOLD=true`: the program files, the extension folder included, belong to another user, and only `/data` is writable. Download `index.ts` instead and build your extension into your own image (see [Running in production](production.md#docker-in-production)).
+Because extensions run with full rights, this is tightly limited: only administrators can use it, the server never accepts code from the browser (a draft by the AI stays on the server; the browser only names the version you approve), and existing files are never overwritten. In production it is off until you set `ELYSIUM_ALLOW_SCAFFOLD=true`; there, **Instead of creating: download index.ts** gives you the file for your deployment. In the Docker image creating does not work even with `ELYSIUM_ALLOW_SCAFFOLD=true`: the program files, the extension folder included, belong to another user, and only `/data` is writable. Download `index.ts` instead and build your extension into your own image (see [Running in production](production.md#docker-in-production)).
 
 ## A complete example
 

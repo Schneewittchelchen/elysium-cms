@@ -168,5 +168,15 @@
  "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "电话号码:只能包含数字、+、空格、括号、/ 和 -",
  "E-Mail-Adresse ohne Leerzeichen angeben": "请输入不含空格的电子邮件地址",
  "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "某个值对数据库来说太长,例如嵌套很深的页面地址。未做任何更改。",
- "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "目前无法连接数据库。请稍后再试。"
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "目前无法连接数据库。请稍后再试。",
+ "In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.": "在生产环境中已关闭（ELYSIUM_ALLOW_SCAFFOLD=true 可开启）。请下载文件并将其加入部署。",
+ "Extensions von der KI schreiben lassen dürfen nur Administratoren.": "只有管理员可以让 AI 编写扩展。",
+ "Diesen Entwurf gibt es nicht mehr. Beschreib noch einmal, was du brauchst.": "该草稿已不存在。请重新描述你的需求。",
+ "Die KI schreibt gerade noch an deinem letzten Entwurf. Einen Moment bitte.": "AI 仍在编写你的上一份草稿，请稍候。",
+ "Die KI hat keinen Code geschrieben, der die Prüfung besteht. Beschreib den Wunsch einfacher oder in kleineren Schritten.": "AI 未能写出通过检查的代码。请更简单地描述需求，或分成更小的步骤。",
+ "Das hat nicht geklappt. Bitte noch einmal versuchen.": "未成功，请重试。",
+ "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "AI 未开启——请参阅“设置 → AI”。",
+ "Zum Installieren bitte das aktuelle Passwort eingeben.": "请输入当前密码以进行安装。",
+ "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "自你阅读后草稿已更改，请再次查看。",
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "用一两句话描述该扩展应该做什么。"
 }

@@ -11,6 +11,7 @@ import PopMenu from '../components/PopMenu.vue';
 import EmptyState from '../components/EmptyState.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import ExtensionBuilder from '../components/extensions/ExtensionBuilder.vue';
+import ExtensionWriter from '../components/extensions/ExtensionWriter.vue';
 import { AI_EXTENSION } from '../lib/ai';
 import { errorMessage, fieldErrors, http } from '../lib/api';
 import { loadTypes } from '../lib/stores';
@@ -23,6 +24,9 @@ const route = useRoute();
 const router = useRouter();
 const tab = computed<'installed' | 'new'>(() => (route.query.tab === 'neu' ? 'new' : 'installed'));
 const show = (t: 'installed' | 'new') => router.replace({ query: t === 'new' ? { tab: 'neu' } : {} });
+
+/** Liegt ein Entwurf der KI auf dem Tisch? Dann tritt der Baukasten zurück */
+const writing = ref(false);
 
 const extensions = ref<Extension[]>([]);
 const loading = ref(true);
@@ -158,7 +162,10 @@ const EVENT_LABELS: Record<string, string> = {
       <button class="tab" role="tab" :aria-selected="tab === 'new'" @click="show('new')"><PhHammer :size="17" /> Eigene erstellen</button>
     </nav>
 
-    <ExtensionBuilder v-if="tab === 'new'" :existing="extensions.map((e) => e.name)" @created="onCreated" @show-installed="show('installed')" />
+    <div v-if="tab === 'new'" class="flex flex-col gap-8">
+      <ExtensionWriter v-model:busy="writing" @created="onCreated" @show-installed="show('installed')" />
+      <ExtensionBuilder v-if="!writing" :existing="extensions.map((e) => e.name)" @created="onCreated" @show-installed="show('installed')" />
+    </div>
 
     <div v-else-if="loading" class="flex flex-col gap-3"><div v-for="i in 2" :key="i" class="h-24 animate-pulse rounded-md bg-sunk" /></div>
 

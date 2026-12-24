@@ -168,5 +168,15 @@
  "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Phone number: only digits, +, spaces, brackets, / and -",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Enter the email address without spaces",
  "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "A value is too long for the database – for example the address of a very deeply nested page. Nothing was changed.",
- "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "The database cannot be reached right now. Please try again in a moment."
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "The database cannot be reached right now. Please try again in a moment.",
+ "In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.": "Turned off in production (ELYSIUM_ALLOW_SCAFFOLD=true turns it on). Download the file and add it to your deployment.",
+ "Extensions von der KI schreiben lassen dürfen nur Administratoren.": "Only administrators may have the AI write extensions.",
+ "Diesen Entwurf gibt es nicht mehr. Beschreib noch einmal, was du brauchst.": "This draft no longer exists. Please describe again what you need.",
+ "Die KI schreibt gerade noch an deinem letzten Entwurf. Einen Moment bitte.": "The AI is still writing your last draft. One moment, please.",
+ "Die KI hat keinen Code geschrieben, der die Prüfung besteht. Beschreib den Wunsch einfacher oder in kleineren Schritten.": "The AI did not write code that passes the check. Describe your request more simply or in smaller steps.",
+ "Das hat nicht geklappt. Bitte noch einmal versuchen.": "That did not work. Please try again.",
+ "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "The AI is not turned on – see “Settings → AI”.",
+ "Zum Installieren bitte das aktuelle Passwort eingeben.": "Please enter your current password to install.",
+ "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "The draft has changed since you read it. Please look at it again.",
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Describe in a sentence or two what the extension should do."
 }

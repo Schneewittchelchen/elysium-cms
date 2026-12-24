@@ -1,14 +1,14 @@
 ---
 title: Introduction
 description: Elysium CMS is an open-source headless CMS that shows editors their real website to edit, and gives developers clean JSON.
-updated: 2026-12-14
+updated: 2026-12-24
 ---
 
 ## What Elysium CMS is
 
 Elysium CMS is a headless content management system you host yourself. Editors manage pages in a page tree and edit them on your real website, which the CMS shows right inside the admin: they click a headline and type. Developers get every page as plain JSON and build the website with the framework they like.
 
-It runs as a single Node.js process with an SQLite database in one folder. There is no database server to set up, no cloud service to sign up for, and no price per editor. The licence is MIT.
+It runs as a single Node.js process with an SQLite database in one folder. There is no database server to set up ([MySQL or MariaDB](database.md) is optional), no cloud service to sign up for, and no price per editor. The licence is MIT.
 
 ```bash
 npx --allow-git=all github:Schneewittchelchen/elysium-cms my-site

@@ -285,7 +285,8 @@ export function createContext(
       },
     },
     contentTypes: {
-      list: () => contentTypes.list(),
+      // Kopien: Eine Extension, die daran etwas ändert, soll nicht die Inhaltstypen des laufenden Servers ändern
+      list: () => structuredClone(contentTypes.list()),
       create: (input) => {
         const key = contentTypeKeySchema.safeParse(input.key);
         const def = contentTypeInputSchema.safeParse({ name: input.name, description: input.description, icon: input.icon, group: input.group, kind: input.kind ?? 'element', fields: input.fields });

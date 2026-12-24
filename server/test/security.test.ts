@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import { createTestApp, type TestApp } from './helpers';
@@ -598,8 +598,12 @@ describe('Dritte Prüfrunde: Datenfluss', () => {
       expect((await api('PATCH', `/api/admin/records/${id}`, { data: { name: `P${id}`, related: ids } })).statusCode).toBe(200);
       expect((await api('POST', `/api/admin/records/${id}/publish`, {})).statusCode).toBe(200);
     }
+    // Jeder Datensatz wird pro Antwort nur einmal gelesen (früher einmal je Verweis: 1200 Abfragen für 30 Datensätze)
+    const reads = vi.spyOn(t.ctx.records, 'deliverable');
     const started = Date.now();
     const res = await t.app.inject({ method: 'GET', url: '/api/delivery/records/person?limit=200' });
+    expect(reads.mock.calls.length).toBeLessThanOrEqual(30);
+    reads.mockRestore();
     expect(res.statusCode).toBe(200);
     // 30 Datensätze × 30 Verweise × 30 × 30 wären ~800.000 Knoten und zig Megabyte – die Antwort bleibt klein und schnell
     expect(res.body.length).toBeLessThan(600_000);

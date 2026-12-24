@@ -168,5 +168,15 @@
  "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "電話番号に使えるのは数字、+、スペース、かっこ、/、- だけです",
  "E-Mail-Adresse ohne Leerzeichen angeben": "メールアドレスはスペースなしで入力してください",
  "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "値がデータベースには長すぎます(深い階層にあるページのアドレスなど)。何も変更されていません。",
- "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "現在データベースに接続できません。しばらくしてからもう一度お試しください。"
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "現在データベースに接続できません。しばらくしてからもう一度お試しください。",
+ "In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.": "本番環境では無効です（ELYSIUM_ALLOW_SCAFFOLD=true で有効になります）。ファイルをダウンロードしてデプロイに含めてください。",
+ "Extensions von der KI schreiben lassen dürfen nur Administratoren.": "AI に拡張機能を書かせることができるのは管理者だけです。",
+ "Diesen Entwurf gibt es nicht mehr. Beschreib noch einmal, was du brauchst.": "この下書きはもうありません。必要なことをもう一度説明してください。",
+ "Die KI schreibt gerade noch an deinem letzten Entwurf. Einen Moment bitte.": "AI はまだ前回の下書きを作成中です。少々お待ちください。",
+ "Die KI hat keinen Code geschrieben, der die Prüfung besteht. Beschreib den Wunsch einfacher oder in kleineren Schritten.": "AI は検査に合格するコードを書けませんでした。要望をもっと簡単に、または小さく分けて説明してください。",
+ "Das hat nicht geklappt. Bitte noch einmal versuchen.": "うまくいきませんでした。もう一度お試しください。",
+ "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "AI が有効になっていません。「設定 → AI」をご覧ください。",
+ "Zum Installieren bitte das aktuelle Passwort eingeben.": "インストールするには現在のパスワードを入力してください。",
+ "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "確認後に下書きが変更されました。もう一度ご確認ください。",
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "拡張機能にしてほしいことを 1〜2 文で説明してください。"
 }

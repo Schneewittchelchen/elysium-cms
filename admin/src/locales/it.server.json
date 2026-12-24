@@ -168,5 +168,15 @@
  "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Numero di telefono: solo cifre, +, spazi, parentesi, / e -",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Inserisci l’indirizzo e-mail senza spazi",
  "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "Un valore è troppo lungo per il database, ad esempio l’indirizzo di una pagina molto annidata. Non è stato modificato nulla.",
- "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "Il database non è raggiungibile in questo momento. Riprova tra poco."
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "Il database non è raggiungibile in questo momento. Riprova tra poco.",
+ "In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.": "Disattivato in produzione (ELYSIUM_ALLOW_SCAFFOLD=true lo attiva). Scarica il file e aggiungilo al deployment.",
+ "Extensions von der KI schreiben lassen dürfen nur Administratoren.": "Solo gli amministratori possono far scrivere estensioni all’IA.",
+ "Diesen Entwurf gibt es nicht mehr. Beschreib noch einmal, was du brauchst.": "Questa bozza non esiste più. Descrivi di nuovo che cosa ti serve.",
+ "Die KI schreibt gerade noch an deinem letzten Entwurf. Einen Moment bitte.": "L’IA sta ancora scrivendo la tua ultima bozza. Un momento, per favore.",
+ "Die KI hat keinen Code geschrieben, der die Prüfung besteht. Beschreib den Wunsch einfacher oder in kleineren Schritten.": "L’IA non ha scritto codice che superi il controllo. Descrivi la richiesta in modo più semplice o a passi più piccoli.",
+ "Das hat nicht geklappt. Bitte noch einmal versuchen.": "Non ha funzionato. Riprova.",
+ "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "L’IA non è attiva: vedi “Impostazioni → IA”.",
+ "Zum Installieren bitte das aktuelle Passwort eingeben.": "Inserisci la password attuale per installare.",
+ "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "La bozza è cambiata da quando l’hai letta. Guardala di nuovo.",
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Descrivi in una o due frasi che cosa deve fare l’estensione."
 }

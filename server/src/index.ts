@@ -31,6 +31,10 @@ if (ctx.install.token) {
   console.log(`\n  Elysium CMS läuft.  Backend: ${adminUrl}   Delivery: ${base}/page\n`);
 }
 
+// Ein vergessenes „await“ in einer Extension (z. B. vor ctx.post) soll nicht das ganze CMS beenden. Erst ab hier: Was beim
+// Start schiefgeht, beendet ihn weiterhin – darauf verlassen sich der Wächter und der Probelauf eines Updates.
+process.on('unhandledRejection', (err) => app.log.error({ err }, 'Unbehandelter Fehler – vermutlich in einer Extension'));
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     app.close().then(() => process.exit(0));

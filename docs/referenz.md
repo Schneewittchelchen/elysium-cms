@@ -565,9 +565,16 @@ Im Backend unter **Extensions** gibt es zwei Bereiche:
 
 - **Installiert** – alle gefundenen Extensions mit Schalter, Einstellungen und dem, was sie mitbringen (Inhaltstypen, Ereignisse, Routen, Rechte).
 - **Eigene erstellen** – das Grundgerüst in drei Schritten: Titel eingeben, per Schalter wählen, womit sie startet (eigener Bereich im Backend mit eigenen Datensätzen, eigenes Content-Element, auf Ereignisse reagieren, Einstellungen), **„Extension anlegen“** drücken. Ordner und `extensions/<name>/index.ts` entstehen von selbst, die Extension ist **direkt installiert und eingeschaltet**; in der Entwicklung (`npm run dev`) startet der Server daraufhin neu und ihr Bereich erscheint im Menü. Der Baukasten bleibt bewusst klein – alles Weitere geht per Code, und am Ende der erzeugten Datei steht ein Spickzettel mit allen Möglichkeiten.
+- **Von der KI schreiben lassen** (ebenfalls unter „Eigene erstellen“, nur für Administratoren, KI-Funktionen müssen eingeschaltet sein): in eigenen Worten beschreiben, was fehlt. Die KI schreibt die Extension, der Server prüft den Code und zeigt, was sie kann – am Code abgelesen, nicht von der KI behauptet. Punkte mit Warnzeichen (verschickt E-Mails, ohne Anmeldung erreichbar, löscht Inhalte …) genau ansehen; „Code ansehen“ zeigt die ganze Datei. Mit **„Ändern lassen“** entsteht eine neue Fassung. Erst **„Freigeben …“** mit dem aktuellen Passwort schreibt sie nach `extensions/<name>/index.mjs`, installiert sie und schaltet sie ein.
+
+  - Abgelehnt wird Code, der an Dateien, Datenbank, Programme, Umgebungsvariablen oder andere Pakete will – und alles, was die Prüfung nicht nachvollziehen kann.
+  - Freigegeben wird genau die gelesene Fassung (Prüfsumme). Jede Installation steht im Verlauf.
+  - Im Betrieb bekommt die Extension nur die Daten einer Anfrage und kann nur mit Daten (JSON) antworten. Daran erinnert die erste Zeile der Datei, `// elysium:checked` – bitte stehen lassen.
+  - Die Prüfung ersetzt keinen eigenen Blick: Freigegebener Code läuft auf dem Server und darf alles, was in der Liste steht.
+  - Entwürfe gelten 24 Stunden und gehen bei einem Neustart verloren. An den Anbieter gehen die Beschreibung und die Namen der Inhaltstypen und Extensions. In Produktion gibt es ohne `ELYSIUM_ALLOW_SCAFFOLD=true` nur den Download.
 - **Deinstallieren** (Papierkorb-Symbol unter „Installiert“): Die Extension wird sofort abgeschaltet, ihr Ordner wandert nach `extensions/.papierkorb/` (zum Zurückholen einfach zurückschieben), ihre Einstellungen werden gelöscht. Inhalte, die ihre Typen verwenden, bleiben gespeichert.
 
-  Weil Extensions mit vollen Rechten auf dem Server laufen, ist das Anlegen eng gefasst: nur für Administratoren, der Server erzeugt die Datei selbst aus den geprüften Angaben (Code aus dem Browser nimmt er nicht an), Vorhandenes wird nie überschrieben. In Produktion ist es ausgeschaltet, bis `ELYSIUM_ALLOW_SCAFFOLD=true` gesetzt ist – dort gehört Code ins Deployment.
+  Weil Extensions mit vollen Rechten auf dem Server laufen, ist das Anlegen eng gefasst: nur für Administratoren, der Server erzeugt die Datei selbst aus den geprüften Angaben (Code aus dem Browser nimmt er nicht an, auch bei KI-Entwürfen nennt der Browser nur die freigegebene Fassung), Vorhandenes wird nie überschrieben. In Produktion ist es ausgeschaltet, bis `ELYSIUM_ALLOW_SCAFFOLD=true` gesetzt ist – dort gehört Code ins Deployment.
 
 Eine Extension ist ein Ordner in `extensions/` mit einer `index.ts`:
 
@@ -938,7 +945,7 @@ Zwei Dinge gehören dazu, sonst lässt sich die Client-IP fälschen (und damit d
 | `ELYSIUM_TRUST_PROXY` | `false` | Hinter einem Reverse Proxy auf demselben Rechner `loopback`; sonst die Adresse(n) des Proxys oder `true` (lokale/private Proxys, z. B. im Docker-Netz) |
 | `ELYSIUM_INSTALL_TOKEN` | zufällig | Fester Token für den Wizard |
 | `NODE_ENV` | – | Produktivbetrieb, außer mit genau `development` oder `test` – auch wenn die Variable leer ist oder z. B. `staging` lautet. `npm run dev` setzt `development` |
-| `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend das Grundgerüst neuer Extensions im Extension-Ordner anlegen? (`true`/`false`) |
+| `ELYSIUM_ALLOW_SCAFFOLD` | Entwicklung: an, Produktion: aus | Darf das Backend neue Extensions im Extension-Ordner anlegen (Grundgerüst und freigegebene KI-Entwürfe)? (`true`/`false`) |
 | `ELYSIUM_PUBLIC_URL` | – | Öffentliche URL des Backends, z. B. `https://cms.example.com`. Basis für absolute Medien-URLs, Links in Mails und den Link zum Installations-Wizard im Log – in Produktion setzen |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name des Session-Cookies |
 | `ELYSIUM_SMTP_HOST` | – | Server für ausgehende Mails. Ist er gesetzt, kommen alle Werte für den Mail-Server und der Absender aus der Umgebung (siehe [E-Mail](#e-mail)) |

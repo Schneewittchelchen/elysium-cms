@@ -90,6 +90,7 @@ function isLoopbackIp(ip: string): boolean {
  * mit `allowPrivate: 'loopback'` dorthin – ein harmlos klingender Name, der auf 127.0.0.1 zeigt, zählt nicht.
  */
 export function isLoopbackHost(url: string): boolean {
+  if (typeof url !== 'string') return false;
   try {
     const host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
     return host === 'localhost' || (net.isIPv4(host) && host.startsWith('127.')) || host === '::1';
@@ -213,6 +214,8 @@ async function guardedRequest(
   url: string,
   options: { headers?: Record<string, string>; body?: string; timeoutMs: number; allowPrivate: PrivateAccess; read?: number },
 ): Promise<{ status: number; type?: string; location?: string; body?: string }> {
+  // Ein Objekt könnte bei der Prüfung eine andere Adresse nennen als beim Verbinden
+  if (typeof url !== 'string') throw new ForbiddenTargetError('Die Adresse muss ein Text sein.');
   // Adressen, die direkt als IP dastehen, werden nicht aufgelöst – sie prüft diese Vorabprüfung
   const reason = await forbiddenTarget(url, options.allowPrivate);
   if (reason) throw new ForbiddenTargetError(reason);

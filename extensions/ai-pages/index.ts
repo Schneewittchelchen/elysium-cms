@@ -1,4 +1,5 @@
 import { defineExtension } from '@elysium/server/extension';
+import { ask, GenerateError } from './access';
 import { registerHelp } from './help';
 import { registerEditorActions } from './editor';
 import { createProvider, registerModelRoute } from './provider';
@@ -95,6 +96,25 @@ export default defineExtension({
     });
 
     registerModelRoute(ctx, permission, provider);
+
+    // Derselbe Zugang für den Kern: „Extensions → Von der KI schreiben lassen“ (Prüfung und Freigabe liegen dort)
+    ctx.provideModel({
+      access: () => {
+        const via = provider.access();
+        return via && { label: via.label };
+      },
+      unavailable: provider.noAccess,
+      ask: async (input) => {
+        const via = provider.access();
+        try {
+          if (!via) throw new GenerateError(provider.noAccess() || 'Es ist kein Zugang zur KI eingerichtet – siehe „Einstellungen → KI“.');
+          return await ask(via.request, { model: provider.model(), ...input });
+        } catch (err) {
+          if (err instanceof GenerateError) throw Object.assign(err, { forPeople: true });
+          throw err;
+        }
+      },
+    });
 
     // Eigenschaften einer Übersetzung (Titel, Adresse, Navigationstitel, SEO) von der KI vorschlagen lassen – fürs Formular
     ctx.routes((app, { guard, pageAllowed }) => {

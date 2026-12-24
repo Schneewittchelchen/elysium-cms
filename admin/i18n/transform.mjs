@@ -206,7 +206,9 @@ function transformTemplate(node, source, s, keys, literal = false) {
       if (exp?.loc && source.slice(exp.loc.start.offset, exp.loc.end.offset) === exp.content) transformExpression(exp.content, s, exp.loc.start.offset, keys, false);
     } else if (child.type === 1 /* Element */) {
       const off = literal || LITERAL_TAGS.has(child.tag) || child.props.some((p) => (p.type === 6 && (p.name === 'translate' || p.name === 'data-no-i18n')) || (p.type === 7 && p.name === 'pre'));
-      if (!off) {
+      // Beim Textfeld bleibt nur der Inhalt wörtlich – Platzhalter und Beschriftung sind Texte wie überall
+      const attrs = !off || (child.tag === 'textarea' && !literal && !child.props.some((p) => (p.type === 6 && (p.name === 'translate' || p.name === 'data-no-i18n')) || (p.type === 7 && p.name === 'pre')));
+      if (attrs) {
         for (const prop of child.props) {
           if (prop.type === 6 /* festes Attribut */) {
             const value = prop.value?.content;

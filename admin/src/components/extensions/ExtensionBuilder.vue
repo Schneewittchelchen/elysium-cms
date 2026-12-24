@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { PhArrowRight, PhCheckCircle, PhDownloadSimple, PhFolderPlus } from '@phosphor-icons/vue';
 import FieldWrap from '../FieldWrap.vue';
 import ToggleSwitch from '../ToggleSwitch.vue';
 import { emptyDraft, generateExtension, validateDraft, type ExtensionDraft } from '../../lib/extensionTemplate';
 import { errorMessage, fieldErrors, http } from '../../lib/api';
+import { useRestartWatch } from '../../lib/extensionRestart';
 import { slugify, storage, toast } from '../../lib/ui';
 
 /**
@@ -99,35 +100,24 @@ onMounted(async () => {
 });
 const canCreate = computed(() => !!scaffold.value?.allowed && !!scaffold.value.admin);
 const creating = ref(false);
-let poll: ReturnType<typeof setInterval> | undefined;
-onBeforeUnmount(() => clearInterval(poll));
+/** Der Server findet Extensions beim Start – sobald sie da ist, steht es hier */
+const restart = useRestartWatch(() => {
+  if (created.value) created.value.found = true;
+  emit('created');
+});
 
 async function createOnServer() {
   creating.value = true;
   try {
     const res = await http.post<{ path: string }>('/api/admin/extensions/scaffold', draft.value);
     created.value = { name: form.name, path: res.path, found: false };
-    watchForRestart(form.name);
+    restart.watch(form.name);
   } catch (err) {
     serverErrors.value = fieldErrors(err);
     toast.error(errorMessage(err));
   } finally {
     creating.value = false;
   }
-}
-
-/** Der Server findet Extensions beim Start. In der Entwicklung startet er von selbst neu – dann taucht sie hier auf. */
-function watchForRestart(name: string) {
-  clearInterval(poll);
-  let tries = 0;
-  poll = setInterval(async () => {
-    const list = await http.get<{ name: string }[]>('/api/admin/extensions').catch(() => null); // während des Neustarts schlägt das kurz fehl
-    if (list?.some((e) => e.name === name) && created.value?.name === name) {
-      created.value.found = true;
-      clearInterval(poll);
-      emit('created');
-    } else if (++tries > 40) clearInterval(poll);
-  }, 1500);
 }
 
 function download() {
@@ -141,7 +131,7 @@ function download() {
 }
 
 function startNext() {
-  clearInterval(poll);
+  restart.stop();
   created.value = null;
   Object.assign(form, blank());
   nameTouched.value = false;
@@ -173,6 +163,10 @@ function startNext() {
 
     <form v-else class="flex flex-col gap-5" @submit.prevent="canCreate ? createOnServer() : download()">
       <section class="card flex flex-col gap-5 p-7">
+        <div>
+          <h2 class="text-[17px]">Grundgerüst zum Selberschreiben</h2>
+          <p class="mt-1 text-[14px] text-ink-3">Für alle, die programmieren: Ordner und Beispielcode entstehen hier, den Rest schreibst du selbst.</p>
+        </div>
         <FieldWrap label="Wie soll die Extension heißen?" required>
           <input :value="form.title" class="input min-h-11 text-[16px]" maxlength="80" placeholder="z. B. Newsletter-Sync" @input="onTitle(($event.target as HTMLInputElement).value)" />
         </FieldWrap>

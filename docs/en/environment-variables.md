@@ -1,7 +1,7 @@
 ---
 title: Environment variables
 description: Every environment variable Elysium CMS, its launcher, the installer and the Docker image read – with default and meaning.
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 Elysium CMS reads its settings from environment variables. They can also live in a `.env` file in the project folder; it is loaded on every start, by the server, the launcher and the command line tool. Variables already set in the environment win over `.env`.
@@ -26,7 +26,7 @@ Restart Elysium CMS after changing a variable.
 | `LOG_LEVEL` | `info` | Detail of the server log: `debug`, `info`, `warn`, `error` … |
 | `ELYSIUM_EXTENSIONS_DIR` | `./extensions` | Folder of the extensions |
 | `ELYSIUM_INSTALL_TOKEN` | random | Fixed token for the setup wizard, e.g. for automated deployments. Without it, a random token is printed in the server log |
-| `ELYSIUM_ALLOW_SCAFFOLD` | development: on, production: off | `true` lets the admin create the skeleton of a new extension in the extension folder (**Settings → Extensions → Create your own**); `false` forbids it. Has no effect in the Docker image, where the extension folder is read-only |
+| `ELYSIUM_ALLOW_SCAFFOLD` | development: on, production: off | `true` lets the admin create new extensions in the extension folder: the skeleton, and extensions written by the AI after approval (**Settings → Extensions → Create your own**); `false` forbids it. Has no effect in the Docker image, where the extension folder is read-only |
 | `ELYSIUM_COOKIE_NAME` | `elysium_session_<PORT>` | Name of the session cookie. Over HTTPS it gets the prefix `__Host-` |
 
 ## URLs and proxy

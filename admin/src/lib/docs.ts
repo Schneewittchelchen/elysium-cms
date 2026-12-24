@@ -716,7 +716,7 @@ export function buildDocs(origin: string): DocChapter[] {
         {
           title: 'Eigene Extension anlegen',
           lead: 'Unter „Einstellungen → Extensions“ → „Eigene erstellen“ entsteht das Grundgerüst.',
-          blocks: [{ p: 'In der Entwicklung legt das Backend den Ordner selbst an. In Produktion gehört der Code ins Deployment. Die vollständige Beschreibung der Schnittstelle steht in der `README.md` des Projekts.' }],
+          blocks: [{ p: 'Ohne Programmieren: Unter **Von der KI schreiben lassen** beschreibst du, was fehlt. Du siehst danach, was die Extension kann, und gibst sie mit deinem Passwort frei. Vorher läuft nichts.' }, { p: 'In der Entwicklung legt das Backend den Ordner selbst an. In Produktion gehört der Code ins Deployment. Die vollständige Beschreibung der Schnittstelle steht in der `README.md` des Projekts.' }],
           more: { label: 'Nach außen telefonieren', blocks: [{ p: 'Für Anfragen an fremde Adressen gibt es `ctx.post(url, body)`. Es lässt keine internen Adressen zu – so kann eine Extension nicht versehentlich ins eigene Netz greifen.' }] },
         },
         {

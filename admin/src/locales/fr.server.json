@@ -168,5 +168,15 @@
  "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Numéro de téléphone : uniquement chiffres, +, espaces, parenthèses, / et -",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Saisissez l’adresse e-mail sans espaces",
  "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "Une valeur est trop longue pour la base de données, par exemple l’adresse d’une page très imbriquée. Rien n’a été modifié.",
- "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "La base de données est actuellement inaccessible. Veuillez réessayer dans un instant."
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "La base de données est actuellement inaccessible. Veuillez réessayer dans un instant.",
+ "In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.": "Désactivé en production (ELYSIUM_ALLOW_SCAFFOLD=true l’active). Téléchargez le fichier et ajoutez-le à votre déploiement.",
+ "Extensions von der KI schreiben lassen dürfen nur Administratoren.": "Seuls les administrateurs peuvent faire écrire des extensions par l’IA.",
+ "Diesen Entwurf gibt es nicht mehr. Beschreib noch einmal, was du brauchst.": "Ce brouillon n’existe plus. Décrivez à nouveau ce dont vous avez besoin.",
+ "Die KI schreibt gerade noch an deinem letzten Entwurf. Einen Moment bitte.": "L’IA écrit encore votre dernier brouillon. Un instant, s’il vous plaît.",
+ "Die KI hat keinen Code geschrieben, der die Prüfung besteht. Beschreib den Wunsch einfacher oder in kleineren Schritten.": "L’IA n’a pas écrit de code qui passe la vérification. Décrivez votre demande plus simplement ou par étapes plus petites.",
+ "Das hat nicht geklappt. Bitte noch einmal versuchen.": "Cela n’a pas fonctionné. Veuillez réessayer.",
+ "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "L’IA n’est pas activée – voir « Réglages → IA ».",
+ "Zum Installieren bitte das aktuelle Passwort eingeben.": "Saisissez votre mot de passe actuel pour installer.",
+ "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "Le brouillon a changé depuis que vous l’avez lu. Veuillez le relire.",
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Décrivez en une ou deux phrases ce que l’extension doit faire."
 }

@@ -168,5 +168,15 @@
  "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Telefoonnummer: alleen cijfers, +, spaties, haakjes, / en -",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Vul het e-mailadres in zonder spaties",
  "Ein Wert ist zu lang für die Datenbank – zum Beispiel die Adresse einer sehr tief verschachtelten Seite. Es wurde nichts geändert.": "Een waarde is te lang voor de database, bijvoorbeeld het adres van een zeer diep geneste pagina. Er is niets gewijzigd.",
- "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "De database is op dit moment niet bereikbaar. Probeer het zo meteen opnieuw."
+ "Die Datenbank ist gerade nicht erreichbar. Bitte in einem Moment noch einmal versuchen.": "De database is op dit moment niet bereikbaar. Probeer het zo meteen opnieuw.",
+ "In Produktion ausgeschaltet (ELYSIUM_ALLOW_SCAFFOLD=true schaltet es ein). Lade die Datei herunter und nimm sie ins Deployment auf.": "Uitgeschakeld in productie (ELYSIUM_ALLOW_SCAFFOLD=true schakelt het in). Download het bestand en neem het op in je deployment.",
+ "Extensions von der KI schreiben lassen dürfen nur Administratoren.": "Alleen beheerders mogen de AI extensies laten schrijven.",
+ "Diesen Entwurf gibt es nicht mehr. Beschreib noch einmal, was du brauchst.": "Dit concept bestaat niet meer. Beschrijf opnieuw wat je nodig hebt.",
+ "Die KI schreibt gerade noch an deinem letzten Entwurf. Einen Moment bitte.": "De AI schrijft nog aan je laatste concept. Een ogenblik geduld.",
+ "Die KI hat keinen Code geschrieben, der die Prüfung besteht. Beschreib den Wunsch einfacher oder in kleineren Schritten.": "De AI heeft geen code geschreven die door de controle komt. Beschrijf je wens eenvoudiger of in kleinere stappen.",
+ "Das hat nicht geklappt. Bitte noch einmal versuchen.": "Dat is niet gelukt. Probeer het opnieuw.",
+ "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "De AI is niet ingeschakeld – zie “Instellingen → AI”.",
+ "Zum Installieren bitte das aktuelle Passwort eingeben.": "Voer je huidige wachtwoord in om te installeren.",
+ "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "Het concept is gewijzigd sinds je het las. Bekijk het nog eens.",
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Beschrijf in een of twee zinnen wat de extensie moet doen."
 }
