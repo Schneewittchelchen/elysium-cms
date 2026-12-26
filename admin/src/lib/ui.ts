@@ -39,6 +39,8 @@ export const confirmState = reactive({
 });
 
 export function confirmDialog(opts: { title: string; message: string; confirmLabel?: string; danger?: boolean }): Promise<boolean> {
+  // Eine noch offene Frage gilt als abgelehnt – sonst wartete ihr Aufrufer für immer
+  confirmState.resolve?.(false);
   return new Promise((resolve) => {
     Object.assign(confirmState, {
       open: true,

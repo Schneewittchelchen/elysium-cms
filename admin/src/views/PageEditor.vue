@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import {
   PhArrowLeft,
   PhBracketsCurly,
@@ -30,6 +30,7 @@ import VersionsPanel from '../components/editor/VersionsPanel.vue';
 import PopMenu from '../components/PopMenu.vue';
 import EditorActions from '../components/editor/EditorActions.vue';
 import LanguageMenu, { type LanguageState } from '../components/LanguageMenu.vue';
+import { guardLeave } from '../lib/leave';
 import { deliveryOrigin, errorMessage, http } from '../lib/api';
 import { EDITOR_RELOAD, editorActionBusy, loadEditorActions, loadPages, loadTypes, markPageChanged, syncPageWithTree } from '../lib/stores';
 import { autoTranslate, canAutoTranslate, rememberLanguage, rememberedLanguage } from '../lib/translate';
@@ -213,7 +214,7 @@ onMounted(async () => {
 
 // Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
 onBeforeUnmount(registerUnsaved(() => dirtyCount.value > 0));
-onBeforeRouteLeave(async () =>
+guardLeave(async () =>
   !hasUnsaved() ? true : confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Trotzdem verlassen?', confirmLabel: 'Verlassen', danger: true }),
 );
 

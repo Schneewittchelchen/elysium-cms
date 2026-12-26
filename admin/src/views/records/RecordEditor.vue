@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { PhArrowCounterClockwise, PhArrowLeft, PhCaretDown, PhCloudSlash, PhRocketLaunch, PhTrash, PhWarning } from '@phosphor-icons/vue';
 import FieldForm from '../../components/fields/FieldForm.vue';
 import PopMenu from '../../components/PopMenu.vue';
 import RecordVersions from '../../components/RecordVersions.vue';
 import ScheduledLock from '../../components/ScheduledLock.vue';
+import { guardLeave } from '../../lib/leave';
 import { ApiError, errorMessage, fieldErrors, http } from '../../lib/api';
 import { invalidateRecords, loadTypes, typeByKey } from '../../lib/stores';
 import { can } from '../../lib/session';
@@ -146,7 +147,7 @@ onMounted(() => window.addEventListener('keydown', onKey));
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 // Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
 onBeforeUnmount(registerUnsaved(() => dirty.value));
-onBeforeRouteLeave(async () =>
+guardLeave(async () =>
   !dirty.value ? true : confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Trotzdem verlassen?', confirmLabel: 'Verlassen', danger: true }),
 );
 

@@ -337,7 +337,8 @@ async function signOut() {
     <!-- Arbeitsfläche -->
     <!-- tabindex: Nach einer Führung kehrt der Fokus hierher zurück, wenn es seine alte Stelle nicht mehr gibt -->
     <main tabindex="-1" :inert="compact && navOpen" class="min-h-0 min-w-0 flex-1 overflow-hidden lg:rounded-[18px] bg-paper shadow-[0_0_0_1px_var(--line)] focus:outline-none">
-      <RouterView />
+      <!-- ownInstance: von einem Inhaltstyp zum nächsten den Editor neu aufbauen, statt den alten Stand weiterzuzeigen -->
+      <RouterView :key="route.meta.ownInstance ? route.path : 'view'" />
     </main>
 
     <CommandPalette />

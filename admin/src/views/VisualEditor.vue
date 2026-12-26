@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue';
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { PhArrowLeft, PhCursorText, PhEyeSlash, PhNotePencil, PhPlus, PhRocketLaunch, PhSidebarSimple, PhSliders, PhSparkle, PhWarning, PhX } from '@phosphor-icons/vue';
 import ElementsPanel, { type ElementDraft } from '../components/editor/ElementsPanel.vue';
 import PreviewPane, { type Anchor, type Hit, type StructureAction } from '../components/editor/PreviewPane.vue';
@@ -9,6 +9,7 @@ import CollabBar from '../components/editor/CollabBar.vue';
 import FieldForm from '../components/fields/FieldForm.vue';
 import ElementSettingsPanel from '../components/editor/ElementSettingsPanel.vue';
 import LanguageMenu, { type LanguageState } from '../components/LanguageMenu.vue';
+import { guardLeave } from '../lib/leave';
 import { autoTranslate, canAutoTranslate, rememberLanguage, rememberedLanguage } from '../lib/translate';
 import { visualTreeHidden } from '../lib/visual';
 import { compact } from '../lib/viewport';
@@ -131,7 +132,7 @@ onMounted(async () => {
 
 // Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
 onBeforeUnmount(registerUnsaved(() => dirtyCount.value > 0));
-onBeforeRouteLeave(async () =>
+guardLeave(async () =>
   dirtyCount.value === 0
     ? true
     : confirmDialog({ title: 'Ungespeicherte Änderungen', message: `${dirtyCount.value} Element(e) sind nicht gespeichert. Trotzdem verlassen?`, confirmLabel: 'Verlassen', danger: true }),
