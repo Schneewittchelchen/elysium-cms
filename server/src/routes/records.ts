@@ -110,6 +110,7 @@ export async function recordRoutes(app: FastifyInstance, ctx: AppContext) {
     const current = ctx.records.require(id);
     // Löschen nimmt einen veröffentlichten Datensatz sofort offline – wie „Zurückziehen“ nur mit dem Recht zum Veröffentlichen
     if (current.status === 'published' && !authOf(req).can('records.publish')) throw forbidden('Einen veröffentlichten Datensatz löscht nur, wer Datensätze veröffentlichen darf. Du kannst ihn bearbeiten.');
+    ctx.releases.assertChangeable('record', id, (p) => authOf(req).can(p));
     // Extensions können das Löschen ablehnen (z. B. solange Seiten den Datensatz verwenden)
     await ctx.extensions.runBefore('record:beforeDelete', { record: current, userId: uid(req) });
     const { item } = ctx.trash.deleteRecord(id, authOf(req).user.id, ctx.contentTypes.get(current.type)?.name);

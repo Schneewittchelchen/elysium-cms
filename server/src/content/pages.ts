@@ -213,8 +213,8 @@ export class PageService {
       const path = paths.get(p.id)!;
       const other = owners.get(path);
       if (other !== undefined && (affected.has(p.id) || affected.has(other))) {
-        const otherTitle = pages.find((x) => x.id === other)?.title ?? other;
-        throw conflict(`Der Pfad „${path}“ ist bereits von „${otherTitle}“ belegt.`, { path });
+        // Ohne Titel: Die andere Seite kann ein Entwurf außerhalb des eigenen Bereichs sein
+        throw conflict(`Der Pfad „${path}“ ist bereits belegt.`, { path });
       }
       owners.set(path, p.id);
     }

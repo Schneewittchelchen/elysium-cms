@@ -24,13 +24,14 @@ const invalid = () =>
   new HttpError(401, 'INVALID_CREDENTIALS', 'E-Mail oder Passwort ist falsch – oder das Konto ist nach zu vielen Versuchen kurz gesperrt.');
 
 /** Sitzung beginnen: die bisherige dieses Browsers endet, das Cookie wird neu gesetzt */
-export function startSession(ctx: AppContext, req: FastifyRequest, reply: FastifyReply, userId: number, opts: { clearLock: boolean }) {
+export function startSession(ctx: AppContext, req: FastifyRequest, reply: FastifyReply, userId: number, opts: { clearLock: boolean; via: string }) {
   if (opts.clearLock) ctx.db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = ? WHERE id = ?').run(now(), userId);
   else ctx.db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(now(), userId);
   const previous = sessionToken(req);
   if (previous) destroySession(ctx.db, previous);
   const token = createSession(ctx.db, userId, req.ip, req.headers['user-agent'] ?? null);
   setSessionCookie(req, reply, token);
+  ctx.audit({ ip: req.ip, userId }, 'auth.login', 'user', userId, `Angemeldet ${opts.via}`);
 }
 
 /** Aktuelles Passwort prüfen – nach fünf falschen Eingaben ist für eine Viertelstunde Schluss (auch mit dem richtigen) */
@@ -121,7 +122,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       }
     }
     ctx.loginGuard.success(user.id, source);
-    startSession(ctx, req, reply, user.id, { clearLock: true });
+    startSession(ctx, req, reply, user.id, { clearLock: true, via: fresh.totp_enabled_at ? 'mit Passwort und zweitem Faktor' : 'mit Passwort' });
     return { ok: true, recoveryCodesLeft };
   });
 
@@ -154,7 +155,10 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       .prepare('UPDATE users SET name = ?, email = ?, ui_language = ?, updated_at = ? WHERE id = ?')
       .run(body.name, body.email, body.uiLanguage ?? auth.user.uiLanguage, now(), auth.user.id);
     // Neue Adresse: Ein Link, der noch an die alte ging, setzt nichts mehr
-    if (body.email !== auth.user.email.toLowerCase()) voidLinks(ctx.db, auth.user.id);
+    if (body.email !== auth.user.email.toLowerCase()) {
+      voidLinks(ctx.db, auth.user.id);
+      ctx.audit(req, 'auth.email', 'user', auth.user.id, `Eigene E-Mail-Adresse geändert: ${auth.user.email} → ${body.email}`);
+    }
     return { ok: true };
   });
 

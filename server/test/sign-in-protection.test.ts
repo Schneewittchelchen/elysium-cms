@@ -316,8 +316,12 @@ describe('Passkeys', () => {
 
     // Fremde Passkeys kann niemand löschen
     const list = (await api('GET', '/api/auth/security', undefined, rita)).json() as { passkeys: { id: number; name: string }[] };
-    expect((await api('DELETE', `/api/auth/passkeys/${list.passkeys[0]!.id}`)).statusCode).toBe(404);
-    expect((await api('DELETE', `/api/auth/passkeys/${list.passkeys[1]!.id}`, undefined, rita)).statusCode).toBe(200);
+    expect((await api('DELETE', `/api/auth/passkeys/${list.passkeys[0]!.id}`, { currentPassword: 'x' })).statusCode).toBe(404);
+    // Entfernen baut Schutz ab: nur mit dem aktuellen Passwort
+    const remove = `/api/auth/passkeys/${list.passkeys[1]!.id}`;
+    expect((await api('DELETE', remove, undefined, rita)).statusCode).toBe(422);
+    expect((await api('DELETE', remove, { currentPassword: 'falsch' }, rita)).statusCode).toBe(400);
+    expect((await api('DELETE', remove, { currentPassword: 'auch-geheim-456' }, rita)).statusCode).toBe(200);
     expect((await passkeyLogin(second)).statusCode).toBe(401);
     expect((await passkeyLogin(device)).statusCode).toBe(200);
 

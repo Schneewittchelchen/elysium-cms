@@ -351,6 +351,9 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext) {
     const emailChanged = input.email !== undefined && input.email !== current.email.toLowerCase();
 
     db.transaction(() => {
+      // Noch einmal: Während das Passwort gerechnet wurde, kann das Konto mehr Rechte bekommen haben
+      assertCanManageUser(auth, id);
+      if (input.roleIds) assertCanAssign(auth, input.roleIds);
       const sets: string[] = ['updated_at = ?'];
       const params: unknown[] = [now()];
       if (input.name !== undefined) sets.push('name = ?'), params.push(input.name);

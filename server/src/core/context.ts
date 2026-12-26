@@ -75,7 +75,7 @@ export interface AppContext {
    * Eintrag ins Aktivitätsprotokoll. `req`: wer angemeldet handelt, und von wo. Nur `{ ip }`: von wo, ohne dass jemand
    * Angemeldetes als Handelnde/r gilt (z. B. Links aus Mails – im selben Browser kann jemand anderes angemeldet sein).
    */
-  audit(req: FastifyRequest | { ip: string } | null, action: string, entity: string, entityId: string | number | null, summary: string): void;
+  audit(req: FastifyRequest | { ip: string; userId?: number } | null, action: string, entity: string, entityId: string | number | null, summary: string): void;
 }
 
 export function createContext(
@@ -214,6 +214,7 @@ export function createContext(
       },
       delete: (id, opts) => {
         const userId = opts?.userId ?? null;
+        for (const pid of userId !== null && pages.exists(id) ? pages.subtreeIds(id) : []) changeable('page', pid, userId);
         // Extensions können das Löschen ablehnen – für die Seite selbst und jede Unterseite, die mit gelöscht würde
         if (extensions.hasGuards('page:beforeDelete')) {
           for (const pid of pages.exists(id) ? pages.subtreeIds(id) : []) {
@@ -343,6 +344,7 @@ export function createContext(
       },
       delete: (id, opts) => {
         const record = records.require(id);
+        changeable('record', id, opts?.userId);
         // Wie im Backend: Extensions können das Löschen ablehnen
         before(caller, 'record:beforeDelete', { record, userId: opts?.userId ?? null });
         trash.deleteRecord(id, opts?.userId ?? null, contentTypes.get(record.type)?.name);
@@ -459,7 +461,8 @@ export function createContext(
       // Handelt ein KI-Agent mit dem Token einer Person, steht das im Verlauf dabei
       const agent = auth?.agent;
       const text = agent ? `${summary.slice(0, 420)} (über Agent-Token „${agent.name.slice(0, 60)}“)` : summary;
-      auditStmt.run(auth?.user.id ?? null, action, entity, entityId == null ? null : String(entityId), text.slice(0, 500), req?.ip ?? null, now());
+      const userId = auth?.user.id ?? (req && 'userId' in req ? req.userId : null) ?? null;
+      auditStmt.run(userId, action, entity, entityId == null ? null : String(entityId), text.slice(0, 500), req?.ip ?? null, now());
     },
   };
 }

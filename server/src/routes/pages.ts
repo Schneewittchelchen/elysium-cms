@@ -346,6 +346,8 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext) {
   app.delete('/api/admin/pages/:id', { preHandler: guard('pages.delete') }, async (req) => {
     const target = assertPage(req, parseId(req));
     if (authOf(req).user.pageMounts?.includes(target.id)) throw forbidden('Den Einstiegspunkt deines Bereichs kannst du nicht löschen.');
+    // Auch eine Unterseite kann zu einer geplanten Veröffentlichung gehören
+    for (const pid of pages.subtreeIds(target.id)) ctx.releases.assertChangeable('page', pid, (p) => authOf(req).can(p));
     // Extensions können das Löschen ablehnen – für die Seite selbst und jede Unterseite, die mit gelöscht würde
     if (ctx.extensions.hasGuards('page:beforeDelete')) {
       for (const pid of pages.subtreeIds(target.id)) {

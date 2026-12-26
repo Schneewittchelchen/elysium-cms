@@ -86,7 +86,7 @@ export const http = {
   post: <T>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body }),
   put: <T>(path: string, body?: unknown) => api<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown) => api<T>(path, { method: 'PATCH', body }),
-  del: <T>(path: string) => api<T>(path, { method: 'DELETE' }),
+  del: <T>(path: string, body?: unknown) => api<T>(path, { method: 'DELETE', body }),
 };
 
 export function errorMessage(err: unknown): string {

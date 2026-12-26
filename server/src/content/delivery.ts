@@ -292,7 +292,8 @@ export class DeliveryService {
     const breadcrumbs: DeliveryLink[] = [];
     let cursor = page.parentId != null ? snap.byId.get(page.parentId) : undefined;
     while (cursor) {
-      if (cursor.kind !== 'folder') breadcrumbs.unshift(this.link(cursor, snap));
+      // In der Vorschau: Übergeordnete Entwürfe nennt sie nur, wer sie sehen darf
+      if (cursor.kind !== 'folder' && (snap.visible.has(cursor.id) || snap.previewFor(cursor.id))) breadcrumbs.unshift(this.link(cursor, snap));
       if (cursor.isHome) break;
       cursor = cursor.parentId != null ? snap.byId.get(cursor.parentId) : undefined;
     }

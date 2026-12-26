@@ -6,7 +6,7 @@ import Modal from './Modal.vue';
 import FieldWrap from './FieldWrap.vue';
 import { ApiError, errorMessage, fieldErrors, http } from '../lib/api';
 import { session } from '../lib/session';
-import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
+import { formatDate, relativeTime, toast } from '../lib/ui';
 import { createPasskey, passkeyProblem, passkeysSupported, suggestPasskeyName, type CreationOptions } from '../lib/passkeys';
 
 /** Freiwilliger Anmeldeschutz des eigenen Kontos: Authenticator-App und Passkeys */
@@ -29,18 +29,19 @@ onMounted(load);
 
 // ------------------------------------------------------------------ Abfrage des Passworts (vor jeder Änderung)
 
-type Purpose = 'totp-setup' | 'totp-disable' | 'codes' | 'passkey';
-const ask = reactive({ open: false, purpose: 'totp-setup' as Purpose, password: '', name: '', error: '', busy: false });
+type Purpose = 'totp-setup' | 'totp-disable' | 'codes' | 'passkey' | 'passkey-remove';
+const ask = reactive({ open: false, passkeyId: 0, purpose: 'totp-setup' as Purpose, password: '', name: '', error: '', busy: false });
 const askText: Record<Purpose, { title: string; text: string; action: string }> = {
   'totp-setup': { title: 'Authenticator-App einrichten', text: 'Zur Sicherheit zuerst dein Passwort.', action: 'Weiter' },
   'totp-disable': { title: 'Authenticator-App ausschalten', text: 'Danach reicht zum Anmelden wieder das Passwort allein.', action: 'Ausschalten' },
   codes: { title: 'Neue Wiederherstellungscodes', text: 'Die bisherigen Codes gelten danach nicht mehr.', action: 'Neue Codes erzeugen' },
   passkey: { title: 'Passkey hinzufügen', text: 'Ein Passkey meldet dich ohne Passwort an – mit Fingerabdruck, Gesicht oder Geräte-PIN.', action: 'Weiter' },
+  'passkey-remove': { title: 'Passkey entfernen', text: 'Mit diesem Passkey kannst du dich danach nicht mehr anmelden.', action: 'Entfernen' },
 };
 const passwordInput = ref<HTMLInputElement>();
 
-function open(purpose: Purpose) {
-  Object.assign(ask, { open: true, purpose, password: '', name: purpose === 'passkey' ? suggestPasskeyName() : '', error: '', busy: false });
+function open(purpose: Purpose, passkeyId = 0) {
+  Object.assign(ask, { open: true, purpose, passkeyId, password: '', name: purpose === 'passkey' ? suggestPasskeyName() : '', error: '', busy: false });
   nextTick(() => passwordInput.value?.focus());
 }
 
@@ -64,6 +65,12 @@ async function confirmAsk() {
       ask.open = false;
       showCodes(res.recoveryCodes);
       await load();
+    } else if (ask.purpose === 'passkey-remove') {
+      const res = await http.del<Security & { revokedTokens?: number }>(`/api/auth/passkeys/${ask.passkeyId}`, body);
+      security.value = res;
+      ask.open = false;
+      if (res.revokedTokens) toast.success(`Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen (${res.revokedTokens}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.`);
+      else toast.success('Passkey entfernt');
     } else {
       const options = await http.post<{ id: string; publicKey: CreationOptions }>('/api/auth/passkeys/options', body);
       let credential;
@@ -141,21 +148,6 @@ function downloadCodes() {
   link.click();
   URL.revokeObjectURL(link.href);
 }
-
-// ------------------------------------------------------------------ Passkeys
-
-async function removePasskey(p: Security['passkeys'][number]) {
-  const ok = await confirmDialog({ title: 'Passkey entfernen?', message: `Mit „${p.name}“ kannst du dich danach nicht mehr anmelden.`, confirmLabel: 'Entfernen', danger: true });
-  if (!ok) return;
-  try {
-    const res = await http.del<Security & { revokedTokens?: number }>(`/api/auth/passkeys/${p.id}`);
-    security.value = res;
-    if (res.revokedTokens) toast.success(`Passkey entfernt – deine Agent- und Preview-Tokens wurden widerrufen (${res.revokedTokens}). Für die Entwurfsvorschau deiner Website brauchst du einen neuen Preview-Token.`);
-    else toast.success('Passkey entfernt');
-  } catch (err) {
-    toast.error(errorMessage(err));
-  }
-}
 </script>
 
 <template>
@@ -206,7 +198,7 @@ async function removePasskey(p: Security['passkeys'][number]) {
                 Angelegt {{ formatDate(p.createdAt) }} · {{ p.lastUsedAt ? `zuletzt genutzt ${relativeTime(p.lastUsedAt)}` : 'noch nicht genutzt' }}<template v-if="p.synced"> · im Passwortmanager gesichert</template>
               </p>
             </div>
-            <button class="icon-btn icon-btn-danger" title="Entfernen" @click="removePasskey(p)"><PhTrash :size="16" /></button>
+            <button class="icon-btn icon-btn-danger" title="Entfernen" @click="open('passkey-remove', p.id)"><PhTrash :size="16" /></button>
           </li>
         </ul>
       </div>

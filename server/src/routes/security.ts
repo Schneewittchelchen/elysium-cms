@@ -201,8 +201,13 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
     return securityOf(auth.user.id);
   });
 
-  app.delete('/api/auth/passkeys/:id', { preHandler: guard() }, async (req) => {
+  app.delete('/api/auth/passkeys/:id', { preHandler: guard(), ...limited }, async (req) => {
     const auth = authOf(req);
+    const body = z.object({ currentPassword: passwordField }).parse(req.body ?? {});
+    const owned = db.prepare('SELECT 1 FROM passkeys WHERE id = ? AND user_id = ?').get(parseId(req), auth.user.id);
+    if (!owned) throw notFound('Passkey nicht gefunden.');
+    // Ohne Passkey verlangt auch „Passwort vergessen“ keinen mehr – eine gekaperte Sitzung allein darf den Schutz nicht abbauen
+    await assertCurrentPassword(auth.user.id, body.currentPassword);
     const row = db.prepare('SELECT name FROM passkeys WHERE id = ? AND user_id = ?').get(parseId(req), auth.user.id) as { name: string } | undefined;
     if (!row) throw notFound('Passkey nicht gefunden.');
     db.prepare('DELETE FROM passkeys WHERE id = ? AND user_id = ?').run(parseId(req), auth.user.id);
@@ -246,7 +251,7 @@ export async function securityRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!row.is_active) throw refused();
     db.prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?').run(result.counter, now(), row.id);
     // Eine Sperre nach falschen Passwörtern gilt dem Passwort – der Passkey lässt sich nicht erraten und bleibt nutzbar
-    startSession(ctx, req, reply, row.user_id, { clearLock: false });
+    startSession(ctx, req, reply, row.user_id, { clearLock: false, via: `mit Passkey „${row.name}“` });
     return { ok: true };
   });
 }
