@@ -543,12 +543,12 @@ Eigene Rollen setzt du aus Einzelrechten zusammen. Zwei Bereiche hängen an eine
 
 ### Export & Import
 
-Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seiten, Inhalte, Übersetzungen, Inhaltstypen und Weiterleitungen als eine JSON-Datei sichern – auf Wunsch mit Dateien. Mit Dateien geht das bis 150 MB an Dateien zusammen (beim Erzeugen braucht der Server grob das Vierfache an Arbeitsspeicher); darüber lehnt Elysium CMS vorab ab – dann ohne Dateien exportieren und den Ordner `uploads` getrennt kopieren, oder eine Sicherung nutzen.
+Unter **Einstellungen → Export & Import** (oder per CLI) lassen sich alle Seiten, Inhalte, Übersetzungen, Inhaltstypen und Weiterleitungen als eine JSON-Datei sichern – auf Wunsch mit Dateien. Mit Dateien geht das bis 150 MB an Dateien zusammen (beim Erzeugen braucht der Server grob das Vierfache an Arbeitsspeicher); darüber lehnt Elysium CMS vorab ab – dann ohne Dateien exportieren und den Ordner `uploads` **vor** dem Import auf den anderen Server kopieren (der Import findet die Dateien dort), oder eine Sicherung nutzen.
 
 - **Hinzufügen:** hängt die importierten Seiten als Entwürfe unter eine Zielseite
 - **Alles ersetzen:** z. B. um Staging nach Live zu übertragen
 
-IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben. Globale Blöcke wandern nicht mit: Elemente, die im Export auf einen Block zeigten, kommen als gewöhnliche Elemente mit ihrem letzten Inhalt an. Ist eine übersetzte Adresse schon belegt (etwa beim Hinzufügen des eigenen Exports), bekommt die importierte Übersetzung eine freie Adresse und wird Entwurf; die Meldung nennt die Anzahl (`translationsMoved`). Eine Importdatei gilt als nicht vertrauenswürdig: Alles darin läuft durch dieselben Prüfungen wie beim normalen Speichern (Felddefinitionen, Richtext-Whitelist, erlaubte Link-Schemata, Slugs).
+IDs werden neu vergeben; Seiten-Links und Bilder in den Inhalten werden automatisch umgeschrieben. Offene Änderungen bleiben offen: Live geht der veröffentlichte Stand (Exporte vor 0.10 enthalten nur die Arbeitskopie). Was nicht mitkommen kann – Sprachen oder Inhaltstypen, die es hier nicht gibt, fehlende Dateien, ungültige Weiterleitungen –, nennt die Antwort unter `warnings`. Eigene Empfänger einzelner Formulare stehen nicht in der Datei. Globale Blöcke wandern nicht mit: Elemente, die im Export auf einen Block zeigten, kommen als gewöhnliche Elemente mit ihrem letzten Inhalt an. Ist eine übersetzte Adresse schon belegt (etwa beim Hinzufügen des eigenen Exports), bekommt die importierte Übersetzung eine freie Adresse und wird Entwurf; die Meldung nennt die Anzahl (`translationsMoved`). Eine Importdatei gilt als nicht vertrauenswürdig: Alles darin läuft durch dieselben Prüfungen wie beim normalen Speichern (Felddefinitionen, Richtext-Whitelist, erlaubte Link-Schemata, Slugs).
 
 ```bash
 npm run cli -- export sicherung.json --files

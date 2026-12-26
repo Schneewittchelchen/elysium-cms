@@ -21,8 +21,10 @@ export async function publishingRoutes(app: FastifyInstance, ctx: AppContext) {
     const before = assertPage(req, id);
     if (before.kind !== 'page') throw badRequest('Nur Seiten haben Inhalte zum Veröffentlichen.');
     await ctx.extensions.runBefore('page:beforePublish', { page: before, userId: auth.user.id });
-    ctx.versions.publish(id, auth.user.id, note);
-    const page = before.status === 'published' ? pages.get(id)! : pages.update(id, { status: 'published' }, auth.user.id);
+    const page = ctx.db.transaction(() => {
+      ctx.versions.publish(id, auth.user.id, note);
+      return before.status === 'published' ? pages.get(id)! : pages.update(id, { status: 'published' }, auth.user.id);
+    })();
     const path = pages.pathOf(id);
     ctx.audit(req, 'page.publish', 'page', id, `Inhalt von „${page.title}“ veröffentlicht${note ? ` – ${note}` : ''}`);
     void ctx.extensions.emit('page:afterPublish', { page, path, userId: auth.user.id });
@@ -66,8 +68,10 @@ export async function publishingRoutes(app: FastifyInstance, ctx: AppContext) {
       try {
         // Dieselben Regeln wie beim einzelnen Veröffentlichen – eine Extension darf eine Seite ablehnen
         await ctx.extensions.runBefore('page:beforePublish', { page: before, userId: auth.user.id });
-        ctx.versions.publish(before.id, auth.user.id, 'Alle veröffentlicht');
-        const page = before.status === 'published' ? pages.get(before.id)! : pages.update(before.id, { status: 'published' }, auth.user.id);
+        const page = ctx.db.transaction(() => {
+          ctx.versions.publish(before.id, auth.user.id, 'Alle veröffentlicht');
+          return before.status === 'published' ? pages.get(before.id)! : pages.update(before.id, { status: 'published' }, auth.user.id);
+        })();
         void ctx.extensions.emit('page:afterPublish', { page, path: pages.pathOf(page.id), userId: auth.user.id });
         done.push(page.id);
       } catch (err) {

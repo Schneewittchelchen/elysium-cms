@@ -35,7 +35,7 @@ const TEXTS: Record<string, string> = {
   'records-delete': 'Löscht Datensätze (sie landen im Papierkorb)',
   'media-write': 'Legt Dateien in der Medienverwaltung ab',
   'media-delete': 'Löscht Dateien endgültig',
-  'translations-write': 'Ändert Übersetzungen',
+  'translations-write': 'Ändert Übersetzungen – Titel und Adressen veröffentlichter wirken sofort auf der Website',
   'content-read': 'Liest Inhalte (Seiten, Datensätze, Medien)',
 };
 const EVENTS: Record<string, string> = {
@@ -66,7 +66,7 @@ export function describePowers(powers: Power[]): { kind: string; text: string; d
     .map((p) => ({
       kind: p.kind,
       text: TEXTS[p.kind] ?? p.kind,
-      detail: p.names.map((n) => (p.kind === 'network' && n === '*' ? ANY_TARGET : (EVENTS[n] ?? n))).join(', '),
+      detail: p.names.map((n) => (p.kind === 'network' && n === '*' ? ANY_TARGET : (Object.hasOwn(EVENTS, n) && ['event', 'guard', 'transform'].includes(p.kind) ? EVENTS[n] : n))).join(', '),
       attention: p.attention || !TEXTS[p.kind],
     }));
 }

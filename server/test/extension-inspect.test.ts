@@ -306,3 +306,39 @@ describe('Umgehungen', () => {
     ).toEqual([]);
   });
 });
+
+describe('Prüfung 0.10: was sie aushält und was sie meldet', () => {
+  const names = Array.from({ length: 60 }, (_, i) => `const a${i + 1} = a${i} + a${i};`).join('\n');
+  it('verdoppelte Texte halten weder die Prüfung noch den Start auf', () => {
+    const start = Date.now();
+    expect(problems(ext("ctx.on('page:afterPublish', () => {});", `const a0 = 'x';\n${names}`)).join()).toContain('festen Texten und Zahlen');
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(problems(ext("ctx.on('page:afterPublish', () => {});", "const a = 'x';\nconst b = `${a}-${a}`;\nconst c = b + 1;"))).toEqual([]);
+    expect(problems(ext("ctx.on('page:afterPublish', () => {});", 'const a = b;\nconst b = a;')).join()).toContain('bevor es angelegt ist');
+  });
+  it.each([
+    ['große Ganzzahl', ext("ctx.on('page:afterPublish', () => {});", 'const a = 7n ** 12000000n;'), 'Ganzzahlen'],
+    ['Potenz beim Laden', ext("ctx.on('page:afterPublish', () => {});", 'const a = 7 ** 12;'), 'nur `const`'],
+    ['Schleife mit fester Bedingung', later('const t = 1; while (t) {}'), 'Endlosschleifen'],
+    ['Dienste auf dem Server', later("await ctx.request('http://localhost:1/', { allowLoopback: true });"), 'allowLoopback'],
+    ['Beschreibung als Funktion', ext("ctx.registerRecordType({ key: 'x-eins', name: 'X', description: () => 'a', fields: [{ key: 'a', label: 'A', type: 'text' }] });"), '`description` muss'],
+    ['Aktion ohne target', ext("ctx.registerEditorAction({ key: 'a', label: 'A', run: () => ({ message: 'x' }) });"), '`target`'],
+    ['Aktion ohne run', ext("ctx.registerEditorAction({ key: 'a', label: 'A', target: 'page' });"), '`run` fehlt'],
+    ['Kasten ohne view', ext("ctx.registerDashboardWidget({ key: 'a', title: 'A' });"), '`view` fehlt'],
+    ['Aufgabe ohne run', ext("ctx.schedule({ key: 'a', label: 'A', everyMinutes: 60 });"), '`run` fehlt'],
+    ['halbes bodyLimit', ext("ctx.routes((app, { guard }) => { app.post('/a', { preHandler: guard(), bodyLimit: 1.5 }, async () => ({})); });"), 'bodyLimit'],
+    ['fehlender Import', later('').replace(/^import .*$/m, ''), 'Es fehlt `import'],
+    ['weit nach rechts geschoben', later(`${' '.repeat(400)}ctx.log.info('x');`), 'Leerraum'],
+    ['weit nach unten geschoben', later(`${'\n'.repeat(300)}ctx.log.info('x');`), 'Leerraum'],
+  ])('lehnt ab: %s', (_name, code, message) => {
+    expect(problems(code).join('\n')).toContain(message);
+  });
+  it('gleicher Name in zwei Funktionen und zusammengesetzte Emojis gehen', () => {
+    expect(problems(ext("ctx.on('page:afterPublish', () => { const r = {}; r.a = 1; ctx.log.info(r); });\nctx.on('page:afterCreate', () => { const r = {}; r.b = 2; ctx.log.info('👨‍👩‍👧', r); });"))).toEqual([]);
+    expect(problems(later("ctx.log.info('a\u200db');".replace('\\u200d', '\u200d'))).join()).toContain('unsichtbare');
+    expect(problems(ext("ctx.on('page:afterPublish', (r) => { r.a = 1; });\nctx.on('page:afterCreate', () => { const r = {}; r.b = 2; });")).join()).toContain('eigene Objekte');
+  });
+  it('Übersetzungen ändern verdient einen zweiten Blick', () => {
+    expect(inspectExtension(later("ctx.content.translations.setPage(page.id, 'en', { title: 'x' });")).powers.find((p) => p.kind === 'translations-write')?.attention).toBe(true);
+  });
+});

@@ -318,7 +318,7 @@ export interface ContentApi {
     delete(id: number, opts?: { userId?: number | null }): void;
     /** Vollständiger Stand eines Elements samt Übersetzungen – vor dem Löschen merken, um es später zurückzuholen */
     snapshot(id: number): ElementSnapshot;
-    /** Ist die Seite gerade öffentlich erreichbar? (veröffentlicht, im Zeitfenster, alle übergeordneten Seiten ebenso) */
+    /** Ist die Seite gerade öffentlich erreichbar? (veröffentlicht, im Zeitfenster, alle übergeordneten Seiten ebenso – in mindestens einer Umgebung) */
     isPublic(pageId: number): boolean;
     /** Die Elemente einer Seite, wie sie veröffentlicht sind – ohne Änderungen, die noch niemand veröffentlicht hat */
     published(pageId: number): ElementRecord[];

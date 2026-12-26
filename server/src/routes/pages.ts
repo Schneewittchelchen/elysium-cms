@@ -124,7 +124,8 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext) {
   app.delete('/api/admin/pages/:id/translations/:lang', { preHandler: guard('pages.edit', 'pages.publish') }, async (req) => {
     const page = assertPage(req, parseId(req));
     const lang = langParam(req);
-    ctx.translations.deletePage(page.id, lang);
+    // Die übersetzte Adresse fällt weg – wer sie kennt, landet weiter auf der Seite
+    withRedirects(() => ctx.translations.deletePage(page.id, lang));
     for (const el of elements.forPage(page.id)) ctx.translations.deleteElement(el.id, lang);
     ctx.audit(req, 'page.translate', 'page', page.id, `Übersetzung „${lang}“ von „${page.title}“ entfernt`);
     return { ok: true };

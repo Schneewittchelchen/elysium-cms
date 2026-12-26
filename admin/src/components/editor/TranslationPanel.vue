@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { PhArrowsClockwise, PhHouseLine, PhSparkle, PhTrash } from '@phosphor-icons/vue';
 import FieldWrap from '../FieldWrap.vue';
 import ToggleSwitch from '../ToggleSwitch.vue';
@@ -7,6 +7,7 @@ import { errorMessage, fieldErrors, http } from '../../lib/api';
 import { can } from '../../lib/session';
 import { AI_EXTENSION } from '../../lib/ai';
 import { canAutoTranslate } from '../../lib/translate';
+import { useSavedForm } from '../../lib/savedForm';
 import { confirmDialog, slugify, toast } from '../../lib/ui';
 import type { Page, PageTranslation } from '../../lib/types';
 
@@ -14,18 +15,19 @@ const props = defineProps<{ page: Page; lang: string; langName: string; translat
 const emit = defineEmits<{ saved: [t: PageTranslation | null] }>();
 
 const form = reactive({ title: '', slug: '', navTitle: '', seoTitle: '', seoDescription: '', published: false });
-function reset() {
+const stored = () => {
   const t = props.translation;
-  Object.assign(form, {
+  return {
     title: t?.title ?? props.page.title,
     slug: t?.slug ?? props.page.slug,
     navTitle: t?.meta.navTitle ?? '',
     seoTitle: t?.meta.seoTitle ?? '',
     seoDescription: t?.meta.seoDescription ?? '',
     published: t?.status === 'published',
-  });
-}
-watch(() => [props.translation, props.lang], reset, { immediate: true });
+  };
+};
+const dirty = computed(() => JSON.stringify(form) !== JSON.stringify(stored()));
+const { reset, saving: whileSaving } = useSavedForm(form, stored, () => dirty.value);
 
 const errors = ref<Record<string, string>>({});
 const saving = ref(false);
@@ -61,13 +63,15 @@ async function save() {
   saving.value = true;
   errors.value = {};
   try {
-    const t = await http.put<PageTranslation>(`/api/admin/pages/${props.page.id}/translations/${props.lang}`, {
-      title: form.title,
-      slug: form.slug,
-      status: form.published ? 'published' : 'draft',
-      meta: { navTitle: form.navTitle || undefined, seoTitle: form.seoTitle || undefined, seoDescription: form.seoDescription || undefined },
+    await whileSaving(async () => {
+      const t = await http.put<PageTranslation>(`/api/admin/pages/${props.page.id}/translations/${props.lang}`, {
+        title: form.title,
+        slug: form.slug,
+        status: form.published ? 'published' : 'draft',
+        meta: { navTitle: form.navTitle || undefined, seoTitle: form.seoTitle || undefined, seoDescription: form.seoDescription || undefined },
+      });
+      emit('saved', t);
     });
-    emit('saved', t);
     toast.success(`Übersetzung (${props.langName}) gespeichert`);
   } catch (err) {
     errors.value = fieldErrors(err);
@@ -87,12 +91,14 @@ async function remove() {
   if (!ok) return;
   try {
     await http.del(`/api/admin/pages/${props.page.id}/translations/${props.lang}`);
+    reset();
     emit('saved', null);
     toast.success('Übersetzung entfernt');
   } catch (err) {
     toast.error(errorMessage(err));
   }
 }
+defineExpose({ save, dirty });
 </script>
 
 <template>

@@ -104,11 +104,27 @@ export class ContentTypeService {
     return els + recs;
   }
 
+  /** Dazu alles, was `usage` nicht zählt: Live-Fassungen, verschachtelte Elemente, globale Blöcke (Vorlagen nicht: Sie überspringen fehlende Typen) */
+  private assertUnused(key: string) {
+    const used = this.usage(key);
+    if (used > 0) throw conflict(`Der Inhaltstyp wird noch ${used}× verwendet (Elemente oder Datensätze).`, { usage: used });
+    const needle = `"type":"${key}"`;
+    const places: [string, string, unknown[]][] = [
+      ['Der Inhaltstyp steht noch auf veröffentlichten Seiten – im Entwurf ist er dort schon entfernt. Veröffentliche diese Seiten neu, dann lässt er sich löschen.', 'SELECT 1 FROM pages p JOIN page_versions v ON v.id = p.live_version_id WHERE INSTR(v.snapshot, ?) > 0 LIMIT 1', [needle]],
+      ['Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.', 'SELECT 1 FROM content_elements WHERE INSTR(data, ?) > 0 LIMIT 1', [needle]],
+      ['Der Inhaltstyp wird noch in Übersetzungen verwendet.', 'SELECT 1 FROM element_translations WHERE INSTR(data, ?) > 0 LIMIT 1', [needle]],
+      ['Der Inhaltstyp wird noch in Datensätzen verwendet.', 'SELECT 1 FROM records WHERE INSTR(data, ?) > 0 OR INSTR(published_data, ?) > 0 LIMIT 1', [needle, needle]],
+      ['Der Inhaltstyp wird noch in globalen Blöcken verwendet.', 'SELECT 1 FROM blocks WHERE type_key = ? OR INSTR(data, ?) > 0 LIMIT 1', [key, needle]],
+    ];
+    for (const [message, sql, params] of places) {
+      if (this.db.prepare(sql).get(...params)) throw conflict(message);
+    }
+  }
+
   delete(key: string) {
     const existing = this.require(key);
     if (existing.readOnly) throw conflict('Inhaltstypen aus Extensions können nicht gelöscht werden.');
-    const used = this.usage(key);
-    if (used > 0) throw conflict(`Der Inhaltstyp wird noch ${used}× verwendet (Elemente oder Datensätze).`, { usage: used });
+    this.assertUnused(key);
     this.db.prepare('DELETE FROM content_types WHERE key = ?').run(key);
   }
 }

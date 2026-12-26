@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
-import { badRequest, forbidden } from '../lib/errors';
+import { badRequest, conflict, forbidden } from '../lib/errors';
 import { emptyData, normalizeData, normalizeDataLoose } from '../content/fields';
 import type { BlockRecord, TemplateInfo } from '../content/library';
 import { loadAuthUser } from '../auth/session';
@@ -257,8 +257,11 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
         data: z.unknown().optional(),
         /** Übersetzungen je Sprache; `null` entfernt eine */
         translations: z.record(z.string().max(10), z.unknown()).optional(),
+        /** Stand, auf dem die Bearbeitung beruht – weicht er ab, hat inzwischen jemand anderes gespeichert */
+        baseUpdatedAt: z.string().max(40).optional(),
       })
       .parse(req.body);
+    if (input.baseUpdatedAt && input.baseUpdatedAt !== block.updatedAt) throw conflict('Dieser Block wurde inzwischen an anderer Stelle geändert. Kopiere dir, was du brauchst, und öffne ihn neu.');
     const fields = contentTypes.require(block.type).fields;
     const data = input.data === undefined ? undefined : normalizeData(fields, ctx.extensions.elementInput(block.type, input.data), ctx.values);
     let translations: Record<string, Record<string, unknown>> | undefined;

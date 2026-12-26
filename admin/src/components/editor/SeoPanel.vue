@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import FieldWrap from '../FieldWrap.vue';
 import ToggleSwitch from '../ToggleSwitch.vue';
 import MediaInput from '../fields/MediaInput.vue';
 import { errorMessage, fieldErrors, http } from '../../lib/api';
 import { session, can } from '../../lib/session';
+import { useSavedForm } from '../../lib/savedForm';
 import { toast } from '../../lib/ui';
 import type { Page } from '../../lib/types';
 
@@ -12,15 +13,16 @@ const props = defineProps<{ page: Page }>();
 const emit = defineEmits<{ saved: [page: Page] }>();
 
 const form = reactive({ seoTitle: '', seoDescription: '', noIndex: false, ogImage: null as number | null });
-function reset() {
-  Object.assign(form, {
+const { reset, saving: whileSaving } = useSavedForm(
+  form,
+  () => ({
     seoTitle: props.page.meta.seoTitle ?? '',
     seoDescription: props.page.meta.seoDescription ?? '',
     noIndex: props.page.meta.noIndex ?? false,
     ogImage: props.page.meta.ogImage ?? null,
-  });
-}
-watch(() => props.page, reset, { immediate: true });
+  }),
+  () => dirty.value,
+);
 
 const errors = ref<Record<string, string>>({});
 const saving = ref(false);
@@ -39,8 +41,7 @@ async function save() {
   saving.value = true;
   errors.value = {};
   try {
-    const page = await http.patch<Page>(`/api/admin/pages/${props.page.id}`, { meta: { ...props.page.meta, ...form } });
-    emit('saved', page);
+    await whileSaving(async () => emit('saved', await http.patch<Page>(`/api/admin/pages/${props.page.id}`, { meta: { ...props.page.meta, ...form } })));
     toast.success('SEO gespeichert');
   } catch (err) {
     errors.value = fieldErrors(err);
@@ -49,6 +50,7 @@ async function save() {
     saving.value = false;
   }
 }
+defineExpose({ save, dirty });
 </script>
 
 <template>

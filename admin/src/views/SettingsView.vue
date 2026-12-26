@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeRouteLeave } from 'vue-router';
 import { PhArrowSquareOut, PhPlus, PhX, PhArrowLineDown, PhCheck, PhArrowUp, PhDownloadSimple, PhUploadSimple, PhStar } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import SectionTabs from '../components/SectionTabs.vue';
@@ -13,6 +14,8 @@ import { loadPages, pageStore } from '../lib/stores';
 import PageSelect from '../components/PageSelect.vue';
 import BackupsPanel from '../components/BackupsPanel.vue';
 import { loadSite, session } from '../lib/session';
+import { t as translate } from '../lib/i18n';
+import { registerUnsaved } from '../lib/unsaved';
 import { BRAND_COLORS, applyBrand } from '../lib/theme';
 import { clone, confirmDialog, toast } from '../lib/ui';
 import { FRONTEND_FRAMEWORKS, type SiteSettings } from '../lib/types';
@@ -37,6 +40,10 @@ onMounted(async () => {
 });
 
 const dirty = computed(() => !!form.value && snapshot() !== original.value);
+
+// Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
+onBeforeUnmount(registerUnsaved(() => dirty.value));
+onBeforeRouteLeave(async () => !dirty.value || confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Trotzdem verlassen?', confirmLabel: 'Verlassen', danger: true }));
 
 /** Farbe sofort als Vorschau anwenden; ungespeichert beim Verlassen zurücksetzen */
 function pickColor(key: string) {
@@ -74,6 +81,8 @@ const importFile = ref<File | null>(null);
 const importMode = ref<'merge' | 'replace'>('merge');
 const importParent = ref<number | null>(null);
 const importing = ref(false);
+/** Was beim letzten Import nicht mitkam – bleibt stehen, bis der nächste beginnt */
+const importWarnings = ref<{ text: string; args: string[] }[]>([]);
 async function runImport() {
   if (!importFile.value) return;
   if (importMode.value === 'replace') {
@@ -86,12 +95,14 @@ async function runImport() {
     if (!ok) return;
   }
   importing.value = true;
+  importWarnings.value = [];
   try {
     const fd = new FormData();
     fd.append('mode', importMode.value);
     if (importMode.value === 'merge' && importParent.value) fd.append('parentId', String(importParent.value));
     fd.append('file', importFile.value);
-    const res = await http.post<{ pages: number; elements: number; media: number; contentTypes: number; translationsMoved?: number }>('/api/admin/import', fd);
+    const res = await http.post<{ pages: number; elements: number; media: number; contentTypes: number; translationsMoved?: number; warnings: { text: string; args: string[] }[] }>('/api/admin/import', fd);
+    importWarnings.value = res.warnings;
     toast.success(`Importiert: ${res.pages} Seiten, ${res.elements} Elemente, ${res.media} Dateien`);
     if (res.translationsMoved) toast.success(`${res.translationsMoved} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.`);
     importFile.value = null;
@@ -411,6 +422,12 @@ async function save() {
             <button type="button" class="btn" :class="importMode === 'replace' ? 'btn-danger' : 'btn-primary'" :disabled="!importFile || importing" @click="runImport">
               <PhUploadSimple :size="16" /> Importieren
             </button>
+          </div>
+          <div v-if="importWarnings.length" role="alert" class="rounded-sm border border-draft/40 bg-draft-soft px-3 py-2 text-[14px] text-ink">
+            <p class="font-medium">Nicht alles kam mit:</p>
+            <ul class="mt-1 list-disc pl-5">
+              <li v-for="w in importWarnings" :key="w.text">{{ translate(w.text, w.args) }}</li>
+            </ul>
           </div>
         </div>
       </div>

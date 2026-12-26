@@ -20,7 +20,7 @@ import { UpdateService } from './updates';
 import { UpdateRunner, type UpdateRunnerOptions } from './update-runner';
 import { MailService, type MailTransportFactory } from './mail';
 import { mediaUsage } from '../content/usage';
-import { DeliveryService } from '../content/delivery';
+import { ANY_ENVIRONMENT, DeliveryService } from '../content/delivery';
 import { TranslationService } from '../content/translations';
 import { RedirectService } from '../content/redirects';
 import { VersionService } from '../content/versions';
@@ -230,12 +230,13 @@ export function createContext(
     elements: {
       forPage: (pageId) => elements.forPage(pageId),
       snapshot: (id) => elements.snapshot(id),
-      isPublic: (pageId) => !!delivery.findById(pageId, false),
+      isPublic: (pageId) => !!delivery.findById(pageId, false, undefined, ANY_ENVIRONMENT),
       published: (pageId) => {
         const page = pages.get(pageId);
         if (!page) return [];
         // Nur der eingefrorene Stand – ohne ihn ist nichts veröffentlicht (nie die Arbeitskopie)
-        return versions.live(page)?.elements ?? [];
+        // Kopie: Der Stand liegt im Zwischenspeicher – eine Änderung daran stünde sofort auf der Website
+        return structuredClone(versions.live(page)?.elements ?? []);
       },
       restore: (snapshot, opts) => {
         changeable('page', Number(snapshot.row.page_id), opts?.userId);
@@ -443,7 +444,7 @@ export function createContext(
     releases,
     visits: new VisitService(
       db,
-      (path) => delivery.findByPath(path, false)?.page.id ?? null,
+      (path) => delivery.findByPath(path, false, ANY_ENVIRONMENT)?.page.id ?? null,
       (id) => (pages.exists(id) ? { title: pages.require(id).title, path: pages.pathOf(id) } : null),
     ),
     jobs: new Map(),

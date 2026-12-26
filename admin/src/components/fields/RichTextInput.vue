@@ -24,7 +24,7 @@ import {
   PhFileText,
   PhGlobeSimple, PhEnvelopeSimple, PhPhone,
 } from '@phosphor-icons/vue';
-import { addressInput, kindOf, shownAddress, toAddress, type AddressKind } from '../../lib/links';
+import { addressInput, isAddress, kindOf, shownAddress, toAddress, type AddressKind } from '../../lib/links';
 import PageSelect from '../PageSelect.vue';
 import { loadPages, pageStore } from '../../lib/stores';
 
@@ -66,6 +66,7 @@ const editor = useEditor({
   ],
   editorProps: { attributes: { class: 'prose-editor' } },
   onUpdate: ({ editor }) => {
+    if (onlyTrailingParagraph()) return;
     const value = editor.isEmpty ? null : editor.getJSON();
     lastEmitted = JSON.stringify(value);
     emit('update:modelValue', value);
@@ -81,6 +82,18 @@ function sameContent(value: unknown): boolean {
     return !!value && !!editor.value?.schema.nodeFromJSON(value).eq(editor.value.state.doc);
   } catch {
     return false; // enthält etwas, das der Editor nicht kennt – dann entscheidet setContent
+  }
+}
+
+/** Endet ein Text mit Liste, Überschrift oder Zitat, hängt der Editor beim Hineinklicken einen leeren Absatz an – das ist keine Änderung */
+function onlyTrailingParagraph(): boolean {
+  const doc = editor.value?.state.doc;
+  const last = doc?.lastChild;
+  if (!doc || !last || doc.childCount < 2 || last.type.name !== 'paragraph' || last.childCount) return false;
+  try {
+    return !!props.modelValue && doc.type.schema.nodeFromJSON(props.modelValue).eq(doc.cut(0, doc.content.size - last.nodeSize));
+  } catch {
+    return false;
   }
 }
 
@@ -107,6 +120,8 @@ const root = ref<HTMLElement>();
 const stickyTop = ref(0);
 let headerObserver: ResizeObserver | null = null;
 onMounted(() => {
+  // Ohne Bearbeitungsrecht ist das Formular gesperrt – ein `fieldset` allein sperrt den Editor nicht
+  if (root.value?.closest('fieldset[disabled]')) editor.value?.setEditable(false);
   let scroller = root.value?.parentElement ?? null;
   while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
   const header = scroller?.querySelector<HTMLElement>(':scope > header.sticky');
@@ -122,6 +137,8 @@ const linkMode = ref<'page' | AddressKind>('page');
 const linkUrl = ref('');
 const linkPageId = ref<number | null>(null);
 const linkNewTab = ref(false);
+const linkError = ref('');
+watch([linkUrl, linkMode, linkOpen], () => (linkError.value = ''));
 /**
  * Seite zu einer Adresse wie „/kitten“ – Links auf Seiten stehen im Text mit ihrem Pfad. Mit Sprungmarke oder Parametern
  * („/kontakt#anfahrt“) bleibt es eine Adresse: Die Auswahl einer Seite könnte sie nicht zeigen und verlöre sie.
@@ -147,8 +164,12 @@ const linkTarget = computed(() => {
 });
 function applyLink() {
   const href = linkTarget.value;
+  if (href && !/^(mailto|tel):$/.test(href) && !isAddress(href)) {
+    linkError.value = linkMode.value === 'phone' ? 'Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -' : linkMode.value === 'email' ? 'E-Mail-Adresse ohne Leerzeichen angeben' : 'Diese Adresse ist ungültig.';
+    return;
+  }
   const chain = editor.value!.chain().focus().extendMarkRange('link');
-  if (!href) chain.unsetLink().run();
+  if (!href || /^(mailto|tel):$/.test(href)) chain.unsetLink().run();
   else chain.setLink({ href, target: linkNewTab.value && (linkMode.value === 'page' || linkMode.value === 'url') ? '_blank' : null }).run();
   linkOpen.value = false;
 }
@@ -244,6 +265,7 @@ const groups: Btn[][] = [
         </label>
         <button type="button" class="icon-btn" title="Übernehmen" @click="applyLink"><PhCheck :size="16" /></button>
         <button type="button" class="icon-btn" title="Link entfernen" @click="removeLink"><PhLinkBreak :size="16" /></button>
+        <p v-if="linkError" class="w-full text-[13px] text-danger" role="alert">{{ linkError }}</p>
       </div>
     </div>
     <EditorContent :editor="editor" />

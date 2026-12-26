@@ -234,13 +234,27 @@ function applyRichText(target: Record<string, unknown>, key: string, path: strin
 /** Jemand anderes hat inzwischen gespeichert: dessen Fassung + Name */
 const conflict = ref<{ element: Element; editor: string | null; self: boolean } | null>(null);
 
+/** Hat inzwischen jemand anderes gespeichert? Dann beide Fassungen zur Wahl stellen */
+function noteConflict(err: unknown): err is ApiError {
+  if (!(err instanceof ApiError) || err.status !== 409) return false;
+  const d = err.details as { element?: Element; editor?: string | null; self?: boolean } | undefined;
+  if (d?.element) conflict.value = { element: d.element, editor: d.editor ?? null, self: !!d.self };
+  open.value = true;
+  return true;
+}
+/** Konflikterkennung: auf diesem Stand beruht das Ungespeicherte. Ohne Ungespeichertes gibt es nichts zu verlieren. */
+const basedOn = () => (dirty.value && !translating.value ? { baseUpdatedAt: props.element.updatedAt } : {});
+
 async function save(quiet = false, force = false): Promise<boolean> {
   saving.value = true;
   errors.value = {};
+  // Was gerade abgeschickt wird – was währenddessen weitergetippt wird, bleibt stehen
+  const sent = JSON.stringify(draft.value);
+  const sentSettings = JSON.stringify(draftSettings.value);
   try {
     if (translating.value) {
       const res = await http.put<{ data: Record<string, unknown> }>(`/api/admin/elements/${props.element.id}/translations/${props.lang}`, { data: draft.value });
-      draft.value = clone(res.data);
+      if (JSON.stringify(draft.value) === sent) draft.value = clone(res.data);
       emit('translated', res.data);
       if (!quiet) toast.success(`${props.type?.name ?? 'Element'} (${props.langName ?? props.lang}) gespeichert`);
       return true;
@@ -252,16 +266,13 @@ async function save(quiet = false, force = false): Promise<boolean> {
       ...(force ? {} : { baseUpdatedAt: props.element.updatedAt }),
     });
     conflict.value = null;
-    draft.value = clone(el.data);
-    draftSettings.value = clone(el.settings ?? {});
+    if (JSON.stringify(draft.value) === sent) draft.value = clone(el.data);
+    if (JSON.stringify(draftSettings.value) === sentSettings) draftSettings.value = clone(el.settings ?? {});
     emit('saved', el);
     if (!quiet) toast.success(`${props.type?.name ?? 'Element'} gespeichert`);
     return true;
   } catch (err) {
-    if (err instanceof ApiError && err.status === 409) {
-      const d = err.details as { element?: Element; editor?: string | null; self?: boolean } | undefined;
-      if (d?.element) conflict.value = { element: d.element, editor: d.editor ?? null, self: !!d.self };
-      open.value = true;
+    if (noteConflict(err)) {
       if (!quiet) toast.error(err.message);
       return false;
     }
@@ -292,6 +303,7 @@ async function toggleLanguage() {
   try {
     const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, {
       settings: { ...(props.element.settings ?? {}), languages: all.every((c) => next.includes(c)) ? [] : next },
+      ...basedOn(),
     });
     emit('saved', el);
     toast.success(hiddenHere.value ? `Erscheint wieder in ${props.langName ?? props.lang}` : `In ${props.langName ?? props.lang} ausgeblendet – gilt nach dem Veröffentlichen`);
@@ -328,9 +340,10 @@ async function translateWithAi() {
 
 async function toggleHidden() {
   try {
-    const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, { hidden: !props.element.hidden });
+    const el = await http.patch<Element>(`/api/admin/elements/${props.element.id}`, { hidden: !props.element.hidden, ...basedOn() });
     emit('saved', el);
   } catch (err) {
+    noteConflict(err);
     toast.error(errorMessage(err));
   }
 }

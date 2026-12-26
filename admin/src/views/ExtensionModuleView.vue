@@ -93,8 +93,12 @@ const tabLinks = computed(() => tabs.value.map((t) => ({ to: `${route.path}?tab=
 /** Was gerade zu sehen ist: die Bausteine der Ansicht, darunter die des gewählten Reiters */
 const blocks = computed<Block[]>(() => [...(data.value?.view?.blocks ?? []), ...(activeTab.value?.blocks ?? [])]);
 
+/** Verlassen: Späte Antworten gehen die nächste Seite nichts an */
+let alive = true;
+onBeforeUnmount(() => (alive = false));
+
 function apply(view: ModuleResponse['view']) {
-  if (!data.value) return;
+  if (!alive || !data.value) return;
   data.value.view = view;
   // Formulare behalten Getipptes; neue bekommen die Startwerte der Extension
   for (const b of [...(view?.blocks ?? []), ...(view?.tabs ?? []).flatMap((t) => t.blocks)]) if (b.type === 'form' && !forms[b.action]) forms[b.action] = { ...(b.values ?? {}) };

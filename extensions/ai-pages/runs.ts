@@ -73,8 +73,9 @@ export function createRuns(ctx: ExtensionContext, model: () => string) {
           state: executor.state,
           loadElements: executor.loadElements,
           execute: (step, state) => {
-            assertRights(job.user, job.caps, job.allowedIds);
-            return executor.execute(step, state);
+            const check = () => assertRights(job.user, job.caps, job.allowedIds);
+            check();
+            return executor.execute(step, state, check);
           },
           confirm: job.confirm
             ? (plan) =>

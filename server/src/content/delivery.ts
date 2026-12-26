@@ -68,6 +68,9 @@ export interface DeliveryOptions {
 const inWindow = (from: string | null | undefined, until: string | null | undefined, now: number) =>
   (!from || Date.parse(from) <= now) && (!until || Date.parse(until) > now);
 
+/** Für interne Fragen („Gibt es die Seite irgendwo öffentlich?“). Ein Symbol, damit es keine Anfrage von außen nennen kann. */
+export const ANY_ENVIRONMENT = Symbol('alle Umgebungen');
+
 export class DeliveryService {
   constructor(
     private readonly pages: PageService,
@@ -87,7 +90,7 @@ export class DeliveryService {
     return { codes: langs.map((l) => l.code), default: langs[0]?.code ?? 'de' };
   }
 
-  private snapshot(preview: boolean, langCode?: string, envName?: string, mounts?: number[] | null): Snapshot {
+  private snapshot(preview: boolean, langCode?: string, envName?: string | typeof ANY_ENVIRONMENT, mounts?: number[] | null): Snapshot {
     const site = this.settings.site();
     const { codes, default: def } = this.languages();
     const lang = langCode && codes.includes(langCode) ? langCode : def;
@@ -133,8 +136,8 @@ export class DeliveryService {
     const live = (p: PageRecord) => previewFor(p.id) || (p.status === 'published' && inWindow(p.publishAt, p.unpublishAt, now));
     const inLanguage = (p: PageRecord) => isDefault || !!translation(p) || site.languageFallback;
     // Auf Umgebungen beschränkte Seiten (z. B. „nur Staging“) gibt es nur, wenn sich das Frontend passend ausweist
-    const env = envName?.toLowerCase();
-    const inEnvironment = (p: PageRecord) => !p.environments.length || (!!env && p.environments.some((e) => e.toLowerCase() === env));
+    const env = typeof envName === 'string' ? envName.toLowerCase() : undefined;
+    const inEnvironment = (p: PageRecord) => envName === ANY_ENVIRONMENT || !p.environments.length || (!!env && p.environments.some((e) => e.toLowerCase() === env));
 
     // Sichtbar = selbst live (Ordner zählen nicht), in dieser Sprache und Umgebung vorhanden, alle Vorfahren sichtbar.
     const visible = new Set<number>();
@@ -159,7 +162,7 @@ export class DeliveryService {
   }
 
   /** Pfad → Seite + Sprache. „/en/produkte“ wird der Sprache „en“ zugeordnet. */
-  findByPath(rawPath: string, preview: boolean, env?: string, mounts?: number[] | null): { page: PageRecord; lang: string } | null {
+  findByPath(rawPath: string, preview: boolean, env?: string | typeof ANY_ENVIRONMENT, mounts?: number[] | null): { page: PageRecord; lang: string } | null {
     const path = normalizePath(rawPath);
     const { codes, default: def } = this.languages();
     const first = path.split('/')[1] ?? '';
@@ -171,7 +174,7 @@ export class DeliveryService {
     return null;
   }
 
-  findById(id: number, preview: boolean, lang?: string, env?: string, mounts?: number[] | null): PageRecord | null {
+  findById(id: number, preview: boolean, lang?: string, env?: string | typeof ANY_ENVIRONMENT, mounts?: number[] | null): PageRecord | null {
     const snap = this.snapshot(preview, lang, env, mounts);
     const page = snap.byId.get(id);
     return page && page.kind !== 'folder' && snap.visible.has(id) ? page : null;
@@ -435,7 +438,7 @@ export class DeliveryService {
    * die Kurzform (id, Typ, Titel) mit `partial: true`. Inhaltstypen und Datensätze werden pro Antwort nur einmal
    * nachgeschlagen – mit einer Datenbank auf einem anderen Rechner kostet sonst jeder einzelne Verweis einen Umlauf.
    */
-  private readonly resolveState = new WeakMap<object, { left: number; types: Map<string, ContentTypeDef | null>; records: Map<number, ReturnType<RecordService['deliverable']>> }>();
+  private readonly resolveState = new WeakMap<object, { left: number; recordsApi?: boolean; types: Map<string, ContentTypeDef | null>; records: Map<number, ReturnType<RecordService['deliverable']>> }>();
   private stateFor(opts: DeliveryOptions) {
     let state = this.resolveState.get(opts);
     if (!state) this.resolveState.set(opts, (state = { left: RECORD_BUDGET, types: new Map(), records: new Map() }));
@@ -451,9 +454,14 @@ export class DeliveryService {
     const type = state.types.get(rec.type);
     if (!type) return null;
     const head = { id: rec.id, type: rec.type, title: recordTitle(type.fields, rec.data, rec.id), publishedAt: rec.publishedAt };
-    if (state.left <= 0) return { ...head, data: {}, partial: true };
+    // „Nur über Seiten“ gilt auch auf dem Umweg über einen anderen Datensatz der öffentlichen Liste
+    if (state.left <= 0 || (state.recordsApi && type.delivery === 'pages')) return { ...head, data: {}, partial: true };
     state.left--;
-    return { ...head, data: this.resolveFields(type.fields, rec.data, snap, opts, cache, depth) };
+    return {
+      ...head,
+      // Eigene Kopie je Verweis: Ändert eine Extension die fertige Seite, darf das nicht an anderer Stelle mitwirken
+      data: this.resolveFields(type.fields, structuredClone(rec.data), snap, opts, cache, depth),
+    };
   }
 
   /** Datensätze eines Typs für die Delivery-API (neueste zuerst) */
@@ -462,6 +470,7 @@ export class DeliveryService {
     if (!type || type.kind !== 'record' || type.delivery === 'pages') return null;
     const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);
     const cache = new Map<number, MediaRecord | null>();
+    this.stateFor(opts).recordsApi = true;
     const list = this.records.deliverableList(typeKey, opts.preview, page);
     const items = list.items.map((rec) => ({
       id: rec.id,
@@ -480,6 +489,7 @@ export class DeliveryService {
     if (!type || type.kind !== 'record' || type.delivery === 'pages') return null;
     const rec = this.records.deliverable(id, opts.preview);
     if (!rec || rec.type !== typeKey) return null;
+    this.stateFor(opts).recordsApi = true;
     const snap = this.snapshot(opts.preview, opts.lang, opts.env, opts.mounts);
     return {
       id: rec.id,

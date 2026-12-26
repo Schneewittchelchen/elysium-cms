@@ -134,7 +134,6 @@
  "Die Anfrage ist ungültig.": "La requête n’est pas valide.",
  "Die Datei ist zu groß (max. 25 MB).": "Le fichier est trop volumineux (max. 25 Mo).",
  "Die Datei ist zu groß (max. 512 MB).": "Le fichier est trop volumineux (max. 512 Mo).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Il y a trop de fichiers pour un export avec fichiers (plus de 150 Mo au total). Exportez sans fichiers et copiez le dossier « uploads » séparément – ou créez une sauvegarde sous Paramètres → Sauvegardes, elle contient tout.",
  "Der Mail-Versand ist nicht eingerichtet.": "L’envoi d’e-mails n’est pas configuré.",
  "Der Mail-Versand ist ausgeschaltet.": "L’envoi d’e-mails est désactivé.",
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Trop d’e-mails en peu de temps – 60 par heure au maximum.",
@@ -178,5 +177,19 @@
  "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "L’IA n’est pas activée – voir « Réglages → IA ».",
  "Zum Installieren bitte das aktuelle Passwort eingeben.": "Saisissez votre mot de passe actuel pour installer.",
  "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "Le brouillon a changé depuis que vous l’avez lu. Veuillez le relire.",
- "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Décrivez en une ou deux phrases ce que l’extension doit faire."
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Décrivez en une ou deux phrases ce que l’extension doit faire.",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ vor dem Import auf den anderen Server – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Il y a trop de fichiers pour un export avec fichiers (plus de 150 Mo au total). Exporte sans fichiers et copie le dossier « uploads » sur l'autre serveur avant l'import – ou crée une sauvegarde sous Paramètres → Sauvegardes, elle contient tout.",
+ "Eine Seite hat schon das Kürzel der neuen Sprache als Adresse. Gib ihr zuerst eine andere Adresse, dann lässt sich die Sprache hinzufügen.": "Une page utilise déjà le code de la nouvelle langue comme adresse. Donne-lui d'abord une autre adresse, puis tu pourras ajouter la langue.",
+ "Dieser Block wurde inzwischen an anderer Stelle geändert. Kopiere dir, was du brauchst, und öffne ihn neu.": "Ce bloc a été modifié ailleurs entre-temps. Copie ce dont tu as besoin et ouvre-le à nouveau.",
+ "Deine Rechte haben sich geändert, während die KI geschrieben hat – nichts gespeichert.": "Tes droits ont changé pendant que l'IA écrivait – rien n'a été enregistré.",
+ "Es gab nichts zu ergänzen – nichts geändert.": "Il n'y avait rien à compléter – rien n'a été modifié.",
+ "{0} Datei(en) fehlen in der Exportdatei und auf diesem Server – wo sie verwendet wurden, ist das Bild jetzt leer.": "{0} fichier(s) manquent dans le fichier d'export et sur ce serveur – là où ils étaient utilisés, l'image est maintenant vide.",
+ "Übersetzungen in {0} fehlen: Diese Sprache(n) gibt es hier nicht. Lege sie in den Einstellungen an und importiere noch einmal.": "Les traductions en {0} manquent : ces langues n'existent pas ici. Ajoute-les dans les paramètres et importe à nouveau.",
+ "Inhalte dieser Inhaltstypen fehlen, weil es sie hier nicht gibt (vielleicht ist eine Extension ausgeschaltet): {0}.": "Les contenus de ces types manquent car ils n'existent pas ici (une extension est peut-être désactivée) : {0}.",
+ "{0} Weiterleitung(en) hatten ein ungültiges Ziel und wurden ausgelassen.": "{0} redirection(s) avaient une cible non valide et ont été ignorées.",
+ "Der Inhaltstyp steht noch auf veröffentlichten Seiten – im Entwurf ist er dort schon entfernt. Veröffentliche diese Seiten neu, dann lässt er sich löschen.": "Le type de contenu figure encore sur des pages publiées – il est déjà retiré de leurs brouillons. Publie à nouveau ces pages, puis tu pourras le supprimer.",
+ "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "Le type de contenu est encore utilisé dans d'autres éléments.",
+ "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "Le type de contenu est encore utilisé dans des traductions.",
+ "Der Inhaltstyp wird noch in Datensätzen verwendet.": "Le type de contenu est encore utilisé dans des enregistrements.",
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "Le type de contenu est encore utilisé dans des blocs globaux."
 }

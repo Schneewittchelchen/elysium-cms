@@ -97,7 +97,7 @@ const toMedia = (r: Row): MediaRecord => ({
 export class MediaService {
   constructor(
     private readonly db: DB,
-    private readonly uploadsDir: string,
+    readonly uploadsDir: string,
   ) {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }

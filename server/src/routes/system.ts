@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
-import { invalidFields } from '../lib/errors';
+import { conflict, invalidFields } from '../lib/errors';
 import { siteSettingsSchema } from '../core/settings';
 import { adminSearch } from '../content/search';
 import { APP_VERSION } from '../lib/version';
@@ -61,6 +61,12 @@ export async function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       else if (!media.mime.startsWith('image/')) fields[key] = 'Bitte ein Bild wählen (PNG, JPG, WebP, GIF oder AVIF).';
     }
     if (Object.keys(fields).length) throw invalidFields(fields);
+    // „/en“ gehört ab dann der Sprache: Eine Seite, die schon so heißt, wäre samt Unterseiten nicht mehr erreichbar
+    const known = new Set(ctx.settings.site().languages.map((l) => l.code));
+    for (const { code } of input.languages.slice(1).filter((l) => !known.has(l.code))) {
+      const clash = [...ctx.pages.paths().values()].some((path) => path === `/${code}` || path.startsWith(`/${code}/`));
+      if (clash) throw conflict('Eine Seite hat schon das Kürzel der neuen Sprache als Adresse. Gib ihr zuerst eine andere Adresse, dann lässt sich die Sprache hinzufügen.');
+    }
     ctx.settings.setSite(input);
     ctx.audit(req, 'settings.update', 'settings', 'site', 'Website-Einstellungen geändert');
     return ctx.settings.site();

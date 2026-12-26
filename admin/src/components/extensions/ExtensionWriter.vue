@@ -53,12 +53,16 @@ const EXAMPLES = [
 
 // ---------------------------------------------------------------- Entwurf
 let timer: ReturnType<typeof setTimeout> | undefined;
-onBeforeUnmount(() => clearTimeout(timer));
+let alive = true;
+onBeforeUnmount(() => {
+  alive = false;
+  clearTimeout(timer);
+});
 function take(next: Draft | null) {
   clearTimeout(timer);
   draft.value = next;
   stored.set(next?.id ?? '');
-  if (next?.state === 'working') timer = setTimeout(() => refresh(next.id), 2000);
+  if (alive && next?.state === 'working') timer = setTimeout(() => refresh(next.id), 2000);
 }
 async function refresh(id: string) {
   try {
@@ -69,7 +73,7 @@ async function refresh(id: string) {
       // Entwürfe liegen nur im Arbeitsspeicher des Servers – nach einem Neustart sind sie weg, die Beschreibung bleibt
       take(null);
       error.value = errorMessage(err);
-    } else timer = setTimeout(() => refresh(id), 4000);
+    } else if (alive) timer = setTimeout(() => refresh(id), 4000);
   }
 }
 onMounted(async () => {
@@ -129,7 +133,12 @@ async function install() {
     take(null);
     restart.watch(res.name);
   } catch (err) {
-    approve.value.error = errorMessage(err);
+    if (err instanceof ApiError && err.status === 409) {
+      // Der Entwurf ist nicht mehr der, der hier zu sehen war – erst den heutigen zeigen
+      approve.value.open = false;
+      toast.error(errorMessage(err));
+      await refresh(id);
+    } else approve.value.error = errorMessage(err);
   } finally {
     approve.value.password = '';
     approve.value.busy = false;
@@ -227,7 +236,7 @@ watch([draft, installed], () => (busy.value = !!draft.value || !!installed.value
 
           <details>
             <summary class="cursor-pointer text-[15px] font-medium">Code ansehen</summary>
-            <pre class="mt-3 max-h-[480px] overflow-auto rounded-sm bg-sunk p-4 font-mono text-[12.5px] leading-relaxed" tabindex="0">{{ draft.version.code }}</pre>
+            <pre class="mt-3 max-h-[480px] overflow-auto rounded-sm whitespace-pre-wrap break-words bg-sunk p-4 font-mono text-[12.5px] leading-relaxed" tabindex="0">{{ draft.version.code }}</pre>
             <div class="mt-2 flex flex-wrap gap-2">
               <button type="button" class="btn btn-ghost" @click="copy"><PhCopy :size="15" /> Kopieren</button>
               <button type="button" class="btn btn-ghost" @click="download"><PhDownloadSimple :size="15" /> Herunterladen</button>

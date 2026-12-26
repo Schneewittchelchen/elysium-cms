@@ -66,10 +66,13 @@ export interface Inspection {
   description: string;
   hash: string;
   powers: Power[];
+  /** Schlüssel der Inhaltstypen, die sie anlegt */
+  types: string[];
   problems: string[];
 }
 
 const ATTENTION = new Set<PowerKind>([
+  'translations-write',
   'open-area',
   'guard',
   'transform',
@@ -127,8 +130,12 @@ const HIDDEN = new Set([
 ]);
 /** Schlüssel, die JavaScript oder der Server von selbst aufrufen, wenn sie eine Funktion sind */
 const HOOKS = new Set(['valueOf', 'toString', 'toJSON', 'then', 'pipe', 'getReader']);
-/** Unsichtbares und Zeichen, die die Schreibrichtung umkehren – erlaubt bleibt das Anhängsel von Emojis (U+FE0F) */
-const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u2028\u2029]|(?!\ufe0f)\p{Default_Ignorable_Code_Point}/u;
+/** Unsichtbares und Zeichen, die die Schreibrichtung umkehren – erlaubt bleibt, was zu Emojis gehört (U+FE0F, U+200D dazwischen) */
+const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u2028\u2029]|(?!\ufe0f)(?!(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f])\u200d\p{Extended_Pictographic})\p{Default_Ignorable_Code_Point}/u;
+/** Leerraum, der etwas aus dem Blick schiebt: sehr weit nach rechts oder nach unten */
+const HIDING = /[^\S\n]{80}|(?:\n[^\S\n]*){10}/;
+/** So lang darf ein Text werden, der schon beim Laden zusammengesetzt wird */
+const MAX_TEXT = 200_000;
 const MEMBERS: Record<string, Set<string>> = {
   Object: new Set(['keys', 'values', 'entries', 'fromEntries', 'assign', 'hasOwn', 'groupBy']),
   Array: new Set(['isArray', 'from', 'of']),
@@ -183,13 +190,14 @@ export function inspectExtension(code: string, opts: { takenTypes?: (key: string
     return read(code, opts);
   } catch (err) {
     if (!(err instanceof RangeError)) throw err;
-    return { name: '', title: '', version: '', description: '', hash: crypto.createHash('sha256').update(code).digest('hex'), powers: [], problems: ['Der Code ist zu tief verschachtelt.'] };
+    return { name: '', title: '', version: '', description: '', hash: crypto.createHash('sha256').update(code).digest('hex'), powers: [], types: [], problems: ['Der Code ist zu tief verschachtelt.'] };
   }
 }
 
 function read(code: string, opts: { takenTypes?: (key: string) => boolean }): Inspection {
   const problems: string[] = [];
   const found = new Map<PowerKind, Set<string>>();
+  const types = new Set<string>();
   const result = (over: Partial<Inspection> = {}): Inspection => ({
     name: '',
     title: '',
@@ -197,6 +205,7 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
     description: '',
     hash: crypto.createHash('sha256').update(code).digest('hex'),
     powers: [...found].map(([kind, names]) => ({ kind, names: [...names].sort(), attention: ATTENTION.has(kind) })),
+    types: [...types],
     problems: [...new Set(problems)].slice(0, 25),
     ...over,
   });
@@ -213,6 +222,7 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
   }
   // Sie ließen den Code – und die Bezeichnungen, die bei der Freigabe zu lesen sind – anders aussehen, als er ist
   if (INVISIBLE.test(code)) problem(null, 'Der Code enthält unsichtbare Zeichen.');
+  if (HIDING.test(code)) problem(null, 'Der Code enthält sehr viel Leerraum am Stück (ab 80 Leerzeichen oder 9 leeren Zeilen) – beim Lesen wäre leicht etwas zu übersehen.');
 
   let program: Any;
   try {
@@ -224,10 +234,12 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
 
   // ---------------------------------------------------------------- Aufbau der Datei
   let definition: Any = null;
+  let imported = false;
   for (const node of program.body) {
     if (node.type === 'ImportDeclaration') {
       const ok = node.source.value === '@elysium/server/extension' && node.specifiers.length === 1 && node.specifiers[0].type === 'ImportSpecifier' && node.specifiers[0].imported.name === 'defineExtension' && node.specifiers[0].local.name === 'defineExtension';
       if (!ok) problem(node, "Erlaubt ist nur `import { defineExtension } from '@elysium/server/extension';`.");
+      imported = true;
     } else if (node.type === 'ExportDefaultDeclaration') {
       const call = node.declaration;
       if (call.type === 'CallExpression' && call.callee.name === 'defineExtension' && call.arguments.length === 1 && call.arguments[0].type === 'ObjectExpression') definition = call.arguments[0];
@@ -239,6 +251,8 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
     problem(null, 'Die Datei muss mit `export default defineExtension({ … })` enden; die Angaben stehen direkt darin.');
     return result();
   }
+
+  if (!imported) problem(null, "Es fehlt `import { defineExtension } from '@elysium/server/extension';` am Anfang.");
 
   const meta: Record<string, string> = {};
   let setup: Any = null;
@@ -322,25 +336,37 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
   /** Name → wie oft vergeben */
   const declared = new Map<string, number>([['defineExtension', 1]]);
   /** `const x = { … }` und `const x = [ … ]`: eigene Objekte, in die der Code schreiben darf */
-  const own = new Set<string>();
+  const own = new Map<string, number>();
   const constants = new Map<string, Any>();
-  /** Text oder Zahl, sicher ohne dass beim Rechnen damit Code läuft (`valueOf`, `toString`) */
-  const primitive = (node: Any, seen: string[] = []): boolean => {
+  /** Name → wie lang der Wert ausgeschrieben höchstens ist; `Infinity`, solange er berechnet wird (Kreise) oder kein fester ist */
+  const lengths = new Map<string, number>();
+  /**
+   * Text oder Zahl, sicher ohne dass beim Rechnen damit Code läuft (`valueOf`, `toString`)? Dann die größte Länge, sonst
+   * `Infinity`. Jeder Name wird nur einmal ausgerechnet – sonst wüchse die Arbeit mit `b = a + a; c = b + b; …` ins Endlose.
+   */
+  const length = (node: Any): number => {
     switch (node?.type) {
       case 'Literal':
-        return !node.regex;
+        return node.regex || node.bigint ? Infinity : String(node.value).length;
       case 'TemplateLiteral':
-        return node.expressions.every((e: Any) => primitive(e, seen));
+        return [...node.quasis.map((q: Any) => (q.value.cooked ?? '').length), ...node.expressions.map(length)].reduce((x: number, y: number) => x + y, 0);
       case 'UnaryExpression':
-        return primitive(node.argument, seen);
+        return length(node.argument) + 10;
       case 'BinaryExpression':
-        return primitive(node.left, seen) && primitive(node.right, seen);
-      case 'Identifier':
-        return !seen.includes(node.name) && declared.get(node.name) === 1 && constants.has(node.name) && primitive(constants.get(node.name), [...seen, node.name]);
+        return length(node.left) + length(node.right) + 25;
+      case 'Identifier': {
+        if (declared.get(node.name) !== 1 || !constants.has(node.name)) return Infinity;
+        if (!lengths.has(node.name)) {
+          lengths.set(node.name, Infinity);
+          lengths.set(node.name, length(constants.get(node.name)));
+        }
+        return lengths.get(node.name)!;
+      }
       default:
-        return false;
+        return Infinity;
     }
   };
+  const primitive = (node: Any): boolean => length(node) <= MAX_TEXT;
   const declare = (pattern: Any): void => {
     for (const id of targets(pattern)) {
       if (id.type !== 'Identifier') continue;
@@ -354,7 +380,7 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
     if (n.type === 'VariableDeclaration' && n.kind === 'const') for (const d of n.declarations) if (d.id.type === 'Identifier' && d.init) constants.set(d.id.name, d.init);
     if (n.type === 'VariableDeclarator') {
       declare(n.id);
-      if (constants.get(n.id.name) === n.init && (n.init?.type === 'ObjectExpression' || n.init?.type === 'ArrayExpression')) own.add(n.id.name);
+      if (constants.get(n.id.name) === n.init && (n.init?.type === 'ObjectExpression' || n.init?.type === 'ArrayExpression')) own.set(n.id.name, (own.get(n.id.name) ?? 0) + 1);
     } else if (isFunction(n)) {
       if (n.id) declare(n.id);
       for (const p of n.params) declare(p);
@@ -365,7 +391,7 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
     for (const t of targets(target)) {
       if (t.type === 'Identifier') {
         if (PLACED.has(t.name) || !declared.has(t.name)) problem(node, `\`${t.name}\` lässt sich nicht überschreiben.`);
-      } else if (!(t.type === 'MemberExpression' && t.object.type === 'Identifier' && own.has(t.object.name) && declared.get(t.object.name) === 1)) {
+      } else if (!(t.type === 'MemberExpression' && t.object.type === 'Identifier' && own.has(t.object.name) && declared.get(t.object.name) === own.get(t.object.name))) {
         problem(node, 'Schreib nur in eigene Objekte, die mit `const x = { … }` angelegt sind (`x.name = …`), nicht in fremde oder verschachtelte.');
       }
     }
@@ -375,13 +401,17 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
   /** Stellen, an denen `app` und `guard` geprüft sind (route()) – jede andere wird beanstandet */
   const apps = new Set<Any>();
   const guards = new Set<Any>();
+  const runsAtLoad = (parents: Any[]): boolean => {
+    const inner = parents.findLast(isFunction);
+    return !inner || inner === setup || plugins.has(inner);
+  };
   const visit = (node: Any, parents: Any[]): void => {
     const parent = parents[parents.length - 1];
     /** 0: oberste Ebene, 1: direkt in setup(), ab 2: in etwas, das später läuft */
     const depth = parents.filter(isFunction).length;
     /** Läuft das schon beim Laden – nicht erst, wenn jemand die Funktion darum herum aufruft? */
     const inner = parents.findLast(isFunction);
-    const atStart = !inner || inner === setup || plugins.has(inner);
+    const atStart = runsAtLoad(parents);
 
     if (isFunction(node) && node.generator) problem(node, 'Generatoren sind nicht erlaubt.');
     switch (node.type) {
@@ -443,13 +473,15 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
       case 'WhileStatement':
       case 'DoWhileStatement':
       case 'ForStatement':
-        if (!node.test || node.test.type === 'Literal') problem(node, 'Endlosschleifen sind nicht erlaubt.');
+        if (!node.test || length(node.test) !== Infinity) problem(node, 'Endlosschleifen sind nicht erlaubt.');
         break;
       case 'Literal':
+        if (node.bigint) problem(node, 'Sehr große Ganzzahlen (`1n`) sind nicht erlaubt.');
         if (typeof node.value === 'string' && INVISIBLE.test(node.value)) problem(node, 'Der Text enthält unsichtbare Zeichen.');
         break;
       case 'Property': {
         const key = keyOf(node);
+        if (key === 'allowLoopback') problem(node, '`allowLoopback` ist nicht erlaubt.');
         // In Mustern (`const { cookies } = req`) wird gelesen – in Objekten nur benannt
         if (key !== null && HIDDEN.has(key) && (parent?.type === 'ObjectPattern' || key === '__proto__' || key === 'constructor')) problem(node, `\`${key}\` ist nicht erlaubt.`);
         if (key === 'assign' && parent?.type === 'ObjectPattern') problem(node, '`assign` nur als `Object.assign({ … }, …)`.');
@@ -501,6 +533,8 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
     if (!declared.has(node.name) && !VALUES.has(node.name)) return void problem(node, `\`${node.name}\` gibt es hier nicht.`);
     if (node.name === 'defineExtension' && !(parent?.type === 'CallExpression' && parent.arguments[0] === definition)) return void problem(node, '`defineExtension` wird genau einmal benutzt.');
     if (places.has(node)) return;
+    const made = declared.get(node.name) === 1 ? constants.get(node.name) : undefined;
+    if (made && node.start > 0 && node.end < made.end && parent?.id !== node && runsAtLoad(parents)) problem(node, `\`${node.name}\` wird benutzt, bevor es angelegt ist.`);
     if (node.name === 'ctx') useOfCtx(node, parent, parents, depth);
     if (node.name === 'app') useOfApp(node);
     if (node.name === 'req') useOfReq(node, parent);
@@ -608,8 +642,14 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
     if (first?.type !== 'ObjectExpression' || first.properties.some((p: Any) => keyOf(p) === null)) return problem(call, `ctx.${area}: Die Angaben stehen als Objekt direkt im Aufruf.`);
     const where = `ctx.${area}`;
     const key = text(first, 'key', where);
+    // Beschriftungen gehen an andere weiter – eine Funktion darin brächte sie durcheinander
+    for (const p of first.properties) if (['description', 'icon', 'group', 'hint'].includes(keyOf(p)!) && !(p.value.type === 'Literal' && typeof p.value.value === 'string')) problem(p, `${where}: \`${keyOf(p)}\` muss ein fester Text sein.`);
+    const needs = (name: string) => {
+      if (!first.properties.some((p: Any) => keyOf(p) === name && (isFunction(p.value) || (p.value.type === 'Identifier' && declared.has(p.value.name))))) problem(call, `${where}: \`${name}\` fehlt.`);
+    };
     if (area === 'registerContentType' || area === 'registerRecordType') {
       unique('type', key, TYPE_KEY, call);
+      if (key) types.add(key);
       if (key && opts.takenTypes?.(key)) problem(call, `Einen Inhaltstyp „${key}“ gibt es schon – nimm einen anderen Schlüssel.`);
       const name = text(first, 'name', where);
       const fields = first.properties.find((p: Any) => keyOf(p) === 'fields');
@@ -623,7 +663,10 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
       if (!first.properties.some((p: Any) => keyOf(p) === 'view' && isFunction(p.value))) problem(call, `${where}: \`view\` fehlt.`);
       return shown('module', first, text(first, 'label', where));
     }
+    if (area === 'registerDashboardWidget') needs('view');
+    else needs('run');
     if (area === 'registerDashboardWidget') return shown('widget', first, text(first, 'title', where));
+    if (area === 'registerEditorAction' && !['page', 'element'].includes(first.properties.find((p: Any) => keyOf(p) === 'target')?.value.value)) problem(call, `${where}: \`target\` ist 'page' oder 'element'.`);
     if (area === 'registerEditorAction') return shown('editor-action', first, text(first, 'label', where));
     const minutes = first.properties.find((p: Any) => keyOf(p) === 'everyMinutes')?.value;
     if (typeof minutes?.value !== 'number' || minutes.value < 1) problem(call, 'ctx.schedule: `everyMinutes` ist eine feste Zahl ab 1.');
@@ -671,7 +714,7 @@ function read(code: string, opts: { takenTypes?: (key: string) => boolean }): In
     const option = (key: string) => options?.properties.find((p: Any) => keyOf(p) === key)?.value;
     if (options?.properties.some((p: Any) => !['preHandler', 'config', 'bodyLimit'].includes(keyOf(p) ?? ''))) return problem(call, 'Einstellungen einer Route: `preHandler: guard(…)`, `config: { rateLimit: … }` und `bodyLimit`.');
     const size = option('bodyLimit');
-    if (size && !(typeof size.value === 'number' && size.value > 0 && size.value <= 10 * 1024 * 1024)) problem(size, '`bodyLimit` ist eine feste Zahl bis 10485760.');
+    if (size && !(Number.isInteger(size.value) && size.value > 0 && size.value <= 10 * 1024 * 1024)) problem(size, '`bodyLimit` ist eine feste Zahl bis 10485760.');
     const config = option('config');
     if (config && !brake(config)) problem(config, "`config` enthält nur eine Bremse mit festen Werten, höchstens 600 Anfragen je Minute: `{ rateLimit: { max: 10, timeWindow: '1 minute' } }`.");
     const pre = option('preHandler');
@@ -755,7 +798,7 @@ function plainValue(node: Any): boolean {
     case 'UnaryExpression':
       return node.operator !== 'delete' && plainValue(node.argument);
     case 'BinaryExpression':
-      return ['+', '-', '*', '/', '%', '**'].includes(node.operator) && plainValue(node.left) && plainValue(node.right);
+      return ['+', '-', '*', '/', '%'].includes(node.operator) && plainValue(node.left) && plainValue(node.right);
     case 'ArrayExpression':
       return node.elements.every(plainValue);
     case 'ObjectExpression':

@@ -99,13 +99,15 @@ export class RedirectService {
    */
   recordChanges(before: Map<string, Map<number, string>>, after: Map<string, Map<number, string>>, visible: Map<string, Map<number, string>>) {
     let created = 0;
+    // Startseiten der eingerichteten Sprachen („/en“) – andere kurze Adressen wie „/tv“ sind gewöhnliche Seiten
+    const homes = new Set([...before.keys()].map((lang) => `/${lang}`));
     this.db.transaction(() => {
       for (const [lang, oldPaths] of before) {
         const newPaths = after.get(lang);
         if (!newPaths) continue;
         for (const [id, oldPath] of oldPaths) {
           const newPath = newPaths.get(id);
-          if (!newPath || newPath === oldPath || oldPath === '/' || /^\/[a-z]{2}(-[a-z]{2})?$/.test(oldPath)) continue;
+          if (!newPath || newPath === oldPath || oldPath === '/' || homes.has(oldPath)) continue;
           this.create({ fromPath: oldPath, toPageId: id, toLang: lang }, true);
           created++;
         }

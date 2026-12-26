@@ -134,7 +134,6 @@
  "Die Anfrage ist ungültig.": "La richiesta non è valida.",
  "Die Datei ist zu groß (max. 25 MB).": "Il file è troppo grande (max. 25 MB).",
  "Die Datei ist zu groß (max. 512 MB).": "Il file è troppo grande (max. 512 MB).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Ci sono troppi file per un’esportazione con file (oltre 150 MB in totale). Esporta senza file e copia la cartella “uploads” separatamente – oppure crea un backup in Impostazioni → Backup, che contiene tutto.",
  "Der Mail-Versand ist nicht eingerichtet.": "L’invio di e-mail non è configurato.",
  "Der Mail-Versand ist ausgeschaltet.": "L’invio di e-mail è disattivato.",
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Troppe e-mail in poco tempo – al massimo 60 all’ora.",
@@ -178,5 +177,19 @@
  "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "L’IA non è attiva: vedi “Impostazioni → IA”.",
  "Zum Installieren bitte das aktuelle Passwort eingeben.": "Inserisci la password attuale per installare.",
  "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "La bozza è cambiata da quando l’hai letta. Guardala di nuovo.",
- "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Descrivi in una o due frasi che cosa deve fare l’estensione."
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Descrivi in una o due frasi che cosa deve fare l’estensione.",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ vor dem Import auf den anderen Server – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Ci sono troppi file per un'esportazione con file (oltre 150 MB in totale). Esporta senza file e copia la cartella «uploads» sull'altro server prima di importare, oppure crea un backup in Impostazioni → Backup: contiene tutto.",
+ "Eine Seite hat schon das Kürzel der neuen Sprache als Adresse. Gib ihr zuerst eine andere Adresse, dann lässt sich die Sprache hinzufügen.": "Una pagina usa già il codice della nuova lingua come indirizzo. Assegnale prima un altro indirizzo, poi potrai aggiungere la lingua.",
+ "Dieser Block wurde inzwischen an anderer Stelle geändert. Kopiere dir, was du brauchst, und öffne ihn neu.": "Nel frattempo questo blocco è stato modificato altrove. Copia ciò che ti serve e riaprilo.",
+ "Deine Rechte haben sich geändert, während die KI geschrieben hat – nichts gespeichert.": "I tuoi permessi sono cambiati mentre l'IA scriveva: non è stato salvato nulla.",
+ "Es gab nichts zu ergänzen – nichts geändert.": "Non c'era nulla da aggiungere: nessuna modifica.",
+ "{0} Datei(en) fehlen in der Exportdatei und auf diesem Server – wo sie verwendet wurden, ist das Bild jetzt leer.": "Mancano {0} file nel file di esportazione e su questo server: dove erano usati, l'immagine ora è vuota.",
+ "Übersetzungen in {0} fehlen: Diese Sprache(n) gibt es hier nicht. Lege sie in den Einstellungen an und importiere noch einmal.": "Mancano le traduzioni in {0}: queste lingue qui non esistono. Aggiungile nelle impostazioni e importa di nuovo.",
+ "Inhalte dieser Inhaltstypen fehlen, weil es sie hier nicht gibt (vielleicht ist eine Extension ausgeschaltet): {0}.": "Mancano i contenuti di questi tipi perché qui non esistono (forse un'estensione è disattivata): {0}.",
+ "{0} Weiterleitung(en) hatten ein ungültiges Ziel und wurden ausgelassen.": "{0} reindirizzamento/i avevano una destinazione non valida e sono stati saltati.",
+ "Der Inhaltstyp steht noch auf veröffentlichten Seiten – im Entwurf ist er dort schon entfernt. Veröffentliche diese Seiten neu, dann lässt er sich löschen.": "Il tipo di contenuto è ancora su pagine pubblicate, anche se è già stato tolto dalle bozze. Pubblica di nuovo queste pagine e potrai eliminarlo.",
+ "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "Il tipo di contenuto è ancora usato all'interno di altri elementi.",
+ "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "Il tipo di contenuto è ancora usato nelle traduzioni.",
+ "Der Inhaltstyp wird noch in Datensätzen verwendet.": "Il tipo di contenuto è ancora usato nei record.",
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "Il tipo di contenuto è ancora usato nei blocchi globali."
 }

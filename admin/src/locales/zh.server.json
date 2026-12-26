@@ -134,7 +134,6 @@
  "Die Anfrage ist ungültig.": "请求无效。",
  "Die Datei ist zu groß (max. 25 MB).": "文件太大（最大 25 MB）。",
  "Die Datei ist zu groß (max. 512 MB).": "文件太大（最大 512 MB）。",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "文件太多，无法连同文件一起导出（总计超过 150 MB）。请不带文件导出，并单独复制“uploads”文件夹——或在“设置 → 备份”中创建备份，备份包含全部内容。",
  "Der Mail-Versand ist nicht eingerichtet.": "尚未设置邮件发送。",
  "Der Mail-Versand ist ausgeschaltet.": "邮件发送已关闭。",
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "短时间内邮件过多——每小时最多 60 封。",
@@ -178,5 +177,19 @@
  "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "AI 未开启——请参阅“设置 → AI”。",
  "Zum Installieren bitte das aktuelle Passwort eingeben.": "请输入当前密码以进行安装。",
  "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "自你阅读后草稿已更改，请再次查看。",
- "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "用一两句话描述该扩展应该做什么。"
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "用一两句话描述该扩展应该做什么。",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ vor dem Import auf den anderen Server – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "文件过多，无法连同文件一起导出（总计超过 150 MB）。请不含文件导出，并在导入前将“uploads”文件夹复制到另一台服务器 – 或在“设置 → 备份”中创建备份，其中包含所有内容。",
+ "Eine Seite hat schon das Kürzel der neuen Sprache als Adresse. Gib ihr zuerst eine andere Adresse, dann lässt sich die Sprache hinzufügen.": "已有页面使用新语言的代码作为地址。请先为该页面更换地址，然后即可添加该语言。",
+ "Dieser Block wurde inzwischen an anderer Stelle geändert. Kopiere dir, was du brauchst, und öffne ihn neu.": "此区块已在其他地方被修改。请复制所需内容，然后重新打开。",
+ "Deine Rechte haben sich geändert, während die KI geschrieben hat – nichts gespeichert.": "在 AI 撰写期间你的权限已更改 – 未保存任何内容。",
+ "Es gab nichts zu ergänzen – nichts geändert.": "没有需要补充的内容 – 未作更改。",
+ "{0} Datei(en) fehlen in der Exportdatei und auf diesem Server – wo sie verwendet wurden, ist das Bild jetzt leer.": "导出文件和此服务器上缺少 {0} 个文件 – 使用它们的位置现在没有图片。",
+ "Übersetzungen in {0} fehlen: Diese Sprache(n) gibt es hier nicht. Lege sie in den Einstellungen an und importiere noch einmal.": "缺少 {0} 的翻译：此处没有这些语言。请在设置中添加后重新导入。",
+ "Inhalte dieser Inhaltstypen fehlen, weil es sie hier nicht gibt (vielleicht ist eine Extension ausgeschaltet): {0}.": "缺少以下内容类型的内容，因为此处不存在这些类型（可能某个扩展已关闭）：{0}。",
+ "{0} Weiterleitung(en) hatten ein ungültiges Ziel und wurden ausgelassen.": "{0} 个重定向的目标无效，已跳过。",
+ "Der Inhaltstyp steht noch auf veröffentlichten Seiten – im Entwurf ist er dort schon entfernt. Veröffentliche diese Seiten neu, dann lässt er sich löschen.": "该内容类型仍存在于已发布的页面上（草稿中已移除）。请重新发布这些页面，然后即可删除。",
+ "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "该内容类型仍在其他元素中使用。",
+ "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "该内容类型仍在翻译中使用。",
+ "Der Inhaltstyp wird noch in Datensätzen verwendet.": "该内容类型仍在数据记录中使用。",
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "该内容类型仍在全局区块中使用。"
 }

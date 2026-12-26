@@ -134,7 +134,6 @@
  "Die Anfrage ist ungültig.": "La solicitud no es válida.",
  "Die Datei ist zu groß (max. 25 MB).": "El archivo es demasiado grande (máx. 25 MB).",
  "Die Datei ist zu groß (max. 512 MB).": "El archivo es demasiado grande (máx. 512 MB).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Hay demasiados archivos para una exportación con archivos (más de 150 MB en total). Exporta sin archivos y copia la carpeta «uploads» por separado, o crea una copia de seguridad en Ajustes → Copias de seguridad: lo contiene todo.",
  "Der Mail-Versand ist nicht eingerichtet.": "El envío de correos no está configurado.",
  "Der Mail-Versand ist ausgeschaltet.": "El envío de correos está desactivado.",
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Demasiados correos en poco tiempo: como máximo 60 por hora.",
@@ -178,5 +177,19 @@
  "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "La IA no está activada: consulta «Ajustes → IA».",
  "Zum Installieren bitte das aktuelle Passwort eingeben.": "Introduce tu contraseña actual para instalar.",
  "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "El borrador ha cambiado desde que lo leíste. Vuelve a revisarlo.",
- "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Describe en una o dos frases qué debe hacer la extensión."
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Describe en una o dos frases qué debe hacer la extensión.",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ vor dem Import auf den anderen Server – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Hay demasiados archivos para exportarlos (más de 150 MB en total). Exporta sin archivos y copia la carpeta «uploads» al otro servidor antes de importar, o crea una copia de seguridad en Ajustes → Copias de seguridad: lo contiene todo.",
+ "Eine Seite hat schon das Kürzel der neuen Sprache als Adresse. Gib ihr zuerst eine andere Adresse, dann lässt sich die Sprache hinzufügen.": "Una página ya usa el código del nuevo idioma como dirección. Dale primero otra dirección y después podrás añadir el idioma.",
+ "Dieser Block wurde inzwischen an anderer Stelle geändert. Kopiere dir, was du brauchst, und öffne ihn neu.": "Este bloque se ha cambiado mientras tanto en otro lugar. Copia lo que necesites y vuelve a abrirlo.",
+ "Deine Rechte haben sich geändert, während die KI geschrieben hat – nichts gespeichert.": "Tus permisos cambiaron mientras la IA escribía; no se ha guardado nada.",
+ "Es gab nichts zu ergänzen – nichts geändert.": "No había nada que añadir; no se ha cambiado nada.",
+ "{0} Datei(en) fehlen in der Exportdatei und auf diesem Server – wo sie verwendet wurden, ist das Bild jetzt leer.": "Faltan {0} archivo(s) en el archivo de exportación y en este servidor; donde se usaban, la imagen está ahora vacía.",
+ "Übersetzungen in {0} fehlen: Diese Sprache(n) gibt es hier nicht. Lege sie in den Einstellungen an und importiere noch einmal.": "Faltan las traducciones en {0}: estos idiomas no existen aquí. Añádelos en los ajustes y vuelve a importar.",
+ "Inhalte dieser Inhaltstypen fehlen, weil es sie hier nicht gibt (vielleicht ist eine Extension ausgeschaltet): {0}.": "Falta contenido de estos tipos porque aquí no existen (quizá haya una extensión desactivada): {0}.",
+ "{0} Weiterleitung(en) hatten ein ungültiges Ziel und wurden ausgelassen.": "{0} redirección(es) tenían un destino no válido y se omitieron.",
+ "Der Inhaltstyp steht noch auf veröffentlichten Seiten – im Entwurf ist er dort schon entfernt. Veröffentliche diese Seiten neu, dann lässt er sich löschen.": "El tipo de contenido sigue en páginas publicadas, aunque ya se quitó de sus borradores. Vuelve a publicar esas páginas y podrás eliminarlo.",
+ "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "El tipo de contenido todavía se usa dentro de otros elementos.",
+ "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "El tipo de contenido todavía se usa en traducciones.",
+ "Der Inhaltstyp wird noch in Datensätzen verwendet.": "El tipo de contenido todavía se usa en registros.",
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "El tipo de contenido todavía se usa en bloques globales."
 }

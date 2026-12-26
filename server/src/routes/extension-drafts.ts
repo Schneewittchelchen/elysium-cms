@@ -95,7 +95,7 @@ export async function extensionDraftRoutes(app: FastifyInstance, ctx: AppContext
       .prepare("INSERT INTO extensions (name, enabled, settings, updated_at) VALUES (?, 1, '{}', ?) ON CONFLICT(name) DO UPDATE SET enabled = 1, settings = '{}', updated_at = excluded.updated_at")
       .run(found.name, now());
     ctx.audit(req, 'extension.ai-install', 'extension', found.name, `Von der KI geschriebene Extension „${found.title}“ freigegeben und installiert (Prüfsumme ${found.hash.slice(0, 12)})`);
-    drafts.remove(draft.id);
+    drafts.installed(draft.id, found.types);
     return { name: found.name, path: `extensions/${found.name}/index.mjs`, restart: true };
   });
 }

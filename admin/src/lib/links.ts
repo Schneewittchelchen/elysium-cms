@@ -14,10 +14,17 @@ export const shownAddress = (href: string): string => href.slice(PREFIX[kindOf(h
 /** Aus der Eingabe die Adresse. Wer eine ganze Adresse einfügt (`mailto:…`), bekommt sie nicht doppelt. */
 export function toAddress(kind: AddressKind, input: string): string {
   if (kind === 'url') return input;
-  const text = input.replace(/^\s*(mailto|tel):/i, '').trim();
+  // Aus Dokumenten Eingefügtes bringt geschützte Leerzeichen und Gedankenstriche mit
+  const text = input.replace(/^(\s*(mailto|tel):)+/i, '').trim();
+  if (kind === 'email') return PREFIX.email + text;
+  const phone = text.replace(/\s+/g, ' ').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\./g, ' ');
   // „+49 (0) 151 …“: Die Null in Klammern darf bei der Vorwahl eines Landes nicht mitgewählt werden
-  return PREFIX[kind] + (kind === 'phone' ? text.replace(/^(\+[\d ]+)\(0\)\s*/, '$1').replace(/\./g, ' ') : text);
+  return PREFIX.phone + phone.replace(/^(\+[\d ]+)\(0\)\s*/, '$1');
 }
+
+/** Dieselbe Regel wie auf dem Server – was sie nicht besteht, entfernte er beim Speichern aus dem Text */
+export const isAddress = (href: string): boolean =>
+  href.length <= 2000 && !href.includes('\\') && /^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:[+\d ()/-]+|\/(?!\/)[^\s]*|#[^\s]*)$/i.test(href);
 
 export const addressInput = {
   url: { type: 'text', placeholder: 'https://example.com' },

@@ -30,7 +30,7 @@ export function moduleView(ctx: ExtensionContext, { settings, access, noAccess }
       });
     } else if (latest && waiting) {
       blocks.push({ type: 'text', tone: 'info', text: `Zu „${shorten(latest.prompt, 200)}“ schlägt die KI Folgendes vor. Ausgeführt wird erst, wenn du bestätigst – und auch dann landet alles nur im Arbeitsstand.` });
-      blocks.push({ type: 'table', title: 'Geplant', columns: [{ key: 'step', label: 'Schritt' }], rows: waiting.plan.map((step, i) => ({ id: i, step })) });
+      blocks.push({ type: 'table', title: 'Geplant', columns: [{ key: 'step', label: 'Schritt' }], details: { title: 'Schritt' }, rows: waiting.plan.map((step, i) => ({ id: i, step: shorten(step, 400), ...(step.length > 400 ? { _details: [{ label: 'Schritt', value: shorten(step, 5900) }] } : {}) })) });
       blocks.push({ type: 'actions', items: [{ action: 'bestaetigen', label: 'Ausführen', primary: true, row: waiting.id }, { action: 'verwerfen', label: 'Verwerfen' }] });
     } else if (latest) {
       // Ergebnis des letzten Auftrags: ausgeschrieben, damit nichts abgeschnitten wird

@@ -53,11 +53,13 @@ const short = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().sli
 
 export class ExtensionDrafts {
   private readonly items = new Map<string, Draft>();
+  /** Inhaltstypen frisch installierter Extensions – angemeldet werden sie erst beim nächsten Start */
+  private readonly promised = new Set<string>();
   constructor(private readonly ctx: AppContext) {}
 
   /** Prüft den Code gegen diese Installation: Regeln, vergebener Name, vergebene Inhaltstypen */
   inspect(code: string): Inspection {
-    const found = inspectExtension(code, { takenTypes: (key) => !!this.ctx.contentTypes.get(key) });
+    const found = inspectExtension(code, { takenTypes: (key) => this.promised.has(key) || !!this.ctx.contentTypes.get(key) });
     if (this.ctx.extensions.has(found.name)) found.problems.push(`Eine Extension „${found.name}“ gibt es schon – nimm einen anderen Namen.`);
     return found;
   }
@@ -88,6 +90,12 @@ export class ExtensionDrafts {
     draft.problems = [];
     void this.write(draft, draft.version ? `Ursprünglicher Wunsch:\n${draft.wish}\n\nBisheriger Code:\n${draft.version.code}\n\nÄndere daran Folgendes und lass den Rest, wie er ist:\n${change}` : `${draft.wish}\n\nDazu noch:\n${change}`);
     return draft;
+  }
+
+  /** Installiert: Der Entwurf ist fertig, seine Inhaltstypen sind vergeben */
+  installed(id: string, types: string[]) {
+    for (const key of types) this.promised.add(key);
+    this.remove(id);
   }
 
   remove(id: string) {

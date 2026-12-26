@@ -93,7 +93,7 @@ The messages of the command line tools are in German.
 
 Under **Settings → General**, in the section **Export & import**, you can save all pages, content, translations, content types and redirects as one JSON file – for example to bring content from staging to live.
 
-- **Export** downloads the file. With **Include files in export**, the uploaded files are inside too, up to 150 MB of files in total (the server needs roughly four times that in memory while exporting). Above that, Elysium CMS refuses up front: export without files and copy the `uploads` folder separately, or use a backup.
+- **Export** downloads the file. With **Include files in export**, the uploaded files are inside too, up to 150 MB of files in total (the server needs roughly four times that in memory while exporting). Above that, Elysium CMS refuses up front: export without files, copy the `uploads` folder to the other server **before** importing, or use a backup. The import finds the files there.
 - **Import** takes such a file (up to 512 MB) in one of two modes:
   - **Add (as drafts):** adds the imported pages as drafts, at the top level or under the page you choose in **Where to import?**.
   - **Replace everything:** deletes all pages, content and redirects and replaces them with the import. Elysium CMS makes a backup first.
@@ -101,6 +101,9 @@ Under **Settings → General**, in the section **Export & import**, you can save
 Notes:
 
 - IDs are assigned anew; links between pages and images in the content are rewritten automatically.
+- **Unpublished changes stay unpublished.** The published version of a page goes live, the open changes arrive as open changes. Files exported before 0.10 contain only the working copy: with **Replace everything**, that is what goes live.
+- What cannot come along is listed after the import: translations in languages this installation does not have, content of types it does not know (for example because an extension is switched off), missing files and redirects with an invalid target.
+- Recipients set for a single form are not part of the file. After **Replace everything**, forms send to the general address until you enter them again.
 - Global blocks do not come along. Elements that pointed to a block arrive as ordinary elements with the block's last content.
 - If a translated address is already taken (for example when you add your own export again), the imported translation gets a free address and becomes a draft. The result says how many.
 - An import file is treated as untrusted: everything in it goes through the same checks as a normal save. Each file inside may be at most 25 MB, like an upload.

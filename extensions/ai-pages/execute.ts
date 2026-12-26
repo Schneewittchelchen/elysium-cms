@@ -94,7 +94,7 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
     };
   }
 
-  async function execute(step: Step, st: SiteState): Promise<{ lines: string[]; problems: number }> {
+  async function execute(step: Step, st: SiteState, assertRights: () => void = () => {}): Promise<{ lines: string[]; problems: number }> {
     const lines: string[] = [];
     let problems = 0;
     const fail = (line: string) => {
@@ -122,6 +122,9 @@ export function createExecutor(ctx: Pick<ExtensionContext, 'content' | 'db' | 'l
         fail(`Bild ${i + 1} nicht angelegt: das SVG ließ sich nicht darstellen (fehlerhaft oder zu aufwendig)`);
       }
     }
+
+    // Bilder umrechnen dauert – gelten die Rechte noch?
+    assertRights();
 
     // 2. Neue Elementtypen (bleiben bestehen und sind im Backend unter „Inhaltstypen“ bearbeitbar)
     for (const t of step.createTypes) {

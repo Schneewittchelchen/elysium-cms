@@ -13,7 +13,7 @@ import type { Page, PageVersion } from '../../lib/types';
  * Versionen einer Seite: jede Veröffentlichung + automatische Sicherungen.
  * „Wiederherstellen“ lädt eine Version in den Arbeitsstand – live geht sie erst mit „Veröffentlichen“.
  */
-const props = defineProps<{ pageId: number; /** ändert sich nach Veröffentlichen → Liste neu laden */ revision?: unknown }>();
+const props = defineProps<{ pageId: number; /** ändert sich nach Veröffentlichen → Liste neu laden */ revision?: unknown; /** Es gibt Ungespeichertes in den Elementen */ unsaved?: boolean }>();
 const emit = defineEmits<{ restored: [page: Page] }>();
 
 const versions = ref<PageVersion[]>([]);
@@ -50,8 +50,9 @@ async function toggle(v: PageVersion) {
 async function restore(v: PageVersion) {
   const ok = await confirmDialog({
     title: `Version ${v.number} wiederherstellen?`,
-    message:
-      'Der Inhalt dieser Version wird dein Arbeitsstand. Live ändert sich erst, wenn du veröffentlichst. Ungesicherte Änderungen werden vorher automatisch als Sicherung abgelegt.',
+    message: props.unsaved
+      ? 'Der Inhalt dieser Version wird dein Arbeitsstand. Live ändert sich erst, wenn du veröffentlichst. Der gespeicherte Stand wird vorher als Sicherung abgelegt – was du noch nicht gespeichert hast, geht verloren.'
+      : 'Der Inhalt dieser Version wird dein Arbeitsstand. Live ändert sich erst, wenn du veröffentlichst. Ungesicherte Änderungen werden vorher automatisch als Sicherung abgelegt.',
     confirmLabel: 'Wiederherstellen',
   });
   if (!ok) return;

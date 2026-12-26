@@ -60,7 +60,9 @@ async function publish() {
 async function discard() {
   const ok = await confirmDialog({
     title: 'Änderungen verwerfen?',
-    message: 'Der Inhalt wird auf den Live-Stand zurückgesetzt. Dein bisheriger Arbeitsstand wird als Sicherung unter „Versionen“ abgelegt.',
+    message: props.unsaved
+      ? 'Der Inhalt wird auf den Live-Stand zurückgesetzt. Der gespeicherte Stand wird als Sicherung unter „Versionen“ abgelegt – was du noch nicht gespeichert hast, geht verloren.'
+      : 'Der Inhalt wird auf den Live-Stand zurückgesetzt. Dein bisheriger Arbeitsstand wird als Sicherung unter „Versionen“ abgelegt.',
     confirmLabel: 'Verwerfen',
     danger: true,
   });

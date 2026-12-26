@@ -134,7 +134,6 @@
  "Die Anfrage ist ungültig.": "Het verzoek is ongeldig.",
  "Die Datei ist zu groß (max. 25 MB).": "Het bestand is te groot (max. 25 MB).",
  "Die Datei ist zu groß (max. 512 MB).": "Het bestand is te groot (max. 512 MB).",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Er zijn te veel bestanden voor een export met bestanden (samen meer dan 150 MB). Exporteer zonder bestanden en kopieer de map ‘uploads’ apart – of maak onder Instellingen → Back-ups een back-up, daar zit alles in.",
  "Der Mail-Versand ist nicht eingerichtet.": "Het versturen van e-mail is niet ingesteld.",
  "Der Mail-Versand ist ausgeschaltet.": "Het versturen van e-mail staat uit.",
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "Te veel e-mails in korte tijd – maximaal 60 per uur.",
@@ -178,5 +177,19 @@
  "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "De AI is niet ingeschakeld – zie “Instellingen → AI”.",
  "Zum Installieren bitte das aktuelle Passwort eingeben.": "Voer je huidige wachtwoord in om te installeren.",
  "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "Het concept is gewijzigd sinds je het las. Bekijk het nog eens.",
- "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Beschrijf in een of twee zinnen wat de extensie moet doen."
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "Beschrijf in een of twee zinnen wat de extensie moet doen.",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ vor dem Import auf den anderen Server – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "Er zijn te veel bestanden voor een export met bestanden (samen meer dan 150 MB). Exporteer zonder bestanden en kopieer de map ‘uploads’ vóór het importeren naar de andere server – of maak een back-up onder Instellingen → Back-ups, die bevat alles.",
+ "Eine Seite hat schon das Kürzel der neuen Sprache als Adresse. Gib ihr zuerst eine andere Adresse, dann lässt sich die Sprache hinzufügen.": "Een pagina gebruikt de code van de nieuwe taal al als adres. Geef die pagina eerst een ander adres, dan kun je de taal toevoegen.",
+ "Dieser Block wurde inzwischen an anderer Stelle geändert. Kopiere dir, was du brauchst, und öffne ihn neu.": "Dit blok is intussen ergens anders gewijzigd. Kopieer wat je nodig hebt en open het opnieuw.",
+ "Deine Rechte haben sich geändert, während die KI geschrieben hat – nichts gespeichert.": "Je rechten zijn gewijzigd terwijl de AI schreef – er is niets opgeslagen.",
+ "Es gab nichts zu ergänzen – nichts geändert.": "Er was niets aan te vullen – niets gewijzigd.",
+ "{0} Datei(en) fehlen in der Exportdatei und auf diesem Server – wo sie verwendet wurden, ist das Bild jetzt leer.": "{0} bestand(en) ontbreken in het exportbestand en op deze server – waar ze werden gebruikt, is de afbeelding nu leeg.",
+ "Übersetzungen in {0} fehlen: Diese Sprache(n) gibt es hier nicht. Lege sie in den Einstellungen an und importiere noch einmal.": "Vertalingen in {0} ontbreken: deze talen bestaan hier niet. Voeg ze toe in de instellingen en importeer opnieuw.",
+ "Inhalte dieser Inhaltstypen fehlen, weil es sie hier nicht gibt (vielleicht ist eine Extension ausgeschaltet): {0}.": "Inhoud van deze inhoudstypen ontbreekt omdat ze hier niet bestaan (misschien staat een extensie uit): {0}.",
+ "{0} Weiterleitung(en) hatten ein ungültiges Ziel und wurden ausgelassen.": "{0} doorverwijzing(en) hadden een ongeldig doel en zijn overgeslagen.",
+ "Der Inhaltstyp steht noch auf veröffentlichten Seiten – im Entwurf ist er dort schon entfernt. Veröffentliche diese Seiten neu, dann lässt er sich löschen.": "Het inhoudstype staat nog op gepubliceerde pagina's – uit de concepten is het al verwijderd. Publiceer die pagina's opnieuw, dan kun je het verwijderen.",
+ "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "Het inhoudstype wordt nog binnen andere elementen gebruikt.",
+ "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "Het inhoudstype wordt nog in vertalingen gebruikt.",
+ "Der Inhaltstyp wird noch in Datensätzen verwendet.": "Het inhoudstype wordt nog in records gebruikt.",
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "Het inhoudstype wordt nog in globale blokken gebruikt."
 }

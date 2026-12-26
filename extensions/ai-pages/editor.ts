@@ -33,6 +33,8 @@ export const ALL_LANGUAGES = '*';
 const KEPT = (languages: string) =>
   `Titel und SEO-Angaben der veröffentlichten Übersetzung (${languages}) sind unverändert – sie wären sofort öffentlich, deshalb ändert sie nur, wer veröffentlichen darf.`;
 
+const SEO_LIVE = 'Bei veröffentlichten Seiten wirken SEO-Angaben sofort – dafür brauchst du das Recht zu veröffentlichen.';
+
 /** Bilder je Aktion am einzelnen Element */
 const MAX_IMAGES = 3;
 
@@ -68,6 +70,13 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     const p = content.pages.get(id);
     if (!p) throw ctx.reject('Diese Seite gibt es nicht mehr.');
     return p;
+  };
+
+  type EditorUser = { id: number; can(permission: string): boolean; pageAllowed(pageId: number | null): boolean };
+  /** Direkt vor dem Schreiben: Die Antwort der KI dauert – darf die Person das jetzt noch? */
+  const stillAllowed = (user: EditorUser, pageId: number) => {
+    page(pageId);
+    if (!user.can('pages.edit') || !user.can(deps.permission) || !user.pageAllowed(pageId)) throw ctx.reject('Deine Rechte haben sich geändert, während die KI geschrieben hat – nichts gespeichert.');
   };
 
   // ---------------------------------------------------------------- Element füllen oder umschreiben
@@ -150,11 +159,13 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
         },
       );
 
+      stillAllowed(user, pageId);
       // Bilder: SVG prüfen, in eine gewöhnliche Bilddatei umrechnen, in die Medienverwaltung legen
       const newImageIds: (number | undefined)[] = [];
       const journal: JournalEntry[] = [];
       let skipped = 0;
       for (const raw of draw && Array.isArray(answer.images) ? (answer.images as Json[]).slice(0, MAX_IMAGES) : []) {
+        if (!user.can('media.manage')) break;
         newImageIds.push(undefined);
         const svg = str(raw?.svg, 200_000);
         const alt = str(raw?.alt, 300);
@@ -175,6 +186,8 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       const before = content.elements.snapshot(el.id);
 
       try {
+        // Auch das Umrechnen der Bilder dauert
+        stillAllowed(user, pageId);
         const raw = answer.element && typeof answer.element === 'object' ? (answer.element as Json).data : undefined;
         content.elements.update(el.id, toElementData(type, raw, { ...fill(), newImageIds }, el.data), { userId: user.id });
       } catch (err) {
@@ -213,7 +226,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       if (hasTitle && hasDescription) return { message: 'SEO-Titel und -Beschreibung sind schon gepflegt – nichts geändert.' };
       // Anders als Inhalte gelten diese Angaben ohne „Veröffentlichen“ sofort
       if (p.status === 'published' && !user.can('pages.publish')) {
-        throw ctx.reject('Bei veröffentlichten Seiten wirken SEO-Angaben sofort – dafür brauchst du das Recht zu veröffentlichen.');
+        throw ctx.reject(SEO_LIVE);
       }
       const types = usable();
       const answer = await query(
@@ -221,18 +234,22 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
         { titel: p.title, elemente: content.elements.forPage(pageId).map((e) => describeElement(e, types)) },
         { type: 'object', additionalProperties: false, required: ['seoTitle', 'seoDescription'], properties: { seoTitle: { type: 'string' }, seoDescription: { type: 'string' } } },
       );
+      stillAllowed(user, pageId);
+      // Der Stand von jetzt zählt: Inzwischen kann jemand veröffentlicht oder selbst Angaben eingetragen haben
+      const now = page(pageId);
+      if (now.status === 'published' && !user.can('pages.publish')) throw ctx.reject(SEO_LIVE);
       const meta: { seoTitle?: string; seoDescription?: string } = {};
-      if (!hasTitle && str(answer.seoTitle, 70)) meta.seoTitle = str(answer.seoTitle, 70);
-      if (!hasDescription && str(answer.seoDescription, 170)) meta.seoDescription = str(answer.seoDescription, 170);
+      if (!now.meta.seoTitle?.trim() && str(answer.seoTitle, 70)) meta.seoTitle = str(answer.seoTitle, 70);
+      if (!now.meta.seoDescription?.trim() && str(answer.seoDescription, 170)) meta.seoDescription = str(answer.seoDescription, 170);
       const what = [meta.seoTitle ? 'SEO-Titel' : '', meta.seoDescription ? 'SEO-Beschreibung' : ''].filter(Boolean).join(' und ');
-      if (!what) return { message: 'Die KI hat keine brauchbaren Angaben geliefert – nichts geändert.' };
+      if (!what) return { message: 'Es gab nichts zu ergänzen – nichts geändert.' };
       content.pages.update(p.id, { meta }, { userId: user.id });
       deps.record(
         user,
         `Im Editor: SEO-Angaben für „${p.title}“ ergänzen`,
         `${what} für „${p.title}“ ergänzt.`,
         [{ label: p.title, note: `${what} ergänzt`, to: `/pages/${p.id}` }],
-        [{ t: 'page.update', id: p.id, title: p.title, seoTitle: p.meta.seoTitle ?? null, seoDescription: p.meta.seoDescription ?? null }],
+        [{ t: 'page.update', id: p.id, title: p.title, seoTitle: now.meta.seoTitle ?? null, seoDescription: now.meta.seoDescription ?? null }],
       );
       return { message: `${what} ergänzt – zu sehen im Reiter „SEO“.` };
     },
@@ -247,7 +264,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
    * Titel und SEO-Angaben einer veröffentlichten Übersetzung wirken sofort (sie sind nicht versioniert) – sie ändert
    * nur, wer veröffentlichen darf; sonst werden nur die Inhalte übersetzt (die gehen erst mit „Veröffentlichen“ live).
    */
-  async function translatePage(pageId: number, lang: { code: string; name: string }, user: { id: number; can(permission: string): boolean }, background = false) {
+  async function translatePage(pageId: number, lang: { code: string; name: string }, user: EditorUser, background = false) {
     const userId = user.id;
     const p = page(pageId);
     /** Blieben Titel und SEO-Angaben unverändert, weil die Übersetzung veröffentlicht ist? */
@@ -284,6 +301,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       background,
     );
 
+    stillAllowed(user, pageId);
     const existing = content.translations.elements(pageId, lang.code);
     let done = 0;
     /** Wurde auch die Adresse übersetzt? */
@@ -355,7 +373,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
   }
 
   /** Übersetzt ein einzelnes Element – für alle, die Stück für Stück übersetzen oder nur eine Stelle erneuern wollen */
-  async function translateElement(pageId: number, elementId: number | null, lang: { code: string; name: string }, userId: number) {
+  async function translateElement(pageId: number, elementId: number | null, lang: { code: string; name: string }, user: EditorUser) {
     const p = page(pageId);
     const types = usable();
     const el = content.elements.forPage(pageId).find((e) => e.id === elementId);
@@ -368,9 +386,10 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
       { type: 'object', additionalProperties: false, required: ['element'], properties: { element: elementSchema([type]) } },
     );
     const raw = answer.element && typeof answer.element === 'object' ? (answer.element as Json).data : undefined;
+    stillAllowed(user, pageId);
     // Was die KI nicht schreibt (verschachtelte Elemente, Verweise auf Datensätze), kommt aus dem bisherigen Stand
     const existing = content.translations.elements(pageId, lang.code);
-    content.translations.setElement(el.id, lang.code, toElementData(type, raw, fill(), existing[el.id] ?? el.data), { userId });
+    content.translations.setElement(el.id, lang.code, toElementData(type, raw, fill(), existing[el.id] ?? el.data), { userId: user.id });
     return type.name;
   }
 
@@ -387,7 +406,7 @@ export function registerEditorActions(ctx: ExtensionContext, deps: Deps) {
     async run({ user, pageId, elementId, input }) {
       const lang = content.translations.languages().slice(1).find((l) => l.code === input);
       if (!lang) throw ctx.reject('Diese Sprache ist nicht eingerichtet.');
-      const name = await translateElement(pageId, elementId, lang, user.id);
+      const name = await translateElement(pageId, elementId, lang, user);
       return { message: `${name} nach ${lang.name} übersetzt. Bitte prüfen – online geht es mit dem Veröffentlichen der Übersetzung.` };
     },
   });

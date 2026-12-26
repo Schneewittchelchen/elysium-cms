@@ -298,10 +298,12 @@ export class ExtensionManager {
           });
           // Ein Fehler in den Routen einer Extension (z. B. zweimal dieselbe Adresse) legt nur sie still, nicht den Server
           try {
+            // Zusammen, nicht je Aufruf: Fastify zählt die Zeit für alle
+            const until = Date.now() + ROUTES_LIMIT_MS;
             for (const plugin of ext.routePlugins) {
               const helpers: ExtensionRouteHelpers = { guard, pageAllowed: (req, pageId) => this.pageAccess(req, pageId), deliveryAccess: (req) => this.deliveryAccess(req) };
               const args = ext.checked ? checkedApp(scope, helpers) : ([scope, helpers] as const);
-              await within(Promise.resolve(plugin(...args)), 'routes()', ROUTES_LIMIT_MS);
+              await within(Promise.resolve(plugin(...args)), 'routes()', Math.max(0, until - Date.now()));
             }
           } catch (err) {
             ext.error = (err as Error).message;

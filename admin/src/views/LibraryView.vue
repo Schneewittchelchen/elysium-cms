@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { PhBookmarkSimple, PhLinkSimple, PhPencilSimple, PhPlus, PhTrash } from '@phosphor-icons/vue';
 import ViewFrame from '../components/ViewFrame.vue';
 import SectionTabs from '../components/SectionTabs.vue';
@@ -18,6 +18,7 @@ import { library, loadLibrary } from '../lib/library';
 import { loadTypes, typeByKey } from '../lib/stores';
 import { can, session } from '../lib/session';
 import { clone, confirmDialog, relativeTime, toast } from '../lib/ui';
+import { registerUnsaved } from '../lib/unsaved';
 import type { ContentType, GlobalBlock, Template } from '../lib/types';
 
 const route = useRoute();
@@ -100,6 +101,17 @@ function openBlock(block: GlobalBlock) {
     translations: clone(block.translations) as Record<string, Record<string, unknown> | null>,
     errors: {},
   });
+  openedAs = blockState();
+}
+/** Name, Inhalt und Übersetzungen, wie sie beim Öffnen waren */
+let openedAs = '';
+const blockState = () => JSON.stringify([edit.name, edit.data, edit.translations]);
+const blockDirty = () => edit.open && blockState() !== openedAs;
+onBeforeUnmount(registerUnsaved(blockDirty));
+const mayLeave = async () => !blockDirty() || confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Trotzdem schließen?', confirmLabel: 'Schließen', danger: true });
+onBeforeRouteLeave(mayLeave);
+async function askClose() {
+  if (await mayLeave()) closeBlock();
 }
 function closeBlock() {
   edit.open = false;
@@ -125,7 +137,7 @@ async function saveBlock() {
   try {
     const before = edit.block.translations;
     const changed = Object.fromEntries(Object.entries(edit.translations).filter(([lang, data]) => JSON.stringify(data) !== JSON.stringify(before[lang] ?? null)));
-    await http.patch(`/api/admin/blocks/${edit.block.id}`, { name: edit.name, data: edit.data, ...(Object.keys(changed).length ? { translations: changed } : {}) });
+    await http.patch(`/api/admin/blocks/${edit.block.id}`, { name: edit.name, data: edit.data, baseUpdatedAt: edit.block.updatedAt, ...(Object.keys(changed).length ? { translations: changed } : {}) });
     await loadLibrary(true);
     closeBlock();
     toast.success(edit.block.usage ? `Gespeichert – sofort aktuell auf ${edit.block.usage === 1 ? 'einer Seite' : `${edit.block.usage} Seiten`}` : 'Gespeichert');
@@ -286,7 +298,7 @@ async function createBlock(name: string) {
       :title="edit.block ? `Globaler Block · ${editType?.name ?? edit.block.type}` : ''"
       :subtitle="edit.block?.usage ? `Änderungen sind sofort auf ${edit.block.usage === 1 ? 'einer Seite' : `${edit.block.usage} Seiten`} sichtbar – auch auf veröffentlichten.` : 'Steht noch auf keiner Seite.'"
       :width="760"
-      @close="closeBlock"
+      @close="askClose"
     >
       <form v-if="edit.block" id="block-form" class="flex flex-col gap-5" @submit.prevent="saveBlock">
         <FieldWrap label="Name" hint="Nur im Backend sichtbar" required>

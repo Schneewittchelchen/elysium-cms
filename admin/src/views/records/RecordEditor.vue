@@ -40,9 +40,11 @@ const live = computed(() => record.value?.status === 'published');
 const canEdit = can('records.edit');
 const canPublish = can('records.publish');
 
-function apply(rec: RecordItem) {
+/** `sent`: der abgeschickte Stand – was seitdem getippt wurde, bleibt stehen */
+function apply(rec: RecordItem, sent?: string) {
+  const keep = sent !== undefined && JSON.stringify(draft.value) !== sent;
   record.value = rec;
-  draft.value = clone(rec.data);
+  if (!keep) draft.value = clone(rec.data);
   invalidateRecords(rec.type);
 }
 
@@ -62,12 +64,14 @@ async function save(force = false, quiet = false): Promise<boolean> {
   if (!record.value) return false;
   busy.value = true;
   errors.value = {};
+  const sent = JSON.stringify(draft.value);
   try {
     apply(
       await http.patch<RecordItem>(`/api/admin/records/${record.value.id}`, {
         data: draft.value,
         ...(force ? {} : { baseUpdatedAt: record.value.updatedAt }),
       }),
+      sent,
     );
     conflict.value = null;
     if (!quiet) toast.success(live.value ? 'Gespeichert – noch nicht live' : 'Gespeichert');
@@ -94,8 +98,10 @@ async function action(path: 'publish' | 'unpublish' | 'discard', success: string
   if (!record.value) return;
   if (path === 'publish' && dirty.value && !(await save(false, true))) return;
   busy.value = true;
+  // Zurückziehen und Veröffentlichen ändern nur den Status – Ungespeichertes bleibt im Formular
+  const stored = path === 'discard' ? undefined : JSON.stringify(record.value.data);
   try {
-    apply(await http.post<RecordItem>(`/api/admin/records/${record.value.id}/${path}`, {}));
+    apply(await http.post<RecordItem>(`/api/admin/records/${record.value.id}/${path}`, {}), stored);
     toast.success(success);
   } catch (err) {
     errors.value = fieldErrors(err);

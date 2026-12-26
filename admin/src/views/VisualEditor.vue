@@ -357,17 +357,21 @@ function onPublished(updated: Page) {
 
 /** Verwerfen auf Live-Stand → Elemente neu laden, Vorschau aktualisieren */
 const panelKey = ref(0);
-async function onDiscarded() {
+async function onDiscarded(keepTyped = false) {
   const detail = await http.get<PageDetail>(`/api/admin/pages/${id.value}`);
   elements.value = detail.elements;
   if (page.value) page.value.translations = detail.translations;
   await loadTranslation();
-  drafts.value = [];
-  panelKey.value++;
+  // Nach einer Aktion (z. B. der KI) behalten Karten mit Ungespeichertem es, die übrigen übernehmen den neuen Stand von selbst
+  if (!keepTyped || !dirtyCount.value) {
+    drafts.value = [];
+    dirtyCount.value = 0;
+    panelKey.value++;
+  }
   requestAnimationFrame(() => preview.value?.refresh());
 }
 
-provide(EDITOR_RELOAD, onDiscarded);
+provide(EDITOR_RELOAD, () => onDiscarded(true));
 void loadEditorActions();
 
 async function saveAll(): Promise<boolean> {
@@ -473,7 +477,7 @@ onBeforeUnmount(() => {
         <PhNotePencil :size="16" /> <span class="@max-2xl:sr-only">Seite</span>
       </RouterLink>
 
-      <PublishControls :page="page" :unsaved="dirtyCount" :translating="translating" @updated="onPublished" @discarded="onDiscarded" />
+      <PublishControls :page="page" :unsaved="dirtyCount" :translating="translating" @updated="onPublished" @discarded="onDiscarded()" />
     </header>
 
     <!-- Frontend groß, Bearbeiten im Panel darüber -->

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { now } from '../db/connection';
@@ -8,6 +9,7 @@ import { normalizeDataLoose, type FieldDef } from './fields';
 import { contentTypeInputSchema, contentTypeKeySchema } from './content-types';
 import { elementSettingsSchema } from './element-settings';
 import type { PageMeta } from '../core/types';
+import type { PageSnapshot } from './versions';
 import { MAX_UPLOAD_BYTES } from './media';
 
 // ---------------------------------------------------------------------------
@@ -65,6 +67,16 @@ export const EXPORT_FORMAT = 'elysium-export';
 /** Längste Base64-Form einer Datei im Import: so groß, wie ein Upload höchstens sein darf */
 const MAX_FILE_BASE64 = Math.ceil(MAX_UPLOAD_BYTES / 3) * 4;
 
+const elementSchema = z.object({
+  id: z.number(),
+  type: z.string(),
+  sorting: z.number(),
+  data: z.record(z.string(), z.unknown()),
+  hidden: z.boolean().default(false),
+  settings: z.record(z.string(), z.unknown()).default({}),
+  translations: z.array(z.object({ lang: z.string(), data: z.record(z.string(), z.unknown()) })).default([]),
+});
+
 const bundleSchema = z.object({
   format: z.literal(EXPORT_FORMAT),
   version: z.literal(1),
@@ -85,6 +97,8 @@ const bundleSchema = z.object({
         focusX: z.number().nullable().optional(),
         focusY: z.number().nullable().optional(),
         folder: z.string().max(400).optional(),
+        // Name im Ordner „uploads“ – ordnet im Export ohne Dateien vorhandene Dateien wieder zu; fehlt in Exporten vor 0.10
+        filename: z.string().max(200).optional(),
         // Höchstens so lang wie die Base64-Form einer Datei mit der Upload-Grenze – geprüft, bevor etwas entschlüsselt wird
         file: z.string().max(MAX_FILE_BASE64, 'Die Datei ist zu groß (max. 25 MB).').optional(),
       }),
@@ -106,19 +120,9 @@ const bundleSchema = z.object({
       unpublishAt: z.string().nullable().optional(),
       environments: z.array(z.string()).optional(),
       translations: z.array(z.object({ lang: z.string(), title: z.string(), slug: z.string(), meta: z.record(z.string(), z.unknown()), status: z.enum(['draft', 'published']) })).default([]),
-      elements: z
-        .array(
-          z.object({
-            id: z.number(),
-            type: z.string(),
-            sorting: z.number(),
-            data: z.record(z.string(), z.unknown()),
-            hidden: z.boolean().default(false),
-            settings: z.record(z.string(), z.unknown()).default({}),
-            translations: z.array(z.object({ lang: z.string(), data: z.record(z.string(), z.unknown()) })).default([]),
-          }),
-        )
-        .default([]),
+      elements: z.array(elementSchema).default([]),
+      // Veröffentlichter Stand, wenn die Seite offene Änderungen hat (`elements` ist die Arbeitskopie); fehlt in Exporten vor 0.10
+      liveElements: z.array(elementSchema).optional(),
     }),
   ),
   redirects: z
@@ -142,7 +146,7 @@ export function assertExportSize(ctx: AppContext) {
     throw new HttpError(
       413,
       'EXPORT_TOO_LARGE',
-      'Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.',
+      'Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ vor dem Import auf den anderen Server – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.',
     );
   }
 }
@@ -175,6 +179,7 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
     media: usedMedia.map((m) => ({
       id: m.id,
       originalName: m.originalName,
+      filename: m.filename,
       mime: m.mime,
       alt: m.alt,
       focusX: m.focusX,
@@ -184,6 +189,7 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
     })),
     pages: pages.map((p) => {
       const els = ctx.elements.forPage(p.id);
+      const live = p.status === 'published' && p.contentChanged && p.liveVersionId ? ctx.versions.snapshot(p.liveVersionId).snapshot : null;
       return {
         id: p.id,
         parentId: p.parentId,
@@ -210,6 +216,19 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
             (t) => ({ lang: t.lang, data: JSON.parse(t.data) as Record<string, unknown> }),
           ),
         })),
+        ...(live
+          ? {
+              liveElements: live.elements.map((e) => ({
+                id: e.id,
+                type: e.type,
+                sorting: e.sorting,
+                data: e.data,
+                hidden: e.hidden,
+                settings: (e.settings ?? {}) as Record<string, unknown>,
+                translations: Object.entries(e.translations ?? {}).map(([lang, data]) => ({ lang, data })),
+              })),
+            }
+          : {}),
       };
     }),
     redirects: ctx.redirects.list().map((r) => ({ fromPath: r.fromPath, toPageId: r.toPageId, toLang: r.toLang, toUrl: r.toUrl, statusCode: r.statusCode, auto: r.auto })),
@@ -225,6 +244,8 @@ export interface ImportResult {
   redirects: number;
   /** Übersetzungen, deren Adresse schon belegt war: neue Adresse, als Entwurf */
   translationsMoved: number;
+  /** Was nicht mitkam (fehlende Sprachen, Inhaltstypen, Dateien, Weiterleitungen): Satz mit Platzhaltern `{0}` und Werte, damit ihn die Oberfläche übersetzen kann */
+  warnings: { text: string; args: string[] }[];
 }
 
 export function importContent(
@@ -235,7 +256,7 @@ export function importContent(
   const parsed = bundleSchema.safeParse(raw);
   if (!parsed.success) throw badRequest('Das ist keine gültige Elysium-CMS-Exportdatei.', { issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`) });
   const bundle = parsed.data;
-  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, records: 0, redirects: 0, translationsMoved: 0 };
+  const result: ImportResult = { pages: 0, elements: 0, media: 0, contentTypes: 0, records: 0, redirects: 0, translationsMoved: 0, warnings: [] };
   if (opts.mode === 'merge' && opts.parentId != null && !ctx.pages.exists(opts.parentId)) throw badRequest('Zielseite existiert nicht.');
 
   // 0. Inhaltstypen prüfen, bevor irgendetwas geschrieben wird (gleiche Regeln wie beim Anlegen im Backend)
@@ -264,12 +285,32 @@ export function importContent(
   }
 
   const mediaMap = new Map<number, number>();
+  /** Nur die in diesem Import angelegten Dateien – beim Aufräumen darf keine vorhandene verschwinden */
+  const storedMedia: number[] = [];
+  /** Export ohne Dateien: Gibt es die Datei hier schon (in den Medien oder nur im Ordner „uploads“)? */
+  const localFile = (m: (typeof bundle.media)[number]): number | Buffer | null => {
+    if (!m.filename || !/^[A-Za-z0-9]+\.[a-z0-9]{2,5}$/.test(m.filename)) return null;
+    const existing = ctx.media.getByFilename(m.filename);
+    if (existing) return existing.mime === m.mime ? existing.id : null;
+    const file = path.join(ctx.media.uploadsDir, m.filename);
+    try {
+      const stat = fs.lstatSync(file);
+      return stat.isFile() && stat.size <= MAX_UPLOAD_BYTES ? fs.readFileSync(file) : null;
+    } catch {
+      return null;
+    }
+  };
+  let filesMissing = 0;
   // Auch das Ablegen der Dateien gehört in den geschützten Teil: Ist die dritte Datei ungültig, dürfen die ersten
   // beiden nicht liegen bleiben (sonst ließe sich mit kaputten Importen der Speicher füllen).
   try {
     for (const m of bundle.media) {
-      if (!m.file) continue;
-      const stored = ctx.media.store(Buffer.from(m.file, 'base64'), m.originalName, opts.userId, m.folder ? ctx.media.folderByPath(m.folder, true) : null);
+      const source = m.file ? Buffer.from(m.file, 'base64') : localFile(m);
+      if (typeof source === 'number') mediaMap.set(m.id, source);
+      if (source === null) filesMissing++;
+      if (source === null || typeof source === 'number') continue;
+      const stored = ctx.media.store(source, m.originalName, opts.userId, m.folder ? ctx.media.folderByPath(m.folder, true) : null);
+      storedMedia.push(stored.id);
       ctx.media.update(stored.id, { alt: m.alt, focusX: m.focusX ?? null, focusY: m.focusY ?? null });
       mediaMap.set(m.id, stored.id);
       result.media++;
@@ -277,7 +318,7 @@ export function importContent(
     ctx.db.transaction(() => importInto())();
   } catch (err) {
     // Die Dateien wurden vor der Transaktion abgelegt – schlägt der Rest fehl, bleiben keine Waisen zurück
-    for (const id of mediaMap.values()) {
+    for (const id of storedMedia) {
       try {
         ctx.media.delete(id);
       } catch {
@@ -286,6 +327,7 @@ export function importContent(
     }
     throw err;
   }
+  if (filesMissing) result.warnings.push({ text: '{0} Datei(en) fehlen in der Exportdatei und auf diesem Server – wo sie verwendet wurden, ist das Bild jetzt leer.', args: [String(filesMissing)] });
   return result;
 
   function importInto() {
@@ -413,6 +455,54 @@ export function importContent(
     );
     const updMeta = ctx.db.prepare('UPDATE pages SET meta = ? WHERE id = ?');
     const langs = new Set(ctx.settings.site().languages.map((l) => l.code));
+    const lostLanguages = new Set<string>();
+    const lostTypes = new Set<string>();
+    for (const r of bundle.records) if (!recordMap.has(r.id)) lostTypes.add(r.type);
+
+    type BundleElement = z.infer<typeof elementSchema>;
+    /** Elemente einer Seite in die Arbeitskopie schreiben und die neuen IDs nennen */
+    const insertElements = (pageId: number, list: BundleElement[]) => {
+      const ids = new Map<number, number>();
+      for (const e of list) {
+        if (!contentTypeKeySchema.safeParse(e.type).success) continue;
+        const type = ctx.contentTypes.get(e.type);
+        if (!type) lostTypes.add(e.type);
+        const fields = type?.fields ?? [];
+        const res = insertEl.run(pageId, e.type, e.sorting, JSON.stringify(cleanData(fields, e.data)), e.hidden ? 1 : 0, JSON.stringify(cleanSettings(e.settings)), opts.userId, opts.userId, ts, ts);
+        const id = Number(res.lastInsertRowid);
+        ids.set(e.id, id);
+        for (const t of e.translations) {
+          if (langs.has(t.lang)) insertElTr.run(id, t.lang, JSON.stringify(cleanData(fields, t.data)), opts.userId, ts);
+          else lostLanguages.add(t.lang);
+        }
+      }
+      return ids;
+    };
+    /** Veröffentlichter Stand mit denselben Prüfungen und den neuen IDs – was es im Entwurf nicht mehr gibt, bekommt eine freie */
+    const liveSnapshot = (list: BundleElement[], ids: Map<number, number>, pageId: number): PageSnapshot => {
+      const missing = list.filter((e) => !ids.has(e.id));
+      // Nummern holen: kurz anlegen und gleich wieder löschen (die Datenbank vergibt sie nicht noch einmal)
+      for (const [old, id] of insertElements(pageId, missing)) {
+        ids.set(old, id);
+        ctx.db.prepare('DELETE FROM content_elements WHERE id = ?').run(id);
+      }
+      return {
+        elements: list
+          .filter((e) => ids.has(e.id))
+          .map((e, i) => {
+            const fields = ctx.contentTypes.get(e.type)?.fields ?? [];
+            return {
+              id: ids.get(e.id)!,
+              type: e.type,
+              sorting: i,
+              data: cleanData(fields, e.data),
+              hidden: e.hidden,
+              settings: cleanSettings(e.settings) as PageSnapshot['elements'][number]['settings'],
+              translations: Object.fromEntries(e.translations.filter((t) => langs.has(t.lang)).map((t) => [t.lang, cleanData(fields, t.data)])),
+            };
+          }),
+      };
+    };
 
     const updRecord = ctx.db.prepare('UPDATE records SET data = ?, published_data = ?, status = ?, published_at = ? WHERE id = ?');
     for (const r of bundle.records) {
@@ -434,30 +524,41 @@ export function importContent(
       const newId = pageMap.get(p.id)!;
       updMeta.run(JSON.stringify(remapMeta(p.meta)), newId);
       for (const t of p.translations) {
-        if (!langs.has(t.lang)) continue;
+        if (!langs.has(t.lang)) {
+          lostLanguages.add(t.lang);
+          continue;
+        }
         const trTitle = cleanTitle(t.title);
         insertPageTr.run(newId, t.lang, trTitle, cleanSlug(t.slug, trTitle), JSON.stringify(remapMeta(t.meta)), opts.mode === 'merge' && !opts.keepStatus ? 'draft' : t.status, opts.userId, ts);
       }
-      for (const e of p.elements) {
-        if (!contentTypeKeySchema.safeParse(e.type).success) continue;
-        const fields = ctx.contentTypes.get(e.type)?.fields ?? [];
-        const res = insertEl.run(newId, e.type, e.sorting, JSON.stringify(cleanData(fields, e.data)), e.hidden ? 1 : 0, JSON.stringify(cleanSettings(e.settings)), opts.userId, opts.userId, ts, ts);
-        result.elements++;
-        for (const t of e.translations) if (langs.has(t.lang)) insertElTr.run(Number(res.lastInsertRowid), t.lang, JSON.stringify(cleanData(fields, t.data)), opts.userId, ts);
-      }
+      const ids = insertElements(newId, p.elements);
+      result.elements += ids.size;
+      // Offene Änderungen bleiben offen: Live geht der veröffentlichte Stand, nicht die Arbeitskopie
+      const live = p.status === 'published' && (opts.mode === 'replace' || opts.keepStatus);
+      if (live && p.kind === 'page' && p.liveElements) ctx.versions.importLive(newId, liveSnapshot(p.liveElements, ids, newId), opts.userId);
     }
 
     // 6. Weiterleitungen (nur beim Ersetzen – sonst kollidieren Pfade)
+    let redirectsSkipped = 0;
     if (opts.mode === 'replace') {
       for (const r of bundle.redirects) {
         const toPageId = r.toPageId ? (pageMap.get(r.toPageId) ?? null) : null;
         if (!toPageId && !r.toUrl) continue;
-        if (r.toUrl && !isSafeUrl(r.toUrl)) continue; // unsichere Ziele (z. B. „javascript:“) nicht übernehmen
-        // Ältere Exporte können beides enthalten – wie bisher gewinnt die Adresse
-        ctx.redirects.create({ fromPath: r.fromPath, toPageId: r.toUrl ? null : toPageId, toLang: r.toLang, toUrl: r.toUrl, statusCode: r.statusCode }, true);
-        result.redirects++;
+        // Unsichere Ziele (z. B. „javascript:“) und ungültige Einträge nicht übernehmen – der übrige Import läuft weiter
+        try {
+          if (r.toUrl && !isSafeUrl(r.toUrl)) throw badRequest('Unsicheres Ziel');
+          // Ältere Exporte können beides enthalten – wie bisher gewinnt die Adresse
+          ctx.redirects.create({ fromPath: r.fromPath, toPageId: r.toUrl ? null : toPageId, toLang: r.toLang, toUrl: r.toUrl, statusCode: r.statusCode }, r.auto);
+          result.redirects++;
+        } catch (err) {
+          if (!(err instanceof HttpError)) throw err;
+          redirectsSkipped++;
+        }
       }
     }
+    if (lostLanguages.size) result.warnings.push({ text: 'Übersetzungen in {0} fehlen: Diese Sprache(n) gibt es hier nicht. Lege sie in den Einstellungen an und importiere noch einmal.', args: [[...lostLanguages].sort().join(', ')] });
+    if (lostTypes.size) result.warnings.push({ text: 'Inhalte dieser Inhaltstypen fehlen, weil es sie hier nicht gibt (vielleicht ist eine Extension ausgeschaltet): {0}.', args: [[...lostTypes].sort().slice(0, 20).join(', ')] });
+    if (redirectsSkipped) result.warnings.push({ text: '{0} Weiterleitung(en) hatten ein ungültiges Ziel und wurden ausgelassen.', args: [String(redirectsSkipped)] });
 
     // Übersetzte Adressen, die es schon gibt (z. B. beim Hinzufügen des eigenen Exports): Die importierte Übersetzung weicht aus
     const def = ctx.settings.defaultLanguage();

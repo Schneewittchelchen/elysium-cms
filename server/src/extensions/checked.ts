@@ -13,7 +13,7 @@ import type { ExtensionContext, ExtensionRouteHelpers } from './sdk';
  * Erkannt werden sie an der ersten Zeile. Sie steht im Code selbst, damit sie auch in der heruntergeladenen Datei gilt.
  */
 export const CHECKED_MARK = '// elysium:checked';
-export const isChecked = (code: string): boolean => code.startsWith(CHECKED_MARK);
+export const isChecked = (code: string): boolean => code.replace(/^\ufeff/, '').startsWith(CHECKED_MARK); // manche Editoren setzen beim Speichern ein unsichtbares Zeichen davor
 
 export function plain<T>(value: T): T {
   const json = JSON.stringify(value);
@@ -94,16 +94,30 @@ export function checkedApp(scope: FastifyInstance, helpers: ExtensionRouteHelper
 function plainInput<F extends Fn>(fn: F): F {
   return ((...args: unknown[]) => fn(...args.map((arg) => (Buffer.isBuffer(arg) ? Buffer.from(arg) : plain(arg))))) as F;
 }
+/** Wie `plainInput`, und zurück kommt eine Kopie – nie etwas, womit das CMS selbst weiterarbeitet */
+function copied<F extends Fn>(fn: F): F {
+  return plainInput(((...args: unknown[]) => {
+    const result: unknown = fn(...args);
+    return result instanceof Promise ? result.then((v) => structuredClone(v)) : structuredClone(result);
+  }) as F);
+}
 function plainInputs<T extends object>(api: T): T {
   return Object.fromEntries(
-    Object.entries(api).map(([key, value]) => [key, typeof value === 'function' ? plainInput(value as Fn) : value && typeof value === 'object' ? plainInputs(value as object) : value]),
+    Object.entries(api).map(([key, value]) => [key, typeof value === 'function' ? copied(value as Fn) : value && typeof value === 'object' ? plainInputs(value as object) : value]),
   ) as T;
 }
+
+/** Fürs Protokoll – auch bei `ctx.log.warn({ err }, …)` soll der Grund dastehen */
+const logged = (arg: unknown): unknown => {
+  if (arg instanceof Error) return clean(arg);
+  if (!arg || typeof arg !== 'object' || Array.isArray(arg)) return plain(arg);
+  return Object.fromEntries(Object.entries(arg).map(([k, v]) => [k, v instanceof Error ? clean(v) : plain(v)]));
+};
 
 /** Der Kontext (ctx) für eine geprüfte Extension */
 export function checkedContext(ctx: ExtensionContext): ExtensionContext {
   const { log } = ctx;
-  const level = (name: 'info' | 'warn' | 'error' | 'debug') => (...args: unknown[]) => (log[name] as Fn)(...args.map((arg) => (arg instanceof Error ? clean(arg) : plain(arg))));
+  const level = (name: 'info' | 'warn' | 'error' | 'debug') => (...args: unknown[]) => (log[name] as Fn)(...args.map(logged));
   return Object.defineProperties({} as ExtensionContext, {
     ...Object.getOwnPropertyDescriptors(ctx),
     // Die Prüfung am Code lehnt den Zugriff schon ab – hier gibt es sie zusätzlich gar nicht erst
@@ -116,7 +130,8 @@ export function checkedContext(ctx: ExtensionContext): ExtensionContext {
     transform: { value: (event: string, handler: Fn) => (ctx.transform as Fn)(event, plainInput(handler)), enumerable: true },
     post: { value: plainInput(ctx.post), enumerable: true },
     get: { value: plainInput(ctx.get), enumerable: true },
-    request: { value: plainInput(ctx.request), enumerable: true },
+    // Dienste auf diesem Rechner bleiben für sie gesperrt – die Freigabe könnte das nicht zeigen
+    request: { value: plainInput((url: string, options?: object) => ctx.request(url, { ...options, allowLoopback: false })), enumerable: true },
     mail: { value: plainInputs(ctx.mail), enumerable: true },
     content: { get: () => plainInputs(ctx.content), enumerable: true },
   });

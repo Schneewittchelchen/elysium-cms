@@ -1,4 +1,4 @@
-import { isPlainObject, isSafeUrl } from '../lib/text';
+import { isPlainObject, isSafeUrl, tidyAddress } from '../lib/text';
 
 /**
  * Richtext wird als ProseMirror/TipTap-JSON gespeichert – nie als HTML.
@@ -33,8 +33,9 @@ const MARKS: Record<string, (attrs: Json) => Json | undefined | false> = {
   strike: () => undefined,
   code: () => undefined,
   link: (a) => {
-    if (typeof a.href !== 'string' || !isSafeUrl(a.href)) return false;
-    return { href: a.href.trim(), target: a.target === '_blank' ? '_blank' : null };
+    const href = typeof a.href === 'string' ? tidyAddress(a.href) : '';
+    if (!isSafeUrl(href)) return false;
+    return { href, target: a.target === '_blank' ? '_blank' : null };
   },
 };
 

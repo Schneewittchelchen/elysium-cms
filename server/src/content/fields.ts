@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isPlainObject, isSafeUrl } from '../lib/text';
+import { isPlainObject, isSafeUrl, tidyAddress } from '../lib/text';
 import { invalidFields } from '../lib/errors';
 import { sanitizeRichText, richTextIsEmpty } from './richtext';
 
@@ -265,9 +265,10 @@ function normalizeValue(
         return { type: 'page', pageId: id, newTab } satisfies LinkValue;
       }
       if (v.type === 'url') {
-        if (typeof v.url !== 'string' || /^(mailto:|tel:)?$/i.test(v.url.trim())) return f.required ? fail(REQUIRED, null) : null;
-        if (!isSafeUrl(v.url)) return fail(/^tel:/i.test(v.url) ? 'Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -' : /^mailto:/i.test(v.url) ? 'E-Mail-Adresse ohne Leerzeichen angeben' : 'URL muss mit http(s)://, mailto:, tel: oder / beginnen', null);
-        return { type: 'url', url: v.url.trim(), newTab } satisfies LinkValue;
+        const url = typeof v.url === 'string' ? tidyAddress(v.url) : '';
+        if (/^(mailto:|tel:)?$/i.test(url)) return f.required ? fail(REQUIRED, null) : null;
+        if (!isSafeUrl(url)) return fail(/^tel:/i.test(url) ? 'Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -' : /^mailto:/i.test(url) ? 'E-Mail-Adresse ohne Leerzeichen angeben' : 'URL muss mit http(s)://, mailto:, tel: oder / beginnen', null);
+        return { type: 'url', url, newTab } satisfies LinkValue;
       }
       return fail('Ungültiger Link', null);
     }

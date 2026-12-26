@@ -127,6 +127,12 @@ export class VersionService {
     })();
   }
 
+  /** Import: den mitgebrachten veröffentlichten Stand live schalten – die Arbeitskopie behält ihre offenen Änderungen */
+  importLive(pageId: number, snapshot: PageSnapshot, userId: number | null) {
+    const id = this.insert(pageId, 'publish', snapshot, userId, 'Import');
+    this.db.prepare('UPDATE pages SET live_version_id = ?, content_changed = 1 WHERE id = ?').run(id, pageId);
+  }
+
   /**
    * Veröffentlichte Seiten ohne Live-Version (Bestand vor dieser Funktion, Import, CLI) bekommen ihren
    * aktuellen Stand als erste Version – sonst wäre jede Änderung an ihnen sofort live.

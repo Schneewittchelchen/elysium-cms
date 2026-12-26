@@ -134,7 +134,6 @@
  "Die Anfrage ist ungültig.": "リクエストが無効です。",
  "Die Datei ist zu groß (max. 25 MB).": "ファイルが大きすぎます（最大 25 MB）。",
  "Die Datei ist zu groß (max. 512 MB).": "ファイルが大きすぎます（最大 512 MB）。",
- "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ getrennt – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "ファイル付きでエクスポートするにはファイルが多すぎます（合計 150 MB 超）。ファイルなしでエクスポートし、「uploads」フォルダーを別途コピーしてください。または「設定 → バックアップ」でバックアップを作成してください。すべてが含まれます。",
  "Der Mail-Versand ist nicht eingerichtet.": "メール送信が設定されていません。",
  "Der Mail-Versand ist ausgeschaltet.": "メール送信はオフになっています。",
  "Zu viele Mails in kurzer Zeit – höchstens 60 pro Stunde.": "短時間に送信するメールが多すぎます。1時間あたり最大60通までです。",
@@ -178,5 +177,19 @@
  "Die KI ist nicht eingeschaltet – siehe „Einstellungen → KI“.": "AI が有効になっていません。「設定 → AI」をご覧ください。",
  "Zum Installieren bitte das aktuelle Passwort eingeben.": "インストールするには現在のパスワードを入力してください。",
  "Der Entwurf hat sich geändert, seit du ihn gelesen hast. Sieh ihn dir bitte noch einmal an.": "確認後に下書きが変更されました。もう一度ご確認ください。",
- "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "拡張機能にしてほしいことを 1〜2 文で説明してください。"
+ "Beschreib in ein, zwei Sätzen, was die Extension tun soll.": "拡張機能にしてほしいことを 1〜2 文で説明してください。",
+ "Für einen Export mit Dateien sind es zu viele Dateien (zusammen über 150 MB). Exportiere ohne Dateien und kopiere den Ordner „uploads“ vor dem Import auf den anderen Server – oder lege unter Einstellungen → Sicherungen eine Sicherung an, sie enthält alles.": "ファイルを含むエクスポートには多すぎます（合計 150 MB 超）。ファイルなしでエクスポートし、インポートの前に「uploads」フォルダーを別のサーバーへコピーするか、設定 → バックアップでバックアップを作成してください。すべて含まれます。",
+ "Eine Seite hat schon das Kürzel der neuen Sprache als Adresse. Gib ihr zuerst eine andere Adresse, dann lässt sich die Sprache hinzufügen.": "新しい言語のコードをすでにアドレスとして使っているページがあります。先にそのページのアドレスを変更すると、言語を追加できます。",
+ "Dieser Block wurde inzwischen an anderer Stelle geändert. Kopiere dir, was du brauchst, und öffne ihn neu.": "このブロックはその間に別の場所で変更されました。必要な内容をコピーして、開き直してください。",
+ "Deine Rechte haben sich geändert, während die KI geschrieben hat – nichts gespeichert.": "AI が書いている間に権限が変更されました。何も保存されていません。",
+ "Es gab nichts zu ergänzen – nichts geändert.": "追加するものはありませんでした。何も変更していません。",
+ "{0} Datei(en) fehlen in der Exportdatei und auf diesem Server – wo sie verwendet wurden, ist das Bild jetzt leer.": "{0} 個のファイルがエクスポートファイルにもこのサーバーにもありません。使われていた箇所の画像は空になっています。",
+ "Übersetzungen in {0} fehlen: Diese Sprache(n) gibt es hier nicht. Lege sie in den Einstellungen an und importiere noch einmal.": "{0} の翻訳がありません: この言語はここに設定されていません。設定で追加してから、もう一度インポートしてください。",
+ "Inhalte dieser Inhaltstypen fehlen, weil es sie hier nicht gibt (vielleicht ist eine Extension ausgeschaltet): {0}.": "次のコンテンツタイプはここに存在しないため、内容がありません（拡張機能がオフになっている可能性があります）: {0}。",
+ "{0} Weiterleitung(en) hatten ein ungültiges Ziel und wurden ausgelassen.": "{0} 件のリダイレクトは転送先が無効なため、スキップされました。",
+ "Der Inhaltstyp steht noch auf veröffentlichten Seiten – im Entwurf ist er dort schon entfernt. Veröffentliche diese Seiten neu, dann lässt er sich löschen.": "このコンテンツタイプは公開中のページにまだあります（下書きからはすでに削除済み）。これらのページを再公開すると削除できます。",
+ "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "このコンテンツタイプは他の要素の中でまだ使われています。",
+ "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "このコンテンツタイプは翻訳でまだ使われています。",
+ "Der Inhaltstyp wird noch in Datensätzen verwendet.": "このコンテンツタイプはレコードでまだ使われています。",
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "このコンテンツタイプはグローバルブロックでまだ使われています。"
 }

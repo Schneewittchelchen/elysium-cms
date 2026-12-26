@@ -202,6 +202,7 @@ async function importCmd() {
   const result = await importFromCli(ctx, JSON.parse(fs.readFileSync(opts.file, 'utf8')), opts);
   if (result.backup) console.log(`Vorher gesichert: ${result.backup} (zurückspielen: npm run cli -- restore ${result.backup})`);
   console.log(`Importiert: ${result.pages} Seiten, ${result.elements} Elemente, ${result.media} Dateien, ${result.contentTypes} Inhaltstypen`);
+  for (const { text, args } of result.warnings) console.log(`Achtung: ${text.replace(/\{(\d)\}/g, (_, i) => args[Number(i)] ?? '')}`);
   if (result.translationsMoved) console.log(`${result.translationsMoved} Übersetzung(en) hatten eine schon belegte Adresse – sie haben eine neue bekommen und sind jetzt Entwurf.`);
 }
 

@@ -58,6 +58,7 @@ What protects you:
 
 - The server checks the code before you see it. Code that reaches for files, the database, programs, environment variables or other packages is rejected, and so is code the check cannot follow.
 - You approve exactly the version you read. If the draft has changed since, the server asks you to look again.
+- The check reads the code; it cannot tell how long the code will run. A loop that never ends would block the server until you restart it without the extension.
 - While it runs, an approved extension gets only the data of a request and can answer only with data (JSON). This depends on the first line of the file, `// elysium:checked`; leave it in place.
 - Only administrators can use this, and every installation is recorded in the activity log.
 

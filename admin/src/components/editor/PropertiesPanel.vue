@@ -6,6 +6,7 @@ import ToggleSwitch from '../ToggleSwitch.vue';
 import { errorMessage, fieldErrors, http } from '../../lib/api';
 import { loadPages, pageStore } from '../../lib/stores';
 import { can, session } from '../../lib/session';
+import { useSavedForm } from '../../lib/savedForm';
 import { formatDate, slugify, toast } from '../../lib/ui';
 import type { Page, PageKind } from '../../lib/types';
 
@@ -36,8 +37,9 @@ function toLocal(iso: string | null | undefined) {
 }
 const toIso = (v: string) => (v ? new Date(v).toISOString() : null);
 
-function reset() {
-  Object.assign(form, {
+const { reset, saving: whileSaving } = useSavedForm(
+  form,
+  () => ({
     title: props.page.title,
     slug: props.page.slug,
     kind: props.page.kind,
@@ -49,15 +51,8 @@ function reset() {
     publishAt: toLocal(props.page.publishAt),
     unpublishAt: toLocal(props.page.unpublishAt),
     environments: [...(props.page.environments ?? [])],
-  });
-}
-watch(() => props.page, reset, { immediate: true });
-// Slug wurde außerhalb geändert (z. B. beim Verschieben automatisch eindeutig gemacht) → übernehmen, wenn hier nichts getippt wurde
-watch(
-  () => props.page.slug,
-  (next, prev) => {
-    if (form.slug === prev) form.slug = next;
-  },
+  }),
+  () => dirty.value,
 );
 
 const errors = ref<Record<string, string>>({});
@@ -125,17 +120,19 @@ async function save() {
   saving.value = true;
   errors.value = {};
   try {
-    const page = await http.patch<Page>(`/api/admin/pages/${props.page.id}`, {
-      title: form.title,
-      slug: form.slug,
-      kind: form.kind,
-      hiddenInNav: form.hiddenInNav,
-      ...(form.isHome !== props.page.isHome ? { isHome: form.isHome } : {}),
-      ...(scheduleChanged.value ? { publishAt: toIso(form.publishAt), unpublishAt: toIso(form.unpublishAt) } : {}),
-      ...(environmentsChanged.value ? { environments: form.environments } : {}),
-      meta: { ...props.page.meta, navTitle: form.navTitle, linkUrl: form.linkUrl, linkNewTab: form.linkNewTab },
+    await whileSaving(async () => {
+      const page = await http.patch<Page>(`/api/admin/pages/${props.page.id}`, {
+        title: form.title,
+        slug: form.slug,
+        kind: form.kind,
+        hiddenInNav: form.hiddenInNav,
+        ...(form.isHome !== props.page.isHome ? { isHome: form.isHome } : {}),
+        ...(scheduleChanged.value ? { publishAt: toIso(form.publishAt), unpublishAt: toIso(form.unpublishAt) } : {}),
+        ...(environmentsChanged.value ? { environments: form.environments } : {}),
+        meta: { ...props.page.meta, navTitle: form.navTitle, linkUrl: form.linkUrl, linkNewTab: form.linkNewTab },
+      });
+      emit('saved', page);
     });
-    emit('saved', page);
     await loadPages();
     toast.success('Eigenschaften gespeichert');
   } catch (err) {
@@ -145,6 +142,7 @@ async function save() {
     saving.value = false;
   }
 }
+defineExpose({ save, dirty });
 </script>
 
 <template>

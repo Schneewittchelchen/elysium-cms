@@ -47,7 +47,7 @@ async function toggle() {
   setTimeout(() => {
     window.addEventListener('mousedown', onOutside);
     window.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', close, true);
+    window.addEventListener('scroll', onScroll, true);
   });
 }
 
@@ -55,11 +55,15 @@ function close() {
   open.value = false;
   window.removeEventListener('mousedown', onOutside);
   window.removeEventListener('keydown', onKey);
-  window.removeEventListener('scroll', close, true);
+  window.removeEventListener('scroll', onScroll, true);
 }
 
 function onOutside(e: MouseEvent) {
   if (!menu.value?.contains(e.target as Node) && !trigger.value?.contains(e.target as Node)) close();
+}
+/** Scrollt die Seite, stünde das Menü falsch – Scrollen im Menü selbst (lange Listen) lässt es offen */
+function onScroll(e: Event) {
+  if (!menu.value?.contains(e.target as Node)) close();
 }
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') close();

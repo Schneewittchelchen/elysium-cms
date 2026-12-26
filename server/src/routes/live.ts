@@ -27,8 +27,10 @@ const PUBLIC_EVENTS: Record<string, string> = {
 export async function liveRoutes(app: FastifyInstance, ctx: AppContext) {
   const clients = new Set<{ reply: FastifyReply; ip: string; network: string }>();
 
-  /** War die Seite (jetzt zurückgezogen oder gelöscht) bis eben öffentlich? Termin erreicht und Elternseite sichtbar */
+  /** War die Seite (jetzt zurückgezogen oder gelöscht) bis eben für alle öffentlich? Im Zeitfenster, in jeder Umgebung, Elternseite sichtbar */
   const wasPublic = (page: PageRecord) =>
+    !page.environments.length &&
+    (!page.unpublishAt || Date.parse(page.unpublishAt) > Date.now()) &&
     (!page.publishAt || Date.parse(page.publishAt) <= Date.now()) && (page.parentId === null || ctx.delivery.currentPath(page.parentId) !== null);
 
   ctx.extensions.onAny((event, payload) => {

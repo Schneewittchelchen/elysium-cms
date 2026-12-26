@@ -34,7 +34,7 @@ WAS NICHT GEHT (wird abgelehnt)
 - In eckigen Klammern nur feste Zahlen: liste[0]. Kein x[name], kein { [name]: wert }. Stattdessen liste.at(i), eine Map (map.get(name)), Object.entries(…), Object.fromEntries(…).
 - Zuweisen nur an eigene Variablen und an eigene, mit const x = { … } angelegte Objekte (x.name = …), nicht an übergebene Objekte. Neues Objekt statt Ändern: { ...alt, titel: 'neu' }.
 - Object, Array, JSON, Math, Date, Map … nur direkt benutzen (JSON.parse(…), new Map()), nicht umbenennen. Kein call, apply, bind, freeze.
-- Doppelte Schlüssel im selben Objekt, get/set, Generatoren, Funktionen an Ort und Stelle aufrufen, Endlosschleifen.
+- Doppelte Schlüssel im selben Objekt, get/set, Generatoren, Funktionen an Ort und Stelle aufrufen, Endlosschleifen, große Ganzzahlen (1n), \`**\` in festen Werten, allowLoopback.
 - Die Namen ctx, app, guard, req, reply nur für das, wofür sie hier stehen.
 - Was in on, before und transform ankommt, sind Kopien. before und transform wirken nur über das, was sie zurückgeben.
 - req hat nur body, query und params; reply nur code(…) und send(…). Antworten sind immer JSON: kein HTML, keine Dateien, keine Weiterleitung.

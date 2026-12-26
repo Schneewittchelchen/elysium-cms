@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import {
   PhArrowLeft,
@@ -35,7 +35,7 @@ import { EDITOR_RELOAD, editorActionBusy, loadEditorActions, loadPages, loadType
 import { autoTranslate, canAutoTranslate, rememberLanguage, rememberedLanguage } from '../lib/translate';
 import { can, session } from '../lib/session';
 import { confirmDialog, formatDate, relativeTime, toast } from '../lib/ui';
-import { registerUnsaved } from '../lib/unsaved';
+import { hasUnsaved, registerUnsaved } from '../lib/unsaved';
 import type { Element, Page, PageDetail, PageTranslation } from '../lib/types';
 
 const route = useRoute();
@@ -47,6 +47,11 @@ const elements = ref<Element[]>([]);
 const loading = ref(true);
 const tab = ref<'content' | 'props' | 'seo' | 'versions'>('content');
 const dirtyCount = ref(0);
+/** Einmal geöffnete Reiter bleiben eingehängt: Beim Wechseln geht nichts Getipptes verloren */
+const opened = ref(new Set<string>());
+watch(tab, (t) => opened.value.add(t), { immediate: true });
+/** Zählt hoch, wenn Getipptes verworfen wurde → Formulare frisch aufbauen */
+const formKey = ref(0);
 
 // ---------------------------------------------------------------- Sprachen
 const defaultLang = computed(() => session.languages[0]?.code ?? 'de');
@@ -78,10 +83,11 @@ syncPageWithTree(page, () => void loadTranslation().catch(() => {}));
 
 async function switchLang(code: string) {
   if (code === lang.value) return;
-  if (dirtyCount.value) {
+  if (hasUnsaved()) {
     const ok = await confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Beim Sprachwechsel gehen ungespeicherte Änderungen verloren.', confirmLabel: 'Wechseln', danger: true });
     if (!ok) return;
     dirtyCount.value = 0;
+    formKey.value++;
   }
   translation.value = null;
   translationPath.value = null;
@@ -134,15 +140,19 @@ async function translateWithAi() {
 
 /** Inhalte neu laden (nach Verwerfen/Wiederherstellen) – Karten werden frisch aufgebaut */
 const panelKey = ref(0);
-async function reloadContent() {
+async function reloadContent(keepTyped = false) {
   const detail = await http.get<PageDetail>(`/api/admin/pages/${id.value}`);
   page.value = detail;
   await loadTranslation();
   elements.value = detail.elements;
+  // Karten mit Ungespeichertem behalten es, die übrigen übernehmen den neuen Stand von selbst
+  if (keepTyped && dirtyCount.value) return;
+  dirtyCount.value = 0;
   panelKey.value++;
 }
 
-provide(EDITOR_RELOAD, reloadContent);
+// Nach einer Aktion (z. B. der KI): Was inzwischen woanders getippt wurde, bleibt stehen
+provide(EDITOR_RELOAD, () => reloadContent(true));
 void loadEditorActions();
 
 /** Gespeicherter Inhalt → bei Live-Seiten „Änderungen nicht live“ */
@@ -153,11 +163,18 @@ function onContentChanged() {
   markPageChanged(page.value.id);
 }
 
-// ⌘S / Strg+S speichert alle geänderten Elemente
+// ⌘S / Strg+S speichert alle geänderten Elemente und das Formular, das gerade zu sehen ist
 const elementsPanel = ref<InstanceType<typeof ElementsPanel> | null>(null);
+type FormPanel = { dirty: boolean; save(): Promise<void> };
+const propsForm = ref<FormPanel | null>(null);
+const seoForm = ref<FormPanel | null>(null);
 async function onKey(e: KeyboardEvent) {
   if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's') return;
   e.preventDefault();
+  if (can('pages.edit')) {
+    const form = tab.value === 'props' ? propsForm.value : tab.value === 'seo' ? seoForm.value : null;
+    if (form?.dirty) await form.save(); // meldet selbst, ob es geklappt hat
+  }
   if (!dirtyCount.value || !elementsPanel.value) return;
   const failed = await elementsPanel.value.saveAll();
   if (!failed) toast.success('Gespeichert');
@@ -196,15 +213,9 @@ onMounted(async () => {
 
 // Ungespeichertes zählt auch für die Warnung beim Schließen des Tabs und bei abgelaufener Anmeldung
 onBeforeUnmount(registerUnsaved(() => dirtyCount.value > 0));
-onBeforeRouteLeave(async () => {
-  if (dirtyCount.value === 0) return true;
-  return confirmDialog({
-    title: 'Ungespeicherte Änderungen',
-    message: `${dirtyCount.value} Element(e) haben ungespeicherte Änderungen. Trotzdem verlassen?`,
-    confirmLabel: 'Verlassen',
-    danger: true,
-  });
-});
+onBeforeRouteLeave(async () =>
+  !hasUnsaved() ? true : confirmDialog({ title: 'Ungespeicherte Änderungen', message: 'Trotzdem verlassen?', confirmLabel: 'Verlassen', danger: true }),
+);
 
 function onSaved(updated: Page) {
   if (!page.value) return;
@@ -285,7 +296,7 @@ const kindIcon = computed(() =>
                   :unsaved="dirtyCount"
                   :translating="translating"
                   @updated="onPublished"
-                  @discarded="reloadContent"
+                  @discarded="reloadContent()"
                 />
               </template>
               <span v-else class="badge">Ordner</span>
@@ -382,7 +393,8 @@ const kindIcon = computed(() =>
             <div v-for="i in Math.min(Math.max(elements.length, 1), 6)" :key="i" class="h-[60px] animate-pulse rounded-md bg-sunk" />
           </div>
           <ElementsPanel
-            v-else-if="tab === 'content' && page.kind === 'page'"
+            v-if="!aiTranslating && page.kind === 'page'"
+            v-show="tab === 'content'"
             data-tour="page-content"
             ref="elementsPanel"
             :key="`${lang}-${panelKey}`"
@@ -396,21 +408,22 @@ const kindIcon = computed(() =>
             @dirty="dirtyCount = $event"
             @changed="onContentChanged"
           />
-          <template v-else-if="tab === 'props'">
-            <TranslationPanel
-              v-if="translating"
-              class="pt-3"
-              :page="page"
-              :lang="lang"
-              :lang-name="langName"
-              :translation="translation"
-              :path="translationPath"
-              @saved="onTranslationSaved"
-            />
-            <PropertiesPanel v-else class="pt-3" :page="page" @saved="onSaved" />
-          </template>
-          <SeoPanel v-else-if="tab === 'seo'" class="pt-3" :page="page" @saved="onSaved" />
-          <VersionsPanel v-else-if="tab === 'versions'" class="pt-3" :page-id="page.id" :revision="versionRevision" @restored="onRestored" />
+          <TranslationPanel
+            v-if="translating && opened.has('props')"
+            v-show="tab === 'props'"
+            ref="propsForm"
+            :key="`${lang}-${formKey}`"
+            class="pt-3"
+            :page="page"
+            :lang="lang"
+            :lang-name="langName"
+            :translation="translation"
+            :path="translationPath"
+            @saved="onTranslationSaved"
+          />
+          <PropertiesPanel v-else-if="opened.has('props')" v-show="tab === 'props'" ref="propsForm" :key="formKey" class="pt-3" :page="page" @saved="onSaved" />
+          <SeoPanel v-if="page.kind === 'page' && !translating && opened.has('seo')" v-show="tab === 'seo'" ref="seoForm" :key="formKey" class="pt-3" :page="page" @saved="onSaved" />
+          <VersionsPanel v-if="tab === 'versions'" class="pt-3" :page-id="page.id" :revision="versionRevision" :unsaved="dirtyCount > 0" @restored="onRestored" />
         </div>
       </template>
     </div>
