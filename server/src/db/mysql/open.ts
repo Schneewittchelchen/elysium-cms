@@ -44,15 +44,22 @@ export function parseDatabase(settings: DatabaseSettings): { connection: Connect
   if (secure && net.isIP(host)) {
     throw new Error('ELYSIUM_DATABASE_URL: Bitte den Namen des Datenbankservers statt der IP-Adresse eintragen – nur so lässt sich prüfen, ob das Zertifikat zu ihm gehört. In einem abgeschotteten Netz: ELYSIUM_DATABASE_SSL=off.');
   }
+  const decode = (part: string) => {
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      throw new Error('ELYSIUM_DATABASE_URL: Sonderzeichen in Benutzer oder Passwort bitte umschreiben, % zum Beispiel als %25.');
+    }
+  };
   return {
     label: `mysql://${host}:${port}/${database}`,
     connection: {
       host,
       port,
       database,
-      user: decodeURIComponent(url.username),
-      password: decodeURIComponent(url.password),
-      ...(secure ? { ssl: { rejectUnauthorized: true, verifyIdentity: true, minVersion: 'TLSv1.2', ...(settings.ca ? { ca: fs.readFileSync(settings.ca, 'utf8') } : {}) } } : {}),
+      user: decode(url.username),
+      password: decode(url.password),
+      ...(secure ? { ssl: { rejectUnauthorized: true, verifyIdentity: true, minVersion: 'TLSv1.2', ...(settings.ca ? { ca: fs.readFileSync(settings.ca, 'utf8') } : {}) } } : { allowPublicKeyRetrieval: true }), // ohne TLS braucht MySQL 8 den Schlüssel des Servers, um das Passwort zu verschlüsseln
     },
   };
 }
@@ -69,7 +76,7 @@ export function connectMysql(target: MysqlTarget, role: 'server' | 'tool', patie
     return new MysqlDatabase({ connection, label, dbFile: target.dbFile, role, patience, lockWait });
   } catch (err) {
     const e = err as Error & { reasonCode?: string };
-    if (/HANDSHAKE_|CERT|SSL|TLS|SELF_SIGNED|certificate/i.test(`${e.reasonCode} ${e.message}`)) {
+    if (connection.ssl && /HANDSHAKE_|CERT|SSL|TLS|SELF_SIGNED|certificate/i.test(`${e.reasonCode} ${e.message}`)) {
       e.message += ' – Die Verbindung zum Datenbankserver muss verschlüsselt und sein Zertifikat gültig sein. Eigene Zertifikate: ELYSIUM_DATABASE_CA=/pfad/ca.pem. Nur in einem abgeschotteten Netz: ELYSIUM_DATABASE_SSL=off.';
     }
     throw e;

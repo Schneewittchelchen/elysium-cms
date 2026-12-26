@@ -39,6 +39,20 @@ describe('Adresse der Datenbank', () => {
       expect(message).not.toMatch(/geheim|nutzer/);
     }
   });
+  it('Probelauf eines Updates nimmt nie die echte Datenbank', () => {
+    const before = { ...process.env };
+    Object.assign(process.env, { ELYSIUM_DATABASE_URL: 'mysql://u:p@localhost/cms', ELYSIUM_TRIAL: '1' });
+    try {
+      expect(loadConfig().database).toBeUndefined();
+      delete process.env.ELYSIUM_TRIAL;
+      expect(loadConfig().database).toBeDefined();
+    } finally {
+      process.env = before;
+    }
+  });
+  it('erklärt ein nicht umgeschriebenes % im Passwort', () => {
+    expect(() => parseDatabase({ url: 'mysql://u:100%geheim@db/cms' })).toThrow('%25');
+  });
   it('kommt aus der Umgebung', () => {
     expect(databaseFromEnv({})).toBeUndefined();
     expect(() => databaseFromEnv({ ELYSIUM_DATABASE_URL: 'mysql://a@b/c', ELYSIUM_DATABASE_SSL: 'vielleicht' })).toThrow('ELYSIUM_DATABASE_SSL');
@@ -65,6 +79,24 @@ describe.skipIf(!server)('MySQL/MariaDB', () => {
   const raw = (db: DB) => db as unknown as MysqlDatabase;
   /** Trennt die Verbindung vom Datenbankserver aus */
   const kill = (db: DB) => admin(`KILL ${raw(db).query('SELECT CONNECTION_ID() AS id')[0]!.id}`);
+  /** Benutzer mit Passwort und diesen Rechten – auch @localhost, dort zieht MariaDB sonst einen Benutzer ohne Namen vor */
+  const withUser = (rights: string, run: (t: ReturnType<typeof target>) => void) => {
+    const user = `u${name.slice(-10)}`;
+    const password = crypto.randomBytes(12).toString('hex');
+    const hosts = ['%', 'localhost'];
+    try {
+      for (const host of hosts) {
+        admin(`CREATE USER '${user}'@'${host}' IDENTIFIED BY '${password}'`);
+        admin(`GRANT ${rights} ON ${name}.* TO '${user}'@'${host}'`);
+      }
+      const url = new URL(`${server}/${name}`);
+      url.username = user;
+      url.password = password;
+      run({ ...target(), database: { url: url.href, ssl: 'off' } });
+    } finally {
+      for (const host of hosts) admin(`DROP USER IF EXISTS '${user}'@'${host}'`);
+    }
+  };
   const addPage = (db: DB, title: string) =>
     Number(db.prepare("INSERT INTO pages (title, slug, created_at, updated_at) VALUES (?, ?, '2026', '2026')").run(title, title.toLowerCase()).lastInsertRowid);
   const count = (db: DB) => (db.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n;
@@ -335,6 +367,91 @@ describe.skipIf(!server)('MySQL/MariaDB', () => {
     expect(db.prepare('SELECT AVG(id) AS n FROM (SELECT 1 AS id UNION ALL SELECT 2 UNION ALL SELECT 2) t').get()).toEqual({ n: 5 / 3 });
     expect(db.prepare('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) SELECT COUNT(*) AS c FROM n').get()).toEqual({ c: 5000 });
     expect(() => db.prepare("SELECT substr('hallo', 0, 3)").get()).toThrow('substr');
+  });
+
+  it('vergleicht Zahlen mit Text als Text – 0 findet nicht jede Zeile', () => {
+    const db = open();
+    db.exec('CREATE TABLE ext_n (id INTEGER PRIMARY KEY, token TEXT NOT NULL, n INTEGER, r REAL)');
+    ['abc', 'def', '7xyz', '0'].forEach((t, i) => db.prepare('INSERT INTO ext_n (token, n, r) VALUES (?, ?, ?)').run(t, i + 8, 0.1));
+    const ids = (sql: string, ...args: unknown[]) => (db.prepare(`SELECT id FROM ext_n WHERE ${sql} ORDER BY id`).all(...args) as { id: number }[]).map((r) => r.id);
+    for (const sql of ['token = ?', '? = token', 'token IN (?)', 'token IN (?, ?)', '(token) = (?)', 'lower(token) = ?', "COALESCE(token, '') = ?", 'token IS ?', 'token BETWEEN ? AND ?', "token = COALESCE(?, 'x')"]) {
+      const args = Array(sql.split('?').length - 1).fill(0);
+      expect(ids(sql, ...args), sql).toEqual([4]);
+    }
+    expect(ids('token = :t', { t: 7 })).toEqual([]);
+    expect(ids('token = ?', 0n)).toEqual([4]);
+    // Zahlenspalten rechnen weiter wie gewohnt
+    expect(ids('n = ?', 9)).toEqual([2]);
+    expect(ids('n > ?', 9)).toEqual([3, 4]);
+    expect(ids('n > ?', 9.5)).toEqual([3, 4]);
+    expect(ids('n BETWEEN ? AND ?', 9, 10)).toEqual([2, 3]);
+    expect(ids('r = ?', 0.1)).toEqual([1, 2, 3, 4]);
+    expect(ids('n + ? = ?', 1, 10)).toEqual([2]);
+    expect(ids('? < ?', 9, 10)).toEqual([1, 2, 3, 4]);
+    expect(ids('(SELECT COUNT(*) FROM ext_n x WHERE x.n <= ext_n.n) > ?', 2)).toEqual([3, 4]);
+    expect(db.prepare('UPDATE ext_n SET n = ? WHERE token = ?').run(1, 7).changes).toBe(0);
+    expect(db.prepare('DELETE FROM ext_n WHERE token = ?').run(0).changes).toBe(1);
+  });
+
+  it('verliert nichts, wenn „sqlite_master“ nur im Text steht, und lehnt Wirkungsloses ab', () => {
+    const db = open();
+    db.exec('CREATE TABLE ext_t (id INTEGER PRIMARY KEY, t TEXT)');
+    db.prepare("INSERT INTO ext_t (t) VALUES ('Tabelle sqlite_master lesen')").run();
+    db.exec("INSERT INTO ext_t (t) VALUES ('aus pragma_table_info') -- sqlite_schema");
+    expect(db.prepare('SELECT COUNT(*) AS n FROM ext_t').get()).toEqual({ n: 2 });
+    expect(() => db.prepare('INSERT INTO ext_t (t) SELECT name FROM sqlite_master')).toThrow('nur mit SQLite');
+    expect(() => db.prepare("SELECT name FROM sqlite_master WHERE EXISTS (SELECT 1 FROM ext_t)")).toThrow('zusammen mit anderen');
+    expect(db.prepare("SELECT 1 AS da FROM sqlite_master WHERE type = 'table' AND name = 'ext_t'").get()).toEqual({ da: 1 });
+    for (const bad of ['foreign_keys = OFF', 'foreign_keys(0)', 'user_version = 7']) {
+      expect(() => db.pragma(bad), bad).toThrow('nur mit SQLite');
+      expect(() => db.exec(`PRAGMA ${bad}`), bad).toThrow('nur mit SQLite');
+    }
+    for (const ok of ['foreign_keys = ON', 'busy_timeout = 5000', 'table_info(ext_t)', 'foreign_keys']) expect(() => db.pragma(ok), ok).not.toThrow();
+  });
+
+  it('Groß-/Kleinschreibung: Klammern ändern nichts, Unklares wird abgelehnt', () => {
+    const db = open();
+    db.exec("CREATE TABLE ext_c (id INTEGER PRIMARY KEY, mail TEXT COLLATE NOCASE)");
+    db.prepare('INSERT INTO ext_c (mail) VALUES (?)').run('Kim@example.com');
+    expect(db.prepare('SELECT id FROM ext_c WHERE (mail) = ?').get('kim@EXAMPLE.com')).toEqual({ id: 1 });
+    for (const sql of ["mail BETWEEN 'a' AND 'z'", "NULLIF(mail, 'x') IS NULL", "CASE mail WHEN 'x' THEN 1 END = 1", "(SELECT MAX(mail) FROM ext_c) = 'x'"]) {
+      expect(() => db.prepare(`SELECT id FROM ext_c WHERE ${sql}`), sql).toThrow('nur mit SQLite');
+    }
+  });
+
+  it('Vorgabewerte und Regeln mit Sonderzeichen', () => {
+    const db = open();
+    db.exec("CREATE TABLE ext_d (id INTEGER PRIMARY KEY, a TEXT DEFAULT 'it''s', b TEXT DEFAULT 'C:\\neu', c TEXT DEFAULT 'x\ny', d TEXT CHECK (d LIKE 'a%'))");
+    db.prepare("INSERT INTO ext_d (d) VALUES ('abc')").run();
+    expect(db.prepare('SELECT a, b, c FROM ext_d').get()).toEqual({ a: "it's", b: 'C:\\neu', c: 'x\ny' });
+    expect(() => db.prepare("INSERT INTO ext_d (d) VALUES ('b')").run()).toThrow(expect.objectContaining({ code: 'SQLITE_CONSTRAINT_CHECK' }));
+  });
+
+  it('Anmeldung mit Passwort ohne TLS, auch wenn MySQL sie noch nicht kennt', () => {
+    open();
+    withUser('ALL PRIVILEGES', (t) => {
+      const db = keep(connectMysql(t, 'tool'));
+      expect(db.query('SELECT 1 AS n')).toEqual([{ n: 1 }]);
+    });
+  });
+
+  it('meldet ein falsches Passwort sofort, statt auf die Datenbank zu warten', () => {
+    withUser('ALL PRIVILEGES', (t) => {
+      const started = Date.now();
+      expect(() => openMysql({ ...t, database: { ...t.database, url: t.database.url.replace(/:[^:@/]+@/, ':falsch@') } }, 'server')).toThrow('Access denied');
+      expect(Date.now() - started).toBeLessThan(10_000);
+    });
+  });
+
+  it('gescheiterte Starts häufen keine Kopien an', () => {
+    const db = open();
+    const latest = (db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number }).v;
+    db.prepare('DELETE FROM schema_migrations WHERE version = ?').run(latest);
+    db.close();
+    withUser('SELECT, INSERT, UPDATE, DELETE', (t) => {
+      for (let i = 0; i < 2; i++) expect(() => openMysql(t, 'server')).toThrow();
+      expect(fs.readdirSync(dir).filter((f) => f.includes('.bak.') || f.includes('umbau'))).toEqual([]);
+    });
   });
 
   it('Extensions ändern Tabellen wie gewohnt, auch mit Umbau', () => {

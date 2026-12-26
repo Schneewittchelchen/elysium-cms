@@ -26,7 +26,25 @@ const CODES: Record<number, string> = {
 
 const isDdl = (sql: string) => /^(CREATE|ALTER|DROP)$/i.test(tokenize(sql)[0]?.v ?? '');
 /** Fragen nach dem Schema beantwortet der Zwilling */
-const asksSchema = (sql: string) => /\b(sqlite_master|sqlite_schema|pragma_\w+)\b/i.test(sql) || /^\s*PRAGMA\b/i.test(sql);
+const asksSchema = (sql: string) => {
+  const words = tokenize(sql).filter((t) => t.t === 'word' || t.t === 'name').map((t) => t.v);
+  if (/^PRAGMA$/i.test(words[0] ?? '')) return true;
+  if (!words.some((v) => /^(sqlite_master|sqlite_schema|pragma_\w+)$/i.test(v))) return false;
+  // Der Zwilling enthält keine Zeilen: Schreiben ginge dort spurlos verloren
+  if (!/^(SELECT|WITH)$/i.test(words[0] ?? '') || words.some((v) => /^(INSERT|UPDATE|DELETE)$/i.test(v))) throw new UnsupportedSql('Schreiben mit Blick auf sqlite_master', sql);
+  return true;
+};
+
+/** Wirkt bei MySQL nicht, ändert aber auch kein Ergebnis */
+const HARMLESS = /^(journal_mode|synchronous|busy_timeout|cache_size|temp_store|mmap_size|wal_autocheckpoint|journal_size_limit|optimize|wal_checkpoint)$/i;
+/** Einstellungen, die still nichts täten, ablehnen – sonst löschte etwa ein Umbau mit `foreign_keys = OFF` abhängige Zeilen mit */
+function checkPragma(source: string) {
+  const m = /^\s*(?:PRAGMA\s+)?(?:\w+\.)?(\w+)\s*(?:=\s*|\(\s*)'?(\w+)/i.exec(source);
+  if (!m || HARMLESS.test(m[1]!)) return;
+  const [, name, value] = m as unknown as [string, string, string];
+  if (/^foreign_keys$/i.test(name) ? /^(on|1|true|yes)$/i.test(value) : !source.includes('=')) return;
+  throw new UnsupportedSql(`PRAGMA ${name}`, source);
+}
 
 export interface MysqlOptions {
   connection: ConnectionOptions;
@@ -87,7 +105,7 @@ export class MysqlDatabase implements Sql {
     for (;;) {
       const r = this.bridge.call({ op: 'connect' }, 15_000);
       if (r.info) return r.info;
-      const temporary = r.error?.lost && !/^(ER_ACCESS_DENIED|ER_DBACCESS|ER_BAD_DB|ELYSIUM_|HANDSHAKE_)/.test(r.error.code ?? '') && !/certificate|SSL|TLS/i.test(r.error.message);
+      const temporary = r.error?.lost && !/^(ER_ACCESS_DENIED|ER_DBACCESS|ER_BAD_DB|ELYSIUM_|HANDSHAKE_)/.test(r.error.code ?? '') && !/certificate|SSL|TLS|Access denied/i.test(r.error.message);
       if (!temporary || Date.now() >= until) throw new DatabaseUnavailable(r.error?.message ?? 'keine Antwort', r.error?.code);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
     }
@@ -150,6 +168,7 @@ export class MysqlDatabase implements Sql {
   private rebuild(change: (copy: Database.Database) => void, keep?: string) {
     const file = `${this.opts.dbFile}.umbau`;
     let kept = keep;
+    let copied = false;
     // Jeder Umbau behält seinen eigenen Stand davor – auch wenn eine Kopie von früher daliegt
     for (let i = 2; kept && fs.existsSync(kept); i++) kept = keep!.replace(/\.bak\.sqlite$/, `-${i}.bak.sqlite`);
     // Auch Kopien, die eine Migration neben der Arbeitsdatei anlegt
@@ -160,6 +179,7 @@ export class MysqlDatabase implements Sql {
       this.exportSync(file);
       if (kept) {
         fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
+        copied = true;
         fs.chmodSync(kept, 0o600);
       }
       const copy = new Database(file);
@@ -170,6 +190,10 @@ export class MysqlDatabase implements Sql {
       } finally {
         copy.close();
       }
+    } catch (err) {
+      // Am Inhalt hat sich nichts geändert: Sonst legte jeder weitere Startversuch noch eine volle Kopie ab
+      if (kept && copied && !(err instanceof UnfinishedReplace)) fs.rmSync(kept, { force: true });
+      throw err;
     } finally {
       clean();
     }
@@ -289,6 +313,10 @@ export class MysqlDatabase implements Sql {
   execute(sql: string, args: unknown[]): Reply & { reader: boolean } {
     const { reader, translated } = this.lookup(sql);
     const params = bindParams(args, translated.names);
+    for (const i of translated.compared) {
+      const v = params[i];
+      if (typeof v === 'bigint' || (typeof v === 'number' && Number.isFinite(v))) params[i] = String(v);
+    }
     try {
       const text = translated.sql.replaceAll('__EL_CI__', this.info.insensitive);
       const r = this.send({ op: 'query', sql: text, params, retry: reader && !this.depth && this.held === undefined });
@@ -299,8 +327,18 @@ export class MysqlDatabase implements Sql {
     }
   }
 
+  /** Fragt nur nach dem Schema? Zusammen mit echten Tabellen ginge es nicht: Im Zwilling sind sie leer */
+  private schemaOnly(sql: string): boolean {
+    if (!asksSchema(sql)) return false;
+    checkPragma(/^\s*PRAGMA\b/i.test(sql) ? sql : '');
+    const tokens = tokenize(sql);
+    const names = new Set([...this.schema.keys()].map((t) => t.toLowerCase()));
+    if (tokens.some((t, i) => t.t !== 'string' && names.has(t.v.toLowerCase()) && /^(FROM|JOIN)$/i.test(tokens[i - 1]?.v ?? ''))) throw new UnsupportedSql('sqlite_master zusammen mit anderen Tabellen', sql);
+    return true;
+  }
+
   prepare(sql: string) {
-    if (asksSchema(sql)) return this.twin.prepare(sql);
+    if (this.schemaOnly(sql)) return this.twin.prepare(sql);
     if (isDdl(sql)) return { reader: false, run: () => (this.exec(sql), { changes: 0, lastInsertRowid: 0 }) };
     this.lookup(sql);
     return new Statement(this, sql);
@@ -309,7 +347,7 @@ export class MysqlDatabase implements Sql {
   exec(sql: string) {
     for (const s of splitStatements(sql)) {
       if (isDdl(s)) this.change(s);
-      else if (asksSchema(s)) this.twin.exec(s);
+      else if (this.schemaOnly(s)) this.twin.exec(s);
       else if (/^\s*VACUUM\b/i.test(s)) {
         // VACUUM INTO legt eine Kopie an; aufräumen muss InnoDB nicht
         const file = /^\s*VACUUM\s+INTO\s+'((?:[^']|'')+)'\s*$/i.exec(s)?.[1]?.replaceAll("''", "'");
@@ -321,6 +359,7 @@ export class MysqlDatabase implements Sql {
   }
 
   pragma(source: string, options?: Database.PragmaOptions) {
+    checkPragma(source);
     return this.twin.pragma(source, options);
   }
 

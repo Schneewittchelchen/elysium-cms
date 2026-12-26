@@ -93,7 +93,10 @@ More differences:
 - MySQL and MariaDB cannot undo changes to tables. If you create or change a table inside a transaction, everything before it is saved.
 - Text in a primary key or a unique index can have up to 768 characters.
 - `ON CONFLICT(x) DO UPDATE` is refused if another unique column could conflict as well: MySQL would then change a different row.
-- Pass values in the type of the column. MySQL and MariaDB round `1.5` in an `INTEGER` column to `2`, and find the ID `1` when compared with the text `'1abc'`.
+- Pass values in the type of the column. MySQL and MariaDB round `1.5` in an `INTEGER` column to `2`, and find the ID `1` when compared with the text `'1abc'`. Written directly into the SQL, compare text columns with text (`token = '0'`, not `token = 0`).
+- `PRAGMA foreign_keys = OFF` and other settings that would have no effect are refused. `ALTER TABLE` works as usual, so there is no need to rebuild tables by hand.
+- `ROUND()` and `CAST(… AS INTEGER)` can round halves differently, and `SUBSTR()` with a negative start returns nothing if the text is shorter. Do such calculations in TypeScript.
+- After inserting several rows at once, `lastInsertRowid` is the ID of the first one.
 - `LIKE` ignores case for all letters, not only A–Z: `%ärger%` also finds `ÄRGER`.
 - Use lower-case table names. Some servers store them only that way; Elysium CMS then refuses others.
 - Deleting a row deletes dependent rows at most 15 levels deep.

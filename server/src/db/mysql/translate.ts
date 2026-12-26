@@ -19,6 +19,11 @@ export interface Translated {
   upsert: boolean;
   /** Namen der Parameter (:name, @name, $name) in ihrer Reihenfolge – null bei `?` */
   names: string[] | null;
+  /**
+   * Stellen der Parameter, die mit etwas verglichen werden. Zahlen darin gehen als Text hinüber: MySQL macht sonst aus
+   * jedem Text der Spalte eine Zahl, und `token = 0` fände fast alle Zeilen. Zahlenspalten vergleichen mit '7' wie mit 7.
+   */
+  compared: number[];
   /** ON CONFLICT(target) auf dieser Tabelle, eingefügt werden `columns` – ob MySQL dasselbe täte, prüft `database.ts` */
   conflict?: { table: string; target: string[]; columns: string[] };
 }
@@ -96,7 +101,7 @@ type Node =
   | { k: 'op'; v: string }
   | { k: 'group'; items: Node[] }
   /** Ein Wert: Spalte, Text, Zahl, Parameter, Funktionsaufruf oder Klammer */
-  | { k: 'value'; sql: string; column?: { table: string | null; name: string }; group?: Node[]; fold?: boolean };
+  | { k: 'value'; sql: string; column?: { table: string | null; name: string }; group?: Node[]; fold?: boolean; param?: number; args?: Node[] };
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
@@ -124,6 +129,8 @@ export function translate(sql: string, columns: Columns): Translated {
   const names: string[] = [];
   let positional = false;
   let derived = 0;
+  let params = 0;
+  const compared = new Set<number>();
 
   // Verwendete Tabellen samt Kurznamen – um NOCASE-Spalten zu erkennen
   const used = new Map<string, Map<string, boolean>>();
@@ -173,7 +180,7 @@ export function translate(sql: string, columns: Columns): Translated {
         if (t.v === '?') positional = true;
         else if (/^\?\d/.test(t.v)) no('nummerierte Parameter');
         else names.push(t.v.slice(1));
-        items.push({ k: 'value', sql: '?' });
+        items.push({ k: 'value', sql: '?', param: params++ });
       } else if (t.t === 'name') items.push({ k: 'word', v: t.v, up: '' });
       else items.push({ k: 'word', v: t.v, up: KEYWORDS.has(t.v.toUpperCase()) ? t.v.toUpperCase() : '' });
     }
@@ -196,10 +203,12 @@ export function translate(sql: string, columns: Columns): Translated {
     const args = () => commas(items).map((a) => render(a));
     const one = () => (commas(items).length === 1 ? render(items) : no(`${name} mit mehreren Werten`));
     if (kw(items[0], 'DISTINCT') && ['COUNT', 'SUM'].includes(up)) return `${up}(${render(items)})`;
+    if (up === 'NULLIF' && commas(items).some((a) => values(a).length === 1 && nocase(values(a)[0]))) return no('NULLIF ohne Groß-/Kleinschreibung');
     if (SAME.has(up)) return `${up}(${args().join(', ')})`;
     switch (up) {
       case 'MAX':
       case 'MIN':
+        if (commas(items).some((a) => values(a).length === 1 && nocase(values(a)[0]))) return no(`${up} ohne Groß-/Kleinschreibung`);
         return commas(items).length === 1 ? `${up}(${render(items)})` : `${up === 'MAX' ? 'GREATEST' : 'LEAST'}(${args().join(', ')})`;
       case 'AVG':
         // Sonst rundet MySQL auf vier Stellen
@@ -250,7 +259,7 @@ export function translate(sql: string, columns: Columns): Translated {
           } else no('unvollständiger Name');
           i += 2;
         } else if (next?.k === 'group' && !afterInto) {
-          out.push({ k: 'value', sql: call(n.v, next.items) });
+          out.push({ k: 'value', sql: call(n.v, next.items), args: next.items });
           i++;
         } else if (next?.k === 'group') {
           out.push({ k: 'value', sql: `${quote(n.v)} (${commas(next.items).map((c) => (c.length === 1 && c[0]!.k === 'word' ? quote(c[0]!.v) : no('Spaltenliste'))).join(', ')})` });
@@ -270,7 +279,11 @@ export function translate(sql: string, columns: Columns): Translated {
         const isIn = kw(prev, 'IN');
         if (kw(prev, 'VALUES') || (op(prev, ',') && inValues)) out.push({ k: 'value', sql: `(${render(n.items)})` });
         else if (kw(n.items[0], 'SELECT', 'WITH')) out.push({ k: 'value', sql: subquery(n.items, isIn), group: n.items });
-        else out.push({ k: 'value', sql: `(${render(n.items)})`, group: n.items });
+        else {
+          // (email) = ? vergleicht wie email = ?
+          const inner = !isIn && !kw(prev, 'USING') ? values(n.items) : [];
+          out.push(inner.length === 1 && nocase(inner[0]) ? inner[0]! : { k: 'value', sql: `(${render(n.items)})`, group: n.items });
+        }
       } else out.push(n);
     }
     return out;
@@ -285,6 +298,37 @@ export function translate(sql: string, columns: Columns): Translated {
   };
   const nocase = (n: Node | undefined) => n?.k === 'value' && (n.fold === true || (n.fold !== false && !!n.column && isNocase(n.column.table, n.column.name)));
 
+  /** Parameter auf dieser Seite eines Vergleichs – null, wenn dort noch etwas anderes steht */
+  const onlyParams = (n: Node | undefined): number[] | null => {
+    if (n?.k !== 'value') return null;
+    if (n.param !== undefined) return [n.param];
+    if (!n.group || kw(n.group[0], 'SELECT', 'WITH')) return null;
+    const all = commas(n.group).map((part) => (part.length === 1 ? onlyParams(part[0]) : null));
+    return all.every((x) => x !== null) ? all.flat() : null;
+  };
+  const paramsIn = (n: Node | undefined): number[] => {
+    if (n?.k === 'value' && n.param !== undefined) return [n.param];
+    // Auch in Funktionen (COALESCE(?, 'x')) – aber nicht in Unterabfragen, dort zählt deren eigener Vergleich
+    const inner = n?.k === 'value' ? (n.group ?? n.args) : n?.k === 'group' ? n.items : undefined;
+    return inner && !kw(inner[0], 'SELECT', 'WITH') ? inner.flatMap(paramsIn) : [];
+  };
+  const noteCompared = (list: Node[]) => {
+    list.forEach((n, i) => {
+      if (n.k !== 'value') return;
+      let at = i + 1;
+      if (kw(list[at], 'NOT')) at++;
+      let sides: (Node | undefined)[];
+      if (op(list[at], '=', '==', '<>', '!=', '<', '>', '<=', '>=') && !assigning(list, i)) sides = [n, list[at + 1]];
+      else if (kw(list[at], 'IN')) sides = [n, list[at + 1]];
+      else if (kw(list[at], 'IS')) sides = [n, list[kw(list[at + 1], 'NOT') ? at + 2 : at + 1]];
+      else if (kw(list[at], 'BETWEEN')) sides = [n, list[at + 1], list[at + 3]];
+      else return;
+      // Zwei Parameter miteinander bleiben Zahlen: Als Text wäre 10 kleiner als 9
+      if (sides.every((s) => onlyParams(s) !== null)) return;
+      for (const s of sides) for (const p of paramsIn(s)) compared.add(p);
+    });
+  };
+
   const render = (raw: Node[]): string => {
     const list = values(raw);
     // COLLATE gehört zum Wert davor
@@ -298,6 +342,7 @@ export function translate(sql: string, columns: Columns): Translated {
       list.splice(i, 2);
       i--;
     }
+    noteCompared(list);
     const out: string[] = [];
     let ordering = false;
     const joined = (n: Node | undefined) => op(n, '||', '+', '-', '*', '/', '%', '->', '->>');
@@ -317,6 +362,8 @@ export function translate(sql: string, columns: Columns): Translated {
         const other = isNot ? list[i + 3] : right;
         const insensitive = nocase(n) || ((compare || isOp) && nocase(other));
 
+        if ((kw(next, 'BETWEEN') || (kw(next, 'NOT') && kw(after, 'BETWEEN'))) && nocase(n)) return no('BETWEEN ohne Groß-/Kleinschreibung');
+        if (kw(list[i - 1], 'CASE') && nocase(n)) return no('CASE ohne Groß-/Kleinschreibung');
         if (kw(operator, 'LIKE')) {
           if (right?.k !== 'value') return no('LIKE');
           let end = i + (negated ? 3 : 2);
@@ -466,14 +513,15 @@ export function translate(sql: string, columns: Columns): Translated {
         upsertAt = 0;
         inValues = false;
         tail = ` ON DUPLICATE KEY UPDATE ${render(set)}`;
-        return { sql: head + tail, ignoreDuplicate, upsert, names: names.length ? names : null, ...(onConflict ? { conflict: onConflict } : {}) };
+        return { sql: head + tail, ignoreDuplicate, upsert, names: names.length ? names : null, compared: [...compared], ...(onConflict ? { conflict: onConflict } : {}) };
       }
     }
     if (ignoreDuplicate && !(inValues && items.filter((n) => n.k === 'group').length <= 2)) no('INSERT OR IGNORE nur mit einer einzelnen Zeile');
   } else if (!kw(first, 'SELECT', 'WITH')) no('Art der Anweisung');
 
   if (names.length && positional) no('benannte und unbenannte Parameter gemischt');
-  return { sql: render(items), ignoreDuplicate, upsert, names: names.length ? names : null, ...(onConflict ? { conflict: onConflict } : {}) };
+  const text = render(items);
+  return { sql: text, ignoreDuplicate, upsert, names: names.length ? names : null, compared: [...compared], ...(onConflict ? { conflict: onConflict } : {}) };
 }
 
 /** Übersetzt einen einzelnen Ausdruck (CHECK-Bedingung) */

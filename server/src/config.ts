@@ -143,7 +143,8 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     dataDir,
     // Bestehende Installationen von „Mediend“ behalten ihre Datenbank
     dbFile: databaseFile(dataDir),
-    database: databaseFromEnv(env),
+    // Probelauf eines Updates: immer die SQLite-Kopie – Versionen vor 0.10 reichen die Adresse der echten Datenbank durch
+    database: env.ELYSIUM_TRIAL === '1' ? undefined : databaseFromEnv(env),
     uploadsDir: path.join(dataDir, 'uploads'),
     extensionsDir: path.resolve(env.ELYSIUM_EXTENSIONS_DIR ?? path.join(ROOT_DIR, 'extensions')),
     adminDistDir: path.join(ROOT_DIR, 'admin', 'dist'),

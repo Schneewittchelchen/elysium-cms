@@ -160,13 +160,16 @@ export const columnsOf = (schema: Schema): Columns => new Map([...schema].map(([
 export const schemaSql = (twin: Database.Database): string[] =>
   (twin.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type = 'table' DESC, rowid").all() as { sql: string }[]).map((r) => r.sql);
 
-function columnSql(c: Column): string[] {
+/** MySQL 8 speichert Texte in Vorgaben und Prüfungen mit \-Schreibweise und liest sie unter NO_BACKSLASH_ESCAPES falsch zurück – als Bytes bleiben sie, wie sie sind */
+const bytes = (sql: string, server: ServerInfo) => (server.mariadb ? sql : sql.replace(/'((?:[^']|'')*)'/g, (all, v: string) => (/['\\\x00-\x1f]/.test(v) ? `CONVERT(UNHEX('${Buffer.from(v.replaceAll("''", "'"), 'utf8').toString('hex')}') USING utf8mb4)` : all)));
+
+function columnSql(c: Column, server: ServerInfo): string[] {
   const parts = [quote(c.name), c.type];
   if (c.notNull) parts.push('NOT NULL');
   if (c.auto) parts.push('AUTO_INCREMENT');
   if (c.default !== null) {
     if (!/^(?:[+-]?\d+(?:\.\d+)?|'(?:[^']|'')*'|NULL|CURRENT_TIMESTAMP|CURRENT_DATE|CURRENT_TIME)$/i.test(c.default)) throw new UnsupportedSql('Vorgabewert', `${c.name} DEFAULT ${c.default}`);
-    parts.push(`DEFAULT (${c.default})`);
+    parts.push(`DEFAULT (${bytes(c.default, server)})`);
   }
   const out = [parts.join(' ')];
   if (c.nocase) out.push(`${quote(c.name + FOLDED)} ${c.type === 'LONGTEXT' ? 'LONGTEXT' : c.type} GENERATED ALWAYS AS (${fold(quote(c.name))}) STORED INVISIBLE`);
@@ -188,11 +191,11 @@ const foreignKeySql = (fk: ForeignKey, name: string, prefix: string) =>
 /** `prefix`: für den Aufbau neben den bisherigen Tabellen. `tag` macht die Namen der Regeln in der Datenbank eindeutig. */
 export function createTableSql(t: Table, server: ServerInfo, columns: Columns, tag: string, prefix = '', nextId = 1): string {
   if ((prefix + t.name).length > 64) throw new UnsupportedSql('Tabellenname zu lang', t.name);
-  const parts = t.columns.flatMap(columnSql);
+  const parts = t.columns.flatMap((c) => columnSql(c, server));
   if (t.primaryKey.length) parts.push(`PRIMARY KEY (${list(t.primaryKey)})`);
   for (const ix of t.indexes) parts.push(indexSql(t, ix));
   t.foreignKeys.forEach((fk, i) => parts.push(foreignKeySql(fk, `fk_${tag}_${i}`, prefix)));
-  t.checks.forEach((check, i) => parts.push(`CONSTRAINT "ck_${tag}_${i}" CHECK (${translateExpression(check, columns)})`));
+  t.checks.forEach((check, i) => parts.push(`CONSTRAINT "ck_${tag}_${i}" CHECK (${bytes(translateExpression(check, columns), server).replaceAll('__EL_CI__', server.insensitive)})`));
   return `CREATE TABLE ${quote(prefix + t.name)} (${parts.join(', ')}) ENGINE=InnoDB ROW_FORMAT=DYNAMIC${nextId > 1 ? ` AUTO_INCREMENT=${nextId}` : ''} DEFAULT CHARACTER SET utf8mb4 COLLATE ${server.binary}`;
 }
 
@@ -217,7 +220,7 @@ export function changeSql(before: Schema, after: Schema, server: ServerInfo, tag
     if (oldKeys.some((f) => !t.foreignKeys.some((g) => JSON.stringify(g) === f))) return null;
     const changes: string[] = [];
     for (const ix of old.indexes) if (!t.indexes.some((x) => JSON.stringify(x) === JSON.stringify(ix))) changes.push(`DROP KEY ${quote(ix.name.slice(0, 64))}`);
-    for (const c of t.columns.slice(old.columns.length)) for (const sql of columnSql(c)) changes.push(`ADD COLUMN ${sql}`);
+    for (const c of t.columns.slice(old.columns.length)) for (const sql of columnSql(c, server)) changes.push(`ADD COLUMN ${sql}`);
     for (const ix of t.indexes) if (!old.indexes.some((x) => JSON.stringify(x) === JSON.stringify(ix))) changes.push(`ADD ${indexSql(t, ix)}`);
     const id = tag();
     t.foreignKeys.filter((f) => !oldKeys.includes(JSON.stringify(f))).forEach((fk, i) => changes.push(`ADD ${foreignKeySql(fk, `fk_${id}_${i}`, '')}`));

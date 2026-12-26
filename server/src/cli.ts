@@ -224,7 +224,7 @@ function status() {
   ───────────────────────────────
   Installiert   ${installed ? 'ja' : 'nein'}
   Website       ${installed ? ctx.settings.site().name : '–'}
-  Datenbank     ${config.dbFile}
+  Datenbank     ${ctx.db.name}
   Seiten        ${count('SELECT COUNT(*) AS c FROM pages')}
   Benutzer      ${count('SELECT COUNT(*) AS c FROM users')}
   Port          ${config.port}
