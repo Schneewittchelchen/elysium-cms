@@ -118,7 +118,7 @@ describe('AUTH-1: Tokens nach Passwortwechsel und Zurücksetzen', () => {
       .prepare("INSERT INTO passkeys (user_id, credential_id, public_key, alg, rp_id, name, created_at) VALUES (?, 'cred-x', 'key', -7, 'localhost', 'Fremd', ?)")
       .run(victim.id, new Date().toISOString());
     const pk = (t.ctx.db.prepare('SELECT id FROM passkeys WHERE user_id = ?').get(victim.id) as { id: number }).id;
-    const removed = await api('DELETE', `/api/auth/passkeys/${pk}`, undefined, victim.cookie);
+    const removed = await api('DELETE', `/api/auth/passkeys/${pk}`, { currentPassword: PW }, victim.cookie);
     expect(removed.statusCode, removed.body).toBe(200);
     expect(removed.json().revokedTokens).toBe(1);
     expect(await agentWorks(agent2)).toBe(false);
