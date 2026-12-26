@@ -31,7 +31,7 @@ export const MAX_RECIPIENT_FIELDS = 100;
  * viele Besucher hinter einer Adresse (Büro, WLAN einer Veranstaltung), aber weit unter dem Limit je Formular, damit
  * ein einzelner Absender kein Formular für alle anderen sperren kann.
  */
-export const LIMITS = { perFormHour: 100, allHour: 500, keep: 5000, floodDay: 200, keepSpam: 500, perVisitorMinute: 6, perVisitorHour: 20 } as const;
+export const LIMITS = { perFormHour: 100, allHour: 500, keep: 5000, floodDay: 200, keepSpam: 500, perVisitorMinute: 6, perVisitorHour: 20, perLineHour: 60 } as const;
 /** So viele Einsendungen zeigt eine Seite der Liste */
 export const PAGE_SIZE = 50;
 /** Sieht nach Werbung aus: Links als HTML oder BBCode – oder drei und mehr Links in einer Einsendung */

@@ -1004,7 +1004,6 @@
  "Seiten geprüft": "Páginas comprobadas",
  "Seiten je Besuch": "Páginas por visita",
  "Seiten live": "Páginas en vivo",
- "Seiten mit festem Termin („online ab“) bleiben, wie sie sind.": "Las páginas con fecha fija («en línea desde») se quedan como están.",
  "Seiten ·": "Páginas ·",
  "Seiten-Assistent und Hilfs-Assistent (Extension)": "Asistente de páginas y Asistente de ayuda (extensión)",
  "Seiten-Assistent, Hilfs-Assistent sowie „Mit KI füllen“ und „Mit KI übersetzen“ im Editor.": "Asistente de páginas, Asistente de ayuda, además de “Rellenar con IA” y “Traducir con IA” en el editor.",
@@ -2001,5 +2000,9 @@
  "Passkey entfernen": "Eliminar passkey",
  "Trotzdem schließen?": "¿Cerrar de todos modos?",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Escribe la dirección de correo sin espacios",
- "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Número de teléfono: solo cifras, +, espacios, paréntesis, / y -"
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Número de teléfono: solo cifras, +, espacios, paréntesis, / y -",
+ "Seiten mit festem Termin („online ab“ oder in einer geplanten Veröffentlichung) bleiben, wie sie sind.": "Las páginas con fecha fija («en línea desde» o en una publicación programada) se quedan como están.",
+ "Standardsprache wechseln?": "¿Cambiar el idioma predeterminado?",
+ "Titel, Adressen und Texte aller Seiten gelten danach als {0}, obwohl sie auf {1} geschrieben sind. Vorhandene Übersetzungen auf {2} werden nicht mehr angezeigt.": "Los títulos, las direcciones y los textos de todas las páginas se considerarán entonces en {0}, aunque están escritos en {1}. Las traducciones existentes en {2} dejarán de mostrarse.",
+ "Trotzdem wechseln": "Cambiar de todos modos"
 }

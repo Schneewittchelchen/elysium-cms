@@ -240,14 +240,17 @@ export class DeliveryService {
   /**
    * Alle Pfade aller Sprachen unabhängig vom Status – Grundlage für automatische Weiterleitungen. Mit `onlyPublic` nur
    * die Pfade, unter denen Besucher eine Seite gerade erreichen: Nur für sie lohnt eine Weiterleitung, und die Adresse
-   * eines Entwurfs (oft ein Arbeitstitel) gehört nicht in die öffentliche Liste.
+   * eines Entwurfs (oft ein Arbeitstitel) gehört nicht in die öffentliche Liste. `publishedTranslations`: alle Seiten,
+   * aber mit den Adressen, die in jeder Sprache gelten – ein Übersetzungs-Entwurf ändert keine öffentliche Adresse.
    */
-  pathIndex(opts: { onlyPublic?: boolean } = {}): Map<string, Map<number, string>> {
+  pathIndex(opts: { onlyPublic?: boolean; publishedTranslations?: boolean } = {}): Map<string, Map<number, string>> {
     const { codes, default: def } = this.languages();
     const pages = this.pages.all();
     const out = new Map<string, Map<number, string>>();
     for (const lang of codes) {
-      const paths = this.translations.paths(lang, lang === def, () => true, pages);
+      // Wie Besucher sie sehen: Eine Übersetzung im Entwurf hat noch keine Adresse, dort gilt die der Standardsprache
+      const usable = opts.onlyPublic || opts.publishedTranslations ? (t: PageTranslation) => t.status === 'published' : () => true;
+      const paths = this.translations.paths(lang, lang === def, usable, pages);
       if (opts.onlyPublic) {
         const visible = this.snapshot(false, lang).visible;
         for (const id of [...paths.keys()]) if (!visible.has(id)) paths.delete(id);

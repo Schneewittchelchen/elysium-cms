@@ -191,5 +191,15 @@
  "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "The content type is still used inside other elements.",
  "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "The content type is still used in translations.",
  "Der Inhaltstyp wird noch in Datensätzen verwendet.": "The content type is still used in records.",
- "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "The content type is still used in global blocks."
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "The content type is still used in global blocks.",
+ "Die URL ist zu lang": "The URL is too long",
+ "Die Aufgaben dieser Extension startet nur, wer auf alle Seiten zugreifen darf.": "Only people with access to all pages can start this extension’s tasks.",
+ "Die Einstellungen dieser Extension ändert nur, wer auf alle Seiten zugreifen darf.": "Only people with access to all pages can change this extension’s settings.",
+ "Die Standardsprache der Datei ist {0}, hier ist es {1}: Titel und Texte aus {0} stehen jetzt als {1} da. Stell in den Einstellungen dieselbe Standardsprache ein und importiere noch einmal.": "The file’s default language is {0}, here it is {1}: titles and texts in {0} now count as {1}. Set the same default language in the settings and import again.",
+ "Diese Felder gibt es hier nicht, ihre Inhalte fehlen: {0}.": "These fields don’t exist here, their content is missing: {0}.",
+ "In diesen Feldern passten Inhalte nicht zu den Regeln dieser Website und sind jetzt leer: {0}.": "In these fields, content didn’t fit this website’s rules and is now empty: {0}.",
+ "Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs.": "This release contains pages outside your area.",
+ "Du hast diese Übersetzung inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.": "You have since saved this translation elsewhere (e.g. in another tab). Load the new version or overwrite it deliberately.",
+ "Gerade laufen schon mehrere KI-Anfragen. Bitte in einem Moment noch einmal versuchen.": "Several AI requests are already running. Please try again in a moment.",
+ "Die vorherige Version passt nicht mehr zur installierten Node.js-Version. Es wurde nichts verändert.": "The previous version no longer fits the installed Node.js version. Nothing was changed."
 }

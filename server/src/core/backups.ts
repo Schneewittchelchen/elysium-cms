@@ -231,8 +231,13 @@ export function restoreBackup(p: Paths, name: string): { pages: number; filesRes
   const from = path.join(dir, 'uploads');
   for (const file of fs.existsSync(from) ? fs.readdirSync(from) : []) {
     const target = path.join(p.uploadsDir, file);
-    if (fs.existsSync(target)) continue;
-    fs.copyFileSync(path.join(from, file), target);
+    // Kleiner als in der Sicherung: Rest eines abgebrochenen Zurückspielens
+    const there = fs.statSync(target, { throwIfNoEntry: false });
+    if (there && !(there.isFile() && there.size < fs.statSync(path.join(from, file)).size)) continue;
+    // Erst fertig kopieren, dann einsetzen – sonst gälte nach einem Abbruch die halbe Datei als vorhanden
+    const part = `${target}.teil`;
+    fs.copyFileSync(path.join(from, file), part);
+    fs.renameSync(part, target);
     filesRestored++;
   }
   // Zwischengespeicherte Bildgrößen passen womöglich nicht mehr (Fokuspunkt, Bild) – sie entstehen neu

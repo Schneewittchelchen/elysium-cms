@@ -23,17 +23,24 @@ import { FRONTEND_FRAMEWORKS, type SiteSettings } from '../lib/types';
 const form = ref<SiteSettings | null>(null);
 const origins = ref('');
 const original = ref('');
+/** Die gespeicherte Standardsprache – die erste der Liste */
+const savedDefault = ref<{ code: string; name: string } | null>(null);
 const errors = ref<Record<string, string>>({});
 const saving = ref(false);
 
 const snapshot = () => JSON.stringify({ ...form.value, corsOrigins: origins.value });
+/** Den geladenen bzw. gespeicherten Stand merken */
+function remember() {
+  original.value = snapshot();
+  savedDefault.value = form.value?.languages[0] ? { ...form.value.languages[0] } : null;
+}
 
 onMounted(async () => {
   if (!pageStore.loaded) loadPages().catch(() => null);
   try {
     form.value = await http.get<SiteSettings>('/api/admin/settings');
     origins.value = form.value.corsOrigins.join('\n');
-    original.value = snapshot();
+    remember();
   } catch (err) {
     toast.error(errorMessage(err));
   }
@@ -143,6 +150,18 @@ function originsFromFrontends() {
 
 async function save() {
   if (!form.value) return;
+  // Alle vorhandenen Texte gehören zur ersten Sprache der Liste – sie zu tauschen übersetzt nichts
+  const before = savedDefault.value;
+  const next = form.value.languages[0];
+  if (before && next && next.code !== before.code) {
+    const ok = await confirmDialog({
+      title: 'Standardsprache wechseln?',
+      message: `Titel, Adressen und Texte aller Seiten gelten danach als ${next.name}, obwohl sie auf ${before.name} geschrieben sind. Vorhandene Übersetzungen auf ${next.name} werden nicht mehr angezeigt.`,
+      confirmLabel: 'Trotzdem wechseln',
+      danger: true,
+    });
+    if (!ok) return;
+  }
   saving.value = true;
   errors.value = {};
   try {
@@ -153,7 +172,7 @@ async function save() {
     };
     form.value = await http.put<SiteSettings>('/api/admin/settings', body);
     origins.value = form.value.corsOrigins.join('\n');
-    original.value = snapshot();
+    remember();
     await loadSite();
     toast.success('Einstellungen gespeichert');
   } catch (err) {

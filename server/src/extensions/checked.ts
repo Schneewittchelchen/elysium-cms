@@ -36,12 +36,19 @@ export function plainResult<F extends Fn>(fn: F): F {
     }
   }) as F;
 }
+const MAX_PARTS = 5_000;
 /** Alle Funktionen einer Anmeldung (view, run, actions …) – auch verschachtelte */
 export function plainResults<T>(definition: T): T {
-  if (typeof definition === 'function') return plainResult(definition as unknown as Fn) as unknown as T;
-  if (Array.isArray(definition)) return definition.map(plainResults) as unknown as T;
-  if (definition && typeof definition === 'object') return Object.fromEntries(Object.entries(definition).map(([k, v]) => [k, plainResults(v)])) as T;
-  return definition;
+  // Dasselbe Objekt an vielen Stellen vervielfacht sich beim Kopieren – ohne Grenze stünde der Server beim Start
+  let left = MAX_PARTS;
+  const copy = (value: unknown): unknown => {
+    if (typeof value === 'function') return plainResult(value as Fn);
+    if (!value || typeof value !== 'object') return value;
+    if (--left < 0) throw new Error('Die Angaben der Extension sind zu umfangreich oder verweisen auf sich selbst.');
+    if (Array.isArray(value)) return value.map(copy);
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, copy(v)]));
+  };
+  return copy(definition) as T;
 }
 
 type Facade = Pick<FastifyRequest, 'body' | 'query' | 'params'>;

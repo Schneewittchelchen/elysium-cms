@@ -232,13 +232,13 @@ function applyRichText(target: Record<string, unknown>, key: string, path: strin
 }
 
 /** Jemand anderes hat inzwischen gespeichert: dessen Fassung + Name */
-const conflict = ref<{ element: Element; editor: string | null; self: boolean } | null>(null);
+const conflict = ref<{ element?: Element; translation?: Record<string, unknown>; editor: string | null; self: boolean } | null>(null);
 
 /** Hat inzwischen jemand anderes gespeichert? Dann beide Fassungen zur Wahl stellen */
 function noteConflict(err: unknown): err is ApiError {
   if (!(err instanceof ApiError) || err.status !== 409) return false;
-  const d = err.details as { element?: Element; editor?: string | null; self?: boolean } | undefined;
-  if (d?.element) conflict.value = { element: d.element, editor: d.editor ?? null, self: !!d.self };
+  const d = err.details as { element?: Element; translation?: Record<string, unknown>; editor?: string | null; self?: boolean } | undefined;
+  if (d?.element || d?.translation) conflict.value = { element: d.element, translation: d.translation, editor: d.editor ?? null, self: !!d.self };
   open.value = true;
   return true;
 }
@@ -253,7 +253,12 @@ async function save(quiet = false, force = false): Promise<boolean> {
   const sentSettings = JSON.stringify(draftSettings.value);
   try {
     if (translating.value) {
-      const res = await http.put<{ data: Record<string, unknown> }>(`/api/admin/elements/${props.element.id}/translations/${props.lang}`, { data: draft.value });
+      const res = await http.put<{ data: Record<string, unknown> }>(`/api/admin/elements/${props.element.id}/translations/${props.lang}`, {
+        data: draft.value,
+        // Konflikterkennung: auf dieser Fassung beruht die Bearbeitung
+        ...(force ? {} : { base: props.translation ?? null }),
+      });
+      conflict.value = null;
       if (JSON.stringify(draft.value) === sent) draft.value = clone(res.data);
       emit('translated', res.data);
       if (!quiet) toast.success(`${props.type?.name ?? 'Element'} (${props.langName ?? props.lang}) gespeichert`);
@@ -375,8 +380,13 @@ async function removeTranslation() {
 /** Konflikt: die Fassung der anderen Person übernehmen (eigene Änderungen verwerfen) */
 function takeTheirs() {
   if (!conflict.value) return;
-  const theirs = conflict.value.element;
+  const { element: theirs, translation } = conflict.value;
   conflict.value = null;
+  if (translation) {
+    emit('translated', translation);
+    draft.value = clone(translation);
+  }
+  if (!theirs) return;
   emit('saved', theirs);
   draft.value = clone(theirs.data);
   draftSettings.value = clone(theirs.settings ?? {});

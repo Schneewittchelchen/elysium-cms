@@ -20,11 +20,11 @@ let conn = null;
 /** Die vorige Verbindung: Ihre Sitzung kann auf dem Datenbankserver noch leben und Sperren halten */
 let previous = null;
 /** Zählt jede neue Verbindung: Eine Transaktion gilt nur auf der, auf der sie begonnen hat */
-let session = 0;
+let session = workerData.session ?? 0;
 let info = null;
 let connecting = null;
 let failure = null;
-let lock = null;
+let lock = workerData.lock ?? null;
 let closed = false;
 /** Eine Nachricht ist in Arbeit */
 let busy = false;
@@ -96,14 +96,27 @@ async function open() {
     maxPreparedStatements: 500,
   });
   // mysql2 lässt nach destroy() laufende Abfragen ohne Antwort – deshalb wartet alles auch auf das Ende der Verbindung
-  let fail;
-  const lost = new Promise((_, reject) => (fail = reject));
-  lost.catch(() => {});
+  // (kein Promise.race mit einem gemeinsamen Versprechen: Es hielte jede Antwort fest, bis die Verbindung endet)
+  let ended = null;
+  const waiting = new Set();
+  const fail = (err) => {
+    ended ??= err;
+    for (const reject of waiting) reject(ended);
+    waiting.clear();
+  };
   const c = {
     raw,
     id: 0,
     since: Date.now(),
-    wait: (p) => Promise.race([p, lost]),
+    wait: (p) =>
+      new Promise((resolve, reject) => {
+        if (ended) {
+          p.catch(() => {});
+          return reject(ended);
+        }
+        waiting.add(reject);
+        p.then(resolve, reject).finally(() => waiting.delete(reject));
+      }),
     end(reason) {
       fail(Object.assign(new Error(reason), { code: 'PROTOCOL_CONNECTION_LOST' }));
       raw.destroy();
@@ -196,8 +209,9 @@ async function run(m) {
       drop(c);
       if (m.retry) return run({ ...m, retry: false });
     }
-    // Einen Deadlock löst MySQL auf, indem es die ganze Transaktion verwirft
-    return { error: { message: clean(err.sqlMessage ?? err.message), errno: err.errno, code: err.code, lost, rolledBack: err.errno === 1213 } };
+    // Einen Deadlock (1213) löst MySQL auf, indem es die ganze Transaktion verwirft – MariaDB auch, wenn jemand anderes die
+    // Zeile seit Beginn geändert hat (1020)
+    return { error: { message: clean(err.sqlMessage ?? err.message), errno: err.errno, code: err.code, lost, rolledBack: err.errno === 1213 || err.errno === 1020 } };
   }
 }
 

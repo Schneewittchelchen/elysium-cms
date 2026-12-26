@@ -17,12 +17,13 @@ import type { RecordService } from './records';
 export const TRASH_KEEP_DAYS = 30;
 
 type Row = Record<string, unknown>;
-type PageTable = 'pages' | 'page_versions' | 'content_elements' | 'element_translations' | 'page_translations' | 'redirects';
+type PageTable = 'pages' | 'page_versions' | 'content_elements' | 'element_translations' | 'page_translations' | 'redirects' | 'comments';
 
 interface PagePayload {
   rootId: number;
   parentId: number | null;
-  tables: Record<PageTable, Row[]>;
+  /** `comments` fehlt in Einträgen von vor 0.10 */
+  tables: Record<Exclude<PageTable, 'comments'>, Row[]> & { comments?: Row[] };
 }
 
 export interface TrashEntry {
@@ -87,7 +88,7 @@ export class TrashService {
     const keys = Object.keys(row).filter((k) => cols.has(k));
     const values = keys.map((k) => {
       // Benutzer, die es nicht mehr gibt, hinterlassen eine leere Angabe statt eines Fehlers
-      if ((k === 'created_by' || k === 'updated_by') && row[k] != null && !this.db.prepare('SELECT 1 FROM users WHERE id = ?').get(row[k])) return null;
+      if (['created_by', 'updated_by', 'author_id', 'resolved_by'].includes(k) && row[k] != null && !this.db.prepare('SELECT 1 FROM users WHERE id = ?').get(row[k])) return null;
       return row[k];
     });
     return Number(this.db.prepare(`INSERT${orIgnore ? ' OR IGNORE' : ''} INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...values).lastInsertRowid);
@@ -124,6 +125,7 @@ export class TrashService {
           element_translations: all(`SELECT t.* FROM element_translations t JOIN content_elements e ON e.id = t.element_id WHERE e.page_id IN (${marks})`),
           page_translations: all(`SELECT * FROM page_translations WHERE page_id IN (${marks})`),
           redirects: all(`SELECT * FROM redirects WHERE to_page_id IN (${marks})`),
+          comments: all(`SELECT * FROM comments WHERE page_id IN (${marks}) ORDER BY id`),
         },
       };
       const published = pageRows.some((p) => p.status === 'published');
@@ -170,8 +172,9 @@ export class TrashService {
 
   /**
    * Wiederherstellen. `publish`: Dürfen veröffentlichte Inhalte wieder öffentlich werden? Sonst kommen sie als
-   * Entwurf zurück. Gibt es die frühere übergeordnete Seite nicht mehr, landet die Seite auf oberster Ebene; ist ihr
-   * Pfad inzwischen belegt, bekommt sie einen neuen Slug.
+   * Entwurf zurück. Gibt es die frühere übergeordnete Seite nicht mehr, landet die Seite auf oberster Ebene – als Entwurf:
+   * Unter einer unveröffentlichten Seite war sie vielleicht nie öffentlich. Ist ihr Pfad inzwischen belegt, bekommt sie
+   * einen neuen Slug.
    * `mounts`: Seitenbereiche des Benutzers (null = ganzer Baum). Würde die Seite außerhalb davon landen, wird abgelehnt.
    */
   restore(
@@ -206,6 +209,7 @@ export class TrashService {
       const parent = payload.parentId !== null ? this.pages.get(payload.parentId) : null;
       const moved = payload.parentId !== null && (!parent || parent.kind === 'link' || this.pages.depthOf(parent.id) + height > MAX_PAGE_DEPTH);
       const parentId = moved ? null : payload.parentId;
+      const publish = opts.publish && !moved;
       // Maßgeblich ist der Platz, an dem die Seite tatsächlich landet – nicht nur der frühere
       const mounts = opts.mounts ?? null;
       if (mounts !== null && (parentId === null || !this.pages.isWithin(parentId, mounts))) {
@@ -219,7 +223,7 @@ export class TrashService {
           ...page,
           live_version_id: null,
           ...(page.id === payload.rootId ? { parent_id: parentId } : {}),
-          ...(opts.publish ? {} : { status: 'draft' }),
+          ...(publish ? {} : { status: 'draft' }),
           ...(hasHome ? { is_home: 0 } : {}),
         });
       }
@@ -241,7 +245,11 @@ export class TrashService {
         const moved = newIds.get(t.element_id as number);
         this.insert('element_translations', moved === undefined ? t : { ...t, element_id: moved });
       }
-      for (const t of payload.tables.page_translations) this.insert('page_translations', opts.publish ? t : { ...t, status: 'draft' });
+      for (const t of payload.tables.page_translations) this.insert('page_translations', publish ? t : { ...t, status: 'draft' });
+      for (const c of payload.tables.comments ?? []) {
+        const moved = newIds.get(c.element_id as number);
+        this.insert('comments', moved === undefined ? c : { ...c, element_id: moved });
+      }
       // Weiterleitungen nur, wo der alte Pfad noch frei ist
       for (const r of payload.tables.redirects) this.insert('redirects', r, true);
 

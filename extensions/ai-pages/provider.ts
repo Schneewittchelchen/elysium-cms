@@ -97,7 +97,7 @@ export function registerModelRoute(ctx: ExtensionContext, permission: string, { 
       const via = typeof body.via === 'string' ? body.via : (saved.via ?? '');
       const typed = typeof body.apiKey === 'string' && body.apiKey.trim() && !/^•+$/.test(body.apiKey.trim()) ? body.apiKey.trim() : '';
       const baseUrl = typeof body.baseUrl === 'string' ? body.baseUrl.trim().slice(0, 300) : saved.baseUrl;
-      const same = (a: unknown, b: unknown) => String(a ?? '').trim().replace(/\/+$/, '') === String(b ?? '').trim().replace(/\/+$/, '');
+      const same = (a: unknown, b: unknown) => String(a ?? '').trim().replace(/(?<!\/)\/+$/, '') === String(b ?? '').trim().replace(/(?<!\/)\/+$/, '');
       const savedAddress = same(baseUrl, saved.baseUrl);
       const savedTarget = same(via, saved.via) && (via !== 'compatible' || savedAddress);
       const apiKey = typed || (savedTarget ? saved.apiKey?.trim() : '') || envKey(via) || undefined;

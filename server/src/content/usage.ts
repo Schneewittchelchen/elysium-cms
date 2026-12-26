@@ -95,6 +95,11 @@ export function mediaUsage(s: Services, mediaId: number): MediaUse[] {
       if (inLive) onPage(v.id, typeName(el.type), true);
     }
   }
+  // Globale Blöcke: Ihr heutiger Inhalt wird ausgeliefert – auch auf Seiten, die ihn nur noch live zeigen
+  const inBlock = (s.db.prepare('SELECT type_key, data, translations FROM blocks WHERE data LIKE ? OR translations LIKE ?').all(like, like) as { type_key: string; data: string; translations: string }[]).some((b) => {
+    const fields = fieldsOf(b.type_key);
+    return uses(fields, parse(b.data)) || Object.values(parse(b.translations)).some((d) => isPlainObject(d) && uses(fields, d));
+  });
 
   const out: MediaUse[] = [];
   for (const [id, entry] of pages) {
@@ -128,5 +133,6 @@ export function mediaUsage(s: Services, mediaId: number): MediaUse[] {
   const site = s.settings.site();
   const brand = [site.logo === mediaId ? 'Logo' : null, site.favicon === mediaId ? 'Favicon' : null].filter((x): x is string => !!x);
   if (brand.length) out.push({ kind: 'setting', id: null, title: 'Einstellungen', info: 'Erscheinungsbild', where: brand, liveOnly: false, to: '/settings' });
+  if (inBlock) out.push({ kind: 'setting', id: 0, title: 'Vorlagen', info: 'Globale Blöcke', where: [], liveOnly: false, to: '/library' });
   return out;
 }

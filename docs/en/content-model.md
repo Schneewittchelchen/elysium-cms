@@ -158,7 +158,7 @@ Both live under **Building blocks** and are inserted where you add new elements:
 - A **template** is a saved element (element menu → **Save as template**) or the content of a whole page (page menu in the tree). Inserting it creates **independent copies** with settings and translations. New pages can start from a page template.
 - A **global block** is maintained in one place and appears on every page that shows it, for example a contact banner. On the page sits an ordinary element that points to the block. Delivery takes the type and content from the block – also on published pages, without publishing them again. Your website receives a normal element. Visibility, period and anchor stay adjustable per page.
 
-Because a global block changes all pages at once, only people who may publish can edit it. **Detach from block** turns the element back into an independent one with the same content.
+Because a global block changes all pages at once, only people who may publish can edit it. **Detach from block** turns the element back into an independent one with the same content. Deleting a block does the same on every page; published pages keep its last content.
 
 ## Publications
 

@@ -127,7 +127,7 @@ async function startTranslate() {
           :label="publish.translations === 1 ? 'Auch 1 Übersetzung veröffentlichen' : `Auch ${publish.translations} Übersetzungen veröffentlichen`"
           description="Übersetzungen, die noch Entwurf sind, gehen in ihrer Sprache online."
         />
-        <p class="text-[13.5px] text-ink-3">Seiten mit festem Termin („online ab“) bleiben, wie sie sind.</p>
+        <p class="text-[13.5px] text-ink-3">Seiten mit festem Termin („online ab“ oder in einer geplanten Veröffentlichung) bleiben, wie sie sind.</p>
       </div>
       <template #footer>
         <button type="button" class="btn" @click="publish.open = false">Abbrechen</button>

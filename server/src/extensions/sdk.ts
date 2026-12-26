@@ -24,6 +24,8 @@ import type { ElementSnapshot } from '../content/elements';
 import type { MediaUse } from '../content/usage';
 import type { MailLang } from '../mail/messages';
 
+/** Absender für Zähler: IPv4 ganz, bei IPv6 das /64-Netz – oder mit `48` das größere Netz, das ein Anschluss oft insgesamt hat */
+export { clientNetwork } from '../lib/net';
 export type { FieldDef, ContentTypeDef, DeliveryNavItem, DeliveryPage, ElementRecord, ElementSnapshot, MailLang, MediaFolder, MediaRecord, MediaUse, PageRecord, PageTranslation, RecordItem };
 
 export interface ExtensionEvents {

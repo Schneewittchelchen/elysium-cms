@@ -165,16 +165,21 @@ export async function extensionRoutes(app: FastifyInstance, ctx: AppContext) {
     // Einstellungen steuern, was die Extension mit ihren Daten tut (z. B. wohin Einsendungen gemeldet und wann sie
     // gelöscht werden) – dafür braucht es auch die Rechte, die die Extension selbst vergibt.
     if (ext.permissions.some((p) => !authOf(req).can(p))) throw forbidden('Für die Einstellungen dieser Extension brauchst du auch ihre eigenen Rechte.');
+    // Sie gelten für die ganze Website – wer nur einen Seitenbereich hat, käme sonst an Daten der anderen (z. B. Einsendungen)
+    if (ext.permissions.length && authOf(req).user.pageMounts !== null) throw forbidden('Die Einstellungen dieser Extension ändert nur, wer auf alle Seiten zugreifen darf.');
     const body = { ...((req.body as Record<string, unknown>) ?? {}) };
     const current = ctx.extensions.getSettings(name);
     // Unverändertes Platzhalter-Secret = altes Secret behalten – außer, eine Einstellung, zu der es gehört (`secretFor`,
     // z. B. Anbieter oder Adresse), ändert sich: Dann wird es neu verlangt, statt an ein anderes Ziel zu gehen.
     // Verglichen wird, was tatsächlich gespeichert würde – das Formular ersetzt alle Werte, ein weggelassenes Feld wird leer.
     const next = normalizeData(ext.settingsFields, body, ctx.values);
-    const same = (a: unknown, b: unknown) => String(a ?? '').trim().replace(/\/+$/, '') === String(b ?? '').trim().replace(/\/+$/, '');
+    const same = (a: unknown, b: unknown) => String(a ?? '').trim().replace(/(?<!\/)\/+$/, '') === String(b ?? '').trim().replace(/(?<!\/)\/+$/, '');
     for (const f of ext.settingsFields) {
       if (!f.secret || body[f.key] !== SECRET_PLACEHOLDER) continue;
-      const moved = (f.secretFor ?? []).some((key) => !same(next[key], current[key]));
+      // Sagt die Extension nicht, wozu das Geheimnis gehört, könnte jede andere Angabe sein Ziel sein: Ohne volle Rechte
+      // wird es bei jeder Änderung daran neu verlangt
+      const tied = f.secretFor ?? (authOf(req).can('*') ? [] : ext.settingsFields.filter((o) => !o.secret && o.type !== 'boolean').map((o) => o.key));
+      const moved = tied.some((key) => !same(typeof next[key] === 'object' ? JSON.stringify(next[key]) : next[key], typeof current[key] === 'object' ? JSON.stringify(current[key]) : current[key]));
       body[f.key] = moved ? '' : current[f.key];
     }
     const saved = { ...ctx.extensions.saveSettings(name, body, ctx.values) };

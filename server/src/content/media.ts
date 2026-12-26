@@ -1,7 +1,7 @@
 import { ImageTooComplexError, stripLocation, swapsSides } from '../lib/exif';
+import { readImageSize } from '../lib/image-size';
 import fs from 'node:fs';
 import path from 'node:path';
-import { imageSize } from 'image-size';
 import type { DB } from '../db/connection';
 import { now } from '../db/connection';
 import { badRequest, conflict, notFound } from '../lib/errors';
@@ -167,7 +167,7 @@ export class MediaService {
     let height: number | null = null;
     if (type.mime.startsWith('image/')) {
       try {
-        const dim = imageSize(buf);
+        const dim = readImageSize(buf);
         // Hochkant fotografiert, aber quer gespeichert: Maße so, wie das Bild angezeigt wird (und Varianten entstehen)
         [width, height] = swapsSides(orientation) ? [dim.height ?? null, dim.width ?? null] : [dim.width ?? null, dim.height ?? null];
       } catch {
@@ -427,9 +427,9 @@ async function rotatedSides(file: string): Promise<{ width: number; height: numb
     if (!swapsSides(stripLocation(probe).orientation)) return null;
     let dim: { width?: number; height?: number };
     try {
-      dim = imageSize(head);
+      dim = readImageSize(head);
     } catch {
-      dim = imageSize(await readPart(fh, 0, size)); // Maße erst hinter dem Anfang (selten, nur gedrehte Bilder)
+      dim = readImageSize(await readPart(fh, 0, size)); // Maße erst hinter dem Anfang (selten, nur gedrehte Bilder)
     }
     return dim.width && dim.height ? { width: dim.height, height: dim.width } : null;
   } finally {

@@ -122,14 +122,19 @@ async function save() {
   try {
     await whileSaving(async () => {
       const page = await http.patch<Page>(`/api/admin/pages/${props.page.id}`, {
-        title: form.title,
-        slug: form.slug,
-        kind: form.kind,
-        hiddenInNav: form.hiddenInNav,
+        // Nur, was hier geändert wurde – sonst nähme man zurück, was inzwischen jemand anderes gespeichert hat
+        ...(form.title !== props.page.title ? { title: form.title } : {}),
+        ...(form.slug !== props.page.slug ? { slug: form.slug } : {}),
+        ...(form.kind !== props.page.kind ? { kind: form.kind } : {}),
+        ...(form.hiddenInNav !== props.page.hiddenInNav ? { hiddenInNav: form.hiddenInNav } : {}),
         ...(form.isHome !== props.page.isHome ? { isHome: form.isHome } : {}),
         ...(scheduleChanged.value ? { publishAt: toIso(form.publishAt), unpublishAt: toIso(form.unpublishAt) } : {}),
         ...(environmentsChanged.value ? { environments: form.environments } : {}),
-        meta: { ...props.page.meta, navTitle: form.navTitle, linkUrl: form.linkUrl, linkNewTab: form.linkNewTab },
+        meta: {
+          ...(form.navTitle !== (props.page.meta.navTitle ?? '') ? { navTitle: form.navTitle } : {}),
+          ...(form.linkUrl !== (props.page.meta.linkUrl ?? '') ? { linkUrl: form.linkUrl } : {}),
+          ...(form.linkNewTab !== (props.page.meta.linkNewTab ?? false) ? { linkNewTab: form.linkNewTab } : {}),
+        },
       });
       emit('saved', page);
     });

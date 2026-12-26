@@ -191,5 +191,15 @@
  "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "Le type de contenu est encore utilisé dans d'autres éléments.",
  "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "Le type de contenu est encore utilisé dans des traductions.",
  "Der Inhaltstyp wird noch in Datensätzen verwendet.": "Le type de contenu est encore utilisé dans des enregistrements.",
- "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "Le type de contenu est encore utilisé dans des blocs globaux."
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "Le type de contenu est encore utilisé dans des blocs globaux.",
+ "Die URL ist zu lang": "L’URL est trop longue",
+ "Die Aufgaben dieser Extension startet nur, wer auf alle Seiten zugreifen darf.": "Seules les personnes ayant accès à toutes les pages peuvent lancer les tâches de cette extension.",
+ "Die Einstellungen dieser Extension ändert nur, wer auf alle Seiten zugreifen darf.": "Seules les personnes ayant accès à toutes les pages peuvent modifier les réglages de cette extension.",
+ "Die Standardsprache der Datei ist {0}, hier ist es {1}: Titel und Texte aus {0} stehen jetzt als {1} da. Stell in den Einstellungen dieselbe Standardsprache ein und importiere noch einmal.": "La langue par défaut du fichier est {0}, ici c’est {1} : les titres et textes en {0} figurent maintenant comme {1}. Choisis la même langue par défaut dans les réglages et importe à nouveau.",
+ "Diese Felder gibt es hier nicht, ihre Inhalte fehlen: {0}.": "Ces champs n’existent pas ici, leur contenu manque : {0}.",
+ "In diesen Feldern passten Inhalte nicht zu den Regeln dieser Website und sind jetzt leer: {0}.": "Dans ces champs, des contenus ne respectaient pas les règles de ce site et sont maintenant vides : {0}.",
+ "Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs.": "Cette publication contient des pages hors de ton espace.",
+ "Du hast diese Übersetzung inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.": "Tu as entre-temps enregistré cette traduction ailleurs (p. ex. dans un autre onglet). Charge la nouvelle version ou écrase-la volontairement.",
+ "Gerade laufen schon mehrere KI-Anfragen. Bitte in einem Moment noch einmal versuchen.": "Plusieurs demandes à l’IA sont déjà en cours. Réessaie dans un instant.",
+ "Die vorherige Version passt nicht mehr zur installierten Node.js-Version. Es wurde nichts verändert.": "La version précédente n’est plus compatible avec la version de Node.js installée. Rien n’a été modifié."
 }

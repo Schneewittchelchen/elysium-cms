@@ -22,13 +22,15 @@ export interface Sql {
 
 /** Interne Tabelle: Schema (als SQLite-SQL) und der Stand eines begonnenen Austauschs */
 export const META = 'elysium_meta';
-const SIDE = /^[no][0-9a-f]{8}_/;
 
 const quote = (n: string) => `"${n.replaceAll('"', '""')}"`;
 export const newTag = () => crypto.randomBytes(4).toString('hex');
 
 export const readMeta = (db: Sql, key: string): string | null => (db.query(`SELECT v FROM ${META} WHERE k = ?`, [key])[0]?.v as string | undefined) ?? null;
 export const writeMeta = (db: Sql, key: string, value: string) => void db.query(`INSERT INTO ${META} (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`, [key, value]);
+
+/** Kennzeichen aller Umbauten, von denen noch Tabellen daneben liegen können. Nur sie werden aufgeräumt – keine fremden, die zufällig ähnlich heißen. */
+const sideTags = (db: Sql): string[] => JSON.parse(readMeta(db, 'side') ?? '[]') as string[];
 
 export const tablesOf = (db: Sql): string[] =>
   db.query("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'").map((r) => String(r.name));
@@ -161,6 +163,7 @@ export function replaceContent(db: Sql, source: Database.Database) {
   const foreign = [...schema.keys()].find((t) => have.has(t) && !old.includes(t));
   if (foreign) throw new Error(`Die Tabelle „${foreign}“ in der Datenbank gehört nicht zu Elysium CMS, wird aber gebraucht – nichts geändert.`);
   const side = (t: string) => `n${tag}_${t}`;
+  writeMeta(db, 'side', JSON.stringify([...sideTags(db), tag]));
   try {
     hold(db, () => {
       withoutForeignKeys(db, () => {
@@ -289,7 +292,8 @@ export function finishReplace(db: Sql) {
       db.text('START TRANSACTION');
       writeMeta(db, 'schema', JSON.stringify(j.schema));
       writeMeta(db, 'replaced', j.tag);
-      db.query(`DELETE FROM ${META} WHERE k = 'journal'`);
+      // Auch eine unterbrochene Änderung an einer Tabelle: Sie galt dem bisherigen Inhalt
+      db.query(`DELETE FROM ${META} WHERE k IN ('journal', 'change')`);
       db.text('COMMIT');
     }
     dropSideTables(db);
@@ -298,8 +302,11 @@ export function finishReplace(db: Sql) {
 
 /** Reste wegräumen: die bisherigen Tabellen nach dem Austausch oder halb aufgebaute nach einem Abbruch */
 function dropSideTables(db: Sql) {
-  const rest = tablesOf(db).filter((t) => SIDE.test(t));
+  const tags = sideTags(db);
+  if (!tags.length) return;
+  const rest = tablesOf(db).filter((t) => tags.some((tag) => t.startsWith(`n${tag}_`) || t.startsWith(`o${tag}_`)));
   if (rest.length) withoutForeignKeys(db, () => db.text(`DROP TABLE ${rest.map(quote).join(', ')}`));
+  db.query(`DELETE FROM ${META} WHERE k = 'side'`);
 }
 
 /** Aufbau einer Tabelle als Text ('' = gibt es nicht) – zeigt, ob eine Änderung angekommen ist */

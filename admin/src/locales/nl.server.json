@@ -191,5 +191,15 @@
  "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "Het inhoudstype wordt nog binnen andere elementen gebruikt.",
  "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "Het inhoudstype wordt nog in vertalingen gebruikt.",
  "Der Inhaltstyp wird noch in Datensätzen verwendet.": "Het inhoudstype wordt nog in records gebruikt.",
- "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "Het inhoudstype wordt nog in globale blokken gebruikt."
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "Het inhoudstype wordt nog in globale blokken gebruikt.",
+ "Die URL ist zu lang": "De URL is te lang",
+ "Die Aufgaben dieser Extension startet nur, wer auf alle Seiten zugreifen darf.": "Alleen wie toegang heeft tot alle pagina’s kan de taken van deze extensie starten.",
+ "Die Einstellungen dieser Extension ändert nur, wer auf alle Seiten zugreifen darf.": "Alleen wie toegang heeft tot alle pagina’s kan de instellingen van deze extensie wijzigen.",
+ "Die Standardsprache der Datei ist {0}, hier ist es {1}: Titel und Texte aus {0} stehen jetzt als {1} da. Stell in den Einstellungen dieselbe Standardsprache ein und importiere noch einmal.": "De standaardtaal van het bestand is {0}, hier is het {1}: titels en teksten in {0} staan er nu als {1}. Stel in de instellingen dezelfde standaardtaal in en importeer opnieuw.",
+ "Diese Felder gibt es hier nicht, ihre Inhalte fehlen: {0}.": "Deze velden bestaan hier niet, hun inhoud ontbreekt: {0}.",
+ "In diesen Feldern passten Inhalte nicht zu den Regeln dieser Website und sind jetzt leer: {0}.": "In deze velden paste inhoud niet bij de regels van deze website en is nu leeg: {0}.",
+ "Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs.": "Deze publicatie bevat pagina’s buiten jouw gebied.",
+ "Du hast diese Übersetzung inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.": "Je hebt deze vertaling intussen ergens anders opgeslagen (bijv. in een ander tabblad). Laad de nieuwe versie of overschrijf die bewust.",
+ "Gerade laufen schon mehrere KI-Anfragen. Bitte in einem Moment noch einmal versuchen.": "Er lopen al meerdere AI-verzoeken. Probeer het zo meteen opnieuw.",
+ "Die vorherige Version passt nicht mehr zur installierten Node.js-Version. Es wurde nichts verändert.": "De vorige versie past niet meer bij de geïnstalleerde Node.js-versie. Er is niets gewijzigd."
 }

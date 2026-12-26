@@ -51,7 +51,12 @@ export function currentPasswordCheck(ctx: AppContext) {
       ctx.loginGuard.fail(userId, LoginGuard.CURRENT_PASSWORD, row.password_hash, false);
       throw badRequest('Das aktuelle Passwort ist falsch.');
     }
+    // Während der Prüfung geändert (z. B. weil jemand ein gekapertes Konto zurückholt)? Dann gilt das alte nicht mehr –
+    // sonst käme eine Anfrage von vorher noch zu einem neuen Token oder Passwort
+    const now = ctx.db.prepare('SELECT password_hash FROM users WHERE id = ? AND is_active = 1').get(userId) as { password_hash: string } | undefined;
+    if (now?.password_hash !== row.password_hash) throw badRequest('Das aktuelle Passwort ist falsch.');
     ctx.loginGuard.success(userId, LoginGuard.CURRENT_PASSWORD);
+    return row.password_hash;
   };
 }
 
@@ -183,9 +188,11 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post('/api/auth/password', { preHandler: guard(), config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const auth = authOf(req);
     const body = z.object({ currentPassword: z.string().max(200), newPassword: passwordSchema }).parse(req.body);
-    await assertCurrentPassword(auth.user.id, body.currentPassword);
+    const checked = await assertCurrentPassword(auth.user.id, body.currentPassword);
     const hash = await hashPassword(body.newPassword);
-    ctx.db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, now(), auth.user.id);
+    // Nur, wenn es noch das geprüfte ist – auch das Berechnen dauert einen Moment
+    const { changes } = ctx.db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ? AND password_hash = ?').run(hash, now(), auth.user.id, checked);
+    if (!changes) throw badRequest('Das aktuelle Passwort ist falsch.');
     // Ein Link aus „Passwort vergessen“ setzt danach nichts mehr
     voidLinks(ctx.db, auth.user.id, 'reset');
     destroyUserSessions(ctx.db, auth.user.id, auth.sessionId);

@@ -93,4 +93,4 @@ To translate every page at once, use **Translate all pages** in the "…" menu o
 
 ## Publish all languages
 
-**Publish all** in the "…" menu of the page tree puts every page with open changes online at once, and translation drafts too if you choose. Pages with a fixed publishing date stay as they are.
+**Publish all** in the "…" menu of the page tree puts every page with open changes online at once, and translation drafts too if you choose. Pages with a fixed publishing date or in a scheduled release stay as they are.

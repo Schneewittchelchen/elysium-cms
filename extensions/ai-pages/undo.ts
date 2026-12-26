@@ -11,6 +11,10 @@ export function undoRun(ctx: Pick<ExtensionContext, 'content' | 'db' | 'log'>, j
   let undone = 0;
   const { pages, elements, media, records, contentTypes, trash } = ctx.content;
 
+  // Angelegte Seiten, die inzwischen veröffentlicht sind, bleiben – und mit ihnen ihre Elemente
+  const staying = new Set(journal.filter((e) => e.t === 'page.create' && pages.get(e.id)?.status === 'published').map((e) => (e as { id: number }).id));
+  const pageOf = (elementId: number) => (ctx.db.prepare('SELECT page_id FROM content_elements WHERE id = ?').get(elementId) as { page_id: number } | undefined)?.page_id;
+
   ctx.db.transaction(() => {
     for (const entry of [...journal].reverse()) {
       try {
@@ -20,6 +24,11 @@ export function undoRun(ctx: Pick<ExtensionContext, 'content' | 'db' | 'log'>, j
             if (!page) break; // schon gelöscht
             if (page.status === 'published') {
               kept.push(`Die Seite „${page.title}“ ist inzwischen veröffentlicht und bleibt.`);
+              break;
+            }
+            // Eigene Unterseiten des Auftrags sind hier schon weg – was noch darunter liegt, stammt von jemand anderem
+            if (ctx.db.prepare('SELECT 1 FROM pages WHERE parent_id = ?').get(entry.id)) {
+              kept.push(`Unter der Seite „${page.title}“ liegen inzwischen andere Seiten – sie bleibt.`);
               break;
             }
             pages.delete(entry.id, { userId });
@@ -36,7 +45,7 @@ export function undoRun(ctx: Pick<ExtensionContext, 'content' | 'db' | 'log'>, j
             undone++;
             break;
           case 'element.create':
-            if (!elementExists(ctx, entry.id)) break;
+            if (!elementExists(ctx, entry.id) || staying.has(pageOf(entry.id)!)) break;
             elements.delete(entry.id, { userId });
             undone++;
             break;
@@ -64,6 +73,11 @@ export function undoRun(ctx: Pick<ExtensionContext, 'content' | 'db' | 'log'>, j
           }
           case 'image.create':
             if (!media.get(entry.id)) break;
+            // Der veröffentlichte Stand einer Seite (oder ein anderer Inhalt) kann das Bild noch zeigen
+            if (media.usage(entry.id).length) {
+              kept.push(`Ein Bild wird noch verwendet und bleibt in den Medien: „${media.get(entry.id)!.originalName}“.`);
+              break;
+            }
             media.delete(entry.id);
             undone++;
             break;

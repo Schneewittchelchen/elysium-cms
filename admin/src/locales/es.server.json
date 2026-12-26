@@ -191,5 +191,15 @@
  "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "El tipo de contenido todavía se usa dentro de otros elementos.",
  "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "El tipo de contenido todavía se usa en traducciones.",
  "Der Inhaltstyp wird noch in Datensätzen verwendet.": "El tipo de contenido todavía se usa en registros.",
- "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "El tipo de contenido todavía se usa en bloques globales."
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "El tipo de contenido todavía se usa en bloques globales.",
+ "Die URL ist zu lang": "La URL es demasiado larga",
+ "Die Aufgaben dieser Extension startet nur, wer auf alle Seiten zugreifen darf.": "Solo quien tiene acceso a todas las páginas puede iniciar las tareas de esta extensión.",
+ "Die Einstellungen dieser Extension ändert nur, wer auf alle Seiten zugreifen darf.": "Solo quien tiene acceso a todas las páginas puede cambiar los ajustes de esta extensión.",
+ "Die Standardsprache der Datei ist {0}, hier ist es {1}: Titel und Texte aus {0} stehen jetzt als {1} da. Stell in den Einstellungen dieselbe Standardsprache ein und importiere noch einmal.": "El idioma predeterminado del archivo es {0}, aquí es {1}: los títulos y textos en {0} figuran ahora como {1}. Configura el mismo idioma predeterminado en los ajustes e importa de nuevo.",
+ "Diese Felder gibt es hier nicht, ihre Inhalte fehlen: {0}.": "Estos campos no existen aquí, falta su contenido: {0}.",
+ "In diesen Feldern passten Inhalte nicht zu den Regeln dieser Website und sind jetzt leer: {0}.": "En estos campos, el contenido no cumplía las reglas de este sitio web y ahora está vacío: {0}.",
+ "Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs.": "Esta publicación contiene páginas fuera de tu área.",
+ "Du hast diese Übersetzung inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.": "Entretanto has guardado esta traducción en otro lugar (p. ej., en otra pestaña). Carga la nueva versión o sobrescríbela a propósito.",
+ "Gerade laufen schon mehrere KI-Anfragen. Bitte in einem Moment noch einmal versuchen.": "Ya hay varias consultas de IA en curso. Inténtalo de nuevo en un momento.",
+ "Die vorherige Version passt nicht mehr zur installierten Node.js-Version. Es wurde nichts verändert.": "La versión anterior ya no es compatible con la versión de Node.js instalada. No se ha cambiado nada."
 }

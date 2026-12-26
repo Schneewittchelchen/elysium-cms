@@ -22,7 +22,7 @@ export const siteSettingsSchema = z.object({
     .array(
       z.object({
         name: z.string().trim().min(1, 'Name fehlt').max(40),
-        url: z.url({ protocol: /^https?$/, error: 'Ungültige URL (http/https)' }).transform((u) => u.replace(/\/+$/, '')),
+        url: z.url({ protocol: /^https?$/, error: 'Ungültige URL (http/https)' }).max(2000, 'Die URL ist zu lang').transform((u) => u.replace(/(?<!\/)\/+$/, '')),
       }),
     )
     .max(20)
@@ -99,7 +99,7 @@ export class SettingsService {
     const stored = this.get<Partial<SiteSettings> & { frontendUrl?: string }>('site', {});
     const { frontendUrl, ...rest } = stored;
     // Migration: früher gab es nur eine einzelne Frontend-URL
-    if (!rest.frontends && frontendUrl) rest.frontends = [{ name: 'Live', url: frontendUrl.replace(/\/+$/, '') }];
+    if (!rest.frontends && frontendUrl) rest.frontends = [{ name: 'Live', url: frontendUrl.replace(/(?<!\/)\/+$/, '') }];
     return { ...DEFAULT_SITE, ...rest };
   }
 

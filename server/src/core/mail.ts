@@ -219,7 +219,7 @@ export class MailService {
   /** Basis für Links in Mails: die öffentliche Adresse aus der Konfiguration, sonst die gespeicherte – nie der Host-Header */
   baseUrl(): string | null {
     const url = this.config.publicUrl || this.stored().baseUrl;
-    return url ? url.replace(/\/+$/, '') : null;
+    return url ? url.replace(/(?<!\/)\/+$/, '') : null;
   }
 
   /**

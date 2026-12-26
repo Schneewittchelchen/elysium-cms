@@ -134,6 +134,23 @@ export class VersionService {
   }
 
   /**
+   * Ein globaler Block wird gelöscht: Seiten, die ihn live zeigen, behalten seinen letzten Inhalt. Ohne diese neue
+   * Live-Version käme der Stand zurück, den das Element beim Veröffentlichen der Seite hatte. Offene Änderungen bleiben offen.
+   */
+  keepBlock(pageId: number, block: { id: number; name: string; type: string; data: Record<string, unknown>; translations: Record<string, Record<string, unknown>> }, userId: number | null) {
+    const row = this.db.prepare('SELECT v.snapshot FROM pages p JOIN page_versions v ON v.id = p.live_version_id WHERE p.id = ?').get(pageId) as { snapshot: string } | undefined;
+    if (!row) return;
+    const { elements } = parseJson<PageSnapshot>(row.snapshot, { elements: [] });
+    const next = elements.map((e) => {
+      if (e.settings?.blockId !== block.id) return e;
+      const { blockId: _, ...settings } = e.settings;
+      return { ...e, type: block.type, data: block.data, translations: block.translations, settings };
+    });
+    const id = this.insert(pageId, 'publish', { elements: next }, userId, `Globaler Block „${block.name}“ gelöscht`);
+    this.db.prepare('UPDATE pages SET live_version_id = ? WHERE id = ?').run(id, pageId);
+  }
+
+  /**
    * Veröffentlichte Seiten ohne Live-Version (Bestand vor dieser Funktion, Import, CLI) bekommen ihren
    * aktuellen Stand als erste Version – sonst wäre jede Änderung an ihnen sofort live.
    */

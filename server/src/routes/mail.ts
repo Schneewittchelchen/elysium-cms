@@ -34,7 +34,7 @@ const baseUrlSchema = z
   .max(MAX, TOO_LONG)
   .pipe(z.url({ protocol: /^https?$/, error: BASE_URL_INVALID }))
   .refine((u) => !/[?#]/.test(u) && !new URL(u).username && !new URL(u).password, BASE_URL_INVALID)
-  .transform((u) => u.replace(/\/+$/, ''))
+  .transform((u) => u.replace(/(?<!\/)\/+$/, ''))
   .nullable();
 
 const PORT_INVALID = 'Bitte einen Port zwischen 1 und 65535 angeben';

@@ -1004,7 +1004,6 @@
  "Seiten geprüft": "Pagine controllate",
  "Seiten je Besuch": "Pagine per visita",
  "Seiten live": "Pagine online",
- "Seiten mit festem Termin („online ab“) bleiben, wie sie sind.": "Le pagine con una data fissa («online da») restano come sono.",
  "Seiten ·": "Pagine ·",
  "Seiten-Assistent und Hilfs-Assistent (Extension)": "Assistente pagine e Assistente di aiuto (estensione)",
  "Seiten-Assistent, Hilfs-Assistent sowie „Mit KI füllen“ und „Mit KI übersetzen“ im Editor.": "Assistente pagine, Assistente di aiuto, oltre a “Compila con IA” e “Traduci con IA” nell'editor.",
@@ -2001,5 +2000,9 @@
  "Passkey entfernen": "Rimuovi passkey",
  "Trotzdem schließen?": "Chiudere comunque?",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Inserisci l’indirizzo e-mail senza spazi",
- "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Numero di telefono: solo cifre, +, spazi, parentesi, / e -"
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Numero di telefono: solo cifre, +, spazi, parentesi, / e -",
+ "Seiten mit festem Termin („online ab“ oder in einer geplanten Veröffentlichung) bleiben, wie sie sind.": "Le pagine con una data fissa («online dal» o in una pubblicazione programmata) restano come sono.",
+ "Standardsprache wechseln?": "Cambiare la lingua predefinita?",
+ "Titel, Adressen und Texte aller Seiten gelten danach als {0}, obwohl sie auf {1} geschrieben sind. Vorhandene Übersetzungen auf {2} werden nicht mehr angezeigt.": "Titoli, indirizzi e testi di tutte le pagine varranno poi come {0}, anche se sono scritti in {1}. Le traduzioni esistenti in {2} non verranno più mostrate.",
+ "Trotzdem wechseln": "Cambia comunque"
 }

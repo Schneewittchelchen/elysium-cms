@@ -26,7 +26,14 @@ export interface ElysiumAnyElement {
   data: Record<string, any>;
 }
 
-export const baseUrl = (config: ElysiumConfig) => config.url.replace(/\/+$/, '');
+/** Schrägstriche am Ende weg – ohne regulären Ausdruck: Der braucht bei Zehntausenden Schrägstrichen in der Adresse Sekunden */
+const withoutTrailingSlashes = (path: string) => {
+  let end = path.length;
+  while (end > 0 && path[end - 1] === '/') end--;
+  return path.slice(0, end);
+};
+
+export const baseUrl = (config: ElysiumConfig) => withoutTrailingSlashes(config.url);
 
 // ---------------------------------------------------------------- Links
 
@@ -72,7 +79,7 @@ export function isPreview(search: string | URLSearchParams | Record<string, unkn
 }
 
 /** Pfad der Website → Pfad der Auslieferung: „/“ → „/page“, „/produkte/“ → „/page/produkte“ */
-export const apiPath = (routePath: string) => `/page${routePath === '/' ? '' : routePath.replace(/\/+$/, '')}`;
+export const apiPath = (routePath: string) => `/page${routePath === '/' ? '' : withoutTrailingSlashes(routePath)}`;
 
 /**
  * Was als Pfad ans CMS gehen darf: beginnt mit einem „/“ und ist nur ein Pfad. Pfade mit „..“ (auch kodiert) oder
@@ -193,7 +200,7 @@ export async function loadPage(config: ElysiumConfig, routePath: string, init?: 
   // nicht öffentlich (403), zu viele Anfragen (429) & Co. sagen nichts darüber, ob es die Seite gibt.
   if (!res.ok) return res.status === 404 || res.status === 410 ? { kind: 'not-found' } : { kind: 'error' };
   if (!data?.page || typeof data.page.path !== 'string') return { kind: 'error' };
-  const current = routePath.replace(/\/+$/, '') || '/';
+  const current = withoutTrailingSlashes(routePath) || '/';
   if (data.page.path.toLowerCase() !== current.toLowerCase()) {
     // Nie auf eine fremde Website: Die richtige Adresse muss ein Pfad dieser Website sein
     const to = safePath(data.page.path);
@@ -217,7 +224,7 @@ export function isCurrentUrl(target: string, current: string): boolean {
   try {
     const to = new URL(target, current);
     const here = new URL(current);
-    const path = (url: URL) => url.pathname.replace(/\/+$/, '').toLowerCase();
+    const path = (url: URL) => withoutTrailingSlashes(url.pathname).toLowerCase();
     return to.origin === here.origin && path(to) === path(here);
   } catch {
     return false;

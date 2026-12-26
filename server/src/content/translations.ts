@@ -228,6 +228,14 @@ export class TranslationService {
     this.markElementPage(elementId);
   }
 
+  /** Wer hat diese Übersetzung zuletzt gespeichert? */
+  elementEditor(elementId: number, lang: string): { id: number | null; name: string | null } {
+    const row = this.db
+      .prepare('SELECT u.id, u.name FROM element_translations t LEFT JOIN users u ON u.id = t.updated_by WHERE t.element_id = ? AND t.lang = ?')
+      .get(elementId, lang) as { id: number | null; name: string | null } | undefined;
+    return row ?? { id: null, name: null };
+  }
+
   private markElementPage(elementId: number) {
     this.db.prepare('UPDATE pages SET content_changed = 1 WHERE id = (SELECT page_id FROM content_elements WHERE id = ?)').run(elementId);
   }

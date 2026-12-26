@@ -1004,7 +1004,6 @@
  "Seiten geprüft": "Pages vérifiées",
  "Seiten je Besuch": "Pages par visite",
  "Seiten live": "Pages en ligne",
- "Seiten mit festem Termin („online ab“) bleiben, wie sie sind.": "Les pages avec une date fixe (« en ligne à partir de ») restent telles quelles.",
  "Seiten ·": "Pages ·",
  "Seiten-Assistent und Hilfs-Assistent (Extension)": "Assistant de pages et Assistant d’aide (extension)",
  "Seiten-Assistent, Hilfs-Assistent sowie „Mit KI füllen“ und „Mit KI übersetzen“ im Editor.": "Assistant de pages, Assistant d’aide, ainsi que « Remplir avec l’IA » et « Traduire avec l’IA » dans l’éditeur.",
@@ -2001,5 +2000,9 @@
  "Passkey entfernen": "Supprimer la passkey",
  "Trotzdem schließen?": "Fermer quand même ?",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Saisissez l’adresse e-mail sans espaces",
- "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Numéro de téléphone : uniquement chiffres, +, espaces, parenthèses, / et -"
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Numéro de téléphone : uniquement chiffres, +, espaces, parenthèses, / et -",
+ "Seiten mit festem Termin („online ab“ oder in einer geplanten Veröffentlichung) bleiben, wie sie sind.": "Les pages avec une date fixe (« en ligne à partir du » ou dans une publication planifiée) restent telles quelles.",
+ "Standardsprache wechseln?": "Changer la langue par défaut ?",
+ "Titel, Adressen und Texte aller Seiten gelten danach als {0}, obwohl sie auf {1} geschrieben sind. Vorhandene Übersetzungen auf {2} werden nicht mehr angezeigt.": "Les titres, adresses et textes de toutes les pages seront alors considérés comme étant en {0}, bien qu’ils soient écrits en {1}. Les traductions existantes en {2} ne seront plus affichées.",
+ "Trotzdem wechseln": "Changer quand même"
 }

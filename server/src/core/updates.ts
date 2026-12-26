@@ -111,6 +111,8 @@ export type LastRun = {
   schema: number;
   userId: number | null;
   at: string;
+  /** Angaben zum Update auf die Version, die beim Anstoßen lief – bricht das neue ab, führt der Weg zurück weiter über sie */
+  kept?: { version: string; backup: string | null; schema: number } | null;
 };
 
 export interface UpdateServiceDeps {
@@ -201,6 +203,7 @@ export function readLastRun(config: Pick<AppConfig, 'dataDir'>): LastRun | null 
     schema: typeof raw.schema === 'number' ? raw.schema : 0,
     userId: typeof raw.userId === 'number' ? raw.userId : null,
     at: typeof raw.at === 'string' ? raw.at : '',
+    kept: raw.kept && typeof raw.kept.version === 'string' ? { version: raw.kept.version, backup: typeof raw.kept.backup === 'string' && raw.kept.backup ? raw.kept.backup : null, schema: typeof raw.kept.schema === 'number' ? raw.kept.schema : 0 } : null,
   };
 }
 

@@ -457,6 +457,7 @@ export class UpdateRunner {
       };
       writeJson(handoverFile, handover);
       handoverWritten = true;
+      const kept = this.updateToInstalled();
       writeJson(path.join(this.dir, 'last-run.json'), {
         mode: 'update',
         version,
@@ -465,6 +466,7 @@ export class UpdateRunner {
         schema: this.schemaVersion(),
         userId,
         at: new Date().toISOString(),
+        kept,
       } satisfies LastRun);
       this.safeAudit(userId, 'system.update.start', `Update auf Version ${version} vorbereitet und zur Probe gestartet – Elysium CMS startet neu`);
       this.restart();
@@ -547,14 +549,22 @@ export class UpdateRunner {
     }
   }
 
+  /** Das Update auf die laufende Version: Sicherung und Stand davor – auch, wenn danach ein weiteres abgebrochen ist */
+  private updateToInstalled(): { version: string; backup: string | null; schema: number } | null {
+    const run = readLastRun(this.deps.config);
+    if (!run || run.mode !== 'update') return null;
+    const found = [run, run.kept].find((r) => r?.version === this.deps.updates.installed);
+    return found ? { version: found.version, backup: found.backup, schema: found.schema } : null;
+  }
+
   /**
    * Muss die Datenbank für die Rückkehr zurück? Nur, wenn das Update sie umgebaut hat (neuere Migrationen als beim
    * Anlegen der Sicherung) – dann gehen Inhalte seit dem Update verloren. `null`: bleibt, wie sie ist;
    * `false`: müsste zurück, aber die Sicherung fehlt.
    */
   private rollbackBackup(): string | null | false {
-    const run = readLastRun(this.deps.config);
-    if (!run || run.mode !== 'update' || run.version !== this.deps.updates.installed) return null;
+    const run = this.updateToInstalled();
+    if (!run) return null;
     if (this.schemaVersion() <= run.schema) return null;
     if (!run.backup || !this.deps.backups.list().some((b) => b.name === run.backup)) return false;
     return run.backup;

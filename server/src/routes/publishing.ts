@@ -44,7 +44,9 @@ export async function publishingRoutes(app: FastifyInstance, ctx: AppContext) {
       .all()
       .filter((p) => p.kind === 'page' && pages.isWithin(p.id, mounts))
       .filter((p) => p.status !== 'published' || p.contentChanged)
-      .filter((p) => !(p.publishAt && Date.parse(p.publishAt) > now));
+      .filter((p) => !(p.publishAt && Date.parse(p.publishAt) > now))
+      // Gehört zu einer geplanten Veröffentlichung: geht erst zu deren Termin online
+      .filter((p) => !ctx.releases.scheduledFor('page', p.id));
   };
   const draftTranslations = (req: FastifyRequest) => {
     const mounts = authOf(req).user.pageMounts;

@@ -2,7 +2,7 @@ import type { DB } from '../db/connection';
 import { now, parseJson } from '../db/connection';
 import { notFound } from '../lib/errors';
 import type { ElementSettings } from '../core/types';
-import { snapshotOf } from './versions';
+import { snapshotOf, type VersionService } from './versions';
 
 /**
  * Vorlagen & globale Blöcke
@@ -86,7 +86,10 @@ const toBlock = (r: BlockRow): BlockRecord => ({
 });
 
 export class LibraryService {
-  constructor(private readonly db: DB) {}
+  constructor(
+    private readonly db: DB,
+    private readonly versions: VersionService,
+  ) {}
 
   // ---------------------------------------------------------------- Vorlagen
 
@@ -278,12 +281,13 @@ export class LibraryService {
     })();
   }
 
-  /** Block löschen: Die Elemente auf den Seiten bleiben mit dem letzten Inhalt stehen – als gewöhnliche Elemente */
-  deleteBlock(id: number): BlockRecord {
+  /** Block löschen: Die Elemente auf den Seiten bleiben mit dem letzten Inhalt stehen – als gewöhnliche Elemente, auch live */
+  deleteBlock(id: number, userId: number | null = null): BlockRecord {
     return this.db.transaction(() => {
       const b = this.requireBlock(id);
       for (const u of this.usage(id)) this.write(u.elementId, b);
       this.detach(this.linked().filter((e) => e.block === id));
+      for (const pageId of this.liveUsage(id).get(id) ?? []) this.versions.keepBlock(pageId, b, userId);
       this.db.prepare('DELETE FROM blocks WHERE id = ?').run(id);
       return b;
     })();

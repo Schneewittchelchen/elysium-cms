@@ -62,13 +62,15 @@ async function translateWithAi() {
 async function save() {
   saving.value = true;
   errors.value = {};
+  const was = stored();
   try {
     await whileSaving(async () => {
       const t = await http.put<PageTranslation>(`/api/admin/pages/${props.page.id}/translations/${props.lang}`, {
-        title: form.title,
-        slug: form.slug,
-        status: form.published ? 'published' : 'draft',
-        meta: { navTitle: form.navTitle || undefined, seoTitle: form.seoTitle || undefined, seoDescription: form.seoDescription || undefined },
+        // Bei einer vorhandenen Übersetzung nur, was hier geändert wurde – der Rest bleibt, wie er inzwischen gespeichert ist
+        ...(isNew.value || form.title !== was.title ? { title: form.title } : {}),
+        ...(isNew.value || form.slug !== was.slug ? { slug: form.slug } : {}),
+        ...(isNew.value || form.published !== was.published ? { status: form.published ? 'published' : 'draft' } : {}),
+        meta: Object.fromEntries((['navTitle', 'seoTitle', 'seoDescription'] as const).filter((k) => form[k] !== was[k]).map((k) => [k, form[k]])),
       });
       emit('saved', t);
     });

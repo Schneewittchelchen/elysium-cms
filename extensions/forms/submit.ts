@@ -1,5 +1,5 @@
 import { visitorLang, visitorText } from './visitor-texts';
-import type { ExtensionContext } from '@elysium/server/extension';
+import { clientNetwork, type ExtensionContext } from '@elysium/server/extension';
 import { MAX, LIMITS, type Entry, type MailEntry, type FormSettings } from './common';
 import { registerDelivery } from './delivery';
 import type { FormMail } from './mail';
@@ -18,6 +18,8 @@ export function registerSubmit(
     const perVisitor = app.createRateLimit({ max: LIMITS.perVisitorMinute, timeWindow: '1 minute' });
     // Je Absender und Stunde: zählt nur, was tatsächlich gespeichert würde (nicht Fehlversuche, nicht die Flut-Grenze)
     const perVisitorHour = app.createRateLimit({ max: LIMITS.perVisitorHour, timeWindow: '1 hour' });
+    // Ein IPv6-Anschluss hat oft Tausende /64-Netze: Ohne gemeinsame Grenze füllte er allein die Stunde aller Formulare
+    const perLineHour = app.createRateLimit({ max: LIMITS.perLineHour, timeWindow: '1 hour', keyGenerator: (req) => clientNetwork(req.ip, 48) });
     // Öffentlich – deshalb mit Limit je Absender und engen Grenzen für die Größe
     app.post('/submit/:id', { bodyLimit: 64 * 1024 }, async (req, reply) => {
       const elementId = Number((req.params as { id?: string }).id);
@@ -75,9 +77,11 @@ export function registerSubmit(
         warnOnce('flood', 'Formulare: Sehr viele Einsendungen in der letzten Stunde – weitere werden für eine Weile abgelehnt.');
         return reply.code(429).header('Retry-After', '3600').send({ error: 'TOO_MANY_SUBMISSIONS', message: say('flood') });
       }
-      const hourly = await perVisitorHour(req);
-      if (!hourly.isAllowed && hourly.isExceeded) {
-        return reply.code(429).header('Retry-After', String(hourly.ttlInSeconds)).send({ error: 'RATE_LIMITED', message: say('perVisitorHour') });
+      for (const count of [perVisitorHour, perLineHour]) {
+        const hourly = await count(req);
+        if (!hourly.isAllowed && hourly.isExceeded) {
+          return reply.code(429).header('Retry-After', String(hourly.ttlInSeconds)).send({ error: 'RATE_LIMITED', message: say('perVisitorHour') });
+        }
       }
 
       const spam = looksLikeSpam(entries);

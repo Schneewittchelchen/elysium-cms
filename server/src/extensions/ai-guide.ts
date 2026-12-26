@@ -109,7 +109,7 @@ export default defineExtension({
 });
 
 FELDER (für settings und fields)
-{ key, label, type, required?, help?, placeholder?, maxLength?, min?, max?, options?: [{ value, label }], multiple?, secret?, fields? (Unterfelder eines repeater), recordType? (für record) }
+{ key, label, type, required?, help?, placeholder?, maxLength?, min?, max?, options?: [{ value, label }], multiple?, secret? (dann immer mit secretFor: ['…'] – die Schlüssel der Einstellungen, zu denen das Geheimnis gehört, z. B. die Adresse), fields? (Unterfelder eines repeater), recordType? (für record) }
 type: text, textarea, richtext, number, boolean, select, date, link, media, repeater, record. key: Buchstabe am Anfang, danach Buchstaben, Ziffern oder _.
 
 SCHNITTSTELLE (TypeScript – nur zum Nachschlagen; es gilt, was oben erlaubt ist)

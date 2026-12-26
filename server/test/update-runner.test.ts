@@ -882,3 +882,20 @@ describe('Node-Version', () => {
     expect(nodeSatisfies('etwas Unbekanntes', '22.5.0')).toBe(true);
   });
 });
+
+describe('Rückkehr nach einem abgebrochenen weiteren Update', () => {
+  it('ein weiteres, abgebrochenes Update verdeckt nicht, dass für den Rückweg die Datenbank zurück muss', async () => {
+    const { exit, updates } = await setup();
+    write(path.join(updates, 'previous/.version'), OLD);
+    write(path.join(updates, 'previous/.swap.json'), JSON.stringify({ version: INSTALLED, previousVersion: OLD, state: 'swapped', moved: [], installed: [], modulesOld: [], modulesNew: [] }));
+    const backup = await t!.ctx.backups.create('update', `vor Update auf ${INSTALLED}`);
+    write(path.join(updates, 'last-run.json'), JSON.stringify({ mode: 'update', version: INSTALLED, previousVersion: OLD, backup: backup.name, schema: 0, userId: 1, at: '2026-12-01T10:00:00Z' }));
+    expect(t!.ctx.updateRunner.rollbackPlan()).toEqual({ version: OLD, backup: backup.name });
+
+    // Das nächste Update kommt bis zur Übergabe, dann geht der Rechner aus; der Wächter verwirft sie beim Start
+    expect((await start()).statusCode).toBe(202);
+    await settle(exit);
+    fs.rmSync(path.join(updates, 'handover.json'));
+    expect(t!.ctx.updateRunner.rollbackPlan()).toEqual({ version: OLD, backup: backup.name });
+  }, 60_000);
+});

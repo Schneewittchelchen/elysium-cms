@@ -41,7 +41,15 @@ async function save() {
   saving.value = true;
   errors.value = {};
   try {
-    await whileSaving(async () => emit('saved', await http.patch<Page>(`/api/admin/pages/${props.page.id}`, { meta: { ...props.page.meta, ...form } })));
+    const saved = props.page.meta;
+    // Nur, was hier geändert wurde – alles andere hat vielleicht inzwischen jemand anderes gespeichert
+    const meta = {
+      ...(form.seoTitle !== (saved.seoTitle ?? '') ? { seoTitle: form.seoTitle } : {}),
+      ...(form.seoDescription !== (saved.seoDescription ?? '') ? { seoDescription: form.seoDescription } : {}),
+      ...(form.noIndex !== (saved.noIndex ?? false) ? { noIndex: form.noIndex } : {}),
+      ...(form.ogImage !== (saved.ogImage ?? null) ? { ogImage: form.ogImage } : {}),
+    };
+    await whileSaving(async () => emit('saved', await http.patch<Page>(`/api/admin/pages/${props.page.id}`, { meta })));
     toast.success('SEO gespeichert');
   } catch (err) {
     errors.value = fieldErrors(err);

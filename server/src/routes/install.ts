@@ -56,8 +56,9 @@ export async function installRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post('/api/install', { config: limit }, async (req, reply) => {
+    // Erst der Token, dann der Rest: Die Adresse bleibt nach der Installation erreichbar, und Fremde sollen hier nichts auslösen
+    assertToken(tokenSchema.parse(req.body).token);
     const input = installSchema.parse(req.body);
-    assertToken(input.token);
     const userId = await performInstall(ctx, input);
     const token = createSession(ctx.db, userId, req.ip, req.headers['user-agent'] ?? null);
     setSessionCookie(req, reply, token);

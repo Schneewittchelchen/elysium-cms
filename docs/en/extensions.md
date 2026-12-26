@@ -174,7 +174,7 @@ Notes on the example:
 
 | In code | What it is for |
 | --- | --- |
-| `settings: [...]` + `ctx.settings()` | A settings form in the admin. Fields are the same as in content types. `secret: true` makes a top-level text field a password field that never leaves the server in plain text; `secretFor: ['via', 'baseUrl']` asks for the secret again when those settings change. |
+| `settings: [...]` + `ctx.settings()` | A settings form in the admin. Fields are the same as in content types. `secret: true` makes a top-level text field a password field that never leaves the server in plain text; `secretFor: ['via', 'baseUrl']` asks for the secret again when those settings change. Without `secretFor`, any other changed setting asks for it again, unless an administrator saves. |
 | `ctx.registerContentType({ key, name, fields })` | A content element defined in code; read-only in the admin |
 | `ctx.registerRecordType({ key, name, fields, menu, delivery })` | A record type, for example as storage. `menu: false` hides it from **Records**; `delivery: 'pages'` delivers entries only as references from page elements. |
 | `ctx.registerPermission(key, label)` | A permission for roles; returns the full key `ext.<name>.<key>` |

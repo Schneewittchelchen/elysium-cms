@@ -1004,7 +1004,6 @@
  "Seiten geprüft": "チェックしたページ",
  "Seiten je Besuch": "1回の訪問あたりのページ数",
  "Seiten live": "公開中のページ",
- "Seiten mit festem Termin („online ab“) bleiben, wie sie sind.": "公開日時が決まっているページ（「公開開始」）はそのままです。",
  "Seiten ·": "ページ ·",
  "Seiten-Assistent und Hilfs-Assistent (Extension)": "ページアシスタントとヘルプアシスタント（拡張機能）",
  "Seiten-Assistent, Hilfs-Assistent sowie „Mit KI füllen“ und „Mit KI übersetzen“ im Editor.": "ページアシスタント、ヘルプアシスタント、およびエディタの「AIで入力」「AIで翻訳」。",
@@ -2001,5 +2000,9 @@
  "Passkey entfernen": "パスキーを削除",
  "Trotzdem schließen?": "それでも閉じますか？",
  "E-Mail-Adresse ohne Leerzeichen angeben": "メールアドレスはスペースなしで入力してください",
- "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "電話番号に使えるのは数字、+、スペース、かっこ、/、- だけです"
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "電話番号に使えるのは数字、+、スペース、かっこ、/、- だけです",
+ "Seiten mit festem Termin („online ab“ oder in einer geplanten Veröffentlichung) bleiben, wie sie sind.": "日時が決まっているページ（「公開開始」または予約済みの公開に含まれるもの）はそのままです。",
+ "Standardsprache wechseln?": "既定の言語を変更しますか？",
+ "Titel, Adressen und Texte aller Seiten gelten danach als {0}, obwohl sie auf {1} geschrieben sind. Vorhandene Übersetzungen auf {2} werden nicht mehr angezeigt.": "変更後は、すべてのページのタイトル・アドレス・テキストが、{1}で書かれていても{0}として扱われます。既存の{2}の翻訳は表示されなくなります。",
+ "Trotzdem wechseln": "それでも変更"
 }

@@ -110,7 +110,7 @@ export async function deliveryRoutes(app: FastifyInstance, ctx: AppContext) {
       (name && fronts.find((f) => f.name.toLowerCase() === name.toLowerCase())) ||
       fronts.find((f) => f.name.toLowerCase() === 'live') ||
       fronts.find((f) => !onThisMachine(f.url));
-    return { name: chosen?.name, base: (chosen?.url ?? ctx.config.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/+$/, '') };
+    return { name: chosen?.name, base: (chosen?.url ?? ctx.config.publicUrl ?? `${req.protocol}://${req.host}`).replace(/(?<!\/)\/+$/, '') };
   }
 
   app.get('/api/delivery/navigation', async (req, reply) => ctx.delivery.navigation(access(req, reply)));

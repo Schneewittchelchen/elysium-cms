@@ -57,7 +57,7 @@ export function checkQuality(ctx: AppContext, mounts: number[] | null): QualityR
   const all = ctx.pages.all();
   const paths = ctx.pages.paths();
   const byId = new Map(all.map((p) => [p.id, p]));
-  const known = new Set([...paths.values()].map((p) => p.replace(/\/+$/, '') || '/'));
+  const known = new Set([...paths.values()].map((p) => p.replace(/(?<!\/)\/+$/, '') || '/'));
   const languages = ctx.settings.site().languages;
   const translations = languages.slice(1).map((l) => ({ ...l, pages: ctx.translations.pagesFor(l.code) }));
   const findings: Finding[] = [];
@@ -93,7 +93,7 @@ export function checkQuality(ctx: AppContext, mounts: number[] | null): QualityR
       const checkHref = (href: string, where: string) => {
         if (/^https?:\/\//i.test(href)) externalLinks.push({ url: href, pageId: page.id, elementId: el.id });
         else if (href.startsWith('/') && !href.startsWith('/uploads/')) {
-          const path = (href.split(/[?#]/)[0] ?? '').replace(/\/+$/, '') || '/';
+          const path = (href.split(/[?#]/)[0] ?? '').replace(/(?<!\/)\/+$/, '') || '/';
           const lang = languages.slice(1).find((l) => path === `/${l.code}` || path.startsWith(`/${l.code}/`));
           if (!known.has(path) && !lang) here('link', 'error', `Der Link „${href}“ ${where} führt zu keiner Seite.`);
         }

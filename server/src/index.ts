@@ -13,7 +13,7 @@ try {
 
 const base = `http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`;
 // Im Container oder hinter einem Proxy ist die öffentliche Adresse die richtige – nicht der interne Port
-const adminUrl = config.production ? `${(config.publicUrl ?? base).replace(/\/+$/, '')}/admin/` : 'http://localhost:5173/admin/';
+const adminUrl = config.production ? `${(config.publicUrl ?? base).replace(/(?<!\/)\/+$/, '')}/admin/` : 'http://localhost:5173/admin/';
 
 if (config.production && !config.publicUrl) {
   app.log.warn('ELYSIUM_PUBLIC_URL ist nicht gesetzt – Medien-URLs werden aus dem Host-Header abgeleitet. Für Produktion bitte setzen.');

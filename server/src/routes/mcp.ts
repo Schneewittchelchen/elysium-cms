@@ -47,7 +47,7 @@ const seg = (v: string | number) => encodeURIComponent(String(v));
 const meta = z
   .object({ seoTitle: z.string().optional(), seoDescription: z.string().optional(), navTitle: z.string().optional(), noIndex: z.boolean().optional() })
   .passthrough()
-  .describe('SEO-Angaben der Seite');
+  .describe('SEO-Angaben der Seite. Weggelassene bleiben, wie sie sind; ein leerer Text entfernt die Angabe.');
 
 const TOOLS: Tool[] = [
   // ------------------------------------------------------------ Lesen

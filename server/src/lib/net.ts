@@ -278,7 +278,17 @@ async function guardedRequest(
         response.on('error', finish);
       },
     );
-    const timer = setTimeout(() => request.destroy(Object.assign(new Error('Zeitüberschreitung'), { name: 'TimeoutError' })), options.timeoutMs);
+    const timer = setTimeout(() => {
+      const err = Object.assign(new Error('Zeitüberschreitung'), { name: 'TimeoutError' });
+      reject(err); // nicht erst über „error“ – das kommt nicht mehr, wenn die Antwort schon da war
+      request.destroy(err);
+    }, options.timeoutMs);
+    // „101 Switching Protocols“: Node übergibt die offene Verbindung und meldet weder Antwort noch Fehler
+    request.on('upgrade', (_response, socket) => {
+      clearTimeout(timer);
+      socket.destroy();
+      reject(new Error('Unerwartete Antwort (Protokollwechsel)'));
+    });
     request.on('error', (err) => {
       clearTimeout(timer);
       reject(err);

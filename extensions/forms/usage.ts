@@ -52,12 +52,14 @@ export function registerUsage(ctx: ExtensionContext) {
     }
     return used;
   }
-  /** Titel der Seiten, auf denen das Formular steht (für Meldungen) */
-  const usedOn = (formId: number) =>
-    [...(formUsage().get(formId) ?? [])]
-      .map((id) => ctx.content.pages.get(id)?.title ?? '')
-      .filter(Boolean)
-      .sort((a, b) => a.localeCompare(b, 'de'));
+  /** Seiten, auf denen das Formular steht (für Meldungen). Entwürfe nur als Zahl: Sie können in einem fremden Bereich liegen */
+  const usedOn = (formId: number) => {
+    const ids = [...(formUsage().get(formId) ?? [])].filter((id) => ctx.content.pages.get(id));
+    const open = ids.filter((id) => ctx.content.elements.isPublic(id));
+    const names = open.map((id) => ctx.content.pages.get(id)!.title).sort((a, b) => a.localeCompare(b, 'de'));
+    const drafts = ids.length - open.length;
+    return drafts ? [...names, drafts === 1 ? 'eine unveröffentlichte Seite' : `${drafts} unveröffentlichte Seiten`] : names;
+  };
 
   // Kein Formular verschwindet unter einer Seite weg: Löschen und Zurückziehen erst, wenn es nirgends mehr steht
   const assertUnused = (record: { id: number; type: string }) => {

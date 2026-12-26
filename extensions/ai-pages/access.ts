@@ -287,12 +287,38 @@ const NOT_SIGNED_IN = 'Claude Code ist auf diesem Rechner nicht angemeldet. Star
 const looksLikeSignIn = (s: string) => /\/login|not logged in|log in|invalid api key|authentication|oauth|credential/i.test(s);
 
 /**
+ * Claude Code hängt Dateien an, die der Text als „@/pfad/zur/datei“ nennt – von sich aus, auch ohne Werkzeuge. Der Text
+ * kommt aber von Benutzern und von fremden Websites. Ein „@“ am Wortanfang geht deshalb als „＠“ hinaus und wird in der
+ * Antwort zurückverwandelt; E-Mail-Adressen (Zeichen davor) bleiben, wie sie sind.
+ */
+export const withoutMentions = (text: string) => text.replace(/(?<![\p{L}\p{N}._%+-])@/gu, '＠');
+const mentionsBack = (text: string) => text.replaceAll('＠', '@');
+
+/**
+ * Claude Code und Codex laufen als eigenes Programm auf dem Server und brauchen je einige hundert MB. Höchstens so viele
+ * zugleich – sonst brächte ein Konto mit vielen Fragen an den Hilfs-Assistenten den Server zum Stehen.
+ */
+const MAX_PROGRAMS = 3;
+let programs = 0;
+const oneOfFew =
+  (ask: ModelRequest): ModelRequest =>
+  async (request) => {
+    if (programs >= MAX_PROGRAMS) throw new GenerateError('Gerade laufen schon mehrere KI-Anfragen. Bitte in einem Moment noch einmal versuchen.');
+    programs++;
+    try {
+      return await ask(request);
+    } finally {
+      programs--;
+    }
+  };
+
+/**
  * Fragt über das lokal installierte Claude Code (einmaliger Aufruf ohne Dialog). Das Modell bekommt dabei keinerlei
  * Werkzeuge und läuft ohne die persönlichen Anpassungen des Benutzers in einem leeren Ordner – es kann nur Text
  * im verlangten Format zurückgeben, nichts lesen, schreiben oder ausführen.
  */
 export function claudeCodeRequest(bin: string): ModelRequest {
-  return ({ model, system, user, schema }) =>
+  return oneOfFew(({ model, system, user, schema }) =>
     new Promise((resolve, reject) => {
       const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-ki-'));
       const cleanup = () => fs.rmSync(cwd, { recursive: true, force: true });
@@ -302,6 +328,7 @@ export function claudeCodeRequest(bin: string): ModelRequest {
         '--json-schema', JSON.stringify(schema),
         '--system-prompt', system,
         '--tools', '', // keine Werkzeuge
+        '--settings', '{"permissions":{"deny":["Read"]}}', // auch nicht für Dateien, die der Text mit „@“ nennt
         '--safe-mode', // ohne CLAUDE.md, Plugins, Hooks, eigene Befehle
         '--strict-mcp-config', // ohne angebundene Dienste
         '--disable-slash-commands',
@@ -318,7 +345,12 @@ export function claudeCodeRequest(bin: string): ModelRequest {
         cleanup();
         return reject(err);
       }
-      const child = spawn(launch.command, launch.args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      const child = spawn(launch.command, launch.args, {
+        cwd,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
+        env: { ...process.env, CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // hängt keine Dateien an
+      });
       let out = '';
       let err = '';
       let done = false;
@@ -353,20 +385,20 @@ export function claudeCodeRequest(bin: string): ModelRequest {
             return reject(new GenerateError(detail ? `Claude Code meldet: ${detail.slice(0, 200)}` : 'Claude Code hat keine Antwort geliefert.'));
           }
           if (envelope.structured_output && typeof envelope.structured_output === 'object') {
-            return resolve({ stopReason: 'end_turn', text: JSON.stringify(envelope.structured_output) });
+            return resolve({ stopReason: 'end_turn', text: mentionsBack(JSON.stringify(envelope.structured_output)) });
           }
           // Ohne strukturierte Antwort: den JSON-Teil aus dem Text nehmen (falls vorhanden)
           const start = said.indexOf('{');
           const end = said.lastIndexOf('}');
-          if (start !== -1 && end > start) return resolve({ stopReason: 'end_turn', text: said.slice(start, end + 1) });
+          if (start !== -1 && end > start) return resolve({ stopReason: 'end_turn', text: mentionsBack(said.slice(start, end + 1)) });
           reject(new GenerateError(said ? `Claude Code hat keine Seiten geliefert: ${said.slice(0, 200)}` : 'Claude Code hat keine Seiten geliefert.'));
         }),
       );
       child.stdin.on('error', () => {
         /* Programm hat sich vorzeitig beendet – „close“ meldet den Grund */
       });
-      child.stdin.end(user);
-    });
+      child.stdin.end(withoutMentions(user));
+    }));
 }
 
 // ---------------------------------------------------------------- Zugang 2: Anthropic-API mit Schlüssel
@@ -521,7 +553,7 @@ const CODEX_OFF = ['shell_tool', 'unified_exec', 'browser_use', 'browser_use_ext
  * eine Datei, die danach wieder verschwindet.
  */
 export function codexRequest(bin: string, model = ''): ModelRequest {
-  return ({ system, user, schema }) =>
+  return oneOfFew(({ system, user, schema }) =>
     new Promise((resolve, reject) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elysium-ki-'));
       const work = path.join(dir, 'leer');
@@ -577,7 +609,7 @@ export function codexRequest(bin: string, model = ''): ModelRequest {
           } catch {
             /* keine Antwort geschrieben */
           }
-          if (said.includes('{') && said.includes('}')) return resolve({ stopReason: 'end_turn', text: jsonPart(said) });
+          if (said.includes('{') && said.includes('}')) return resolve({ stopReason: 'end_turn', text: mentionsBack(jsonPart(said)) });
           const detail = err.trim().split('\n').filter(Boolean).slice(-3).join(' ');
           if (/not logged in|login|unauthorized|401/i.test(detail)) return reject(new GenerateError('Codex ist auf diesem Rechner nicht angemeldet. Starte im Terminal einmal „codex“ und melde dich an.'));
           reject(new GenerateError(code === 0 ? 'Codex hat keine brauchbare Antwort geliefert.' : `Codex meldet: ${detail.slice(0, 200) || 'unbekannter Fehler'}`));
@@ -586,8 +618,8 @@ export function codexRequest(bin: string, model = ''): ModelRequest {
       child.stdin.on('error', () => {
         /* Programm hat sich vorzeitig beendet – „close“ meldet den Grund */
       });
-      child.stdin.end(`${withFormat(system, schema)}\n\n---\n\n${user}`);
-    });
+      child.stdin.end(`${withFormat(system, schema)}\n\n---\n\n${withoutMentions(user)}`);
+    }));
 }
 
 // ---------------------------------------------------------------- Modelle des Anbieters auflisten

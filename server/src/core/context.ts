@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { FastifyBaseLogger, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../config';
 import type { DB } from '../db/connection';
@@ -124,7 +125,7 @@ export function createContext(
   const trash = new TrashService(db, pages, records, (ids) => translations.makeRoom(otherLanguages(), ids));
   const webhooks = new WebhookService(db, log, allowPrivateTargets, !config.trial);
   extensions.onAny((event, payload) => webhooks.dispatch(event, payload));
-  const library = new LibraryService(db);
+  const library = new LibraryService(db, versions);
   const delivery = new DeliveryService(pages, elements, media, contentTypes, extensions, settings, translations, versions, records, library);
   const values: ValueContext = {
     mediaExists: (id) => media.exists(id),
@@ -141,8 +142,18 @@ export function createContext(
   };
   /** Vorher-Prüfungen wie im Backend – ohne die der schreibenden Extension (`caller`) selbst */
   const before = <K extends keyof ExtensionGuards>(caller: string | null, event: K, payload: ExtensionGuards[K]['payload']) => extensions.runBeforeSync(event, payload, caller);
+  const chain = new AsyncLocalStorage<number>();
+  const MAX_CHAIN = 5;
   /** Nachher-Ereignisse wie im Backend – erst nach dem laufenden (synchronen) Schreiben, also nach einer Transaktion */
-  const after = <K extends keyof ExtensionEvents>(caller: string | null, event: K, payload: ExtensionEvents[K]) => queueMicrotask(() => void extensions.emit(event, payload, caller));
+  const after = <K extends keyof ExtensionEvents>(caller: string | null, event: K, payload: ExtensionEvents[K]) => {
+    // Schreibt eine Extension, weil eine andere geschrieben hat, und umgekehrt, hörte das nie auf: Nach MAX_CHAIN Schritten
+    // ist Schluss. Ab dem zweiten Schritt kommen dazwischen auch andere Anfragen an die Reihe.
+    const depth = (chain.getStore() ?? 0) + 1;
+    if (depth > MAX_CHAIN) return log.warn({ event, extension: caller }, 'Extensions lösen sich gegenseitig immer wieder aus – Ereignis nicht mehr weitergegeben');
+    const run = () => void chain.run(depth, () => extensions.emit(event, payload, caller));
+    if (depth === 1) queueMicrotask(run);
+    else setImmediate(run);
+  };
   const releases = new ReleaseService(db);
   /** Änderung im Namen eines Benutzers: Was zu einer geplanten Veröffentlichung gehört, ändert nur, wer es veröffentlichen darf */
   const changeable = (kind: 'page' | 'record', id: number, userId: number | null | undefined) => {

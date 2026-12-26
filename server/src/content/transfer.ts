@@ -85,7 +85,7 @@ const bundleSchema = z.object({
   languages: z.array(z.object({ code: z.string(), name: z.string() })).optional(),
   contentTypes: z.array(z.object({ key: z.string(), name: z.string(), description: z.string().default(''), icon: z.string().default('Square'), group: z.string().default(''), kind: z.enum(['element', 'record']).default('element'), fields: z.array(z.any()) })).default([]),
   records: z
-    .array(z.object({ id: z.number(), type: z.string(), data: z.record(z.string(), z.unknown()), publishedData: z.record(z.string(), z.unknown()).nullable().default(null), status: z.enum(['draft', 'published']) }))
+    .array(z.object({ id: z.number(), type: z.string(), data: z.record(z.string(), z.unknown()), publishedData: z.record(z.string(), z.unknown()).nullable().default(null), status: z.enum(['draft', 'published']), publishedAt: z.string().nullable().optional() }))
     .default([]),
   media: z
     .array(
@@ -119,6 +119,8 @@ const bundleSchema = z.object({
       publishAt: z.string().nullable().optional(),
       unpublishAt: z.string().nullable().optional(),
       environments: z.array(z.string()).optional(),
+      // Fehlt in Exporten vor 0.10 – dann zählt der Tag des Imports
+      publishedAt: z.string().nullable().optional(),
       translations: z.array(z.object({ lang: z.string(), title: z.string(), slug: z.string(), meta: z.record(z.string(), z.unknown()), status: z.enum(['draft', 'published']) })).default([]),
       elements: z.array(elementSchema).default([]),
       // Veröffentlichter Stand, wenn die Seite offene Änderungen hat (`elements` ist die Arbeitskopie); fehlt in Exporten vor 0.10
@@ -167,13 +169,14 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
       .list()
       .filter((t) => !t.readOnly)
       .map((t) => ({ key: t.key, name: t.name, description: t.description, icon: t.icon, group: t.group, kind: t.kind, fields: t.fields })),
-    records: (ctx.db.prepare('SELECT id, type_key, data, published_data, status FROM records ORDER BY id').all() as { id: number; type_key: string; data: string; published_data: string | null; status: string }[]).map(
+    records: (ctx.db.prepare('SELECT id, type_key, data, published_data, status, published_at FROM records ORDER BY id').all() as { id: number; type_key: string; data: string; published_data: string | null; status: string; published_at: string | null }[]).map(
       (r) => ({
         id: r.id,
         type: r.type_key,
         data: JSON.parse(r.data) as Record<string, unknown>,
         publishedData: r.published_data ? (JSON.parse(r.published_data) as Record<string, unknown>) : null,
         status: r.status === 'published' ? ('published' as const) : ('draft' as const),
+        publishedAt: r.published_at,
       }),
     ),
     media: usedMedia.map((m) => ({
@@ -204,6 +207,7 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
         publishAt: p.publishAt,
         unpublishAt: p.unpublishAt,
         environments: p.environments,
+        publishedAt: p.publishedAt,
         translations: ctx.translations.forPage(p.id).map((t) => ({ lang: t.lang, title: t.title, slug: t.slug, meta: t.meta as Record<string, unknown>, status: t.status })),
         elements: els.map((e) => ({
           id: e.id,
@@ -218,15 +222,19 @@ export function exportContent(ctx: AppContext, opts: { withFiles: boolean }): Ex
         })),
         ...(live
           ? {
-              liveElements: live.elements.map((e) => ({
-                id: e.id,
-                type: e.type,
-                sorting: e.sorting,
-                data: e.data,
-                hidden: e.hidden,
-                settings: (e.settings ?? {}) as Record<string, unknown>,
-                translations: Object.entries(e.translations ?? {}).map(([lang, data]) => ({ lang, data })),
-              })),
+              liveElements: live.elements.map((e) => {
+                // Globaler Block: Besucher sehen seinen heutigen Inhalt, nicht den beim Veröffentlichen eingefrorenen
+                const block = e.settings?.blockId ? ctx.library.block(e.settings.blockId) : null;
+                return {
+                  id: e.id,
+                  type: block?.type ?? e.type,
+                  sorting: e.sorting,
+                  data: block?.data ?? e.data,
+                  hidden: e.hidden,
+                  settings: (e.settings ?? {}) as Record<string, unknown>,
+                  translations: Object.entries(block?.translations ?? e.translations ?? {}).map(([lang, data]) => ({ lang, data })),
+                };
+              }),
             }
           : {}),
       };
@@ -246,6 +254,15 @@ export interface ImportResult {
   translationsMoved: number;
   /** Was nicht mitkam (fehlende Sprachen, Inhaltstypen, Dateien, Weiterleitungen): Satz mit Platzhaltern `{0}` und Werte, damit ihn die Oberfläche übersetzen kann */
   warnings: { text: string; args: string[] }[];
+}
+
+/** Felder (auch in Wiederholungen), die es am Ziel nicht gibt */
+function missingFields(from: FieldDef[], to: FieldDef[]): string[] {
+  return from.flatMap((f) => {
+    const there = to.find((x) => x.key === f.key);
+    if (!there) return [f.label];
+    return f.type === 'repeater' && there.type === 'repeater' ? missingFields(f.fields ?? [], there.fields ?? []).map((label) => `${f.label} → ${label}`) : [];
+  });
 }
 
 export function importContent(
@@ -390,7 +407,7 @@ export function importContent(
           opts.userId,
           ts,
           ts,
-          p.status === 'published' && (opts.mode === 'replace' || opts.keepStatus) ? ts : null,
+          p.status === 'published' && (opts.mode === 'replace' || opts.keepStatus) ? (cleanDate(p.publishedAt) ?? ts) : null,
         );
         pageMap.set(p.id, Number(res.lastInsertRowid));
         result.pages++;
@@ -441,8 +458,8 @@ export function importContent(
      * die Whitelist neu aufgebaut, Links müssen ein erlaubtes Schema haben. Ohne (aktiven) Inhaltstyp gibt es keine
      * Felder, gegen die geprüft werden könnte – dann wird nichts übernommen.
      */
-    // dropInvalid: Was die Regeln des Feldes verletzt (zu lang, außerhalb des Bereichs …), wird nicht übernommen
-    const importValues = { ...ctx.values, dropInvalid: true };
+    const lostValues = new Set<string>();
+    const importValues = { ...ctx.values, onLost: (label: string) => void lostValues.add(label) };
     const cleanData = (fields: FieldDef[], data: Record<string, unknown>) => normalizeDataLoose(fields, remap(fields, data), importValues);
 
     const insertEl = ctx.db.prepare(
@@ -514,7 +531,7 @@ export function importContent(
         JSON.stringify(cleanData(fields, r.data)),
         r.publishedData && live ? JSON.stringify(cleanData(fields, r.publishedData)) : null,
         live ? 'published' : 'draft',
-        live ? ts : null,
+        live ? (cleanDate(r.publishedAt) ?? ts) : null,
         newId,
       );
       result.records++;
@@ -558,6 +575,18 @@ export function importContent(
     }
     if (lostLanguages.size) result.warnings.push({ text: 'Übersetzungen in {0} fehlen: Diese Sprache(n) gibt es hier nicht. Lege sie in den Einstellungen an und importiere noch einmal.', args: [[...lostLanguages].sort().join(', ')] });
     if (lostTypes.size) result.warnings.push({ text: 'Inhalte dieser Inhaltstypen fehlen, weil es sie hier nicht gibt (vielleicht ist eine Extension ausgeschaltet): {0}.', args: [[...lostTypes].sort().slice(0, 20).join(', ')] });
+    // Beim Hinzufügen gelten die Inhaltstypen von hier – Felder, die nur die Datei kennt, haben keinen Platz
+    const used = new Set([...bundle.records.map((r) => r.type), ...bundle.pages.flatMap((p) => [...p.elements, ...(p.liveElements ?? [])].map((e) => e.type))]);
+    const lostFields = types.flatMap((t) => {
+      const here = ctx.contentTypes.get(t.key);
+      return here && used.has(t.key) ? missingFields(t.fields, here.fields).map((label) => `${here.name}: ${label}`) : [];
+    });
+    if (lostFields.length) result.warnings.push({ text: 'Diese Felder gibt es hier nicht, ihre Inhalte fehlen: {0}.', args: [lostFields.slice(0, 20).join(', ')] });
+    if (lostValues.size) result.warnings.push({ text: 'In diesen Feldern passten Inhalte nicht zu den Regeln dieser Website und sind jetzt leer: {0}.', args: [[...lostValues].sort().slice(0, 20).join(', ')] });
+    const theirDefault = bundle.languages?.[0]?.code;
+    if (theirDefault && theirDefault !== ctx.settings.defaultLanguage()) {
+      result.warnings.push({ text: 'Die Standardsprache der Datei ist {0}, hier ist es {1}: Titel und Texte aus {0} stehen jetzt als {1} da. Stell in den Einstellungen dieselbe Standardsprache ein und importiere noch einmal.', args: [theirDefault, ctx.settings.defaultLanguage()] });
+    }
     if (redirectsSkipped) result.warnings.push({ text: '{0} Weiterleitung(en) hatten ein ungültiges Ziel und wurden ausgelassen.', args: [String(redirectsSkipped)] });
 
     // Übersetzte Adressen, die es schon gibt (z. B. beim Hinzufügen des eigenen Exports): Die importierte Übersetzung weicht aus

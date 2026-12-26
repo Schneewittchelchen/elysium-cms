@@ -191,5 +191,15 @@
  "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "Il tipo di contenuto è ancora usato all'interno di altri elementi.",
  "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "Il tipo di contenuto è ancora usato nelle traduzioni.",
  "Der Inhaltstyp wird noch in Datensätzen verwendet.": "Il tipo di contenuto è ancora usato nei record.",
- "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "Il tipo di contenuto è ancora usato nei blocchi globali."
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "Il tipo di contenuto è ancora usato nei blocchi globali.",
+ "Die URL ist zu lang": "L’URL è troppo lungo",
+ "Die Aufgaben dieser Extension startet nur, wer auf alle Seiten zugreifen darf.": "Solo chi ha accesso a tutte le pagine può avviare le attività di questa estensione.",
+ "Die Einstellungen dieser Extension ändert nur, wer auf alle Seiten zugreifen darf.": "Solo chi ha accesso a tutte le pagine può modificare le impostazioni di questa estensione.",
+ "Die Standardsprache der Datei ist {0}, hier ist es {1}: Titel und Texte aus {0} stehen jetzt als {1} da. Stell in den Einstellungen dieselbe Standardsprache ein und importiere noch einmal.": "La lingua predefinita del file è {0}, qui è {1}: titoli e testi in {0} ora risultano come {1}. Imposta la stessa lingua predefinita nelle impostazioni e importa di nuovo.",
+ "Diese Felder gibt es hier nicht, ihre Inhalte fehlen: {0}.": "Questi campi qui non esistono, il loro contenuto manca: {0}.",
+ "In diesen Feldern passten Inhalte nicht zu den Regeln dieser Website und sind jetzt leer: {0}.": "In questi campi alcuni contenuti non rispettavano le regole di questo sito e ora sono vuoti: {0}.",
+ "Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs.": "Questa pubblicazione contiene pagine fuori dalla tua area.",
+ "Du hast diese Übersetzung inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.": "Nel frattempo hai salvato questa traduzione altrove (ad es. in un’altra scheda). Carica la nuova versione o sovrascrivila consapevolmente.",
+ "Gerade laufen schon mehrere KI-Anfragen. Bitte in einem Moment noch einmal versuchen.": "Sono già in corso diverse richieste all’IA. Riprova tra un momento.",
+ "Die vorherige Version passt nicht mehr zur installierten Node.js-Version. Es wurde nichts verändert.": "La versione precedente non è più compatibile con la versione di Node.js installata. Non è stato modificato nulla."
 }

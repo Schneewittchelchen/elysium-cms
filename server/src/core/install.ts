@@ -11,7 +11,7 @@ import { emailSchema, passwordSchema } from '../routes/helpers';
 
 const frontendSchema = z.object({
   name: z.string().trim().min(1).max(40),
-  url: z.url({ protocol: /^https?$/, error: 'Ungültige URL' }).transform((u) => u.replace(/\/+$/, '')),
+  url: z.url({ protocol: /^https?$/, error: 'Ungültige URL' }).max(2000, 'Die URL ist zu lang').transform((u) => u.replace(/(?<!\/)\/+$/, '')),
 });
 
 /** Eingaben einer Installation – identisch für Browser-Wizard und Terminal-CLI. */
@@ -19,7 +19,7 @@ export const installInputSchema = z.object({
   site: z.object({
     name: z.string().trim().min(1, 'Bitte gib einen Namen ein').max(120),
     /** Kurzform aus dem Browser-Wizard: eine einzelne Live-URL */
-    frontendUrl: z.union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Ungültige URL' })]).default(''),
+    frontendUrl: z.union([z.literal(''), z.url({ protocol: /^https?$/, error: 'Ungültige URL' }).max(2000, 'Die URL ist zu lang')]).default(''),
     frontends: z.array(frontendSchema).max(20).optional(),
     /** Womit das Frontend gebaut ist (im Installer mit einer Vorlage gewählt) */
     framework: z.enum(FRONTEND_FRAMEWORKS).optional(),
@@ -41,7 +41,7 @@ export async function performInstall(ctx: AppContext, input: InstallInput): Prom
   if (ctx.settings.isInstalled()) throw conflict('Elysium CMS ist bereits installiert.');
   const passwordHash = await hashPassword(input.admin.password);
   const frontends =
-    input.site.frontends ?? (input.site.frontendUrl ? [{ name: 'Live', url: input.site.frontendUrl.replace(/\/+$/, '') }] : []);
+    input.site.frontends ?? (input.site.frontendUrl ? [{ name: 'Live', url: input.site.frontendUrl.replace(/(?<!\/)\/+$/, '') }] : []);
 
   const userId = ctx.db.transaction(() => {
     if (ctx.settings.isInstalled()) throw conflict('Elysium CMS ist bereits installiert.');

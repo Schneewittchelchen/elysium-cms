@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../core/context';
 import { authOf, guard } from '../auth/guard';
-import { forbidden, badRequest } from '../lib/errors';
+import { badRequest, conflict, forbidden } from '../lib/errors';
+import type { PageMeta } from '../core/types';
 import { SLUG_PATTERN, isSafeUrl } from '../lib/text';
 import { normalizeData, normalizeDataLoose } from '../content/fields';
 import { parseId } from './helpers';
@@ -26,6 +28,14 @@ const metaSchema = z.object({
     .optional(),
   linkNewTab: z.boolean().optional(),
 });
+
+/**
+ * Gesendete Angaben über die gespeicherten legen: Was fehlt, bleibt – sonst nähme, wer nur die Beschreibung ändert, den
+ * Titel einer anderen Person (oder das Social-Media-Bild) wieder weg. Leer geschickt heißt entfernen.
+ */
+const mergeMeta = (before: PageMeta, patch: PageMeta): PageMeta => ({ ...before, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) });
+/** In einer Übersetzung heißt leer: Es gilt die Angabe der Standardsprache – ein leerer Wert würde sie verdecken */
+const withoutBlanks = (meta: PageMeta): PageMeta => Object.fromEntries(Object.entries(meta).filter(([, v]) => v !== '' && v !== null));
 
 /** Gleiche Seiten-Angaben? Leere Werte (nicht gesetzt, null, '', false) zählen als gleich. */
 function sameMeta(a: object, b: object): boolean {
@@ -97,16 +107,21 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext) {
     const lang = langParam(req);
     const parsed = z
       .object({
-        title: z.string().trim().min(1, 'Titel fehlt').max(200),
-        slug: slugSchema,
+        title: z.string().trim().min(1, 'Titel fehlt').max(200).optional(),
+        slug: slugSchema.optional(),
         meta: metaSchema.optional(),
         status: z.enum(['draft', 'published']).optional(),
       })
       .parse(req.body);
     const existing = ctx.translations.page(page.id, lang);
-    // Fehlen Status oder SEO-Angaben, bleibt es beim bisherigen Stand – sonst ginge eine veröffentlichte Übersetzung
-    // beim Korrigieren eines Titels still offline (z. B. über MCP, wo beides freiwillig ist).
-    const input = { ...parsed, meta: parsed.meta ?? existing?.meta ?? {}, status: parsed.status ?? existing?.status ?? 'draft' };
+    // Was fehlt, bleibt beim bisherigen Stand – sonst ginge eine veröffentlichte Übersetzung beim Korrigieren eines Titels
+    // still offline (z. B. über MCP), und zwei Personen überschrieben sich gegenseitig.
+    const input = {
+      title: parsed.title ?? existing?.title ?? page.title,
+      slug: parsed.slug ?? existing?.slug ?? page.slug,
+      meta: withoutBlanks(mergeMeta(existing?.meta ?? {}, parsed.meta ?? {})),
+      status: parsed.status ?? existing?.status ?? 'draft',
+    };
     if (input.status !== (existing?.status ?? 'draft') && !auth.can('pages.publish')) {
       throw forbidden('Du darfst Übersetzungen nicht veröffentlichen.');
     }
@@ -136,7 +151,19 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext) {
     assertEditable(req, el.pageId);
     const lang = langParam(req);
     if (el.settings.blockId && ctx.library.block(el.settings.blockId)) throw badRequest('Dieses Element ist ein globaler Block – übersetzt wird er am Block (Vorlagen → Globale Blöcke).');
-    const { data } = z.object({ data: z.unknown() }).parse(req.body);
+    // `base`: Fassung, auf der die Bearbeitung beruht (null = es gab noch keine) – weicht sie ab, hat inzwischen jemand gespeichert
+    const { data, base } = z.object({ data: z.unknown(), base: z.record(z.string(), z.unknown()).nullable().optional() }).parse(req.body);
+    const stored = ctx.translations.elementsFor(lang, [el.id]).get(el.id) ?? null;
+    if (base !== undefined && stored && !isDeepStrictEqual(base, stored)) {
+      const who = ctx.translations.elementEditor(el.id, lang);
+      const self = who.id === uid(req);
+      throw conflict(
+        self
+          ? 'Du hast diese Übersetzung inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.'
+          : `Diese Übersetzung wurde inzwischen${who.name ? ` von ${who.name}` : ''} geändert. Lade die neue Fassung oder überschreibe sie bewusst.`,
+        { translation: stored, editor: self ? null : who.name, self },
+      );
+    }
     const normalized = normalizeData(fieldsOf(el.type), ctx.extensions.elementInput(el.type, data), ctx.values);
     ctx.translations.upsertElement(el.id, lang, normalized, uid(req));
     return { data: normalized };
@@ -222,6 +249,7 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext) {
       .parse(req.body);
 
     const before = assertEditable(req, id);
+    if (input.meta) input.meta = mergeMeta(before.meta, input.meta);
     const scheduleChange =
       (input.publishAt !== undefined && input.publishAt !== before.publishAt) ||
       (input.unpublishAt !== undefined && input.unpublishAt !== before.unpublishAt);

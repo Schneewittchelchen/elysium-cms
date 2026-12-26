@@ -284,7 +284,7 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext) {
   app.delete('/api/admin/blocks/:id', { preHandler: guard('pages.publish') }, async (req) => {
     const id = parseId(req);
     assertBlockScope(req, id);
-    const block = library.deleteBlock(id);
+    const block = library.deleteBlock(id, uid(req));
     ctx.audit(req, 'block.delete', 'block', id, `Globalen Block „${block.name}“ gelöscht – die Elemente auf den Seiten bleiben mit dem letzten Inhalt stehen`);
     return { ok: true };
   });

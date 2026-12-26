@@ -138,8 +138,12 @@ export interface ValueContext {
   typeFields?(key: string): FieldDef[] | null;
   /** Existiert ein Datensatz (dieses Typs)? */
   recordExists?(id: number, type?: string): boolean;
-  /** Nur für den Import: ungültige Werte nicht behalten, sondern durch den leeren Wert ersetzen */
-  dropInvalid?: boolean;
+  /**
+   * Nur für den Import: Was den Regeln des Feldes von heute nicht entspricht (zu lang, zu viele Einträge, Zahl außerhalb),
+   * bleibt trotzdem stehen, solange es die allgemeinen Obergrenzen einhält – es war vorher auch online. Was sich nicht
+   * übernehmen lässt (unbekannte Auswahl, falsche Art von Wert), wird durch den leeren Wert ersetzt und hier gemeldet.
+   */
+  onLost?(label: string): void;
 }
 
 export interface NestedBlock {
@@ -204,7 +208,14 @@ function normalizeValue(
 ): unknown {
   const fail = (msg: string, fallback: unknown) => {
     errors[path] = msg;
-    return ctx.dropInvalid ? emptyValue(f) : fallback;
+    if (!ctx.onLost) return fallback;
+    if (!isBlank(v) && !(Array.isArray(v) && !v.length)) ctx.onLost(f.label);
+    return emptyValue(f);
+  };
+  /** Wie `fail`, der Import behält den Wert aber */
+  const soft = (msg: string, value: unknown) => {
+    errors[path] = msg;
+    return value;
   };
 
   switch (f.type) {
@@ -213,7 +224,7 @@ function normalizeValue(
       if (isBlank(v)) return f.required ? fail(REQUIRED, '') : '';
       if (typeof v !== 'string') return fail('Text erwartet', '');
       const max = f.maxLength ?? DEFAULT_MAX_LENGTH[f.type] ?? 1_000;
-      if (v.length > max) return fail(`Höchstens ${max} Zeichen`, v);
+      if (v.length > max) return v.length <= (DEFAULT_MAX_LENGTH[f.type] ?? 1_000) ? soft(`Höchstens ${max} Zeichen`, v) : fail(`Höchstens ${max} Zeichen`, v);
       if (f.required && v.trim() === '') return fail(REQUIRED, v);
       return v;
     }
@@ -229,8 +240,8 @@ function normalizeValue(
       if (isBlank(v)) return f.required ? fail(REQUIRED, null) : null;
       const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(',', '.')) : NaN;
       if (!Number.isFinite(n)) return fail('Zahl erwartet', null);
-      if (f.min !== undefined && n < f.min) return fail(`Mindestens ${f.min}`, n);
-      if (f.max !== undefined && n > f.max) return fail(`Höchstens ${f.max}`, n);
+      if (f.min !== undefined && n < f.min) return (Number.isSafeInteger(Math.trunc(n)) ? soft : fail)(`Mindestens ${f.min}`, n);
+      if (f.max !== undefined && n > f.max) return (Number.isSafeInteger(Math.trunc(n)) ? soft : fail)(`Höchstens ${f.max}`, n);
       return n;
     }
     case 'boolean':
@@ -288,14 +299,20 @@ function normalizeValue(
         return fail('Datensatz existiert nicht', f.multiple ? [] : null);
       }
       const maxItems = f.maxItems ?? MAX_RECORD_REFS;
-      if (ids.length > maxItems) return fail(`Höchstens ${maxItems} Einträge`, f.multiple ? [] : null);
+      if (ids.length > maxItems) {
+        if (ctx.onLost && f.multiple && ids.length <= MAX_RECORD_REFS) return soft(`Höchstens ${maxItems} Einträge`, ids);
+        return fail(`Höchstens ${maxItems} Einträge`, f.multiple ? [] : null);
+      }
       if (f.required && ids.length === 0) return fail(REQUIRED, f.multiple ? [] : null);
       return f.multiple ? ids : (ids[0] ?? null);
     }
     case 'repeater': {
       const list = Array.isArray(v) ? v : [];
       if (f.required && list.length === 0) return fail('Mindestens ein Eintrag', []);
-      if (f.maxItems && list.length > f.maxItems) return fail(`Höchstens ${f.maxItems} Einträge`, []);
+      if (f.maxItems && list.length > f.maxItems) {
+        if (!ctx.onLost || list.length > 500) return fail(`Höchstens ${f.maxItems} Einträge`, []);
+        errors[path] = `Höchstens ${f.maxItems} Einträge`;
+      }
       if (list.length > 500) return fail('Zu viele Einträge', []);
       return list.map((item, i) => {
         const normalized = normalizeObject(f.fields ?? [], item, ctx, errors, `${path}.${i}.`, depth);
@@ -328,6 +345,7 @@ function normalizeBlocks(
   if (f.maxItems && list.length > f.maxItems) errors[path] = `Höchstens ${f.maxItems} Elemente`;
   if (depth >= MAX_BLOCK_DEPTH && list.length) {
     errors[path] = `Elemente können höchstens ${MAX_BLOCK_DEPTH} Ebenen tief verschachtelt werden`;
+    ctx.onLost?.(f.label);
     return [];
   }
   const out: NestedBlock[] = [];
@@ -338,11 +356,13 @@ function normalizeBlocks(
     }
     if (f.allowedTypes?.length && !f.allowedTypes.includes(item.type)) {
       errors[`${path}.${i}`] = `Inhaltstyp „${item.type}“ ist hier nicht erlaubt`;
+      ctx.onLost?.(`${f.label} (${item.type})`);
       return;
     }
     const fields = ctx.typeFields?.(item.type);
     if (!fields) {
       errors[`${path}.${i}`] = `Inhaltstyp „${item.type}“ existiert nicht`;
+      ctx.onLost?.(`${f.label} (${item.type})`);
       return;
     }
     const uid = typeof item._uid === 'string' && /^[a-zA-Z0-9]{1,24}$/.test(item._uid) ? item._uid : Math.random().toString(36).slice(2, 12);

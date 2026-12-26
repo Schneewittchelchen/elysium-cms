@@ -1004,7 +1004,6 @@
  "Seiten geprüft": "已检查页面",
  "Seiten je Besuch": "每次访问的页面数",
  "Seiten live": "在线页面",
- "Seiten mit festem Termin („online ab“) bleiben, wie sie sind.": "设定了固定时间（“上线时间”）的页面保持不变。",
  "Seiten ·": "页面 ·",
  "Seiten-Assistent und Hilfs-Assistent (Extension)": "页面助手和帮助助手（扩展）",
  "Seiten-Assistent, Hilfs-Assistent sowie „Mit KI füllen“ und „Mit KI übersetzen“ im Editor.": "页面助手、帮助助手，以及编辑器中的“用 AI 填充”和“用 AI 翻译”。",
@@ -2001,5 +2000,9 @@
  "Passkey entfernen": "移除通行密钥",
  "Trotzdem schließen?": "仍要关闭吗？",
  "E-Mail-Adresse ohne Leerzeichen angeben": "请输入不含空格的电子邮件地址",
- "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "电话号码:只能包含数字、+、空格、括号、/ 和 -"
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "电话号码:只能包含数字、+、空格、括号、/ 和 -",
+ "Seiten mit festem Termin („online ab“ oder in einer geplanten Veröffentlichung) bleiben, wie sie sind.": "已定好时间的页面（“上线时间”或已安排的发布中的页面）保持不变。",
+ "Standardsprache wechseln?": "更改默认语言？",
+ "Titel, Adressen und Texte aller Seiten gelten danach als {0}, obwohl sie auf {1} geschrieben sind. Vorhandene Übersetzungen auf {2} werden nicht mehr angezeigt.": "之后所有页面的标题、地址和文本都会被视为{0}，尽管它们是用{1}写的。现有的{2}翻译将不再显示。",
+ "Trotzdem wechseln": "仍然更改"
 }

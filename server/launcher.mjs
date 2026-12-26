@@ -223,6 +223,20 @@ function stagedDirOf(root, env, handover) {
 /** Datei oder Verknüpfung – Ordner werden nie als Ganzes verschoben (außer node_modules) */
 const fileLike = (stat) => Boolean(stat && (stat.isFile() || stat.isSymbolicLink()));
 
+/**
+ * Ohne diese beiden startet `npm start` nicht mehr – und niemand könnte einen unterbrochenen Tausch zurückdrehen. Sie
+ * werden deshalb nie weggeräumt, sondern ganz am Ende in einem Zug ersetzt.
+ */
+const VITAL = ['package.json', 'server/launcher.mjs'];
+const vitalFile = (root, rel) => VITAL.includes(rel) && Boolean(exists(path.join(root, rel))?.isFile());
+
+/** Kopie, die erst fertig ihren Namen bekommt */
+function copyWhole(from, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.copyFileSync(from, `${to}.teil`);
+  fs.renameSync(`${to}.teil`, to);
+}
+
 const inModules = (rel) => rel.split('/').includes('node_modules');
 
 /** Gehört dem Nutzer, sobald es sie gibt: eigene Regeln (z. B. „secrets/“) bleiben, die mitgelieferte kommt nur, wenn keine da ist */
@@ -247,7 +261,16 @@ function move(from, to) {
       return;
     } catch (err) {
       if (err.code === 'EXDEV') {
-        fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
+        // Erst daneben fertig kopieren, dann einsetzen: Bricht das Kopieren ab (Laufwerk voll), zählt die halbe Kopie nie
+        const part = `${to}.teil`;
+        try {
+          fs.rmSync(part, { recursive: true, force: true, maxRetries: 3 });
+          fs.cpSync(from, part, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
+          fs.renameSync(part, to);
+        } catch (copyErr) {
+          fs.rmSync(part, { recursive: true, force: true, maxRetries: 3 });
+          throw copyErr;
+        }
         fs.rmSync(from, { recursive: true, force: true, maxRetries: 3 });
         return;
       }
@@ -377,7 +400,11 @@ export function swap(root, handover, env = process.env) {
   for (const rel of [...oldFiles, ...installed]) {
     if (path.posix.basename(rel) === 'package.json') candidates.add(path.posix.join(path.posix.dirname(rel), 'node_modules'));
   }
-  const modulesOld = [...candidates].filter((rel) => !guard(rel) && exists(path.join(root, rel))?.isDirectory());
+  // Auch als Verknüpfung (z. B. auf ein anderes Laufwerk): Verschoben wird dann nur sie, nicht ihr Ziel
+  const modulesOld = [...candidates].filter((rel) => {
+    const stat = guard(rel) ? null : exists(path.join(root, rel));
+    return Boolean(stat && (stat.isDirectory() || stat.isSymbolicLink()));
+  });
   const modulesNew = tree.modules.filter((rel) => candidates.has(rel) && !guard(rel));
 
   // Neu angelegte Dateien, die danach dem Nutzer gehören (.gitignore): Inhalt merken – eine Rückkehr nimmt sie nur
@@ -389,13 +416,20 @@ export function swap(root, handover, env = process.env) {
   fs.mkdirSync(previous, { recursive: true });
   writeJson(path.join(previous, RECORD), record);
 
+  const vital = moved.filter((rel) => vitalFile(root, rel));
+  for (const rel of vital) copyWhole(path.join(root, rel), path.join(previous, rel));
   for (const rel of moved) {
+    if (vital.includes(rel)) continue;
     move(path.join(root, rel), path.join(previous, rel));
     pruneEmptyDirs(root, rel);
   }
   for (const rel of modulesOld) move(path.join(root, rel), path.join(previous, rel));
-  for (const rel of installed) move(path.join(staged, rel), path.join(root, rel));
+  for (const rel of installed) if (!vital.includes(rel)) move(path.join(staged, rel), path.join(root, rel));
   for (const rel of modulesNew) move(path.join(staged, rel), path.join(root, rel));
+  for (const rel of vital) {
+    if (installed.includes(rel)) move(path.join(staged, rel), path.join(root, rel));
+    else remove(path.join(root, rel));
+  }
 
   record.state = 'swapped';
   writeJson(path.join(previous, RECORD), record);
@@ -421,8 +455,10 @@ export function restoreFiles(root, env = process.env) {
   const modulesOld = new Set(record.modulesOld);
   const owned = raw.owned && typeof raw.owned === 'object' ? raw.owned : {};
 
+  // Bleiben liegen, bis unten in einem Zug die alten an ihre Stelle kommen
+  const vital = record.moved.filter((rel) => kept(rel) && vitalFile(root, rel));
   for (const rel of record.installed) {
-    if (moved.has(rel) && !kept(rel)) continue;
+    if ((moved.has(rel) && !kept(rel)) || vital.includes(rel)) continue;
     // Vom Update neu angelegt und seitdem geändert (oder ohne gemerkten Inhalt): gehört jetzt dem Nutzer, bleibt liegen
     if (ownedOnceThere(rel) && !moved.has(rel) && (typeof owned[rel] !== 'string' || hashFile(path.join(root, rel)) !== owned[rel])) continue;
     remove(path.join(root, rel));
@@ -432,9 +468,9 @@ export function restoreFiles(root, env = process.env) {
     if (modulesOld.has(rel) && !kept(rel)) continue;
     remove(path.join(root, rel));
   }
-  for (const rel of [...record.moved, ...modulesOld]) {
+  for (const rel of [...record.moved.filter((r) => !vital.includes(r)), ...modulesOld, ...vital]) {
     if (!kept(rel)) continue;
-    remove(path.join(root, rel));
+    if (!vital.includes(rel)) remove(path.join(root, rel));
     move(path.join(previous, rel), path.join(root, rel));
   }
 }
@@ -623,10 +659,20 @@ export async function run(opts = {}) {
     process.on('SIGTERM', onSigterm);
   }
 
-  const writeResult = (result) => writeJson(resultFile(), { ...result, at: new Date().toISOString() });
+  /** Schreiben, ohne dass ein Fehler dabei (Laufwerk voll, Rechte) eine laufende Website beendet */
+  const tryWrite = (file, data) => {
+    try {
+      writeJson(file, data);
+      return true;
+    } catch (err) {
+      say(`${path.basename(file)} ließ sich nicht schreiben: ${err.message}`, true);
+      return false;
+    }
+  };
+  const writeResult = (result) => tryWrite(resultFile(), { ...result, at: new Date().toISOString() });
   const dropHandover = () => remove(handoverFile());
   /** Fortschritt in der Übergabe festhalten – ab hier setzt ein neuer Start nach einer Unterbrechung wieder an */
-  const saveHandover = (handover) => writeJson(handoverFile(), handover);
+  const saveHandover = (handover) => tryWrite(handoverFile(), handover);
 
   /**
    * Läuft das Kind und antwortet es – als `version`? Endet es vorher, ist die Antwort sofort nein. Die Version zählt,
@@ -796,6 +842,18 @@ export async function run(opts = {}) {
     return confirm(handover);
   };
 
+  /**
+   * Läuft das Datenbankmodul der aufbewahrten Version noch? Es ist für die Node.js-Version von damals gebaut; nach einem
+   * Wechsel startete die alte Version nicht mehr – und die laufende wäre da schon weg. Im Zweifel (Modul fehlt) ja.
+   */
+  const previousLoads = async () => {
+    const dir = path.join(previousDir(root, env), 'node_modules', 'better-sqlite3');
+    if (!exists(path.join(dir, 'package.json'))) return true;
+    const child = launch(process.execPath, ['-e', 'new (require(process.argv[1]))(":memory:").close()', dir], { cwd: path.dirname(dir) });
+    current = child;
+    return exitCode(await child.done) === 0 || Boolean(stopping);
+  };
+
   /** Von Hand gewünscht: zurück zur aufbewahrten Version. Fortschritt steht in der Übergabe (wie beim Rückfall). */
   const rollback = async (handover) => {
     const resumed = handover.launcher?.phase === 'rollback';
@@ -803,6 +861,12 @@ export async function run(opts = {}) {
     if (!record && !resumed) {
       say('Es ist keine vorherige Version aufbewahrt.', true);
       writeResult({ ok: false, version: handover.version, message: 'Die vorherige Version ist nicht mehr vorhanden. Es wurde nichts verändert.' });
+      dropHandover();
+      return stopping ? finished() : start();
+    }
+    if (!resumed && !(await previousLoads())) {
+      say(`Version ${handover.version} passt nicht zu diesem Node.js (${process.version}) – es bleibt bei der laufenden.`, true);
+      writeResult({ ok: false, version: handover.version, message: 'Die vorherige Version passt nicht mehr zur installierten Node.js-Version. Es wurde nichts verändert.' });
       dropHandover();
       return stopping ? finished() : start();
     }

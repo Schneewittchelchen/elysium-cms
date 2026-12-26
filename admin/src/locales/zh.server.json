@@ -191,5 +191,15 @@
  "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "该内容类型仍在其他元素中使用。",
  "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "该内容类型仍在翻译中使用。",
  "Der Inhaltstyp wird noch in Datensätzen verwendet.": "该内容类型仍在数据记录中使用。",
- "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "该内容类型仍在全局区块中使用。"
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "该内容类型仍在全局区块中使用。",
+ "Die URL ist zu lang": "URL 太长",
+ "Die Aufgaben dieser Extension startet nur, wer auf alle Seiten zugreifen darf.": "只有可以访问所有页面的人才能启动此扩展的任务。",
+ "Die Einstellungen dieser Extension ändert nur, wer auf alle Seiten zugreifen darf.": "只有可以访问所有页面的人才能更改此扩展的设置。",
+ "Die Standardsprache der Datei ist {0}, hier ist es {1}: Titel und Texte aus {0} stehen jetzt als {1} da. Stell in den Einstellungen dieselbe Standardsprache ein und importiere noch einmal.": "文件的默认语言是 {0}，这里是 {1}：{0} 的标题和文本现在被当作 {1}。请在设置中选择相同的默认语言，然后重新导入。",
+ "Diese Felder gibt es hier nicht, ihre Inhalte fehlen: {0}.": "这里没有以下字段，其内容缺失：{0}。",
+ "In diesen Feldern passten Inhalte nicht zu den Regeln dieser Website und sind jetzt leer: {0}.": "以下字段的内容不符合本网站的规则，现已清空：{0}。",
+ "Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs.": "此次发布包含你负责范围之外的页面。",
+ "Du hast diese Übersetzung inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.": "你已在其他地方（例如另一个标签页）保存了此翻译。请加载新版本，或有意覆盖它。",
+ "Gerade laufen schon mehrere KI-Anfragen. Bitte in einem Moment noch einmal versuchen.": "已有多个 AI 请求正在运行。请稍后再试。",
+ "Die vorherige Version passt nicht mehr zur installierten Node.js-Version. Es wurde nichts verändert.": "先前的版本不再适用于已安装的 Node.js 版本。未做任何更改。"
 }

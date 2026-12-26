@@ -157,7 +157,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     logLevel: env.LOG_LEVEL ?? 'info',
     installToken: env.ELYSIUM_INSTALL_TOKEN || undefined,
     allowScaffold: env.ELYSIUM_ALLOW_SCAFFOLD ? env.ELYSIUM_ALLOW_SCAFFOLD === 'true' : development,
-    publicUrl: env.ELYSIUM_PUBLIC_URL ? env.ELYSIUM_PUBLIC_URL.replace(/\/+$/, '') : undefined,
+    publicUrl: env.ELYSIUM_PUBLIC_URL ? env.ELYSIUM_PUBLIC_URL.replace(/(?<!\/)\/+$/, '') : undefined,
     launcher: env.ELYSIUM_LAUNCHER === '1',
     launcherOutdated: env.ELYSIUM_LAUNCHER === '1' && !(Number(env.ELYSIUM_LAUNCHER_VERSION) >= LAUNCHER_VERSION),
     projectDir: ROOT_DIR,

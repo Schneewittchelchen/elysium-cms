@@ -40,6 +40,7 @@ export function createRuns(ctx: ExtensionContext, model: () => string) {
   function assertRights(user: RunUser, caps: Capabilities, pageIds: Iterable<number>) {
     const needed: [boolean, string][] = [
       [true, 'pages.edit'],
+      [true, 'ext.ai-pages.generate'],
       [caps.createPages, 'pages.create'],
       [caps.deletePages, 'pages.delete'],
       [caps.images, 'media.manage'],

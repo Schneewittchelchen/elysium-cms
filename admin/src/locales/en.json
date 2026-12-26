@@ -1004,7 +1004,6 @@
  "Seiten geprüft": "Pages checked",
  "Seiten je Besuch": "Pages per visit",
  "Seiten live": "Pages live",
- "Seiten mit festem Termin („online ab“) bleiben, wie sie sind.": "Pages with a fixed date (“online from”) stay as they are.",
  "Seiten ·": "Pages ·",
  "Seiten-Assistent und Hilfs-Assistent (Extension)": "Page assistant and Help assistant (extension)",
  "Seiten-Assistent, Hilfs-Assistent sowie „Mit KI füllen“ und „Mit KI übersetzen“ im Editor.": "Page assistant, Help assistant, plus “Fill with AI” and “Translate with AI” in the editor.",
@@ -2001,5 +2000,9 @@
  "Passkey entfernen": "Remove passkey",
  "Trotzdem schließen?": "Close anyway?",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Enter the email address without spaces",
- "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Phone number: only digits, +, spaces, brackets, / and -"
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Phone number: only digits, +, spaces, brackets, / and -",
+ "Seiten mit festem Termin („online ab“ oder in einer geplanten Veröffentlichung) bleiben, wie sie sind.": "Pages with a fixed date (“online from” or part of a scheduled release) stay as they are.",
+ "Standardsprache wechseln?": "Change the default language?",
+ "Titel, Adressen und Texte aller Seiten gelten danach als {0}, obwohl sie auf {1} geschrieben sind. Vorhandene Übersetzungen auf {2} werden nicht mehr angezeigt.": "Titles, addresses and texts of all pages will then count as {0}, although they are written in {1}. Existing translations in {2} will no longer be shown.",
+ "Trotzdem wechseln": "Change anyway"
 }

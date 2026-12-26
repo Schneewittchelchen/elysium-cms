@@ -364,10 +364,13 @@ interface Box {
   body: number;
   end: number;
 }
+const MAX_BOXES = 10_000;
 function boxes(b: Buffer, start: number, end: number): Box[] {
   const out: Box[] = [];
   let pos = start;
-  while (pos + 8 <= end && out.length < 10_000) {
+  while (pos + 8 <= end) {
+    // Kein echtes Bild hat so viele. Still aufzuhören hieße: Der Rest ginge ungeprüft weiter
+    if (out.length >= MAX_BOXES) throw new ImageTooComplexError();
     let size = b.readUInt32BE(pos);
     let body = pos + 8;
     if (size === 1) {
@@ -388,6 +391,21 @@ function readUInt(b: Buffer, at: number, size: number): number {
   if (size === 4) return b.readUInt32BE(at);
   if (size === 8) return Number(b.readBigUInt64BE(at));
   throw new RangeError('size');
+}
+
+/**
+ * Gespeicherte Maße eines AVIF (erste „ispe“-Angabe), null = keine gefunden. Selbst gelesen, weil `image-size` für jede
+ * dieser Angaben den Rest der Datei absucht: Ein kleines Bild mit Tausenden davon hielte den ganzen Server an.
+ */
+export function avifSize(input: Buffer): { width: number; height: number } | null {
+  budget = BUDGET_BASE + BUDGET_PER_BYTE * input.length;
+  const inside = (list: Box[], type: string, skip = 0) => {
+    const box = list.find((x) => x.type === type);
+    return box ? boxes(input, box.body + skip, box.end) : [];
+  };
+  const ispe = inside(inside(inside(boxes(input, 0, input.length), 'meta', 4), 'iprp'), 'ipco').find((x) => x.type === 'ispe');
+  if (!ispe || ispe.end - ispe.body < 12) return null;
+  return { width: input.readUInt32BE(ispe.body + 4), height: input.readUInt32BE(ispe.body + 8) };
 }
 
 /** Mehr Ausdehnungen (Teilstücke) zusammen hat kein echtes AVIF */

@@ -259,6 +259,7 @@ export async function moduleRoutes(app: FastifyInstance, ctx: AppContext) {
     // Aufgaben arbeiten mit den Daten der Extension (z. B. alte Einsendungen löschen) → nur mit deren eigenen Rechten
     const own = ctx.extensions.list().find((e) => e.name === ext)?.permissions ?? [];
     if (own.some((p) => !authOf(req).can(p))) throw forbidden('Für die Aufgaben dieser Extension brauchst du auch ihre eigenen Rechte.');
+    if (own.length && authOf(req).user.pageMounts !== null) throw forbidden('Die Aufgaben dieser Extension startet nur, wer auf alle Seiten zugreifen darf.');
     const state = await ctx.extensions.runTask(ext, key);
     if (!state) throw notFound('Diese Aufgabe gibt es nicht.');
     ctx.audit(req, 'extension.task', 'extension', ext, `Aufgabe „${state.label}“ von Hand gestartet`);

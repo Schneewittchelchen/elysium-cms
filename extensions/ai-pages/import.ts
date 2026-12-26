@@ -131,7 +131,7 @@ export function normalizeUrl(raw: string, base?: string): URL | null {
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
     u.hash = '';
     u.search = '';
-    if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '').replace(/\/index\.(html?|php)$/i, '') || '/';
+    if (u.pathname.length > 1) u.pathname = u.pathname.replace(/(?<!\/)\/+$/, '').replace(/\/index\.(html?|php)$/i, '') || '/';
     return u;
   } catch {
     return null;

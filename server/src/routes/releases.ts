@@ -169,6 +169,7 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
     if (release.status === 'open') {
       assertManage(req, release);
       if (foreignPages(req, release)) throw forbidden('Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs – löschen kann sie nur, wer auf alle Seiten zugreifen darf.');
+      if (release.publishAt && release.items.some((i) => i.kind === 'record') && !authOf(req).can('records.publish')) throw forbidden('Diese Veröffentlichung enthält Datensätze – dafür fehlt das Recht, Datensätze zu veröffentlichen.');
     }
     releases.delete(release.id);
     ctx.audit(req, 'release.delete', 'release', release.id, `Veröffentlichung „${release.name}“ gelöscht – an den Inhalten ändert das nichts`);
@@ -201,6 +202,7 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
     if (release.publishAt && !authOf(req).can('pages.publish')) throw forbidden('Eine geplante Veröffentlichung ändert nur, wer veröffentlichen darf.');
     assertManage(req, release);
     if (item.kind === 'page' && pages.exists(item.id) && !pages.isWithin(item.id, mountsOf(req))) throw forbidden('Diese Seite liegt außerhalb deines Bereichs.');
+    if (release.publishAt && item.kind === 'record' && !authOf(req).can('records.publish')) throw forbidden('Einen Datensatz nimmt nur aus einer geplanten Veröffentlichung, wer Datensätze veröffentlichen darf.');
     releases.removeItem(release.id, item.kind, item.id);
     return describe(releases.require(release.id), mountsOf(req));
   });
@@ -215,11 +217,14 @@ export async function releaseRoutes(app: FastifyInstance, ctx: AppContext) {
     const release = open(parseId(req));
     const { publishAt } = z.object({ publishAt: z.union([z.null(), z.iso.datetime({ offset: true, error: 'Ungültiger Zeitpunkt' })]) }).parse(req.body);
     const user = authOf(req).user;
+    // Einen Termin absagen oder verschieben: nur, wer alles darin auch selbst veröffentlichen dürfte
+    if (publishAt || release.publishAt) {
+      if (release.items.some((i) => i.kind === 'record') && !authOf(req).can('records.publish')) throw forbidden('Diese Veröffentlichung enthält Datensätze – dafür fehlt das Recht, Datensätze zu veröffentlichen.');
+      if (foreignPages(req, release)) throw forbidden('Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs.');
+    }
     if (publishAt) {
       if (Date.parse(publishAt) <= Date.now()) throw badRequest('Der Termin liegt in der Vergangenheit – veröffentliche stattdessen jetzt.');
       if (release.items.length === 0) throw badRequest('Diese Veröffentlichung ist leer – füge zuerst Seiten oder Datensätze hinzu.');
-      if (release.items.some((i) => i.kind === 'record') && !authOf(req).can('records.publish')) throw forbidden('Diese Veröffentlichung enthält Datensätze – dafür fehlt das Recht, Datensätze zu veröffentlichen.');
-      if (release.items.some((i) => i.kind === 'page' && pages.exists(i.id) && !pages.isWithin(i.id, user.pageMounts))) throw forbidden('Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs.');
     }
     const updated = releases.schedule(release.id, publishAt ? new Date(publishAt).toISOString() : null, user.id);
     ctx.audit(req, 'release.schedule', 'release', release.id, publishAt ? `Veröffentlichung „${release.name}“ geplant für ${updated.publishAt}` : `Termin von Veröffentlichung „${release.name}“ entfernt`);

@@ -191,5 +191,15 @@
  "Der Inhaltstyp wird noch innerhalb anderer Elemente verwendet.": "このコンテンツタイプは他の要素の中でまだ使われています。",
  "Der Inhaltstyp wird noch in Übersetzungen verwendet.": "このコンテンツタイプは翻訳でまだ使われています。",
  "Der Inhaltstyp wird noch in Datensätzen verwendet.": "このコンテンツタイプはレコードでまだ使われています。",
- "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "このコンテンツタイプはグローバルブロックでまだ使われています。"
+ "Der Inhaltstyp wird noch in globalen Blöcken verwendet.": "このコンテンツタイプはグローバルブロックでまだ使われています。",
+ "Die URL ist zu lang": "URL が長すぎます",
+ "Die Aufgaben dieser Extension startet nur, wer auf alle Seiten zugreifen darf.": "この拡張機能のタスクを開始できるのは、すべてのページにアクセスできる人だけです。",
+ "Die Einstellungen dieser Extension ändert nur, wer auf alle Seiten zugreifen darf.": "この拡張機能の設定を変更できるのは、すべてのページにアクセスできる人だけです。",
+ "Die Standardsprache der Datei ist {0}, hier ist es {1}: Titel und Texte aus {0} stehen jetzt als {1} da. Stell in den Einstellungen dieselbe Standardsprache ein und importiere noch einmal.": "ファイルの既定の言語は {0}、ここでは {1} です。{0} のタイトルとテキストは {1} として登録されました。設定で同じ既定の言語を選び、もう一度インポートしてください。",
+ "Diese Felder gibt es hier nicht, ihre Inhalte fehlen: {0}.": "次のフィールドはここにないため、内容が取り込まれていません：{0}。",
+ "In diesen Feldern passten Inhalte nicht zu den Regeln dieser Website und sind jetzt leer: {0}.": "次のフィールドの内容はこのサイトのルールに合わなかったため、空になっています：{0}。",
+ "Diese Veröffentlichung enthält Seiten außerhalb deines Bereichs.": "この公開には、あなたの担当範囲外のページが含まれています。",
+ "Du hast diese Übersetzung inzwischen an anderer Stelle gespeichert (z. B. in einem anderen Tab). Lade die neue Fassung oder überschreibe sie bewusst.": "この翻訳は別の場所（別のタブなど）ですでに保存されています。新しい版を読み込むか、意図して上書きしてください。",
+ "Gerade laufen schon mehrere KI-Anfragen. Bitte in einem Moment noch einmal versuchen.": "すでに複数の AI リクエストが実行中です。少し待ってからもう一度お試しください。",
+ "Die vorherige Version passt nicht mehr zur installierten Node.js-Version. Es wurde nichts verändert.": "以前のバージョンは、インストールされている Node.js のバージョンに対応していません。何も変更されていません。"
 }

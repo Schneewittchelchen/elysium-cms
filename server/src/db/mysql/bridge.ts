@@ -41,25 +41,39 @@ const QUERY_TIMEOUT = 30_000;
 
 /** Synchrone Verbindung: schickt eine Nachricht an den Thread und wartet, bis die Antwort da ist */
 export class Bridge {
-  private readonly worker: Worker;
-  private readonly port: MessagePort;
+  private worker!: Worker;
+  private port!: MessagePort;
   /** [0] zählt die Antworten, [1] ist die Nummer der Nachricht, auf die gerade gewartet wird */
-  private readonly flag: Int32Array;
+  private flag!: Int32Array;
   private next = 1;
   private ended = false;
+  /** Der Thread ist abgestürzt: Die nächste Abfrage startet einen neuen, statt dass die Website bis zum Neustart ausfällt */
+  private crashed = false;
+  private session = 0;
+  private lock: string | null = null;
 
-  constructor(connection: ConnectionOptions) {
+  constructor(private readonly connection: ConnectionOptions) {
+    this.start();
+  }
+
+  private start() {
     const signal = new SharedArrayBuffer(8);
     this.flag = new Int32Array(signal);
     const { port1, port2 } = new MessageChannel();
     this.port = port1;
     this.worker = new Worker(new URL('./bridge-worker.mjs', import.meta.url), {
-      workerData: { port: port2, signal, connection },
+      // Nach einem Absturz: Sitzungen weiterzählen (eine Transaktion von vorher gilt nicht mehr) und die Sperre wieder nehmen
+      workerData: { port: port2, signal, connection: this.connection, session: this.session, lock: this.lock },
       transferList: [port2],
       // Ohne die Startparameter des Servers (tsx, --inspect …)
       execArgv: [],
     });
-    this.worker.on('error', () => (this.ended = true));
+    const { worker } = this;
+    const gone = () => {
+      if (this.worker === worker && !this.ended) this.crashed = true;
+    };
+    worker.on('error', gone);
+    worker.on('exit', gone);
     // Hält den Prozess nicht am Leben
     this.worker.unref();
     this.port.unref();
@@ -67,6 +81,11 @@ export class Bridge {
 
   call(message: Record<string, unknown>, timeout = QUERY_TIMEOUT): Reply {
     if (this.ended) throw new DatabaseUnavailable('Die Verbindung ist geschlossen.');
+    if (this.crashed) {
+      this.port.close();
+      this.crashed = false;
+      this.start();
+    }
     const id = this.next++;
     const until = performance.now() + timeout;
     Atomics.store(this.flag, 1, id);
@@ -77,6 +96,8 @@ export class Bridge {
       if (got) {
         // Antwort auf eine Nachricht, auf die niemand mehr wartet
         if (got.message.id !== id) continue;
+        if (got.message.session !== undefined) this.session = got.message.session;
+        if (message.op === 'lock' && got.message.ok) this.lock = message.name as string;
         return got.message;
       }
       const left = until - performance.now();

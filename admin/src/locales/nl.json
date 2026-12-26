@@ -1004,7 +1004,6 @@
  "Seiten geprüft": "Pagina’s gecontroleerd",
  "Seiten je Besuch": "Pagina’s per bezoek",
  "Seiten live": "Pagina’s live",
- "Seiten mit festem Termin („online ab“) bleiben, wie sie sind.": "Pagina’s met een vaste datum (‘online vanaf’) blijven zoals ze zijn.",
  "Seiten ·": "Pagina’s ·",
  "Seiten-Assistent und Hilfs-Assistent (Extension)": "Pagina-assistent en Hulpassistent (extensie)",
  "Seiten-Assistent, Hilfs-Assistent sowie „Mit KI füllen“ und „Mit KI übersetzen“ im Editor.": "Pagina-assistent, Hulpassistent en “Met AI vullen” en “Met AI vertalen” in de editor.",
@@ -2001,5 +2000,9 @@
  "Passkey entfernen": "Passkey verwijderen",
  "Trotzdem schließen?": "Toch sluiten?",
  "E-Mail-Adresse ohne Leerzeichen angeben": "Vul het e-mailadres in zonder spaties",
- "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Telefoonnummer: alleen cijfers, +, spaties, haakjes, / en -"
+ "Telefonnummer: nur Ziffern, +, Leerzeichen, Klammern, / und -": "Telefoonnummer: alleen cijfers, +, spaties, haakjes, / en -",
+ "Seiten mit festem Termin („online ab“ oder in einer geplanten Veröffentlichung) bleiben, wie sie sind.": "Pagina’s met een vaste datum (‘online vanaf’ of in een geplande publicatie) blijven zoals ze zijn.",
+ "Standardsprache wechseln?": "Standaardtaal wijzigen?",
+ "Titel, Adressen und Texte aller Seiten gelten danach als {0}, obwohl sie auf {1} geschrieben sind. Vorhandene Übersetzungen auf {2} werden nicht mehr angezeigt.": "Titels, adressen en teksten van alle pagina’s gelden daarna als {0}, hoewel ze in het {1} zijn geschreven. Bestaande vertalingen in het {2} worden niet meer getoond.",
+ "Trotzdem wechseln": "Toch wijzigen"
 }
