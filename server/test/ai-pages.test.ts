@@ -380,6 +380,13 @@ describe('Seiten-Assistent: Antwortformat, Umrechnung und Bilder', () => {
     expect(seen).toMatchObject({ id: 1, type: 'hero', data: { headline: 'Alt', image: 'medien:42', ctaLink: 'seite:5' } });
 
     // Die KI ändert nur die Überschrift – Bild und Link bleiben; ein neues Bild ersetzt das alte
+    // Ausrichtung sieht die KI nicht: Sie bleibt, solange der Aufbau gleich ist
+    const p = (text: string, attrs?: object) => ({ type: 'paragraph', ...(attrs ? { attrs } : {}), content: [{ type: 'text', text }] });
+    const h = (text: string, attrs: object) => ({ type: 'heading', attrs, content: [{ type: 'text', text }] });
+    const old = { headline: '', body: { type: 'doc', content: [h('Titel', { level: 2, textAlign: 'center' }), { type: 'paragraph' }, p('Eins'), p('Zwei', { textAlign: 'end' })] } };
+    const say = (...kinds: string[]) => ({ headline: '', body: kinds.map((kind, i) => ({ kind, text: `T${i}`, items: [] })) });
+    expect(toElementData(usable.get('text')!, say('heading', 'paragraph', 'paragraph'), fill, old).body).toEqual({ type: 'doc', content: [h('T0', { level: 2, textAlign: 'center' }), p('T1'), p('T2', { textAlign: 'end' })] });
+    expect(toElementData(usable.get('text')!, say('heading', 'paragraph'), fill, old).body).toEqual({ type: 'doc', content: [h('T0', { level: 2 }), p('T1')] });
     expect(toElementData(usable.get('hero')!, { ...seen.data, headline: 'Neu' }, fill, hero.data)).toMatchObject({ headline: 'Neu', image: 42, ctaLink: { type: 'page', pageId: 5 } });
     expect(toElementData(usable.get('hero')!, { ...seen.data, image: 'bild:1' }, fill, hero.data).image).toBe(99);
     // Ein Verweis ins Leere verliert das vorhandene Bild nicht

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { EditorContent, useEditor } from '@tiptap/vue-3';
+import { EditorContent, Extension, useEditor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import {
@@ -10,6 +10,9 @@ import {
   PhListBullets,
   PhListNumbers,
   PhQuotes,
+  PhTextAlignCenter,
+  PhTextAlignLeft,
+  PhTextAlignRight,
   PhTextB,
   PhTextHTwo,
   PhTextHThree,
@@ -30,6 +33,26 @@ const emit = defineEmits<{ 'update:modelValue': [value: unknown] }>();
 
 let lastEmitted = JSON.stringify(props.modelValue ?? null);
 
+// Ausrichtung als Attribut von Absatz und Überschrift; der Server lässt nur „center“ und „end“ zu, Anfang ist der Standard
+type Align = 'center' | 'end' | null;
+const TextAlign = Extension.create({
+  name: 'textAlign',
+  addGlobalAttributes: () => [
+    {
+      types: ['paragraph', 'heading'],
+      attributes: {
+        textAlign: {
+          default: null,
+          parseHTML: (el) => ({ center: 'center', right: 'end', end: 'end' })[el.style.textAlign] ?? null,
+          renderHTML: ({ textAlign }) => (textAlign === 'center' || textAlign === 'end' ? { style: `text-align: ${textAlign}` } : {}),
+        },
+      },
+    },
+  ],
+});
+const setAlign = (textAlign: Align) => editor.value?.chain().focus().updateAttributes('paragraph', { textAlign }).updateAttributes('heading', { textAlign }).run();
+const isAlign = (textAlign: Align) => !!editor.value?.isActive({ textAlign });
+
 const editor = useEditor({
   content: (props.modelValue as object) ?? '',
   extensions: [
@@ -38,6 +61,7 @@ const editor = useEditor({
       // Neuer Tab nur, wenn so gewählt (TipTap öffnet Links sonst immer in einem neuen Tab)
       link: { openOnClick: false, autolink: true, protocols: ['mailto', 'tel'], HTMLAttributes: { target: null } },
     }),
+    TextAlign,
     Placeholder.configure({ placeholder: props.placeholder || 'Text eingeben …' }),
   ],
   editorProps: { attributes: { class: 'prose-editor' } },
@@ -48,6 +72,18 @@ const editor = useEditor({
   },
 });
 
+/**
+ * Nach dem Speichern kommt derselbe Text in der Schreibweise des Servers zurück (ohne leere Attribute). Er wird nicht
+ * neu geladen – sonst spränge der Cursor mitten im Schreiben ans Ende.
+ */
+function sameContent(value: unknown): boolean {
+  try {
+    return !!value && !!editor.value?.schema.nodeFromJSON(value).eq(editor.value.state.doc);
+  } catch {
+    return false; // enthält etwas, das der Editor nicht kennt – dann entscheidet setContent
+  }
+}
+
 // Externe Änderungen (z. B. „Verwerfen“) übernehmen
 watch(
   () => props.modelValue,
@@ -55,6 +91,7 @@ watch(
     const json = JSON.stringify(value ?? null);
     if (json !== lastEmitted && editor.value) {
       lastEmitted = json;
+      if (sameContent(value)) return;
       editor.value.commands.setContent((value as object) ?? '', { emitUpdate: false });
     }
   },
@@ -144,6 +181,11 @@ const groups: Btn[][] = [
     { icon: PhListBullets, label: 'Liste', run: () => editor.value?.chain().focus().toggleBulletList().run(), active: () => !!editor.value?.isActive('bulletList') },
     { icon: PhListNumbers, label: 'Nummerierte Liste', run: () => editor.value?.chain().focus().toggleOrderedList().run(), active: () => !!editor.value?.isActive('orderedList') },
     { icon: PhQuotes, label: 'Zitat', run: () => editor.value?.chain().focus().toggleBlockquote().run(), active: () => !!editor.value?.isActive('blockquote') },
+  ],
+  [
+    { icon: PhTextAlignLeft, label: 'Linksbündig', run: () => setAlign(null), active: () => isAlign(null) },
+    { icon: PhTextAlignCenter, label: 'Zentriert', run: () => setAlign('center'), active: () => isAlign('center') },
+    { icon: PhTextAlignRight, label: 'Rechtsbündig', run: () => setAlign('end'), active: () => isAlign('end') },
   ],
   [{ icon: PhLinkSimple, label: 'Link', run: openLink, active: () => !!editor.value?.isActive('link') }],
   [

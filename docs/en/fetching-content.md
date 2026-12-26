@@ -80,7 +80,7 @@ Your website maps every `type` to a component and passes it `data`. [Types and c
 
 - **Images and files** come as an object with an absolute URL, alt text, size, MIME type and focus point.
 - **Links to pages** come with the page's current path and title. Move a page in the tree and every link follows. A link to a page that is not visible comes as `null`.
-- **Rich text** comes as structured JSON (the ProseMirror/TipTap format), never as HTML. Your website decides how to render it, so no HTML or script can be smuggled in.
+- **Rich text** comes as structured JSON (the ProseMirror/TipTap format), never as HTML. Your website decides how to render it, so no HTML or script can be smuggled in. Centered and right-aligned paragraphs and headings carry `attrs.textAlign` with `center` or `end`; without it, text is aligned to the start.
 - **References to records** come resolved, with only published records.
 - **Nested elements** (for example in columns) come as `{ id, type, data }`, entries of a list field carry a `_uid`.
 - **Empty or mismatched values** come as `null`. A rich text field never returns a plain string.

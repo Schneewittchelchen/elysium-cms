@@ -311,6 +311,8 @@ export type RichNode = string | RichElement;
 export interface RichElement {
   tag: string;
   attrs?: Record<string, string>;
+  /** Ausrichtung eines Absatzes oder einer Überschrift; ohne Angabe steht der Text am Anfang der Zeile */
+  align?: 'center' | 'end';
   /** Gesetzt bei Links auf Seiten der eigenen Website – dafür nimmt das Frontend den Link seines Routers */
   to?: string;
   children: RichNode[];
@@ -327,6 +329,12 @@ const RICH_BLOCK: Record<string, string> = {
   hardBreak: 'br',
 };
 const RICH_MARK: Record<string, string> = { bold: 'strong', italic: 'em', underline: 'u', strike: 's', code: 'code' };
+
+/** Nur bekannte Werte – was sonst im JSON steht, landet nie im Stil der Seite */
+const richAlign = (node: ElysiumRichTextNode): Pick<RichElement, 'align'> => {
+  const align = node.attrs?.textAlign;
+  return align === 'center' || align === 'end' ? { align } : {};
+};
 
 function richNode(node: ElysiumRichTextNode | null | undefined, path: string, field: string | undefined): RichNode | null {
   if (!node || typeof node !== 'object') return null;
@@ -351,8 +359,9 @@ function richNode(node: ElysiumRichTextNode | null | undefined, path: string, fi
   const children = (node.content ?? []).map((child, i) => richNode(child, `${path}.content.${i}`, field)).filter((n): n is RichNode => n !== null);
   if (node.type === 'heading') {
     const level = Number(node.attrs?.level);
-    return { tag: `h${Math.min(6, Math.max(2, Number.isFinite(level) ? level : 2))}`, children };
+    return { tag: `h${Math.min(6, Math.max(2, Number.isFinite(level) ? level : 2))}`, ...richAlign(node), children };
   }
+  if (node.type === 'paragraph') return { tag: 'p', ...richAlign(node), children };
   // Nummerierte Liste, die nicht bei 1 beginnt
   const start = Number(node.attrs?.start);
   if (node.type === 'orderedList' && Number.isInteger(start) && start > 1) return { tag: 'ol', attrs: { start: String(start) }, children };

@@ -28,12 +28,12 @@ export class RichNodes {
         @if (typeof node === 'string') {<ng-container>{{ node }}</ng-container>}
         @else {
           @switch (node.tag) {
-            @case ('p') {<p><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></p>}
-            @case ('h2') {<h2><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h2>}
-            @case ('h3') {<h3><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h3>}
-            @case ('h4') {<h4><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h4>}
-            @case ('h5') {<h5><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h5>}
-            @case ('h6') {<h6><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h6>}
+            @case ('p') {<p [style.text-align]="node.align"><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></p>}
+            @case ('h2') {<h2 [style.text-align]="node.align"><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h2>}
+            @case ('h3') {<h3 [style.text-align]="node.align"><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h3>}
+            @case ('h4') {<h4 [style.text-align]="node.align"><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h4>}
+            @case ('h5') {<h5 [style.text-align]="node.align"><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h5>}
+            @case ('h6') {<h6 [style.text-align]="node.align"><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></h6>}
             @case ('ul') {<ul><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></ul>}
             @case ('ol') {<ol><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></ol>}
             @case ('li') {<li><ng-container *ngTemplateOutlet="tree; context: { $implicit: node.children }" /></li>}
@@ -60,7 +60,7 @@ export class RichNodes {
   `,
 })
 export class ElysiumRichText {
-  readonly doc = input<ElysiumRichTextDoc | null>(null);
+  readonly doc = input<ElysiumRichTextDoc | null | undefined>(null);
   readonly field = input<string>();
 
   protected readonly nodes = computed(() => richText(this.doc(), this.field()));

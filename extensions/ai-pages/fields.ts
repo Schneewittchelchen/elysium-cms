@@ -159,7 +159,20 @@ export interface FillContext {
   imageExists: (id: number) => boolean;
 }
 
-function toRichText(value: unknown): Json | null {
+type Kind = 'heading' | 'list' | 'paragraph';
+const kindOf = (node: Json): Kind => (node.type === 'heading' ? 'heading' : node.type === 'bulletList' || node.type === 'orderedList' ? 'list' : 'paragraph');
+
+/** Die KI sieht die Ausrichtung nicht. Bleibt der Aufbau gleich (z. B. beim Übersetzen), bleibt auch sie. */
+function keepAlign(content: Json[], existing: unknown): Json[] {
+  const before = (((existing as Json | null)?.content as Json[] | undefined) ?? []).filter((n) => plainText(n).trim());
+  if (before.length !== content.length || before.some((n, i) => kindOf(n) !== kindOf(content[i]!))) return content;
+  return content.map((node, i) => {
+    const textAlign = (before[i]!.attrs as Json | undefined)?.textAlign;
+    return textAlign && kindOf(node) !== 'list' ? { ...node, attrs: { ...(node.attrs as Json | undefined), textAlign } } : node;
+  });
+}
+
+function toRichText(value: unknown, existing?: unknown): Json | null {
   const text = (s: string) => ({ type: 'text', text: s });
   const content: Json[] = [];
   for (const block of Array.isArray(value) ? value : []) {
@@ -175,7 +188,7 @@ function toRichText(value: unknown): Json | null {
       content.push(b.kind === 'heading' ? { type: 'heading', attrs: { level: 2 }, content: [text(line)] } : { type: 'paragraph', content: [text(line)] });
     }
   }
-  return content.length ? { type: 'doc', content } : null;
+  return content.length ? { type: 'doc', content: keepAlign(content, existing) } : null;
 }
 
 function toLink(f: FieldDef, v: unknown, fill: FillContext, existing: unknown): unknown {
@@ -212,7 +225,7 @@ function toValue(f: FieldDef, v: unknown, fill: FillContext, existing: unknown):
       return (f.type === 'text' ? s.replace(/\s*\n\s*/g, ' ') : s).slice(0, max);
     }
     case 'richtext':
-      return toRichText(v);
+      return toRichText(v, existing);
     case 'number': {
       if (typeof v !== 'number' || !Number.isFinite(v)) return null;
       return Math.min(f.max ?? Infinity, Math.max(f.min ?? -Infinity, v));

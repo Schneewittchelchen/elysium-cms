@@ -503,7 +503,7 @@ Inhaltstypen (= Bauplan eines Content-Elements oder Datensatzes) legst du unter 
 | Feld | Gespeichert als |
 |------|-----------------|
 | Text, Mehrzeilig | `string` |
-| Richtext | TipTap-JSON |
+| Richtext | TipTap-JSON; Absätze und Überschriften mit `attrs.textAlign` (`center`/`end`), wenn sie nicht am Zeilenanfang stehen |
 | Zahl | `number` |
 | Ja/Nein | `boolean` |
 | Auswahl (einfach/mehrfach) | `string` / `string[]` |

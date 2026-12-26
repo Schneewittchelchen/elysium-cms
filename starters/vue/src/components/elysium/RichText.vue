@@ -14,7 +14,7 @@ function render(node: RichNode, key: number): VNode | string {
   if (typeof node === 'string') return node;
   const children = node.children.map(render);
   if (node.to) return h(RouterLink, { key, to: node.to }, () => children);
-  return h(node.tag, { key, ...node.attrs }, children);
+  return h(node.tag, { key, ...node.attrs, ...(node.align && { style: { textAlign: node.align } }) }, children);
 }
 
 const Render = () => h('div', { class: 'prose' }, richText(props.doc, props.field).map(render));

@@ -8,9 +8,12 @@ import { isPlainObject, isSafeUrl } from '../lib/text';
 
 type Json = Record<string, unknown>;
 
+/** Ausrichtung von Absätzen und Überschriften – ohne Angabe steht der Text am Anfang der Zeile */
+const align = (a: Json): Json | undefined => (a.textAlign === 'center' || a.textAlign === 'end' ? { textAlign: a.textAlign } : undefined);
+
 const NODE_ATTRS: Record<string, (attrs: Json) => Json | undefined> = {
   doc: () => undefined,
-  paragraph: () => undefined,
+  paragraph: align,
   text: () => undefined,
   hardBreak: () => undefined,
   horizontalRule: () => undefined,
@@ -18,7 +21,7 @@ const NODE_ATTRS: Record<string, (attrs: Json) => Json | undefined> = {
   bulletList: () => undefined,
   listItem: () => undefined,
   orderedList: (a) => (typeof a.start === 'number' && a.start > 1 ? { start: Math.floor(a.start) } : undefined),
-  heading: (a) => ({ level: [1, 2, 3, 4, 5, 6].includes(a.level as number) ? (a.level as number) : 2 }),
+  heading: (a) => ({ level: [1, 2, 3, 4, 5, 6].includes(a.level as number) ? (a.level as number) : 2, ...align(a) }),
   codeBlock: (a) =>
     typeof a.language === 'string' && /^[a-z0-9+#-]{1,20}$/i.test(a.language) ? { language: a.language } : undefined,
 };

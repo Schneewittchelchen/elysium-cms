@@ -8,7 +8,7 @@ function render(node: RichNode, key: number): ReactNode {
   const children = node.children.map(render);
   // Kinder einzeln übergeben: <br> und <hr> dürfen gar keine Kinder haben, auch keine leere Liste
   if (node.to) return createElement(RouterLink, { key, to: node.to }, ...children);
-  return createElement(node.tag, { key, ...node.attrs }, ...children);
+  return createElement(node.tag, { key, ...node.attrs, ...(node.align && { style: { textAlign: node.align } }) }, ...children);
 }
 
 /**

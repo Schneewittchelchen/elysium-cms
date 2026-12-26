@@ -94,7 +94,7 @@ The core contains the functions the components call:
 - `loadPage` loads a page and tells apart four outcomes: the page, a redirect, "not found" and "CMS not reachable". Redirects to another website are only ever sent to the browser; the server never fetches them.
 - `safeUrl` checks addresses from the CMS (only `http(s)`, `mailto:`, `tel:`, paths and anchors).
 - `imageAttrs` builds `src`, `srcset`, size and focus point for an `<img>`.
-- `richText` turns rich text into a tree of allowed tags. No starter uses `innerHTML`.
+- `richText` turns rich text into a tree of allowed tags, with `align` on centered or right-aligned paragraphs and headings. No starter uses `innerHTML`.
 - `connectEditor` connects the page to **Visual editing** (see [Visual editing](visual-editing.md)).
 - `onLiveChange` reloads the open page when something is published.
 - `trackVisits` reports page views for the statistics.

@@ -484,6 +484,14 @@ describe('Kern der Vorlagen', () => {
     }
   });
 
+  it('gibt die Ausrichtung von Absätzen und Überschriften weiter – nur bekannte Werte', () => {
+    const block = (type: string, attrs: Record<string, unknown>) => richText({ type: 'doc', content: [{ type, attrs, content: [{ type: 'text', text: 'Hallo' }] }] });
+    expect(block('paragraph', { textAlign: 'center' })).toEqual([{ tag: 'p', align: 'center', children: ['Hallo'] }]);
+    expect(block('heading', { level: 3, textAlign: 'end' })).toEqual([{ tag: 'h3', align: 'end', children: ['Hallo'] }]);
+    for (const textAlign of [undefined, null, 'left', 'center; color: red', 7]) expect(block('paragraph', { textAlign })).toEqual([{ tag: 'p', children: ['Hallo'] }]);
+    expect(block('blockquote', { textAlign: 'center' })).toEqual([{ tag: 'blockquote', children: ['Hallo'] }]);
+  });
+
   it('macht aus Richtext einen Baum erlaubter Tags – Text bleibt Text', () => {
     const doc = {
       type: 'doc' as const,

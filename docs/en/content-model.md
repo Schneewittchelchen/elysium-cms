@@ -84,7 +84,7 @@ A fresh installation comes with seven element types: `hero`, `text`, `text-image
 | --- | --- | --- |
 | `text` | Text | `string`, one line (default limit 1,000 characters) |
 | `textarea` | Multi-line | `string` (default limit 20,000 characters) |
-| `richtext` | Rich text | A ProseMirror/TipTap document, rebuilt against an allow-list of nodes and marks |
+| `richtext` | Rich text | A ProseMirror/TipTap document, rebuilt against an allow-list of nodes and marks. Paragraphs and headings can carry `attrs.textAlign` (`center` or `end`) |
 | `number` | Number | `number` |
 | `boolean` | Yes/No toggle | `boolean` |
 | `select` | Selection | `string`, or `string[]` with `multiple` |

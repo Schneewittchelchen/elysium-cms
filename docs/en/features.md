@@ -39,6 +39,7 @@ Details: [Content model](content-model.md)
 Details: [Content model](content-model.md)
 
 - **Page editor:** elements as collapsed rows that open in place; sort, hide, copy, duplicate and delete them.
+- **Text alignment** for paragraphs and headings: left, centered or right.
 - **Links in rich text** to a page from the page tree or to any address, optionally in a new tab.
 - **Works on phones and tablets:** the whole admin fits from 320 px width and can be used by touch.
 - **Preview from your website:** an optional thumbnail of each element, rendered by your own frontend.
