@@ -20,7 +20,7 @@ export async function tokenRoutes(app: FastifyInstance, ctx: AppContext) {
    */
   const tokenScope = (req: FastifyRequest) => {
     const auth = authOf(req);
-    return auth.can(ALL) ? { sql: '1 = 1', params: [] as number[] } : { sql: 't.created_by = ?', params: [auth.user.id] };
+    return auth.can(ALL) ? { sql: '1 = 1', params: [] as number[] } : { sql: 'api_tokens.created_by = ?', params: [auth.user.id] };
   };
 
   app.get('/api/admin/tokens', { preHandler: guard('tokens.manage') }, async (req) => {
@@ -28,8 +28,8 @@ export async function tokenRoutes(app: FastifyInstance, ctx: AppContext) {
     return (
       db
         .prepare(
-          `SELECT t.id, t.name, t.token_prefix, t.scope, t.last_used_at, t.expires_at, t.created_at, u.name AS creator
-           FROM api_tokens t LEFT JOIN users u ON u.id = t.created_by WHERE ${own.sql} ORDER BY t.created_at DESC`,
+          `SELECT api_tokens.id, api_tokens.name, token_prefix, scope, last_used_at, expires_at, api_tokens.created_at, u.name AS creator
+           FROM api_tokens LEFT JOIN users u ON u.id = api_tokens.created_by WHERE ${own.sql} ORDER BY api_tokens.created_at DESC`,
         )
         .all(...own.params) as { id: number; name: string; token_prefix: string; scope: string; last_used_at: string | null; expires_at: string | null; created_at: string; creator: string | null }[]
     ).map((t) => ({
@@ -76,7 +76,8 @@ export async function tokenRoutes(app: FastifyInstance, ctx: AppContext) {
   app.delete('/api/admin/tokens/:id', { preHandler: guard('tokens.manage') }, async (req) => {
     const id = parseId(req);
     const own = tokenScope(req);
-    const res = db.prepare(`DELETE FROM api_tokens AS t WHERE t.id = ? AND ${own.sql}`).run(id, ...own.params);
+    // Ohne Kurznamen für die Tabelle: Den kennt MariaDB 10.11 in DELETE nicht
+    const res = db.prepare(`DELETE FROM api_tokens WHERE id = ? AND ${own.sql}`).run(id, ...own.params);
     if (res.changes === 0) throw notFound('Token nicht gefunden.');
     ctx.audit(req, 'token.delete', 'token', id, `API-Token #${id} widerrufen`);
     return { ok: true };

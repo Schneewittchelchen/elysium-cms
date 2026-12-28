@@ -195,6 +195,8 @@ describe.skipIf(!server)('MySQL/MariaDB', () => {
     const db = open();
     const bridge = keep(new Bridge(parseDatabase(target().database).connection));
     bridge.call({ op: 'connect' });
+    // Beschäftigt den Thread (1 ist die Nummer von „connect“) – sonst könnte er schneller anfangen, als hier aufgegeben wird
+    (bridge as unknown as { port: { postMessage(m: unknown): void } }).port.postMessage({ id: 1, op: 'text', sql: 'DO SLEEP(1)' });
     expect(bridge.call({ op: 'text', sql: "INSERT INTO pages (title, slug, created_at, updated_at) VALUES ('Zu spät', 'x', '', '')" }, 0).error).toMatchObject({ lost: true });
     await new Promise((r) => setTimeout(r, 300));
     expect(count(db)).toBe(0);
